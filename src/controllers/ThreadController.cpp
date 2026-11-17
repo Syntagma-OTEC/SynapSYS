@@ -434,6 +434,8 @@ void ThreadController::connectSignals() {
     });
 
     connect(page_->threadsButton(), &QToolButton::clicked, this, [this] {
+        // A hub channel's threads are its own (HubUiController, 17h-fix).
+        if (page_->isHubShown()) return;
         if (page_->isThreadListShown()) page_->showThreadList(false);
         else showList();
     });

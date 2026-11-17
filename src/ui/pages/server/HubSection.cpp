@@ -17,6 +17,7 @@
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/server/HubDialogs.h"
+#include "src/ui/pages/server/PlexusDialogs.h"
 
 #include <QComboBox>
 #include <QDateTime>
@@ -135,7 +136,12 @@ void HubSection::setMoveTargets(const QVector<QPair<QString, QString>>& targets)
 
 void HubSection::setAllowed(bool allowed) {
     allowed_ = allowed;
-    if (allowed && isVisible() && stale_) fetch();
+    if (allowed && wanted() && stale_) fetch();
+}
+
+void HubSection::setCountWanted(bool wanted) {
+    countWanted_ = wanted;
+    if (wanted && allowed_ && stale_) fetch();
 }
 
 void HubSection::setHomeName(const QString& home) {
@@ -162,7 +168,7 @@ void HubSection::showEvent(QShowEvent* event) {
 void HubSection::changeEvent(QEvent* event) {
     if (!event || event->type() == QEvent::LanguageChange) {
         footerLead_->setText(tr("label.hubConsole"));
-        footerCommands_->setText(QStringLiteral("/plexus hub new | invite | accept | decline | leave | remove-server | close | channel | role | kick"
+        footerCommands_->setText(QStringLiteral("/plexus hub list | new | invite | accept | decline | leave | remove-server | close | channel | role | kick"
                                                 " | ban | status"));
         if (event) rebuild();
     }
@@ -257,7 +263,7 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
             return;
         case MAGIC_HUB_ADMIN_CHANGED:
             stale_ = true;
-            if (isVisible()) fetch();
+            if (wanted()) fetch();
             return;
         case MAGIC_HUB_NEW_RESPONSE:
             if (newDialog_) {
@@ -533,6 +539,16 @@ void HubSection::confirmClose(const QString& hubId) {
     }
 }
 
+void HubSection::confirm(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
+                         std::function<void()> onYes) {
+    auto* dialog = new PlexusConfirmDialog(objectName, title, text, confirmText);
+    confirmDialog_ = dialog;
+    connect(dialog, &QDialog::accepted, this, [onYes = std::move(onYes)] { onYes(); });
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, this, options);
+}
+
 void HubSection::rebuild() {
     while (QLayoutItem* item = body_->takeAt(0)) {
         if (QWidget* w = item->widget()) w->deleteLater();
@@ -626,9 +642,14 @@ void HubSection::rebuild() {
             auto* leave = button(tr("button.hubLeave"), "hubDanger", row);
             leave->setEnabled(!busy_.contains(key));
             connect(leave, &QPushButton::clicked, this, [this, t, key] {
-                busy_.insert(key);
-                send(MAGIC_HUB_WITHDRAW, QJsonObject{ { "hostFp", t.hostFp }, { "hub", t.hub } });
-                rebuild();
+                // Every member of this server goes with it (17h-fix): asked first.
+                // One call each: a name holding "%2" stays a name.
+                confirm(QStringLiteral("hubLeaveDialog"), tr("label.hubLeaveTitle").arg(t.name),
+                        tr("label.hubLeaveText").arg(QLocale().toString(t.localMembers)), tr("button.hubLeaveConfirm"), [this, t, key] {
+                            busy_.insert(key);
+                            send(MAGIC_HUB_WITHDRAW, QJsonObject{ { "hostFp", t.hostFp }, { "hub", t.hub } });
+                            rebuild();
+                        });
             });
             h->addWidget(badge, 0, Qt::AlignVCenter);
             h->addLayout(lines, 1);
@@ -711,10 +732,19 @@ void HubSection::rebuild() {
                 const QString fp = s.fp;
                 const QString rowKey = key + QLatin1Char('|') + fp;
                 remove->setEnabled(!busy_.contains(rowKey));
-                connect(remove, &QPushButton::clicked, this, [this, hubId, fp, rowKey] {
-                    busy_.insert(rowKey);
-                    send(MAGIC_HUB_REMOVE_SERVER, QJsonObject{ { "hub", hubId }, { "fp", fp } });
-                    rebuild();
+                const bool invited = s.state == QLatin1String("invited");
+                const QString hubName = hub.name;
+                connect(remove, &QPushButton::clicked, this, [this, hubId, fp, rowKey, invited, alias, hubName] {
+                    const auto go = [this, hubId, fp, rowKey] {
+                        busy_.insert(rowKey);
+                        send(MAGIC_HUB_REMOVE_SERVER, QJsonObject{ { "hub", hubId }, { "fp", fp } });
+                        rebuild();
+                    };
+                    // An invite only is withdrawn at once; a server taking part takes its members out with it (17h-fix): asked first.
+                    if (invited) return go();
+                    // One call: names holding "%2" stay names.
+                    confirm(QStringLiteral("hubRemoveServerDialog"), tr("label.hubRemoveServerTitle").arg(alias, hubName),
+                            tr("label.hubRemoveServerText").arg(alias), tr("button.hubRemoveServerConfirm"), go);
                 });
                 h->addWidget(remove, 0, Qt::AlignVCenter);
             }

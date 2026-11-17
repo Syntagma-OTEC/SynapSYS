@@ -449,6 +449,32 @@ namespace synapsys::controller::hubwire {
      */
     QString viewText(const QString& hubKey, const QString& text, const QVector<FileRef>& files);
 
+    // --- Mentions in posts (17h-fix) ----------------------------------------------------------------
+
+    /**
+     * @return A mention of a hub member as a post carries it: "<@hub:<fp>/<userId>>", their home server's fingerprint as the
+     *         wire writes it (never empty), so every member's client finds the same person; empty when either is not one.
+     */
+    QString personToken(const QString& wireFp, const QString& userId);
+
+    /** @return A mention of one of the hub's channels as a post carries it: "<#hub:<channelId>>"; empty for a bad id. */
+    QString channelToken(const QString& channelId);
+
+    /**
+     * @return @p typed with each "@name" of @p people and "#name" of @p channels (name -> token, as personToken() and
+     *         channelToken() make them) turned into its token: the longest name first, ignoring case, only at a word's start
+     *         and end, never inside a token.
+     */
+    QString encodeMentions(const QString& typed, const QVector<QPair<QString, QString>>& people,
+                           const QVector<QPair<QString, QString>>& channels);
+
+    /**
+     * @return @p text with every hub mention token replaced by what @p person (wire fingerprint, user id) or @p channel
+     *         (channel id) returns for it; anything not a well-formed token is left as it is.
+     */
+    QString mapMentions(const QString& text, const std::function<QString(const QString&, const QString&)>& person,
+                        const std::function<QString(const QString&)>& channel);
+
     /** @return Whether @p hash is a blob hash as a post names it: 64 lower-case hex digits. */
     bool isBlobHash(const QString& hash);
 

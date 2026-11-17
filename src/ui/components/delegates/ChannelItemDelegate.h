@@ -66,6 +66,51 @@ public:
      */
     static QPixmap threadGlyph(int size, const QColor& colour, qreal ratio);
 
+    /** @brief How far a channel's row (its fill, its hover, the chosen mark) stays in from the list's sides (17h-fix). */
+    static constexpr int kRowInset = 4;
+
+    /** @brief A channel's row, at 100 % text: the channel list's and the Hubs list's alike (17h-fix). */
+    static constexpr int kChannelRowHeight = 32;
+
+    /** @brief A category's row, at 100 % text, its name centred in it. */
+    static constexpr int kCategoryRowHeight = 24;
+
+    /**
+     * @brief A category's header as every channel list draws it (17h-fix: the home tree and the Hubs list alike): the
+     *        name, small and muted, from @p inset, then the chevron 4 px after it, down while open, right while folded.
+     * @param painter The row's painter.
+     * @param row The header's box; the name is centred in its height.
+     * @param inset From the box's left edge to the name.
+     * @param name The words, elided to fit.
+     * @param open Whether the category is open.
+     * @param ink The words' and the chevron's colour.
+     * @param base The font the header's is made from.
+     * @param reserved Kept clear at the box's right end (a "+", a badge).
+     */
+    static void paintCategoryHeader(QPainter* painter, const QRect& row, int inset, const QString& name, bool open,
+                                    const QColor& ink, const QFont& base, int reserved);
+
+    /** @return Where a channel row's glyph stands in the row's box (its fill's): 8 px in, centered. */
+    static QRect channelGlyphBox(const QRect& box);
+
+    /**
+     * @brief A channel's row as every channel list draws it (17h-fix: the home tree and the Hubs list alike), over its
+     *        fill: the glyph 8 px into the row's box, the name 8 px after it, elided 8 px (plus @p reserved) before the
+     *        box's right end.
+     * @param painter The row's painter.
+     * @param box The row's box, as its fill or its chosen mark covers it.
+     * @param glyph The channel's kind, kChannelGlyph px.
+     * @param name Its name.
+     * @param font The name's font.
+     * @param ink The name's color.
+     * @param reserved Kept clear before the right end (counts, LIVE).
+     */
+    static void paintChannelRow(QPainter* painter, const QRect& box, const QPixmap& glyph, const QString& name, const QFont& font,
+                                const QColor& ink, int reserved);
+
+    /** @brief A channel's glyph, at 100 % text. */
+    static constexpr int kChannelGlyphSize = 16;
+
     /**
      * @brief Draws a thread's row as a line from its channel turning into its name, and a channel with
      *        threads with the start of that line; anything else as the theme does.

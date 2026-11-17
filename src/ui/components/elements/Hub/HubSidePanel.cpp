@@ -6,6 +6,7 @@
 
 #include "HubSidePanel.h"
 
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
@@ -13,26 +14,41 @@
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
+#include "src/ui/components/delegates/UsersItemDelegate.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"
+#include "src/ui/components/models/UsersTreeModel.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 
 #include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QHelpEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPaintEvent>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSet>
 #include <QStackedWidget>
+#include <QToolTip>
 #include <QVBoxLayout>
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 
 using synapsys::theme::Text;
+
+namespace {
+    /** @brief See HubSidePanel::setLocalLooks(). */
+    std::function<std::optional<HubSidePanel::LocalLook>(const QString&)>& lookSource() {
+        static std::function<std::optional<HubSidePanel::LocalLook>(const QString&)> source;
+        return source;
+    }
+}
 
 /**
  * @class HubPeopleView
@@ -43,7 +59,18 @@ class HubPeopleView : public QWidget {
 public:
     explicit HubPeopleView(QWidget* parent) : QWidget(parent) {
         setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        // The pointing hand over a member's row: a click opens their card (17h-fix).
+        setMouseTracking(true);
         connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { update(); });
+        all().insert(this);
+    }
+
+    ~HubPeopleView() override { all().remove(this); }
+
+    /** @brief Every people view alive, to repaint when this server's members change (HubSidePanel::localLooksChanged()). */
+    static QSet<HubPeopleView*>& all() {
+        static QSet<HubPeopleView*> views;
+        return views;
     }
 
     void setGroups(const QVector<HubSidePanel::Group>& groups) {
@@ -58,6 +85,9 @@ public:
 
     /** @brief Where a right click on a member goes (17g-6a). */
     std::function<void(const HubSidePanel::Person&, const QPoint&)> onMenu;
+
+    /** @brief Where a left click on a member goes, with their row on the screen (17h-fix). */
+    std::function<void(const HubSidePanel::Person&, const QRect&)> onClick;
 
     /** @return The member whose row holds @p y, and the row; nullptr between rows or on a group's head. */
     const HubSidePanel::Person* personAt(int y, QRect* row = nullptr) const {
@@ -93,10 +123,69 @@ public:
         if (person && person->menu && onMenu) onMenu(*person, global);
     }
 
+    void clickAt(const QPoint& pos) {
+        QRect row;
+        const HubSidePanel::Person* person = personAt(pos.y(), &row);
+        if (person && onClick) onClick(*person, QRect(mapToGlobal(row.topLeft()), row.size()));
+    }
+
 protected:
     void contextMenuEvent(QContextMenuEvent* event) override {
         menuAt(event->pos(), event->globalPos());
         event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override {
+        const int y = event->position().toPoint().y();
+        QRect row;
+        const bool over = personAt(y, &row) != nullptr;
+        if (over != (cursor().shape() == Qt::PointingHandCursor)) setCursor(over ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        // The row under the pointer lit, as the home list lights its own.
+        const int was = hoverY_;
+        hoverY_ = over ? row.top() : -1;
+        if (was != hoverY_) update();
+        QWidget::mouseMoveEvent(event);
+    }
+
+    void leaveEvent(QEvent* event) override {
+        if (hoverY_ >= 0) {
+            hoverY_ = -1;
+            update();
+        }
+        QWidget::leaveEvent(event);
+    }
+
+    bool event(QEvent* e) override {
+        // Where their own status line stands in the hub's detail's place, the detail on hover.
+        if (e->type() == QEvent::ToolTip) {
+            auto* help = static_cast<QHelpEvent*>(e);
+            const HubSidePanel::Person* person = personAt(help->pos().y());
+            const std::optional<HubSidePanel::LocalLook> look = person ? lookOf(*person) : std::nullopt;
+            if (person && look && !look->customStatus.isEmpty() && !person->sub.isEmpty())
+                QToolTip::showText(help->globalPos(), synapsys::ui::plainToolTip(person->sub), this);
+            else
+                QToolTip::hideText();
+            return true;
+        }
+        return QWidget::event(e);
+    }
+
+    void mousePressEvent(QMouseEvent* event) override {
+        pressedY_ = event->button() == Qt::LeftButton ? event->position().toPoint().y() : -1;
+        QWidget::mousePressEvent(event);
+    }
+
+    void mouseReleaseEvent(QMouseEvent* event) override {
+        // A click: pressed and let go on the same member's row.
+        const int y = event->position().toPoint().y();
+        const bool same = pressedY_ >= 0 && personAt(pressedY_) != nullptr && personAt(pressedY_) == personAt(y);
+        pressedY_ = -1;
+        if (event->button() == Qt::LeftButton && same) {
+            clickAt(event->position().toPoint());
+            event->accept();
+            return;
+        }
+        QWidget::mouseReleaseEvent(event);
     }
 
     void paintEvent(QPaintEvent* event) override {
@@ -109,42 +198,21 @@ protected:
             f.setLetterSpacing(QFont::PercentageSpacing, 105);
             return f;
         }();
-        const QFont nameFont = synapsys::theme::textFont(Text::Label, font());
-        QFont nameRegular = nameFont;
-        nameRegular.setWeight(QFont::Normal);
-        const QFont subFont = synapsys::theme::textFont(Text::FinePrint, font());
         int y = 0;
         for (const auto& g : std::as_const(groups_)) {
             const int head = headHeight();
             if (QRect(0, y, width(), head).intersects(dirty)) {
-                const QRect badge(4, y + 10 + (head - 14 - 14) / 2, 14, 14);
+                const QRect badge(8, y + 10 + (head - 14 - 14) / 2, 14, 14);
                 synapsys::ui::plexus::paintHubBadge(&p, QRectF(badge), g.server, g.serverKey, g.serverIcon, 3);
                 p.setFont(headFont);
                 p.setPen(colors.color(QStringLiteral("text-muted")));
-                const QRect text(badge.right() + 7, y + 10, std::max(0, width() - badge.right() - 11), head - 14);
+                const QRect text(badge.right() + 7, y + 10, std::max(0, width() - badge.right() - 15), head - 14);
                 p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(headFont).elidedText(g.head, Qt::ElideRight, text.width()));
             }
             y += head;
             for (const auto& person : g.people) {
                 const int row = rowHeight();
-                if (y + row >= dirty.top() && y <= dirty.bottom()) {
-                    const QRect picture(6, y + (row - 24) / 2, 24, 24);
-                    const QString b64 = person.pictureHash.isEmpty() ? QString()
-                                                                     : synapsys::utils::AvatarStore::instance().get(person.pictureHash);
-                    p.drawPixmap(picture, synapsys::ui::avatar::of(person.letter, b64, 24, true,
-                                                                   b64.isEmpty() ? QString() : synapsys::ui::plexus::pictureKey(person.pictureHash)));
-                    const int x = picture.right() + 1 + 8;
-                    const int w = std::max(0, width() - x - 6);
-                    const QFontMetrics nm(nameRegular), sm(subFont);
-                    const int top = y + (row - nm.height() - sm.height()) / 2;
-                    p.setFont(nameRegular);
-                    p.setPen(colors.color(QStringLiteral("text-primary")));
-                    p.drawText(QRect(x, top, w, nm.height()), Qt::AlignLeft | Qt::AlignVCenter, nm.elidedText(person.name, Qt::ElideRight, w));
-                    p.setFont(subFont);
-                    p.setPen(colors.color(QStringLiteral("text-faint")));
-                    p.drawText(QRect(x, top + nm.height(), w, sm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                               sm.elidedText(person.sub, Qt::ElideRight, w));
-                }
+                if (y + row >= dirty.top() && y <= dirty.bottom()) paintPerson(p, QRect(0, y, width(), row), person);
                 y += row;
             }
         }
@@ -152,14 +220,60 @@ protected:
 
 private:
     int headHeight() const { return 10 + QFontMetrics(synapsys::theme::textFont(Text::Badge, font())).height() + 4; }
-    int rowHeight() const {
-        const int words = QFontMetrics(synapsys::theme::textFont(Text::Label, font())).height()
-                        + QFontMetrics(synapsys::theme::textFont(Text::FinePrint, font())).height();
-        return std::max(34, words + 4);
+    /** @brief As tall as a row of the home members list (UsersItemDelegate, 17h-fix). */
+    int rowHeight() const { return synapsys::theme::DisplayPrefs::textPx(UsersItemDelegate::kRowHeight); }
+
+    /**
+     * @brief One member as the home members list draws one (UsersItemDelegate, 17h-fix): the hover as its stylesheet
+     *        insets it, the picture 32 px 10 px in with the presence mark where it is known (this server's members),
+     *        faded while away; the name, and under it their own status line where they set one, else the hub's detail.
+     */
+    void paintPerson(QPainter& p, const QRect& r, const HubSidePanel::Person& person) const {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        const bool hovered = hoverY_ >= r.top() && hoverY_ <= r.bottom();
+        p.save();
+        if (hovered) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(colors.surface(QStringLiteral("hover-surface")));
+            p.drawRoundedRect(QRectF(r).adjusted(2, 1, -2, -1), 6, 6);
+        }
+
+        // The home members list's row (UsersItemDelegate::paintMember): this server's members with their presence, role
+        // color and own status line from the roster; the hub's detail under the name otherwise.
+        const std::optional<HubSidePanel::LocalLook> local = lookOf(person);
+        const bool known = local && local->status >= 0;
+        const auto status = known ? static_cast<UsersTreeModel::UserStatus>(local->status) : UsersTreeModel::UserStatus::Online;
+        const QString b64 = person.pictureHash.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(person.pictureHash);
+        UsersItemDelegate::MemberLook look;
+        look.picture = synapsys::ui::avatar::of(person.letter, b64, UsersItemDelegate::kAvatar, true,
+                                                b64.isEmpty() ? QString() : synapsys::ui::plexus::pictureKey(person.pictureHash));
+        look.mark = known ? UsersTreeModel::markFor(status) : PresenceAvatar::Mark::None;
+        look.faded = known && !UsersTreeModel::isPresent(status) && !hovered;
+        look.name = person.name;
+        look.nameColor = local ? local->nameColor : QColor();
+        look.second = local && !local->customStatus.isEmpty() ? local->customStatus : person.sub;
+        UsersItemDelegate::paintMember(&p, r, look, font(), palette(), devicePixelRatioF());
+        p.restore();
+    }
+
+    /** @return How this server's roster shows a member of this server; nothing for one of another server. */
+    static std::optional<HubSidePanel::LocalLook> lookOf(const HubSidePanel::Person& person) {
+        if (!person.fp.isEmpty() || !lookSource()) return std::nullopt;
+        return lookSource()(person.userId);
     }
 
     QVector<HubSidePanel::Group> groups_;
+    int pressedY_ = -1;   ///< Where the left button went down, -1 when it is up.
+    int hoverY_ = -1;     ///< The top of the row under the pointer, -1 for none.
 };
+
+void HubSidePanel::setLocalLooks(std::function<std::optional<LocalLook>(const QString& userId)> source) {
+    lookSource() = std::move(source);
+}
+
+void HubSidePanel::localLooksChanged() {
+    for (HubPeopleView* view : std::as_const(HubPeopleView::all())) view->update();
+}
 
 HubSidePanel::HubSidePanel(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("hubSidePanel"));
@@ -200,12 +314,21 @@ HubSidePanel::HubSidePanel(QWidget* parent) : QFrame(parent) {
     scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     membersPage_ = new QWidget(scroll_);
     membersPage_->setObjectName(QStringLiteral("hubSideMembers"));
+    // The people 4 px in, where the home members list's rows start (17h-fix); the note and Leave hub 8 px in.
     auto* m = new QVBoxLayout(membersPage_);
-    m->setContentsMargins(8, 0, 8, 10);
+    m->setContentsMargins(4, 0, 4, 10);
     m->setSpacing(8);
+    auto* foot = new QVBoxLayout;
+    foot->setContentsMargins(4, 0, 4, 0);
+    foot->setSpacing(8);
     people_ = new HubPeopleView(membersPage_);
     people_->setObjectName(QStringLiteral("hubPeople"));
     people_->onMenu = [this](const Person& person, const QPoint& global) { emit personMenuRequested(person.fp, person.userId, global); };
+    // Copies: a slot may list the members again, and the row's person with them.
+    people_->onClick = [this](const Person& person, const QRect& row) {
+        const QString fp = person.fp, userId = person.userId;
+        emit personClicked(fp, userId, row);
+    };
     m->addWidget(people_);
     m->addStretch(1);
     auto* noteBox = new QFrame(membersPage_);
@@ -222,7 +345,7 @@ HubSidePanel::HubSidePanel(QWidget* parent) : QFrame(parent) {
     note_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     n->addWidget(noteIcon_, 0, Qt::AlignTop);
     n->addWidget(note_, 1);
-    m->addWidget(noteBox);
+    foot->addWidget(noteBox);
 
     // Leave hub, a text button under the note (finding 11).
     leave_ = new QPushButton(membersPage_);
@@ -230,7 +353,8 @@ HubSidePanel::HubSidePanel(QWidget* parent) : QFrame(parent) {
     leave_->setCursor(Qt::PointingHandCursor);
     leave_->setAutoDefault(false);
     connect(leave_, &QPushButton::clicked, this, &HubSidePanel::leaveClicked);
-    m->addWidget(leave_, 0, Qt::AlignLeft);
+    foot->addWidget(leave_, 0, Qt::AlignLeft);
+    m->addLayout(foot);
     scroll_->setWidget(membersPage_);
     pages_->addWidget(scroll_);
 
@@ -263,6 +387,10 @@ void HubSidePanel::setMembers(const QString& count, const QVector<Group>& groups
 
 void HubSidePanel::requestMenuAt(const QPoint& pos) {
     people_->menuAt(pos, people_->mapToGlobal(pos));
+}
+
+void HubSidePanel::requestClickAt(const QPoint& pos) {
+    people_->clickAt(pos);
 }
 
 QRect HubSidePanel::personRect(const QString& fp, const QString& userId) const {

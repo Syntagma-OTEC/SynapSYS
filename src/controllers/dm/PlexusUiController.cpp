@@ -47,6 +47,8 @@
 #include <QTimer>
 #include <QToolButton>
 
+#include <algorithm>
+
 namespace synapsys::controller {
 
 namespace {
@@ -111,8 +113,15 @@ void PlexusUiController::connectSignals() {
         rows->setServerOf([this](const QString& peer) { return aliasOf(peer); });
         rows->setPictureOf([](const QString& peer) { return pictureHashOf(peer); });
         rows->setRowLine([this](const QString& peer) {
-            const plexusui::RowLine line = plexusui::rowLine(messages_->sendStates().queuedFor(peer), linkUp(peer),
-                                                             sessions_->requestOutstanding(peer));
+            // What waits counts once it has waited plexusui::kWaitShownMs (17h-fix): a send delivered sooner shows nothing.
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            int queued = 0;
+            for (const dmwire::SendStates::Entry& e : messages_->sendStates().messagesTo(peer)) {
+                if (e.state != dmwire::SendState::Queued) continue;
+                if (plexusui::waitShown(e.sentMs, now)) ++queued;
+                else waitLater(e.sentMs);
+            }
+            const plexusui::RowLine line = plexusui::rowLine(queued, linkUp(peer), sessions_->requestOutstanding(peer));
             DmConversationsDelegate::RowLine out;
             // One call each: an alias holding "%2" stays an alias.
             if (line.kind == plexusui::RowLine::Kind::Waiting) {
@@ -143,6 +152,15 @@ void PlexusUiController::connectSignals() {
             const auto state = static_cast<dmwire::SendState>(index.data(UiMessageModel::SendStateRole).toInt());
             view.kind = static_cast<UiMessageDelegate::SendLineKind>(plexusui::sendLine(state, linkUp(peer)));
             view.alias = aliasOf(peer);
+            // "Waiting for <server>" only once the send has waited plexusui::kWaitShownMs (17h-fix).
+            if (view.kind == UiMessageDelegate::SendLineKind::Waiting) {
+                const auto entry = messages_->sendStates().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
+                if (entry && !plexusui::waitShown(entry->sentMs, QDateTime::currentMSecsSinceEpoch())) {
+                    waitLater(entry->sentMs);
+                    view.kind = UiMessageDelegate::SendLineKind::None;
+                    return view;
+                }
+            }
             if (view.kind == UiMessageDelegate::SendLineKind::NotSent) {
                 // Why, in words; the server's error word in brackets. One call each: an alias holding "%2" stays one.
                 const auto entry = messages_->sendStates().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
@@ -207,6 +225,13 @@ void PlexusUiController::connectSignals() {
         const auto server = network::PlexusPeersStore::instance().byAlias(serverName);
         return server ? server->iconHash : QString();
     });
+    waitShown_ = new QTimer(this);
+    waitShown_->setSingleShot(true);
+    connect(waitShown_, &QTimer::timeout, this, [this] {
+        ui_->chatPage()->form()->dmConversationsView->viewport()->update();
+        ui_->getMessageModel()->refreshSendStates();
+    });
+
     repaintSoon_ = new QTimer(this);
     repaintSoon_->setSingleShot(true);
     repaintSoon_->setInterval(30);
@@ -374,6 +399,12 @@ void PlexusUiController::refreshLinks() {
     ui_->getMessageModel()->refreshSendStates();
     refreshRequests();
     refreshConversation();
+}
+
+void PlexusUiController::waitLater(qint64 sentMs) const {
+    if (!waitShown_ || sentMs <= 0) return;
+    const qint64 left = std::clamp<qint64>(plexusui::kWaitShownMs - (QDateTime::currentMSecsSinceEpoch() - sentMs), 0, plexusui::kWaitShownMs) + 20;
+    if (!waitShown_->isActive() || waitShown_->remainingTime() > left) waitShown_->start(int(left));
 }
 
 void PlexusUiController::picturesStored() {

@@ -15,6 +15,7 @@
 #include <QHash>
 #include <QPixmap>
 #include "src/ui/components/models/UsersTreeModel.h"
+#include "PresenceAvatar.h"
 
 /**
  * @class UsersItemDelegate
@@ -44,6 +45,33 @@ public:
      * @return The suggested size.
      */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+
+    /** @brief A member's row, at 100 % text, and their picture in it. */
+    static constexpr int kRowHeight = 44;
+    static constexpr int kAvatar = 32;
+
+    /** @brief What one member's row shows (17h-fix: the members list's and a hub's members panel's rows alike). */
+    struct MemberLook {
+        QPixmap picture;                                         ///< Round, kAvatar px.
+        PresenceAvatar::Mark mark = PresenceAvatar::Mark::None;  ///< Set into the picture's corner.
+        bool faded = false;                                      ///< Away and not pointed at: stepped back.
+        QString name;
+        QColor nameColor;
+        QString second;                                          ///< The line under the name; empty for none (the name centered).
+        bool timedOut = false;                                   ///< An amber clock at the right end.
+    };
+
+    /**
+     * @brief Draws one member over their row's fill: the picture 10 px in with its mark, the name, the line under it.
+     * @param painter The row's painter.
+     * @param rect The row.
+     * @param look What it shows.
+     * @param base The font the name's and the line's are made from.
+     * @param palette Where the line's color comes from.
+     * @param dpr The device pixel ratio the mark is cut at.
+     */
+    static void paintMember(QPainter* painter, const QRect& rect, const MemberLook& look, const QFont& base, const QPalette& palette,
+                            qreal dpr);
 
 private:
     /**

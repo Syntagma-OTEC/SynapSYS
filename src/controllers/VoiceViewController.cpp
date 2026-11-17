@@ -145,16 +145,26 @@ void VoiceViewController::connectSignals() {
     });
     connect(voice_, &VoiceController::routeChanged, this, &VoiceViewController::refreshRooms);
 
+    // The page's call panels serve a Plexus Hub's call channel too (17h-fix, HubCallUi): their clicks are not this
+    // controller's while a hub channel is the page.
+    const auto hubPage = [this] { return page_ && page_->isHubShown(); };
     VoiceRoomsPanel* rooms = page_->voiceRooms();
-    connect(rooms, &VoiceRoomsPanel::roomActivated, this, [this](quint64 roomId) { voice_->moveTo(session_->currentChannelId(), roomId); });
-    connect(rooms, &VoiceRoomsPanel::personMenuRequested, this, &VoiceViewController::showPersonMenu);
-    connect(rooms, &VoiceRoomsPanel::roomMenuRequested, this, &VoiceViewController::showRoomMenu);
-    connect(rooms, &VoiceRoomsPanel::roomSettingsRequested, this, &VoiceViewController::editRoom);
-    connect(rooms, &VoiceRoomsPanel::addRoomRequested, this, [this] { editRoom(0); });
-    connect(rooms, &VoiceRoomsPanel::stageSelfRequested, voice_, &VoiceController::stageSelf);
-    connect(rooms, &VoiceRoomsPanel::watchRequested, this, [this] { voice_->watchScreen(voice_->roomSharer()); });
-    connect(page_->roomShare(), &RoomSharePanel::backClicked, this, [this] { voice_->watchScreen(0); });
-    connect(rooms, &VoiceRoomsPanel::personDropped, this, [this](quint64 userId, quint64 roomId) {
+    connect(rooms, &VoiceRoomsPanel::roomActivated, this, [this, hubPage](quint64 roomId) {
+        if (!hubPage()) voice_->moveTo(session_->currentChannelId(), roomId);
+    });
+    connect(rooms, &VoiceRoomsPanel::personMenuRequested, this, [this, hubPage](quint64 userId, const QPoint& at) {
+        if (!hubPage()) showPersonMenu(userId, at);
+    });
+    connect(rooms, &VoiceRoomsPanel::roomMenuRequested, this, [this, hubPage](quint64 roomId, const QPoint& at) {
+        if (!hubPage()) showRoomMenu(roomId, at);
+    });
+    connect(rooms, &VoiceRoomsPanel::roomSettingsRequested, this, [this, hubPage](quint64 roomId) { if (!hubPage()) editRoom(roomId); });
+    connect(rooms, &VoiceRoomsPanel::addRoomRequested, this, [this, hubPage] { if (!hubPage()) editRoom(0); });
+    connect(rooms, &VoiceRoomsPanel::stageSelfRequested, this, [this, hubPage](const QString& action) { if (!hubPage()) voice_->stageSelf(action); });
+    connect(rooms, &VoiceRoomsPanel::watchRequested, this, [this, hubPage](quint64) { if (!hubPage()) voice_->watchScreen(voice_->roomSharer()); });
+    connect(page_->roomShare(), &RoomSharePanel::backClicked, this, [this, hubPage] { if (!hubPage()) voice_->watchScreen(0); });
+    connect(rooms, &VoiceRoomsPanel::personDropped, this, [this, hubPage](quint64 userId, quint64 roomId) {
+        if (hubPage()) return;
         const quint64 me = quint64(session_->user().userId());
         voice_->moveTo(session_->currentChannelId(), roomId, userId == me ? 0 : userId);
     });

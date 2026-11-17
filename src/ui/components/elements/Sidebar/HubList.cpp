@@ -15,6 +15,7 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/Menu.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/components/delegates/ChannelItemDelegate.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/ui/components/elements/Hub/HubBadgeIcon.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"
@@ -42,7 +43,11 @@ namespace {
 
     QString wordsOf(const char* key) { return QCoreApplication::translate("HubList", key); }
 
-    /** @brief A hub's header row (board: 8 4 4 px in, the chevron 12 px, 6 px gaps, the host's badge 16 px). */
+    /**
+     * @brief A hub's header row: 8 px over it, then the channel list's category header (17h-fix: the name, the chevron
+     *        after it, ChannelItemDelegate::paintCategoryHeader), its name as far in as the headings over it; the host's
+     *        badge 16 px at the right.
+     */
     class HubHeaderRow : public QAbstractButton {
     public:
         HubHeaderRow(const HubList::Hub& hub, bool folded, QWidget* parent)
@@ -53,9 +58,13 @@ namespace {
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             setAccessibleName(hub.name);
             setAttribute(Qt::WA_Hover, true);
+            // Its badge is the host's icon: drawn once it is held.
+            connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { update(); });
         }
 
-        QSize sizeHint() const override { return QSize(160, 8 + std::max(16, QFontMetrics(words()).height()) + 4); }
+        QSize sizeHint() const override {
+            return QSize(160, kAbove + synapsys::theme::DisplayPrefs::textPx(ChannelItemDelegate::kCategoryRowHeight));
+        }
         QSize minimumSizeHint() const override { return QSize(0, sizeHint().height()); }
 
     protected:
@@ -79,31 +88,22 @@ namespace {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
             const QColor ink = theme.color(underMouse() ? QStringLiteral("text-primary") : QStringLiteral("text-muted"));
-            const int mid = 8 + (height() - 12) / 2;
-
-            // The chevron, down while open, right while folded.
-            const QRect chevron(4, mid - 6, 12, 12);
-            p.drawPixmap(chevron, synapsys::ui::iconPixmap(folded_ ? u"chevron-right" : u"chevron-down", 12, ink, devicePixelRatioF()));
 
             const QRect badge = badgeRect();
             synapsys::ui::plexus::paintHubBadge(&p, QRectF(badge), hub_.host, hub_.hostKey, hub_.hostIcon, 4);
-
-            const QFont f = words();
-            const QFontMetrics fm(f);
-            const int x = chevron.right() + 1 + 6;
-            const QRect text(x, 8, std::max(0, badge.left() - 6 - x), height() - 12);
-            p.setFont(f);
-            p.setPen(ink);
-            p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(hub_.name.toUpper(), Qt::ElideRight, text.width()));
+            ChannelItemDelegate::paintCategoryHeader(&p, header(), kInset, hub_.name.toUpper(), !folded_, ink, font(),
+                                                     width() - badge.left() + 6 - 8);
         }
 
     private:
-        QFont words() const {
-            QFont f = synapsys::theme::textFont(Text::Label, font());
-            f.setLetterSpacing(QFont::PercentageSpacing, 105);
-            return f;
+        static constexpr int kAbove = 8;  ///< Between a hub and the one before it.
+        static constexpr int kInset = 4;  ///< The name under the headings' words (their 4 px in).
+
+        QRect header() const { return QRect(0, kAbove, width(), height() - kAbove); }
+        QRect badgeRect() const {
+            const QRect h = header();
+            return QRect(width() - 4 - 16, h.top() + (h.height() - 16) / 2, 16, 16);
         }
-        QRect badgeRect() const { return QRect(width() - 4 - 16, 8 + (height() - 12 - 16) / 2, 16, 16); }
 
         HubList::Hub hub_;
         bool folded_;
@@ -147,7 +147,7 @@ namespace {
             update();
         }
 
-        QSize sizeHint() const override { return QSize(160, synapsys::theme::DisplayPrefs::textPx(32)); }
+        QSize sizeHint() const override { return QSize(160, synapsys::theme::DisplayPrefs::textPx(ChannelItemDelegate::kChannelRowHeight)); }
         QSize minimumSizeHint() const override { return QSize(0, sizeHint().height()); }
 
     protected:
@@ -168,11 +168,12 @@ namespace {
             const bool bright = chosen_ || channel_.unread > 0;
             const QColor ink = theme.color(off ? QStringLiteral("text-disabled") : bright ? QStringLiteral("text-bright")
                                            : underMouse() ? QStringLiteral("text-primary") : QStringLiteral("text-muted"));
-            const QRect glyph(r.left() + 8, r.center().y() - 8 + 1, 16, 16);
-            const QStringView icon = channel_.kind == HubList::Kind::Voice ? QStringView(u"channel-types/voice")
-                                   : channel_.kind == HubList::Kind::Streaming ? QStringView(u"channel-types/streaming")
-                                   : channel_.announcement ? QStringView(u"channel-types/announcements") : QStringView(u"channel-types/text");
-            p.drawPixmap(glyph, synapsys::ui::iconPixmap(icon, 16, ink, devicePixelRatioF()));
+            // The home tree's glyphs, where the row draws them (ChannelItemDelegate::paintChannelRow, 17h-fix).
+            using synapsys::model::ChannelType;
+            const ChannelType type = channel_.kind == HubList::Kind::Voice ? ChannelType::Voice
+                                   : channel_.kind == HubList::Kind::Streaming ? ChannelType::Streaming
+                                   : channel_.announcement ? ChannelType::Announcements : ChannelType::Text;
+            const QRect glyph = ChannelItemDelegate::channelGlyphBox(r);
 
             int right = r.right() - 8;
 
@@ -211,12 +212,9 @@ namespace {
                 right -= w + 8;
             }
 
-            const QFont f = synapsys::theme::textFont(Text::Body, font());
-            const QFontMetrics fm(f);
-            const QRect text(glyph.right() + 1 + 8, r.top(), std::max(0, right - glyph.right() - 8), r.height());
-            p.setFont(f);
-            p.setPen(ink);
-            p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(channel_.name, Qt::ElideRight, text.width()));
+            ChannelItemDelegate::paintChannelRow(&p, r, ChannelItemDelegate::typeGlyph(type, ChannelItemDelegate::kChannelGlyphSize, ink,
+                                                                                       devicePixelRatioF()),
+                                                 channel_.name, synapsys::theme::textFont(Text::Body, font()), ink, r.right() - 8 - right);
         }
 
     private:
@@ -442,8 +440,10 @@ void HubList::rebuild() {
             line->setObjectName(QStringLiteral("hubJoinCardLine"));
             line->setWordWrap(true);
             line->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            // One call: a host's name holding "%2" stays a name.
-            line->setText(wordsOf("label.hubCardLine").arg(hub.host, locale.toString(hub.servers), locale.toString(hub.members)));
+            // One server or n, one member or n (17h-fix); one call: a host's name holding "%2" stays a name.
+            const QString servers = hub.servers == 1 ? wordsOf("label.hubServersOne") : wordsOf("label.hubServersMany").arg(locale.toString(hub.servers));
+            const QString members = hub.members == 1 ? wordsOf("label.hubMembersOne") : wordsOf("label.hubMembersMany").arg(locale.toString(hub.members));
+            line->setText(wordsOf("label.hubCardLine").arg(hub.host, servers, members));
             v->addWidget(line);
             auto* join = new QPushButton(hub.joining ? wordsOf("button.hubJoining") : wordsOf("button.joinHub"), card);
             join->setObjectName(QStringLiteral("hubJoinButton"));

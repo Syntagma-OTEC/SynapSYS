@@ -13,9 +13,6 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
-#include "src/ui/components/elements/Voice/RoomSharePanel.h"
-#include "src/ui/components/elements/Voice/StreamPanel.h"
-#include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"
 #include "src/utils/AvatarCache.h"
@@ -162,28 +159,13 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     p->addWidget(view_, 1);
     v->addWidget(posts_, 1);
 
-    // A voice or streaming channel's call over its posts (17g-6c), as a local one has its chat under it: why it cannot
-    // be joined from here when it cannot, then the local channel's own panels, 8 px apart like the rest of the middle.
-    call_ = new QFrame(this);
-    call_->setObjectName(QStringLiteral("hubCall"));
-    auto* c = new QVBoxLayout(call_);
-    c->setContentsMargins(0, 0, 0, 0);
-    c->setSpacing(8);
-    callNote_ = words("hubCallNote", call_);
+    // A voice or streaming channel (17g-6c, 17h-fix): why it cannot be joined from here when it cannot, over the place
+    // where the channel's own call panels go (ChatPage::placeCallPanels(), at callIndex()): the same page as a channel's.
+    callNote_ = words("hubCallNote", this);
+    callNote_->setObjectName(QStringLiteral("hubCallNote"));
     callNote_->setContentsMargins(14, 10, 14, 10);
     callNote_->hide();
-    c->addWidget(callNote_);
-    callRooms_ = new VoiceRoomsPanel(call_);
-    callRooms_->hide();
-    c->addWidget(callRooms_);
-    callShare_ = new RoomSharePanel(call_);
-    callShare_->hide();
-    c->addWidget(callShare_, 3);
-    callStreams_ = new StreamPanel(call_);
-    callStreams_->hide();
-    c->addWidget(callStreams_, 1);
-    call_->hide();
-    v->insertWidget(v->indexOf(posts_), call_);
+    v->insertWidget(v->indexOf(posts_), callNote_);
 
     // Cozy or compact, as the display settings say.
     using synapsys::theme::DisplayPrefs;
@@ -201,8 +183,8 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
         view_->viewport()->update();
     });
 
-    // The composer: files while the host's cap allows them (17g-6b), no GIFs in a hub; the cap and the host's name at
-    // its right end.
+    // The composer: files and GIFs while the host's cap allows them (17g-6b, 17h-fix: HubUiController turns them on); the
+    // cap and the host's name at its right end.
     composer_ = new DynQTextEdit(this);
     composer_->setObjectName(QStringLiteral("hubComposer"));
     composer_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -212,7 +194,8 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
     composer_->setMaximumHeight(200);
     capLine_ = composer_->findChild<QLabel*>(QStringLiteral("composerCapLine"));
     // Words alone, or files with none: whoever sends decides (an empty one with nothing attached does nothing).
-    connect(composer_, &DynQTextEdit::enterPressed, this, [this] { emit sendRequested(composer_->toPlainText()); });
+    // As typed: the server's emoji shown as pictures are their :name: again.
+    connect(composer_, &DynQTextEdit::enterPressed, this, [this] { emit sendRequested(composer_->typedText()); });
     connect(composer_, &DynQTextEdit::escapePressed, this, &HubView::escapePressed);
     v->addWidget(composer_);
 
@@ -221,26 +204,32 @@ HubView::HubView(QWidget* parent) : QWidget(parent) {
 
 void HubView::setMode(Mode mode) {
     mode_ = mode;
-    call_->setVisible(mode != Mode::Posts);
-    callRooms_->setVisible(mode == Mode::Voice);
-    callStreams_->setVisible(mode == Mode::Streaming);
-    if (mode != Mode::Voice) callShare_->hide();
-    fitCall();
 }
 
-void HubView::fitCall() {
-    // The rooms take what they need and the posts the rest; the streams, or the screen watched, most of the height.
-    auto* box = static_cast<QVBoxLayout*>(layout());
-    const bool tall = mode_ == Mode::Streaming || (mode_ == Mode::Voice && callShare_->isVisibleTo(call_));
-    box->setStretchFactor(call_, tall ? 3 : 0);
-    box->setStretchFactor(posts_, tall ? 2 : 1);
+QBoxLayout* HubView::callLayout() const {
+    return static_cast<QBoxLayout*>(layout());
 }
 
-void HubView::setWatching(bool watching) {
-    if (mode_ != Mode::Voice) return;
-    callRooms_->setVisible(!watching);
-    callShare_->setVisible(watching);
-    fitCall();
+int HubView::callIndex() const {
+    return callLayout()->indexOf(callNote_) + 1;
+}
+
+void HubView::setChatBeside(QWidget* host) {
+    // A streaming channel's chat in the right column's Chat tab, as a channel's (ChatPage::setChatBeside()); back under
+    // the call, the posts taking the height, otherwise.
+    auto* to = static_cast<QBoxLayout*>(host ? host->layout() : layout());
+    if (!to || posts_->parentWidget() == (host ? host : this)) return;
+    for (QWidget* w : std::initializer_list<QWidget*>{ posts_, composer_ }) {
+        const bool shown = !w->isHidden();
+        if (QLayout* from = w->parentWidget() ? w->parentWidget()->layout() : nullptr) from->removeWidget(w);
+        w->setParent(host ? host : this);
+        to->addWidget(w, w == posts_ ? 1 : 0);
+        w->setVisible(shown);
+    }
+}
+
+bool HubView::chatBeside() const {
+    return posts_->parentWidget() != this;
 }
 
 void HubView::setCallNote(const QString& note) {

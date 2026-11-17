@@ -24307,6 +24307,26 @@ Reached at %2</translation>
             <source>error.plexusUserBlockFormat</source>
             <translation>Type a name, or # and their id (#4021).</translation>
         </message>
+        <message>
+            <source>label.plexusOwnTitle</source>
+            <translation>This server</translation>
+        </message>
+        <message>
+            <source>label.plexusOwnCardNote</source>
+            <translation>Give the other server&apos;s operator this fingerprint and the address they reach this server at. The link comes up once both sides added each other.</translation>
+        </message>
+        <message>
+            <source>button.plexusCopyFingerprint</source>
+            <translation>Copy this server&apos;s fingerprint</translation>
+        </message>
+        <message>
+            <source>button.plexusBlockServer</source>
+            <translation>Block a server</translation>
+        </message>
+        <message>
+            <source>button.plexusBlockLink</source>
+            <translation>Block</translation>
+        </message>
     </context>
     <context>
         <name>PlexusKeyDialog</name>
@@ -24674,6 +24694,22 @@ Reached at %2</translation>
     <context>
         <name>HubList</name>
         <message>
+            <source>label.hubMembersMany</source>
+            <translation>%1 members</translation>
+        </message>
+        <message>
+            <source>label.hubMembersOne</source>
+            <translation>1 member</translation>
+        </message>
+        <message>
+            <source>label.hubServersMany</source>
+            <translation>%1 servers</translation>
+        </message>
+        <message>
+            <source>label.hubServersOne</source>
+            <translation>1 server</translation>
+        </message>
+        <message>
             <source>tooltip.hubHostedOn</source>
             <translation>Hosted on %1</translation>
         </message>
@@ -24691,7 +24727,7 @@ Reached at %2</translation>
         </message>
         <message>
             <source>label.hubCardLine</source>
-            <translation>%1 · %2 servers · %3 members</translation>
+            <translation>%1 · %2 · %3</translation>
         </message>
         <message>
             <source>button.hubJoining</source>
@@ -24774,6 +24810,10 @@ Reached at %2</translation>
     </context>
     <context>
         <name>HubUiController</name>
+        <message>
+            <source>label.hubMembersCountOneServer</source>
+            <translation>%1 · 1 server</translation>
+        </message>
         <message>
             <source>error.hubJoinsStopped</source>
             <translation>Your server stopped its members joining this hub.</translation>
@@ -25591,6 +25631,30 @@ Reached at %2</translation>
             <source>error.hubMoveNone</source>
             <translation>No move is running for this hub anymore.</translation>
         </message>
+        <message>
+            <source>label.hubLeaveTitle</source>
+            <translation>Leave %1?</translation>
+        </message>
+        <message>
+            <source>label.hubLeaveText</source>
+            <translation>This server leaves the hub, and its %1 members who joined leave with it. Coming back takes a new invite from its host.</translation>
+        </message>
+        <message>
+            <source>button.hubLeaveConfirm</source>
+            <translation>Leave hub</translation>
+        </message>
+        <message>
+            <source>label.hubRemoveServerTitle</source>
+            <translation>Remove %1 from %2?</translation>
+        </message>
+        <message>
+            <source>label.hubRemoveServerText</source>
+            <translation>%1 and its members leave the hub. It can come back only with a new invite.</translation>
+        </message>
+        <message>
+            <source>button.hubRemoveServerConfirm</source>
+            <translation>Remove server</translation>
+        </message>
     </context>
     <context>
         <name>HubNewDialog</name>
@@ -25687,6 +25751,18 @@ Reached at %2</translation>
         <message>
             <source>tooltip.hubChannelMaxStreams</source>
             <translation>Most streams at once</translation>
+        </message>
+        <message>
+            <source>label.hubChannelRemoveTitle</source>
+            <translation>Remove %1?</translation>
+        </message>
+        <message>
+            <source>label.hubChannelRemoveText</source>
+            <translation>Its posts and files are deleted on every server of the hub. This cannot be undone.</translation>
+        </message>
+        <message>
+            <source>button.hubChannelRemoveConfirm</source>
+            <translation>Remove channel</translation>
         </message>
     </context>
     <context>
@@ -25793,6 +25869,30 @@ Reached at %2</translation>
         <message>
             <source>button.hubRolesGive</source>
             <translation>Give role</translation>
+        </message>
+        <message>
+            <source>label.hubRolesMember</source>
+            <translation>Find a member</translation>
+        </message>
+        <message>
+            <source>button.hubRolesKick</source>
+            <translation>Remove from hub</translation>
+        </message>
+        <message>
+            <source>button.hubRolesBan</source>
+            <translation>Ban…</translation>
+        </message>
+        <message>
+            <source>label.hubKickTitle</source>
+            <translation>Remove %1 from %2?</translation>
+        </message>
+        <message>
+            <source>label.hubKickText</source>
+            <translation>They leave the hub and can join again unless banned. Their posts stay.</translation>
+        </message>
+        <message>
+            <source>button.hubKickConfirm</source>
+            <translation>Remove from hub</translation>
         </message>
     </context>
     <context>
@@ -26313,6 +26413,33 @@ Reached at %2</translation>
         <message>
             <source>action.addFriend.text</source>
             <translation>Add friend</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusServerBlockDialog</name>
+        <message>
+            <source>label.plexusServerBlockTitle</source>
+            <translation>Block a server</translation>
+        </message>
+        <message>
+            <source>label.plexusServerBlockLinkTitle</source>
+            <translation>Block %1?</translation>
+        </message>
+        <message>
+            <source>label.plexusServerBlockText</source>
+            <translation>Any server, linked or not, by its fingerprint. A link to it is cut and refused, and nothing from it reaches anyone here, until you unblock it under Blocked servers.</translation>
+        </message>
+        <message>
+            <source>label.plexusServerBlockLinkText</source>
+            <translation>The link to %1 is cut and refused until you unblock it under Blocked servers. Nothing from it reaches anyone here meanwhile; the link itself stays.</translation>
+        </message>
+        <message>
+            <source>button.plexusServerBlock</source>
+            <translation>Block server</translation>
+        </message>
+        <message>
+            <source>error.plexusServerBlockRefused</source>
+            <translation>That is this server, or a server blocked already.</translation>
         </message>
     </context>
 </TS>

@@ -24307,6 +24307,26 @@ Erreicht unter %2</translation>
             <source>error.plexusUserBlockFormat</source>
             <translation>Gib einen Namen ein, oder # und die ID (#4021).</translation>
         </message>
+        <message>
+            <source>label.plexusOwnTitle</source>
+            <translation>Dieser Server</translation>
+        </message>
+        <message>
+            <source>label.plexusOwnCardNote</source>
+            <translation>Gib dem Betreiber des anderen Servers diesen Fingerabdruck und die Adresse, unter der er diesen Server erreicht. Die Verbindung steht, sobald beide Seiten einander hinzugefügt haben.</translation>
+        </message>
+        <message>
+            <source>button.plexusCopyFingerprint</source>
+            <translation>Fingerabdruck dieses Servers kopieren</translation>
+        </message>
+        <message>
+            <source>button.plexusBlockServer</source>
+            <translation>Server blockieren</translation>
+        </message>
+        <message>
+            <source>button.plexusBlockLink</source>
+            <translation>Blockieren</translation>
+        </message>
     </context>
     <context>
         <name>PlexusKeyDialog</name>
@@ -24674,6 +24694,22 @@ Erreicht unter %2</translation>
     <context>
         <name>HubList</name>
         <message>
+            <source>label.hubMembersMany</source>
+            <translation>%1 Mitglieder</translation>
+        </message>
+        <message>
+            <source>label.hubMembersOne</source>
+            <translation>1 Mitglied</translation>
+        </message>
+        <message>
+            <source>label.hubServersMany</source>
+            <translation>%1 Server</translation>
+        </message>
+        <message>
+            <source>label.hubServersOne</source>
+            <translation>1 Server</translation>
+        </message>
+        <message>
             <source>tooltip.hubHostedOn</source>
             <translation>Gehostet auf %1</translation>
         </message>
@@ -24691,7 +24727,7 @@ Erreicht unter %2</translation>
         </message>
         <message>
             <source>label.hubCardLine</source>
-            <translation>%1 · %2 Server · %3 Mitglieder</translation>
+            <translation>%1 · %2 · %3</translation>
         </message>
         <message>
             <source>button.hubJoining</source>
@@ -24774,6 +24810,10 @@ Erreicht unter %2</translation>
     </context>
     <context>
         <name>HubUiController</name>
+        <message>
+            <source>label.hubMembersCountOneServer</source>
+            <translation>%1 · 1 Server</translation>
+        </message>
         <message>
             <source>error.hubJoinsStopped</source>
             <translation>Dein Server lässt seine Mitglieder diesem Hub nicht mehr beitreten.</translation>
@@ -25591,6 +25631,30 @@ Erreicht unter %2</translation>
             <source>error.hubMoveNone</source>
             <translation>Für diesen Hub läuft kein Umzug mehr.</translation>
         </message>
+        <message>
+            <source>label.hubLeaveTitle</source>
+            <translation>%1 verlassen?</translation>
+        </message>
+        <message>
+            <source>label.hubLeaveText</source>
+            <translation>Dieser Server verlässt den Hub, und seine %1 beigetretenen Mitglieder verlassen ihn mit. Zurück geht es nur mit einer neuen Einladung seines Hosts.</translation>
+        </message>
+        <message>
+            <source>button.hubLeaveConfirm</source>
+            <translation>Hub verlassen</translation>
+        </message>
+        <message>
+            <source>label.hubRemoveServerTitle</source>
+            <translation>%1 aus %2 entfernen?</translation>
+        </message>
+        <message>
+            <source>label.hubRemoveServerText</source>
+            <translation>%1 und seine Mitglieder verlassen den Hub. Zurück geht es nur mit einer neuen Einladung.</translation>
+        </message>
+        <message>
+            <source>button.hubRemoveServerConfirm</source>
+            <translation>Server entfernen</translation>
+        </message>
     </context>
     <context>
         <name>HubNewDialog</name>
@@ -25687,6 +25751,18 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.hubChannelMaxStreams</source>
             <translation>Höchstens so viele Streams gleichzeitig</translation>
+        </message>
+        <message>
+            <source>label.hubChannelRemoveTitle</source>
+            <translation>%1 entfernen?</translation>
+        </message>
+        <message>
+            <source>label.hubChannelRemoveText</source>
+            <translation>Seine Beiträge und Dateien werden auf jedem Server des Hubs gelöscht. Das lässt sich nicht rückgängig machen.</translation>
+        </message>
+        <message>
+            <source>button.hubChannelRemoveConfirm</source>
+            <translation>Kanal entfernen</translation>
         </message>
     </context>
     <context>
@@ -25793,6 +25869,30 @@ Erreicht unter %2</translation>
         <message>
             <source>button.hubRolesGive</source>
             <translation>Rolle geben</translation>
+        </message>
+        <message>
+            <source>label.hubRolesMember</source>
+            <translation>Mitglied suchen</translation>
+        </message>
+        <message>
+            <source>button.hubRolesKick</source>
+            <translation>Aus dem Hub entfernen</translation>
+        </message>
+        <message>
+            <source>button.hubRolesBan</source>
+            <translation>Verbannen …</translation>
+        </message>
+        <message>
+            <source>label.hubKickTitle</source>
+            <translation>%1 aus %2 entfernen?</translation>
+        </message>
+        <message>
+            <source>label.hubKickText</source>
+            <translation>Die Person verlässt den Hub und kann wieder beitreten, solange sie nicht verbannt ist. Ihre Beiträge bleiben.</translation>
+        </message>
+        <message>
+            <source>button.hubKickConfirm</source>
+            <translation>Aus dem Hub entfernen</translation>
         </message>
     </context>
     <context>
@@ -26313,6 +26413,33 @@ Erreicht unter %2</translation>
         <message>
             <source>action.addFriend.text</source>
             <translation>Freund hinzufügen</translation>
+        </message>
+    </context>
+    <context>
+        <name>PlexusServerBlockDialog</name>
+        <message>
+            <source>label.plexusServerBlockTitle</source>
+            <translation>Server blockieren</translation>
+        </message>
+        <message>
+            <source>label.plexusServerBlockLinkTitle</source>
+            <translation>%1 blockieren?</translation>
+        </message>
+        <message>
+            <source>label.plexusServerBlockText</source>
+            <translation>Jeder Server, verbunden oder nicht, über seinen Fingerabdruck. Eine Verbindung zu ihm wird getrennt und abgewiesen, und nichts von ihm erreicht hier jemanden, bis du ihn unter „Blockierte Server“ freigibst.</translation>
+        </message>
+        <message>
+            <source>label.plexusServerBlockLinkText</source>
+            <translation>Die Verbindung zu %1 wird getrennt und abgewiesen, bis du ihn unter „Blockierte Server“ freigibst. Bis dahin erreicht nichts von ihm hier jemanden; die Verbindung selbst bleibt bestehen.</translation>
+        </message>
+        <message>
+            <source>button.plexusServerBlock</source>
+            <translation>Server blockieren</translation>
+        </message>
+        <message>
+            <source>error.plexusServerBlockRefused</source>
+            <translation>Das ist dieser Server oder ein bereits blockierter Server.</translation>
         </message>
     </context>
 </TS>

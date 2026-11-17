@@ -343,11 +343,11 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     });
     connect(edit_, &QPushButton::clicked, this, &MemberCardView::editProfileRequested);
     connect(block_, &QPushButton::clicked, this, [this] {
-        const bool blocked = synapsys::network::BlockedUsers::instance().contains(QString::number(info_.userId));
+        const bool blocked = synapsys::network::BlockedUsers::instance().contains(blockKey());
         emit blockRequested(info_.userId, !blocked);
     });
     connect(&synapsys::network::BlockedUsers::instance(), &synapsys::network::BlockedUsers::changed, this,
-            [this](const QString& userId) { if (userId.isEmpty() || userId == QString::number(info_.userId)) refreshBlock(); });
+            [this](const QString& userId) { if (userId.isEmpty() || userId == blockKey()) refreshBlock(); });
 
     connect(session_, &synapsys::session::ClientSession::rolesChanged, this, [this] { if (isVisible()) rebuildPills(); });
 }
@@ -388,7 +388,7 @@ void MemberCardView::rebuildPills() {
     QVector<Group> all{ Group{} };
     QVector<quint64> offered;
 
-    const bool mayChange = actionsEnabled_ && info_.userId != 0 && session_->mayChangeRolesOf(info_.userId, info_.roles);
+    const bool mayChange = actionsEnabled_ && info_.userId != 0 && !info_.remote && session_->mayChangeRolesOf(info_.userId, info_.roles);
     for (const RoleDef& r : roles) {
         if (r.divider) {
             all.append(Group{ r.name, {} });
@@ -575,7 +575,8 @@ void MemberCardView::setInfo(const Info& info) {
     expanded_ = false;
     info_ = info;
 
-    noteFor_ = info_.userId;
+    // Notes are kept by this server's user ids: none for someone it does not hold.
+    noteFor_ = info_.remote ? 0 : info_.userId;
     {
         QSignalBlocker quiet(note_);
         note_->setPlainText(synapsys::network::MemberNotes::instance().note(QString::number(info_.userId)));
@@ -626,7 +627,7 @@ void MemberCardView::refreshTimeout() {
 
     // Ended early by whoever may time them out, as the server checks it.
     const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
-    endTimeout_->setVisible(actionsEnabled_ && !self && session_->can(TimeoutMembers) && session_->outranks(info_.roles));
+    endTimeout_->setVisible(actionsEnabled_ && !self && !info_.remote && session_->can(TimeoutMembers) && session_->outranks(info_.roles));
 
     if (!timeoutTick_->isActive() && isVisible()) timeoutTick_->start();
 }
@@ -776,7 +777,7 @@ void MemberCardView::updateButtons() {
     // offers the profile instead.
     const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
 
-    const bool message = actionsEnabled_ && !self && !info_.banned && info_.userId != 0;
+    const bool message = actionsEnabled_ && !self && !info_.banned && info_.userId != 0 && (!info_.remote || info_.remote->message);
     const bool block = actionsEnabled_ && !self && info_.userId != 0;
     message_->setVisible(message);
     block_->setVisible(block);
@@ -784,7 +785,7 @@ void MemberCardView::updateButtons() {
     refreshBlock();
 
     // Notes are about other people, and there is nowhere to keep one until the account's key is known.
-    const bool notes = actionsEnabled_ && !self && info_.userId != 0 && synapsys::network::MemberNotes::instance().isOpen();
+    const bool notes = actionsEnabled_ && !self && info_.userId != 0 && !info_.remote && synapsys::network::MemberNotes::instance().isOpen();
     noteHeading_->setVisible(notes);
     note_->setVisible(notes);
     edit_->setVisible(actionsEnabled_ && self && info_.userId != 0);
@@ -794,7 +795,11 @@ void MemberCardView::updateButtons() {
 
 bool MemberCardView::mayCopyId() const {
     // A moderator's, on every card, their own included; never on a preview.
-    return actionsEnabled_ && info_.userId != 0 && session_->mayOpenMembersPage();
+    return actionsEnabled_ && info_.userId != 0 && !info_.remote && session_->mayOpenMembersPage();
+}
+
+QString MemberCardView::blockKey() const {
+    return info_.remote ? info_.remote->blockKey : QString::number(info_.userId);
 }
 
 void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
@@ -804,8 +809,9 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
     synapsys::ui::Menu menu(this);
     const QAction* copy = mayCopyId() ? menu.addAction(synapsys::ui::menuIcon(u"id"), tr("action.copyUserId")) : nullptr;
     // Add friend (17h): hidden for a friend, for oneself and when friends are not wired.
-    if (info_.userId != 0) synapsys::ui::friends::addEntry(menu, QString(), userId, QString(), QString());
-    if (extendMenu_ && actionsEnabled_ && info_.userId != 0) extendMenu_(menu, info_.userId);
+    if (info_.remote) synapsys::ui::friends::addEntry(menu, info_.remote->fp, info_.remote->userId, info_.remote->username, info_.remote->alias);
+    else if (info_.userId != 0) synapsys::ui::friends::addEntry(menu, QString(), userId, QString(), QString());
+    if (extendMenu_ && actionsEnabled_ && info_.userId != 0 && !info_.remote) extendMenu_(menu, info_.userId);
     if (menu.isEmpty()) {
         QFrame::contextMenuEvent(event);
         return;
@@ -892,17 +898,18 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     }
 
     // Presence, set into the avatar's corner on a ring of the card colour;
-    // grey for someone not connected.
+    // grey for someone not connected. None for someone this server does not hold: it is not known here (17h-fix).
     const PresenceAvatar::Mark mark = info_.banned ? PresenceAvatar::Mark::Banned : info_.mark;
     const QRectF dot = presenceDot().adjusted(4, 4, -4, -4);
-    p.setBrush(cardColour);
-    p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
-
-    if (mark == PresenceAvatar::Mark::None) {
-        p.setBrush(PresenceAvatar::offline());
-        p.drawEllipse(dot);
-    } else {
-        PresenceAvatar::drawMark(&p, dot, mark, false, cardColour);
+    if (!info_.remote) {
+        p.setBrush(cardColour);
+        p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
+        if (mark == PresenceAvatar::Mark::None) {
+            p.setBrush(PresenceAvatar::offline());
+            p.drawEllipse(dot);
+        } else {
+            PresenceAvatar::drawMark(&p, dot, mark, false, cardColour);
+        }
     }
 
     // The status as a thought bubble: two small circles rising from the
@@ -933,7 +940,7 @@ void MemberCardView::saveNote() {
 
 void MemberCardView::refreshBlock() {
     // Blocking is a warning's red; unblocking is plain.
-    const bool blocked = synapsys::network::BlockedUsers::instance().contains(QString::number(info_.userId));
+    const bool blocked = synapsys::network::BlockedUsers::instance().contains(blockKey());
     block_->setText(blocked ? tr("button.unblockMember") : tr("button.blockMember"));
 
     const char* style = blocked ? "secondary" : "destructive";

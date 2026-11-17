@@ -1236,6 +1236,31 @@ private slots:
         QVERIFY(std::none_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_OP; }));
     }
 
+    // 17h-fix: mentions in hub posts: typed names to tokens, tokens back to what the reader shows, nothing else touched.
+    void mentions() {
+        const QString fpA(64, QLatin1Char('a')), fpB(64, QLatin1Char('b'));
+        const QString ch(32, QLatin1Char('c'));
+        QCOMPARE(personToken(fpA, QStringLiteral("7")), QStringLiteral("<@hub:") + fpA + QStringLiteral("/7>"));
+        QVERIFY(personToken(QStringLiteral("xyz"), QStringLiteral("7")).isEmpty());
+        QVERIFY(personToken(fpA, QStringLiteral("07")).isEmpty());
+        QVERIFY(channelToken(QStringLiteral("nope")).isEmpty());
+
+        const QVector<QPair<QString, QString>> people{ { QStringLiteral("ada"), personToken(fpA, QStringLiteral("1")) },
+                                                       { QStringLiteral("ada@basalt"), personToken(fpB, QStringLiteral("2")) } };
+        const QVector<QPair<QString, QString>> channels{ { QStringLiteral("general"), channelToken(ch) } };
+        const QString encoded = encodeMentions(QStringLiteral("hi @ada and @Ada@basalt in #general, not me@ada or @adam #generally"),
+                                               people, channels);
+        QCOMPARE(encoded, QStringLiteral("hi ") + people[0].second + QStringLiteral(" and ") + people[1].second + QStringLiteral(" in ")
+                              + channels[0].second + QStringLiteral(", not me@ada or @adam #generally"));
+
+        // Back: a person and a channel each as the reader's callbacks say; a broken token stays as it was.
+        const QString shown = mapMentions(encoded + QStringLiteral(" <@hub:") + fpA + QStringLiteral("/0>"),
+            [](const QString& fp, const QString& id) { return QStringLiteral("[") + fp.left(1) + id + QStringLiteral("]"); },
+            [](const QString& id) { return QStringLiteral("{") + id.left(2) + QStringLiteral("}"); });
+        QCOMPARE(shown, QStringLiteral("hi [a1] and [b2] in {cc}, not me@ada or @adam #generally <@hub:") + fpA + QStringLiteral("/0>"));
+        QCOMPARE(mapMentions(QStringLiteral("plain <@12> words"), nullptr, nullptr), QStringLiteral("plain <@12> words"));
+    }
+
     // D12: waiting acts and read positions through the sealed file and back; a wrong key opens nothing.
     void storeRoundTrip() {
         const QString account(32, QLatin1Char('A'));

@@ -8,9 +8,14 @@
 #pragma once
 
 #include <QByteArray>
+#include <QColor>
 #include <QFrame>
+#include <QRect>
 #include <QString>
 #include <QVector>
+
+#include <functional>
+#include <optional>
 
 class QLabel;
 class QPushButton;
@@ -52,7 +57,20 @@ public:
         QString text;
     };
 
+    /** @brief How this server's roster shows one of its members (17h-fix): their presence, own status line, name color. */
+    struct LocalLook {
+        int status = -1;       ///< UsersTreeModel::UserStatus; -1 when not known (no mark, no fade).
+        QString customStatus;  ///< The line they chose; shown in the hub detail's place, the detail then on hover.
+        QColor nameColor;      ///< Their highest colored role's color; invalid for the default.
+    };
+
     explicit HubSidePanel(QWidget* parent = nullptr);
+
+    /** @brief Where this server's members' looks come from (the roster), by user id; set once at start-up. */
+    static void setLocalLooks(std::function<std::optional<LocalLook>(const QString& userId)> source);
+
+    /** @brief This server's roster changed (presence, status lines, roles): every members panel draws again. */
+    static void localLooksChanged();
 
     /**
      * @brief The members, by server (board HubChannel).
@@ -77,6 +95,9 @@ public:
     /** @brief Opens the menu of the member shown at @p pos (the people's own coordinates), as a right click does; for the harness. */
     void requestMenuAt(const QPoint& pos);
 
+    /** @brief Clicks the member shown at @p pos (the people's own coordinates), as a left click does; for the harness. */
+    void requestClickAt(const QPoint& pos);
+
     /** @return Where a member's row is, in the people view's coordinates; an empty rect when they are not listed. */
     QRect personRect(const QString& fp, const QString& userId) const;
 
@@ -86,6 +107,9 @@ signals:
 
     /** @brief A member the viewer may act on was right-clicked: their menu at @p globalPos (17g-6a). */
     void personMenuRequested(const QString& fp, const QString& userId, const QPoint& globalPos);
+
+    /** @brief A member's row was clicked: their card beside @p globalRowRect, their row on the screen (17h-fix). */
+    void personClicked(const QString& fp, const QString& userId, const QRect& globalRowRect);
 
 protected:
     void changeEvent(QEvent* event) override;

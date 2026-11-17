@@ -3,7 +3,9 @@
  * @brief The screens of hub calls (17g-6c, protocol 67): who is in each voice and streaming channel's call under its row
  *        in the Hubs list, the hub voice page (the local voice channel's rooms panel with the lobby alone, and a shared
  *        screen while one watches it), the hub streaming page (the local streaming panel), the call panel at the foot of
- *        the left column, the moderator's menu on a participant, and what a refused or ended call says.
+ *        the left column, the moderator's menu on a participant, and what a refused or ended call says; 17h-fix: a
+ *        streaming channel's Join voice and Start streaming in the header, and the channel page's own call panels (the
+ *        rooms, the streams with the chat in the right column's People/Chat, windows and theatre) instead of copies.
  *
  * Reads VoiceController (the call) and HubController (names, pictures, ranks) and draws; what is clicked goes back to
  * VoiceController. Owned by HubUiController.
@@ -34,6 +36,7 @@ namespace synapsys::ui { class IUserPrompts; }
 namespace synapsys::controller {
 
     class HubController;
+    class StreamViewController;
 
     /**
      * @class HubCallUi
@@ -59,6 +62,12 @@ namespace synapsys::controller {
 
         /** @brief Logged in (again): every hub's calls are asked for anew as its list comes. */
         void onConnected() { listed_.clear(); }
+
+        /**
+         * @brief The channel page's streaming controller (17h-fix): it draws a hub streaming call's windows, theatre and
+         *        Start streaming's menu from this controller as its HubSource. Call before connectSignals().
+         */
+        void setStreamView(StreamViewController* streamView);
 
         /** @brief The general words for an error code (MessageController::getErrorMessage), for those without words here. */
         void setErrorText(std::function<QString(const QString&)> errorText) { errorText_ = std::move(errorText); }
@@ -89,6 +98,12 @@ namespace synapsys::controller {
 
         /** @return The place of a hub's call channel; empty when there is no such joined call channel. */
         HubCallPlace placeOf(const QString& hubKey, const QString& channelId) const;
+
+        /**
+         * @brief A streaming channel's header (17h-fix), as a channel's: Join voice while only watching or outside, Start
+         *        streaming, Grid/Focus tabs in the call; taken off when anything else is open. Call after the bar is set.
+         */
+        void refreshBar();
 
     signals:
         /** @brief Who is in a call channel's call changed: the Hubs list's rows under it follow. */
@@ -139,8 +154,19 @@ namespace synapsys::controller {
         void updateWatched();
         void applyStreamSound();
 
-        /** @brief The picker for a stream (a streaming channel) or a screen (a voice channel). */
+        /**
+         * @brief The picker for a stream (a streaming channel) or a screen (a voice channel); from outside a streaming
+         *        channel's call (17h-fix) it joins to watch and goes live once in, as a channel's Start streaming does.
+         */
         void openGoLive(bool camera);
+
+
+
+        /** @brief The streaming page's People tab, as a channel's. */
+        void refreshSide(const QVector<Face>& faces);
+
+        /** @return Who is live in @p place's call, as its tiles show them on this device. */
+        QVector<StreamView> liveTiles(const HubCallPlace& place, const QVector<Face>& faces) const;
 
         /** @brief Says why the host refused something of the call. */
         void onRefused(const HubCallPlace& place, const QString& what, const QString& error);
@@ -174,6 +200,7 @@ namespace synapsys::controller {
         quint64 focused_ = 0;
         QSet<quint64> paused_;
         QString streamsOf_;                  ///< The call those belong to.
+        QPointer<StreamViewController> streamView_;
         int lastLevel_ = 1;
     };
 }

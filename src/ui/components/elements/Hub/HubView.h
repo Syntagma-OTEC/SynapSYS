@@ -6,9 +6,9 @@
  * The list is a UiMessageView with its own UiMessageModel and UiMessageDelegate, filled by HubUiController; this
  * page only lays them out, lights the row under the pointer, and says what is typed.
  *
- * A voice or streaming channel (17g-6c) shows its call over its posts, as a local one has its chat under it: the local
- * voice channel's rooms panel with the lobby alone (and a shared screen while one watches it), or the streaming
- * channel's panel; HubCallUi fills them.
+ * A voice or streaming channel (17g-6c) shows the channel page's own call panels (17h-fix: ChatPage lends them at
+ * callIndex()): the voice rooms over the posts, or the streams with the posts in the right column's Chat tab
+ * (setChatBeside()), as a channel's; HubCallUi fills them.
  *
  * A hub on its way to another host (17g-6d) shows a banner with the move's progress over its posts while posting is
  * paused, and once it moved a notice that it lives on its new host, closed by its cross.
@@ -22,11 +22,9 @@
 
 class DynQTextEdit;
 class QLabel;
+class QBoxLayout;
 class QProgressBar;
 class QPushButton;
-class RoomSharePanel;
-class StreamPanel;
-class VoiceRoomsPanel;
 class UiMessageDelegate;
 class UiMessageModel;
 class UiMessageView;
@@ -98,22 +96,20 @@ public:
     /** @brief What the page shows: a text channel's posts and composer, or a call (17g-6c). */
     enum class Mode { Posts, Voice, Streaming };
 
-    /** @brief Shows a text channel's posts, or a voice or streaming channel's call over them. */
+    /** @brief What the open channel is: a text channel's posts, or a voice or streaming channel's call (HubCallUi). */
     void setMode(Mode mode);
 
     Mode mode() const { return mode_; }
 
-    /** @brief A voice channel's people (the lobby alone), as the local voice channel shows its rooms. */
-    VoiceRoomsPanel* callRooms() const { return callRooms_; }
+    /** @return The layout and place the channel page's call panels are lent to (ChatPage::placeCallPanels()). */
+    QBoxLayout* callLayout() const;
+    int callIndex() const;
 
-    /** @brief A voice channel's screen, while one watches it, in the rooms' place. */
-    RoomSharePanel* callShare() const { return callShare_; }
+    /** @brief The posts and the composer in @p host's layout (a streaming channel's Chat tab), or back here for nullptr. */
+    void setChatBeside(QWidget* host);
 
-    /** @brief In a voice channel: the screen watched takes the rooms' place, or the rooms come back. */
-    void setWatching(bool watching);
-
-    /** @brief A streaming channel's streams, as the local streaming channel shows them. */
-    StreamPanel* callStreams() const { return callStreams_; }
+    /** @return Whether the posts are beside, in another widget. */
+    bool chatBeside() const;
 
     /** @brief Why a call cannot be joined from here, over it ("Voice in <hub> needs <server> to relay calls."); empty hides it. */
     void setCallNote(const QString& note);
@@ -156,9 +152,6 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
-    /** @brief The call's share of the height and the posts': a stream or a watched screen takes most of it. */
-    void fitCall();
-
     QFrame* banner_ = nullptr;
     QFrame* move_ = nullptr;          ///< The move's banner (moving) or notice (moved).
     QLabel* moveIcon_ = nullptr;
@@ -184,9 +177,5 @@ private:
 
     // 17g-6c:
     Mode mode_ = Mode::Posts;
-    QFrame* call_ = nullptr;
     QLabel* callNote_ = nullptr;
-    VoiceRoomsPanel* callRooms_ = nullptr;
-    RoomSharePanel* callShare_ = nullptr;
-    StreamPanel* callStreams_ = nullptr;
 };

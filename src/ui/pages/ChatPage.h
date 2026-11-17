@@ -27,6 +27,7 @@ class ChannelPlaceholder;
 class QFrame;
 class QLabel;
 class QPushButton;
+class QBoxLayout;
 class QHBoxLayout;
 class SearchPanel;
 class InboxPanel;
@@ -155,6 +156,16 @@ public:
 
     /** @return A streaming channel's People and Chat, in the members list's place while one is open. */
     StreamSide* streamSide() const { return streamSide_; }
+
+    /**
+     * @brief Lends a channel call's panels (the voice rooms, the watched room screen, the streams) to another page's
+     *        @p layout at @p index, in their order and with their shares of the height, so a Plexus Hub's call channel
+     *        shows the same page as a channel's (17h-fix); nullptr gives them back over the chat here.
+     */
+    void placeCallPanels(QBoxLayout* layout, int index);
+
+    /** @return Whether the call panels are lent to another page. */
+    bool callPanelsLent() const { return callPanelsLent_; }
 
     /** @brief Above one's own panel while in a call. */
     VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
@@ -565,6 +576,7 @@ private:
     /** @brief The messages' page in the middle, its composer wanted; showMessages() without moving the chat. */
     void showMessagesPage();
     bool chatBeside_ = false;
+    bool callPanelsLent_ = false;   ///< placeCallPanels(): on another page.
     ChannelPlaceholder* placeholder_ = nullptr;
     RulesView*      rulesView_     = nullptr;
     RolesView*      rolesView_     = nullptr;

@@ -16,9 +16,7 @@
 #include <QStyle>
 
 namespace {
-    constexpr int kRowHeight = 44;
     constexpr int kGroupHeight = 28; ///< A group's heading row, its name centred in it.
-    constexpr int kAvatar    = 32;
     /** @brief How far an offline member fades back. */
     constexpr qreal kOfflineOpacity = 0.45;
 }
@@ -70,11 +68,30 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     // Someone not connected steps back, and comes forward again when pointed at.
     const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
     const bool hovered = option.state & QStyle::State_MouseOver;
-    if (!UsersTreeModel::isPresent(status) && !hovered && !chosen) painter->setOpacity(kOfflineOpacity);
+    MemberLook look;
+    look.picture = avatarFor(index, kAvatar, option.palette);
+    look.mark = UsersTreeModel::markFor(status);
+    look.faded = !UsersTreeModel::isPresent(status) && !hovered && !chosen;
+    look.name = index.data(UsersTreeModel::ShownNameRole).toString();
+    // The highest coloured role colours the name.
+    const QColor roleColour = index.data(UsersTreeModel::RoleColorRole).value<QColor>();
+    look.nameColor = option.state & QStyle::State_Selected ? option.palette.highlightedText().color()
+                   : roleColour.isValid() ? roleColour : option.palette.text().color();
+    look.second = index.data(UsersTreeModel::CustomStatusRole).toString();
+    look.timedOut = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();
+    paintMember(painter, rect, look, option.font, option.palette, host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
+
+    painter->restore();
+}
+
+void UsersItemDelegate::paintMember(QPainter* painter, const QRect& rect, const MemberLook& look, const QFont& base,
+                                    const QPalette& palette, qreal dpr) {
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    if (look.faded) painter->setOpacity(kOfflineOpacity);
 
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
-    PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), UsersTreeModel::markFor(status),
-                          host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
+    PresenceAvatar::paint(painter, avatarRect, look.picture, look.mark, dpr);
 
     // The name, and under it the member's status if they set one; a name on
     // its own sits in the middle of the row.
@@ -82,46 +99,34 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
     // right(), not width(): the row does not necessarily start at x = 0, and
     // subtracting an absolute x from a width collapses the rectangle when it does not.
     // A time-out in force: an amber clock at the right end, the text kept clear of it.
-    const bool timedOut = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();
     const int clock = 14;
-    const int textW = std::max(0, rect.right() - 8 - textX - (timedOut ? clock + 6 : 0));
-    if (timedOut) {
+    const int textW = std::max(0, rect.right() - 8 - textX - (look.timedOut ? clock + 6 : 0));
+    if (look.timedOut) {
         const QColor amber = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle"));
-        painter->drawPixmap(rect.right() - 8 - clock, rect.top() + (rect.height() - clock) / 2,
-                            synapsys::ui::clockGlyph(clock, amber, host ? host->devicePixelRatioF() : qApp->devicePixelRatio()));
+        painter->drawPixmap(rect.right() - 8 - clock, rect.top() + (rect.height() - clock) / 2, synapsys::ui::clockGlyph(clock, amber, dpr));
     }
-    const QString shown = index.data(UsersTreeModel::ShownNameRole).toString();
-    const QString custom = index.data(UsersTreeModel::CustomStatusRole).toString();
 
-    QFont nameFont = option.font;
+    QFont nameFont = base;
     nameFont.setWeight(QFont::Medium);
     const QFontMetrics nfm(nameFont);
-
-    QFont statusFont = option.font;
-    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
+    const QFont statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, base);
     const QFontMetrics sfm(statusFont);
 
-    const int blockH = custom.isEmpty() ? nfm.height() : nfm.height() + sfm.height();
+    const int blockH = look.second.isEmpty() ? nfm.height() : nfm.height() + sfm.height();
     const int top = rect.top() + (rect.height() - blockH) / 2;
 
-    // The highest coloured role colours the name.
-    const QColor roleColour = index.data(UsersTreeModel::RoleColorRole).value<QColor>();
     painter->setFont(nameFont);
-    painter->setPen(option.state & QStyle::State_Selected
-        ? option.palette.highlightedText().color()
-        : roleColour.isValid() ? roleColour : option.palette.text().color());
-    painter->drawText(QRect(textX, top, textW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                      nfm.elidedText(shown, Qt::ElideRight, textW));
+    painter->setPen(look.nameColor.isValid() ? look.nameColor : palette.text().color());
+    painter->drawText(QRect(textX, top, textW, nfm.height()), Qt::AlignLeft | Qt::AlignVCenter, nfm.elidedText(look.name, Qt::ElideRight, textW));
 
-    if (!custom.isEmpty()) {
-        QColor muted = option.palette.text().color();
+    if (!look.second.isEmpty()) {
+        QColor muted = palette.text().color();
         muted.setAlphaF(0.62);
         painter->setFont(statusFont);
         painter->setPen(muted);
         painter->drawText(QRect(textX, top + nfm.height(), textW, sfm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                          sfm.elidedText(custom, Qt::ElideRight, textW));
+                          sfm.elidedText(look.second, Qt::ElideRight, textW));
     }
-
     painter->restore();
 }
 

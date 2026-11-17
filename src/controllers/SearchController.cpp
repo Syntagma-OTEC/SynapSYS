@@ -59,6 +59,8 @@ SearchController::SearchController(ChatPage* page, UiController* uiController, M
 
 void SearchController::connectSignals() {
     connect(page_->searchButton(), &QToolButton::clicked, this, [this] {
+        // A hub channel's search is its own (HubUiController, 17h-fix).
+        if (page_->isHubShown()) return;
         if (page_->isSearchShown()) close();
         else open();
     });

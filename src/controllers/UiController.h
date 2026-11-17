@@ -347,6 +347,15 @@ namespace synapsys::controller {
         void showMemberCard(quint64 userId, const QRect& anchor) { showCardFor(userId, anchor); }
 
         /**
+         * @brief A member's card from elsewhere (a Plexus Hub's lists, 17h-fix), beside @p anchor or to its left.
+         * @return false when the roster does not hold them (nothing shown).
+         */
+        bool showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf);
+
+        /** @brief Opens the composer's emoji picker over another composer (a Plexus Hub's, 17h-fix); see emojiTarget(). */
+        void openEmojiPicker(DynQTextEdit* composer);
+
+        /**
          * @brief Opens a link from a message, asking first when it is not what it says.
          * @param href Where it goes.
          * @param text What the message showed.

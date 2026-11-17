@@ -27,6 +27,7 @@
 #include <QVector>
 
 #include <functional>
+#include <optional>
 
 #include "src/model/Presence.h"
 #include "src/ui/components/delegates/PresenceAvatar.h"
@@ -60,6 +61,21 @@ public:
      * @struct Info
      * @brief Everything the card shows, as the roster carried it.
      */
+    /**
+     * @struct Remote
+     * @brief Someone this server's roster does not hold (17h-fix): a Plexus Hub member of another server, or one of this
+     *        server's who left it. The card then offers no roles, notes, ids or time-outs; Block goes by @c blockKey,
+     *        Message only when @c message, Add friend with their server.
+     */
+    struct Remote {
+        QString blockKey;      ///< BlockedUsers key: a user id here, "r<tag>-<id>" for another server's person.
+        QString fp;            ///< Their server's fingerprint; empty for this server.
+        QString userId;        ///< Their account's id there.
+        QString username;      ///< Their username there.
+        QString alias;         ///< Their server's alias here; empty for this server.
+        bool message = false;  ///< Whether Message shows (their server is linked here).
+    };
+
     struct Info {
         quint64          userId = 0;   ///< The member.
         QString          username;     ///< Their username.
@@ -73,6 +89,7 @@ public:
         PresenceAvatar::Mark mark = PresenceAvatar::Mark::None; ///< Their presence, as the corner of their picture shows it.
         bool             banned = false; ///< Whether they are banned.
         qint64           timedOutUntil = 0; ///< Until when they are timed out, in ms since the epoch; 0 when they are not.
+        std::optional<Remote> remote;  ///< Someone the roster does not hold (17h-fix); userId is then only the card's own number.
     };
 
     /** @brief Width of a card, in logical pixels. */
@@ -224,6 +241,9 @@ private:
     /** @return Whether the card's pictures move now: always, or with reduce motion on, under the pointer. */
     bool moving() const;
 
+
+    /** @return The key their block goes by: Remote::blockKey, else the user id. */
+    QString blockKey() const;
 
     /** @brief A moderator's menu: copy the member's id. */
     void contextMenuEvent(QContextMenuEvent* event) override;

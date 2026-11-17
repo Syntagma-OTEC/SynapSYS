@@ -5,8 +5,9 @@
  *        bar's Reply in thread, Pin and Remove, the Pinned and Threads pages and the open thread beside the channel,
  *        Edit channels from the Hubs list, blocked people hidden; 17g-6b: files in the composer and in posts, Retry of a
  *        post with files, the Search page; 17g-6c: voice and streaming channels (HubCallUi); 17g-6d: an owner's Move hub…
- *        and Cancel move, the banner while a hub moves and the notice once it moved; wired to HubController, which holds
- *        the state.
+ *        and Cancel move, the banner while a hub moves and the notice once it moved; 17h-fix: the composer's emoji picker,
+ *        @ and # mentions, GIFs, a member's card, the posts' right-click menu, the right column's controls for a hub, a
+ *        send's waiting state only after 5 s; wired to HubController, which holds the state.
  * @author SashexSRB
  */
 
@@ -30,6 +31,8 @@
 
 class ChatPage;
 class DynQTextEdit;
+class GifPicker;
+class MemberCard;
 class HubChannelsDialog;
 class SearchPanel;
 class HubJoinDialog;
@@ -42,7 +45,7 @@ class ThreadPanel;
 class UiMessageModel;
 class UiMessageView;
 
-namespace synapsys::network { class AttachmentTransfer; }
+namespace synapsys::network { class AttachmentTransfer; class GifService; }
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class IUserPrompts; }
 
@@ -183,6 +186,47 @@ namespace synapsys::controller {
         /** @brief Asks for a yes, then cancels a hub's move (its owner, until the switch). */
         void confirmCancelMove(const QString& hubKey);
 
+        // --- 17h-fix ---
+
+        /** @brief Opens the app's emoji picker over a composer (UiController's, shared with the channel's composer). */
+        void setEmojiPicker(std::function<void(DynQTextEdit*)> open) { openEmoji_ = std::move(open); }
+
+        /** @brief The shared picker chose an emoji for @p target: put in when it is a hub composer. */
+        void emojiPicked(DynQTextEdit* target, const QString& glyph);
+
+        /** @brief The shared picker chose one of this server's emoji for @p target (sent as :name:, as hubs show them). */
+        void customEmojiPicked(DynQTextEdit* target, quint64 id);
+
+        /** @brief Where GIFs are found (the channel composer's service). Call before connectSignals(). */
+        void setGifService(network::GifService* gifs) { gifs_ = gifs; }
+
+        /** @brief What a person's card and menu do outside the hub: this server's own card, a conversation, a block. */
+        struct PeopleActions {
+            std::function<bool(quint64 userId, const QRect& anchor, bool leftOf)> localCard;   ///< false when the roster lacks them.
+            std::function<void(const QString& peer, const QString& name)> startDm;           ///< A conversation by its key.
+            std::function<void(const QString& peer, bool block)> block;                      ///< A block by its key.
+            std::function<void(const QString& href, const QString& text)> openLink;          ///< A link in a post (UiController's).
+        };
+        void setPeopleActions(PeopleActions actions) { people_ = std::move(actions); }
+
+        /**
+         * @brief Opens a hub member's card beside @p anchor (global): this server's own card for its people, else the card
+         *        with name@alias, Message (their server linked here) and Block.
+         */
+        void showCard(const QString& fp, const QString& userId, const QRect& anchor, bool leftOf = false);
+
+        /** @return The hub's card of another server's person while one shows, for the UI harness. */
+        MemberCard* remoteCard() const;
+
+        /** @return A post's right-click menu at @p globalPos, open; nullptr when nothing is offered (UI harness too). */
+        QMenu* openPostMenu(UiMessageView* list, const QModelIndex& index, const QPoint& globalPos);
+
+        /** @brief How long a send waits before it shows as waiting: one confirmed sooner shows nothing (17h-fix). */
+        static constexpr qint64 kWaitShownMs = 5000;
+
+        /** @return Whether a waiting act shows as waiting now: failed, or sent at least kWaitShownMs ago. */
+        static bool waitShown(const hubwire::WaitingOp& op, qint64 nowMs);
+
     private:
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
@@ -261,8 +305,11 @@ namespace synapsys::controller {
         void showWhy(const QString& rowId);
         void reactFrom(const QModelIndex& index, const QString& key);
 
-        /** @return The model's number for a member: the same for one member in every hub, never a real account's. */
-        static quint64 numberOf(const QString& fp, const QString& userId);
+        /**
+         * @return The model's number for a member: the same for one member in every hub, never a real account's; @p salt
+         *         gives another such number for the same member (a mention of another server's person, a channel).
+         */
+        static quint64 numberOf(const QString& fp, const QString& userId, const char* salt = nullptr);
 
         /** @return This server's name. */
         QString homeName() const;
@@ -339,6 +386,45 @@ namespace synapsys::controller {
         /** @brief Sends the thread composer's words with its files, once all are uploaded. */
         void sendReplyWithFiles(const QString& text);
 
+        // --- 17h-fix ---
+
+        /** @brief The composers' @ and # lists, their pictures and shown names (both composers). */
+        void wireMentions(DynQTextEdit* composer);
+
+        /** @brief The hub's people and channels as the composers offer them and a send writes them; built when stale. */
+        void buildMentionNames() const;
+
+        /** @return What was typed with its @ and # mentions as the hub's tokens. */
+        QString encodeTyped(const QString& typed) const;
+
+        /** @return A post's words with its hub mentions as the list shows them (persons and channels registered). */
+        QString showMentions(const QString& hubKey, const QString& words);
+
+        /** @return A post's words with its hub mentions as plain words ("@name", "#channel"), for excerpts. */
+        QString plainMentions(const QString& hubKey, const QString& words) const;
+
+        /** @return A row's words as the composer takes them for an edit: the list's mention tokens typed again. */
+        QString typedAgain(const QString& body) const;
+
+        /** @brief A GIF picked in the picker: fetched (or taken from favorites), uploaded to the hub, then posted alone. */
+        void openGifPicker(bool reply, QWidget* anchor);
+        void sendGifWhenUp();
+
+        /** @brief The right column's Search, Pinned and Threads while a hub channel is open: lit and on as it is. */
+        void applyControls();
+
+        /** @brief Schedules the rows again for when the youngest waiting send turns kWaitShownMs old. */
+        void scheduleWaitShown(const QVector<hubwire::WaitingOp>& waiting, qint64 nowMs);
+
+        /** @brief A row's edit in its composer (the hover bar's Edit, the menu's). */
+        void beginEdit(const QModelIndex& index, bool inThread);
+
+        /** @brief A row deleted (one's own, a waiting send) or removed for everyone (a moderator's), asked first. */
+        void deleteRow(const QModelIndex& index, bool confirm);
+
+        /** @brief Whom a model number (an author or a mention) names. */
+        struct Person { QString fp; QString userId; };
+
         HubController* hubs_;
         QPointer<ChatPage> page_;          ///< Gone first when the window closes: pageGone() cuts what could reach it.
         session::ClientSession* session_;
@@ -404,5 +490,27 @@ namespace synapsys::controller {
         QSet<QString> movedNotices_;         ///< Hub keys whose "now lives on" notice shows until closed.
         QHash<QString, QStringList> moveLeaving_;   ///< Hub key -> servers that leave it at the switch (the owner's move answer).
         QSet<QString> movingSeen_;           ///< Open hubs shown moving: their leaving servers go when the move ends.
+
+        // 17h-fix:
+        std::function<void(DynQTextEdit*)> openEmoji_;
+        network::GifService* gifs_ = nullptr;
+        QPointer<GifPicker> gifPicker_;     ///< On the window: gone with it.
+        Tray gif_;                           ///< A picked GIF going up, posted alone once it is.
+        QHash<QString, QString> gifsToSend_; ///< GIF id -> its file name, while it is fetched.
+        PeopleActions people_;
+        QPointer<MemberCard> card_;          ///< Another server's person's card, on the window (this server's own is UiController's).
+        Person cardOf_;                      ///< Whom card_ shows.
+        QHash<quint64, Person> persons_;     ///< Model number -> whom it names (authors and mentions of the open lists).
+        QHash<quint64, QString> typed_;      ///< Model number (person or channel) -> how it is typed ("@ada@basalt", "#lobby").
+        QHash<quint64, QString> channelOf_;  ///< Channel number -> the hub channel's id.
+        QHash<QString, QString> channelNames_;  ///< The models' channel names by number.
+        bool namesGrew_ = false;             ///< messageFor() named someone new (refreshPost() hands the names on).
+        mutable bool mentionsStale_ = true;
+        mutable QStringList mentionNames_;   ///< As offered: "ada" (here), "kai@basalt" (elsewhere).
+        mutable QHash<QString, QString> mentionLabels_;   ///< Offered name -> shown name.
+        mutable QHash<QString, QString> mentionPictures_; ///< Offered name -> picture hash.
+        mutable QVector<QPair<QString, QString>> mentionTokens_;   ///< Offered name -> token.
+        mutable QVector<QPair<QString, QString>> channelTokens_;   ///< Channel name -> token.
+        QTimer* waitTimer_ = nullptr;        ///< scheduleWaitShown()'s.
     };
 }

@@ -1,7 +1,8 @@
 /**
  * @file PlexusDialogs.h
  * @brief The pop-ups of Server Settings › Plexus: comparing a linked server's new key, removing a link, and blocking
- *        one remote user (17g-3b).
+ *        one remote user (17g-3b); 17h-fix: blocking a server (a linked one, or by fingerprint), and the one yes-or-no
+ *        pop-up of the page's other destructive actions (Plexus and Hubs).
  * @author SashexSRB
  *
  * Both open over the main window with Overlay::open(), never as windows of
@@ -111,6 +112,55 @@ private:
 
     QComboBox* server_ = nullptr;
     QLineEdit* person_ = nullptr;
+    QLabel* error_ = nullptr;
+    QPushButton* block_ = nullptr;
+};
+
+/**
+ * @class PlexusConfirmDialog
+ * @brief "Do this?": a title, what it does, Cancel and a red way on (17h-fix); Cancel takes Enter. The caller acts on accepted().
+ */
+class PlexusConfirmDialog : public QDialog {
+    Q_OBJECT
+public:
+    /**
+     * @param objectName For the style sheet and the UI harness.
+     * @param title Its heading, already translated, names put in.
+     * @param text What it does, already translated.
+     * @param confirmText The red button's words.
+     * @param parent Parent widget.
+     */
+    PlexusConfirmDialog(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
+                        QWidget* parent = nullptr);
+};
+
+/**
+ * @class PlexusServerBlockDialog
+ * @brief Block a server (17h-fix, /plexus block-server): a linked one by its name, or any by a fingerprint typed in.
+ */
+class PlexusServerBlockDialog : public QDialog {
+    Q_OBJECT
+public:
+    /**
+     * @param alias A linked server's name, or empty to type a fingerprint.
+     * @param fingerprint That link's fingerprint; unused without @p alias.
+     * @param refused Fingerprints that cannot be blocked from here, as the wire writes them: this server's, the blocked ones.
+     * @param parent Parent widget.
+     */
+    PlexusServerBlockDialog(const QString& alias, const QString& fingerprint, const QStringList& refused, QWidget* parent = nullptr);
+
+    /** @return The fingerprint to block, as the wire writes it; empty until one reads right. */
+    QString fingerprint() const;
+
+    /** @return The fingerprint field, empty for a linked server; for the UI harness. */
+    QLineEdit* fingerprintField() const { return field_; }
+
+private:
+    void check();
+
+    QString fixed_;
+    QStringList refused_;
+    QLineEdit* field_ = nullptr;
     QLabel* error_ = nullptr;
     QPushButton* block_ = nullptr;
 };

@@ -12,10 +12,12 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/utils/TextSanitize.h"
 
+#include <QRegularExpression>
 #include <QSet>
 
 #include <sodium.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace synapsys::controller::hubwire {
@@ -1167,6 +1169,74 @@ QString viewText(const QString& hubKey, const QString& text, const QVector<FileR
             if (f.id == id) return localFileId(hubKey, f.id, f.hash);
         return QString();
     });
+}
+
+// --- Mentions in posts (17h-fix) ------------------------------------------------------------------------------
+
+QString personToken(const QString& wireFp, const QString& userId) {
+    if (!isFingerprint(wireFp) || !isUserId(userId)) return {};
+    return QStringLiteral("<@hub:") + wireFp + QLatin1Char('/') + userId + QLatin1Char('>');
+}
+
+QString channelToken(const QString& channelId) {
+    if (!isHexId(channelId)) return {};
+    return QStringLiteral("<#hub:") + channelId + QLatin1Char('>');
+}
+
+namespace {
+    /** @brief Turns "<mark>name" into its token, the longest names first (MessageMarkup::encodeRoleMentions' way). */
+    QString encodeNames(const QString& text, QChar mark, QVector<QPair<QString, QString>> names) {
+        std::sort(names.begin(), names.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+        const auto isNameChar = [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-') || c == QLatin1Char('.'); };
+        QString out;
+        int last = 0;
+        for (int pos = text.indexOf(mark); pos >= 0; pos = text.indexOf(mark, pos + 1)) {
+            // Not inside a word, an address, an entity or a token ("<@", "<#", "&#39;").
+            if (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('<') || text[pos - 1] == QLatin1Char('&')
+                            || text[pos - 1] == QLatin1Char('@') || text[pos - 1] == QLatin1Char('#')))
+                continue;
+            for (const auto& [name, token] : std::as_const(names)) {
+                if (name.isEmpty() || token.isEmpty()) continue;
+                if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
+                const int end = pos + 1 + int(name.size());
+                // A longer name or address goes on: "@ada" is not "@ada@basalt".
+                if (end < text.size() && (isNameChar(text[end]) || text[end] == QLatin1Char('@'))) continue;
+                out += text.mid(last, pos - last) + token;
+                last = end;
+                pos = end - 1;
+                break;
+            }
+        }
+        return out + text.mid(last);
+    }
+}
+
+QString encodeMentions(const QString& typed, const QVector<QPair<QString, QString>>& people,
+                       const QVector<QPair<QString, QString>>& channels) {
+    // Channels first: a channel's name may hold an '@', a person's never a '#'.
+    return encodeNames(encodeNames(typed, QLatin1Char('#'), channels), QLatin1Char('@'), people);
+}
+
+QString mapMentions(const QString& text, const std::function<QString(const QString&, const QString&)>& person,
+                    const std::function<QString(const QString&)>& channel) {
+    static const QRegularExpression token(QStringLiteral("<@hub:([0-9a-f]{64})/([1-9][0-9]{0,19})>|<#hub:([0-9a-f]{32})>"));
+    if (!text.contains(QLatin1String("hub:"))) return text;
+    QString out;
+    int last = 0;
+    for (auto it = token.globalMatch(text); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        QString shown;
+        if (m.capturedLength(3) > 0) {
+            if (!channel) continue;
+            shown = channel(m.captured(3));
+        } else {
+            if (!person || !isUserId(m.captured(2))) continue;
+            shown = person(m.captured(1), m.captured(2));
+        }
+        out += text.mid(last, m.capturedStart(0) - last) + shown;
+        last = m.capturedEnd(0);
+    }
+    return out + text.mid(last);
 }
 
 // --- Search (protocol 66) ------------------------------------------------------------------------------------

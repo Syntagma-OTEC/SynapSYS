@@ -25,7 +25,6 @@
 #include <QWidget>
 
 class ElidedLabel;
-class FlowRow;
 class QDialog;
 class QFrame;
 class QGridLayout;
@@ -119,6 +118,15 @@ public:
     /** @return "Block a remote user" while it is open, for the UI harness. */
     QDialog* userBlockDialog() const { return userBlockDialog_.data(); }
 
+    /**
+     * @brief Opens "Block a server" (17h-fix, /plexus block-server): for a linked server by its name, or with an empty
+     *        @p alias for a fingerprint typed in.
+     */
+    void openServerBlock(const QString& alias = QString());
+
+    /** @return "Block a server" while it is open, for the UI harness. */
+    QDialog* serverBlockDialog() const { return serverBlockDialog_.data(); }
+
     /** @return "name@alias", "#id@alias", or without "@alias" when the server is not known. */
     static QString blockedUserShown(const BlockedUser& user);
 
@@ -191,6 +199,8 @@ private:
     void showAddError(int field, const QString& text);
 
     // --- Building ---
+    /** @brief This server's own card (17h-fix): its name, its whole fingerprint, selectable, and Copy. */
+    void buildOwnCard(QVBoxLayout* column);
     void buildAddCard(QVBoxLayout* column);
     void buildTable(QVBoxLayout* column);
     void buildPanels(QVBoxLayout* column);
@@ -214,6 +224,9 @@ private:
 
     /** @brief Asks before removing a link. */
     void confirmRemove(const QString& alias);
+
+    /** @brief Sends a block or an unblock of a server by its fingerprint (wire form), its buttons held until the answer. */
+    void sendServerBlock(const QString& fingerprint, bool blocked);
 
     /** @brief Copies this server's fingerprint and says so on the button for a moment. */
     void copyOwnFingerprint();
@@ -271,8 +284,9 @@ private:
     QLabel* fingerprintError_ = nullptr;
     QLabel* formError_ = nullptr;
     QPushButton* addButton_ = nullptr;
-    FlowRow* ownLine_ = nullptr;
-    QLabel* ownLead_ = nullptr;
+    QFrame* ownCard_ = nullptr;
+    QLabel* ownTitle_ = nullptr;
+    ElidedLabel* ownName_ = nullptr;
     QLabel* ownFingerprintText_ = nullptr;
     QPushButton* copy_ = nullptr;
     QLabel* ownNote_ = nullptr;
@@ -295,6 +309,7 @@ private:
     QLabel* blockedHeading_ = nullptr;
     QVBoxLayout* blockedList_ = nullptr;
     QLabel* blockedNote_ = nullptr;
+    QPushButton* serverBlock_ = nullptr;
 
     QFrame* footer_ = nullptr;
     QGridLayout* footerGrid_ = nullptr;
@@ -306,4 +321,5 @@ private:
     QPointer<QDialog> keyDialog_;
     QPointer<QDialog> removeDialog_;
     QPointer<QDialog> userBlockDialog_;
+    QPointer<QDialog> serverBlockDialog_;
 };

@@ -5,7 +5,6 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
-#include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/server/PlexusDialogs.h"
@@ -75,9 +74,9 @@ namespace {
     /** @brief Narrower than this, the Add link fields go onto two lines. */
     constexpr int kFormOneLineFrom = 620;
 
-    /** @brief Groups of a fingerprint shown in the table, and in the own fingerprint's line. */
+    /** @brief Groups of a fingerprint shown in the table, and on each of the own fingerprint's two lines. */
     constexpr int kShortGroups = 3;
-    constexpr int kOwnGroups = 6;
+    constexpr int kOwnGroups = 8;
 
     /** @brief What is kept of the server's words: a link's name, its address, its last error, a feature. */
     constexpr qsizetype kErrorMax = 200;
@@ -208,6 +207,7 @@ PlexusSection::PlexusSection(QWidget* parent) : QWidget(parent) {
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(14);
 
+    buildOwnCard(column);
     buildAddCard(column);
     buildTable(column);
     buildPanels(column);
@@ -289,25 +289,46 @@ void PlexusSection::buildAddCard(QVBoxLayout* column) {
     formError_->hide();
     v->addWidget(formError_);
 
-    // This server's fingerprint, for the other operator, with Copy; once the server said it.
-    ownLine_ = new FlowRow(addCard_, 8);
-    ownLine_->setObjectName("plexusOwnLine");
-    ownLine_->setLineAlignment(Qt::AlignVCenter);
-    ownLead_ = label(QString(), "plexusOwnText", ownLine_);
-    ownFingerprintText_ = label(QString(), "plexusOwnFingerprint", ownLine_);
-    ownFingerprintText_->setFont(monospace(Text::FinePrint));
-    ownFingerprintText_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    copy_ = rowButton(QString(), "plexusCopy", ownLine_);
-    connect(copy_, &QPushButton::clicked, this, &PlexusSection::copyOwnFingerprint);
-    ownNote_ = label(QString(), "plexusOwnText", ownLine_);
-    ownLine_->addWidget(ownLead_);
-    ownLine_->addWidget(ownFingerprintText_);
-    ownLine_->addWidget(copy_);
-    ownLine_->addWidget(ownNote_);
-    ownLine_->hide();
-    v->addWidget(ownLine_);
-
     column->addWidget(addCard_);
+}
+
+void PlexusSection::buildOwnCard(QVBoxLayout* column) {
+    // This server, as the other operator needs it: its whole fingerprint, grouped and selectable, and Copy.
+    ownCard_ = new QFrame(this);
+    ownCard_->setObjectName("plexusOwnCard");
+    auto* v = new QVBoxLayout(ownCard_);
+    v->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
+    v->setSpacing(8);
+
+    auto* top = new QHBoxLayout;
+    top->setSpacing(12);
+    auto* names = new QVBoxLayout;
+    names->setSpacing(2);
+    ownTitle_ = label(QString(), "plexusCardTitle", ownCard_);
+    ownName_ = new ElidedLabel(ownCard_);
+    ownName_->setObjectName("plexusOwnText");
+    ownName_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    ownName_->hide();
+    names->addWidget(ownTitle_);
+    names->addWidget(ownName_);
+    top->addLayout(names, 1);
+    copy_ = rowButton(QString(), "plexusAction", ownCard_);
+    connect(copy_, &QPushButton::clicked, this, &PlexusSection::copyOwnFingerprint);
+    top->addWidget(copy_, 0, Qt::AlignVCenter);
+    v->addLayout(top);
+
+    // Two lines of eight groups, wrapped between groups where narrower: never cut short.
+    ownFingerprintText_ = label(QString(), "plexusOwnFingerprint", ownCard_);
+    ownFingerprintText_->setFont(monospace(Text::Meta));
+    ownFingerprintText_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    ownFingerprintText_->setWordWrap(true);   // narrower than eight groups: more lines, never cut short
+    v->addWidget(ownFingerprintText_);
+
+    ownNote_ = label(QString(), "plexusOwnText", ownCard_);
+    ownNote_->setWordWrap(true);
+    v->addWidget(ownNote_);
+    ownCard_->hide();
+    column->addWidget(ownCard_);
 }
 
 void PlexusSection::buildTable(QVBoxLayout* column) {
@@ -371,6 +392,11 @@ void PlexusSection::buildPanels(QVBoxLayout* column) {
     blockedNote_ = label(QString(), "plexusPanelNote", blockedPanel_);
     blockedNote_->setWordWrap(true);
     v->addWidget(blockedNote_);
+
+    // Any server by its fingerprint, linked or not (17h-fix, /plexus block-server).
+    serverBlock_ = rowButton(QString(), "plexusPanelAction", blockedPanel_);
+    connect(serverBlock_, &QPushButton::clicked, this, [this] { openServerBlock(); });
+    v->addWidget(serverBlock_, 0, Qt::AlignLeft);
     v->addStretch(1);   // Beside a taller panel (17g-3b): its lines stay at the top.
 
     panels_->addWidget(blockedPanel_, 0, 0);
@@ -428,9 +454,10 @@ void PlexusSection::retranslate() {
     address_->setAccessibleName(addressLabel_->text());
     fingerprint_->setAccessibleName(fingerprintLabel_->text());
     addButton_->setText(tr("button.plexusAdd"));
-    ownLead_->setText(tr("label.plexusOwnFingerprint"));
+    ownTitle_->setText(tr("label.plexusOwnTitle"));
     copy_->setText(tr("button.plexusCopy"));
-    ownNote_->setText(tr("label.plexusOwnNote"));
+    copy_->setAccessibleName(tr("button.plexusCopyFingerprint"));
+    ownNote_->setText(tr("label.plexusOwnCardNote"));
 
     const QStringList heads{ tr("label.plexusColumnServer"), tr("label.plexusColumnFingerprint"),
                              tr("label.plexusColumnFeatures"), tr("label.plexusColumnState"),
@@ -438,6 +465,7 @@ void PlexusSection::retranslate() {
     for (int i = 0; i < headerCells_.size(); ++i) headerCells_[i]->setText(heads.value(i).toUpper());
 
     blockedNote_->setText(tr("label.plexusBlockedNote"));
+    serverBlock_->setText(tr("button.plexusBlockServer"));
     footerLead_->setText(tr("label.plexusConsole"));
     footerCommands_->setText(QStringLiteral(
         "/plexus add | remove | pause | resume | approve | status | block-server | unblock-server | block-user | unblock-user"));
@@ -652,6 +680,7 @@ void PlexusSection::setAllowed(bool allowed) {
         blocked_.clear();
         blockedUsers_.clear();
         if (userBlockDialog_) userBlockDialog_->reject();
+        if (serverBlockDialog_) serverBlockDialog_->reject();
         ownFingerprint_.clear();
         loaded_ = false;
         stale_ = true;
@@ -917,6 +946,9 @@ QString PlexusSection::userBlockErrorText(const QString& code, const QString& al
 void PlexusSection::setHomeName(const QString& home) {
     if (home_ == home) return;
     home_ = home;
+    ownName_->setFullText(home_);
+    ownName_->setToolTip(synapsys::ui::plainToolTip(home_));
+    ownName_->setVisible(!home_.isEmpty());
     usersNote_->setText(tr("label.plexusUsersNote").arg(home_.isEmpty() ? tr("label.plexusThisServer") : home_));
 }
 
@@ -1142,6 +1174,20 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
         });
         buttons->addWidget(pause);
     }
+
+    // Block, or Unblock while blocked (17h-fix): the link stays, carrying nothing, until unblocked.
+    const QString wire = plexus::fingerprintWire(link.fingerprint);
+    if (!wire.isEmpty()) {
+        const bool blocked = link.state == State::Blocked;
+        QPushButton* block = rowButton(blocked ? tr("button.plexusUnblock") : tr("button.plexusBlockLink"), "plexusAction", row.actions);
+        block->setEnabled(!busy && !busyBlocked_.contains(wire));
+        connect(block, &QPushButton::clicked, this, [this, alias, wire, blocked] {
+            if (blocked) sendServerBlock(wire, false);
+            else openServerBlock(alias);
+        });
+        buttons->addWidget(block);
+    }
+
     QPushButton* remove = rowButton(tr("button.plexusRemove"), "plexusRemove", row.actions);
     remove->setEnabled(!busy);
     connect(remove, &QPushButton::clicked, this, [this, alias] { confirmRemove(alias); });
@@ -1174,10 +1220,12 @@ void PlexusSection::refresh() {
     if (!lastFetchError_.isEmpty()) empty_->setText(errorText(lastFetchError_));
     else empty_->setText(loaded_ ? tr("label.plexusEmpty") : tr("label.plexusLoading"));
 
-    // This server's fingerprint, once the server said it.
-    ownFingerprintText_->setText(plexus::fingerprintShown(ownFingerprint_, kOwnGroups));
-    ownFingerprintText_->setToolTip(synapsys::ui::plainToolTip(plexus::fingerprintShown(ownFingerprint_)));
-    ownLine_->setVisible(!ownFingerprint_.isEmpty());
+    // This server's fingerprint whole, in two lines of eight groups, once the server said it.
+    const QStringList groups = plexus::fingerprintGroups(ownFingerprint_);
+    ownFingerprintText_->setText(groups.isEmpty() ? plexus::fingerprintShown(ownFingerprint_)
+                                                  : groups.mid(0, kOwnGroups).join(QLatin1Char(' ')) + QLatin1Char('\n')
+                                                        + groups.mid(kOwnGroups).join(QLatin1Char(' ')));
+    ownCard_->setVisible(!ownFingerprint_.isEmpty());
 
     // The blocked servers, each with Unblock; "None" while there are none.
     while (QLayoutItem* item = blockedList_->takeAt(0)) {
@@ -1210,9 +1258,8 @@ void PlexusSection::refresh() {
         QPushButton* unblock = rowButton(tr("button.plexusUnblock"), "plexusAction", line);
         unblock->setEnabled(!busyBlocked_.contains(wire));
         connect(unblock, &QPushButton::clicked, this, [this, wire, unblock] {
-            busyBlocked_.insert(wire);
             unblock->setEnabled(false);
-            emit requestPlexus(MAGIC_PLEXUS_SERVER_BLOCK, QJsonObject{ { "fingerprint", wire }, { "blocked", false } });
+            sendServerBlock(wire, false);
         });
         h->addWidget(unblock);
         blockedList_->addWidget(line);
@@ -1228,6 +1275,7 @@ void PlexusSection::refresh() {
     }
     usersHeading_->setText(tr("label.plexusUsersHeading").arg(blockedUsers_.size()).toUpper());
     userBlock_->setEnabled(loaded_ && !links_.isEmpty());
+    serverBlock_->setEnabled(loaded_);
     if (blockedUsers_.isEmpty()) usersList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", usersPanel_));
     for (const BlockedUser& user : std::as_const(blockedUsers_)) {
         auto* line = new QWidget(usersPanel_);
@@ -1303,6 +1351,31 @@ void PlexusSection::confirmRemove(const QString& alias) {
     connect(dialog, &QDialog::accepted, this, [this, dialog] {
         if (linkNamed(dialog->alias())) sendFor(MAGIC_PLEXUS_LINK_REMOVE, QJsonObject{ { "alias", dialog->alias() } });
     });
+
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, this, options);
+}
+
+void PlexusSection::sendServerBlock(const QString& fingerprint, bool blocked) {
+    if (fingerprint.isEmpty() || busyBlocked_.contains(fingerprint)) return;
+    busyBlocked_.insert(fingerprint);
+    emit requestPlexus(MAGIC_PLEXUS_SERVER_BLOCK, QJsonObject{ { "fingerprint", fingerprint }, { "blocked", blocked } });
+    refresh();
+}
+
+void PlexusSection::openServerBlock(const QString& alias) {
+    if (serverBlockDialog_ || !allowed_ || !loaded_) return;
+    const Link* link = alias.isEmpty() ? nullptr : linkNamed(alias);
+    if (!alias.isEmpty() && (!link || link->state == State::Blocked)) return;
+
+    // What cannot be blocked from here: this server, and the servers blocked already.
+    QStringList refused{ plexus::fingerprintWire(ownFingerprint_) };
+    for (const BlockedServer& server : std::as_const(blocked_)) refused << plexus::fingerprintWire(server.fingerprint);
+
+    auto* dialog = new PlexusServerBlockDialog(alias, link ? link->fingerprint : QString(), refused);
+    serverBlockDialog_ = dialog;
+    connect(dialog, &QDialog::accepted, this, [this, dialog] { sendServerBlock(dialog->fingerprint(), true); });
 
     synapsys::ui::OverlayOptions options;
     options.heading = false;

@@ -11,6 +11,8 @@
 #include "src/ui/Icons.h"
 #include "src/ui/Menu.h"
 #include "src/ui/PlainText.h"
+#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/server/PlexusDialogs.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QCheckBox>
@@ -402,7 +404,17 @@ void HubChannelsDialog::rebuild() {
             emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "move" }, { "channel", c.id }, { "position", i + 1 } });
         });
         connect(remove, &QPushButton::clicked, this, [this, c] {
-            emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "remove" }, { "channel", c.id } });
+            // Its posts and files go on every server (17h-fix): asked first, as the console's remove is a typed act.
+            // One call: a name holding "%2" stays a name.
+            auto* confirm = new PlexusConfirmDialog(QStringLiteral("hubChannelRemoveDialog"), tr("label.hubChannelRemoveTitle").arg(c.name),
+                                                    tr("label.hubChannelRemoveText"), tr("button.hubChannelRemoveConfirm"));
+            const QString id = c.id;
+            connect(confirm, &QDialog::accepted, this, [this, id] {
+                emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "remove" }, { "channel", id } });
+            });
+            synapsys::ui::OverlayOptions options;
+            options.heading = false;
+            synapsys::ui::Overlay::open(confirm, this, options);
         });
         h->addWidget(glyph, 0, Qt::AlignVCenter);
         h->addWidget(name, 1);
@@ -524,7 +536,7 @@ HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWi
     v->addWidget(list);
 
     // A role for a member picked by name: the search, who it found, which role, Add.
-    v->addWidget(words(tr("label.hubRolesAdd").toUpper(), "devicePopupSmallLabel", this));
+    v->addWidget(words(tr("label.hubRolesMember").toUpper(), "devicePopupSmallLabel", this));
     search_ = new QLineEdit(this);
     search_->setObjectName(QStringLiteral("devicePopupField"));
     search_->setPlaceholderText(tr("placeholder.hubRolesSearch"));
@@ -554,6 +566,22 @@ HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWi
     adding->addWidget(role_);
     adding->addWidget(add_);
     v->addLayout(adding);
+
+    // The picked member out of the hub, or banned from it (17h-fix): the console's kick and ban, each asked first.
+    auto* acting = new QHBoxLayout;
+    acting->setSpacing(8);
+    acting->addStretch(1);
+    kick_ = new QPushButton(tr("button.hubRolesKick"), this);
+    ban_ = new QPushButton(tr("button.hubRolesBan"), this);
+    for (QPushButton* b : { kick_, ban_ }) {
+        b->setProperty("class", "secondary");
+        b->setAutoDefault(false);
+        b->setCursor(Qt::PointingHandCursor);
+        acting->addWidget(b);
+    }
+    v->addLayout(acting);
+    connect(kick_, &QPushButton::clicked, this, &HubRolesDialog::confirmKick);
+    connect(ban_, &QPushButton::clicked, this, &HubRolesDialog::confirmBan);
     error_ = words(QString(), "hubDialogError", this);
     error_->hide();
     v->addWidget(error_);
@@ -601,11 +629,42 @@ void HubRolesDialog::start() {
     emit request(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", 0 }, { "limit", hubwire::kMembersPage } });
 }
 
-void HubRolesDialog::send(const QString& fp, const QString& userId, const QString& op, const QString& role) {
+void HubRolesDialog::send(const QString& fp, const QString& userId, const QString& op, const QString& role, bool removePosts) {
     QJsonObject body{ { "hub", hub_ }, { "fp", fp }, { "userId", userId }, { "op", op } };
     if (!role.isEmpty()) body["role"] = role;
+    if (removePosts) body["removePosts"] = true;
     error_->hide();
     emit request(MAGIC_HUB_ADMIN_ROLE, body);
+}
+
+void HubRolesDialog::confirmKick() {
+    const QString key = pick_->currentData().toString();
+    const int slash = key.indexOf(QLatin1Char('/'));
+    if (slash <= 0) return;
+    const QString fp = key.left(slash), userId = key.mid(slash + 1);
+
+    // One call: names holding "%2" stay names.
+    auto* dialog = new PlexusConfirmDialog(QStringLiteral("hubKickDialog"), tr("label.hubKickTitle").arg(nameOf(fp, userId).second, hubName_),
+                                           tr("label.hubKickText"), tr("button.hubKickConfirm"));
+    connect(dialog, &QDialog::accepted, this, [this, fp, userId] { send(fp, userId, QStringLiteral("kick")); });
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, this, options);
+}
+
+void HubRolesDialog::confirmBan() {
+    const QString key = pick_->currentData().toString();
+    const int slash = key.indexOf(QLatin1Char('/'));
+    if (slash <= 0) return;
+    const QString fp = key.left(slash), userId = key.mid(slash + 1);
+
+    auto* dialog = new HubBanDialog(nameOf(fp, userId).second, hubName_);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, fp, userId] {
+        send(fp, userId, QStringLiteral("ban"), QString(), dialog->removePosts());
+    });
+    synapsys::ui::OverlayOptions options;
+    options.heading = false;
+    synapsys::ui::Overlay::open(dialog, this, options);
 }
 
 void HubRolesDialog::setSearch(const QString& text) {
@@ -688,14 +747,24 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
             refreshPicks();
             return;
         }
-        case MAGIC_HUB_ADMIN_ROLE_RESPONSE:
+        case MAGIC_HUB_ADMIN_ROLE_RESPONSE: {
             if (!ours) return;
             if (!success) {
                 error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
                 error_->show();
             }
+            // Out of the hub (17h-fix): no longer one to pick.
+            const QString op = obj.value(QLatin1String("op")).toString();
+            if (success && (op == QLatin1String("kick") || op == QLatin1String("ban"))) {
+                const QString gone = hubwire::memberKey(obj.value(QLatin1String("fp")).toString().toLower(), obj.value(QLatin1String("userId")).toString());
+                memberKeys_.remove(gone);
+                members_.erase(std::remove_if(members_.begin(), members_.end(), [&](const hubwire::Card& c) { return c.key() == gone; }),
+                               members_.end());
+                refreshPicks();
+            }
             askRoles(0);
             return;
+        }
         case MAGIC_HUB_ADMIN_CHANGED:
             // Asked again from the first page, unless that is on its way already.
             if (rolesAsked_.contains(0)) return;
@@ -839,6 +908,8 @@ void HubRolesDialog::refreshPicks() {
     }
     pick_->setEnabled(pick_->count() > 0);
     add_->setEnabled(pick_->count() > 0);
+    kick_->setEnabled(pick_->count() > 0);
+    ban_->setEnabled(pick_->count() > 0);
 }
 
 QStringList HubRolesDialog::texts() const {

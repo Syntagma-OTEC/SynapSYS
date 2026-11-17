@@ -681,13 +681,9 @@ void ChannelBar::setHub(bool announcement, const QString& channel, const QString
     hubHost_ = host;
     hubHostKey_ = hostKey;
     hubHostIcon_ = hostIcon;
-    setHubButtons(true);
 
-    // A text channel after a call channel (17g-6c): the posts' buttons again.
-    if (hubSearch_->isHidden() || hubPins_->isHidden() || hubThreads_->isHidden()) {
-        for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_ }) b->setVisible(true);
-        refit();
-    }
+    // One set of actions (17h-fix): a hub channel uses the right column's controls, as a home channel does; none here.
+    setHubButtons(false);
     setToolTip(synapsys::ui::plainToolTip(name_ + QLatin1Char('\n') + hubChipText()));
     update();
 }
@@ -695,22 +691,19 @@ void ChannelBar::setHub(bool announcement, const QString& channel, const QString
 void ChannelBar::setHubCall(synapsys::model::ChannelType type) {
     if (shows_ != Shows::Hub) return;
     hubCall_ = type;
-    const bool call = type == synapsys::model::ChannelType::Voice || type == synapsys::model::ChannelType::Streaming;
-    for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_ }) {
-        if (call) b->setChecked(false);
-        b->setVisible(!call);
-    }
-    refit();
     update();
 }
 
 void ChannelBar::setHubButtons(bool shown) {
-    if (hubInfo_->isHidden() != shown) return;
+    // Each button on its own: one hidden elsewhere must not leave the others standing (17h-fix).
+    bool changed = false;
     for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_, hubInfo_ }) {
         if (!shown) b->setChecked(false);
+        if (b->isHidden() != shown) continue;
         b->setVisible(shown);
+        changed = true;
     }
-    refit();
+    if (changed) refit();
 }
 
 QString ChannelBar::hubChipText() const {

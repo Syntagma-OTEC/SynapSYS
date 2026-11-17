@@ -937,6 +937,18 @@ void UiController::showCardFor(quint64 userId, const QRect& anchor) {
     memberCard()->showFor(cardInfoFor(row), anchor, MemberCard::Placement::RightOf);
 }
 
+void UiController::openEmojiPicker(DynQTextEdit* composer) {
+    if (composer) handleEmojiButton(composer);
+}
+
+bool UiController::showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf) {
+    if (!session_) return false;
+    const QModelIndex row = usersTreeModel->indexOfUser(userId);
+    if (!row.isValid()) return false;
+    memberCard()->showFor(cardInfoFor(row), anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
+    return true;
+}
+
 MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     MemberCard::Info info;
     info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();

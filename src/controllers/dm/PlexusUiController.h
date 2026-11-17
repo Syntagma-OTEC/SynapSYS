@@ -95,6 +95,10 @@ namespace synapsys::controller {
 
         QTimer* repaintSoon_ = nullptr;
 
+        /** @brief The state lines and rows again once the youngest queued send is plexusui::kWaitShownMs old (17h-fix). */
+        void waitLater(qint64 sentMs) const;
+        QTimer* waitShown_ = nullptr;
+
         /** @brief The Requests view's cards and header again. */
         void refreshRequests();
 

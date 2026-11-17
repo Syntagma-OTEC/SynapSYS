@@ -30,16 +30,15 @@ PlexusTabs::PlexusTabs(PlexusSection* links, HubSection* hubs, QWidget* parent)
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(14);
 
-    // The tabs in their 32 px frame (3 px in), New hub at the right end.
+    // The tabs in their strip (3 px in, 2 px apart), as the app's other tab pills; New hub at the right end.
     auto* row = new QHBoxLayout;
     row->setSpacing(12);
     auto* frame = new QFrame(this);
     frame->setObjectName(QStringLiteral("plexusTabStrip"));
     frame->setAttribute(Qt::WA_StyledBackground, true);
-    frame->setFixedHeight(32);
     auto* strip = new QHBoxLayout(frame);
     strip->setContentsMargins(3, 3, 3, 3);
-    strip->setSpacing(3);
+    strip->setSpacing(2);
     links_ = new synapsys::ui::BoldSafe<QPushButton>(frame);
     hubs_ = new synapsys::ui::BoldSafe<QPushButton>(frame);
     auto* group = new QButtonGroup(this);
@@ -97,6 +96,18 @@ void PlexusTabs::showHubs(bool hubs) {
     pages_->setCurrentWidget(shown);
     pages_->updateGeometry();
     newHub_->setVisible(hubs);
+}
+
+void PlexusTabs::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+
+    // The Hubs tab's count from the start, not only once its page was shown.
+    hubsPage_->setCountWanted(true);
+}
+
+void PlexusTabs::hideEvent(QHideEvent* event) {
+    QWidget::hideEvent(event);
+    hubsPage_->setCountWanted(false);
 }
 
 bool PlexusTabs::hubsShown() const {

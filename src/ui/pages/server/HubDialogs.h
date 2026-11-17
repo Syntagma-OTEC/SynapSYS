@@ -187,8 +187,8 @@ public:
 /**
  * @class HubRolesDialog
  * @brief A hosted hub's ranks for the host's operator (17g-6a, C7): the owner, admins, moderators and bans, each holder's
- *        role menu and Remove role, Unban, and a member picked by name to give a role. Sends HUB_ROLES, HUB_MEMBERS (paged)
- *        and HUB_ADMIN_ROLE through HubSection.
+ *        role menu and Remove role, Unban, and a member picked by name to give a role, or (17h-fix) to remove from the hub or
+ *        ban. Sends HUB_ROLES, HUB_MEMBERS (paged) and HUB_ADMIN_ROLE through HubSection.
  */
 class HubRolesDialog : public QDialog {
     Q_OBJECT
@@ -232,7 +232,13 @@ private:
 
     /** @brief Sends HUB_ROLES for the bans page from @p bansOffset (0: the roles and the first page, replacing what is shown). */
     void askRoles(int bansOffset);
-    void send(const QString& fp, const QString& userId, const QString& op, const QString& role = QString());
+    void send(const QString& fp, const QString& userId, const QString& op, const QString& role = QString(), bool removePosts = false);
+
+    /** @brief Asks before taking the picked member out of the hub, then sends HUB_ADMIN_ROLE kick (17h-fix, /plexus hub kick). */
+    void confirmKick();
+
+    /** @brief Asks before banning the picked member (HubBanDialog), then sends HUB_ADMIN_ROLE ban (17h-fix, /plexus hub ban). */
+    void confirmBan();
 
     /** @return A member as shown: their name and name@alias (the alias from the members' servers). */
     QPair<QString, QString> nameOf(const QString& fp, const QString& userId) const;
@@ -256,6 +262,8 @@ private:
     QComboBox* pick_ = nullptr;
     QComboBox* role_ = nullptr;
     QPushButton* add_ = nullptr;
+    QPushButton* kick_ = nullptr;
+    QPushButton* ban_ = nullptr;
     QLabel* error_ = nullptr;
     QTimer* searchPause_ = nullptr;
 };

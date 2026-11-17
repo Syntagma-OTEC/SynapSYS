@@ -59,7 +59,11 @@ PinController::PinController(ChatPage* page, UiController* uiController, Message
 }
 
 void PinController::connectSignals() {
-    connect(page_->pinsButton(), &QToolButton::clicked, this, [this] { page_->isPinsShown() ? closePanel() : openPanel(); });
+    connect(page_->pinsButton(), &QToolButton::clicked, this, [this] {
+        // A hub channel's pins are its own (HubUiController, 17h-fix).
+        if (page_->isHubShown()) return;
+        page_->isPinsShown() ? closePanel() : openPanel();
+    });
     connect(panel_, &PinsPanel::closeRequested, this, &PinController::closePanel);
     connect(panel_, &PinsPanel::jumpRequested, channelController_, &ChannelController::jumpToMessage);
     connect(panel_, &PinsPanel::unpinRequested, this, [this](const QString& id) { setPinned(id, false); });

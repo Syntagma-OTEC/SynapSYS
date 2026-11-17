@@ -41,6 +41,10 @@ public:
 protected:
     void changeEvent(QEvent* event) override;
 
+    /** @brief Shown: the Hubs tab's count is asked for at once (17h-fix), whichever tab is open. */
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
+
 private:
     PlexusSection* linksPage_;
     HubSection* hubsPage_;

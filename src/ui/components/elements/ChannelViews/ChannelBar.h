@@ -69,7 +69,8 @@ public:
 
     /**
      * @brief A Plexus Hub channel (17g-5, board HubChannel): its glyph and name, a line, then the triquetra and
-     *        "<hub> · hosted on [badge] <host>", and the Hub info button.
+     *        "<hub> · hosted on [badge] <host>". No buttons of its own (17h-fix): the right column's controls act for a hub
+     *        channel as for a home one.
      * @param announcement An announcement channel's glyph instead of the text channel's.
      * @param channel The channel's name.
      * @param hub The hub's name.
@@ -81,15 +82,14 @@ public:
                 const QString& hostIcon);
 
     /**
-     * @brief A hub's voice or streaming channel (17g-6c): its glyph, and none of the posts' buttons (Search, Pinned,
-     *        Threads); call after setHub().
+     * @brief A hub's voice or streaming channel (17g-6c): its glyph; call after setHub().
      */
     void setHubCall(synapsys::model::ChannelType type);
 
     /** @return The hub chip's words as drawn (the badge as the host's name), empty without one; for the UI harness. */
     QString hubChipText() const;
 
-    /** @return The Hub info button (17g-5). */
+    /** @return The Hub info button (17g-5); never shown since 17h-fix, as the three below. */
     QToolButton* hubInfoButton() const { return hubInfo_; }
 
     /** @return A hub channel's Pinned button (17g-6a, board HubChannel). */

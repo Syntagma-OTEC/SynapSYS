@@ -35,8 +35,7 @@ namespace {
     constexpr int kGlyph = 14;        ///< A category's chevron.
     constexpr int kCategoryText = 13; ///< A category's name, in pixels at 100 % text.
     constexpr int kCategoryInset = 8; ///< From the row's left edge to a category's name.
-    constexpr int kCategoryHeight = 24; ///< A category's row, at 100 % text, its name centred in it.
-    constexpr int kChannelGlyph = 16; ///< A channel's kind.
+    constexpr int kChannelGlyph = ChannelItemDelegate::kChannelGlyphSize; ///< A channel's kind.
     constexpr qreal kElbowRadius = 6; ///< The turn from a channel's line into one of its threads.
     constexpr int kElbowReach = 5;    ///< How far past the turn the line runs before the thread's name.
     constexpr qreal kThreadRowScale = 0.75; ///< A thread's row against its channel's.
@@ -104,6 +103,9 @@ namespace {
         return c;
     }
 
+    /** @return A home channel row's box: its full width less the inset the stylesheet gives its hover. */
+    QRect boxOf(const QRect& row) { return row.adjusted(ChannelItemDelegate::kRowInset, 0, -ChannelItemDelegate::kRowInset, 0); }
+
     /** @return Down when open, right when shut, the way file trees do. */
     QPixmap chevron(bool open, const QColor& colour, qreal ratio) {
         return synapsys::ui::iconPixmap(open ? u"chevron-down" : u"chevron-right", kGlyph, colour, ratio);
@@ -140,18 +142,14 @@ ChannelItemDelegate::Spine ChannelItemDelegate::spineOf(const QModelIndex& chann
 }
 
 ChannelItemDelegate::Spine ChannelItemDelegate::measure(const QStyleOptionViewItem& option, const QModelIndex& channel) const {
-    QStyleOptionViewItem opt = option;
-    initStyleOption(&opt, channel);
-    const QRect glyph = view_->style()->subElementRect(QStyle::SE_ItemViewItemDecoration, &opt, view_);
-    const QRect text = view_->style()->subElementRect(QStyle::SE_ItemViewItemText, &opt, view_);
+    Q_UNUSED(channel);
+    const QRect glyph = channelGlyphBox(boxOf(option.rect));
 
     // The gap as it is seen, from where the glyph's ink ends: the '#' (channel-types/text) runs out
     // to 0.38 of its size right of its middle, and half its pen beyond.
-    // The name starts where the style draws it: its box, in by the margin it keeps for focus.
     const qreal middle = glyph.left() + glyph.width() / 2.0;
     const qreal inked = middle + kChannelGlyph * 0.38 + std::max(1.4, kChannelGlyph / 9.0) / 2.0;
-    const int margin = view_->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, view_) + 1;
-    return Spine{ middle, std::max(4, int(std::lround(text.left() + margin - inked))) };
+    return Spine{ middle, std::max(4, int(std::lround(glyph.right() + 1 + 8 - inked))) };
 }
 
 void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
@@ -178,9 +176,25 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
                        static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) == synapsys::model::ChannelType::Streaming);
         }
 
-        // Chosen: the fill and the accent under it, inset as the stylesheet insets an item.
-        if (row.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(row.rect).adjusted(2, 1, -2, -1));
-        QStyledItemDelegate::paint(painter, row, index);
+        // Chosen: the fill and the accent under it, inset as the stylesheet insets an item (the Hubs list's row, 17h-fix).
+        if (row.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(boxOf(row.rect)));
+        // The theme draws the row's hover; the glyph and the name as every channel list draws them (paintChannelRow).
+        QStyleOptionViewItem look = row;
+        initStyleOption(&look, index);
+        QStyleOptionViewItem plain = look;
+        plain.text.clear();
+        plain.icon = QIcon();
+        plain.features &= ~QStyleOptionViewItem::HasDecoration;
+        view_->style()->drawControl(QStyle::CE_ItemViewItem, &plain, painter, view_);
+        const QRect glyphAt = channelGlyphBox(boxOf(row.rect));
+        const bool selected = row.state & QStyle::State_Selected;
+        const QColor bright = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-bright"));
+        const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1;
+        // LIVE stands 8 px from the row's full right end: the name keeps 6 px clear of it.
+        paintChannelRow(painter, boxOf(row.rect), look.icon.pixmap(QSize(kChannelGlyph, kChannelGlyph), ratio), look.text, look.font,
+                        selected && bright.isValid() ? bright
+                        : look.palette.color(look.state & QStyle::State_Enabled ? QPalette::Normal : QPalette::Disabled, QPalette::Text),
+                        showsLive(index) ? liveMarkSize().width() + 6 - kRowInset : 0);
 
         // Someone live in a streaming channel: the red LIVE at the row's end, its name cut short before it.
         if (showsLive(index)) {
@@ -201,9 +215,7 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
 
         // A channel with threads: its line starts under its glyph and runs on into them,
         // from where its threads find it, with the gap between its glyph and its name.
-        QStyleOptionViewItem opt = row;
-        initStyleOption(&opt, index);
-        const QRect glyph = view_->style()->subElementRect(QStyle::SE_ItemViewItemDecoration, &opt, view_);
+        const QRect glyph = glyphAt;
         const Spine spine = measure(row, index);
         const qreal x = spine.x;
         spines_.insert(index.data(PersistentIdRole).toString(), spine);
@@ -248,11 +260,13 @@ QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
     // A thread's row is three quarters of its channel's, so the two read apart at a glance.
     if (isThreadRow(index)) {
         QSize size = QStyledItemDelegate::sizeHint(option, index.parent());
-        size.setHeight(qRound(size.height() * kThreadRowScale));
+        size.setHeight(qRound(synapsys::theme::DisplayPrefs::textPx(kChannelRowHeight) * kThreadRowScale));
         return size;
     }
     if (index.parent().isValid()) {
+        // As tall as a hub channel's row (17h-fix), whatever the stylesheet's padding would make it.
         QSize size = QStyledItemDelegate::sizeHint(option, index);
+        size.setHeight(synapsys::theme::DisplayPrefs::textPx(kChannelRowHeight));
 
         // Only whether anyone is there matters to the height: not their faces, which cost a picture each.
         const quint64 call = callChannelOf(index);
@@ -260,44 +274,70 @@ QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
         if (anyone) size.rheight() += synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
         return size;
     }
-    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryRowHeight));
 }
 
 void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     const auto& theme = synapsys::theme::ThemeColors::instance();
     const bool chosen = option.state & QStyle::State_Selected;
     const bool pointed = option.state & QStyle::State_MouseOver;
-    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1;
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
-    if (chosen) synapsys::ui::paintChosenRow(painter, QRectF(option.rect).adjusted(2, 1, -2, -1));
+    if (chosen) synapsys::ui::paintChosenRow(painter, QRectF(option.rect).adjusted(kRowInset, 1, -kRowInset, -1));
 
-    // Smaller than a channel's name and quieter, brighter when pointed at.
-    QFont font = option.font;
-    font.setBold(false);
-    font.setWeight(QFont::DemiBold);
-    font = synapsys::theme::textFont(synapsys::theme::Text::Label, font);
+    // Brighter when pointed at, lit when chosen.
     const QColor ink = theme.color(chosen ? QStringLiteral("text-bright") : pointed ? QStringLiteral("text-primary")
                                                                                  : QStringLiteral("text-muted"));
     const QColor colour = ink.isValid() ? ink : option.palette.text().color();
 
-    // The name, then the chevron right after it.
-    const QFontMetrics metrics(font);
     // Clear of the "+" a category may offer at the end of its row.
     const auto* tree = qobject_cast<const ChannelTreeView*>(view_);
     const int plus = tree && tree->offersCreate(index) ? ChannelTreeView::kCreateRoom : 0;
-    const int room = option.rect.width() - kCategoryInset - kGlyph - 4 - 8 - plus;
-    const QString name = metrics.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, room));
+    paintCategoryHeader(painter, option.rect, kCategoryInset, index.data(Qt::DisplayRole).toString(), view_->isExpanded(index), colour,
+                        option.font, plus);
+    painter->restore();
+}
 
-    const QRect words(option.rect.left() + kCategoryInset, option.rect.top(), metrics.horizontalAdvance(name), option.rect.height());
+void ChannelItemDelegate::paintCategoryHeader(QPainter* painter, const QRect& row, int inset, const QString& name, bool open,
+                                              const QColor& ink, const QFont& base, int reserved) {
+    // Smaller than a channel's name and quieter.
+    QFont font = base;
+    font.setBold(false);
+    font.setWeight(QFont::DemiBold);
+    font = synapsys::theme::textFont(synapsys::theme::Text::Label, font);
+    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1;
+
+    // The name, then the chevron right after it.
+    const QFontMetrics metrics(font);
+    const int room = row.width() - inset - kGlyph - 4 - 8 - reserved;
+    const QString shown = metrics.elidedText(name, Qt::ElideRight, std::max(0, room));
+
+    const QRect words(row.left() + inset, row.top(), metrics.horizontalAdvance(shown), row.height());
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setFont(font);
-    painter->setPen(colour);
-    painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter, name);
+    painter->setPen(ink);
+    painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter, shown);
+    painter->drawPixmap(QPointF(words.right() + 4, row.top() + (row.height() - kGlyph) / 2.0), chevron(open, ink, ratio));
+    painter->restore();
+}
 
-    const bool open = view_->isExpanded(index);
-    painter->drawPixmap(QPointF(words.right() + 4, option.rect.top() + (option.rect.height() - kGlyph) / 2.0),
-                        chevron(open, colour, ratio));
+QRect ChannelItemDelegate::channelGlyphBox(const QRect& box) {
+    return QRect(box.left() + 8, box.top() + (box.height() - kChannelGlyph) / 2, kChannelGlyph, kChannelGlyph);
+}
+
+void ChannelItemDelegate::paintChannelRow(QPainter* painter, const QRect& box, const QPixmap& glyph, const QString& name, const QFont& font,
+                                          const QColor& ink, int reserved) {
+    const QRect at = channelGlyphBox(box);
+    const int x = at.right() + 1 + 8;
+    const int room = std::max(0, box.right() - 8 - reserved - x);
+    painter->save();
+    painter->drawPixmap(at, glyph);
+    painter->setFont(font);
+    painter->setPen(ink);
+    painter->drawText(QRect(x, box.top(), room, box.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                      QFontMetrics(font).elidedText(name, Qt::ElideRight, room));
     painter->restore();
 }
 
@@ -308,7 +348,7 @@ void ChannelItemDelegate::paintThreadPill(QPainter* painter, const QStyleOptionV
     const auto& theme = synapsys::theme::ThemeColors::instance();
     const bool chosen = option.state & QStyle::State_Selected;
     const bool pointed = option.state & QStyle::State_MouseOver;
-    const QRectF pill(lineEnd + 1, option.rect.top() + 1, option.rect.right() - 2 - (lineEnd + 1), option.rect.height() - 2);
+    const QRectF pill(lineEnd + 1, option.rect.top() + 1, option.rect.right() - kRowInset - (lineEnd + 1), option.rect.height() - 2);
 
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -356,13 +396,7 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     option->decorationSize = QSize(kChannelGlyph, kChannelGlyph);
     option->features |= QStyleOptionViewItem::HasDecoration;
 
-    // Room for LIVE at the end: the name is cut short before it.
-    if (type == synapsys::model::ChannelType::Streaming && view_ && showsLive(index)) {
-        QStyleOptionViewItem measured = *option;
-        const QRect text = view_->style()->subElementRect(QStyle::SE_ItemViewItemText, &measured, view_);
-        const int room = option->rect.right() - 8 - liveMarkSize().width() - 6 - text.left();
-        option->text = option->fontMetrics.elidedText(option->text, Qt::ElideRight, std::max(0, room));
-    }
+    // Room for LIVE at the end: paint() cuts the name short before it.
 }
 
 quint64 ChannelItemDelegate::callChannelOf(const QModelIndex& index) const {

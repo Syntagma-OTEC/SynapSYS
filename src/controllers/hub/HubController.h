@@ -49,6 +49,7 @@ namespace synapsys::controller {
             std::function<QString()> accountId;         ///< For the hub file.
             std::function<QByteArray()> masterKey;      ///< What the hub file is sealed under.
             std::function<QString()> homeName;          ///< This server's name, shown for itself.
+            std::function<QString()> homeIcon;          ///< This server's icon hash (in AvatarStore), shown for itself; empty for its letter.
             /** @brief This server's member by id as this client knows them (username, display name); nullopt when not known. */
             std::function<std::optional<QPair<QString, QString>>(const QString& userId)> localMember;
         };

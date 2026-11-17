@@ -1079,9 +1079,10 @@ QByteArray HubController::serverKeyOf(const QString& key, const QString& fp) con
 
 QString HubController::serverIconOf(const QString& key, const QString& fp) const {
     // Icons only of servers this one links with: a server known only by the host's word gets its letter (finding 5).
+    // This server shows its own icon, as its header does (17h-fix).
     Q_UNUSED(key);
     const QString wanted = ownOrFp(fp);
-    if (wanted.isEmpty()) return {};
+    if (wanted.isEmpty()) return identity_.homeIcon ? identity_.homeIcon() : QString();
     if (const auto s = network::PlexusPeersStore::instance().byFingerprint(wanted); s && s->linked) return s->iconHash;
     return {};
 }

@@ -247,3 +247,116 @@ void PlexusUserBlockDialog::submit() {
     block_->setEnabled(false);
     emit submitted(*body);
 }
+
+// --- Yes or no (17h-fix) ----------------------------------------------------------------------------------------
+
+PlexusConfirmDialog::PlexusConfirmDialog(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
+                                         QWidget* parent)
+    : QDialog(parent) {
+    setObjectName(objectName);
+    setWindowTitle(title);
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    v->addWidget(words(text, "devicePopupText", this));
+    QHBoxLayout* row = buttonRow(this, confirmText);
+    v->addLayout(row);
+
+    // The way on is red: what it does is not undone by a click.
+    for (QPushButton* b : findChildren<QPushButton*>())
+        if (b->objectName() == QLatin1String("devicePopupConfirm")) b->setProperty("class", "destructive");
+}
+
+// --- Block a server (17h-fix) -----------------------------------------------------------------------------------
+
+PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QString& fingerprint, const QStringList& refused,
+                                                 QWidget* parent)
+    : QDialog(parent), refused_(refused) {
+    setObjectName(QStringLiteral("plexusServerBlockDialog"));
+    // One call each: a name like "%2" stays a name.
+    setWindowTitle(alias.isEmpty() ? tr("label.plexusServerBlockTitle") : tr("label.plexusServerBlockLinkTitle").arg(alias));
+    setFixedWidth(kWidth);
+
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(16, 16, 16, 16);
+    v->setSpacing(14);
+    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    v->addWidget(words(alias.isEmpty() ? tr("label.plexusServerBlockText") : tr("label.plexusServerBlockLinkText").arg(alias),
+                       "devicePopupText", this));
+
+    // A linked server's key is known; any other is typed in, whole.
+    if (alias.isEmpty()) {
+        auto* field = new QVBoxLayout;
+        field->setSpacing(4);
+        auto* name = words(QCoreApplication::translate("PlexusSection", "label.plexusFieldFingerprint"), "plexusKeyField", this);
+        field_ = new QLineEdit(this);
+        field_->setObjectName(QStringLiteral("plexusServerBlockFingerprint"));
+        field_->setFont(monospace());
+        field_->setMaxLength(synapsys::ui::plexus::kFingerprintHexLength + 2 * 16);
+        field_->setFixedHeight(32);
+        name->setBuddy(field_);
+        field->addWidget(name);
+        field->addWidget(field_);
+        v->addLayout(field);
+    } else {
+        fixed_ = synapsys::ui::plexus::fingerprintWire(fingerprint);
+        auto* shown = words(synapsys::ui::plexus::fingerprintShown(fingerprint), "plexusKeyHint", this);
+        shown->setFont(monospace());
+        shown->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        v->addWidget(shown);
+    }
+
+    error_ = words(QString(), "plexusUserBlockError", this);
+    error_->hide();
+    v->addWidget(error_);
+
+    // Cancel and a red Block; Cancel takes Enter, as every pop-up that cuts something off.
+    auto* row = new QHBoxLayout;
+    row->setSpacing(8);
+    row->addStretch(1);
+    auto* cancel = new QPushButton(QCoreApplication::translate("PlexusSection", "button.plexusCancel"), this);
+    cancel->setProperty("class", "secondary");
+    cancel->setCursor(Qt::PointingHandCursor);
+    block_ = new QPushButton(tr("button.plexusServerBlock"), this);
+    block_->setObjectName(QStringLiteral("devicePopupConfirm"));
+    block_->setProperty("class", "destructive");
+    block_->setCursor(Qt::PointingHandCursor);
+    cancel->setDefault(true);
+    row->addWidget(cancel);
+    row->addWidget(block_);
+    v->addLayout(row);
+
+    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    connect(block_, &QPushButton::clicked, this, [this] {
+        check();
+        if (!this->fingerprint().isEmpty() && error_->isHidden()) accept();
+    });
+    if (field_) {
+        connect(field_, &QLineEdit::textChanged, this, [this] {
+            error_->hide();
+            block_->setEnabled(!field_->text().trimmed().isEmpty());
+        });
+        block_->setEnabled(false);
+        field_->setFocus();
+    } else {
+        cancel->setFocus();
+    }
+}
+
+QString PlexusServerBlockDialog::fingerprint() const {
+    return field_ ? synapsys::ui::plexus::fingerprintWire(field_->text()) : fixed_;
+}
+
+void PlexusServerBlockDialog::check() {
+    // Read here first: 64 hex digits, not this server's, not blocked already; the server checks it all again.
+    QString why;
+    const QString wire = fingerprint();
+    if (wire.isEmpty()) why = QCoreApplication::translate("PlexusSection", "error.plexusFingerprintInvalid");
+    else if (refused_.contains(wire)) why = tr("error.plexusServerBlockRefused");
+    error_->setText(why);
+    error_->setVisible(!why.isEmpty());
+    if (!why.isEmpty()) adjustSize();
+}

@@ -15,11 +15,14 @@
 
 #include "src/controllers/hub/HubWire.h"
 
+#include <QDialog>
 #include <QJsonObject>
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <QWidget>
+
+#include <functional>
 
 class QComboBox;
 class QLabel;
@@ -69,6 +72,12 @@ public:
     /** @brief Asks for the page again. */
     void fetch();
 
+    /**
+     * @brief Whether the tabs above show this page's count while the page itself is hidden (17h-fix): it is asked for,
+     *        and kept up to date, as if the page were shown.
+     */
+    void setCountWanted(bool wanted);
+
     /** @return The state shown, for the UI harness. */
     const synapsys::controller::hubwire::Admin& admin() const { return admin_; }
 
@@ -96,6 +105,9 @@ public:
     /** @return The Move pop-up while open, for the UI harness. */
     HubMoveDialog* moveDialog() const;
 
+    /** @return The last yes-or-no pop-up (Leave hub, Remove a server) while open, for the UI harness. */
+    QDialog* confirmDialog() const { return confirmDialog_.data(); }
+
 signals:
     /** @brief A request of the page: SocketManager::sendHubRequest. */
     void requestHub(quint32 magic, const QJsonObject& body);
@@ -110,9 +122,16 @@ protected:
 private:
     void rebuild();
     void send(quint32 magic, const QJsonObject& body);
+
+    /** @return Whether what the server says is wanted now: the page or its count is shown. */
+    bool wanted() const { return isVisible() || countWanted_; }
     QString errorText(const QString& word) const;
     QString agoText(qint64 ms) const;
     QString sinceText(qint64 ms) const;
+
+    /** @brief Asks before a destructive act of the page (17h-fix): Leave hub, Remove a server; @p onYes on Confirm. */
+    void confirm(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
+                 std::function<void()> onYes);
 
     /** @brief The Moves at the top of the page (17g-6d): outgoing and incoming rows. */
     void addMoves(QWidget* host);
@@ -123,6 +142,7 @@ private:
     bool allowed_ = false;
     bool stale_ = true;
     bool fetching_ = false;
+    bool countWanted_ = false;
     synapsys::controller::hubwire::Admin admin_;
     QString home_;
     QByteArray ownKey_;
@@ -139,5 +159,6 @@ private:
     QPointer<HubCloseDialog> closeDialog_;
     QPointer<HubRolesDialog> rolesDialog_;
     QPointer<HubMoveDialog> moveDialog_;
+    QPointer<QDialog> confirmDialog_;
     QString moveAsked_;             ///< The hub a move was asked for from the Move pop-up, until its answer.
 };

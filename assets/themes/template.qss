@@ -799,6 +799,14 @@ QTreeView[chosenMark="true"]::item:selected:hover {
     color: @text-bright@;
 }
 
+/* The channel list's rows as the Hubs list draws its own (17h-fix): their hover 4 px in from the sides
+   (ChannelItemDelegate::kRowInset); the delegate draws the glyph and the name and sets the row's height. */
+QTreeView#channelTree::item,
+QTreeView#favouritesTree::item {
+    padding: 0px;
+    margin: 0px 4px;
+}
+
 QTreeView::branch {
     background: transparent;
     border: none;
@@ -1152,6 +1160,12 @@ QLineEdit#pinsPanelSearch {
     border: 1px solid @border@;
     border-radius: 8px;
     padding: 6px 10px;
+}
+
+/* The search panel's words on its card, never a band of the window's color (17h-fix: the hub's search panel too). */
+QWidget#searchPanel QLabel,
+QWidget#hubSearchPanel QLabel {
+    background: transparent;
 }
 
 QLineEdit#emojiSearchEdit:focus,
@@ -1634,6 +1648,7 @@ QWidget#channelPlaceholder,
 QWidget#switchingPanel,
 QWidget#serverColumn,
 QWidget#searchPanel,
+QWidget#hubSearchPanel,
 QWidget#inboxPanel,
 QWidget#pinsPanel,
 QWidget#threadListPanel,
@@ -7186,6 +7201,7 @@ QWidget#plexusSection QWidget {
     background: transparent;
 }
 
+QWidget#plexusSection QFrame#plexusOwnCard,
 QWidget#plexusSection QFrame#plexusAddCard {
     background-color: @bg-elevated@;
     border: 1px solid @border-hover@;
@@ -7382,7 +7398,8 @@ QWidget#plexusSection QLabel#plexusEmpty {
 }
 
 /* The rows' buttons: the board's 28 px made the app's 32 px, 8 px corners. */
-QWidget#plexusSection QPushButton#plexusAction {
+QWidget#plexusSection QPushButton#plexusAction,
+QWidget#plexusSection QPushButton#plexusPanelAction {
     background: transparent;
     border: 1px solid @border-hover@;
     border-radius: 8px;
@@ -7394,26 +7411,31 @@ QWidget#plexusSection QPushButton#plexusAction {
     font-weight: @type-meta-weight@;
 }
 
-QWidget#plexusSection QPushButton#plexusAction:hover {
+QWidget#plexusSection QPushButton#plexusAction:hover,
+QWidget#plexusSection QPushButton#plexusPanelAction:hover {
     background-color: @hover-surface@;
 }
 
-QWidget#plexusSection QPushButton#plexusAction[danger="true"] {
+QWidget#plexusSection QPushButton#plexusAction[danger="true"],
+QWidget#plexusSection QPushButton#plexusPanelAction[danger="true"] {
     background-color: @chip-danger-surface@;
     border-color: @accent@;
 }
 
-QWidget#plexusSection QPushButton#plexusAction[danger="true"]:hover {
+QWidget#plexusSection QPushButton#plexusAction[danger="true"]:hover,
+QWidget#plexusSection QPushButton#plexusPanelAction[danger="true"]:hover {
     background-color: @accent-pressed@;
 }
 
-QWidget#plexusSection QPushButton#plexusAction:disabled {
+QWidget#plexusSection QPushButton#plexusAction:disabled,
+QWidget#plexusSection QPushButton#plexusPanelAction:disabled {
     color: @text-disabled@;
     border-color: @border@;
     background: transparent;
 }
 
-QWidget#plexusSection QPushButton#plexusAction:focus {
+QWidget#plexusSection QPushButton#plexusAction:focus,
+QWidget#plexusSection QPushButton#plexusPanelAction:focus {
     border: 2px solid @accent-hover@;
     padding: 0 9px;
     min-height: 28px;
@@ -7917,9 +7939,10 @@ QStackedWidget#plexusTabPages {
     background: transparent;
 }
 
+/* As the app's other tab pills (the channel header's): their strip, padding, corners and weights. */
 QFrame#plexusTabStrip {
-    background-color: @bg-base@;
-    border: 1px solid @border@;
+    background-color: @bg-elevated@;
+    border: none;
     border-radius: 8px;
 }
 
@@ -7927,11 +7950,9 @@ QFrame#plexusTabStrip QPushButton#plexusTab {
     background: transparent;
     color: @text-muted@;
     border: none;
-    border-radius: 6px;
-    padding: 0 14px;
+    border-radius: 8px;
+    padding: 3px 10px;
     min-height: 0;
-    font-size: @type-label-size@;
-    font-weight: @type-body-weight@;
 }
 
 QFrame#plexusTabStrip QPushButton#plexusTab:hover {

@@ -47,6 +47,7 @@
 #include "src/utils/PictureMovie.h"
 #include "src/utils/TextSanitize.h"
 #include <sodium.h>
+#include "src/ui/components/elements/Hub/HubSidePanel.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -1056,6 +1057,17 @@ void AppController::connectSignals() {
     hubIdentity.accountId = [this] { return session_->dmAccountId(); };
     hubIdentity.masterKey = [this] { return session_->dmMasterKey(); };
     hubIdentity.homeName = homeName;
+    // This server's own icon in its hubs, as its header shows it (17h-fix): its still picture, kept by its hash; hashed
+    // again only when the picture changes.
+    hubIdentity.homeIcon = [ui = QPointer<UiController>(uiController), last = std::make_shared<QPair<QString, QString>>()] {
+        const QString still = ui ? ui->serverStill() : QString();
+        if (still.isEmpty()) return QString();
+        if (still != last->first) {
+            const QString hash = synapsys::model::User::avatarHashOf(still);
+            *last = qMakePair(still, synapsys::utils::AvatarStore::instance().put(hash, still) ? hash : QString());
+        }
+        return last->second;
+    };
     // This server's member as the roster has them: a card of one's own server in a hub hosted elsewhere must match it.
     hubIdentity.localMember = [members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](const QString& userId)
         -> std::optional<QPair<QString, QString>> {
@@ -1072,6 +1084,23 @@ void AppController::connectSignals() {
     connect(socketManager, &SocketManager::connectionEnded, hubController_, &synapsys::controller::HubController::onDisconnected);
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, hubController_,
             &synapsys::controller::HubController::peersChanged);
+    // This server's members in a hub's members panel as the home members list shows them (17h-fix): presence, their own
+    // status line, the name's role color, from the roster.
+    HubSidePanel::setLocalLooks([members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](const QString& userId)
+        -> std::optional<HubSidePanel::LocalLook> {
+        if (!members) return std::nullopt;
+        const QModelIndex at = members->indexOfUser(userId.toULongLong());
+        if (!at.isValid()) return std::nullopt;
+        HubSidePanel::LocalLook look;
+        look.status = at.data(UsersTreeModel::StatusRole).toInt();
+        look.customStatus = at.data(UsersTreeModel::CustomStatusRole).toString();
+        look.nameColor = at.data(UsersTreeModel::RoleColorRole).value<QColor>();
+        return look;
+    });
+    connect(uiController->getUsersTreeModel(), &UsersTreeModel::membersChanged, this, [] { HubSidePanel::localLooksChanged(); });
+    connect(uiController->getUsersTreeModel(), &UsersTreeModel::treeRebuilt, this, [] { HubSidePanel::localLooksChanged(); });
+    // This server's icon came or changed: its hubs show it again (the list's badges, the chip, the members' group).
+    connect(uiController, &UiController::serverIdentityChanged, hubController_, [this] { emit hubController_->hubsChanged(); });
 
     // Settings › Plexus › Hubs reads the operator's frames, while it is open.
     connect(messageController, &MessageController::hubFrame, this, [this](quint32 magic, const QJsonObject& obj) {
@@ -1100,6 +1129,22 @@ void AppController::connectSignals() {
     // Hub files (17g-6b): the composer's uploads and the posts' files go through the same transfer, within this
     // server's limit as it says it at login.
     hubUiController_->setTransfer(attachmentTransfer_);
+
+    // 17h-fix: the composers' emoji picker and GIFs as the channel's, people's cards, conversations and blocks, links.
+    hubUiController_->setGifService(gifService_);
+    hubUiController_->setEmojiPicker([this](DynQTextEdit* composer) { uiController->openEmojiPicker(composer); });
+    connect(uiController, &UiController::emojiSelected, hubUiController_, [this](const QString& glyph) {
+        hubUiController_->emojiPicked(uiController->emojiTarget(), glyph);
+    });
+    connect(uiController, &UiController::customEmojiSelected, hubUiController_, [this](quint64 id) {
+        hubUiController_->customEmojiPicked(uiController->emojiTarget(), id);
+    });
+    synapsys::controller::HubUiController::PeopleActions hubPeople;
+    hubPeople.localCard = [this](quint64 userId, const QRect& anchor, bool leftOf) { return uiController->showMemberCardAt(userId, anchor, leftOf); };
+    hubPeople.startDm = [this](const QString& peer, const QString& name) { dmSessionController_->requestStartDm(peer, name); };
+    hubPeople.block = [this](const QString& peer, bool block) { blockController_->requestChangeKey(peer, block); };
+    hubPeople.openLink = [this](const QString& href, const QString& words) { uiController->openMessageLink(href, words); };
+    hubUiController_->setPeopleActions(hubPeople);
 
     // Hub calls (17g-6c): the call is VoiceController's; who is who and the sealed key come from the hub side.
     synapsys::controller::HubCallSide hubCalls;
@@ -1131,6 +1176,8 @@ void AppController::connectSignals() {
     };
     voiceController_->setHubSide(hubCalls);
     hubUiController_->setVoice(voiceController_);
+    // A hub streaming call's windows, theatre and Start streaming are the channel page's controller's (17h-fix).
+    if (auto* calls = hubUiController_->callUi()) calls->setStreamView(streamViewController_);
     connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
             &synapsys::controller::HubUiController::setHomeMaxBytes);
     hubUiController_->connectSignals();

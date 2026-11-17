@@ -274,6 +274,24 @@ void ChatPage::showMessagesPage() {
     middlePages_->setCurrentWidget(messagesPage_);
 }
 
+void ChatPage::placeCallPanels(QBoxLayout* layout, int index) {
+    auto* home = static_cast<QBoxLayout*>(messagesPage_->layout());
+    QBoxLayout* to = layout ? layout : home;
+    const bool lent = layout != nullptr;
+    if (lent == callPanelsLent_ && (!lent || to->indexOf(voiceRooms_) == index)) return;
+    callPanelsLent_ = lent;
+
+    // The rooms at their height, the watched screen and the streams taking most of it, as over a channel's chat.
+    int at = lent ? index : 0;
+    for (const auto& [panel, stretch] : { std::pair<QWidget*, int>{ voiceRooms_, 0 }, { roomShare_, 3 }, { streamPanel_, 3 } }) {
+        const bool shown = !panel->isHidden();
+        if (QLayout* from = panel->parentWidget() ? panel->parentWidget()->layout() : nullptr) from->removeWidget(panel);
+        if (to->parentWidget() && panel->parentWidget() != to->parentWidget()) panel->setParent(to->parentWidget());
+        to->insertWidget(at++, panel, stretch);
+        panel->setVisible(shown && lent);
+    }
+}
+
 void ChatPage::setChatBeside(bool beside) {
     if (beside == chatBeside_) return;
     chatBeside_ = beside;
