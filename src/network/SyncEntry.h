@@ -32,6 +32,7 @@
  *   ident:dm                  the DM identity's private keys (17d-3), for a device that recovers the account
  *   hint:<userId>             the unverified banner dismissed (17b)
  *   pref:verifiedOnly         "Only accept direct messages from verified contacts" (17b)
+ *   friends:list              the friends record (17h): the whole list, merged per person (FriendsStore.h)
  * Account keys never go to the log ("ackeys:" is refused). Every part but the
  * last holds no ':'; ids of people are decimal; no part is empty.
  */
@@ -218,7 +219,7 @@ namespace synapsys::network {
     namespace SyncKeys {
 
         /** @brief The key families; see the file comment. */
-        enum class Family { Read, Saved, Pin, Verified, Agree, Note, Fav, Notify, DevName, Msg, Edit, Del, Sys, Ident, Hint, Pref };
+        enum class Family { Read, Saved, Pin, Verified, Agree, Note, Fav, Notify, DevName, Msg, Edit, Del, Sys, Ident, Hint, Pref, Friends };
 
         /** @brief Longest key, in UTF-8 bytes. */
         constexpr int kMaxKeyBytes = 512;
@@ -265,6 +266,7 @@ namespace synapsys::network {
         QString ident();                                               ///< "ident:dm".
         QString hint(const QString& userId);                           ///< "hint:<userId>".
         QString pref(const QString& name);                             ///< "verifiedOnly" only.
+        QString friends();                                             ///< "friends:list" (17h).
     }
 
 }

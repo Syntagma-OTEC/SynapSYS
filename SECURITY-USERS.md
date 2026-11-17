@@ -1016,6 +1016,10 @@ it is written to disk or to the log.
   contacts the linked site.
 - **Your direct-message history and private keys.** They stay on your device,
   as listed under [What is stored on your own device](#what-is-stored-on-your-own-device).
+- **Your friends.** The list, nicknames, pending requests and whom you share
+  your status with live sealed in your devices' sync log. A friend request,
+  its answer and a shared status travel inside ordinary end-to-end encrypted
+  direct messages, so a server sees direct messages, never friends.
 
 ### The log
 
@@ -1418,6 +1422,18 @@ whom, when each message is sent and how large it is, who is online, and who
 holds which role. Presence and roles are visible to every other account as
 well. What is kept, for how long and why is listed in full under
 [What the server keeps](#what-the-server-keeps).
+
+**Friends, as of 1.0.** A server cannot tell a friend request or a shared
+status from any other direct message, but it does see their timing: sharing
+your status with a friend on another server sends them a small message about
+every ten minutes while you are online. "Only friends" covers requests from
+other servers; requests on your own server follow your other settings. A
+friend request to someone on your own server, like one to another server,
+starts without a one-time key, so that first message has less forward secrecy
+than later ones. A status shown for a friend on another server is best
+effort: after a crash it fades to offline within 25 minutes. At most 1,000
+friends, 100 requests waiting on others and 200 waiting on you, and status
+shared with at most 100 friends.
 
 ---
 

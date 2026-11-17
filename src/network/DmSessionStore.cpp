@@ -436,7 +436,7 @@ namespace {
 }
 
 void DmSessionStore::storePendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
-                                       const QList<FirstPart>& parts, bool sent) {
+                                       const QList<FirstPart>& parts, bool sent, bool quiet) {
     const QString path = pendingFirstPath(ownAccountId, peerUserId);
     if (path.isEmpty()) throw std::runtime_error("pending first message named by a malformed id");
 
@@ -449,6 +449,7 @@ void DmSessionStore::storePendingFirst(const QString& ownAccountId, const QStrin
     }
     QJsonObject root{ { "parts", list } };
     if (sent) root["sent"] = true;
+    if (quiet) root["quiet"] = true;
     QByteArray plain = QJsonDocument(root).toJson(QJsonDocument::Compact);
     QJsonObject obj = LocalVault::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
@@ -457,9 +458,10 @@ void DmSessionStore::storePendingFirst(const QString& ownAccountId, const QStrin
 }
 
 QList<DmSessionStore::FirstPart> DmSessionStore::loadPendingFirst(const QString& ownAccountId, const QString& peerUserId,
-                                                                  const QByteArray& masterKey, bool* sent) {
+                                                                  const QByteArray& masterKey, bool* sent, bool* quiet) {
     QList<FirstPart> out;
     if (sent) *sent = false;
+    if (quiet) *quiet = false;
     const QString path = pendingFirstPath(ownAccountId, peerUserId);
     if (path.isEmpty() || !QFile::exists(path)) return out;
     try {
@@ -468,6 +470,7 @@ QList<DmSessionStore::FirstPart> DmSessionStore::loadPendingFirst(const QString&
         const QJsonObject root = QJsonDocument::fromJson(plain).object();
         const QJsonArray parts = root.value("parts").toArray();
         if (sent) *sent = root.value("sent").toBool(false);
+        if (quiet) *quiet = root.value("quiet").toBool(false);
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
         // Only what is shaped right, a list's worth at most.

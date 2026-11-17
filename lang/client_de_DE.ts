@@ -1833,7 +1833,7 @@ Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
         </message>
         <message>
             <source>label.plexusRequestsFriendsHint</source>
-            <translation>Kommt mit den Freunden. Freundschaftsanfragen kommen weiter an; alles andere von anderen Servern wird verworfen.</translation>
+            <translation>Freundschaftsanfragen und deine Freunde erreichen dich weiter; alles andere von anderen Servern wird verworfen.</translation>
         </message>
         <message>
             <source>label.plexusRequestsOff</source>
@@ -11464,6 +11464,10 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>tooltip.hubSearch</source>
             <translation>Diesen Hub durchsuchen</translation>
+        </message>
+        <message>
+            <source>button.addFriend</source>
+            <translation>Freund hinzufügen</translation>
         </message>
     </context>
     <context>
@@ -24375,6 +24379,14 @@ Erreicht unter %2</translation>
             <source>label.directMessages</source>
             <translation>DIREKTNACHRICHTEN</translation>
         </message>
+        <message>
+            <source>label.friends</source>
+            <translation>Freunde</translation>
+        </message>
+        <message>
+            <source>label.friendsOnline</source>
+            <translation>%1 online</translation>
+        </message>
     </context>
     <context>
         <name>RequestsView</name>
@@ -25918,6 +25930,389 @@ Erreicht unter %2</translation>
         <message>
             <source>button.hubMoveConfirm</source>
             <translation>Hub umziehen</translation>
+        </message>
+    </context>
+    <context>
+        <name>FriendsView</name>
+        <message>
+            <source>label.presenceOnline</source>
+            <translation>Online</translation>
+        </message>
+        <message>
+            <source>label.presenceIdle</source>
+            <translation>Abwesend</translation>
+        </message>
+        <message>
+            <source>label.presenceAway</source>
+            <translation>Abwesend</translation>
+        </message>
+        <message>
+            <source>label.presenceOffline</source>
+            <translation>Offline</translation>
+        </message>
+        <message>
+            <source>label.reachUnlinked</source>
+            <translation>%1 ist nicht mehr verbunden</translation>
+        </message>
+        <message>
+            <source>label.reachKeyHeld</source>
+            <translation>%1 hat seinen Schlüssel geändert · Nachrichten werden zurückgehalten, bis dein Betreiber zustimmt</translation>
+        </message>
+        <message>
+            <source>label.reachGone</source>
+            <translation>Konto nicht mehr vorhanden</translation>
+        </message>
+        <message>
+            <source>label.statusNotShared</source>
+            <translation>%1 · Status nicht geteilt</translation>
+        </message>
+        <message>
+            <source>label.sharesStatus</source>
+            <translation>%1 · teilt den Status mit dir</translation>
+        </message>
+        <message>
+            <source>label.verified</source>
+            <translation>Verifiziert</translation>
+        </message>
+        <message>
+            <source>label.wantsToBeFriends</source>
+            <translation>%1 möchte mit dir befreundet sein</translation>
+        </message>
+        <message>
+            <source>label.requestSent</source>
+            <translation>%1 · Anfrage gesendet, wartet auf Antwort</translation>
+        </message>
+        <message>
+            <source>button.accept</source>
+            <translation>Annehmen</translation>
+        </message>
+        <message>
+            <source>button.ignore</source>
+            <translation>Ignorieren</translation>
+        </message>
+        <message>
+            <source>button.block</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>button.cancelRequest</source>
+            <translation>Anfrage zurückziehen</translation>
+        </message>
+        <message>
+            <source>tooltip.message</source>
+            <translation>%1 schreiben</translation>
+        </message>
+        <message>
+            <source>tooltip.more</source>
+            <translation>Mehr zu %1</translation>
+        </message>
+        <message>
+            <source>placeholder.searchFriends</source>
+            <translation>Freunde durchsuchen</translation>
+        </message>
+        <message>
+            <source>label.incomingHeading</source>
+            <translation>Eingegangen · %1</translation>
+        </message>
+        <message>
+            <source>label.sentHeading</source>
+            <translation>Gesendet · %1</translation>
+        </message>
+        <message>
+            <source>label.onServerHeading</source>
+            <translation>Auf %1 · %2</translation>
+        </message>
+        <message>
+            <source>label.otherServersHeading</source>
+            <translation>Auf anderen Servern · %1</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>diesem Server</translation>
+        </message>
+        <message>
+            <source>label.noMatchTitle</source>
+            <translation>Keine Treffer</translation>
+        </message>
+        <message>
+            <source>label.noMatch</source>
+            <translation>Kein Freund passt zu „%1“.</translation>
+        </message>
+        <message>
+            <source>label.noPendingTitle</source>
+            <translation>Keine offenen Anfragen</translation>
+        </message>
+        <message>
+            <source>label.noPending</source>
+            <translation>Freundschaftsanfragen, die du sendest oder bekommst, warten hier, bis sie beantwortet sind.</translation>
+        </message>
+        <message>
+            <source>label.noneOnlineTitle</source>
+            <translation>Niemand online</translation>
+        </message>
+        <message>
+            <source>label.noneOnline</source>
+            <translation>Gerade ist keiner deiner Freunde online.</translation>
+        </message>
+        <message>
+            <source>label.noFriendsTitle</source>
+            <translation>Noch keine Freunde</translation>
+        </message>
+        <message>
+            <source>label.noFriends</source>
+            <translation>Mit „Freund hinzufügen“ schickst du jemandem eine Anfrage. Sobald sie angenommen ist, steht die Person hier.</translation>
+        </message>
+        <message>
+            <source>error.notFound</source>
+            <translation>Hier gibt es niemanden namens %1.</translation>
+        </message>
+        <message>
+            <source>error.limit</source>
+            <translation>Du hast 1.000 Freunde, mehr hält ein Konto nicht. Entferne einen, um einen weiteren hinzuzufügen.</translation>
+        </message>
+        <message>
+            <source>error.pendingLimit</source>
+            <translation>Du hast 100 unbeantwortete Anfragen. Ziehe eine zurück oder warte auf Antworten.</translation>
+        </message>
+        <message>
+            <source>error.already</source>
+            <translation>Du bist mit %1 bereits befreundet.</translation>
+        </message>
+        <message>
+            <source>error.pending</source>
+            <translation>Du hast %1 bereits angefragt. Die Anfrage steht unter Offen.</translation>
+        </message>
+        <message>
+            <source>error.unreachable</source>
+            <translation>%1 ist gerade nicht erreichbar. Versuch es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>error.notLinked</source>
+            <translation>Der Server von %1 ist nicht mit diesem verbunden.</translation>
+        </message>
+        <message>
+            <source>error.notSupported</source>
+            <translation>Der Server von %1 nimmt noch keine Freundschaftsanfragen an.</translation>
+        </message>
+        <message>
+            <source>error.blocked</source>
+            <translation>Du hast %1 blockiert. Hebe die Blockierung zuerst auf.</translation>
+        </message>
+        <message>
+            <source>error.rateLimited</source>
+            <translation>Gerade zu viele Anfragen. Versuch es gleich noch einmal.</translation>
+        </message>
+        <message>
+            <source>error.self</source>
+            <translation>Das bist du.</translation>
+        </message>
+        <message>
+            <source>error.invalid</source>
+            <translation>Gib einen Namen, name@server oder einen Kontaktlink ein.</translation>
+        </message>
+        <message>
+            <source>error.other</source>
+            <translation>Die Anfrage konnte nicht gesendet werden (%1).</translation>
+        </message>
+        <message>
+            <source>error.offline</source>
+            <translation>Du bist nicht verbunden. Versuch es noch einmal, sobald du wieder online bist.</translation>
+        </message>
+        <message>
+            <source>error.keyHeld</source>
+            <translation>Der Server von %1 hat seinen Schlüssel geändert. Anfragen warten, bis dein Betreiber zustimmt.</translation>
+        </message>
+        <message>
+            <source>error.keyMismatch</source>
+            <translation>Die für %1 gefundenen Schlüssel sind nicht die aus dem Kontaktlink. Es wurde nichts gesendet.</translation>
+        </message>
+        <message>
+            <source>error.failed</source>
+            <translation>Die Anfrage konnte nicht gesendet werden. Versuch es gleich noch einmal.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FriendPanel</name>
+        <message>
+            <source>label.addressSince</source>
+            <translation>%1 · befreundet seit %2</translation>
+        </message>
+        <message>
+            <source>label.nickname</source>
+            <translation>Dein Spitzname für die Person (nur du siehst ihn)</translation>
+        </message>
+        <message>
+            <source>label.youShare</source>
+            <translation>GEMEINSAM</translation>
+        </message>
+        <message>
+            <source>label.noHubs</source>
+            <translation>Noch keine gemeinsamen Hubs.</translation>
+        </message>
+        <message>
+            <source>label.status</source>
+            <translation>STATUS</translation>
+        </message>
+        <message>
+            <source>label.sharesWithYou</source>
+            <translation>%1 teilt online, abwesend oder offline mit dir.</translation>
+        </message>
+        <message>
+            <source>label.notSharedWithYou</source>
+            <translation>%1 teilt den Status nicht mit dir.</translation>
+        </message>
+        <message>
+            <source>label.shareMyStatus</source>
+            <translation>Meinen Status mit %1 teilen</translation>
+        </message>
+        <message>
+            <source>label.statusNote</source>
+            <translation>Für jeden Freund aus, bis du es einschaltest. Nur online, abwesend oder offline wird übertragen.</translation>
+        </message>
+        <message>
+            <source>button.compareSafetyWords</source>
+            <translation>Sicherheitswörter vergleichen</translation>
+        </message>
+        <message>
+            <source>button.removeFriend</source>
+            <translation>Freund entfernen</translation>
+        </message>
+        <message>
+            <source>button.blockAddress</source>
+            <translation>%1 blockieren</translation>
+        </message>
+        <message>
+            <source>label.sealedNote</source>
+            <translation>Deine Freundesliste ist auf deinen Geräten versiegelt. Kein Server kennt sie.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FriendAddDialog</name>
+        <message>
+            <source>label.addFriendTitle</source>
+            <translation>Freund hinzufügen</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
+        </message>
+        <message>
+            <source>label.addFriendName</source>
+            <translation>Name</translation>
+        </message>
+        <message>
+            <source>placeholder.addFriend</source>
+            <translation>Name, name@server oder Kontaktlink</translation>
+        </message>
+        <message>
+            <source>label.addFriendHint</source>
+            <translation>Ein Name auf %1, name@server für einen verbundenen Server oder ein Kontaktlink.</translation>
+        </message>
+        <message>
+            <source>label.thisServer</source>
+            <translation>diesem Server</translation>
+        </message>
+        <message>
+            <source>label.addFriendNoteSend</source>
+            <translation>Sie geht als Anfrage an %1, Ende-zu-Ende-verschlüsselt. Du siehst sie unter Offen, bis eine Antwort kommt.</translation>
+        </message>
+        <message>
+            <source>label.addFriendNoteSendAny</source>
+            <translation>Sie geht als Anfrage, Ende-zu-Ende-verschlüsselt. Du siehst sie unter Offen, bis eine Antwort kommt.</translation>
+        </message>
+        <message>
+            <source>label.addFriendNoteRemote</source>
+            <translation>%1 verrät nie, ob es einen Namen gibt. Nimmt %2 an, merkt ihr euch gegenseitig eure Schlüssel.</translation>
+        </message>
+        <message>
+            <source>label.addFriendNotePin</source>
+            <translation>Nimmt die Person an, merkt ihr euch gegenseitig eure Schlüssel.</translation>
+        </message>
+        <message>
+            <source>label.addFriendNoteDevices</source>
+            <translation>Freunde schreiben dir direkt in deine Direktnachrichten und stehen nur auf deinen Geräten, nie auf einem Server.</translation>
+        </message>
+        <message>
+            <source>label.addFriendNotLinked</source>
+            <translation>%1 ist mit keinem Server namens %2 verbunden.</translation>
+        </message>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.sendFriendRequest</source>
+            <translation>Freundschaftsanfrage senden</translation>
+        </message>
+    </context>
+    <context>
+        <name>FriendsUi</name>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>label.friendsTitle</source>
+            <translation>Freunde</translation>
+        </message>
+        <message>
+            <source>label.tabOnline</source>
+            <translation>Online · %1</translation>
+        </message>
+        <message>
+            <source>label.tabAll</source>
+            <translation>Alle · %1</translation>
+        </message>
+        <message>
+            <source>label.tabPending</source>
+            <translation>Offen · %1</translation>
+        </message>
+        <message>
+            <source>action.message</source>
+            <translation>Nachricht schreiben</translation>
+        </message>
+        <message>
+            <source>action.compareSafetyWords</source>
+            <translation>Sicherheitswörter vergleichen</translation>
+        </message>
+        <message>
+            <source>action.removeFriend</source>
+            <translation>Freund entfernen</translation>
+        </message>
+        <message>
+            <source>action.blockAddress</source>
+            <translation>%1 blockieren</translation>
+        </message>
+        <message>
+            <source>label.blockTitle</source>
+            <translation>%1 blockieren?</translation>
+        </message>
+        <message>
+            <source>label.blockText</source>
+            <translation>Die Person kann dir nicht mehr schreiben, und die Freundschaft endet. Sie erfährt es nicht.</translation>
+        </message>
+        <message>
+            <source>button.block</source>
+            <translation>Blockieren</translation>
+        </message>
+        <message>
+            <source>label.removeTitle</source>
+            <translation>%1 aus deinen Freunden entfernen?</translation>
+        </message>
+        <message>
+            <source>label.removeText</source>
+            <translation>Die Person erfährt es nicht. Ihre nächste Nachricht landet wieder unter Anfragen.</translation>
+        </message>
+        <message>
+            <source>button.removeFriend</source>
+            <translation>Freund entfernen</translation>
+        </message>
+    </context>
+    <context>
+        <name>FriendMenu</name>
+        <message>
+            <source>action.addFriend.text</source>
+            <translation>Freund hinzufügen</translation>
         </message>
     </context>
 </TS>

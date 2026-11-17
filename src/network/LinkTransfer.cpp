@@ -126,7 +126,7 @@ std::optional<LinkTransfer::Kind> LinkTransfer::kindOf(const QString& name, cons
     // The account id is 32 upper-case hex digits (checked): safe inside a pattern.
     const QString a = accountId;
     static const QString perAccount = QStringLiteral(
-        "dm_peers|dm_unread|saved_messages|member_notes|favourite_channels|notify_settings|read_state|plexus_peers");
+        "dm_peers|dm_unread|saved_messages|member_notes|favourite_channels|notify_settings|read_state|plexus_peers|friends");
 
     if (name == QStringLiteral("dm_identity_%1.json").arg(a)) return Kind::Identity;
     if (name == QStringLiteral("dm_account_keys_%1.json").arg(a)) return Kind::AccountKeys;

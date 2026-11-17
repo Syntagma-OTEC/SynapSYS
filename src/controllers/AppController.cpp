@@ -55,6 +55,11 @@
 #include "src/utils/AvatarStore.h"
 #include "src/network/DmHistoryStore.h"
 #include "src/network/SyncAdapters.h"
+#include "src/controllers/friends/DmFriendsController.h"
+// FriendsUi.h keeps QPointers to these: complete types where it is included.
+#include "src/ui/components/elements/Friends/FriendAddDialog.h"
+#include "src/ui/components/elements/Friends/FriendPanel.h"
+#include "src/ui/components/elements/Friends/FriendsUi.h"
 #include "src/controllers/dm/DmConversations.h"
 #include "src/network/GifFavorites.h"
 #include "src/network/PeerRef.h"
@@ -396,6 +401,7 @@ void AppController::connectSignals() {
         if (dmMessageController_) dmMessageController_->loadSendStates();
         if (keyLogController_) keyLogController_->storeOpened();
         if (hubController_) hubController_->identityReady();
+        if (friendsController_) friendsController_->open();
 
         // A contact link handed over before the sign-in finished opens now.
         if (firstContactController_) firstContactController_->openQueued();
@@ -854,7 +860,9 @@ void AppController::connectSignals() {
                                                uiController, prompts_, mainWindow, this);
     ServerSwitchController::Hooks hooks;
     hooks.leave = [this] {
-        // As Disconnect does: a login not remembered ends its chain of tokens on the server first.
+        // Friends this account shares its status with hear offline while the login still holds (17h), then, as
+        // Disconnect does, a login not remembered ends its chain of tokens on the server.
+        if (friendsController_) friendsController_->close();
         if (!authController_->isRememberedSession()) socketManager->sendLogout();
         leaveServer(false);
     };
@@ -1213,6 +1221,43 @@ void AppController::connectSignals() {
 
     // Requests from other servers: the login profile's word, until a change is taken.
     connect(messageController, &MessageController::plexusRequestsReceived, this, [this](const QString& mode) { plexusRequests_ = mode; });
+
+    // --- Friends (17h) --------------------------------------------------------
+    // The list sealed on the devices (sync log friends:list); requests and answers as sealed DM markers; friends skip
+    // the gate, "Only friends" drops the rest from linked servers; presence for friends on other servers who share it.
+    friendsController_ = new synapsys::controller::DmFriendsController(session_, dmSessionController_, dmMessageController_,
+                                                                       uiController->getUsersTreeModel(), this);
+    friendsController_->setBlocker([this](const QString& peer) { blockController_->requestChangeKey(peer, true); });
+    friendsController_->setHomeKeySource([this] {
+        const QString id = socketManager->connectedServerId();
+        QByteArray pinned = id.isEmpty() ? QByteArray() : network::ServerTrustStore().pinnedKey(id);
+        return pinned.isEmpty() ? socketManager->currentServerIdentityKey() : pinned;
+    });
+    friendsController_->setHubSource([this](const QString& fp, const QString& userId) {
+        QStringList out;
+        if (!hubController_) return out;
+        const QString member = synapsys::controller::hubwire::memberKey(fp, userId);
+        for (const auto& hub : hubController_->hubs()) {
+            if (hub.joined && hubController_->members(hub.key()).cards.contains(member)) out.append(hub.name);
+        }
+        return out;
+    });
+    friendsController_->connectSignals();
+
+    // The page, its panel, Add friend, the Messages list's row and "Add friend" in people's menus (F2).
+    synapsys::ui::FriendsUi::attach(friendsController_, uiController, session_,
+                                    [this] { messageController->setCurrentChannelId(QString()); }, homeName, this);
+    dmSessionController_->setFriendTest([this](const QString& peer) { return friendsController_->isFriendPeer(peer); });
+    dmSessionController_->setOnlyFriendsTest([this] { return friendsController_->onlyFriends(); });
+    dmSessionController_->setFriendRequestTest([this](const QString& peer) { return friendsController_->isIncomingPeer(peer); });
+    connect(messageController, &MessageController::dmClosedByServer, friendsController_, [this](const QString& peer, bool forgotten) {
+        if (forgotten) friendsController_->noteGone(peer);
+    });
+    connect(friendsController_, &synapsys::controller::DmFriendsController::recordChanged, this, [this] {
+        if (syncLogController_) syncLogController_->noteItemsChanged(QStringLiteral("friends:"));
+    });
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, friendsController_,
+            &synapsys::controller::DmFriendsController::sendOffline);
     dmCallController_->setSafetyWords([this](const QString& peer) {
         return network::contact::safetyWords(dmSessionController_->safetyNumberFor(peer));
     });
@@ -1451,6 +1496,17 @@ void AppController::wireSyncLog() {
                                                     value.isNull() ? 0 : static_cast<qint64>(v.value("at").toDouble()),
                                                     v.value("by").toString());
     }, false));
+    // The friends record (17h): one item, merged per person; the controller exists by the time the log runs.
+    adapters.push_back(std::make_unique<FunctionAdapter>(QStringLiteral("friends:"), [this](const QString& within) {
+        QMap<QString, QJsonValue> out;
+        const QString key = synapsys::network::SyncKeys::friends();
+        if (!friendsController_ || !key.startsWith(within)) return out;
+        const QJsonObject record = friendsController_->record();
+        if (!record.isEmpty() && (!record.value("e").toArray().isEmpty() || record.contains("of"))) out.insert(key, record);
+        return out;
+    }, [this](const QString& key, const QJsonValue& value) {
+        return key == synapsys::network::SyncKeys::friends() && friendsController_ && friendsController_->applyRecord(value);
+    }));
     sync->setAdapters(std::move(adapters));
 
     // The conversations, without the controller knowing theirs.
@@ -1556,6 +1612,9 @@ void AppController::disconnectFromServer() {
 }
 
 void AppController::leaveServer(bool toSignIn) {
+    // Friends this account shares its status with hear it went offline, while the connection is up (17h).
+    if (friendsController_) friendsController_->close();
+
     // Written out while the key that seals it is still held.
     syncLogController_->stop();
     appLock_->endSession();
@@ -1753,8 +1812,14 @@ void AppController::refreshServerColumn() {
     uiController->chatPage()->serverColumn()->setServers(badges);
 }
 
+synapsys::controller::FriendsController* AppController::friendsController() const {
+    return friendsController_;
+}
+
 void AppController::signOut() {
-    // A remembered session's token is the one the next start logs in with.
+    // Offline to friends first, while the login holds (17h); a remembered session's token is the one the next start
+    // logs in with.
+    if (friendsController_) friendsController_->close();
     if (!authController_->isRememberedSession()) socketManager->sendLogout();
     disconnectFromServer();
 }
@@ -1804,16 +1869,35 @@ void AppController::onChangeProfileTriggered() {
     connect(&network::FirstContactStore::instance(), &network::FirstContactStore::verifiedOnlyChanged, page, &UserSettingsPage::setVerifiedOnly);
 
     // Requests from other servers (17g-2): sent as chosen; shown as the server took it, or back as it was.
-    page->setPlexusRequests(plexusRequests_);
-    connect(page, &UserSettingsPage::plexusRequestsChanged, this, [this, page = QPointer<UserSettingsPage>(page)](const QString& mode) {
-        if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, QJsonObject{ { "mode", mode } }) && page)
-            page->setPlexusRequests(plexusRequests_);
+    // "Only friends" (17h) is the client's: the server keeps "linked" (friend requests still arrive) and this client
+    // drops the rest; the page shows "friends" while it holds.
+    const auto shownRequests = [this] {
+        return friendsController_ && friendsController_->onlyFriends() && plexusRequests_ == QLatin1String("linked")
+            ? QStringLiteral("friends") : plexusRequests_;
+    };
+    page->setPlexusRequests(shownRequests());
+    connect(page, &UserSettingsPage::plexusRequestsChanged, this,
+            [this, shownRequests, page = QPointer<UserSettingsPage>(page)](const QString& mode) {
+        const bool friendsOnly = mode == QLatin1String("friends");
+        const QString serverMode = friendsOnly ? QStringLiteral("linked") : mode;
+        if (friendsController_) friendsController_->setOnlyFriends(friendsOnly);
+        if (serverMode == plexusRequests_) {
+            if (page) page->setPlexusRequests(shownRequests());
+            return;
+        }
+        if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, QJsonObject{ { "mode", serverMode } }) && page)
+            page->setPlexusRequests(shownRequests());
     });
     connect(messageController, &MessageController::plexusRequestsSetAnswered, page,
-            [this, page = QPointer<UserSettingsPage>(page)](bool ok, const QString& mode, const QString&) {
+            [this, shownRequests, page = QPointer<UserSettingsPage>(page)](bool ok, const QString& mode, const QString&) {
         if (ok && (mode == QLatin1String("linked") || mode == QLatin1String("off"))) plexusRequests_ = mode;
-        if (page) page->setPlexusRequests(plexusRequests_);
+        if (page) page->setPlexusRequests(shownRequests());
     });
+    if (friendsController_)
+        connect(friendsController_, &synapsys::controller::FriendsController::onlyFriendsChanged, page,
+                [shownRequests, page = QPointer<UserSettingsPage>(page)](bool) {
+            if (page) page->setPlexusRequests(shownRequests());
+        });
 
     // The app lock is this device's, for this account.
     page->privacy()->setAppLock(appLock_->enabled(), appLock_->idleMinutes());

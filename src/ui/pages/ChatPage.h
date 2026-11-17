@@ -61,6 +61,7 @@ class ForumView;
 class RulesView;
 class RolesView;
 class RequestsView;
+class FriendsView;
 class MessagesList;
 class HubList;
 class HubView;
@@ -112,6 +113,15 @@ public:
 
     /** @return The Requests view (17g-2b), a middle page. */
     RequestsView* requestsView() const { return requestsView_; }
+
+    /** @return The Friends page (17h), a middle page. */
+    FriendsView* friendsView() const { return friendsView_; }
+
+    /** @brief Shows the Friends page in the middle (17h). */
+    void showFriends();
+
+    /** @return Whether the Friends page is the middle page (17h). */
+    bool isFriendsShown() const;
 
     /** @return The Hubs tab's page of the left column (17g-5). */
     HubList* hubList() const { return hubList_; }
@@ -411,6 +421,9 @@ signals:
     /** @brief A hub channel became the middle page, or stopped being it (17g-5). */
     void hubShownChanged(bool shown);
 
+    /** @brief The Friends page became the middle page, or stopped being it (17h). */
+    void friendsShownChanged(bool shown);
+
 protected:
     /** @brief Re-reads the form's text after a language switch. */
     void changeEvent(QEvent* event) override;
@@ -470,6 +483,7 @@ private:
     PersonalList*   personalList_  = nullptr;   ///< The Personal tab's page of sidebarPages_.
     MessagesList*   messagesList_  = nullptr;   ///< The Messages tab's page of sidebarPages_ (17g-2b).
     RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
+    FriendsView*    friendsView_   = nullptr;   ///< The Friends page (17h).
     HubList*        hubList_       = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
     HubView*        hubView_       = nullptr;   ///< An open hub channel's middle page (17g-5).
 

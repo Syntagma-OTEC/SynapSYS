@@ -1422,13 +1422,13 @@ void UserSettingsPage::addFormCards() {
     connect(dmSwitch_, &QAbstractButton::toggled, ui->dmMailboxCheckBox, &QCheckBox::setChecked);
     connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, dmSwitch_, &QAbstractButton::setChecked);
 
-    // Requests from other servers (17g-2, board PlexusRequest): linked by default; "Only friends" comes with Friends.
+    // Requests from other servers (17g-2, board PlexusRequest): linked by default; "Only friends" since 17h (applied by
+    // the client: friend requests and friends come through, nothing else does).
     plexusCard_ = new SettingsCard(this);
     plexusLinked_ = new QRadioButton(plexusCard_);
     plexusFriends_ = new QRadioButton(plexusCard_);
     plexusOff_ = new QRadioButton(plexusCard_);
     plexusLinked_->setChecked(true);
-    plexusFriends_->setEnabled(false);
     plexusLinkedRow_ = plexusCard_->addRow(plexusLinked_);
     plexusFriendsRow_ = plexusCard_->addRow(plexusFriends_);
     plexusOffRow_ = plexusCard_->addRow(plexusOff_);
@@ -1460,9 +1460,11 @@ void UserSettingsPage::addFormCards() {
     auto* plexusModes = new QButtonGroup(plexusCard_);
     plexusModes->setExclusive(true);
     for (QRadioButton* choice : { plexusLinked_, plexusFriends_, plexusOff_ }) plexusModes->addButton(choice);
-    for (QRadioButton* choice : { plexusLinked_, plexusOff_ }) {
+    for (QRadioButton* choice : { plexusLinked_, plexusFriends_, plexusOff_ }) {
         connect(choice, &QAbstractButton::toggled, this, [this, choice](bool on) {
-            if (on) emit plexusRequestsChanged(choice == plexusOff_ ? QStringLiteral("off") : QStringLiteral("linked"));
+            if (!on) return;
+            emit plexusRequestsChanged(choice == plexusOff_ ? QStringLiteral("off")
+                                       : choice == plexusFriends_ ? QStringLiteral("friends") : QStringLiteral("linked"));
         });
     }
 
@@ -1517,8 +1519,9 @@ void UserSettingsPage::rebuildPlexusBlocked() {
 
 void UserSettingsPage::setPlexusRequests(const QString& mode) {
     const QSignalBlocker quietLinked(plexusLinked_);
+    const QSignalBlocker quietFriends(plexusFriends_);
     const QSignalBlocker quietOff(plexusOff_);
-    (mode == QLatin1String("off") ? plexusOff_ : plexusLinked_)->setChecked(true);
+    (mode == QLatin1String("off") ? plexusOff_ : mode == QLatin1String("friends") ? plexusFriends_ : plexusLinked_)->setChecked(true);
 }
 
 void UserSettingsPage::setVerifiedOnly(bool on) {

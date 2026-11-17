@@ -467,6 +467,12 @@ private slots:
         QJsonObject local = obj;
         local["fromUserId"] = QStringLiteral("9");
         local.remove("fromServer");
+
+        // Someone here with a friend request (17h): carried and read the same way; a device session never carries one.
+        const auto here = dmwire::parseRequest(local);
+        QVERIFY(here && !here->first.isEmpty());
+        QVERIFY(dmwire::firstOf(*here));
+        local["device"] = true;
         QVERIFY(dmwire::parseRequest(local)->first.isEmpty());
     }
 

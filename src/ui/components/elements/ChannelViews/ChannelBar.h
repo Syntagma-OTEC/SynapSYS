@@ -56,6 +56,18 @@ public:
     void setRequests(const QString& title, const QString& note);
 
     /**
+     * @brief Shows the Friends page's header (17h, board FriendsList): the friends glyph, @p title, a line, the tabs
+     *        (Online · n / All · n / Pending · n) with @p current marked, and "Add friend" at the right end.
+     */
+    void setFriends(const QString& title, const QStringList& tabs, int current);
+
+    /** @return The Friends page's tabs, for the UI harness (17h). */
+    QList<QPushButton*> friendTabs() const;
+
+    /** @return "Add friend" (17h). */
+    QPushButton* addFriendButton() const { return addFriend_; }
+
+    /**
      * @brief A Plexus Hub channel (17g-5, board HubChannel): its glyph and name, a line, then the triquetra and
      *        "<hub> · hosted on [badge] <host>", and the Hub info button.
      * @param announcement An announcement channel's glyph instead of the text channel's.
@@ -237,6 +249,15 @@ signals:
     /** @brief "New message" was clicked (17g-3b). */
     void newMessageClicked();
 
+    /** @brief One of the Friends page's tabs was clicked (17h): 0 Online, 1 All, 2 Pending. */
+    void friendTabClicked(int index);
+
+    /** @brief "Add friend" was clicked (17h). */
+    void addFriendClicked();
+
+    /** @brief A conversation's header was right-clicked (17h): the person's menu, at @p globalPos. */
+    void conversationMenuRequested(const QPoint& globalPos);
+
     /** @brief The Hub info button was clicked (17g-5). */
     void hubInfoClicked();
 
@@ -253,6 +274,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
     /** @brief Moves the views into the "more" menu, or back, for the width there is. */
     void resizeEvent(QResizeEvent* event) override;
@@ -261,7 +283,21 @@ protected:
     bool event(QEvent* event) override;
 
 private:
-    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests, Hub };
+    enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests, Hub, Friends };
+
+    /** @brief The Friends page's tabs, after the name and a line as the navigator is, and its "Add friend" (17h). */
+    QWidget* friendTabs_ = nullptr;
+    class QButtonGroup* friendTabGroup_ = nullptr;
+    QPushButton* addFriend_ = nullptr;
+
+    /** @brief Whether New message was asked for (17g-3b); it gives way on the Friends page to "Add friend". */
+    bool newMessageWanted_ = false;
+
+    /** @brief Leaves the Friends page's header: its tabs and button go, New message comes back if wanted. */
+    void leaveFriends();
+
+    /** @brief Shows New message when it is wanted and the Friends page's header is not up. */
+    void refreshNewMessage();
 
     /** @brief Paints the hub chip from @p x to @p right (17g-5). */
     void paintHubChip(QPainter& p, int x, int right) const;

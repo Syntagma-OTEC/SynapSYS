@@ -65,6 +65,7 @@
 #include "src/controllers/dm/KeyLogController.h"
 #include "src/controllers/dm/PlexusPeopleController.h"
 #include "src/controllers/dm/PlexusUiController.h"
+#include "src/controllers/friends/FriendsController.h"
 #include "src/controllers/VoiceViewController.h"
 #include "src/controllers/SchedulingController.h"
 #include "src/controllers/TemplateImportController.h"
@@ -90,6 +91,7 @@ class MyCalendarController;
 class HubController;
 class HubUiController;
 class ServerSwitchController;
+class DmFriendsController;
 
 /**
  * @class AppController
@@ -129,6 +131,9 @@ public:
 
     /** @brief The account's sync log on this device (17d-2). */
     synapsys::controller::SyncLogController* syncLogController() const { return syncLogController_; }
+
+    /** @return Friends (17h): the list, requests and status sharing; the UI's only way in. Null before connectSignals(). */
+    synapsys::controller::FriendsController* friendsController() const;
 
     /** @brief Recovery on any device with a backup code (17d-3). */
     synapsys::controller::CodeRecoveryController* codeRecoveryController() const { return codeRecoveryController_; }
@@ -439,6 +444,7 @@ private:
     synapsys::controller::FirstContactController* firstContactController_ = nullptr;
     synapsys::controller::KeyLogController* keyLogController_ = nullptr;
     synapsys::controller::PlexusUiController* plexusUiController_ = nullptr;
+    synapsys::controller::DmFriendsController* friendsController_ = nullptr;   ///< Friends (17h).
     synapsys::controller::PlexusPeopleController* plexusPeopleController_ = nullptr;
     synapsys::controller::HubController* hubController_ = nullptr;       ///< Plexus Hub state and frames (17g-5).
     synapsys::controller::HubUiController* hubUiController_ = nullptr;   ///< Plexus Hub screens (17g-5).

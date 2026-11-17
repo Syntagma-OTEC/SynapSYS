@@ -47,6 +47,8 @@ namespace synapsys::utils::DmControl {
         VerifyCall,    ///< The sender opened "Compare safety words" in the conversation's call (17b); parseVerifyCall().
         LogHead,       ///< The sender's latest head of the server's key log, in a verified conversation (17b-2); parseLogHead().
         PeerHead,      ///< A named server's head as the sender holds it, in a verified conversation with a linked server's person (17g-2b); parsePeerHead().
+        Friend,        ///< A friend request or its answer (17h); parseFriend(). Never shown, never unread.
+        Presence,      ///< The sender's online, away or offline, for a friend it shares it with (17h); parsePresence().
 
         // Between one's own devices only (linked devices, 17d), over the self-session:
 
@@ -90,6 +92,8 @@ namespace synapsys::utils::DmControl {
             case Kind::VerifyCall:
             case Kind::LogHead:
             case Kind::PeerHead:
+            case Kind::Friend:
+            case Kind::Presence:
             case Kind::RequestAnswered:
             case Kind::PeerName:
             case Kind::PeerPending:
@@ -280,6 +284,82 @@ namespace synapsys::utils::DmControl {
                   || c == QLatin1Char('=')))
                 return false;
         payload = rest;
+        return true;
+    }
+
+    // --- Friends (17h) ------------------------------------------------------------------
+
+    /** @brief Starts a friend marker: "friend:" and compact JSON {"kind":"friend/request"|"friend/accept"}. */
+    inline QString friendPrefix() { return QString(kLead) + QLatin1String("friend:"); }
+
+    /** @brief Starts a presence marker: "presence:" and compact JSON {"kind":"presence","state":…,"until":ms}. */
+    inline QString presencePrefix() { return QString(kLead) + QLatin1String("presence:"); }
+
+    /** @brief The longest friend marker read; one is about 40 characters. */
+    inline constexpr int kMaxFriendMarker = 128;
+
+    /** @brief The longest presence marker read; one is about 70 characters. */
+    inline constexpr int kMaxPresenceMarker = 160;
+
+    /** @return A friend request (@p accept false) or its answer (@p accept true) as a marker. */
+    inline QString encodeFriend(bool accept) {
+        const QJsonObject o{ { "kind", accept ? QStringLiteral("friend/accept") : QStringLiteral("friend/request") } };
+        return friendPrefix() + QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    }
+
+    /**
+     * @brief Reads a friend marker.
+     * @param accept Set to whether it answers a request (else it asks).
+     * @return false unless it is one: a JSON object of a sane size whose kind is friend/request or friend/accept.
+     */
+    inline bool parseFriend(const QString& plaintext, bool& accept) {
+        if (!plaintext.startsWith(friendPrefix()) || plaintext.size() > kMaxFriendMarker) return false;
+        const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(friendPrefix().size()).toUtf8());
+        if (!doc.isObject()) return false;
+        const QString kind = doc.object().value("kind").toString();
+        if (kind != QLatin1String("friend/request") && kind != QLatin1String("friend/accept")) return false;
+        accept = kind == QLatin1String("friend/accept");
+        return true;
+    }
+
+    /** @return Whether @p plaintext is a friend marker (a request or its answer). */
+    inline bool isFriendMarker(const QString& plaintext) {
+        bool accept = false;
+        return parseFriend(plaintext, accept);
+    }
+
+    /** @brief The presence states a marker may carry: what crosses to a friend on another server, nothing more. */
+    inline bool isPresenceState(const QString& state) {
+        return state == QLatin1String("online") || state == QLatin1String("away") || state == QLatin1String("offline");
+    }
+
+    /** @return A presence marker: @p state (online, away or offline), valid until @p untilMs (ms since the epoch). */
+    inline QString encodePresence(const QString& state, qint64 untilMs) {
+        const QJsonObject o{ { "kind", QStringLiteral("presence") }, { "state", state },
+                             { "until", static_cast<double>(untilMs) } };
+        return presencePrefix() + QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
+    }
+
+    /**
+     * @brief Reads a presence marker.
+     * @param state Set to online, away or offline.
+     * @param untilMs Set to when it stops counting (ms since the epoch); the receiver bounds it against its own clock.
+     * @return false unless it is one: a JSON object of a sane size, kind presence, a known state, a whole positive until
+     *         below 2^53.
+     */
+    inline bool parsePresence(const QString& plaintext, QString& state, qint64& untilMs) {
+        if (!plaintext.startsWith(presencePrefix()) || plaintext.size() > kMaxPresenceMarker) return false;
+        const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(presencePrefix().size()).toUtf8());
+        if (!doc.isObject()) return false;
+        const QJsonObject o = doc.object();
+        if (o.value("kind").toString() != QLatin1String("presence")) return false;
+        const QString s = o.value("state").toString();
+        const QJsonValue until = o.value("until");
+        if (!isPresenceState(s) || !until.isDouble()) return false;
+        const double u = until.toDouble();
+        if (!(u > 0) || u > 9007199254740992.0 || u != static_cast<double>(static_cast<qint64>(u))) return false;
+        state = s;
+        untilMs = static_cast<qint64>(u);
         return true;
     }
 
@@ -640,6 +720,11 @@ namespace synapsys::utils::DmControl {
             QString head;
             if (parseLogHead(plaintext, head)) return Kind::LogHead;
             if (parsePeerHead(plaintext, head)) return Kind::PeerHead;
+            bool accept = false;
+            if (parseFriend(plaintext, accept)) return Kind::Friend;
+            QString state;
+            qint64 until = 0;
+            if (parsePresence(plaintext, state, until)) return Kind::Presence;
         }
 
         {

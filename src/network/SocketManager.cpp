@@ -2847,7 +2847,8 @@ bool SocketManager::sendDmRequest(const QString& toUserId, const QString& toDevi
 
     QJsonObject obj;
     if (!addressTo(obj, toUserId)) return false;
-    if (!first.isEmpty() && peer::isRemote(toUserId)) obj["first"] = first;
+    // A first message: to a linked server's person, or a friend request to someone here (17h); never a device session's.
+    if (!first.isEmpty() && !device) obj["first"] = first;
     obj["toDeviceId"]         = toDeviceId;
     obj["device"]             = device;
     if (device) obj["replaces"] = replaces;

@@ -285,17 +285,19 @@ namespace synapsys::network {
          * @brief Keeps, sealed, the requests a found lookup made ready, until the first message carries them: the
          *        sessions are stored at once, so after a restart the first message still goes as DM_REQUEST with
          *        `first`, never as an ordinary send. File "dm_first_<account>_<peer>.json".
+         * @param quiet A friend request's (17h): no row while it waits, after a restart too.
          */
         static void storePendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
-                                      const QList<FirstPart>& parts, bool sent = false);
+                                      const QList<FirstPart>& parts, bool sent = false, bool quiet = false);
 
         /**
          * @return The requests waiting for the peer's first message; empty when none (or unreadable).
          * @param sent Set to whether the requests went already (stored with @p sent true, no parts): waiting for
          *        the accept, which completes them after a restart too.
+         * @param quiet Set to whether it is a friend request's (stored with @p quiet true).
          */
         static QList<FirstPart> loadPendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
-                                                 bool* sent = nullptr);
+                                                 bool* sent = nullptr, bool* quiet = nullptr);
 
         /** @return Whether requests wait for the peer's first message. */
         static bool pendingFirstExists(const QString& ownAccountId, const QString& peerUserId);

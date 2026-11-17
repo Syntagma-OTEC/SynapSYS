@@ -721,6 +721,24 @@ bool DmMessageController::sendCallSignal(const QString& peerUserId, const QJsonO
     return sealAndSend(peerUserId, DmControl::encodeCall(signal), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
 }
 
+bool DmMessageController::sendFriendMarker(const QString& peerUserId, const QString& marker) {
+    if (!network::peer::isKey(peerUserId) || network::peer::isUnanswered(peerUserId) || peerUserId == ownUserId()
+        || session_->dmAccountId().isEmpty())
+        return false;
+
+    // Only the friend and presence markers (17h), as call signals: nothing in the conversation, a word in the log
+    // if it could not go. A friend request may be a request's first message (sealAndSend lets that one through).
+    QString state;
+    qint64 until = 0;
+    if (!DmControl::isFriendMarker(marker) && !DmControl::parsePresence(marker, state, until)) return false;
+    return sealAndSend(peerUserId, marker, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Call);
+}
+
+int DmMessageController::sentWithin(qint64 nowMs, qint64 windowMs) const {
+    return static_cast<int>(std::count_if(recentSends_.cbegin(), recentSends_.cend(),
+                                          [&](qint64 at) { return at <= nowMs && nowMs - at < windowMs; }));
+}
+
 bool DmMessageController::sendVerifyCall(const QString& peerUserId, const QString& nonce) {
     if (peerUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
@@ -938,15 +956,19 @@ void DmMessageController::transmit(Outgoing& out) {
     const QString carries = out.editOf.isEmpty() ? out.messageId : out.editOf;
 
     // Their first message rides in the requests, as a whole send: their devices' keys and one's own (the home
-    // server makes the copies for one's other devices once per send id).
-    if (remote && out.editOf.isEmpty() && awaitingFirst_ && awaitingFirst_(out.peer)) {
-        const QJsonObject first = dmwire::firstMessage(out.sendId, out.timestampMs, body, keys, peerList->version, ownList->version);
+    // server makes the copies for one's other devices once per send id). Someone on this server only for a friend
+    // request (17h): their server hands each device its key, and no status follows.
+    if (out.editOf.isEmpty() && awaitingFirst_ && awaitingFirst_(out.peer)) {
+        const QString firstId = remote ? out.sendId : dmwire::newSendId();
+        const QJsonObject first = dmwire::firstMessage(firstId, out.timestampMs, body, keys, peerList->version, ownList->version);
 
         // Never one their side could not keep with the request (FirstContactStore's cap): sendDmMessage() says so first.
         if (QJsonDocument(first).toJson(QJsonDocument::Compact).size() > network::FirstContactStore::kMaxFirstBytes)
             throw std::runtime_error("the first message is too large to ride in a request");
         if (!sendFirst_ || !sendFirst_(out.peer, first))
-            throw std::runtime_error("the request to a linked server could not go");
+            throw std::runtime_error("the request with a first message could not go");
+        emptyControlWanted_.remove(out.peer);
+        if (!remote) return;
         sendStates_.sent(out.sendId, out.peer, carries, !out.editOf.isEmpty());
         sendStates_.markFirst(out.sendId);
         noteSendState(out.sendId, dmwire::SendState::Queued);
@@ -1194,11 +1216,19 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
     // A request to a linked server's person still waiting for its first message (17g-3b): only what the user wrote
     // rides in it. A marker sent before it (the key log's heads, once a contact link verified the person) would take
     // the request's place and leave the user's first message nowhere to go: it is not sent.
-    if (kind != OutgoingKind::Message && network::peer::isRemote(toUserId) && awaitingFirst_ && awaitingFirst_(toUserId)) {
+    // A friend request (17h) is the one marker that may be a request's first message.
+    if (kind != OutgoingKind::Message && !DmControl::isFriendMarker(body) && awaitingFirst_ && awaitingFirst_(toUserId)) {
         qInfo() << "DM: only the first message goes to" << toUserId << "before the request; a marker was not sent";
         return false;
     }
     out.sealedText = DmEnvelope::seal(keep, messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
+
+    // Counted for presence, which waits behind everything else this device sends (17h); a few seconds' worth.
+    if (!body.startsWith(DmControl::presencePrefix())) {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        recentSends_.append(now);
+        while (!recentSends_.isEmpty() && (recentSends_.size() > 256 || now - recentSends_.first() > 60 * 1000)) recentSends_.removeFirst();
+    }
 
     // To a linked server's person, what they wrote names its files for the home server to push first (17g-3); a
     // Retry names them again, so they are pushed again.
@@ -1578,6 +1608,11 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
     }
 
     if (in.sentCopy) {
+        // Another own device's presence to a friend (17h): only who sends refreshes learns from it.
+        QString state;
+        qint64 untilMs = 0;
+        if (opened->body.startsWith(DmControl::presencePrefix()) && DmControl::parsePresence(opened->body, state, untilMs))
+            emit ownPresenceSeen(in.fromDeviceId, state, untilMs);
         onOwnCopy(peer, opened->keep, opened->id, opened->body, in.timestampMs);
         return;
     }
@@ -1636,6 +1671,21 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
             case DmControl::Kind::End:
                 emit sessionEndedByPeer(peer);
                 return;
+
+            // Friends (17h): a request or its answer, and a friend's presence. FriendsController's; never shown,
+            // never unread, never a notification.
+            case DmControl::Kind::Friend: {
+                bool accept = false;
+                if (DmControl::parseFriend(body, accept)) emit friendMarkerReceived(peer, accept, in.timestampMs);
+                return;
+            }
+            case DmControl::Kind::Presence: {
+                QString state;
+                qint64 untilMs = 0;
+                if (DmControl::parsePresence(body, state, untilMs))
+                    emit presenceReceived(peer, in.fromDeviceId, state, untilMs, in.timestampMs);
+                return;
+            }
 
             // Between one's own devices only: from someone else, nothing.
             case DmControl::Kind::RequestAnswered:
@@ -1745,6 +1795,10 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
 void DmMessageController::onOwnCopy(const QString& peerUserId, bool keep, const QString& id, QString body, qint64 timestampMs) {
     const QString account = session_->dmAccountId();
     const QString own = ownUserId();
+
+    // A friend marker or a presence another own device sent (17h): the friends record carries what they changed.
+    // Never a conversation made from one.
+    if (DmControl::isFriendMarker(body) || body.startsWith(DmControl::presencePrefix())) return;
 
     // A conversation another device started, or one this device has not heard of: it has it now.
     if (!dmconv::exists(account, peerUserId, own)) {

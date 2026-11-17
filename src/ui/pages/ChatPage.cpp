@@ -38,6 +38,7 @@
 #include "src/ui/components/elements/Roles/RolesView.h"
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/ui/components/elements/Plexus/RequestsView.h"
+#include "src/ui/components/elements/Friends/FriendsView.h"
 #include "src/ui/components/elements/Sidebar/MessagesList.h"
 #include "src/ui/components/elements/Sidebar/HubList.h"
 #include "src/ui/components/elements/Hub/HubView.h"
@@ -219,6 +220,7 @@ void ChatPage::buildMiddle() {
     myCalendarView_ = new CalendarView(this);
     schedulingView_ = new SchedulingView(this);
     requestsView_ = new RequestsView(this);
+    friendsView_ = new FriendsView(this);
     hubView_ = new HubView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
@@ -236,10 +238,12 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(myCalendarView_);
     middlePages_->addWidget(schedulingView_);
     middlePages_->addWidget(requestsView_);
+    middlePages_->addWidget(friendsView_);
     middlePages_->addWidget(hubView_);
     connect(middlePages_, &QStackedWidget::currentChanged, this, [this] {
         emit requestsShownChanged(isRequestsShown());
         emit hubShownChanged(isHubShown());
+        emit friendsShownChanged(isFriendsShown());
     });
     switchingPanel_ = new SwitchingPanel(this);
     middlePages_->addWidget(switchingPanel_);
@@ -326,6 +330,16 @@ void ChatPage::showRequests() {
 
 bool ChatPage::isRequestsShown() const {
     return middlePages_->currentWidget() == requestsView_;
+}
+
+void ChatPage::showFriends() {
+    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
+    setChatBeside(false);
+    middlePages_->setCurrentWidget(friendsView_);
+}
+
+bool ChatPage::isFriendsShown() const {
+    return middlePages_->currentWidget() == friendsView_;
 }
 
 void ChatPage::showHub() {

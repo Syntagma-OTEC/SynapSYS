@@ -1,3 +1,5 @@
+#include "src/network/PeerRef.h"
+#include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/network/BlockedUsers.h"
 #include "UiController.h"
 #include "src/network/SavedMessages.h"
@@ -1077,6 +1079,9 @@ void UiController::onMemberContextMenu(const QPoint& pos) {
         menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyUserId.text"),
                        [userId] { QApplication::clipboard()->setText(QString::number(userId)); });
 
+    // Add friend (17h): hidden for a friend, for oneself and when friends are not wired.
+    if (!self) synapsys::ui::friends::addEntry(menu, QString(), QString::number(userId), username, QString());
+
     // The server's reflexes for a member, in a section of their own.
     if (memberMenu_) memberMenu_(menu, userId);
 
@@ -1365,6 +1370,17 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
         if (manages)
             menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
                            [messageId]{ QApplication::clipboard()->setText(messageId); });
+
+        // Add friend (17h): the author, someone here, or the linked server's person of the conversation open.
+        if (!deleted && !divider && !event && !isOwn) {
+            const quint64 author = index.data(UiMessageModel::UserIdRole).toULongLong();
+            const QString dmPeer = session_ ? session_->currentDmPeerId() : QString();
+            if (author != 0 && author < (quint64(1) << 63))
+                synapsys::ui::friends::addEntry(menu, QString(), QString::number(author),
+                                                index.data(UiMessageModel::UsernameRole).toString(), QString());
+            else if (inDm && synapsys::network::peer::isRemote(dmPeer) && synapsys::network::peer::numericId(dmPeer) == author)
+                synapsys::ui::friends::addEntryForPeer(menu, dmPeer, QString());
+        }
 
         // The server's reflexes, in a section of their own.
         if (list->extendMenu && !deleted && !divider) list->extendMenu(menu, index);

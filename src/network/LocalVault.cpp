@@ -1515,6 +1515,9 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
 
         // Plexus Hubs (17g-5): the last post read per hub channel and the acts waiting to send.
         QStringLiteral("hub_%1.json").arg(accountId),
+
+        // Friends (17h): the friends record, as the sync log carries it.
+        QStringLiteral("friends_%1.json").arg(accountId),
     };
 
     // What setAside() renamed, the vault among it.

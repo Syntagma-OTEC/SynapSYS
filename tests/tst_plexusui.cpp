@@ -552,6 +552,40 @@ private slots:
         QVERIFY(!plexusui::dropHeldOnBlock(true, true, false));    // nothing held
     }
 
+    // 17h review H1: a friend request's sessions are made before the answer; they are no conversation, Cancel withdraws
+    // it, its row comes only with the accept, and a restart brings back no row for it.
+    void aFriendRequestOutIsNoConversation() {
+        QVERIFY(plexusui::conversationAgreed(true, false));
+        QVERIFY(!plexusui::conversationAgreed(true, true));    // sessions for a request still out
+        QVERIFY(!plexusui::conversationAgreed(false, false));
+
+        // Cancel: withdrawn on the wire only for a quiet request (a friend request that carried nothing else).
+        QVERIFY(plexusui::friendCancelWithdraws(true, true));
+        QVERIFY(!plexusui::friendCancelWithdraws(true, false));  // riding a request the user wrote
+        QVERIFY(!plexusui::friendCancelWithdraws(false, true));  // nothing out (inside a conversation)
+        QVERIFY(plexusui::cancelSendsEnd(false, false, false));  // someone here: an END goes
+
+        // An accept that crossed the cancel is not taken; one for a request out (a new one) is.
+        const qint64 t = 1'800'000'000'000;
+        QVERIFY(plexusui::acceptAfterCancel(t, t + 1000, false));
+        QVERIFY(!plexusui::acceptAfterCancel(t, t + 1000, true));
+        QVERIFY(!plexusui::acceptAfterCancel(t, t + plexusui::kCanceledAcceptMs + 1, false));
+        QVERIFY(!plexusui::acceptAfterCancel(0, t, false));
+
+        // The row: made on the accept for a quiet request (whose sessions existed) or one with no agreement yet.
+        QVERIFY(plexusui::rowOnAccept(true, false));
+        QVERIFY(plexusui::rowOnAccept(true, true));
+        QVERIFY(plexusui::rowOnAccept(false, false));
+        QVERIFY(!plexusui::rowOnAccept(false, true));
+
+        // After a restart: no row for a friend request still out; "Request sent" for another; a conversation otherwise.
+        using R = plexusui::RestoredRow;
+        QCOMPARE(plexusui::restoredRow(true, true), R::None);
+        QCOMPARE(plexusui::restoredRow(true, false), R::Pending);
+        QCOMPARE(plexusui::restoredRow(false, false), R::Active);
+        QCOMPARE(plexusui::restoredRow(false, true), R::Active);
+    }
+
     void cancelingARequestOneSent() {
         // The server is told only when anything reached it.
         QVERIFY(plexusui::cancelSendsEnd(false, false, false));    // someone here: the request may be out

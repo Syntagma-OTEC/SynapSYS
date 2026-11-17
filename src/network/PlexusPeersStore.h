@@ -61,6 +61,7 @@ namespace synapsys::network {
             bool linked = false;    ///< In the last PEERS answer (not kept on disk: false until one comes).
             bool up = false;        ///< Its link is up now.
             bool dm = false;        ///< It carries DMs (feature dm/v1).
+            bool friends = false;   ///< It understands friend requests (feature friend/v1, 17h; PEERS `friends`, not kept on disk).
             bool logForked = false; ///< This server found its key log forked: no new keys from it.
             QString name;           ///< The name it gives itself (PEERS `name`, cleaned); empty when not said (17g-3).
             QString iconHash;       ///< Its icon's hash, fetched like avatars (PEERS `iconHash`); empty for none (17g-3).

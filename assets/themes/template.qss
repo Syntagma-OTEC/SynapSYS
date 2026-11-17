@@ -1640,6 +1640,8 @@ QWidget#threadListPanel,
 QWidget#threadPanelHeader,
 QFrame#personalList,
 QFrame#requestsView,
+QFrame#friendsView,
+QFrame#friendPanel,
 QFrame#remoteProfile,
 QWidget#notebookPanel {
     background-color: @bg-panel@;
@@ -2277,6 +2279,63 @@ QPushButton#threadListNew {
 
 QPushButton#threadListNew:hover {
     background-color: @accent-hover@;
+}
+
+/* The Friends page's header (17h, board FriendsList): its tabs after the name and a line, 30 px, 6 px corners, the one
+   shown on the hover surface; "Add friend" the primary red with its plus, 32 px, 8 px corners, never a focus ring. */
+QWidget#channelBarFriendTabs {
+    background: transparent;
+}
+
+QPushButton#channelBarFriendTab {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @text-muted@;
+    padding: 0 12px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#channelBarFriendTab:hover {
+    background: transparent;
+    color: @text-primary@;
+}
+
+QPushButton#channelBarFriendTab:focus {
+    border: 1px solid @border-hover@;
+    padding: 0 11px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QPushButton#channelBarFriendTab:checked {
+    background-color: @hover-surface@;
+    color: @text-bright@;
+    font-weight: @type-label-weight@;
+}
+
+QPushButton#channelBarAddFriend,
+QPushButton#channelBarAddFriend:focus {
+    background-color: @accent@;
+    color: @selected-text@;
+    border: none;
+    border-radius: 8px;
+    font-size: @type-meta-size@;
+    font-weight: @type-label-weight@;
+    padding: 0 14px;
+    min-height: 32px;
+    max-height: 32px;
+}
+
+QPushButton#channelBarAddFriend:hover {
+    background-color: @accent-hover@;
+}
+
+QPushButton#channelBarAddFriend:pressed {
+    background-color: @accent-pressed@;
 }
 
 /* The channel bar's own action, such as "New post" or "Edit rules". */
@@ -8118,4 +8177,156 @@ QFrame#hubSidePanel QPushButton#hubSideLeave {
 
 QFrame#hubSidePanel QPushButton#hubSideLeave:hover {
     background-color: @chip-danger-surface@;
+}
+
+/* The Friends page (17h, board FriendsList): the search field on the base color, the painted rows on the panel. */
+QFrame#friendsSearch {
+    background-color: @bg-base@;
+    border: 1px solid @border@;
+    border-radius: 8px;
+}
+
+QLabel#friendsSearchIcon {
+    background: transparent;
+    border: none;
+}
+
+QFrame#friendsSearch QLineEdit#friendsSearchField,
+QFrame#friendsSearch QLineEdit#friendsSearchField:hover,
+QFrame#friendsSearch QLineEdit#friendsSearchField:focus {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: @text-bright@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QAbstractScrollArea#friendsList,
+QAbstractScrollArea#friendsList > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+    border: none;
+}
+
+/* The selected friend's panel (17h): transparent all through, its two cards on the raised surface. */
+QFrame#friendPanel QLabel,
+QScrollArea#friendPanelScroll,
+QScrollArea#friendPanelScroll QWidget#qt_scrollarea_viewport,
+QWidget#friendPanelContent,
+QWidget#friendPanelHub {
+    background: transparent;
+    border: none;
+}
+
+QFrame#friendPanelCard {
+    background-color: @bg-elevated@;
+    border: none;
+    border-radius: 8px;
+}
+
+QLabel#friendPanelName {
+    color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#friendPanelAddress {
+    color: @text-muted@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLabel#friendPanelReach {
+    color: @warning-icon@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#friendPanelFieldName {
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QFrame#friendPanel QLineEdit#friendPanelNickname {
+    background-color: @bg-base@;
+    border: 1px solid @border-hover@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 10px;
+    min-height: 30px;
+    max-height: 30px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#friendPanel QLineEdit#friendPanelNickname:focus {
+    border: 2px solid @accent@;
+    padding: 0 9px;
+    min-height: 28px;
+    max-height: 28px;
+}
+
+QLabel#friendPanelHeading {
+    color: @text-muted@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QLabel#friendPanelLine,
+QLabel#friendPanelShare {
+    color: @text-primary@;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QFrame#friendPanelCard QLabel#friendPanelLine[muted="true"] {
+    color: @text-muted@;
+}
+
+QLabel#friendPanelNote {
+    color: @text-faint@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QFrame#friendPanel QPushButton#friendPanelCompare,
+QFrame#friendPanel QPushButton#friendPanelRemove,
+QFrame#friendPanel QPushButton#friendPanelBlock {
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+/* The Add friend pop-up (17h, board FriendAdd): the field as New message's, 40 px. */
+QLineEdit#friendAddField {
+    background-color: @bg-base@;
+    border: 1px solid @text-disabled@;
+    border-radius: 8px;
+    color: @text-bright@;
+    padding: 0 12px;
+    min-height: 38px;
+    max-height: 38px;
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QLineEdit#friendAddField:focus {
+    border: 2px solid @accent@;
+    padding: 0 11px;
+    min-height: 36px;
+    max-height: 36px;
+}
+
+QLabel#friendAddHint {
+    background: transparent;
+    color: @text-muted@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
+}
+
+QLabel#friendAddError {
+    background: transparent;
+    color: @danger@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
 }

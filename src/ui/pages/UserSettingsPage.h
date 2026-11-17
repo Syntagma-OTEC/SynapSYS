@@ -85,7 +85,7 @@ public:
     /** @brief Shows "Only accept direct messages from verified contacts" as kept, without saying it changed (17b). */
     void setVerifiedOnly(bool on);
 
-    /** @brief Shows "Requests from other servers" as the server keeps it ("linked" or "off"), without saying it changed (17g-2). */
+    /** @brief Shows "Requests from other servers" as kept ("linked", "friends" since 17h, or "off"), without saying it changed (17g-2). */
     void setPlexusRequests(const QString& mode);
 
     /** @brief Turns to the security section, where the password is changed. */
@@ -136,7 +136,7 @@ signals:
     /** @brief "Only accept direct messages from verified contacts" was switched (17b). */
     void verifiedOnlyChanged(bool on);
 
-    /** @brief Privacy › Requests from other servers was changed (17g-2): "linked" or "off". */
+    /** @brief Privacy › Requests from other servers was changed (17g-2): "linked", "friends" (17h, Only friends) or "off". */
     void plexusRequestsChanged(const QString& mode);
 
     /** @brief Unblock on a row of BLOCKED ADDRESSES (17g-3b): a linked server's person, by store key. */

@@ -401,4 +401,49 @@ namespace synapsys::controller::plexusui {
     inline bool dropOnNoRequest(qint64 sentMs, qint64 nowMs) {
         return sentMs > 0 && nowMs >= sentMs && nowMs - sentMs <= kAcceptInFlightMs;
     }
+
+    // --- Friend requests out (17h) ---------------------------------------------------------------------------------
+
+    /**
+     * @return Whether a conversation is agreed: one is here and no request of one's own to the person is still out. A
+     *         friend request's sessions are made before the other side answers, so "sessions here" alone says nothing.
+     */
+    inline bool conversationAgreed(bool conversationHere, bool requestOut) {
+        return conversationHere && !requestOut;
+    }
+
+    /** @brief The row a stored conversation gets back after a restart. */
+    enum class RestoredRow {
+        None,     ///< A friend request still out: no row, as before the restart (Friends › Pending shows it).
+        Pending,  ///< A request still out: "Request sent".
+        Active    ///< A conversation.
+    };
+
+    /** @return The row for a stored conversation whose request is (@p requestOut) or is not out, quiet or not. */
+    inline RestoredRow restoredRow(bool requestOut, bool quiet) {
+        if (!requestOut) return RestoredRow::Active;
+        return quiet ? RestoredRow::None : RestoredRow::Pending;
+    }
+
+    /** @return Whether an accepted request's conversation gets its row now: a friend request's had none, nor had one with no agreement. */
+    inline bool rowOnAccept(bool quiet, bool agreementBefore) {
+        return quiet || !agreementBefore;
+    }
+
+    /**
+     * @return Whether canceling a friend request withdraws its DM request (cancelRequest(), an END once anything went):
+     *         only a quiet one, which carried nothing else; one sent inside a conversation, or riding an ordinary request
+     *         the user wrote, cannot be taken back and is only forgotten.
+     */
+    inline bool friendCancelWithdraws(bool requestOut, bool quiet) {
+        return requestOut && quiet;
+    }
+
+    /** @brief How long an accept for a request canceled here is not taken (it crossed the cancel on its way). */
+    inline constexpr qint64 kCanceledAcceptMs = 10LL * 60 * 1000;
+
+    /** @return Whether an accept for a request no longer out here is one this device canceled lately (dropped, not adopted). */
+    inline bool acceptAfterCancel(qint64 canceledMs, qint64 nowMs, bool requestOut) {
+        return !requestOut && canceledMs > 0 && nowMs >= canceledMs && nowMs - canceledMs <= kCanceledAcceptMs;
+    }
 }

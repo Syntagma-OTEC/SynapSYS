@@ -76,6 +76,7 @@ QList<PlexusPeersStore::Server> PlexusPeersStore::parsePeers(const QJsonArray& s
         s.linked = true;
         s.up = o.value("up").toBool(false);
         s.dm = o.value("dm").toBool(false);
+        s.friends = s.dm && o.value("friends").toBool(false);
         s.logForked = o.value("logForked").toBool(false);
 
         // What it says of itself (17g-3): a name to show cleaned, its icon by hash, the largest file it takes.
@@ -225,6 +226,7 @@ void PlexusPeersStore::applyPeers(const QList<Server>& linked) {
         it->linked = false;
         it->up = false;
         it->dm = false;
+        it->friends = false;
         it->logForked = false;
         it->maxFileMb = 0;
         it->callHost = false;

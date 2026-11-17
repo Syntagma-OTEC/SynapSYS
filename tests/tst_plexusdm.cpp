@@ -213,6 +213,21 @@ private slots:
         QVERIFY(sent);
         DmSessionStore::removePendingFirst(kAccount, remote);
 
+        // A friend request's (17h): marked quiet, through every store (sent, kept parts), so a restart brings no row.
+        bool quiet = false;
+        DmSessionStore::storePendingFirst(kAccount, remote, kKey, parts, false, true);
+        QCOMPARE(DmSessionStore::loadPendingFirst(kAccount, remote, kKey, &sent, &quiet).size(), kept);
+        QVERIFY(quiet && !sent);
+        DmSessionStore::storePendingFirst(kAccount, remote, kKey, {}, true, true);
+        DmSessionStore::loadPendingFirst(kAccount, remote, kKey, &sent, &quiet);
+        QVERIFY(quiet && sent);
+        DmSessionStore::storePendingFirst(kAccount, remote, kKey, parts, true);
+        DmSessionStore::loadPendingFirst(kAccount, remote, kKey, &sent, &quiet);
+        QVERIFY(!quiet && sent);
+        DmSessionStore::removePendingFirst(kAccount, remote);
+        DmSessionStore::loadPendingFirst(kAccount, remote, kKey, &sent, &quiet);
+        QVERIFY(!quiet && !sent);
+
         // An address nobody was found at (17g-2b): a conversation and a waiting first message like a found one's.
         const QString nobody = peer::unansweredKey(peer::tagOfServerKey(serverKey(3)), QStringLiteral("nobody"));
         QVERIFY(LocalVault::isPeerId(nobody));

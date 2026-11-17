@@ -1,4 +1,5 @@
 #include "DmConversationsView.h"
+#include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/network/FirstContactStore.h"
 #include "src/network/PeerRef.h"
 
@@ -157,6 +158,10 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     }
     QAction* verifyAction = menu.addAction(menuIcon(u"key"), QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
     synapsys::ui::notify::addDmMuteEntry(menu, peerUserId);
+
+    // Add friend (17h): hidden for a friend, for oneself and for a server that does not understand it. Its action is
+    // its own; the menu's answer below never names it.
+    synapsys::ui::friends::addEntryForPeer(menu, peerUserId, QString());
     menu.addSeparator();
     QAction* endAction = menu.addAction(menuIcon(pending ? u"close" : u"logout"),
                                         QCoreApplication::translate("DmConversationsView", pending ? "action.cancelRequest.text"

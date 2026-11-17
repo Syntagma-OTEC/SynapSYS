@@ -52,6 +52,7 @@ namespace {
         { SyncKeys::Family::Edit, "edit", 2 },       { SyncKeys::Family::Del, "del", 2 },
         { SyncKeys::Family::Sys, "sys", 1 },         { SyncKeys::Family::Ident, "ident", 1 },
         { SyncKeys::Family::Hint, "hint", 1 },       { SyncKeys::Family::Pref, "pref", 1 },
+        { SyncKeys::Family::Friends, "friends", 1 },
     };
 
     QString build(const char* prefix, const QString& a, const QString& b = QString()) {
@@ -324,6 +325,9 @@ std::optional<SyncKeys::Family> SyncKeys::family(const QString& key) {
         case Family::Pref:
             if (a != QLatin1String("verifiedOnly")) return std::nullopt;
             break;
+        case Family::Friends:
+            if (a != QLatin1String("list")) return std::nullopt;
+            break;
         case Family::Msg:
         case Family::Edit:
         case Family::Del:
@@ -371,5 +375,6 @@ QString SyncKeys::sys(const QString& name) { return build("sys", name); }
 QString SyncKeys::ident() { return build("ident", QStringLiteral("dm")); }
 QString SyncKeys::hint(const QString& userId) { return build("hint", userId); }
 QString SyncKeys::pref(const QString& name) { return build("pref", name); }
+QString SyncKeys::friends() { return build("friends", QStringLiteral("list")); }
 
 } // namespace synapsys::network

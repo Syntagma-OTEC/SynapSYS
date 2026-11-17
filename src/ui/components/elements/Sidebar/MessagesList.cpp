@@ -18,6 +18,7 @@
 #include <QEnterEvent>
 #include <QEvent>
 #include <QLabel>
+#include <QLocale>
 #include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -48,6 +49,19 @@ void RequestsRow::setCount(int count) {
     if (count == count_) return;
     count_ = count;
     setAccessibleDescription(count_ > 0 ? QString::number(count_) : QString());
+    update();
+}
+
+void RequestsRow::setGlyph(const QString& icon) {
+    if (icon == glyph_) return;
+    glyph_ = icon;
+    update();
+}
+
+void RequestsRow::setNote(const QString& note) {
+    if (note == note_) return;
+    note_ = note;
+    setAccessibleDescription(note_);
     update();
 }
 
@@ -100,7 +114,7 @@ void RequestsRow::paintEvent(QPaintEvent*) {
     const QColor ink = theme.color(chosen_ ? QStringLiteral("text-bright") : hovered_ ? QStringLiteral("text-primary")
                                                                                       : QStringLiteral("text-muted"));
     const QRect glyph(r.left() + kRowInset, r.center().y() - kGlyph / 2 + 1, kGlyph, kGlyph);
-    p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"mail", kGlyph, ink, devicePixelRatioF()));
+    p.drawPixmap(glyph, synapsys::ui::iconPixmap(glyph_, kGlyph, ink, devicePixelRatioF()));
 
     // The pill first, so the word gives way to it: the count on the accent, 18 px high, 5 px in.
     int right = r.right() - kRowInset;
@@ -117,6 +131,17 @@ void RequestsRow::paintEvent(QPaintEvent*) {
         p.setPen(theme.color(QStringLiteral("selected-text")));
         p.drawText(pill, Qt::AlignCenter, label);
         right = pill.left() - kGap;
+    } else if (!note_.isEmpty()) {
+        // The Friends row's "3 online" (17h): the smallest words, faint, never pushing the word out entirely.
+        const QFont small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font());
+        const QFontMetrics sm(small);
+        const int room = std::max(0, (right - glyph.right() - kGap) / 2);
+        const QString shown = sm.elidedText(note_, Qt::ElideRight, room);
+        const int w = sm.horizontalAdvance(shown);
+        p.setFont(small);
+        p.setPen(theme.color(QStringLiteral("text-faint")));
+        p.drawText(QRect(right - w + 1, r.top(), w, r.height()), Qt::AlignVCenter | Qt::AlignRight, shown);
+        right -= w + kGap;
     }
 
     const QFont words = wordsFont();
@@ -139,6 +164,13 @@ MessagesList::MessagesList(DmConversationsView* conversations, QWidget* parent) 
     v->setContentsMargins(8, 8, 8, 8);
     v->setSpacing(2);
 
+    // Friends (17h, board PlexusDMSidebar): over Requests, the friends glyph and how many are online.
+    friends_ = new RequestsRow(this);
+    friends_->setObjectName(QStringLiteral("messagesFriends"));
+    friends_->setGlyph(QStringLiteral("friends"));
+    friends_->hide();
+    v->addWidget(friends_);
+
     requests_ = new RequestsRow(this);
     v->addWidget(requests_);
 
@@ -156,7 +188,20 @@ MessagesList::MessagesList(DmConversationsView* conversations, QWidget* parent) 
     v->addWidget(conversations, 1);
 
     connect(requests_, &QAbstractButton::clicked, this, &MessagesList::requestsClicked);
+    connect(friends_, &QAbstractButton::clicked, this, &MessagesList::friendsClicked);
     retranslate();
+}
+
+void MessagesList::setFriendsOnline(int count) {
+    friendsOnline_ = count;
+    friends_->setVisible(count >= 0);
+    // One call: the number as the language writes it.
+    friends_->setNote(count >= 0 ? QCoreApplication::translate("MessagesList", "label.friendsOnline").arg(QLocale().toString(count))
+                                 : QString());
+}
+
+void MessagesList::setFriendsChosen(bool chosen) {
+    friends_->setChosen(chosen);
 }
 
 void MessagesList::setRequestCount(int count) {
@@ -170,6 +215,9 @@ void MessagesList::setRequestsChosen(bool chosen) {
 void MessagesList::retranslate() {
     requests_->setText(QCoreApplication::translate("MessagesList", "label.requests"));
     requests_->setAccessibleName(requests_->text());
+    friends_->setText(QCoreApplication::translate("MessagesList", "label.friends"));
+    friends_->setAccessibleName(friends_->text());
+    if (friendsOnline_ >= 0) setFriendsOnline(friendsOnline_);
     heading_->setText(QCoreApplication::translate("MessagesList", "label.directMessages"));
 }
 

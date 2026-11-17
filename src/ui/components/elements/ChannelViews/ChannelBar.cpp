@@ -12,6 +12,7 @@
 #include "src/ui/components/elements/Sidebar/PanelButton.h"
 
 #include <QButtonGroup>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHBoxLayout>
@@ -146,6 +147,18 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
 
     navigator_->hide();
     row->addWidget(navigator_, 0, Qt::AlignVCenter);
+
+    // The Friends page's tabs (17h, board FriendsList): in the navigator's place, after the name and a line, 4 px apart.
+    friendTabs_ = new QWidget(this);
+    friendTabs_->setObjectName(QStringLiteral("channelBarFriendTabs"));
+    auto* friendRow = new QHBoxLayout(friendTabs_);
+    friendRow->setContentsMargins(0, 0, 0, 0);
+    friendRow->setSpacing(4);
+    friendTabGroup_ = new QButtonGroup(this);
+    friendTabGroup_->setExclusive(true);
+    connect(friendTabGroup_, &QButtonGroup::idClicked, this, &ChannelBar::friendTabClicked);
+    friendTabs_->hide();
+    row->addWidget(friendTabs_, 0, Qt::AlignVCenter);
     row->addStretch(1);
 
     // Slow mode and a lock, where everyone in the channel sees them.
@@ -247,6 +260,19 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     hubInfo_->setObjectName(QStringLiteral("channelBarInfo"));
     hubInfo_->setCheckable(true);
     connect(hubInfo_, &QToolButton::clicked, this, &ChannelBar::hubInfoClicked);
+
+    // Add friend, the Friends page's own (17h): a primary button with its plus at the right end, never keeping focus.
+    addFriend_ = new QPushButton(this);
+    addFriend_->setObjectName(QStringLiteral("channelBarAddFriend"));
+    addFriend_->setCursor(Qt::PointingHandCursor);
+    addFriend_->setFocusPolicy(Qt::NoFocus);
+    addFriend_->setAutoDefault(false);
+    addFriend_->setIcon(synapsys::ui::tintedIcon(u"plus", QStringLiteral("selected-text")));
+    addFriend_->setIconSize(QSize(14, 14));
+    addFriend_->setText(QCoreApplication::translate("ChannelBar", "button.addFriend"));
+    addFriend_->hide();
+    row->addWidget(addFriend_, 0, Qt::AlignVCenter);
+    connect(addFriend_, &QPushButton::clicked, this, &ChannelBar::addFriendClicked);
 
     // New message, the Messages tab's own (17g-3b): a primary button at the right end that never keeps focus.
     newMessage_ = new QPushButton(this);
@@ -354,6 +380,7 @@ bool ChannelBar::event(QEvent* event) {
 
     if (event->type() == QEvent::LanguageChange) {
         newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
+        addFriend_->setText(QCoreApplication::translate("ChannelBar", "button.addFriend"));
         hubInfo_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubInfo"));
         hubInfo_->setAccessibleName(hubInfo_->toolTip());
         hubSearch_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubSearch"));
@@ -447,7 +474,10 @@ int ChannelBar::widthFor(bool compact) const {
 
     if (channelsButton_->isVisible()) add(channelsButton_, 0);
 
-    if (navigator_->isVisible()) {
+    if (!friendTabs_->isHidden()) {
+        // The Friends page (17h): the glyph, the name (not when compact) and the line, then the tabs.
+        need += kGlyph + 9 + (compact ? 0 : nameWidthFor(false)) + 2 * kSeparatorGap + 1 + gap + friendTabs_->sizeHint().width() + gap;
+    } else if (navigator_->isVisible()) {
         // The glyph, the name (not when compact) and the line, then the navigator, "Today" in it unless compact.
         need += kGlyph + 9 + (compact ? 0 : nameWidthFor(false)) + 2 * kSeparatorGap + 1 + gap;
 
@@ -476,6 +506,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (hubThreads_->isVisible()) add(hubThreads_, 0);
     if (hubInfo_->isVisible()) add(hubInfo_, 0);
     if (newMessage_->isVisible()) add(newMessage_, 0);
+    if (addFriend_->isVisible()) add(addFriend_, 0);
     if (membersButton_->isVisible()) add(membersButton_, 0);
     return need;
 }
@@ -488,7 +519,7 @@ int ChannelBar::nameLeft() const {
 
 int ChannelBar::nameRight() const {
     const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubSearch_, hubPins_, hubThreads_, hubInfo_,
-                                  newMessage_, membersButton_ };
+                                  addFriend_, newMessage_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
 
@@ -496,6 +527,7 @@ int ChannelBar::nameRight() const {
 }
 
 void ChannelBar::setChannel(synapsys::model::ChannelType type, const QString& name) {
+    leaveFriends();
     shows_ = Shows::Channel;
     setHubButtons(false);
     verify_->hide();
@@ -529,6 +561,7 @@ void ChannelBar::setModeration(const QString& slow, const QString& lock, bool lo
 }
 
 void ChannelBar::setConversation(const QString& peerName) {
+    leaveFriends();
     shows_ = Shows::Conversation;
     setHubButtons(false);
     refreshMore();
@@ -565,6 +598,74 @@ void ChannelBar::setRequests(const QString& title, const QString& note) {
     note_ = note;
     setToolTip(synapsys::ui::plainToolTip(note_.isEmpty() ? name_ : name_ + QLatin1Char('\n') + note_));
     update();
+}
+
+void ChannelBar::setFriends(const QString& title, const QStringList& tabs, int current) {
+    setConversation(title);
+    shows_ = Shows::Friends;
+    verify_->hide();
+    setInfoButton(false);
+    refreshMore();
+
+    // The tabs made again only when their number changes; new counts are new words on the same buttons, so a tab that
+    // has the keyboard's focus keeps it. The current one marked.
+    QList<QAbstractButton*> made = friendTabGroup_->buttons();
+    bool same = made.size() == tabs.size();
+    for (int i = 0; same && i < tabs.size(); ++i) same = friendTabGroup_->button(i) != nullptr;
+    if (same) {
+        for (int i = 0; i < tabs.size(); ++i)
+            if (friendTabGroup_->button(i)->text() != tabs[i]) friendTabGroup_->button(i)->setText(tabs[i]);
+    } else {
+        // Out of the row at once, not when deleted: until then the row would be measured with them.
+        for (QAbstractButton* b : made) {
+            friendTabGroup_->removeButton(b);
+            friendTabs_->layout()->removeWidget(b);
+            b->hide();
+            b->deleteLater();
+        }
+        for (int i = 0; i < tabs.size(); ++i) {
+            auto* tab = new synapsys::ui::BoldSafe<QPushButton>(tabs[i], friendTabs_);
+            tab->setObjectName(QStringLiteral("channelBarFriendTab"));
+            tab->setCheckable(true);
+            tab->setCursor(Qt::PointingHandCursor);
+            tab->setFocusPolicy(Qt::TabFocus);
+            tab->setAutoDefault(false);
+            friendTabGroup_->addButton(tab, i);
+            friendTabs_->layout()->addWidget(tab);
+        }
+    }
+    if (QAbstractButton* tab = friendTabGroup_->button(current)) tab->setChecked(true);
+
+    friendTabs_->show();
+    addFriend_->show();
+    refreshNewMessage();
+    placeNavigator();
+    setToolTip(synapsys::ui::plainToolTip(name_));
+    updateGeometry();
+    update();
+}
+
+QList<QPushButton*> ChannelBar::friendTabs() const {
+    QList<QPushButton*> out;
+    for (QAbstractButton* b : friendTabGroup_->buttons()) out << static_cast<QPushButton*>(b);
+    std::sort(out.begin(), out.end(), [this](QPushButton* a, QPushButton* b) { return friendTabGroup_->id(a) < friendTabGroup_->id(b); });
+    return out;
+}
+
+void ChannelBar::leaveFriends() {
+    if (shows_ != Shows::Friends && friendTabs_->isHidden() && addFriend_->isHidden()) return;
+    friendTabs_->hide();
+    addFriend_->hide();
+    if (shows_ == Shows::Friends) shows_ = Shows::Nothing;
+    refreshNewMessage();
+    placeNavigator();
+}
+
+void ChannelBar::refreshNewMessage() {
+    const bool shown = newMessageWanted_ && shows_ != Shows::Friends;
+    if (shown == newMessage_->isVisible()) return;
+    newMessage_->setVisible(shown);
+    refit();
 }
 
 void ChannelBar::setHub(bool announcement, const QString& channel, const QString& hub, const QString& host, const QByteArray& hostKey,
@@ -689,9 +790,8 @@ QString ChannelBar::carriedByText() const {
 }
 
 void ChannelBar::setNewMessageButton(bool shown) {
-    if (shown == newMessage_->isVisible()) return;
-    newMessage_->setVisible(shown);
-    refit();
+    newMessageWanted_ = shown;
+    refreshNewMessage();
 }
 
 void ChannelBar::setInfoButton(bool shown) {
@@ -777,6 +877,7 @@ void ChannelBar::setNotebook(const QString& name, const QString& note) {
 }
 
 void ChannelBar::clear() {
+    leaveFriends();
     shows_ = Shows::Nothing;
     setHubButtons(false);
     verify_->hide();
@@ -876,7 +977,7 @@ int ChannelBar::nameWidthFor(bool compact) const {
 
 void ChannelBar::placeNavigator() {
     // The glyph, the name, and a line between gaps, before it.
-    const int room = navigator_->isVisible() ? kGlyph + 9 + nameWidth() + 2 * kSeparatorGap + 1 : 0;
+    const int room = navigator_->isVisible() || !friendTabs_->isHidden() ? kGlyph + 9 + nameWidth() + 2 * kSeparatorGap + 1 : 0;
     nameRoom_->changeSize(room, 0, QSizePolicy::Fixed, QSizePolicy::Minimum);
     if (layout()) layout()->invalidate();
 }
@@ -894,6 +995,16 @@ void ChannelBar::setPath(const QStringList& places) {
     setMouseTracking(!path_.isEmpty() || !trail_.isEmpty());
     if (path_.isEmpty()) unsetCursor();
     update();
+}
+
+void ChannelBar::contextMenuEvent(QContextMenuEvent* event) {
+    // A conversation's header stands for the person in it (17h): their menu.
+    if (shows_ == Shows::Conversation) {
+        emit conversationMenuRequested(event->globalPos());
+        event->accept();
+        return;
+    }
+    QWidget::contextMenuEvent(event);
 }
 
 void ChannelBar::mousePressEvent(QMouseEvent* event) {
@@ -985,6 +1096,8 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"calendar", kGlyph, muted, devicePixelRatioF()));
     } else if (shows_ == Shows::Requests) {
         p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"mail", kGlyph, muted, devicePixelRatioF()));
+    } else if (shows_ == Shows::Friends) {
+        p.drawPixmap(glyph, synapsys::ui::iconPixmap(u"friends", kGlyph, muted, devicePixelRatioF()));
     } else if (shows_ == Shows::Hub) {
         const auto type = hubCall_ != synapsys::model::ChannelType::Text ? hubCall_
                         : hubAnnouncement_ ? synapsys::model::ChannelType::Announcements : synapsys::model::ChannelType::Text;
@@ -1009,7 +1122,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
     // Clear of the buttons at the right end, and of how a conversation's keys stand after the name.
     const int right = nameRight();
     const int width = std::max(0, right - x - (shows_ == Shows::Conversation ? verifyRoom() : 0));
-    const bool navigated = navigator_->isVisible();
+    const bool navigated = navigator_->isVisible() || shows_ == Shows::Friends;
     const bool carried = (shows_ == Shows::Conversation && !carriedAlias_.isEmpty()) || shows_ == Shows::Hub;
     const bool noted = (!note_.isEmpty() && !navigated && path_.isEmpty()
                         && (shows_ == Shows::Channel || shows_ == Shows::Notebook || shows_ == Shows::Requests))

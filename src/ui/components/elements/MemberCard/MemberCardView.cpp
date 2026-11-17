@@ -1,4 +1,5 @@
 #include "MemberCardView.h"
+#include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Menu.h"
 #include "src/theme/DisplayPrefs.h"
@@ -802,6 +803,8 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
 
     synapsys::ui::Menu menu(this);
     const QAction* copy = mayCopyId() ? menu.addAction(synapsys::ui::menuIcon(u"id"), tr("action.copyUserId")) : nullptr;
+    // Add friend (17h): hidden for a friend, for oneself and when friends are not wired.
+    if (info_.userId != 0) synapsys::ui::friends::addEntry(menu, QString(), userId, QString(), QString());
     if (extendMenu_ && actionsEnabled_ && info_.userId != 0) extendMenu_(menu, info_.userId);
     if (menu.isEmpty()) {
         QFrame::contextMenuEvent(event);

@@ -114,6 +114,7 @@ public:
         bool remote = false;                    ///< To someone on a linked server: the ratchets are stored at once.
         bool firstSent = false;                 ///< Its requests went, with the first message.
         QHash<QString, RemotePart> remoteParts; ///< By device id, until the first message goes.
+        bool quiet = false;                     ///< A friend request's (17h): no row while it waits.
     };
 
     /**
@@ -137,6 +138,53 @@ public:
         Ui::ChatPage*         ui,
         QObject*                parent = nullptr
     );
+
+    // --- Friends (17h) ----------------------------------------------------------------------------------------
+
+    /** @brief Whether someone is a friend (FriendsController): their new conversation is accepted unasked, past the gate. */
+    void setFriendTest(std::function<bool(const QString&)> isFriend) { friendTest_ = std::move(isFriend); }
+
+    /**
+     * @brief Whether "Only friends" holds (FriendsController): a request from a linked server's person that is neither a
+     *        friend request nor from a friend is dropped without a word (as a declined one from there is).
+     */
+    void setOnlyFriendsTest(std::function<bool()> onlyFriends) { onlyFriendsTest_ = std::move(onlyFriends); }
+
+    /** @brief Whether a held request is a friend request shown under Friends, not under Requests (no row of its own). */
+    void setFriendRequestTest(std::function<bool(const QString&)> isRequest) { friendRequestTest_ = std::move(isRequest); }
+
+    /**
+     * @brief A friend request to someone on this server with no conversation (17h): their bundle is fetched, a session per
+     *        device of theirs made at once (no one-time prekeys, so their devices can read it before accepting), and
+     *        friendFirstReady() says the friend request may go as the request's first message. No row, nothing opened.
+     * @param linkFp A contact link's identity fingerprint: keys that are not its are refused before anything is pinned
+     *        (friendFirstFailed() with KEY_MISMATCH).
+     */
+    void startFriendRequest(const QString& userId, const QByteArray& linkFp = QByteArray());
+
+    /**
+     * @brief A friend request to a linked server's person (17h): looked up quietly; friendLookupDone() says how it went.
+     * @param linkFp As for startFriendRequest(): keys that are not the link's end it with kFriendKeyMismatch, nothing pinned.
+     */
+    void lookupRemoteForFriend(const QString& name, const QString& alias, const QByteArray& linkFp = QByteArray());
+
+    /** @brief friendLookupDone()'s status when the keys found are not the contact link's (nothing pinned, nothing set up). */
+    static constexpr int kFriendKeyMismatch = -1;
+
+    /**
+     * @return Whether a conversation with @p peer is agreed here: one exists and no request of this account's to them is
+     *         still out (a friend request's sessions are made before the other side answers, 17h).
+     */
+    bool conversationAgreed(const QString& peer);
+
+    /** @return Whether the request out to @p peer is a friend request's, waiting without a row (17h). */
+    bool quietRequestTo(const QString& peer);
+
+    /** @brief Drops the request held from @p userId without a word to them (Ignore); one's other devices drop theirs. */
+    void dropHeldQuietly(const QString& userId);
+
+    /** @return Whether a request from @p userId is held here (Requests, or a friend request). */
+    static bool holdsRequestFrom(const QString& userId);
 
     /** @brief Connects MessageController's and the DM view's session signals. Call once. */
     void connectSignals();
@@ -555,6 +603,24 @@ signals:
      */
     void peerDevicesChanged(const QString& userId, bool added, bool removed);
 
+    /** @brief startFriendRequest() / lookupRemoteForFriend() set up the sessions: the friend request may go first (17h). */
+    void friendFirstReady(const QString& peer);
+
+    /** @brief startFriendRequest() could not set anything up: @p error is the server's word or a client one (17h). */
+    void friendFirstFailed(const QString& peer, const QString& error);
+
+    /**
+     * @brief A lookupRemoteForFriend() ended (17h). @p peer is their store key when found (friendFirstReady() follows), or
+     *        an address nobody was found at kept by nobody; @p status a dmwire::Lookup::Status.
+     */
+    void friendLookupDone(const QString& name, const QString& alias, const QString& peer, int status);
+
+    /** @brief A held request's first message is a friend request (17h): it belongs under Friends › Pending. */
+    void friendRequestHeld(const QString& peer, qint64 atMs);
+
+    /** @brief A request held here went without an answer (its sender canceled it, or it was dropped) (17h). */
+    void heldRequestGone(const QString& peer);
+
 private slots:
     /**
      * @brief Verifies a fetched bundle, then asks a person or sets up device sessions.
@@ -743,6 +809,33 @@ private:
     /** @brief See setClosedTest(). */
     std::function<bool(const QString&)> closedTest_;
 
+    /** @brief See setFriendTest(), setOnlyFriendsTest(), setFriendRequestTest() (17h). */
+    std::function<bool(const QString&)> friendTest_;
+    std::function<bool()> onlyFriendsTest_;
+    std::function<bool(const QString&)> friendRequestTest_;
+
+    /** @brief People on this server a friend request is being set up for: their bundle is for that (17h). */
+    QSet<QString> friendFirst_;
+
+    /** @brief Remote lookups (tag/name) asked for a friend request: answered by friendLookupDone(), never a row (17h). */
+    QSet<QString> friendLookups_;
+
+    /** @brief A contact link's identity fingerprint per friend request being set up (by user id, or tag/name): checked
+     *         against the keys found before anything is pinned (17h). */
+    QHash<QString, QByteArray> friendPins_;
+
+    /** @brief When this device canceled a request, by peer: an accept crossing the cancel is not taken (17h). */
+    QHash<QString, qint64> canceledAt_;
+
+    /** @brief Held requests not shown yet: their preview says whether they are friend requests (17h, settleHidden()). */
+    QSet<QString> hiddenHeld_;
+
+    /** @brief Sessions for a friend request to someone on this server, made from a verified bundle (17h). */
+    void setUpLocalFirst(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified);
+
+    /** @brief Whether @p userId is a friend (friendTest_), and a request of theirs is accepted unasked. */
+    bool isFriend(const QString& userId) const { return friendTest_ && friendTest_(userId); }
+
     /** @brief After a decline: the row goes, or is Active again while a conversation is here (plexuspeople::afterDecline). */
     void afterDecline(const QString& userId);
 
@@ -842,6 +935,9 @@ private:
     /** @brief Opens a held request's first message with this device's signed prekey alone, for its preview. */
     void previewHeld(const QString& userId, const QByteArray& dhPublicKey);
 
+    /** @brief After a preview (17h): a friend request goes under Friends; anything else held hidden is shown, or dropped. */
+    void settleHidden(const QString& userId, bool friendRequest);
+
     /** @brief Reads back requests made ready for a first message before a restart; whether any wait. */
     bool restorePendingFirst(const QString& peer);
 
@@ -849,7 +945,7 @@ private:
     void dropOutgoingRequest(const QString& peerUserId);
 
     /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
-    void setUpRemote(const dmwire::Bundle& bundle);
+    void setUpRemote(const dmwire::Bundle& bundle, bool quiet = false);
 
     /**
      * @brief A lookup found nobody at @p name on the server aliased @p alias (17g-2b): the same pending conversation

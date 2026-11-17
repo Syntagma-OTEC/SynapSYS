@@ -222,7 +222,7 @@ namespace synapsys::controller::dmwire {
         bool hasOpk = false;
         qint64 opkKeyId = 0;
         bool ephemeral = false;
-        QJsonObject first;            ///< From a linked server only: the first message (17g-2), read by firstOf().
+        QJsonObject first;            ///< The first message (17g-2: a linked server's; 17h: a friend request here), read by firstOf().
     };
 
     /** @return The request, or nothing when a field is off. */
@@ -238,7 +238,8 @@ namespace synapsys::controller::dmwire {
         r.hasOpk = obj.contains("opkKeyId");
         const auto opk = r.hasOpk ? numberOf(obj.value("opkKeyId")) : std::optional<quint64>(0);
         r.ephemeral = obj.value("ephemeral").toBool(false);
-        if (network::peer::isRemote(r.fromUserId)) r.first = obj.value("first").toObject();
+        // From a linked server, or from someone here with a friend request (17h); a device session never carries one.
+        r.first = r.device ? QJsonObject() : obj.value("first").toObject();
         if (!isPeer(r.fromUserId) || !isDeviceId(r.fromDeviceId) || !isDeviceId(r.toDeviceId)
             || r.ephemeralPublicKey.size() != int(crypto_scalarmult_BYTES) || !spk || *spk == 0 || !opk)
             return std::nullopt;
@@ -547,7 +548,7 @@ namespace synapsys::controller::dmwire {
      * @return It as an Incoming from the requester, or nothing when it is missing or a field is off.
      */
     inline std::optional<Incoming> firstOf(const Request& request) {
-        if (request.first.isEmpty() || !network::peer::isRemote(request.fromUserId)) return std::nullopt;
+        if (request.first.isEmpty() || !network::peer::isKey(request.fromUserId)) return std::nullopt;
 
         // This device's key, as its server handed it (`key`), reshaped as a received frame and read by the one
         // parser; a `keys` array (as kept by older builds) is searched for this device's entry.

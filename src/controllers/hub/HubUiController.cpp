@@ -6,6 +6,7 @@
 
 #include "HubUiController.h"
 
+#include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/InlineVideo.h"
 #include "src/controllers/dm/DmMessageController.h"
@@ -1904,6 +1905,14 @@ QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId,
     if (them != Rank::Member && maySetRank(me, them, Rank::Member))
         connect(menu->addAction(menuIcon(u"roles"), text("action.hubRemoveRole")), &QAction::triggered, this,
                 [this, key, fp, userId] { warnAct(hubs_->setRank(key, fp, userId, Rank::Member)); });
+
+    // Add friend (17h): a member here, or one of a server linked here; hidden for friends and servers without friend requests.
+    if (const Card* c = hubs_->card(key, fp, userId)) {
+        const bool here = fp.isEmpty() || fp == hubs_->ownFingerprint();
+        const auto server = here ? std::nullopt : synapsys::network::PlexusPeersStore::instance().byFingerprint(fp);
+        if (here || server)
+            synapsys::ui::friends::addEntry(*menu, here ? QString() : fp, userId, c->username, here ? QString() : server->alias);
+    }
 
     // Taking them out goes last, after a line, in red.
     QList<QAction*> dangerous;

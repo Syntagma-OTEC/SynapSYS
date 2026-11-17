@@ -485,7 +485,7 @@ synapsys_add_test(tst_readstatestore   ${CMAKE_SOURCE_DIR}/src/network/ReadState
 # share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm plexus_dm3 plexus_call plexus_hub plexus_hub2 plexus_hub3 plexus_hub4 plexus_hub5)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm plexus_dm3 plexus_call plexus_hub plexus_hub2 plexus_hub3 plexus_hub4 plexus_hub5 friends)
         set(name tst_protocol_${part})
         synapsys_add_test(${name} support/ProtocolCase.h
                           ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp ${CMAKE_SOURCE_DIR}/src/utils/NCCrypt.cpp
@@ -637,6 +637,11 @@ target_link_libraries(tst_voicesettings PRIVATE Qt6::Multimedia)
 synapsys_add_test(tst_cards)            # header-only
 synapsys_add_test(tst_dmhistorymode)    # header-only
 synapsys_add_test(tst_dmcontrol)        # header-only
+synapsys_add_test(tst_friends          ${CMAKE_SOURCE_DIR}/src/controllers/friends/FriendsStore.cpp   # 17h: markers, record, merge, limits, presence
+        ${CMAKE_SOURCE_DIR}/src/network/SyncEntry.cpp ${CMAKE_SOURCE_DIR}/src/network/SyncCrypto.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/ContactLink.cpp ${CMAKE_SOURCE_DIR}/src/network/ServerAddress.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/Bip39.cpp)
+target_link_libraries(tst_friends PRIVATE Qt6::Network)
 synapsys_add_test(tst_dmwire           ${CMAKE_SOURCE_DIR}/src/network/DeviceList.cpp   # the v54 DM frames (DmWire.h)
         ${CMAKE_SOURCE_DIR}/src/network/DmPeerIdentityStore.cpp
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp

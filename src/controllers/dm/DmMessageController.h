@@ -268,6 +268,20 @@ public slots:
     bool sendVerifyCall(const QString& peerUserId, const QString& nonce);
 
     /**
+     * @brief Sends a friend marker or a presence (17h, DmControl::encodeFriend() / encodePresence()), as a call signal:
+     *        nothing shown either side. A friend request to someone whose request waits for its first message is that
+     *        first message.
+     * @return false when it is neither, or it could not be sealed.
+     */
+    bool sendFriendMarker(const QString& peerUserId, const QString& marker);
+
+    /**
+     * @return How many DMs other than presence this device sent in the last @p windowMs before @p nowMs (17h): presence
+     *         waits behind them, as the account's DM budget is shared (CHAT_RATE_LIMIT).
+     */
+    int sentWithin(qint64 nowMs, qint64 windowMs) const;
+
+    /**
      * @brief Tells a verified conversation this device's latest key log head (17b-2), nothing shown.
      * @param peerUserId The other side.
      * @param payload The head, as keylog::gossipPayload() writes it.
@@ -508,6 +522,16 @@ signals:
      */
     void logHeadReceived(const QString& peerUserId, const QString& payload);
 
+    /** @brief A friend request (@p accept false) or its answer came from @p peerUserId (17h); FriendsController's. */
+    void friendMarkerReceived(const QString& peerUserId, bool accept, qint64 sentAtMs);
+
+    /** @brief A friend's presence came from one of their devices (17h): online, away or offline until @p untilMs. */
+    void presenceReceived(const QString& peerUserId, const QString& deviceId, const QString& state, qint64 untilMs,
+                          qint64 sentAtMs);
+
+    /** @brief Another device of one's own sent its presence to a friend (its copy, 17h): which of them refreshes it. */
+    void ownPresenceSeen(const QString& deviceId, const QString& state, qint64 untilMs);
+
     /** @brief Another device of one's own says a request to a linked server's person went (or ended) (17g-2b). */
     void remotePendingElsewhere(const QString& peerUserId, bool pending);
 
@@ -682,6 +706,7 @@ private:
     std::function<bool(const QString&)> closedTest_;   ///< See setClosedTest().
     QSet<QString> autoResent_;                         ///< Messages sent once more by themselves after DEVICES_CHANGED.
     QHash<QString, QString> remoteTexts_;              ///< Message id -> words of a recent remote send (resend source).
+    QList<qint64> recentSends_;                        ///< When this device sent DMs other than presence lately (sentWithin()).
     std::function<bool(const QString&)> awaitingFirst_;
     std::function<bool(const QString&, const QJsonObject&)> sendFirst_;
     std::function<bool(const QString&)> keepFirstHere_;
