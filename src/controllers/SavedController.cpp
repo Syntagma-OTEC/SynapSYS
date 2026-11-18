@@ -159,13 +159,13 @@ void SavedController::connectSignals() {
     // A reminder's notification, clicked: the Saved page.
     connect(notifications_, &NotificationController::openSavedRequested, this, [this] {
         panel_->setTab(InboxPanel::Tab::Saved);
-        if (!page_->isInboxShown()) page_->inboxButton()->click();
+        if (!page_->isShown(ChatPage::RightPanel::Inbox)) page_->button(ChatPage::RightPanel::Inbox)->click();
     });
 
     // Its "Due now" and "Tomorrow" go by the clock.
     auto* tick = new QTimer(this);
     tick->setInterval(60 * 1000);
-    connect(tick, &QTimer::timeout, this, [this] { if (page_->isInboxShown() && panel_->tab() == InboxPanel::Tab::Saved) refresh(); });
+    connect(tick, &QTimer::timeout, this, [this] { if (page_->isShown(ChatPage::RightPanel::Inbox) && panel_->tab() == InboxPanel::Tab::Saved) refresh(); });
     tick->start();
 
     refresh();

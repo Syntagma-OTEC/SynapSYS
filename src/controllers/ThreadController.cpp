@@ -153,7 +153,7 @@ void ThreadController::connectSignals() {
             refreshHeader();
             applyPermissions();
         }
-        if (page_->isThreadListShown() && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
+        if (page_->isShown(ChatPage::RightPanel::Threads) && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
             showList();
     });
     // Mentions in a private thread of people not in it: nobody was told, so the sender is.
@@ -210,7 +210,7 @@ void ThreadController::connectSignals() {
             askedById_.clear();
             lookUpUnknownThreads();
 
-            if (!page_->isThreadListShown() || channelId != listChannel_) return;
+            if (!page_->isShown(ChatPage::RightPanel::Threads) || channelId != listChannel_) return;
             if (listPageAsked_) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
             else if (list_->shownCount() == 0) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
         });
@@ -255,7 +255,7 @@ void ThreadController::connectSignals() {
             return;
         }
 
-        if (!page_->isThreadListShown() || channelId != listChannel_) return;
+        if (!page_->isShown(ChatPage::RightPanel::Threads) || channelId != listChannel_) return;
 
         if (offset == 0) {
             list_->setThreads(entries, more, session_->canIn(channelId.toULongLong(), model::SendMessages)
@@ -433,13 +433,13 @@ void ThreadController::connectSignals() {
         scheduleLookup();
     });
 
-    connect(page_->threadsButton(), &QToolButton::clicked, this, [this] {
+    connect(page_->button(ChatPage::RightPanel::Threads), &QToolButton::clicked, this, [this] {
         // A hub channel's threads are its own (HubUiController, 17h-fix).
         if (page_->isHubShown()) return;
-        if (page_->isThreadListShown()) page_->showThreadList(false);
+        if (page_->isShown(ChatPage::RightPanel::Threads)) page_->show(ChatPage::RightPanel::Threads, false);
         else showList();
     });
-    connect(list_, &ThreadListPanel::closeRequested, this, [this] { page_->showThreadList(false); });
+    connect(list_, &ThreadListPanel::closeRequested, this, [this] { page_->show(ChatPage::RightPanel::Threads, false); });
     connect(list_, &ThreadListPanel::openRequested, this, &ThreadController::open);
     connect(list_, &ThreadListPanel::startRequested, this, &ThreadController::startNew);
     connect(list_, &ThreadListPanel::moreWanted, this, [this] {
@@ -494,10 +494,10 @@ void ThreadController::connectSignals() {
 
         // A forum's posts and a media channel's items keep their threads with them, not in a list.
         const model::ChannelType type = session_->channelType(channel);
-        page_->threadsButton()->setEnabled(inChannel && model::holdsMessages(type) && type != model::ChannelType::Forum
+        page_->button(ChatPage::RightPanel::Threads)->setEnabled(inChannel && model::holdsMessages(type) && type != model::ChannelType::Forum
                                            && type != model::ChannelType::Media);
 
-        page_->showThreadList(false);
+        page_->show(ChatPage::RightPanel::Threads, false);
 
         // A thread stays open only beside its own channel.
         if (open_ != 0 && (!inChannel || channel != openParentId())) close();
@@ -696,7 +696,7 @@ void ThreadController::open(const QString& threadId) {
     }
 
     if (open_ == id) {
-        page_->showThread(true);
+        page_->show(ChatPage::RightPanel::Thread, true);
         panel_->input()->setFocus();
         return;
     }
@@ -731,7 +731,7 @@ void ThreadController::open(const QString& threadId) {
     refreshHeader();
     applyPermissions();
     if (composer_) composer_->placeChanged();
-    page_->showThread(true);
+    page_->show(ChatPage::RightPanel::Thread, true);
     requestHistory(false);
     panel_->input()->setFocus();
     emit openChanged();
@@ -748,7 +748,7 @@ void ThreadController::openForumPost(const Thread& thread, const synapsys::model
 
     if (open_ == thread.id) {
         updateForumPost(post);
-        page_->showThread(true);
+        page_->show(ChatPage::RightPanel::Thread, true);
         return;
     }
     open(QString::number(thread.id));
@@ -886,7 +886,7 @@ void ThreadController::close() {
     panel_->input()->setEnabled(false);
     page_->form()->channelTree->setActiveThreadId(0);
     if (composer_) composer_->placeChanged();
-    page_->showThread(false);
+    page_->show(ChatPage::RightPanel::Thread, false);
 
     // Open, it was shown whatever its age: now as the tree shows it to everyone.
     if (was.id != 0) syncTreeRow(was);
@@ -1242,7 +1242,7 @@ void ThreadController::hide(const Thread& thread) {
     if (thread.starterMessageId != 0)
         uiController_->getMessageModel()->setThreadOf(QString::number(thread.starterMessageId), QString::number(id));
     uiController_->getMessageModel()->refreshThreadChips();
-    if (page_->isThreadListShown() && listChannel_ == QString::number(thread.channelId)) showList();
+    if (page_->isShown(ChatPage::RightPanel::Threads) && listChannel_ == QString::number(thread.channelId)) showList();
 }
 
 void ThreadController::showList() {
@@ -1252,9 +1252,9 @@ void ThreadController::showList() {
     listChannel_ = QString::number(channel);
     listPageAsked_ = false;
 
-    if (!page_->isThreadListShown()) {
+    if (!page_->isShown(ChatPage::RightPanel::Threads)) {
         list_->setLoading();
-        page_->showThreadList(true);
+        page_->show(ChatPage::RightPanel::Threads, true);
     }
 
     send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });

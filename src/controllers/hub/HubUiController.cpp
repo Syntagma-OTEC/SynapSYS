@@ -641,8 +641,8 @@ void HubUiController::connectSignals() {
         // has them (nothing open: no pins or threads to list).
         if (calls_) calls_->showOpen();
         if (session_->currentChannelId() == 0 && session_->currentDmPeerId().isEmpty()) {
-            page_->pinsButton()->setEnabled(false);
-            page_->threadsButton()->setEnabled(false);
+            page_->button(ChatPage::RightPanel::Pins)->setEnabled(false);
+            page_->button(ChatPage::RightPanel::Threads)->setEnabled(false);
         }
         jumpPost_.clear();
         jumpRoot_.clear();
@@ -734,13 +734,13 @@ void HubUiController::connectSignals() {
 
     // The right column's Search, Pinned and Threads are the hub's while a hub channel is open (the home controllers leave
     // them alone then), each toggling its page beside the channel; the members page is where they come back to.
-    connect(page_->searchButton(), &QToolButton::clicked, this, [this] {
+    connect(page_->button(ChatPage::RightPanel::Search), &QToolButton::clicked, this, [this] {
         if (page_->isHubShown()) setSide(side_ == Side::Search ? Side::Members : Side::Search);
     });
-    connect(page_->pinsButton(), &QToolButton::clicked, this, [this] {
+    connect(page_->button(ChatPage::RightPanel::Pins), &QToolButton::clicked, this, [this] {
         if (page_->isHubShown()) setSide(side_ == Side::Pins ? Side::Members : Side::Pins);
     });
-    connect(page_->threadsButton(), &QToolButton::clicked, this, [this] {
+    connect(page_->button(ChatPage::RightPanel::Threads), &QToolButton::clicked, this, [this] {
         if (page_->isHubShown()) setSide(side_ == Side::Threads || side_ == Side::Thread ? Side::Members : Side::Threads);
     });
     // The home controllers set the buttons for the place they see (none): the hub's states again after them.
@@ -2571,13 +2571,13 @@ void HubUiController::applyControls() {
     const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
     // As a channel has them: Search, Pinned and Threads for the posts (none for a call), lit while their page is up.
     const bool posts = h && c && !c->isCall();
-    const std::pair<QToolButton*, bool> lit[] = { { page_->searchButton(), side_ == Side::Search },
-                                                  { page_->pinsButton(), side_ == Side::Pins },
-                                                  { page_->threadsButton(), side_ == Side::Threads || side_ == Side::Thread } };
+    const std::pair<QToolButton*, bool> lit[] = { { page_->button(ChatPage::RightPanel::Search), side_ == Side::Search },
+                                                  { page_->button(ChatPage::RightPanel::Pins), side_ == Side::Pins },
+                                                  { page_->button(ChatPage::RightPanel::Threads), side_ == Side::Threads || side_ == Side::Thread } };
     for (const auto& [button, open] : lit) {
         if (!button) continue;
-        button->setEnabled(button == page_->searchButton() ? h != nullptr : posts);
-        const bool shown = open && !page_->isInboxShown();
+        button->setEnabled(button == page_->button(ChatPage::RightPanel::Search) ? h != nullptr : posts);
+        const bool shown = open && !page_->isShown(ChatPage::RightPanel::Inbox);
         if (button->property("open").toBool() == shown) continue;
         button->setProperty("open", shown);
         button->style()->unpolish(button);

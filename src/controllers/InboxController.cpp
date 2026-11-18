@@ -75,7 +75,7 @@ InboxController::InboxController(ChatPage* page, UiController* uiController, Mes
 }
 
 void InboxController::connectSignals() {
-    connect(page_->inboxButton(), &QToolButton::clicked, this, [this] { page_->isInboxShown() ? close() : open(); });
+    connect(page_->button(ChatPage::RightPanel::Inbox), &QToolButton::clicked, this, [this] { page_->isShown(ChatPage::RightPanel::Inbox) ? close() : open(); });
     connect(panel_, &InboxPanel::closeRequested, this, &InboxController::close);
     connect(panel_, &InboxPanel::itemActivated, this, &InboxController::activate);
     connect(panel_, &InboxPanel::markAllReadRequested, this, &InboxController::markAllRead);
@@ -89,13 +89,13 @@ void InboxController::connectSignals() {
         appending_ = false;
         ask();
     });
-    connect(retry_, &QTimer::timeout, this, [this] { if (page_->isInboxShown()) ask(); });
+    connect(retry_, &QTimer::timeout, this, [this] { if (page_->isShown(ChatPage::RightPanel::Inbox)) ask(); });
 
     connect(messageController_, &MessageController::inboxAnswered, this, &InboxController::onAnswer);
 
     // A ping while the inbox is not up counts on its button.
     connect(notifications_, &NotificationController::pinged, this, [this] {
-        if (!page_->isInboxShown()) setNewCount(newCount_ + 1);
+        if (!page_->isShown(ChatPage::RightPanel::Inbox)) setNewCount(newCount_ + 1);
     });
 
     // How many are new, once per login: when the channels and this device's settings are both known.
@@ -126,7 +126,7 @@ void InboxController::setSeen(qint64 ms) {
 
 void InboxController::setNewCount(int count) {
     newCount_ = std::max(0, count);
-    page_->inboxButton()->setBadge(newCount_);
+    page_->button(ChatPage::RightPanel::Inbox)->setBadge(newCount_);
 }
 
 void InboxController::askCount() {
@@ -149,7 +149,7 @@ void InboxController::askCount() {
 }
 
 void InboxController::onPostReminded() {
-    if (page_->isInboxShown()) {
+    if (page_->isShown(ChatPage::RightPanel::Inbox)) {
         appending_ = false;
         ask();
     } else if (counted_) {
@@ -164,14 +164,14 @@ void InboxController::open() {
     panel_->setNewCount(newCount_);
     setNewCount(0);
 
-    page_->showInbox(true);
+    page_->show(ChatPage::RightPanel::Inbox, true);
     appending_ = false;
     ask();
 }
 
 void InboxController::close() {
     retry_->stop();
-    page_->showInbox(false);
+    page_->show(ChatPage::RightPanel::Inbox, false);
 }
 
 QJsonArray InboxController::skipped() const {
@@ -222,13 +222,13 @@ void InboxController::onAnswer(const QJsonObject& answer) {
     // The count: how many since the inbox was last opened, unless one opened it meanwhile.
     if (id != 0 && id == countRequest_) {
         countRequest_ = 0;
-        if (answer.contains("error") || page_->isInboxShown()) return;
+        if (answer.contains("error") || page_->isShown(ChatPage::RightPanel::Inbox)) return;
         setNewCount(newCount_ + static_cast<int>(std::clamp(answer.value("total").toDouble(), 0.0, 9999.0)));
         return;
     }
 
     // Only the latest: an answer to an earlier filter is no longer the question.
-    if (id != requestId_ || !page_->isInboxShown()) return;
+    if (id != requestId_ || !page_->isShown(ChatPage::RightPanel::Inbox)) return;
 
     const QString error = answer.value("error").toString();
     if (error == QLatin1String("INDEXING")) {

@@ -58,10 +58,10 @@ SearchController::SearchController(ChatPage* page, UiController* uiController, M
 }
 
 void SearchController::connectSignals() {
-    connect(page_->searchButton(), &QToolButton::clicked, this, [this] {
+    connect(page_->button(ChatPage::RightPanel::Search), &QToolButton::clicked, this, [this] {
         // A hub channel's search is its own (HubUiController, 17h-fix).
         if (page_->isHubShown()) return;
-        if (page_->isSearchShown()) close();
+        if (page_->isShown(ChatPage::RightPanel::Search)) close();
         else open();
     });
 
@@ -78,7 +78,7 @@ void SearchController::connectSignals() {
     // moving between channels keeps what was found, moving to or from a
     // conversation, or between two, looks again.
     auto placeChanged = [this] {
-        if (!page_->isSearchShown()) return;
+        if (!page_->isShown(ChatPage::RightPanel::Search)) return;
 
         updatePlaceholder();
         const QString peer = openPeer();
@@ -99,7 +99,7 @@ QString SearchController::openPeer() const {
 }
 
 void SearchController::open() {
-    page_->showSearch(true);
+    page_->show(ChatPage::RightPanel::Search, true);
     updatePlaceholder();
 
     QLineEdit* field = panel_->field();
@@ -112,7 +112,7 @@ void SearchController::close() {
     debounce_->stop();
     retry_->stop();
     ++requestId_;   // anything still on its way is no longer wanted
-    page_->showSearch(false);
+    page_->show(ChatPage::RightPanel::Search, false);
 }
 
 void SearchController::updatePlaceholder() {
@@ -313,7 +313,7 @@ void SearchController::ask(const QString& olderThan) {
 void SearchController::onAnswer(const QJsonObject& answer) {
     // Only the latest: an answer to what was typed before is no longer the question.
     if (answer.contains("requestId") && answer.value("requestId").toInt() != requestId_) return;
-    if (!page_->isSearchShown() || shownKey_.isEmpty() || inConversation()) return;
+    if (!page_->isShown(ChatPage::RightPanel::Search) || shownKey_.isEmpty() || inConversation()) return;
 
     const QString error = answer.value("error").toString();
     if (error == QLatin1String("INDEXING")) {

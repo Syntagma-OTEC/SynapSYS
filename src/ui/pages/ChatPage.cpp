@@ -508,11 +508,10 @@ void ChatPage::showRight(QWidget* page) {
     rightPages_->setCurrentWidget(page);
 
     // The button of the list that is up stays lit.
-    const std::pair<QToolButton*, QWidget*> lists[] = {
-        { searchButton_, searchPanel_ }, { pinsButton_, pinsPanel_ }, { threadsButton_, threadListPanel_ }, { inboxButton_, inboxPanel_ } };
-    for (const auto& [button, panel] : lists) {
+    for (const RightPanel list : { RightPanel::Search, RightPanel::Pins, RightPanel::Threads, RightPanel::Inbox }) {
+        PanelButton* button = this->button(list);
         if (!button) continue;
-        const bool open = panel && page == panel;
+        const bool open = page == pageOf(list);
         if (button->property("open").toBool() == open) continue;
         button->setProperty("open", open);
         button->style()->unpolish(button);
@@ -539,32 +538,42 @@ void ChatPage::showList(QWidget* panel, bool shown) {
     if (shown && columns_) columns_->open(synapsys::ui::ChatColumns::Side::Right);
 }
 
-void ChatPage::showSearch(bool shown) {
-    showList(searchPanel_, shown);
+QWidget* ChatPage::pageOf(RightPanel panel) const {
+    switch (panel) {
+        case RightPanel::Members: return ui_->usrTreeView;
+        case RightPanel::Search:  return searchPanel_;
+        case RightPanel::Pins:    return pinsPanel_;
+        case RightPanel::Inbox:   return inboxPanel_;
+        case RightPanel::Threads: return threadListPanel_;
+        case RightPanel::Thread:  return threadPanel_;
+    }
+    return nullptr;
 }
 
-void ChatPage::showInbox(bool shown) {
-    showList(inboxPanel_, shown);
+PanelButton* ChatPage::button(RightPanel panel) const {
+    switch (panel) {
+        case RightPanel::Search:  return searchButton_;
+        case RightPanel::Pins:    return pinsButton_;
+        case RightPanel::Inbox:   return inboxButton_;
+        case RightPanel::Threads: return threadsButton_;
+        case RightPanel::Members:
+        case RightPanel::Thread:  return nullptr;
+    }
+    return nullptr;
 }
 
-bool ChatPage::isInboxShown() const {
-    return rightPages_->currentWidget() == inboxPanel_;
+bool ChatPage::isShown(RightPanel panel) const {
+    if (panel == RightPanel::Thread) return threadShown_;
+    return rightPages_->currentWidget() == pageOf(panel);
 }
 
-void ChatPage::showPins(bool shown) {
-    showList(pinsPanel_, shown);
-}
-
-bool ChatPage::isPinsShown() const {
-    return rightPages_->currentWidget() == pinsPanel_;
-}
-
-void ChatPage::showThreadList(bool shown) {
-    showList(threadListPanel_, shown);
-}
-
-bool ChatPage::isThreadListShown() const {
-    return rightPages_->currentWidget() == threadListPanel_;
+void ChatPage::show(RightPanel panel, bool shown) {
+    if (panel == RightPanel::Thread) return showThread(shown);
+    if (panel == RightPanel::Members) {
+        if (shown) showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
+        return;
+    }
+    showList(pageOf(panel), shown);
 }
 
 void ChatPage::showThread(bool shown) {
@@ -618,10 +627,6 @@ void ChatPage::setSidePanel(QWidget* panel) {
         showRight(sidePanel_ ? sidePanel_ : ui_->usrTreeView);
 }
 
-bool ChatPage::isSearchShown() const {
-    return rightPages_->currentWidget() == searchPanel_;
-}
-
 void ChatPage::buildControls() {
     // A card of its own over the members, as tall as the bar across from it
     // (alignHeaders), so the two line up.
@@ -646,13 +651,13 @@ void ChatPage::buildControls() {
     pinsButton_->setEnabled(false);
     threadsButton_ = addControl(QStringLiteral(":/icons/assets/icons/thread.svg"), QStringLiteral("threadsButton"));
     threadsButton_->setEnabled(false);
-    inboxButton_ = static_cast<PanelButton*>(addControl(QStringLiteral(":/icons/assets/icons/inbox.svg"), QStringLiteral("inboxButton")));
+    inboxButton_ = addControl(QStringLiteral(":/icons/assets/icons/inbox.svg"), QStringLiteral("inboxButton"));
 
     retranslateControls();
     rightColumn_->column()->addWidget(card);
 }
 
-QToolButton* ChatPage::addControl(const QString& svg, const QString& objectName) {
+PanelButton* ChatPage::addControl(const QString& svg, const QString& objectName) {
     auto* button = new PanelButton(svg, QStringLiteral("text-bright"), controlsRow_->parentWidget());
     button->setObjectName(objectName);
     // As tall as every other button.

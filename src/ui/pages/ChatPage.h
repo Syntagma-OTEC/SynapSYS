@@ -335,67 +335,41 @@ public:
     /** @return The panel in the members list's place; nullptr while it is the list. */
     QWidget* sidePanel() const { return sidePanel_; }
 
-    /** @return The control over the members list that opens the pinned messages. */
-    QToolButton* pinsButton() const { return pinsButton_; }
+    /**
+     * @brief What the right column shows: the members list, or one of the panels that take its place. The search,
+     *        the pins, the inbox and the threads each have a button over the column; a thread opens from a message.
+     */
+    enum class RightPanel { Members, Search, Pins, Inbox, Threads, Thread };
+
+    /**
+     * @brief Shows @p panel in the members list's place, or puts it away again (what was under it comes back).
+     *
+     * A thread can also sit in the middle instead (setThreadInMiddle()). The search, the pins, the inbox and the
+     * threads go over an open thread, and closing them comes back to it. Members shows the list (or the side
+     * panel in its place) with nothing over it; putting it away does nothing.
+     */
+    void show(RightPanel panel, bool shown = true);
+
+    /** @return Whether @p panel is up: for a thread, whether one is open, shown or under one of the lists. */
+    bool isShown(RightPanel panel) const;
+
+    /** @return The button over the column that opens @p panel; nullptr for Members and Thread, which have none. */
+    PanelButton* button(RightPanel panel) const;
 
     /** @return The pinned messages, in the members list's place while they are open. */
     PinsPanel* pinsPanel() const { return pinsPanel_; }
 
-    /** @brief Shows the pinned messages where the members list is, or what was there again. */
-    void showPins(bool shown);
-
-    /** @return Whether the pinned messages are shown instead of the members list. */
-    bool isPinsShown() const;
-
-    /** @return The control over the members list that opens the search. */
-    QToolButton* searchButton() const { return searchButton_; }
-
     /** @return The search, in the members list's place while it is open. */
     SearchPanel* searchPanel() const { return searchPanel_; }
-
-    /** @brief Shows the search where the members list is, or the list again. */
-    void showSearch(bool shown);
-
-    /** @return Whether the search is shown instead of the members list. */
-    bool isSearchShown() const;
-
-    /** @return The control over the members list that opens the inbox; it carries how many pings are new. */
-    PanelButton* inboxButton() const { return inboxButton_; }
 
     /** @return The inbox, in the members list's place while it is open. */
     InboxPanel* inboxPanel() const { return inboxPanel_; }
 
-    /** @brief Shows the inbox where the members list is, or what was there again. */
-    void showInbox(bool shown);
-
-    /** @return Whether the inbox is shown instead of the members list. */
-    bool isInboxShown() const;
-
-    /** @return The control over the members list that lists the open channel's threads. */
-    QToolButton* threadsButton() const { return threadsButton_; }
-
     /** @return The channel's threads, in the members list's place while they are open. */
     ThreadListPanel* threadListPanel() const { return threadListPanel_; }
 
-    /** @brief Shows the channel's threads where the members list is, or what was there again. */
-    void showThreadList(bool shown);
-
-    /** @return Whether the list of threads is shown instead of the members list. */
-    bool isThreadListShown() const;
-
     /** @return The open thread, in the members list's place while it is open. */
     ThreadPanel* threadPanel() const { return threadPanel_; }
-
-    /**
-     * @brief Shows the open thread where the members list is, or the list again.
-     *
-     * The search goes over it while it is open, and closing the search
-     * comes back to it.
-     */
-    void showThread(bool shown);
-
-    /** @return Whether a thread is open, shown or under the search. */
-    bool isThreadShown() const { return threadShown_; }
 
     /**
      * @brief Adds an icon button to the controls over the members list.
@@ -403,7 +377,7 @@ public:
      * @param objectName The button's object name.
      * @return The button, after the ones already there; the caller sets its tooltip.
      */
-    QToolButton* addControl(const QString& svg, const QString& objectName);
+    PanelButton* addControl(const QString& svg, const QString& objectName);
 
     /** @return The card holding the controls, what their popups hang from. */
     QWidget* controls() const { return controls_; }
@@ -462,6 +436,12 @@ private:
     /** @brief Shows the search, the inbox, the pins or the threads, or what they came over again. */
     void showList(QWidget* panel, bool shown);
 
+    /** @brief Shows the open thread beside the channel (or in the middle), or what it came over again. */
+    void showThread(bool shown);
+
+    /** @return The page in the right column that @p panel is; the members list for Members. */
+    QWidget* pageOf(RightPanel panel) const;
+
     /** @return Whether the search, the inbox, the pins or the threads are shown. */
     bool isListShown() const;
 
@@ -514,9 +494,9 @@ private:
     bool            soundInCard_   = false;
     QWidget*        controls_      = nullptr;
     QHBoxLayout*    controlsRow_   = nullptr;
-    QToolButton*    pinsButton_    = nullptr;
-    QToolButton*    searchButton_  = nullptr;
-    QToolButton*    threadsButton_ = nullptr;
+    PanelButton*    pinsButton_    = nullptr;
+    PanelButton*    searchButton_  = nullptr;
+    PanelButton*    threadsButton_ = nullptr;
     QStackedWidget* rightPages_    = nullptr;
     SearchPanel*    searchPanel_   = nullptr;
     PanelButton*    inboxButton_   = nullptr;
