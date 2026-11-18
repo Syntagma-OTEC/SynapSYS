@@ -4,10 +4,10 @@
 #include "src/model/Events.h"
 #include "src/model/Lists.h"
 #include "src/network/AttachmentTransfer.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 
 #include "src/ui/pages/server/reflexes/ReflexUi.h"

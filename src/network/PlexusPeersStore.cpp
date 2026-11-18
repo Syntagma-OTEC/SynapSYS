@@ -9,7 +9,7 @@
 #include "PeerRef.h"
 
 #include "src/utils/TextSanitize.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <sodium.h>
 

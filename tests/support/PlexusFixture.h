@@ -20,10 +20,10 @@
 #include "support/ProtocolClient.h"
 #include "support/ServerFixture.h"
 
-#include "src/network/IdentityFingerprint.h"
-#include "src/network/SecureLayer.h"
-#include "src/network/SecureProtocol.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/IdentityFingerprint.h"
+#include "src/shared/SecureLayer.h"
+#include "src/shared/SecureProtocol.h"
+#include "src/shared/LoginCredential.h"
 
 #include <sodium.h>
 

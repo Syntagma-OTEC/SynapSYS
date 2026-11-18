@@ -2,7 +2,7 @@
 
 #include "DeviceIdentity.h"
 #include "LocalVault.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "SyncItems.h"
 
 #include <QDebug>

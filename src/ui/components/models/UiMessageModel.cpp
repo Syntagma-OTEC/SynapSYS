@@ -4,7 +4,7 @@
 
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/AppPaths.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 #include "src/utils/CardText.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"

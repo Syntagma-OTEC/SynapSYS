@@ -8,7 +8,7 @@
 #include "src/model/Expressions.h"
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
@@ -26,7 +26,7 @@
 #include "src/utils/ExpressionCatalog.h"
 #include "src/utils/ListTemplates.h"
 #include "src/utils/MessageMarkup.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>

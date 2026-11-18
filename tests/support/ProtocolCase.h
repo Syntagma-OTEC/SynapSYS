@@ -33,7 +33,7 @@
 #include <limits>
 
 #include "src/utils/FileCrypto.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "src/model/Thread.h"
 #include "src/model/Card.h"
 #include "src/model/SearchText.h"
@@ -43,7 +43,7 @@
 #include "support/FakeKlipy.h"
 #include "support/FakeLiveKit.h"
 
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/model/Role.h"
 #include "src/model/User.h"
 #include "src/utils/DmRatchet.h"
@@ -52,7 +52,7 @@
 
 #include <QCryptographicHash>
 
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 
 using synapsys::test::ProtocolClient;
 using synapsys::test::ServerFixture;

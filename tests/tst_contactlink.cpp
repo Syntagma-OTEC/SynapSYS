@@ -13,7 +13,7 @@
 
 #include "src/network/ContactLink.h"
 #include "src/network/DmPeerIdentityStore.h"
-#include "src/network/IdentityFingerprint.h"
+#include "src/shared/IdentityFingerprint.h"
 #include "src/utils/Bip39.h"
 #include "src/utils/LinkArguments.h"
 #include "src/utils/SingleInstance.h"

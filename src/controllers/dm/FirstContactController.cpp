@@ -27,7 +27,7 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>

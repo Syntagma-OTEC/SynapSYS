@@ -15,7 +15,7 @@
 #include "src/model/Thread.h"
 #include "src/model/RosterMember.h"
 #include "src/utils/DmRatchet.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include <QObject>
 #include <functional>
 #include <QJsonArray>

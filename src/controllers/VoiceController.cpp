@@ -4,7 +4,7 @@
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/network/PeerRef.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"

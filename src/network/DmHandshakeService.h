@@ -12,7 +12,7 @@
 #pragma once
 
 #include "DeviceList.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <QByteArray>
 #include <QList>

@@ -2,7 +2,7 @@
 
 #include "src/ui/PlainText.h"
 #include "src/utils/PasswordPolicy.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <QCheckBox>
 #include <QHBoxLayout>

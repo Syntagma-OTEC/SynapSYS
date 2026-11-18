@@ -16,7 +16,7 @@
 
 #include <algorithm>
 
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 
 using synapsys::network::AccountKeys;

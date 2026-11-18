@@ -8,7 +8,7 @@
 #include "src/model/Media.h"
 #include "src/model/Message.h"
 #include "src/model/Role.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"

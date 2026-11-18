@@ -15,8 +15,8 @@
 
 #pragma once
 
-#include "src/network/SecureLayer.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureLayer.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
 

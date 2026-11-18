@@ -11,7 +11,7 @@
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
 #include "src/network/LocalVault.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Calendar/EventDialog.h"
@@ -28,7 +28,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/IcsExport.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>

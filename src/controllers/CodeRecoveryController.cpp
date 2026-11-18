@@ -17,10 +17,10 @@
 #include "src/network/AccountKeys.h"
 #include "src/network/DeviceList.h"
 #include "src/network/DmIdentityService.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 
 using synapsys::network::AccountKeys;
 using synapsys::network::DeviceList;

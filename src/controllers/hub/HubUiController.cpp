@@ -20,7 +20,7 @@
 #include "src/network/GifService.h"
 #include "src/network/PeerRef.h"
 #include "src/network/PlexusPeersStore.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/AvatarCache.h"

@@ -17,7 +17,7 @@
 #define private public
 #include "src/network/AttachmentTransfer.h"
 #undef private
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 
 using synapsys::network::AttachmentTransfer;

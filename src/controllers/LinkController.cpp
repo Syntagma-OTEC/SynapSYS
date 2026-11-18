@@ -13,7 +13,7 @@
 #include "src/network/DeviceList.h"
 #include "src/network/DeviceNames.h"
 #include "src/network/LocalVault.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/utils/DmControl.h"

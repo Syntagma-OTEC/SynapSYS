@@ -10,7 +10,7 @@
 #include "src/model/User.h"
 #include "src/network/PeerRef.h"
 #include "src/network/PlexusPeersStore.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/utils/AvatarStore.h"
 
 #include <QDateTime>

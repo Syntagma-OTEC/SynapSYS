@@ -11,7 +11,7 @@
 
 #include <QtTest>
 #include <string>
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 
 class TestNCCrypt : public QObject {
     Q_OBJECT

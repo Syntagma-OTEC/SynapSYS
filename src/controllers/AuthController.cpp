@@ -11,7 +11,7 @@
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
 #include "src/utils/AuthUtils.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 #include "src/model/User.h"
 #include "ui_loginPage.h"
 

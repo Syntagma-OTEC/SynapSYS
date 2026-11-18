@@ -2,7 +2,7 @@
 
 #include "PeerRef.h"
 #include "SocketManager.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/utils/AppPaths.h"
 
 #include <QTimer>

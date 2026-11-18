@@ -3,7 +3,7 @@
 #include "DmPeerIdentityStore.h"
 #include "LocalVault.h"
 #include "PeerRef.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
 

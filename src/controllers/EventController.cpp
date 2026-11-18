@@ -18,7 +18,7 @@
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/utils/AttachmentFiles.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 #include "src/session/ClientSession.h"
 #include "src/network/LocalVault.h"

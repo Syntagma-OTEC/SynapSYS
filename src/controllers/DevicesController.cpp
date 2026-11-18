@@ -12,7 +12,7 @@
 #include "src/network/AccountKeys.h"
 #include "src/network/DeviceIdentity.h"
 #include "src/network/DeviceNames.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/utils/DmControl.h"

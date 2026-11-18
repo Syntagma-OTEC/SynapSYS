@@ -6,7 +6,7 @@
 
 #include "FriendsStore.h"
 
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

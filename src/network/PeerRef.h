@@ -25,7 +25,7 @@
 #include <optional>
 #include <sodium.h>
 
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 namespace synapsys::network {
 

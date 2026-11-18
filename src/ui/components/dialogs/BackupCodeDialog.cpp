@@ -3,7 +3,7 @@
 #include "src/controllers/CodeRecoveryController.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 #include "src/utils/PasswordPolicy.h"
 
 #include <QFontDatabase>

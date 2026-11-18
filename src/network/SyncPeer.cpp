@@ -1,6 +1,6 @@
 #include "SyncPeer.h"
 
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>

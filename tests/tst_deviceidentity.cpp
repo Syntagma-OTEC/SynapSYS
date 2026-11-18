@@ -13,7 +13,7 @@
 #include "src/network/DeviceIdentity.h"
 #include "src/network/LinkTransfer.h"
 #include "src/network/LocalVault.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

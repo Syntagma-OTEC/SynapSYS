@@ -1,6 +1,6 @@
 #include "CPace.h"
 
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
 

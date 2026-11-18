@@ -1,9 +1,9 @@
 #include "DmPeerIdentityStore.h"
 
 #include "LocalVault.h"
-#include "IdentityFingerprint.h"
-#include "SecureProtocol.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/IdentityFingerprint.h"
+#include "src/shared/SecureProtocol.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <sodium.h>
 

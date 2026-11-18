@@ -19,7 +19,7 @@
 #include "src/utils/DmControl.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/utils/TextSanitize.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <QHash>
 #include <QJsonArray>

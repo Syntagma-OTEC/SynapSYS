@@ -12,7 +12,7 @@
  */
 
 #include <QtTest>
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 using synapsys::network::SecureRequest;
 

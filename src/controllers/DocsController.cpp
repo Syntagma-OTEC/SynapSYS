@@ -7,7 +7,7 @@
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/network/AttachmentTransfer.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
@@ -32,7 +32,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/DocsText.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QCoreApplication>

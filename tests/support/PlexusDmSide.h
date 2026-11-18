@@ -14,8 +14,8 @@
 
 #include "support/ProtocolClient.h"
 
-#include "src/network/SecureProtocol.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/SecureProtocol.h"
+#include "src/shared/LoginCredential.h"
 
 #include <sodium.h>
 

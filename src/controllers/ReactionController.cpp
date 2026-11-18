@@ -5,7 +5,7 @@
 #include "src/controllers/UiController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/model/Expressions.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"

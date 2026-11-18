@@ -12,10 +12,10 @@
 #include <QSettings>
 
 #include "src/model/Message.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 
 #include "src/utils/Bip39.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/LocalVault.h"
 #include "src/network/DmSessionStore.h"

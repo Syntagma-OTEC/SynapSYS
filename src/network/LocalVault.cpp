@@ -1,6 +1,6 @@
 #include "LocalVault.h"
 #include "src/utils/AppPaths.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 
 #include <sodium.h>
 #include <QDir>

@@ -10,7 +10,7 @@
 
 #include "support/ProtocolCase.h"
 
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 
 /**
  * @class TestProtocolLogins

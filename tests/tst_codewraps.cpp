@@ -11,7 +11,7 @@
 #include "src/network/CodeWraps.h"
 #include "src/network/DmIdentityService.h"
 #include "src/network/LocalVault.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

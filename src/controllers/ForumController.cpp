@@ -12,7 +12,7 @@
 #include "src/model/Post.h"
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -31,7 +31,7 @@
 #include "src/utils/CardText.h"
 #include "src/utils/ExpressionCatalog.h"
 #include "src/utils/MessageMarkup.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>

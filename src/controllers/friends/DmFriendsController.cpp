@@ -20,7 +20,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/utils/DmControl.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <sodium.h>
 

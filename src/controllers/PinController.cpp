@@ -8,7 +8,7 @@
 #include "src/model/Role.h"
 #include "src/model/SearchText.h"
 #include "src/network/BlockedUsers.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"

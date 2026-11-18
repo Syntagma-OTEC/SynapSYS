@@ -3,7 +3,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/Role.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -14,7 +14,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/DateTimeFormat.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>

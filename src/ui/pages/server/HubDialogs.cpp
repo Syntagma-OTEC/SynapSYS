@@ -6,7 +6,7 @@
 
 #include "HubDialogs.h"
 
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
 #include "src/ui/Menu.h"

@@ -13,7 +13,7 @@
 #include "src/controllers/dm/DmWire.h"
 #include "src/network/FirstContactStore.h"
 #include "src/network/PeerRef.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <QJsonObject>
 #include <QList>

@@ -14,7 +14,7 @@
 #include "SettingsCard.h"
 #include "DevicesCard.h"
 #include "src/ui/Icons.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "ui_userSettingsPage.h"
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"

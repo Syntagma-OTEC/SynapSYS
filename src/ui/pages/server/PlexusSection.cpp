@@ -1,6 +1,6 @@
 #include "PlexusSection.h"
 
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Avatars.h"
 #include "src/ui/PlainText.h"

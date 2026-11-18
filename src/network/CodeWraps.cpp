@@ -1,7 +1,7 @@
 #include "CodeWraps.h"
 
-#include "SecureProtocol.h"
-#include "src/utils/LoginCredential.h"
+#include "src/shared/SecureProtocol.h"
+#include "src/shared/LoginCredential.h"
 
 #include <QJsonDocument>
 #include <sodium.h>

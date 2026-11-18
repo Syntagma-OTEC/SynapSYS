@@ -101,7 +101,7 @@
 #include <QDir>
 #include <QFile>
 #include <QSettings>
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include <QJsonObject>
 #include <QJsonDocument>
 #include <QShortcut>

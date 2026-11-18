@@ -4,7 +4,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/network/ReadStateStore.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/model/ChannelType.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"

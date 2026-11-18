@@ -13,7 +13,7 @@
 #include "src/model/Thread.h"
 #include "src/network/BlockedUsers.h"
 #include "src/network/LinkPreviewFetcher.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
@@ -28,7 +28,7 @@
 #include "src/utils/AudioSniff.h"
 #include "src/utils/CardText.h"
 #include "src/utils/LinkPreviewPrefs.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 
 #include <QTimer>
 #include <QCoreApplication>

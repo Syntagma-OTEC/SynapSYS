@@ -2,7 +2,7 @@
 
 #include "GifFavorites.h"
 #include "SocketManager.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/utils/PictureMovie.h"
 
 #include <QJsonArray>

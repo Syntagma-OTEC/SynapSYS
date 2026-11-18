@@ -23,7 +23,7 @@
 
 #include "DeviceList.h"
 #include "KeyLogMath.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <QByteArray>
 #include <QJsonArray>

@@ -1,7 +1,7 @@
 #include "PrekeyService.h"
 
 #include "LocalVault.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
 

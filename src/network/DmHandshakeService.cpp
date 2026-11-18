@@ -1,5 +1,5 @@
 #include "DmHandshakeService.h"
-#include "SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
 

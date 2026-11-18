@@ -23,7 +23,7 @@
 #include <stdexcept>
 #include <sodium.h>
 
-#include "src/utils/LoginCredential.h"
+#include "src/shared/LoginCredential.h"
 #include "src/network/LocalVault.h"
 #include "src/network/KnownAccounts.h"
 #include "src/network/DmIdentityService.h"

@@ -3,7 +3,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"

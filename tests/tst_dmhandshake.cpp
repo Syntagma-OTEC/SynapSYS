@@ -17,7 +17,7 @@
 #include "src/network/DeviceList.h"
 #include "src/network/DmHandshakeService.h"
 #include "src/network/PrekeyService.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 
 using synapsys::network::DeviceList;
 using synapsys::network::DmDeviceBundle;

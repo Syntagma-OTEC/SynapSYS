@@ -2,7 +2,7 @@
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -13,7 +13,7 @@
 #include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/model/ChannelType.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QJsonDocument>

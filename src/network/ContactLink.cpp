@@ -9,7 +9,7 @@
 #include "PeerRef.h"
 #include "ServerAddress.h"
 #include "src/utils/Bip39.h"
-#include "src/utils/UsernamePolicy.h"
+#include "src/shared/UsernamePolicy.h"
 
 #include <sodium.h>
 

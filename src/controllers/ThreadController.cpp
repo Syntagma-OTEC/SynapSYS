@@ -9,7 +9,7 @@
 #include "src/model/ThreadFromServer.h"
 #include "src/model/Forum.h"
 #include "src/model/Role.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/PlainText.h"
@@ -27,7 +27,7 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/NCCrypt.h"
+#include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>

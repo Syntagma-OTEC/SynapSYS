@@ -119,6 +119,7 @@ src/
   controllers/     Application logic. AppController is the composition root;
                    dm/ holds the four DM controllers.
   network/         Sockets, the secure transport, X3DH, and the on-disk key stores.
+  shared/          Wire and crypto contract files, byte-identical with the server repo.
   session/         ClientSession - the single owner of per-login state.
   ui/              Widgets, models, delegates, dialogs.
   model/           Shared data types (also mirrored in the server repo).

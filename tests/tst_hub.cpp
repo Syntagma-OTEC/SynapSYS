@@ -17,7 +17,7 @@
 #include "src/network/PeerRef.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/network/PlexusPeersStore.h"
-#include "src/network/SecureProtocol.h"
+#include "src/shared/SecureProtocol.h"
 #include "src/voice/CallPeers.h"
 
 #include <QJsonDocument>
