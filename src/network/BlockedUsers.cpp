@@ -158,6 +158,13 @@ void BlockedUsers::closeLocal() {
     localKey_.clear();
 }
 
+void BlockedUsers::replaceKey(const QByteArray& newKey) {
+    if (localKey_.isEmpty() || newKey.isEmpty()) return;
+
+    sodium_memzero(localKey_.data(), static_cast<size_t>(localKey_.size()));
+    localKey_ = QByteArray(newKey.constData(), newKey.size());
+}
+
 void BlockedUsers::saveLocal() const {
     if (localAccount_.isEmpty() || localKey_.isEmpty()) return;
     QJsonArray blocks;

@@ -73,6 +73,9 @@ namespace synapsys::network {
         /** @brief Closes them (logout): nothing more is written until openLocal() again. */
         void closeLocal();
 
+        /** @brief Takes the rotated master key, so later saves seal under it (MasterKeyHolders). */
+        void replaceKey(const QByteArray& newKey);
+
         /** @return The file the device-only blocks of @p accountId live in. */
         static QString localPathFor(const QString& accountId);
 

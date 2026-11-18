@@ -458,6 +458,23 @@ synapsys_add_test(tst_blockedusers ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.
         ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
         ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+# The stores that keep a copy of the master key all get the rotated one (P01).
+synapsys_add_test(tst_masterkeyholders ${CMAKE_SOURCE_DIR}/src/network/MasterKeyHolders.cpp ${CMAKE_SOURCE_DIR}/src/network/MasterKeyHolders.h
+        ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.cpp ${CMAKE_SOURCE_DIR}/src/network/BlockedUsers.h
+        ${CMAKE_SOURCE_DIR}/src/network/PlexusPeersStore.cpp ${CMAKE_SOURCE_DIR}/src/network/PlexusPeersStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.cpp ${CMAKE_SOURCE_DIR}/src/network/MemberNotes.h
+        ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.cpp ${CMAKE_SOURCE_DIR}/src/network/GifFavorites.h
+        ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.cpp ${CMAKE_SOURCE_DIR}/src/network/FavouriteChannels.h
+        ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.cpp ${CMAKE_SOURCE_DIR}/src/network/NotifySettings.h
+        ${CMAKE_SOURCE_DIR}/src/network/SavedMessages.cpp ${CMAKE_SOURCE_DIR}/src/network/SavedMessages.h
+        ${CMAKE_SOURCE_DIR}/src/network/FirstContactStore.cpp ${CMAKE_SOURCE_DIR}/src/network/FirstContactStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/KeyLogStore.cpp ${CMAKE_SOURCE_DIR}/src/network/KeyLogStore.h
+        ${CMAKE_SOURCE_DIR}/src/network/DmHistoryStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp
+        ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
+        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+target_compile_definitions(tst_masterkeyholders PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 synapsys_add_test(tst_dmsessioncache   ${CMAKE_SOURCE_DIR}/src/network/LocalVault.cpp
         ${CMAKE_SOURCE_DIR}/src/network/DmSessionStore.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DmRatchet.cpp

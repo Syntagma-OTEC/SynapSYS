@@ -17,14 +17,8 @@
 #include "src/network/DmHistoryStore.h"
 #include "src/network/DmIdentityService.h"
 #include "src/network/LocalVault.h"
+#include "src/network/MasterKeyHolders.h"
 #include "src/network/VaultRotation.h"
-#include "src/network/GifFavorites.h"
-#include "src/network/FavouriteChannels.h"
-#include "src/network/NotifySettings.h"
-#include "src/network/MemberNotes.h"
-#include "src/network/SavedMessages.h"
-#include "src/network/FirstContactStore.h"
-#include "src/network/KeyLogStore.h"
 #include "src/network/AccountKeys.h"
 #include "src/network/CodeWraps.h"
 #include "src/network/DeviceIdentity.h"
@@ -433,14 +427,7 @@ void DmIdentityController::switchToKey(const QString& accountId, const QByteArra
     LocalVault::holdKeys(newKey, oldKeys);
     session_->replaceDmMasterKey(newKey);
 
-    network::DmHistoryStore::replaceKey(oldKey, newKey);
-    network::GifFavorites::instance().replaceKey(newKey);
-    network::FavouriteChannels::instance().replaceKey(newKey);
-    network::NotifySettings::instance().replaceKey(newKey);
-    network::MemberNotes::instance().replaceKey(newKey);
-    network::SavedMessages::instance().replaceKey(newKey);
-    network::FirstContactStore::instance().replaceKey(newKey);
-    network::KeyLogStore::instance().replaceKey(newKey);
+    network::masterkeys::replace(oldKey, newKey);
 
     emit masterKeyReplaced(accountId);
 
