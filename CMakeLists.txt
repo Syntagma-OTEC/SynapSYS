@@ -168,38 +168,22 @@ set(CMAKE_AUTOUIC_SEARCH_PATHS
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages
 )
 
-qt_add_executable(SynapSYS_Client
-        ${SOURCES}
-        ${HEADERS}
-        ${FORMS}
-        ${RESOURCES}
-)
-
-# Suppresses the console window on Windows; the WIN32_EXECUTABLE target
-# property is simply ignored on other platforms, so this is safe everywhere.
-set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
-if(WIN32)
-    # The user-facing name on Windows is SynapSYS; the CMake target keeps its name.
-    set_target_properties(SynapSYS_Client PROPERTIES OUTPUT_NAME "SynapSYS")
-endif()
-
-target_include_directories(SynapSYS_Client PRIVATE
+# Everything but the entry point, built once: the application and the tests link it.
+list(FILTER SOURCES EXCLUDE REGEX "/src/main\\.cpp$")
+add_library(synapsys_client_core STATIC ${SOURCES} ${HEADERS} ${FORMS})
+target_include_directories(synapsys_client_core PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/components
         ${CMAKE_CURRENT_BINARY_DIR}
+        ${CMAKE_CURRENT_BINARY_DIR}/synapsys_client_core_autogen/include
 )
-
-target_compile_definitions(SynapSYS_Client PRIVATE
+target_compile_definitions(synapsys_client_core PUBLIC
         SYNAPSYS_VERSION="${PROJECT_VERSION}")
 # Debug output stays in debug builds: in a release it would reach the user's
 # journal, with names and server words in it. Warnings still go.
-target_compile_definitions(SynapSYS_Client PRIVATE
+target_compile_definitions(synapsys_client_core PUBLIC
         $<$<CONFIG:Release,MinSizeRel,RelWithDebInfo>:QT_NO_DEBUG_OUTPUT>)
-if(SYNAPSYS_ALLOW_CORE_DUMPS)
-    target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_ALLOW_CORE_DUMPS=1)
-endif()
-
-target_link_libraries(SynapSYS_Client PRIVATE
+target_link_libraries(synapsys_client_core PUBLIC
         Qt6::Core
         Qt6::Gui
         Qt6::Network
@@ -213,6 +197,36 @@ target_link_libraries(SynapSYS_Client PRIVATE
         qrcodegen
         synapsys_voice_engine
 )
+if(TARGET Qt6::DBus)
+    target_link_libraries(synapsys_client_core PUBLIC Qt6::DBus)
+    target_compile_definitions(synapsys_client_core PUBLIC SYNAPSYS_HAVE_QTDBUS=1)
+endif()
+if(WIN32)
+    target_link_libraries(synapsys_client_core PUBLIC crypt32 ws2_32 advapi32)
+endif()
+# How long the computer has gone untouched, for presence; see SystemIdle.cpp.
+if(APPLE)
+    target_link_libraries(synapsys_client_core PUBLIC "-framework ApplicationServices")
+endif()
+
+qt_add_executable(SynapSYS_Client
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp
+        ${RESOURCES}
+)
+
+# Suppresses the console window on Windows; the WIN32_EXECUTABLE target
+# property is simply ignored on other platforms, so this is safe everywhere.
+set_target_properties(SynapSYS_Client PROPERTIES WIN32_EXECUTABLE TRUE)
+if(WIN32)
+    # The user-facing name on Windows is SynapSYS; the CMake target keeps its name.
+    set_target_properties(SynapSYS_Client PROPERTIES OUTPUT_NAME "SynapSYS")
+endif()
+
+if(SYNAPSYS_ALLOW_CORE_DUMPS)
+    target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_ALLOW_CORE_DUMPS=1)
+endif()
+
+target_link_libraries(SynapSYS_Client PRIVATE synapsys_client_core)
 if(SYNAPSYS_VOICE)
     livekit_deploy_runtime(SynapSYS_Client)
     livekit_install_runtime()
@@ -221,17 +235,6 @@ if(SYNAPSYS_VOICE)
     endif()
 endif()
 
-if(TARGET Qt6::DBus)
-    target_link_libraries(SynapSYS_Client PRIVATE Qt6::DBus)
-    target_compile_definitions(SynapSYS_Client PRIVATE SYNAPSYS_HAVE_QTDBUS=1)
-endif()
-if(WIN32)
-    target_link_libraries(SynapSYS_Client PRIVATE crypt32 ws2_32 advapi32)
-endif()
-# How long the computer has gone untouched, for presence; see SystemIdle.cpp.
-if(APPLE)
-    target_link_libraries(SynapSYS_Client PRIVATE "-framework ApplicationServices")
-endif()
 
 include(GNUInstallDirs)
 
@@ -245,7 +248,7 @@ if(NOT WIN32)
     file(RELATIVE_PATH _translations_from_bin
             "${CMAKE_INSTALL_FULL_BINDIR}"
             "${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/translations")
-    target_compile_definitions(SynapSYS_Client PRIVATE
+    target_compile_definitions(synapsys_client_core PRIVATE
             APP_TRANSLATIONS_RELDIR="${_translations_from_bin}"
             APP_TRANSLATIONS_DIR="${CMAKE_INSTALL_FULL_DATADIR}/${PROJECT_NAME}/translations"
     )
