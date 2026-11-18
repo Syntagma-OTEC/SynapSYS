@@ -177,21 +177,20 @@ QString moveErrorWord(const QJsonObject& obj) {
 
 // --- What the server says ----------------------------------------------------------------------------------
 
-QString kindWord(ChannelKind kind) {
-    switch (kind) {
-        case ChannelKind::Text:         return QStringLiteral("text");
-        case ChannelKind::Announcement: return QStringLiteral("announcement");
-        case ChannelKind::Voice:        return QStringLiteral("voice");
-        case ChannelKind::Streaming:    return QStringLiteral("streaming");
+QString kindWord(model::ChannelType type) {
+    switch (type) {
+        case model::ChannelType::Announcements: return QStringLiteral("announcement");
+        case model::ChannelType::Voice:         return QStringLiteral("voice");
+        case model::ChannelType::Streaming:     return QStringLiteral("streaming");
+        default:                                return QStringLiteral("text");
     }
-    return QStringLiteral("text");
 }
 
-std::optional<ChannelKind> kindOf(const QString& word) {
-    if (word == QLatin1String("text")) return ChannelKind::Text;
-    if (word == QLatin1String("announcement")) return ChannelKind::Announcement;
-    if (word == QLatin1String("voice")) return ChannelKind::Voice;
-    if (word == QLatin1String("streaming")) return ChannelKind::Streaming;
+std::optional<model::ChannelType> kindOf(const QString& word) {
+    if (word == QLatin1String("text")) return model::ChannelType::Text;
+    if (word == QLatin1String("announcement")) return model::ChannelType::Announcements;
+    if (word == QLatin1String("voice")) return model::ChannelType::Voice;
+    if (word == QLatin1String("streaming")) return model::ChannelType::Streaming;
     return std::nullopt;
 }
 
@@ -204,8 +203,8 @@ std::optional<Channel> parseChannel(const QJsonObject& obj) {
     const auto kind = kindOf(obj.value(QLatin1String("type")).toString());
     if (!kind) return std::nullopt;
     c.kind = *kind;
-    c.announcement = c.kind == ChannelKind::Announcement;
-    if (c.kind == ChannelKind::Streaming)
+    c.announcement = c.kind == model::ChannelType::Announcements;
+    if (c.kind == model::ChannelType::Streaming)
         c.maxStreams = static_cast<int>(boundedInt(obj.value(QLatin1String("maxStreams")), 1, kStreamsMax, kStreamsDefault));
     c.position = countOf(obj.value(QLatin1String("position")), 10000);
     c.last = boundedInt(obj.value(QLatin1String("last")), 0, (1LL << 53));

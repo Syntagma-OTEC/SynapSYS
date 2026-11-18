@@ -240,6 +240,13 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(requestsView_);
     middlePages_->addWidget(friendsView_);
     middlePages_->addWidget(hubView_);
+    using synapsys::model::ChannelType;
+    typePages_ = {
+        { ChannelType::Media, mediaView_ },       { ChannelType::Rules, rulesView_ },
+        { ChannelType::Roles, rolesView_ },       { ChannelType::Docs, docsView_ },
+        { ChannelType::List, listView_ },         { ChannelType::Calendar, calendarView_ },
+        { ChannelType::Scheduling, schedulingView_ },
+    };
     connect(middlePages_, &QStackedWidget::currentChanged, this, [this] {
         emit requestsShownChanged(isRequestsShown());
         emit hubShownChanged(isHubShown());
@@ -418,9 +425,9 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
         return;
     }
 
-    // A media channel's items are messages, shown as its gallery instead.
-    if (type == ChannelType::Media) {
-        middlePages_->setCurrentWidget(mediaView_);
+    // A page of its own. A media channel's items are messages, shown as its gallery instead.
+    if (QWidget* page = typePages_.value(type)) {
+        middlePages_->setCurrentWidget(page);
         return;
     }
 
@@ -437,13 +444,6 @@ void ChatPage::showChannelView(synapsys::model::ChannelType type) {
         }
         return;
     }
-
-    if (type == ChannelType::Rules) { middlePages_->setCurrentWidget(rulesView_); return; }
-    if (type == ChannelType::Roles) { middlePages_->setCurrentWidget(rolesView_); return; }
-    if (type == ChannelType::Docs) { middlePages_->setCurrentWidget(docsView_); return; }
-    if (type == ChannelType::List) { middlePages_->setCurrentWidget(listView_); return; }
-    if (type == ChannelType::Calendar) { middlePages_->setCurrentWidget(calendarView_); return; }
-    if (type == ChannelType::Scheduling) { middlePages_->setCurrentWidget(schedulingView_); return; }
 
     placeholder_->setType(type);
     middlePages_->setCurrentWidget(placeholder_);

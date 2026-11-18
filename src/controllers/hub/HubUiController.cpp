@@ -623,6 +623,7 @@ void HubUiController::connectSignals() {
     connect(page_, &ChatPage::hubShownChanged, this, [this](bool shown) {
         if (shown) return;
         hubs_->close();
+        session_->setCurrentHubChannel(QString(), QString());
         editing_.clear();
         threadEditing_.clear();
         page_->hubView()->composer()->setEditingIndicatorVisible(false);
@@ -1222,6 +1223,7 @@ void HubUiController::onHubMoved(const QString& oldKey, const QString& newKey) {
 
     // The open hub followed (HubController re-keyed it): the list's choice and the page under the new key.
     if (hubs_->openHub() == newKey && page_->isHubShown()) {
+        session_->setCurrentHubChannel(newKey, hubs_->openChannel());
         page_->hubList()->setChosen(newKey, hubs_->openChannel());
         refreshOpen();
     }
@@ -1263,9 +1265,7 @@ void HubUiController::refreshList() {
                 item.name = c.name;
                 item.announcement = c.announcement;
                 item.unread = hubs_->unread(h.key(), c.id);
-                item.kind = c.kind == hubwire::ChannelKind::Voice ? HubList::Kind::Voice
-                          : c.kind == hubwire::ChannelKind::Streaming ? HubList::Kind::Streaming
-                          : c.announcement ? HubList::Kind::Announcement : HubList::Kind::Text;
+                item.kind = c.kind;
                 if (c.isCall() && calls_) {
                     item.people = calls_->peopleOf(h.key(), c.id);
                     item.callBlocked = !blocked.isEmpty();
@@ -1336,6 +1336,7 @@ void HubUiController::openChannel(const QString& hubKey, const QString& channelI
     if (leavePlace_) leavePlace_();
 
     if (!hubs_->open(hubKey, channelId)) return;
+    session_->setCurrentHubChannel(hubKey, channelId);
     mentionsStale_ = true;
     editing_.clear();
     page_->hubView()->composer()->setEditingIndicatorVisible(false);
@@ -1392,7 +1393,7 @@ void HubUiController::applyBar() {
     page_->channelBar()->setHub(c->announcement, c->name, h->name, hubs_->hostName(*h), hubs_->hostKey(*h),
                                 hubs_->serverIconOf(h->key(), h->hostFp));
     if (c->isCall())
-        page_->channelBar()->setHubCall(c->kind == hubwire::ChannelKind::Voice ? model::ChannelType::Voice : model::ChannelType::Streaming);
+        page_->channelBar()->setHubCall(c->kind == model::ChannelType::Voice ? model::ChannelType::Voice : model::ChannelType::Streaming);
     // A streaming channel's buttons and tabs after the bar was set (setHub() clears its tabs).
     if (calls_) calls_->refreshBar();
     applySideButtons();
@@ -1796,7 +1797,7 @@ void HubUiController::refreshSide() {
         // A streaming channel's People and Chat, as a channel's (17h-fix); the hub's members otherwise.
         case Side::Members: {
             const Channel* open = hubs_->channel(key, hubs_->openChannel());
-            shown = open && open->kind == hubwire::ChannelKind::Streaming ? static_cast<QWidget*>(page_->streamSide()) : panel_;
+            shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : panel_;
             break;
         }
         case Side::Pins:    shown = h->up ? static_cast<QWidget*>(pinsPanel_) : panel_; break;

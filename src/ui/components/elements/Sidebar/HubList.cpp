@@ -170,9 +170,7 @@ namespace {
                                            : underMouse() ? QStringLiteral("text-primary") : QStringLiteral("text-muted"));
             // The home tree's glyphs, where the row draws them (ChannelItemDelegate::paintChannelRow, 17h-fix).
             using synapsys::model::ChannelType;
-            const ChannelType type = channel_.kind == HubList::Kind::Voice ? ChannelType::Voice
-                                   : channel_.kind == HubList::Kind::Streaming ? ChannelType::Streaming
-                                   : channel_.announcement ? ChannelType::Announcements : ChannelType::Text;
+            const ChannelType type = channel_.kind;
             const QRect glyph = ChannelItemDelegate::channelGlyphBox(r);
 
             int right = r.right() - 8;

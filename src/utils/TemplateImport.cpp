@@ -1,5 +1,6 @@
 #include "TemplateImport.h"
 
+#include "src/model/ChannelTypeInfo.h"
 #include "src/model/Forum.h"
 #include "src/model/RoleMenu.h"
 #include "src/utils/TextSanitize.h"
@@ -63,30 +64,24 @@ namespace {
 
     /** @return The template's bit that starts items in a channel of kind @p t; 0 for a kind without items. */
     quint64 createSource(ChannelType t) {
-        switch (t) {
-            case ChannelType::Announcements:
-            case ChannelType::Forum:
-            case ChannelType::Media:
-            case ChannelType::List:
-            case ChannelType::Docs:       return bit::Send;
-            case ChannelType::Calendar:
-            case ChannelType::Scheduling: return bit::CreateEvents;
-            default:                      return 0;
+        switch (model::channelTypeInfo(t).templateItems) {
+            case model::TemplateItems::Messages:
+            case model::TemplateItems::Threads: return bit::Send;
+            case model::TemplateItems::Events:  return bit::CreateEvents;
+            case model::TemplateItems::None:    return 0;
         }
+        return 0;
     }
 
     /** @return The template's bit that manages other people's items in a channel of kind @p t; 0 for none. */
     quint64 manageSource(ChannelType t) {
-        switch (t) {
-            case ChannelType::Announcements:
-            case ChannelType::List:
-            case ChannelType::Docs:       return bit::ManageMessages;
-            case ChannelType::Forum:
-            case ChannelType::Media:      return bit::ManageThreads;
-            case ChannelType::Calendar:
-            case ChannelType::Scheduling: return bit::ManageEvents;
-            default:                      return 0;
+        switch (model::channelTypeInfo(t).templateItems) {
+            case model::TemplateItems::Messages: return bit::ManageMessages;
+            case model::TemplateItems::Threads:  return bit::ManageThreads;
+            case model::TemplateItems::Events:   return bit::ManageEvents;
+            case model::TemplateItems::None:     return 0;
         }
+        return 0;
     }
 
     /** @return The content permissions @p source comes to in channels of the kinds in @p kinds (a mask of 1 << type). */

@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "src/model/ChannelType.h"
 #include "src/model/Ids.h"
 #include <optional>
 
@@ -95,27 +96,27 @@ namespace synapsys::controller::hubwire {
 
     // --- What the server says -------------------------------------------------------------------------
 
-    /** @brief What a hub channel is (protocol 67 adds the calls). */
-    enum class ChannelKind { Text, Announcement, Voice, Streaming };
+    /** @return The word of a hub channel's type, as frames and the channel act carry it. */
+    QString kindWord(model::ChannelType type);
 
-    /** @return The word of a kind, as frames and the channel act carry it. */
-    QString kindWord(ChannelKind kind);
-
-    /** @return A kind from its word; nullopt for anything else. */
-    std::optional<ChannelKind> kindOf(const QString& word);
+    /**
+     * @return A hub channel's type from its word: text, announcement, voice or streaming (protocol 67 adds the
+     *         calls); nullopt for anything else, so no other type reaches a hub.
+     */
+    std::optional<model::ChannelType> kindOf(const QString& word);
 
     /** @brief One channel of a hub. */
     struct Channel {
         QString id;
         QString name;
         bool announcement = false;   ///< Only the owner and hub admins post there (E2).
-        ChannelKind kind = ChannelKind::Text;
+        model::ChannelType kind = model::ChannelType::Text;
         int maxStreams = 0;          ///< Streaming: most people live at once (1-16; 4 when not said); 0 for the others.
         int position = 0;
         qint64 last = 0;             ///< The newest post's seq; 0 for none.
 
         /** @return Whether it is a call channel (voice or streaming): a call on the host's LiveKit over its posts. */
-        bool isCall() const { return kind == ChannelKind::Voice || kind == ChannelKind::Streaming; }
+        bool isCall() const { return model::holdsCalls(kind); }
     };
 
     /** @brief One hub as a member sees it (HUB_LIST). */

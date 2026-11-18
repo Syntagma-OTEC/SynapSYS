@@ -1,5 +1,6 @@
 #include "TemplateSection.h"
 
+#include "src/model/ChannelTypeInfo.h"
 #include "src/model/Role.h"
 #include "src/network/TemplateFetcher.h"
 #include "src/session/ClientSession.h"
@@ -70,25 +71,6 @@ namespace {
         return out;
     }
 
-    /** @return A kind's name, as the Create channel dialog says it. */
-    QString kindName(ChannelType t) {
-        const char* key = "label.typeText";
-        switch (t) {
-            case ChannelType::Announcements: key = "label.typeAnnouncements"; break;
-            case ChannelType::Forum:         key = "label.typeForum";         break;
-            case ChannelType::List:          key = "label.typeList";          break;
-            case ChannelType::Docs:          key = "label.typeDocs";          break;
-            case ChannelType::Media:         key = "label.typeMedia";         break;
-            case ChannelType::Calendar:      key = "label.typeCalendar";      break;
-            case ChannelType::Scheduling:    key = "label.typeScheduling";    break;
-            case ChannelType::Rules:         key = "label.typeRules";         break;
-            case ChannelType::Roles:         key = "label.typeRoles";         break;
-            case ChannelType::Voice:         key = "label.typeVoice";         break;
-            case ChannelType::Streaming:     key = "label.typeStreaming";     break;
-            case ChannelType::Text:          break;
-        }
-        return QCoreApplication::translate("CreateChannelDialog", key);
-    }
 
     /** @return A muted line in a card, as a row's hint. */
     QLabel* hintLabel(QWidget* parent) {
@@ -644,7 +626,7 @@ void TemplateSection::fillPreview() {
             row.kind->setSizeAdjustPolicy(QComboBox::AdjustToContents);
             row.kind->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
             for (ChannelType t : offeredKinds())
-                row.kind->addItem(QIcon(ChannelItemDelegate::typeGlyph(t, 15, glyphColour, ratio)), kindName(t), static_cast<int>(t));
+                row.kind->addItem(QIcon(ChannelItemDelegate::typeGlyph(t, 15, glyphColour, ratio)), synapsys::model::channelTypeName(t), static_cast<int>(t));
             row.kind->setCurrentIndex(row.kind->findData(static_cast<int>(item.type)));
             h->addWidget(row.kind);
 
@@ -774,7 +756,7 @@ void TemplateSection::refresh() {
         if (item.isCategory() && item.renamed) info << tr("label.templateChipRenamed").arg(item.sourceName);
         if (!item.isCategory()) {
             if (item.kind == templates::SourceKind::Stage && item.type == ChannelType::Voice) info << tr("label.templateChipWasStage");
-            if (item.type != item.firstType) info << tr("label.templateChipWas").arg(kindName(item.firstType).toLower());
+            if (item.type != item.firstType) info << tr("label.templateChipWas").arg(synapsys::model::channelTypeName(item.firstType).toLower());
             if (item.type == ChannelType::Forum && !item.tags.isEmpty()) info << tr("label.templateChipTags").arg(item.tags.size());
             if (item.type == ChannelType::Roles && !item.rolesPage.isEmpty()) {
                 // How many of its roles members will be able to pick once it is made.
@@ -1020,7 +1002,7 @@ void TemplateSection::retranslate() {
     cancel_->setText(tr("button.templateCancel"));
     for (const ItemRow& row : std::as_const(itemRows_))
         if (row.kind)
-            for (int k = 0; k < row.kind->count(); ++k) row.kind->setItemText(k, kindName(static_cast<ChannelType>(row.kind->itemData(k).toInt())));
+            for (int k = 0; k < row.kind->count(); ++k) row.kind->setItemText(k, synapsys::model::channelTypeName(static_cast<ChannelType>(row.kind->itemData(k).toInt())));
     refresh();
 
     doneTitle_->setText(tr("label.templateDoneTitle").arg(draft_.name.isEmpty() ? tr("label.templateUntitled") : draft_.name));

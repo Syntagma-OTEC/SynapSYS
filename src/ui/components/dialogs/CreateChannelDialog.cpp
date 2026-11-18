@@ -1,4 +1,5 @@
 #include "CreateChannelDialog.h"
+#include "src/model/ChannelTypeInfo.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -46,39 +47,6 @@ namespace {
         return l;
     }
 
-    QString typeName(ChannelType t) {
-        switch (t) {
-            case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoice");
-            case ChannelType::Streaming: return CreateChannelDialog::tr("label.typeStreaming");
-            case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncements");
-            case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForum");
-            case ChannelType::Docs:      return CreateChannelDialog::tr("label.typeDocs");
-            case ChannelType::List:      return CreateChannelDialog::tr("label.typeList");
-            case ChannelType::Media:     return CreateChannelDialog::tr("label.typeMedia");
-            case ChannelType::Calendar:  return CreateChannelDialog::tr("label.typeCalendar");
-            case ChannelType::Scheduling: return CreateChannelDialog::tr("label.typeScheduling");
-            case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRules");
-            case ChannelType::Roles:     return CreateChannelDialog::tr("label.typeRoles");
-            default:                     return CreateChannelDialog::tr("label.typeText");
-        }
-    }
-
-    QString typeDescription(ChannelType t) {
-        switch (t) {
-            case ChannelType::Voice:     return CreateChannelDialog::tr("label.typeVoiceDescription");
-            case ChannelType::Streaming: return CreateChannelDialog::tr("label.typeStreamingDescription");
-            case ChannelType::Announcements: return CreateChannelDialog::tr("label.typeAnnouncementsDescription");
-            case ChannelType::Forum:     return CreateChannelDialog::tr("label.typeForumDescription");
-            case ChannelType::Docs:      return CreateChannelDialog::tr("label.typeDocsDescription");
-            case ChannelType::List:      return CreateChannelDialog::tr("label.typeListDescription");
-            case ChannelType::Media:     return CreateChannelDialog::tr("label.typeMediaDescription");
-            case ChannelType::Calendar:  return CreateChannelDialog::tr("label.typeCalendarDescription");
-            case ChannelType::Scheduling: return CreateChannelDialog::tr("label.typeSchedulingDescription");
-            case ChannelType::Rules:     return CreateChannelDialog::tr("label.typeRulesDescription");
-            case ChannelType::Roles:     return CreateChannelDialog::tr("label.typeRolesDescription");
-            default:                     return CreateChannelDialog::tr("label.typeTextDescription");
-        }
-    }
 
     /**
      * @class TypeCard
@@ -89,10 +57,10 @@ namespace {
         TypeCard(ChannelType type, QWidget* parent) : QAbstractButton(parent), type_(type) {
             setCheckable(true);
             setCursor(Qt::PointingHandCursor);
-            setText(typeName(type));
-            setToolTip(typeDescription(type));
-            setAccessibleName(typeName(type));
-            setAccessibleDescription(typeDescription(type));
+            setText(synapsys::model::channelTypeName(type));
+            setToolTip(synapsys::model::channelTypeDescription(type));
+            setAccessibleName(synapsys::model::channelTypeName(type));
+            setAccessibleDescription(synapsys::model::channelTypeDescription(type));
             setMinimumSize(kTypeCardWidth, cardHeight());
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         }
@@ -139,12 +107,12 @@ namespace {
             const QFontMetrics sm(small);
             const int top = 10 + tm.height() + 2;
             const int lines = std::max(1, (height() - top - 10) / sm.lineSpacing());
-            QTextLayout layout(typeDescription(type_), small);
+            QTextLayout layout(synapsys::model::channelTypeDescription(type_), small);
             layout.beginLayout();
             QStringList shown;
             for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
                 line.setLineWidth(w);
-                const QString part = typeDescription(type_).mid(line.textStart());
+                const QString part = synapsys::model::channelTypeDescription(type_).mid(line.textStart());
                 if (shown.size() == lines - 1) {
                     shown << sm.elidedText(part.simplified(), Qt::ElideRight, w);
                     break;

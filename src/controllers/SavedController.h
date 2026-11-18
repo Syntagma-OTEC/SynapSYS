@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "src/model/Place.h"
 #include "src/network/SavedMessages.h"
 
 #include <QModelIndex>
@@ -84,8 +85,8 @@ namespace synapsys::controller {
         void jump(const QString& key);
         void remindAgain(const QString& key, const QPoint& at);
 
-        /** @brief Where a row of @p model is: the open channel or thread, or the DM peer; empty for neither. */
-        QString placeOf(const UiMessageModel* model, bool* dm) const;
+        /** @brief Where a row of @p model is: the open channel or thread, or the conversation; invalid for neither. */
+        model::Place placeOf(const UiMessageModel* model) const;
 
         /** @brief What a reminder's chip says. */
         static QString reminderText(qint64 remindMs, qint64 nowMs);

@@ -207,6 +207,8 @@ target_compile_definitions(tst_masterkeyholders PRIVATE SYNAPSYS_CLIENT_SOURCE_D
 synapsys_add_test(tst_ids)
 # Each DM policy gate is safe while unwired (P06).
 synapsys_add_test(tst_dmgates)
+# Place, where the session says the user is, and the channel type table (P08a).
+synapsys_add_test(tst_place)
 synapsys_add_test(tst_dmsessioncache)
 synapsys_add_test(tst_dmunreadstore)
 synapsys_add_test(tst_readstatestore)

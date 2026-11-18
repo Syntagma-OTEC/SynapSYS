@@ -16,6 +16,8 @@
 #include <QString>
 #include <QVector>
 
+#include "src/model/ChannelType.h"
+
 class QAbstractButton;
 class QLabel;
 class QScrollArea;
@@ -28,9 +30,6 @@ class QVBoxLayout;
 class HubList : public QFrame {
     Q_OBJECT
 public:
-    /** @brief What a channel is, for its glyph and its call. */
-    enum class Kind { Text, Announcement, Voice, Streaming };
-
     /** @brief Someone in a channel's call, as the rows under it show them (board HubSidebar: 18 px pictures). */
     struct CallPerson {
         QString name;              ///< "robin", or "juno@kestrel" for another server's.
@@ -45,12 +44,12 @@ public:
         QString name;
         bool announcement = false;
         int unread = 0;
-        Kind kind = Kind::Text;
+        synapsys::model::ChannelType kind = synapsys::model::ChannelType::Text;   ///< For its glyph and its call.
         QVector<CallPerson> people;   ///< Voice and streaming: who is in its call now.
         bool callBlocked = false;     ///< Voice and streaming: its call cannot be joined from here; the row is off.
         QString callTip;              ///< Why, as its tooltip says ("Voice in <hub> needs <server> to relay calls.").
 
-        bool isCall() const { return kind == Kind::Voice || kind == Kind::Streaming; }
+        bool isCall() const { return synapsys::model::holdsCalls(kind); }
     };
 
     /** @brief A hub as a row shows it. */

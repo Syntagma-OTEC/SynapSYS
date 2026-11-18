@@ -362,10 +362,8 @@ void HubChannelsDialog::rebuild() {
         h->setSpacing(6);
         auto* glyph = new QLabel(row);
         glyph->setFixedSize(16, 16);
-        using Kind = hubwire::ChannelKind;
-        const QStringView icon = c.kind == Kind::Voice ? QStringView(u"channel-types/voice")
-                               : c.kind == Kind::Streaming ? QStringView(u"channel-types/streaming")
-                               : c.announcement ? QStringView(u"channel-types/announcements") : QStringView(u"channel-types/text");
+        using Kind = synapsys::model::ChannelType;
+        const QString icon = QStringLiteral("channel-types/") + synapsys::model::channelTypeKey(c.kind);
         glyph->setPixmap(synapsys::ui::iconPixmap(icon, 16, muted, devicePixelRatioF()));
         glyph->setToolTip(c.kind == Kind::Voice ? tr("label.hubChannelVoice") : c.kind == Kind::Streaming ? tr("label.hubChannelStreaming")
                           : c.announcement ? tr("label.hubChannelAnnouncement") : tr("label.hubChannelText"));

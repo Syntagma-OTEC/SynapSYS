@@ -17,6 +17,7 @@
 
 #include "src/model/ChannelType.h"
 
+#include <QHash>
 #include <QWidget>
 
 class ChannelBar;
@@ -535,6 +536,9 @@ private:
     ChannelBar*     channelBar_    = nullptr;
     NoticeBar*      noticeBar_     = nullptr;
     QStackedWidget* middlePages_   = nullptr;
+
+    /** @brief The page of each type shown as one page of its own (showChannelView()). */
+    QHash<synapsys::model::ChannelType, QWidget*> typePages_;
     QWidget*        messagesPage_  = nullptr;
     SwitchingPanel* switchingPanel_ = nullptr;
     SwitchingRows*  switchingRows_  = nullptr;

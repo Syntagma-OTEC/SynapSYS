@@ -76,10 +76,39 @@ void ClientSession::setChannelPermissions(const QHash<quint64, quint64>& permiss
     emit permissionsChanged();
 }
 
+ClientSession::PlaceTurn::~PlaceTurn() {
+    if (--s->placeDepth_ != 0) return;
+    const model::Place now = s->currentPlace();
+    if (now == s->lastPlace_) return;
+    s->lastPlace_ = now;
+    emit s->placeChanged(now);
+}
+
+model::Place ClientSession::currentPlace() const {
+    if (!currentNotebookId_.isEmpty()) return model::Place::notebook(currentNotebookId_);
+    if (myCalendarOpen_) return {};
+    if (currentHubChannel_.isValid()) return currentHubChannel_;
+    if (!currentDmPeerId_.isEmpty()) return model::Place::dm(currentDmPeerId_);
+    if (currentChannelId_ != 0) return model::Place::channel(currentChannelId_);
+    return {};
+}
+
+void ClientSession::setCurrentHubChannel(const QString& hubKey, const QString& channelId) {
+    const PlaceTurn turn(this);
+    const model::Place place = model::Place::hubChannel(hubKey, channelId);
+    if (place.isValid()) {
+        setCurrentNotebookId(QString());
+        setMyCalendarOpen(false);
+    }
+    currentHubChannel_ = place.isValid() ? place : model::Place();
+}
+
 void ClientSession::setCurrentChannelId(quint64 channelId) {
+    const PlaceTurn turn(this);
     if (channelId != 0) {
         setCurrentNotebookId(QString());
         setMyCalendarOpen(false);
+        currentHubChannel_ = {};
     }
     if (currentChannelId_ == channelId) return;
     currentChannelId_ = channelId;
@@ -87,6 +116,7 @@ void ClientSession::setCurrentChannelId(quint64 channelId) {
 }
 
 void ClientSession::setCurrentNotebookId(const QString& notebookId) {
+    const PlaceTurn turn(this);
     if (!notebookId.isEmpty()) setMyCalendarOpen(false);
     if (currentNotebookId_ == notebookId) return;
     currentNotebookId_ = notebookId;
@@ -94,6 +124,7 @@ void ClientSession::setCurrentNotebookId(const QString& notebookId) {
 }
 
 void ClientSession::setMyCalendarOpen(bool open) {
+    const PlaceTurn turn(this);
     if (open) setCurrentNotebookId(QString());
     if (myCalendarOpen_ == open) return;
     myCalendarOpen_ = open;
@@ -101,9 +132,11 @@ void ClientSession::setMyCalendarOpen(bool open) {
 }
 
 void ClientSession::setCurrentDmPeerId(const QString& peerUserId) {
+    const PlaceTurn turn(this);
     if (!peerUserId.isEmpty()) {
         setCurrentNotebookId(QString());
         setMyCalendarOpen(false);
+        currentHubChannel_ = {};
     }
     if (currentDmPeerId_ == peerUserId) return;
     currentDmPeerId_ = peerUserId;

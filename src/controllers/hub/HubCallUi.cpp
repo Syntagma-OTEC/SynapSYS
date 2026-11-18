@@ -340,7 +340,7 @@ HubCallPlace HubCallUi::placeOf(const QString& hubKey, const QString& channelId)
     place.hostFp = h->hostFp;
     place.hub = h->hub;
     place.channel = c->id;
-    place.streaming = c->kind == ChannelKind::Streaming;
+    place.streaming = c->kind == model::ChannelType::Streaming;
     return place;
 }
 

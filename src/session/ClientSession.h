@@ -29,6 +29,7 @@
 #include "src/model/Presence.h"
 #include "src/model/Role.h"
 #include "src/model/ChannelType.h"
+#include "src/model/Place.h"
 
 #include <optional>
 
@@ -198,6 +199,15 @@ public:
      * @param peerUserId The peer to open, empty to leave the conversation.
      */
     void setCurrentDmPeerId(const QString& peerUserId);
+
+    /** @brief Shows a hub's channel, or none (both empty); a channel, a conversation or a notebook of this server closes it. */
+    void setCurrentHubChannel(const QString& hubKey, const QString& channelId);
+
+    /**
+     * @return Where the user is: a notebook, a hub channel, a conversation or a channel, in that order; an invalid
+     *         Place while My calendar is open or nothing is.
+     */
+    model::Place currentPlace() const;
 
     // --- DM identity ----------------------------------------------------------
 
@@ -627,6 +637,9 @@ signals:
     /** @brief My calendar was opened or closed. */
     void myCalendarOpenChanged(bool open);
 
+    /** @brief currentPlace() changed; once per change, after every field it touches is set. */
+    void placeChanged(const synapsys::model::Place& place);
+
     /** @brief DM identity was installed or dropped. */
     void dmIdentityChanged();
 
@@ -671,6 +684,20 @@ private:
     QString currentDmPeerId_;
     QString currentNotebookId_;
     bool myCalendarOpen_ = false;
+
+    /** @brief The hub channel on screen; invalid for none. */
+    model::Place currentHubChannel_;
+
+    /** @brief What placeChanged() last said, and how deep the setters are nested (it is said at depth 0 only). */
+    model::Place lastPlace_;
+    int placeDepth_ = 0;
+
+    /** @brief Holds placeChanged() until the outermost setter is done. */
+    struct PlaceTurn {
+        explicit PlaceTurn(ClientSession* s) : s(s) { ++s->placeDepth_; }
+        ~PlaceTurn();
+        ClientSession* s;
+    };
 
     /** @brief Account id keying the on-disk DM stores. */
     QString    dmAccountId_;

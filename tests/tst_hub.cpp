@@ -1885,14 +1885,14 @@ private slots:
     void callParsing67() {
         const QString fp = QString(64, QLatin1Char('a')), fp2 = QString(64, QLatin1Char('b'));
         const auto voice = parseChannel(QJsonObject{ { "id", kChannel }, { "name", "Workbench" }, { "type", "voice" }, { "position", 1 } });
-        QVERIFY(voice && voice->kind == ChannelKind::Voice && voice->isCall() && !voice->announcement && voice->maxStreams == 0);
+        QVERIFY(voice && voice->kind == synapsys::model::ChannelType::Voice && voice->isCall() && !voice->announcement && voice->maxStreams == 0);
         const auto streaming = parseChannel(QJsonObject{ { "id", kChannel }, { "name", "Stage" }, { "type", "streaming" } });
-        QVERIFY(streaming && streaming->kind == ChannelKind::Streaming && streaming->maxStreams == kStreamsDefault);
+        QVERIFY(streaming && streaming->kind == synapsys::model::ChannelType::Streaming && streaming->maxStreams == kStreamsDefault);
         QCOMPARE(parseChannel(QJsonObject{ { "id", kChannel }, { "name", "S" }, { "type", "streaming" }, { "maxStreams", 9 } })->maxStreams, 9);
         QCOMPARE(parseChannel(QJsonObject{ { "id", kChannel }, { "name", "S" }, { "type", "streaming" }, { "maxStreams", 99 } })->maxStreams, kStreamsDefault);
         QVERIFY(!parseChannel(QJsonObject{ { "id", kChannel }, { "name", "S" }, { "type", "video" } }));
-        QCOMPARE(kindWord(ChannelKind::Streaming), QStringLiteral("streaming"));
-        QCOMPARE(kindOf(QStringLiteral("voice")), std::optional<ChannelKind>(ChannelKind::Voice));
+        QCOMPARE(kindWord(synapsys::model::ChannelType::Streaming), QStringLiteral("streaming"));
+        QCOMPARE(kindOf(QStringLiteral("voice")), std::optional<synapsys::model::ChannelType>(synapsys::model::ChannelType::Voice));
 
         const QJsonArray members{
             QJsonObject{ { "fp", fp }, { "userId", "5" }, { "muted", true }, { "screen", true }, { "title", "Bench\ncam" }, { "liveSince", 1767225600000.0 } },

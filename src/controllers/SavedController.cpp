@@ -171,18 +171,13 @@ void SavedController::connectSignals() {
     refresh();
 }
 
-QString SavedController::placeOf(const UiMessageModel* model, bool* dm) const {
-    *dm = false;
+model::Place SavedController::placeOf(const UiMessageModel* model) const {
     if (model == uiController_->getMessageModel()) {
-        if (!session_->currentDmPeerId().isEmpty()) {
-            *dm = true;
-            return session_->currentDmPeerId();
-        }
-        return session_->currentChannelId() != 0 ? QString::number(session_->currentChannelId()) : QString();
+        const QString& peer = session_->currentDmPeerId();
+        return peer.isEmpty() ? model::Place::channel(session_->currentChannelId()) : model::Place::dm(peer);
     }
-    if (model == threadController_->model() && threadController_->openThreadId() != 0)
-        return QString::number(threadController_->openThreadId());
-    return QString();
+    if (model == threadController_->model()) return model::Place::channel(threadController_->openThreadId());
+    return {};
 }
 
 bool SavedController::describe(const QModelIndex& index, SavedMessages::Entry* out) const {
@@ -193,11 +188,12 @@ bool SavedController::describe(const QModelIndex& index, SavedMessages::Entry* o
         || index.data(UiMessageModel::PrivateRole).toBool())
         return false;
 
-    bool dm = false;
-    const QString place = placeOf(model, &dm);
+    const model::Place at = placeOf(model);
     const model::Message& m = model->messages().at(index.row());
-    if (place.isEmpty() || m.id().isEmpty()) return false;
+    if (!at.isValid() || m.id().isEmpty()) return false;
 
+    const bool dm = at.kind == model::PlaceKind::Dm;
+    const QString& place = at.id;
     SavedMessages::Entry entry;
     entry.dm = dm;
     entry.placeId = place;
