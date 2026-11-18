@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Message.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
 
@@ -58,7 +59,7 @@ namespace synapsys::controller {
          * @param parent Qt parent object.
          */
         PinController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                      network::SocketManager* socketManager, session::ClientSession* session,
+                      network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
                       ChannelController* channelController, DmMessageController* dmMessages,
                       DmConversationController* dmConversations, ui::IUserPrompts* prompts, QObject* parent = nullptr);
 
@@ -106,6 +107,7 @@ namespace synapsys::controller {
         MessageController*        messageController_;
         network::SocketManager*   socketManager_;
         session::ClientSession*   session_;
+        const ChannelSources*     sources_;
         ChannelController*        channelController_;
         DmMessageController*      dmMessages_;
         DmConversationController* dmConversations_;

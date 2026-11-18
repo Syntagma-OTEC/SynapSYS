@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Message.h"
 #include "src/model/RosterMember.h"
 #include "src/model/Thread.h"
@@ -70,7 +71,7 @@ namespace synapsys::controller {
          * @param parent Qt parent object.
          */
         ThreadController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                         network::SocketManager* socketManager, session::ClientSession* session,
+                         network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
                          ChannelController* channelController, ui::IUserPrompts* prompts, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once, after setComposer(). */
@@ -247,6 +248,7 @@ namespace synapsys::controller {
         MessageController*        messageController_;
         network::SocketManager*   socketManager_;
         session::ClientSession*   session_;
+        const ChannelSources*     sources_;
         ChannelController*        channelController_;
         ui::IUserPrompts*         prompts_;
         ComposerController*       composer_ = nullptr;

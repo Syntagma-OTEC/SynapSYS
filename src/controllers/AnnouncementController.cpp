@@ -68,12 +68,12 @@ namespace {
 }
 
 AnnouncementController::AnnouncementController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                                               network::SocketManager* socketManager, session::ClientSession* session,
+                                               network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
                                                ChannelController* channelController, ThreadController* threadController,
                                                ComposerController* composer, network::AttachmentTransfer* transfer,
                                                ui::IUserPrompts* prompts, QObject* parent)
     : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), channelController_(channelController),
+      socketManager_(socketManager), session_(session), sources_(sources), channelController_(channelController),
       threadController_(threadController), composer_(composer), prompts_(prompts) {
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && channelController_
              && threadController_ && composer_ && transfer && prompts_);
@@ -198,7 +198,7 @@ void AnnouncementController::placeChanged() {
 
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.newPost"));
-    action->setVisible(session_->canIn(session_->currentChannelId(), model::CreateAnnouncements));
+    action->setVisible(sources_->can(ChannelAction::CreateAnnouncements));
     page_->setSidePanel(panel_);
 
     // Asked once per opening; new posts ask again on their own.
@@ -230,8 +230,8 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     // Who posts and how this device tells of it; the months there are posts in, a tab of their own.
     const int aboutTab = panel_->addTab(text("tab.announcementsAbout"));
     const int archiveTab = panel_->addTab(text("tab.announcementsArchive"));
-    const bool posts = session_->canIn(channel, model::CreateAnnouncements);
-    const bool manages = session_->canIn(channel, model::ManageAnnouncements);
+    const bool posts = sources_->can(ChannelAction::CreateAnnouncements);
+    const bool manages = sources_->can(ChannelAction::ManageAnnouncements);
     const int scheduledTab = posts || manages
         ? panel_->addTab(scheduled_.isEmpty() ? text("tab.announcementsScheduled")
                                               : text("tab.announcementsScheduledCount").arg(scheduled_.size()), QStringLiteral("scheduled"))
@@ -360,7 +360,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
 }
 
 void AnnouncementController::newPost() {
-    if (!announcementsOpen() || !session_->canIn(session_->currentChannelId(), model::CreateAnnouncements) || pending_ || out_) return;
+    if (!announcementsOpen() || !sources_->can(ChannelAction::CreateAnnouncements) || pending_ || out_) return;
 
     const QString channel = QString::number(session_->currentChannelId());
     PostDialog::Publishing publishing;
@@ -505,7 +505,7 @@ void AnnouncementController::buildCopy(const QString& channelId) {
 void AnnouncementController::requestScheduled() {
     const quint64 channel = session_->currentChannelId();
     if (!announcementsOpen() || !socketManager_->isConnected()
-        || !(session_->canIn(channel, model::CreateAnnouncements) || session_->canIn(channel, model::ManageAnnouncements)))
+        || !(sources_->can(ChannelAction::CreateAnnouncements) || sources_->can(ChannelAction::ManageAnnouncements)))
         return;
     socketManager_->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
         {"channelId", QString::number(channel)} }).toJson(QJsonDocument::Compact));

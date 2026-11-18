@@ -387,6 +387,7 @@ private:
     ServerListController* serverListController_ = nullptr;
 
     /** @brief Owns channel selection, history and channel-scoped messages. */
+    ChannelSources*       channelSources_       = nullptr;
     ChannelController*    channelController_    = nullptr;
 
     /** @brief Broadcasts and displays typing state. */

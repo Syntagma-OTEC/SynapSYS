@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Post.h"
 
 #include <QDateTime>
@@ -51,7 +52,7 @@ namespace synapsys::controller {
         Q_OBJECT
     public:
         AnnouncementController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                               network::SocketManager* socketManager, session::ClientSession* session,
+                               network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
                                ChannelController* channelController, ThreadController* threadController,
                                ComposerController* composer, network::AttachmentTransfer* transfer,
                                ui::IUserPrompts* prompts, QObject* parent = nullptr);
@@ -118,6 +119,7 @@ namespace synapsys::controller {
         MessageController*      messageController_;
         network::SocketManager* socketManager_;
         session::ClientSession* session_;
+        const ChannelSources*   sources_;
         ChannelController*      channelController_;
         ThreadController*       threadController_;
         ComposerController*     composer_;

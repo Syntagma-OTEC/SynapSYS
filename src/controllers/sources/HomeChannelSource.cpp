@@ -1,0 +1,49 @@
+/**
+ * @file HomeChannelSource.cpp
+ * @brief A channel of this server as a ChannelSource.
+ * @author SashexSRB
+ */
+#include "HomeChannelSource.h"
+
+#include "src/model/Role.h"
+#include "src/session/ClientSession.h"
+
+namespace synapsys::controller {
+
+namespace {
+    /** @return The permission @p action takes in a channel of type @p type; 0 when nothing grants it there. */
+    quint64 permissionFor(ChannelAction action, model::ChannelType type) {
+        switch (action) {
+            case ChannelAction::Post:                return model::SendMessages;
+            case ChannelAction::Attach:              return model::AttachFiles;
+            case ChannelAction::Pin:                 return model::PinMessages;
+            case ChannelAction::ManageMessages:      return model::ManageMessages;
+            case ChannelAction::ManageItems:         return model::managePermission(type);
+            case ChannelAction::CreateAnnouncements: return model::CreateAnnouncements;
+            case ChannelAction::ManageAnnouncements: return model::ManageAnnouncements;
+            case ChannelAction::ManageChannel:       return model::ManageChannels;
+            case ChannelAction::Join:                return model::Connect;
+            case ChannelAction::Speak:               return model::Speak;
+            case ChannelAction::Camera:              return model::Camera;
+            case ChannelAction::ShareScreen:         return model::ShareScreen;
+            case ChannelAction::Whisper:             return model::Whisper;
+            case ChannelAction::MuteMembers:         return model::MuteMembers;
+            case ChannelAction::DeafenMembers:       return model::DeafenMembers;
+            case ChannelAction::MoveMembers:         return model::MoveMembers;
+            case ChannelAction::CreateRooms:         return model::CreateRooms;
+        }
+        return 0;
+    }
+}
+
+HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 channelId, QObject* parent)
+    : ChannelSource(parent), session_(session), channelId_(channelId) {
+    connect(session_, &session::ClientSession::permissionsChanged, this, &ChannelSource::rightsChanged);
+}
+
+bool HomeChannelSource::can(ChannelAction action) const {
+    const quint64 permission = permissionFor(action, session_->channelType(channelId_));
+    return permission != 0 && session_->canIn(channelId_, static_cast<model::Permission>(permission));
+}
+
+}

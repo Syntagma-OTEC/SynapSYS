@@ -151,7 +151,9 @@ AppController::AppController(
                                                 serverListController_, prompts, mainWindow, this);
     appLock_              = new AppLockController(uiController, authController_, socketManager, serverListController_,
                                                   session_, this);
-    channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, this);
+    // The source of the channel the channel views show: what they may do there (can()), and later what they show.
+    channelSources_       = new ChannelSources(session_, this);
+    channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, channelSources_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
@@ -195,7 +197,7 @@ AppController::AppController(
 
     // The open thread, beside its channel, with a composer of its own.
     threadController_ = new ThreadController(uiController->chatPage(), uiController, messageController, socketManager,
-                                             session_, channelController_, prompts, this);
+                                             session_, channelSources_, channelController_, prompts, this);
 
     ComposerController::Target threadComposer;
     threadComposer.input = uiController->chatPage()->threadPanel()->input();
@@ -759,7 +761,7 @@ void AppController::connectSignals() {
     presenceController_->connectSignals();
 
     pinController_ = new PinController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                       channelController_, dmMessageController_, dmConversationController_, prompts_, this);
+                                       channelSources_, channelController_, dmMessageController_, dmConversationController_, prompts_, this);
     pinController_->connectSignals();
 
     searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
@@ -813,7 +815,7 @@ void AppController::connectSignals() {
     threadComposer_->setCardStarter(startCard);
 
     announcementController_ = new AnnouncementController(uiController->chatPage(), uiController, messageController, socketManager,
-                                                         session_, channelController_, threadController_, composerController_,
+                                                         session_, channelSources_, channelController_, threadController_, composerController_,
                                                          attachmentTransfer_, prompts_, this);
     announcementController_->connectSignals();
     connect(announcementController_, &AnnouncementController::postReminded, notificationController_, &NotificationController::onPostReminder);
@@ -853,7 +855,7 @@ void AppController::connectSignals() {
     voiceController_->connectSignals();
     voiceViewController_ = new synapsys::controller::VoiceViewController(voiceController_, uiController->chatPage(), ui->channelTree,
                                                                          uiController->getChannelModel(),
-                                                                         uiController->getUsersTreeModel(), session_, this);
+                                                                         uiController->getUsersTreeModel(), session_, channelSources_, this);
     voiceViewController_->connectSignals();
 
     // To another saved server in place: the header's menu, Ctrl+K, Ctrl+1–9 and Ctrl+Tab.
@@ -907,7 +909,7 @@ void AppController::connectSignals() {
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
     streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
-                                                                           uiController->getUsersTreeModel(), session_, this);
+                                                                           uiController->getUsersTreeModel(), session_, channelSources_, this);
     streamViewController_->connectSignals();
 
     // Watch together, in a streaming channel's call.

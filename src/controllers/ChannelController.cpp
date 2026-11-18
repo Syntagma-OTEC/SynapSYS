@@ -36,6 +36,7 @@ ChannelController::ChannelController(
     MessageController*       messageController,
     network::SocketManager*  socketManager,
     session::ClientSession*  session,
+    const ChannelSources*    sources,
     QObject*                 parent
 )
     : QObject(parent),
@@ -43,7 +44,7 @@ ChannelController::ChannelController(
       uiController_(uiController),
       messageController_(messageController),
       socketManager_(socketManager),
-      session_(session)
+      session_(session), sources_(sources)
 {
     Q_ASSERT(ui_);
     Q_ASSERT(uiController_);
@@ -320,7 +321,7 @@ void ChannelController::applyChannelPermissions() {
         return;
     }
 
-    const bool send = session_->canIn(channel, SendMessages);
+    const bool send = sources_->can(ChannelAction::Post);
     ui_->inputMessage->setEnabled(send);
 
     // Held back by the rules: says so, and where they are. A time-out and a
@@ -333,14 +334,13 @@ void ChannelController::applyChannelPermissions() {
             send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
 
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) {
-        edit->setAttachmentsEnabled(send && session_->canIn(channel, AttachFiles));
+        edit->setAttachmentsEnabled(send && sources_->can(ChannelAction::Attach));
         edit->setCapLine(QString());
     }
 
-    delegate->setCanManageMessages(session_->canIn(channel, ManageMessages));
-    const quint64 manageItems = managePermission(session_->channelType(channel));
-    delegate->setCanManageItems(manageItems != 0 && session_->canIn(channel, static_cast<Permission>(manageItems)));
-    delegate->setCanPinMessages(session_->canIn(channel, PinMessages));
+    delegate->setCanManageMessages(sources_->can(ChannelAction::ManageMessages));
+    delegate->setCanManageItems(sources_->can(ChannelAction::ManageItems));
+    delegate->setCanPinMessages(sources_->can(ChannelAction::Pin));
 
     // A thread starts from a text channel's message, by one who may write there.
     delegate->setCanStartThreads(send && session_->threadParent(channel) == 0
@@ -404,7 +404,7 @@ void ChannelController::refreshModeration() {
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const session::ClientSession::ChannelModeration m = session_->moderation(channel);
-    const bool send = session_->canIn(channel, SendMessages);
+    const bool send = sources_->can(ChannelAction::Post);
     bool ticking = false;
 
     // Slow mode, with this account's wait while it lasts.

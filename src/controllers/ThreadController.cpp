@@ -77,10 +77,10 @@ namespace {
 }
 
 ThreadController::ThreadController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                                   network::SocketManager* socketManager, session::ClientSession* session,
+                                   network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
                                    ChannelController* channelController, ui::IUserPrompts* prompts, QObject* parent)
     : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), channelController_(channelController), prompts_(prompts)
+      socketManager_(socketManager), session_(session), sources_(sources), channelController_(channelController), prompts_(prompts)
 {
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && channelController_ && prompts_);
 
@@ -1028,7 +1028,7 @@ void ThreadController::commentOnMessage(const QString& messageId, const QString&
     if (!threadId.isEmpty()) { open(threadId); return; }
 
     const quint64 channel = session_->currentChannelId();
-    if (messageId.isEmpty() || channel == 0 || !session_->canIn(channel, model::SendMessages)) return;
+    if (messageId.isEmpty() || channel == 0 || !sources_->can(ChannelAction::Post)) return;
 
     // Started, it opens by itself once the server says so.
     const QString name = cleanThreadName(title);
@@ -1044,7 +1044,7 @@ void ThreadController::startNew() {
 void ThreadController::askAndStart(const QString& messageId, const QString& suggestion) {
     const quint64 channel = session_->currentChannelId();
     if (channel == 0 || !session_->currentDmPeerId().isEmpty() || !model::holdsMessages(session_->channelType(channel))
-        || session_->threadParent(channel) != 0 || !session_->canIn(channel, model::SendMessages))
+        || session_->threadParent(channel) != 0 || !sources_->can(ChannelAction::Post))
         return;
 
     // A chat channel's thread may be private; a post's or an item's comments are its readers'.

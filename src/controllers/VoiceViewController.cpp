@@ -86,9 +86,9 @@ namespace {
 }
 
 VoiceViewController::VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
-                                         UsersTreeModel* members, session::ClientSession* session, QObject* parent)
+                                         UsersTreeModel* members, session::ClientSession* session, const ChannelSources* sources, QObject* parent)
     : QObject(parent), voice_(voice), page_(page), channelTree_(channelTree), channels_(channels), members_(members),
-      session_(session) {
+      session_(session), sources_(sources) {
     Q_ASSERT(voice_ && page_ && channelTree_ && channels_ && members_ && session_);
 }
 
@@ -252,7 +252,7 @@ void VoiceViewController::refreshRooms() {
 
     const quint64 me = quint64(session_->user().userId());
     const bool inCall = voice_->channel() == open && voice_->phase() != VoiceController::Phase::Out;
-    const bool joinable = !inCall && voice_->available() && session_->canIn(open, model::Connect);
+    const bool joinable = !inCall && voice_->available() && sources_->can(ChannelAction::Join);
     const VoiceChannelSetup setup = voice_->setup(open);
 
     // The lobby first, then the rooms in their order; everyone in the call under the room they are in.
@@ -314,15 +314,15 @@ void VoiceViewController::refreshRooms() {
     // Whom a drag may move: oneself, and with Move members everyone.
     QSet<quint64> movable;
     if (inCall) movable.insert(me);
-    if (session_->canIn(open, model::MoveMembers))
+    if (sources_->can(ChannelAction::MoveMembers))
         for (const CallMember& m : members) movable.insert(m.userId);
 
-    const bool manages = session_->canIn(open, model::ManageChannels);
+    const bool manages = sources_->can(ChannelAction::ManageChannel);
     const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
                                           [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
     const bool roomLeft = setup.known && setup.rooms.size() < std::min(setup.maxRooms, 25);
     const bool canAdd = voice_->available() && roomLeft
-        && (manages || (setup.tempRooms && !ownTemporary && session_->canIn(open, model::CreateRooms)));
+        && (manages || (setup.tempRooms && !ownTemporary && sources_->can(ChannelAction::CreateRooms)));
 
     VoiceRoomsPanel* panel = page_->voiceRooms();
     // A screen shared in one's room: Watch it; sharing one's own, how many watch (boards VSShare, VSLive).
@@ -370,7 +370,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
     bool offerTemporary = false;
     if (roomId == 0) {
         values.limit = setup.defaultLimit;
-        const bool manages = session_->canIn(channel, model::ManageChannels);
+        const bool manages = sources_->can(ChannelAction::ManageChannel);
         temporary = !manages;
 
         // Managing the channel makes rooms permanent; a switch makes a temporary one, as the server allows it.
@@ -378,7 +378,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
         const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
                                               [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
         offerTemporary = manages && setup.tempRooms && !ownTemporary
-            && session_->canIn(channel, model::CreateRooms) && session_->canIn(channel, model::Connect);
+            && sources_->can(ChannelAction::CreateRooms) && sources_->can(ChannelAction::Join);
     } else {
         const VoiceRoomInfo* found = setup.room(roomId);
         if (!found || !mayEdit(channel, *found)) return;
@@ -430,14 +430,14 @@ void VoiceViewController::showRoomMenu(quint64 roomId, const QPoint& globalPos) 
     using synapsys::ui::menuIcon;
     Menu menu;
     const bool inCall = voice_->channel() == channel && voice_->phase() == VoiceController::Phase::In;
-    const bool joinable = voice_->available() && session_->canIn(channel, model::Connect);
+    const bool joinable = voice_->available() && sources_->can(ChannelAction::Join);
 
     if (inCall || joinable)
         menu.addAction(menuIcon(u"join"), inCall ? text("action.voiceMoveHere") : text("action.voiceJoinRoom"), this,
                        [this, channel, roomId] { voice_->moveTo(channel, roomId); });
 
     // A room whisper key reaches whichever room was picked for it here.
-    if (room && inCall && session_->canIn(channel, model::Whisper)) {
+    if (room && inCall && sources_->can(ChannelAction::Whisper)) {
         for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
             if (!k.room) continue;
             QAction* pick = menu.addAction(menuIcon(u"whisper"),
@@ -628,7 +628,7 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
 
         // The first person whisper key now reaches them, in this channel.
         const bool inCall = voice_->channel() == channel && voice_->phase() == VoiceController::Phase::In;
-        if (inCall && session_->canIn(channel, model::Whisper)) {
+        if (inCall && sources_->can(ChannelAction::Whisper)) {
             for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
                 if (k.room) continue;
                 QAction* whisper = menu.addAction(menuIcon(u"whisper"), text("action.voiceWhisperTo").arg(face.name), this,
@@ -642,7 +642,7 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
     }
 
     // Oneself in a stage room: a hand up or down, off the stage, or onto it as a moderator.
-    const bool mayMute = session_->canIn(channel, model::MuteMembers);
+    const bool mayMute = sources_->can(ChannelAction::MuteMembers);
     if (face.you && onStageRoom) {
         Menu::addHeading(menu, text("label.stageMenu"));
         if (them.onStage) {
@@ -674,8 +674,8 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
     }
 
     // What a moderator may do, each with its own permission; the server checks rank.
-    const bool mayDeafen = session_->canIn(channel, model::DeafenMembers);
-    const bool mayMove = session_->canIn(channel, model::MoveMembers);
+    const bool mayDeafen = sources_->can(ChannelAction::DeafenMembers);
+    const bool mayMove = sources_->can(ChannelAction::MoveMembers);
     if (!face.you && (mayMute || mayDeafen || mayMove)) {
         Menu::addHeading(menu, text("label.voiceModeration"));
         if (mayMute)

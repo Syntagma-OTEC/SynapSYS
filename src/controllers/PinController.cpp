@@ -41,11 +41,11 @@ namespace {
 }
 
 PinController::PinController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                             network::SocketManager* socketManager, session::ClientSession* session,
+                             network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
                              ChannelController* channelController, DmMessageController* dmMessages,
                              DmConversationController* dmConversations, ui::IUserPrompts* prompts, QObject* parent)
     : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), channelController_(channelController),
+      socketManager_(socketManager), session_(session), sources_(sources), channelController_(channelController),
       dmMessages_(dmMessages), dmConversations_(dmConversations), prompts_(prompts), panel_(page->pinsPanel())
 {
     Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_
@@ -138,7 +138,7 @@ void PinController::connectSignals() {
         // A cursor that cannot be sent back ends the paging rather than asking for the same page again.
         const bool canContinue = more && nextAt_.isValid() && !nextId_.isEmpty();
         if (first) panel_->setPins(entriesFor(messages), total, canContinue,
-                                   session_->canIn(session_->currentChannelId(), model::PinMessages));
+                                   sources_->can(ChannelAction::Pin));
         else       panel_->appendPins(entriesFor(messages), canContinue);
     });
     connect(messageController_, &MessageController::searchAnswered, this, &PinController::onSearchAnswer);
@@ -280,7 +280,7 @@ void PinController::onSearchAnswer(const QJsonObject& answer) {
     // A first page replaces the list; a later one, asked from its end, follows it.
     if (searchAppends_) panel_->appendPins(entriesFor(found), more);
     else panel_->setPins(entriesFor(found), static_cast<int>(answer.value("total").toDouble(found.size())), more,
-                         session_->canIn(session_->currentChannelId(), model::PinMessages));
+                         sources_->can(ChannelAction::Pin));
 }
 
 QVector<PinsPanel::Entry> PinController::entriesFor(const QList<Message>& messages) const {

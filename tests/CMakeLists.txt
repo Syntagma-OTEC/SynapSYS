@@ -209,6 +209,8 @@ synapsys_add_test(tst_ids)
 synapsys_add_test(tst_dmgates)
 # Place, where the session says the user is, and the channel type table (P08a).
 synapsys_add_test(tst_place)
+# The channel views' source follows the open channel; can() answers as the permissions do (P08c).
+synapsys_add_test(tst_channelsources)
 synapsys_add_test(tst_dmsessioncache)
 synapsys_add_test(tst_dmunreadstore)
 synapsys_add_test(tst_readstatestore)

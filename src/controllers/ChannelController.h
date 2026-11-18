@@ -16,6 +16,7 @@
 #include <QSet>
 #include <QVector>
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Message.h"
 
 class QTimer;
@@ -54,6 +55,7 @@ public:
         MessageController*       messageController,
         network::SocketManager*  socketManager,
         session::ClientSession*  session,
+        const ChannelSources*    sources,
         QObject*                 parent = nullptr
     );
 
@@ -188,6 +190,7 @@ private:
 
     /** @brief The per-login session state. */
     session::ClientSession*  session_;
+    const ChannelSources*    sources_;
 
     /**
      * @brief Loads and displays the first page of a channel's history.

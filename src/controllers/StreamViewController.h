@@ -1,5 +1,6 @@
 #pragma once
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 #include "src/voice/engine/VoiceEngine.h"
 
@@ -46,7 +47,7 @@ namespace synapsys::controller {
 
     public:
         StreamViewController(VoiceController* voice, ChatPage* page, UsersTreeModel* members,
-                             session::ClientSession* session, QObject* parent = nullptr);
+                             session::ClientSession* session, const ChannelSources* sources, QObject* parent = nullptr);
 
         void connectSignals();
 
@@ -168,6 +169,7 @@ namespace synapsys::controller {
         QPointer<ChatPage> page_;
         UsersTreeModel* members_;
         session::ClientSession* session_;
+        const ChannelSources*   sources_;
         int lastLevel_ = 1;  ///< The quality last picked: the camera button uses it, and a switch keeps it.
 
         // How this device shows the call; forgotten when it leaves.

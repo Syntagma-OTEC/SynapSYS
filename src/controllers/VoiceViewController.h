@@ -5,6 +5,8 @@
 #include <QSet>
 #include <QVector>
 
+#include "src/controllers/sources/ChannelSources.h"
+
 class ChatPage;
 class QStandardItemModel;
 class QTreeView;
@@ -35,7 +37,7 @@ namespace synapsys::controller {
         QString roomName(quint64 channelId, quint64 roomId) const;
 
         VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
-                            UsersTreeModel* members, session::ClientSession* session, QObject* parent = nullptr);
+                            UsersTreeModel* members, session::ClientSession* session, const ChannelSources* sources, QObject* parent = nullptr);
 
         void connectSignals();
 
@@ -76,6 +78,7 @@ namespace synapsys::controller {
         QStandardItemModel* channels_;
         UsersTreeModel* members_;
         session::ClientSession* session_;
+        const ChannelSources*   sources_;
         QSet<quint64> tall_;  ///< The channels whose rows were last laid out taller, for someone in their call.
         int lastShareLevel_ = 1;  ///< The quality picked last for a room's screen: 0 720p30, 1 1080p30, 2 1080p60.
     };

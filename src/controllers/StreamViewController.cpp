@@ -53,8 +53,8 @@ namespace {
 }
 
 StreamViewController::StreamViewController(VoiceController* voice, ChatPage* page, UsersTreeModel* members,
-                                           session::ClientSession* session, QObject* parent)
-    : QObject(parent), voice_(voice), page_(page), members_(members), session_(session) {}
+                                           session::ClientSession* session, const ChannelSources* sources, QObject* parent)
+    : QObject(parent), voice_(voice), page_(page), members_(members), session_(session), sources_(sources) {}
 
 void StreamViewController::connectSignals() {
     StreamPanel* panel = page_->streamPanel();
@@ -283,7 +283,7 @@ void StreamViewController::refresh() {
 
     StreamPanel* panel = page_->streamPanel();
     if (!inThisCall()) {
-        panel->showOutside(live, voice_->available() && session_->canIn(open, model::Connect), session_->canIn(open, model::Speak));
+        panel->showOutside(live, voice_->available() && sources_->can(ChannelAction::Join), sources_->can(ChannelAction::Speak));
         updateWatched();
         return;
     }
@@ -291,10 +291,10 @@ void StreamViewController::refresh() {
     StreamPanel::Controls c;
     c.sharing = voice_->showing(voice::VideoKind::Screen);
     c.camera = voice_->showing(voice::VideoKind::Camera);
-    c.canShare = session_->canIn(open, model::ShareScreen);
-    c.canCamera = session_->canIn(open, model::Camera);
+    c.canShare = sources_->can(ChannelAction::ShareScreen);
+    c.canCamera = sources_->can(ChannelAction::Camera);
     c.inVoice = voice_->inVoice();
-    c.canSpeak = session_->canIn(open, model::Speak);
+    c.canSpeak = sources_->can(ChannelAction::Speak);
     c.muted = voice_->muted();
     c.deafened = voice_->deafened();
     c.theatre = theatre_;
@@ -325,15 +325,14 @@ void StreamViewController::placeChanged() {
     }
 
     // Join voice while only watching or outside; Start streaming for whoever may show something.
-    const quint64 open = session_->currentChannelId();
     const bool talking = inThisCall() && voice_->inVoice();
     secondary->setProperty("owner", QString::fromLatin1(kOwner));
     secondary->setText(text("button.streamJoinVoice"));
-    secondary->setVisible(!talking && voice_->available() && session_->canIn(open, model::Speak));
+    secondary->setVisible(!talking && voice_->available() && sources_->can(ChannelAction::Speak));
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.streamStart"));
     action->setVisible(voice_->available()
-                       && (session_->canIn(open, model::ShareScreen) || session_->canIn(open, model::Camera)));
+                       && (sources_->can(ChannelAction::ShareScreen) || sources_->can(ChannelAction::Camera)));
 
     // Grid or Focus, once there are tiles to lay out.
     if (inThisCall())
@@ -386,7 +385,6 @@ void StreamViewController::updateWatched() {
 void StreamViewController::showStartMenu() {
     using synapsys::ui::Menu;
     using synapsys::ui::menuIcon;
-    const quint64 open = session_->currentChannelId();
     // A hub streaming channel (17h-fix): every member may show something there, through the hub's Go live pop-up, and
     // there is no Watch together; showing something only counts in its call.
     const bool hub = hubPage();
@@ -400,7 +398,7 @@ void StreamViewController::showStartMenu() {
     };
     Menu menu;
 
-    if (hub || session_->canIn(open, model::ShareScreen)) {
+    if (hub || sources_->can(ChannelAction::ShareScreen)) {
         if (here && voice_->showing(voice::VideoKind::Screen)) {
             // Live already: something else goes out on the same stream, without stopping it first.
             menu.addAction(menuIcon(u"screen-share"), text("action.streamShareOther"), this, [goLive] { goLive(false); });
@@ -409,7 +407,7 @@ void StreamViewController::showStartMenu() {
             menu.addAction(menuIcon(u"screen-share"), text("action.streamShareScreen"), this, [goLive] { goLive(false); });
         }
     }
-    if (hub || session_->canIn(open, model::Camera)) {
+    if (hub || sources_->can(ChannelAction::Camera)) {
         if (here && voice_->showing(voice::VideoKind::Camera)) {
             menu.addAction(menuIcon(u"camera"), text("action.streamSwitchCamera"), this, [goLive] { goLive(true); });
             menu.addAction(menuIcon(u"camera-off"), text("action.streamStopCamera"), this, [this] { voice_->stopLive(voice::VideoKind::Camera); });
@@ -419,7 +417,7 @@ void StreamViewController::showStartMenu() {
     }
 
     // A video of a media channel, played here for everyone in the call; from outside it, picking one joins it to watch.
-    if (!hub && session_->canIn(open, model::ShareScreen) && (inThisCall() || session_->canIn(open, model::Connect))) {
+    if (!hub && sources_->can(ChannelAction::ShareScreen) && (inThisCall() || sources_->can(ChannelAction::Join))) {
         if (!menu.actions().isEmpty()) menu.addSeparator();
         menu.addAction(menuIcon(u"play"), text("action.streamWatchTogether"), this, &StreamViewController::watchTogetherRequested);
     }
