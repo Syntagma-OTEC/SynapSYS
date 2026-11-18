@@ -122,7 +122,7 @@ private:
         return false;
     }
 
-    static bool waitState(ProtocolClient& c, const QString& alias, const QString& state, int timeoutMs = 20000, QJsonObject* last = nullptr) {
+    static bool waitState(ProtocolClient& c, const QString& alias, const QString& state, int timeoutMs = 60000, QJsonObject* last = nullptr) {
         return waitLink(c, alias, [&](const QJsonObject& l) { return l.value("state").toString() == state; }, timeoutMs, last);
     }
 

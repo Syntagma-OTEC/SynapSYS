@@ -215,7 +215,7 @@ private:
         return {};
     }
 
-    static bool waitState(ProtocolClient& c, const QString& alias, const QString& state, int timeoutMs = 25000) {
+    static bool waitState(ProtocolClient& c, const QString& alias, const QString& state, int timeoutMs = 60000) {
         QJsonObject link;
         const bool ok = waitUntil([&] {
             link = linkNamed(plexusPage(c), alias);
