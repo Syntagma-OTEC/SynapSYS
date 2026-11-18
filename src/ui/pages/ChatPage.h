@@ -16,6 +16,7 @@
 #pragma once
 
 #include "src/model/ChannelType.h"
+#include "src/ui/components/elements/Sidebar/PanelButton.h"
 
 #include <QHash>
 #include <QWidget>
@@ -34,7 +35,6 @@ class SearchPanel;
 class InboxPanel;
 class PinsPanel;
 class ThreadListPanel;
-class PanelButton;
 class QStackedWidget;
 class QToolButton;
 class MediaDock;

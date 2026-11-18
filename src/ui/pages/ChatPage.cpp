@@ -13,7 +13,6 @@
 #include "src/ui/components/elements/Pins/PinsPanel.h"
 #include "src/ui/components/elements/ServerSwitch/ServerColumn.h"
 #include "src/ui/components/elements/ServerSwitch/SwitchingPanel.h"
-#include "src/ui/components/elements/Sidebar/PanelButton.h"
 #include "src/ui/components/elements/Sidebar/SelfPanel.h"
 #include "src/ui/components/elements/Voice/VoiceConnectedPanel.h"
 #include "src/ui/components/elements/Voice/DmCallPanel.h"
