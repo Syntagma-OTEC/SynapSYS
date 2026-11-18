@@ -122,7 +122,7 @@ void DmSessionController::restoreConversations() {
         if (dmconv::exists(session_->dmAccountId(), held.fromUserId, ownUserId())) continue;
 
         // A friend request (17h) shows under Friends; one with a first message not read yet waits for its preview.
-        if (friendRequestTest_ && friendRequestTest_(held.fromUserId)) continue;
+        if (gates_.friendRequestFrom(held.fromUserId)) continue;
         if (!held.first.isEmpty() && held.preview.isEmpty() && !held.hasOpk) {
             hiddenHeld_.insert(held.fromUserId);
             continue;
@@ -901,7 +901,7 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
         if (!pendingOutgoingDmRequests_.contains(fromUserId)) restorePendingFirst(fromUserId);
         const auto out = pendingOutgoingDmRequests_.constFind(fromUserId);
         const bool requestOut = out != pendingOutgoingDmRequests_.constEnd() && out->remote && out->firstSent;
-        const bool closed = closedTest_ && closedTest_(fromUserId);
+        const bool closed = gates_.closedFor(fromUserId);
         if (plexuspeople::deviceRequestStep(false, requestOut, closed) == plexuspeople::DeviceRequestStep::Park) {
             QList<dmwire::Request>& parked = devicesBeforeAccept_[fromUserId];
             if (parked.size() < 16) parked.append(r);
@@ -2326,7 +2326,7 @@ void DmSessionController::holdRemoteRequest(const dmwire::Request& r) {
     // Shown under Requests at once, unless it may be a friend request (it carries a first message that can be read
     // before accepting) or "Only friends" holds: then its preview decides (settleHidden()).
     const bool readable = !held.first.isEmpty() && !held.hasOpk;
-    const bool hidden = (local && !held.first.isEmpty()) || readable || (!local && onlyFriendsTest_ && onlyFriendsTest_());
+    const bool hidden = (local && !held.first.isEmpty()) || readable || (!local && gates_.onlyFriendsHolds());
     if (hidden) {
         hiddenHeld_.insert(from);
         while (hiddenHeld_.size() > 2 * network::FirstContactStore::kMaxHeld) hiddenHeld_.erase(hiddenHeld_.begin());
@@ -2500,7 +2500,7 @@ void DmSessionController::settleHidden(const QString& userId, bool friendRequest
     }
 
     // "Only friends": anything else from a linked server goes without a word (declined from there is silent).
-    if (network::peer::isRemote(userId) && onlyFriendsTest_ && onlyFriendsTest_() && !isFriend(userId)) {
+    if (network::peer::isRemote(userId) && gates_.onlyFriendsHolds() && !isFriend(userId)) {
         qInfo() << "DM request from" << userId << "dropped: only friends' requests come through";
         declineHeld(userId);
         return;

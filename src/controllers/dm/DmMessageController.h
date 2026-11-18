@@ -44,6 +44,7 @@
 #include "src/utils/DmHistoryMode.h"
 #include "src/network/DmSessionStore.h"
 #include "src/network/DmConversationState.h"
+#include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmWire.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/model/Message.h"
@@ -382,10 +383,10 @@ public:
      * @brief Which conversations the home server closed (17g-3, DmConversationController::isClosed()): nothing more
      *        goes to them from here, not a message, an edit, a reaction, a pin or a Retry.
      */
-    void setClosedTest(std::function<bool(const QString&)> closed) { closedTest_ = std::move(closed); }
+    void setGates(DmGates gates) { Q_ASSERT(gates.wired()); gates_ = std::move(gates); }
 
-    /** @return Whether setClosedTest() says @p peerUserId's conversation is closed. */
-    bool isClosed(const QString& peerUserId) const { return closedTest_ && closedTest_(peerUserId); }
+    /** @return Whether the gates say @p peerUserId's conversation is closed (DmGates::closedFor()). */
+    bool isClosed(const QString& peerUserId) const { return gates_.closedFor(peerUserId); }
 
     /** @return What a linked server's person's stickers, mentions, channels and roles become here (17g-3), translated. */
     static plexuspeople::NeutralWords neutralWords();
@@ -703,7 +704,7 @@ private:
     static constexpr int kMaxFirstPlainBytes = 60 * 1024;
 
     QHash<QString, QString> firstSendIds_;   ///< Peer -> the send id of the first message its requests carried.
-    std::function<bool(const QString&)> closedTest_;   ///< See setClosedTest().
+    DmGates gates_;   ///< See setGates().
     QSet<QString> autoResent_;                         ///< Messages sent once more by themselves after DEVICES_CHANGED.
     QHash<QString, QString> remoteTexts_;              ///< Message id -> words of a recent remote send (resend source).
     QList<qint64> recentSends_;                        ///< When this device sent DMs other than presence lately (sentWithin()).

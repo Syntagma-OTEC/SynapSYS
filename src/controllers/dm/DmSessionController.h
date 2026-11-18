@@ -30,6 +30,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/utils/DmMessageCrypto.h"
+#include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmWire.h"
 #include "src/network/DeviceList.h"
 #include "src/network/DmHandshakeService.h"
@@ -55,10 +56,11 @@ class DmSessionController : public QObject {
     Q_OBJECT
 public:
     /**
-     * @brief Which conversations the home server closed (17g-3, DmConversationController::isClosed()): a linked
-     *        server's person's device sessions are kept for those until a new accept reopens them.
+     * @brief The policy gates (DmGates.h): closed conversations keep a linked server's person's device sessions until a
+     *        new accept reopens them (17g-3); friends are accepted unasked, "Only friends" drops strangers from linked
+     *        servers, and friend requests show under Friends (17h).
      */
-    void setClosedTest(std::function<bool(const QString&)> closed) { closedTest_ = std::move(closed); }
+    void setGates(DmGates gates) { Q_ASSERT(gates.wired()); gates_ = std::move(gates); }
 
     /**
      * @struct PendingIncomingDmRequest
@@ -140,18 +142,6 @@ public:
     );
 
     // --- Friends (17h) ----------------------------------------------------------------------------------------
-
-    /** @brief Whether someone is a friend (FriendsController): their new conversation is accepted unasked, past the gate. */
-    void setFriendTest(std::function<bool(const QString&)> isFriend) { friendTest_ = std::move(isFriend); }
-
-    /**
-     * @brief Whether "Only friends" holds (FriendsController): a request from a linked server's person that is neither a
-     *        friend request nor from a friend is dropped without a word (as a declined one from there is).
-     */
-    void setOnlyFriendsTest(std::function<bool()> onlyFriends) { onlyFriendsTest_ = std::move(onlyFriends); }
-
-    /** @brief Whether a held request is a friend request shown under Friends, not under Requests (no row of its own). */
-    void setFriendRequestTest(std::function<bool(const QString&)> isRequest) { friendRequestTest_ = std::move(isRequest); }
 
     /**
      * @brief A friend request to someone on this server with no conversation (17h): their bundle is fetched, a session per
@@ -806,13 +796,8 @@ private:
     /** @brief Linked servers' people's device-session requests kept until their accept (deviceRequestStep() Park). */
     QHash<QString, QList<dmwire::Request>> devicesBeforeAccept_;
 
-    /** @brief See setClosedTest(). */
-    std::function<bool(const QString&)> closedTest_;
-
-    /** @brief See setFriendTest(), setOnlyFriendsTest(), setFriendRequestTest() (17h). */
-    std::function<bool(const QString&)> friendTest_;
-    std::function<bool()> onlyFriendsTest_;
-    std::function<bool(const QString&)> friendRequestTest_;
+    /** @brief See setGates(). */
+    DmGates gates_;
 
     /** @brief People on this server a friend request is being set up for: their bundle is for that (17h). */
     QSet<QString> friendFirst_;
@@ -833,8 +818,8 @@ private:
     /** @brief Sessions for a friend request to someone on this server, made from a verified bundle (17h). */
     void setUpLocalFirst(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified);
 
-    /** @brief Whether @p userId is a friend (friendTest_), and a request of theirs is accepted unasked. */
-    bool isFriend(const QString& userId) const { return friendTest_ && friendTest_(userId); }
+    /** @brief Whether @p userId is a friend, and a request of theirs is accepted unasked. */
+    bool isFriend(const QString& userId) const { return gates_.friendOf(userId); }
 
     /** @brief After a decline: the row goes, or is Active again while a conversation is here (plexuspeople::afterDecline). */
     void afterDecline(const QString& userId);

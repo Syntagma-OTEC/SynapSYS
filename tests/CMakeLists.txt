@@ -205,6 +205,8 @@ synapsys_add_test(tst_masterkeyholders)
 target_compile_definitions(tst_masterkeyholders PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 # Every place that reads a user id takes the one written form ("007" is refused everywhere).
 synapsys_add_test(tst_ids)
+# Each DM policy gate is safe while unwired (P06).
+synapsys_add_test(tst_dmgates)
 synapsys_add_test(tst_dmsessioncache)
 synapsys_add_test(tst_dmunreadstore)
 synapsys_add_test(tst_readstatestore)

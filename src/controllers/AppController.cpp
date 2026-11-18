@@ -1223,9 +1223,6 @@ void AppController::connectSignals() {
     dmConversationController_->setAttachmentsAllowed([this](const QString& peer) { return composerController_->fileCapFor(peer) > 0; });
     dmConversationController_->setFileCap([this](const QString& peer) { return composerController_->fileCapFor(peer); });
 
-    // Closed by the home server: nothing more goes there (a message, edit, reaction, pin, Retry or forward).
-    dmMessageController_->setClosedTest([this](const QString& peer) { return dmConversationController_->isClosed(peer); });
-    dmSessionController_->setClosedTest([this](const QString& peer) { return dmConversationController_->isClosed(peer); });
     forwardController_->setDmTargetCheck([this](const QString& peer, const QVector<qint64>& sizes) {
         return synapsys::controller::plexuspeople::mayForwardTo(dmConversationController_->isClosed(peer), network::peer::isRemote(peer),
                                                                 composerController_->fileCapFor(peer), sizes);
@@ -1294,9 +1291,16 @@ void AppController::connectSignals() {
     // The page, its panel, Add friend, the Messages list's row and "Add friend" in people's menus (F2).
     synapsys::ui::FriendsUi::attach(friendsController_, uiController, session_,
                                     [this] { messageController->setCurrentChannelId(QString()); }, homeName, this);
-    dmSessionController_->setFriendTest([this](const QString& peer) { return friendsController_->isFriendPeer(peer); });
-    dmSessionController_->setOnlyFriendsTest([this] { return friendsController_->onlyFriends(); });
-    dmSessionController_->setFriendRequestTest([this](const QString& peer) { return friendsController_->isIncomingPeer(peer); });
+
+    // The DM policy gates. Closed by the home server: nothing more goes there (a message, edit, reaction, pin, Retry or
+    // forward), and a linked server's person's device sessions wait for the accept.
+    DmGates gates;
+    gates.closed = [this](const QString& peer) { return dmConversationController_->isClosed(peer); };
+    gates.isFriend = [this](const QString& peer) { return friendsController_->isFriendPeer(peer); };
+    gates.onlyFriends = [this] { return friendsController_->onlyFriends(); };
+    gates.isFriendRequest = [this](const QString& peer) { return friendsController_->isIncomingPeer(peer); };
+    dmMessageController_->setGates(gates);
+    dmSessionController_->setGates(gates);
     connect(messageController, &MessageController::dmClosedByServer, friendsController_, [this](const QString& peer, bool forgotten) {
         if (forgotten) friendsController_->noteGone(peer);
     });
