@@ -83,7 +83,7 @@ SyncGate::Verdict SyncGate::judgePage(const QString& device, qint64 seq, quint32
 QStringList SyncGate::takeList(const QStringList& ids, const QString& self, qint64 seq) {
     QSet<QString> now;
     for (const QString& id : ids)
-        if (SyncEntry::isDeviceId(id)) now.insert(id);
+        if (model::ids::isDeviceId(id)) now.insert(id);
     if (now.isEmpty()) return {};
 
     // Gone from the list since: removed. Every id on it is a writer from now on.
@@ -96,7 +96,7 @@ QStringList SyncGate::takeList(const QStringList& ids, const QString& self, qint
         removedAt.remove(id);
     }
     current = now;
-    if (SyncEntry::isDeviceId(self)) {
+    if (model::ids::isDeviceId(self)) {
         current.insert(self);
         listed.insert(self);
     }
@@ -131,12 +131,12 @@ QJsonObject SyncGate::toJson() const {
 SyncGate SyncGate::fromJson(const QJsonObject& obj) {
     SyncGate g;
     for (const QJsonValue& v : obj.value("listed").toArray())
-        if (SyncEntry::isDeviceId(v.toString()) && g.listed.size() < kMaxIds) g.listed.insert(v.toString());
+        if (model::ids::isDeviceId(v.toString()) && g.listed.size() < kMaxIds) g.listed.insert(v.toString());
     for (const QJsonValue& v : obj.value("current").toArray())
-        if (SyncEntry::isDeviceId(v.toString()) && g.current.size() < kMaxIds) g.current.insert(v.toString());
+        if (model::ids::isDeviceId(v.toString()) && g.current.size() < kMaxIds) g.current.insert(v.toString());
     const QJsonObject gone = obj.value("removed").toObject();
     for (auto it = gone.begin(); it != gone.end() && g.removedAt.size() < kMaxIds; ++it)
-        if (SyncEntry::isDeviceId(it.key())) g.removedAt.insert(it.key(), static_cast<qint64>(std::max(0.0, it.value().toDouble())));
+        if (model::ids::isDeviceId(it.key())) g.removedAt.insert(it.key(), static_cast<qint64>(std::max(0.0, it.value().toDouble())));
     g.skv = static_cast<quint32>(std::clamp(obj.value("skv").toDouble(), 0.0, 4294967295.0));
     g.skvSince = static_cast<qint64>(std::max(0.0, obj.value("skvSince").toDouble()));
     return g;
@@ -170,7 +170,7 @@ std::optional<SyncGate::Seed> SyncGate::parseSeed(const QJsonObject& obj) {
     QSet<QString> seen;
     for (const QJsonValue& v : listed) {
         const QString id = v.toString();
-        if (!SyncEntry::isDeviceId(id) || seen.contains(id)) return std::nullopt;
+        if (!model::ids::isDeviceId(id) || seen.contains(id)) return std::nullopt;
         seen.insert(id);
         seed.listed << id;
     }
@@ -189,7 +189,7 @@ std::optional<SyncGate::Seed> SyncGate::parseSeed(const QJsonObject& obj) {
 QStringList SyncGate::takeSeed(const Seed& seed) {
     QStringList open;
     for (const QString& id : seed.listed) {
-        if (!SyncEntry::isDeviceId(id) || current.contains(id)) continue;
+        if (!model::ids::isDeviceId(id) || current.contains(id)) continue;
         if (!listed.contains(id)) {
             if (listed.size() >= kMaxIds) continue;
             listed.insert(id);
@@ -214,7 +214,7 @@ QStringList SyncGate::takeSeed(const Seed& seed) {
 // --- SyncUnknownHold -------------------------------------------------------------
 
 bool SyncUnknownHold::hold(qint64 seq, const QString& device) {
-    if (!active_ || seq <= 0 || !SyncEntry::isDeviceId(device) || rows_.size() >= kMaxHeld) return false;
+    if (!active_ || seq <= 0 || !model::ids::isDeviceId(device) || rows_.size() >= kMaxHeld) return false;
     rows_.insert(seq, device);
     devices_.insert(device);
     return true;

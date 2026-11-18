@@ -23,12 +23,6 @@ namespace synapsys::network {
 namespace {
     const QString kDisplayKey = QStringLiteral("privacy/blockedMessages");
 
-    /** @return Whether @p id is a userId in its one written form, or a linked server's person (PeerRef.h, 17g-2). */
-    bool isUserId(const QString& id) {
-        if (peer::isRemote(id)) return true;
-        bool ok = false;
-        return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
-    }
 }
 
 BlockedUsers& BlockedUsers::instance() {
@@ -57,11 +51,11 @@ void BlockedUsers::reset(const QJsonArray& blocks) {
         // A linked server's person (17g-3): by their server's fingerprint, never read as someone here.
         if (o.contains("server")) {
             const Pending p{ peer::normalFingerprint(o.value("server").toString()), id, at };
-            if (p.fingerprint.isEmpty() || !peer::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) continue;
+            if (p.fingerprint.isEmpty() || !model::ids::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) continue;
             if (!takeRemote(p)) pending_.append(p);
             continue;
         }
-        if (!peer::isRemote(id) && isUserId(id)) blocks_.insert(id, at);
+        if (model::ids::isUserId(id)) blocks_.insert(id, at);
     }
 
     // What only this device holds is no server's to say (17g-7): kept through every login's list.
@@ -98,7 +92,7 @@ void BlockedUsers::clear() {
 }
 
 void BlockedUsers::apply(const QString& userId, bool blocked, qint64 atMs) {
-    if (!isUserId(userId)) return;
+    if (!peer::isKey(userId)) return;
 
     if (blocked) {
         if (blocks_.contains(userId) || blocks_.size() >= kMaxEntries) return;
@@ -195,7 +189,7 @@ void BlockedUsers::setDisplay(Display display) {
 }
 
 void BlockedUsers::noteBlockedBy(const QString& userId) {
-    if (!isUserId(userId) || blockedBy_.contains(userId)) return;
+    if (!peer::isKey(userId) || blockedBy_.contains(userId)) return;
 
     blockedBy_.insert(userId);
     emit blockedByChanged(userId);

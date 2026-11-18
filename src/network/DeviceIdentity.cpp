@@ -16,7 +16,7 @@
 namespace synapsys::network {
 
 bool DeviceIdentity::Device::isValid() const {
-    return LocalVault::isDeviceId(deviceId)
+    return model::ids::isDeviceId(deviceId)
         && signPublicKey.size() == crypto_sign_PUBLICKEYBYTES
         && signSecretKey.size() == crypto_sign_SECRETKEYBYTES
         && deviceIdFor(signPublicKey) == deviceId;

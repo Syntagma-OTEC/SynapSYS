@@ -57,7 +57,7 @@ private slots:
         QVERIFY(!DeviceIdentity::exists(kAccount));
         const DeviceIdentity::Device d = DeviceIdentity::loadOrCreate(kAccount, master_);
         QVERIFY(d.isValid());
-        QVERIFY(LocalVault::isDeviceId(d.deviceId));
+        QVERIFY(synapsys::model::ids::isDeviceId(d.deviceId));
         QVERIFY(DeviceIdentity::isPlatform(d.platform));
         QCOMPARE(d.platform, DeviceIdentity::currentPlatform());
 #ifdef Q_OS_LINUX
@@ -177,9 +177,9 @@ private slots:
     void randomIdsAreShaped() {
         const QString a = DeviceIdentity::randomHexId(), b = DeviceIdentity::randomHexId();
         QVERIFY(a != b);
-        QVERIFY(LocalVault::isDeviceId(a));
-        QVERIFY(!LocalVault::isDeviceId(a.toUpper()));
-        QVERIFY(!LocalVault::isDeviceId(a.left(31)));
+        QVERIFY(synapsys::model::ids::isDeviceId(a));
+        QVERIFY(!synapsys::model::ids::isDeviceId(a.toUpper()));
+        QVERIFY(!synapsys::model::ids::isDeviceId(a.left(31)));
     }
 
     void erasedWithTheAccount() {

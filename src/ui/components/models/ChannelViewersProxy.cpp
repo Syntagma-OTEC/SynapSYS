@@ -57,5 +57,5 @@ bool ChannelViewersProxy::filterAcceptsRow(int sourceRow, const QModelIndex& sou
 
     const QModelIndex row = sourceModel()->index(sourceRow, 0, sourceParent);
     const quint64 userId = row.data(UsersTreeModel::UserIdRole).toULongLong();
-    return filter_.shows(userId) && !synapsys::network::BlockedUsers::instance().contains(QString::number(userId));
+    return filter_.shows(userId) && !synapsys::network::BlockedUsers::instance().isBlocked(userId);
 }

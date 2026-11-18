@@ -810,7 +810,7 @@ void HubController::onEvent(const QJsonObject& obj) {
 
     const QString channelId = obj.value(QLatin1String("channel")).toString();
     auto post = parsePost(obj.value(QLatin1String("post")).toObject());
-    if (!post || !isHexId(channelId)) return;
+    if (!post || !model::ids::isHexId(channelId)) return;
     // The act's card and the post's (one per signing key that signed it).
     takeCards(key, obj.value(QLatin1String("cards")).toArray());
     if (obj.contains(QLatin1String("card"))) takeCards(key, QJsonArray{ obj.value(QLatin1String("card")) });
@@ -1230,7 +1230,7 @@ namespace {
         if (files.size() > kFilesMax) return false;
         QSet<QString> seen;
         for (const FileRef& f : files) {
-            if (!isHexId(f.id) || !isBlobHash(f.hash) || seen.contains(f.id)) return false;
+            if (!model::ids::isHexId(f.id) || !isBlobHash(f.hash) || seen.contains(f.id)) return false;
             seen.insert(f.id);
         }
         return true;
@@ -1391,7 +1391,7 @@ void HubController::followMoved(const QString& hostFp, const QString& hubId, con
     // never on the answer alone (review: a hub's host could otherwise point its members' acts at a server of its choosing).
     if (errorWord(obj.value(QLatin1String("error"))) != QLatin1String("MOVED") || !obj.value(QLatin1String("newHostFp")).isString()) return;
     const QString newFp = ownOrFp(obj.value(QLatin1String("newHostFp")).toString());
-    if (!isHostFp(newFp) || newFp == hostFp || !isHexId(hubId)) return;
+    if (!isHostFp(newFp) || newFp == hostFp || !model::ids::isHexId(hubId)) return;
     refresh();
 }
 
@@ -2031,7 +2031,7 @@ HubController::ActError HubController::setPinned(const QString& postId, bool on)
 }
 
 HubController::ActError HubController::setRank(const QString& key, const QString& fp, const QString& userId, Rank to) {
-    if (!isUserId(userId) || isSelf(fp, userId)) return ActError::NotAllowed;
+    if (!model::ids::isUserId(userId) || isSelf(fp, userId)) return ActError::NotAllowed;
     if (!maySetRank(myRank(key), rankOf(key, fp, userId), to)) return ActError::NotAllowed;
     // At most kRoleHoldersMax admins and moderators (E1): the host says so too.
     if (to != Rank::Member && rankOf(key, fp, userId) == Rank::Member) {
@@ -2048,7 +2048,7 @@ HubController::ActError HubController::setRank(const QString& key, const QString
 }
 
 HubController::ActError HubController::kick(const QString& key, const QString& fp, const QString& userId) {
-    if (!isUserId(userId) || isSelf(fp, userId) || !mayKick(myRank(key), rankOf(key, fp, userId))) return ActError::NotAllowed;
+    if (!model::ids::isUserId(userId) || isSelf(fp, userId) || !mayKick(myRank(key), rankOf(key, fp, userId))) return ActError::NotAllowed;
     WaitingOp w;
     w.op = QStringLiteral("kick");
     w.targetFp = wireFp(ownOrFp(fp));
@@ -2057,7 +2057,7 @@ HubController::ActError HubController::kick(const QString& key, const QString& f
 }
 
 HubController::ActError HubController::ban(const QString& key, const QString& fp, const QString& userId, bool removePosts) {
-    if (!isUserId(userId) || isSelf(fp, userId) || !mayBan(myRank(key), rankOf(key, fp, userId))) return ActError::NotAllowed;
+    if (!model::ids::isUserId(userId) || isSelf(fp, userId) || !mayBan(myRank(key), rankOf(key, fp, userId))) return ActError::NotAllowed;
     WaitingOp w;
     w.op = QStringLiteral("ban");
     w.targetFp = wireFp(ownOrFp(fp));
@@ -2068,7 +2068,7 @@ HubController::ActError HubController::ban(const QString& key, const QString& fp
 
 HubController::ActError HubController::unban(const QString& key, const QString& fp, const QString& userId) {
     // A banned member holds no rank any more: admins and up lift bans.
-    if (!isUserId(userId) || !mayBan(myRank(key), Rank::Member)) return ActError::NotAllowed;
+    if (!model::ids::isUserId(userId) || !mayBan(myRank(key), Rank::Member)) return ActError::NotAllowed;
     WaitingOp w;
     w.op = QStringLiteral("unban");
     w.targetFp = wireFp(ownOrFp(fp));
@@ -2325,7 +2325,7 @@ void HubController::onMoved(const QJsonObject& obj) {
     const QString oldFp = ownOrFp(obj.value(QLatin1String("oldHostFp")).toString());
     const QString newFp = ownOrFp(obj.value(QLatin1String("newHostFp")).toString());
     const QString hubId = obj.value(QLatin1String("hub")).toString();
-    if (!isHostFp(oldFp) || !isHostFp(newFp) || !isHexId(hubId) || oldFp == newFp) return;
+    if (!isHostFp(oldFp) || !isHostFp(newFp) || !model::ids::isHexId(hubId) || oldFp == newFp) return;
 
     // A hub not held under the old host (a late or repeated word): the list says where it is.
     const QString oldKey = hubKey(oldFp, hubId);

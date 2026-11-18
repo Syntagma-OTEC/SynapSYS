@@ -5,6 +5,8 @@
  */
 
 #include "FavouriteChannels.h"
+
+#include "src/model/Ids.h"
 #include "LocalVault.h"
 
 #include <sodium.h>
@@ -17,13 +19,6 @@
 #include <QSet>
 
 namespace synapsys::network {
-
-namespace {
-    bool isChannelId(const QString& id) {
-        bool ok = false;
-        return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
-    }
-}
 
 FavouriteChannels& FavouriteChannels::instance() {
     static FavouriteChannels list;
@@ -49,7 +44,7 @@ void FavouriteChannels::open(const QString& accountId, const QByteArray& masterK
             for (const QJsonValue& v : saved) {
                 const QString id = v.toString();
                 if (ids_.size() >= kMaxEntries) break;
-                if (isChannelId(id) && !ids_.contains(id)) ids_.append(id);
+                if (model::ids::isDecimalId(id) && !ids_.contains(id)) ids_.append(id);
             }
         } catch (const std::exception& e) {
             qWarning() << "FavouriteChannels: could not open the saved list:" << e.what();
@@ -76,7 +71,7 @@ void FavouriteChannels::replaceKey(const QByteArray& newKey) {
 }
 
 bool FavouriteChannels::add(const QString& channelId) {
-    if (!isOpen() || !isChannelId(channelId) || ids_.contains(channelId) || ids_.size() >= kMaxEntries) return false;
+    if (!isOpen() || !model::ids::isDecimalId(channelId) || ids_.contains(channelId) || ids_.size() >= kMaxEntries) return false;
 
     ids_.append(channelId);
     save();

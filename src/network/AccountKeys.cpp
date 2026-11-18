@@ -147,7 +147,7 @@ AccountKeys::Keys AccountKeys::load(const QString& accountId, const QByteArray& 
 
     // Who has not acknowledged it yet: device ids only.
     for (const QJsonValue& v : obj.value("unacked").toArray())
-        if (LocalVault::isDeviceId(v.toString()) && !keys->unacked.contains(v.toString())) keys->unacked << v.toString();
+        if (model::ids::isDeviceId(v.toString()) && !keys->unacked.contains(v.toString())) keys->unacked << v.toString();
     return *keys;
 }
 

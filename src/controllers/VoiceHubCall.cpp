@@ -52,7 +52,7 @@ namespace {
 // --- Joining ------------------------------------------------------------------------------------------------
 
 void VoiceController::joinHub(const HubCallPlace& place, bool voice) {
-    if (!hubwire::isHostFp(place.hostFp) || !hubwire::isHexId(place.hub) || !hubwire::isHexId(place.channel)) return;
+    if (!hubwire::isHostFp(place.hostFp) || !model::ids::isHexId(place.hub) || !model::ids::isHexId(place.channel)) return;
     if (!session_->isAuthenticated()) return;
     if (!available()) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceNotBuilt"));
@@ -110,7 +110,7 @@ std::optional<HubCallPlace> VoiceController::placeOf(const QJsonObject& obj) {
     p.hostFp = obj.value(QLatin1String("hostFp")).toString();
     p.hub = obj.value(QLatin1String("hub")).toString();
     p.channel = obj.value(QLatin1String("channel")).toString();
-    if (!hubwire::isHostFp(p.hostFp) || !hubwire::isHexId(p.hub) || !hubwire::isHexId(p.channel)) return std::nullopt;
+    if (!hubwire::isHostFp(p.hostFp) || !model::ids::isHexId(p.hub) || !model::ids::isHexId(p.channel)) return std::nullopt;
     return p;
 }
 
@@ -129,14 +129,14 @@ bool VoiceController::isMeInHub(const hubwire::CallMember& m) const {
 }
 
 void VoiceController::listHubCalls(const QString& hostFp, const QString& hub) {
-    if (!hubwire::isHostFp(hostFp) || !hubwire::isHexId(hub)) return;
+    if (!hubwire::isHostFp(hostFp) || !model::ids::isHexId(hub)) return;
     sendHub(MAGIC_HUB_CALL_LIST, QJsonObject{ { "hostFp", hostFp }, { "hub", hub } });
 }
 
 void VoiceController::moderateHub(const QString& fp, const QString& userId, const QString& action) {
     static const QStringList kActions{ QStringLiteral("mute"), QStringLiteral("unmute"), QStringLiteral("disconnect"),
                                        QStringLiteral("stopstream") };
-    if (!inHubCall() || phase_ != Phase::In || !hubwire::isFingerprint(fp) || !hubwire::isUserId(userId) || !kActions.contains(action))
+    if (!inHubCall() || phase_ != Phase::In || !hubwire::isFingerprint(fp) || !model::ids::isUserId(userId) || !kActions.contains(action))
         return;
     QJsonObject body = hubBody();
     body["target"] = QJsonObject{ { "fp", fp }, { "userId", userId } };
@@ -352,7 +352,7 @@ void VoiceController::onHubList(const QJsonObject& obj) {
     if (obj.contains("error")) return;
     const QString hostFp = obj["hostFp"].toString();
     const QString hub = obj["hub"].toString();
-    if (!hubwire::isHostFp(hostFp) || !hubwire::isHexId(hub)) return;
+    if (!hubwire::isHostFp(hostFp) || !model::ids::isHexId(hub)) return;
 
     // Every call of that hub as the host says now: the ones it no longer names are over.
     const QString prefix = hubwire::hubKey(hostFp, hub) + QLatin1Char('/');

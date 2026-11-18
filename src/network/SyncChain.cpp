@@ -83,7 +83,7 @@ void SyncChain::settleHeard(Chain& chain) {
 
 SyncChain::Result SyncChain::apply(const QString& device, quint64 counter, const QByteArray& prev,
                                    const QByteArray& hash) {
-    if (!SyncEntry::isDeviceId(device) || counter < 1 || counter > SyncEntry::kMaxCounter || !isHash(prev)
+    if (!model::ids::isDeviceId(device) || counter < 1 || counter > SyncEntry::kMaxCounter || !isHash(prev)
         || !isHash(hash))
         return Result::Rejected;
     if (!chains_.contains(device) && chains_.size() >= kMaxDevices) return Result::Rejected;
@@ -187,7 +187,7 @@ bool SyncChain::hasGaps() const {
 }
 
 bool SyncChain::learnHead(const QString& device, const Head& heard) {
-    if (!SyncEntry::isDeviceId(device) || !isHeardHead(heard)) return false;
+    if (!model::ids::isDeviceId(device) || !isHeardHead(heard)) return false;
     if (!chains_.contains(device) && chains_.size() >= kMaxDevices) return false;
 
     Chain& chain = chains_[device];
@@ -216,7 +216,7 @@ bool SyncChain::learnHeads(const QMap<QString, Head>& heard) {
 bool SyncChain::adoptSnapshotHeads(const QMap<QString, Head>& snapshotHeads) {
     bool changed = false;
     for (auto it = snapshotHeads.constBegin(); it != snapshotHeads.constEnd(); ++it) {
-        if (!SyncEntry::isDeviceId(it.key()) || !isHeardHead(it.value())) continue;
+        if (!model::ids::isDeviceId(it.key()) || !isHeardHead(it.value())) continue;
         if (!chains_.contains(it.key()) && chains_.size() >= kMaxDevices) continue;
 
         Chain& chain = chains_[it.key()];
@@ -239,7 +239,7 @@ bool SyncChain::adoptSnapshot(const QMap<QString, Head>& snapshotHeads, const QM
     bool changed = adoptSnapshotHeads(snapshotHeads);
 
     for (auto it = snapshotRuns.constBegin(); it != snapshotRuns.constEnd(); ++it) {
-        if (!SyncEntry::isDeviceId(it.key())) continue;
+        if (!model::ids::isDeviceId(it.key())) continue;
         if (!chains_.contains(it.key()) && chains_.size() >= kMaxDevices) continue;
         Chain& chain = chains_[it.key()];
 
@@ -320,7 +320,7 @@ std::optional<SyncChain> SyncChain::fromJson(const QJsonObject& obj) {
 
     SyncChain out;
     for (auto it = devices.begin(); it != devices.end(); ++it) {
-        if (!SyncEntry::isDeviceId(it.key()) || !it.value().isObject()) return std::nullopt;
+        if (!model::ids::isDeviceId(it.key()) || !it.value().isObject()) return std::nullopt;
         const QJsonObject d = it.value().toObject();
 
         // The head: {0, ""} or {c, 32-byte hash}.

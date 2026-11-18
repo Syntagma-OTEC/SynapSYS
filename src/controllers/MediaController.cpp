@@ -275,7 +275,7 @@ void MediaController::connectSignals() {
 
         // One tile in front: the others are not opened again.
         keep(m, true);
-        if (network::BlockedUsers::instance().contains(QString::number(m.userId()))) return;
+        if (network::BlockedUsers::instance().isBlocked(m.userId())) return;
         page_->mediaView()->prependItem(itemFrom(m));
         page_->mediaView()->showMessage(QString());
     });
@@ -565,7 +565,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
             const model::Message m = model::Message::fromJsonObject(v.toObject());
             if (m.kind() != media::kMedia || m.id().isEmpty() || m.channelId() != channel_) continue;
             pickerBefore_ = m.id();
-            if (pickerSkip_.contains(m.id()) || network::BlockedUsers::instance().contains(QString::number(m.userId()))) continue;
+            if (pickerSkip_.contains(m.id()) || network::BlockedUsers::instance().isBlocked(m.userId())) continue;
             const MediaView::Item item = itemFrom(m);
             choices.append({ item.id, item.title, item.meta, kindIcon(item.kind) });
         }
@@ -594,7 +594,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
         const model::Message m = model::Message::fromJsonObject(v.toObject());
         if (m.kind() != media::kMedia || m.id().isEmpty() || m.channelId() != channel_ || sealed_.contains(m.id())) continue;
         keep(m, false);
-        if (next && !network::BlockedUsers::instance().contains(QString::number(m.userId()))) added.append(itemFrom(m));
+        if (next && !network::BlockedUsers::instance().isBlocked(m.userId())) added.append(itemFrom(m));
     }
     more_ = obj["more"].toBool();
     if (next) page_->mediaView()->appendItems(added, more_);
@@ -713,7 +713,7 @@ void MediaController::refreshView() {
     items.reserve(order_.size());
     for (const QString& id : std::as_const(order_))
         if (const auto it = sealed_.constFind(id);
-            it != sealed_.constEnd() && !network::BlockedUsers::instance().contains(QString::number(it->userId())))
+            it != sealed_.constEnd() && !network::BlockedUsers::instance().isBlocked(it->userId()))
             items.append(itemFrom(*it));
 
     MediaView* view = page_->mediaView();
@@ -1038,7 +1038,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
     albumSealed_.clear();
     for (const QJsonValue& v : album["items"].toArray()) {
         const auto it = byId.constFind(v.toString());
-        if (it == byId.constEnd() || network::BlockedUsers::instance().contains(QString::number(it->userId()))) continue;
+        if (it == byId.constEnd() || network::BlockedUsers::instance().isBlocked(it->userId())) continue;
 
         // Kept for its menu, its comments and its reactions, as the gallery's own are, unless the gallery has it.
         if (!sealed_.contains(it->id())) albumSealed_.insert(it->id(), *it);

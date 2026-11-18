@@ -49,6 +49,8 @@
 
 #include <optional>
 
+#include "src/model/Ids.h"
+
 namespace synapsys::network {
 
     /**
@@ -208,8 +210,6 @@ namespace synapsys::network {
         /** @brief Its deletion: del:<peer>:<id> {ts}, once. */
         static Draft removal(const QString& peerUserId, const QString& messageId, qint64 deletedAtMs);
 
-        /** @return Whether @p id is 32 lower-case hex digits. */
-        static bool isDeviceId(const QString& id);
     };
 
     /**

@@ -1,4 +1,5 @@
 #include "LocalVault.h"
+#include "PeerRef.h"
 #include "src/utils/AppPaths.h"
 #include "src/shared/LoginCredential.h"
 
@@ -1147,22 +1148,14 @@ bool LocalVault::isAccountId(const QString& accountId) {
 }
 
 bool LocalVault::isPeerId(const QString& userId) {
-    // A user id: decimal digits, as the server sends them; or someone on a linked server,
-    // "r<serverTag>-<userId>" (PeerRef.h): a letter first, no '_' or '.', so file names still split.
-    static const QRegularExpression shape(QStringLiteral("\\A(?:[0-9]{1,20}|r[0-9a-f]{32}-[0-9]{1,20})\\z"));
-    return shape.match(userId).hasMatch();
+    // A remote key starts with a letter and holds no '_' or '.', so file names still split.
+    return peer::isKey(userId);
 }
 
-bool LocalVault::isDeviceId(const QString& deviceId) {
-    // Made by a device for itself, and shown to nobody: one form only, so one
-    // device never names two files.
-    static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
-    return shape.match(deviceId).hasMatch();
-}
 
 QString LocalVault::deviceFile(const QString& prefix, const QString& accountId,
                                const QString& peerUserId, const QString& deviceId) {
-    if (!isAccountId(accountId) || !isPeerId(peerUserId) || !isDeviceId(deviceId)) return QString();
+    if (!isAccountId(accountId) || !isPeerId(peerUserId) || !model::ids::isDeviceId(deviceId)) return QString();
     return dataDir() + QLatin1Char('/') + prefix + accountId + QLatin1Char('_') + peerUserId
          + QLatin1Char('_') + deviceId + QStringLiteral(".json");
 }

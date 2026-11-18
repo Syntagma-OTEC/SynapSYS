@@ -61,8 +61,8 @@ SyncPeer::SyncPeer(const QByteArray& sk, quint32 skv, const QString& ownDeviceId
                    Role role, const QMap<QString, SyncEntry::Head>& ownHeads)
     : role_(role), skv_(skv), ownId_(ownDeviceId), peerId_(peerDeviceId), sk_(sk), ownHeads_(ownHeads)
 {
-    if (sk.size() != SyncCrypto::kKeyBytes || !SyncEntry::isDeviceId(ownDeviceId)
-        || !SyncEntry::isDeviceId(peerDeviceId) || ownDeviceId == peerDeviceId || ownHeads.size() > kMaxHeads) {
+    if (sk.size() != SyncCrypto::kKeyBytes || !model::ids::isDeviceId(ownDeviceId)
+        || !model::ids::isDeviceId(peerDeviceId) || ownDeviceId == peerDeviceId || ownHeads.size() > kMaxHeads) {
         fail(QStringLiteral("bad key, devices or heads"));
         return;
     }
@@ -217,7 +217,7 @@ bool SyncPeer::acceptHello(const QByteArray& payload) {
         const QJsonObject head = it.value().toObject();
         const std::optional<quint64> c = strictInteger(head.value("c"), 1, SyncEntry::kMaxCounter);
         const std::optional<QByteArray> hash = strictBase64(head.value("h"));
-        if (!SyncEntry::isDeviceId(it.key()) || !c || !hash || hash->size() != SyncEntry::kHashBytes) {
+        if (!model::ids::isDeviceId(it.key()) || !c || !hash || hash->size() != SyncEntry::kHashBytes) {
             fail(QStringLiteral("malformed heads"));
             return false;
         }

@@ -1,20 +1,13 @@
 #include "ReadStateStore.h"
+
+#include "src/model/Ids.h"
 #include "LocalVault.h"
 
 #include <QDebug>
 #include <QFile>
 #include <QJsonObject>
-#include <QRegularExpression>
 
 namespace synapsys::network {
-
-namespace {
-    /** @brief A channel or message id as the server makes them: decimal digits. */
-    bool isId(const QString& id) {
-        static const QRegularExpression shape(QStringLiteral("\\A[0-9]{1,20}\\z"));
-        return shape.match(id).hasMatch();
-    }
-}
 
 QString ReadStateStore::pathFor(const QString& accountId) {
     return LocalVault::accountFile(QStringLiteral("read_state_"), accountId);
@@ -28,7 +21,7 @@ ReadStateStore::ReadStateStore(const QString& accountId)
     const QJsonObject channels = LocalVault::readJson(path_).value("channels").toObject();
     for (auto it = channels.constBegin(); it != channels.constEnd() && positions_.size() < kMaxChannels; ++it) {
         const QString id = it.value().toString();
-        if (isId(it.key()) && isId(id)) positions_.insert(it.key(), id);
+        if (model::ids::isDecimalId(it.key()) && model::ids::isDecimalId(id)) positions_.insert(it.key(), id);
     }
 }
 
@@ -39,7 +32,7 @@ QString ReadStateStore::lastRead(const QString& channelId) const {
 bool ReadStateStore::setLastRead(const QString& channelId, const QString& messageId) {
     bool ok = false;
     const quint64 next = messageId.toULongLong(&ok);
-    if (!isId(channelId) || !isId(messageId) || !ok || next == 0) return false;
+    if (!model::ids::isDecimalId(channelId) || !model::ids::isDecimalId(messageId) || !ok || next == 0) return false;
 
     // Bounded: a new channel past the limit is not remembered, an old one moves on.
     if (!positions_.contains(channelId) && positions_.size() >= kMaxChannels) return false;
@@ -55,7 +48,7 @@ bool ReadStateStore::setLastRead(const QString& channelId, const QString& messag
 bool ReadStateStore::unreadFrom(const QString& channelId, const QString& messageId) {
     bool ok = false;
     const quint64 first = messageId.toULongLong(&ok);
-    if (!isId(channelId) || !isId(messageId) || !ok || first <= 1) return false;
+    if (!model::ids::isDecimalId(channelId) || !model::ids::isDecimalId(messageId) || !ok || first <= 1) return false;
 
     // Never read here: there is no position to move back, nor room past the limit.
     const auto current = positions_.find(channelId);

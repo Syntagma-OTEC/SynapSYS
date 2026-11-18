@@ -246,7 +246,7 @@ LinkResolution resolveServer(const ContactLink& link, const QByteArray& homeServ
     // Then the linked servers that carry DMs and whose log holds: every one compared, the first match taken.
     LinkResolution out;
     for (const KnownServer& s : servers) {
-        const bool usable = s.linked && s.dm && !s.logForked && peer::isTag(s.tag) && !s.alias.isEmpty();
+        const bool usable = s.linked && s.dm && !s.logForked && model::ids::isTag(s.tag) && !s.alias.isEmpty();
         const bool same = serverPartIs(link.serverFp, s.fingerprint);
         if (usable && same && out.route == LinkRoute::NotLinked) out = { LinkRoute::Linked, s.tag, s.alias };
     }

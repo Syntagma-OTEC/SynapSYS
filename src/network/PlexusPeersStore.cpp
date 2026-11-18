@@ -130,7 +130,7 @@ void PlexusPeersStore::open(const QString& accountId, const QByteArray& masterKe
             }
             for (const QJsonValue& v : saved.value("superseded").toArray()) {
                 const QString tag = v.toString();
-                if (peer::isTag(tag) && !superseded_.contains(tag) && superseded_.size() < kMaxServers) superseded_.append(tag);
+                if (model::ids::isTag(tag) && !superseded_.contains(tag) && superseded_.size() < kMaxServers) superseded_.append(tag);
             }
             for (const QJsonValue& v : saved.value("names").toArray()) {
                 if (names_.size() >= kMaxNames) break;
@@ -187,7 +187,7 @@ void PlexusPeersStore::replaceKey(const QByteArray& newKey) {
 }
 
 void PlexusPeersStore::insert(const Server& s) {
-    if (!peer::isTag(s.tag) || s.key.isEmpty()) return;
+    if (!model::ids::isTag(s.tag) || s.key.isEmpty()) return;
 
     const bool known = servers_.contains(s.tag);
     servers_.insert(s.tag, s);

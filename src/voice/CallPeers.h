@@ -45,7 +45,7 @@ namespace synapsys::voice {
 
         /** @return Whether @p s is exactly kSlotChars lower-case hex digits. */
         inline bool isSlot(const QString& s) {
-            return s.size() == kSlotChars && network::peer::isTag(s);
+            return s.size() == kSlotChars && model::ids::isTag(s);
         }
 
         /**
@@ -67,7 +67,7 @@ namespace synapsys::voice {
             // Someone of the hosting server.
             if (who.startsWith(QLatin1Char('u'))) {
                 const QString id = who.mid(1);
-                if (!network::peer::isUserId(id) || id.startsWith(QLatin1Char('0'))) return {};
+                if (!model::ids::isUserId(id)) return {};
                 if (hostTag.isEmpty()) return id;
                 return network::peer::remoteKey(hostTag, id);
             }
@@ -75,7 +75,6 @@ namespace synapsys::voice {
             // Someone of a linked server: always with the call's slot.
             if (dot < 0 || !network::peer::isRemote(who)) return {};
             const QString id = network::peer::userIdOf(who);
-            if (id.startsWith(QLatin1Char('0'))) return {};
             if (!ownTag.isEmpty() && network::peer::tagOf(who) == ownTag) return id;
             return who;
         }

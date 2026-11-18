@@ -23,6 +23,7 @@
 
 #include "DeviceList.h"
 #include "KeyLogMath.h"
+#include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <QByteArray>
@@ -186,13 +187,8 @@ namespace synapsys::network::keylog {
 
     /** @return A decimal user id as the log frames it, or nothing when it is not one. */
     inline std::optional<uint64_t> userIdOf(const QString& userId) {
-        if (userId.isEmpty() || userId.size() > 20) return std::nullopt;
-        for (const QChar c : userId)
-            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return std::nullopt;
-        bool ok = false;
-        const qulonglong id = userId.toULongLong(&ok);
-        if (!ok || id == 0) return std::nullopt;
-        return static_cast<uint64_t>(id);
+        if (!model::ids::isUserId(userId)) return std::nullopt;
+        return static_cast<uint64_t>(userId.toULongLong());
     }
 
     /**

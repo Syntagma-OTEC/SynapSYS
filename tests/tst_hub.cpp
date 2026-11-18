@@ -390,7 +390,7 @@ private slots:
         QVERIFY(isEmoji(QStringLiteral("\U0001F44D")));
         QVERIFY(!isEmoji(QStringLiteral("c:1")));
         QVERIFY(!isEmoji(QStringLiteral("abc")));
-        QVERIFY(isHexId(newId()));
+        QVERIFY(synapsys::model::ids::isHexId(newId()));
         QVERIFY(newId() != newId());
     }
 
@@ -1488,7 +1488,7 @@ private slots:
         // The view: a listed file by a local id bound to its hub and hash, anything else zeros.
         const QString key = hubKey(QString(), kHub);
         const QString local = localFileId(key, id1, hash);
-        QVERIFY(isHexId(local));
+        QVERIFY(synapsys::model::ids::isHexId(local));
         QVERIFY(local != localFileId(hubKey(QString(64, QLatin1Char('1')), kHub), id1, hash));
         QVERIFY(local != localFileId(key, id1, QString(64, QLatin1Char('b'))));
         const QString key32(32, QLatin1Char('k'));

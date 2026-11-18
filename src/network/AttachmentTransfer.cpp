@@ -2,26 +2,18 @@
 
 #include "PeerRef.h"
 #include "SocketManager.h"
+#include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/utils/AppPaths.h"
 
 #include <QTimer>
 #include <QDir>
-#include <QRegularExpression>
 #include <QFile>
 #include <QFileInfo>
 
 #include <algorithm>
 
 namespace synapsys::network {
-
-namespace {
-    /** @brief Whether a server-supplied attachment id has the one shape an id has: 32 hex digits. */
-    bool isAttachmentId(const QString& id) {
-        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
-        return shape.match(id).hasMatch();
-    }
-}
 
 namespace {
     /** @brief Largest chunk the server sends; anything bigger is not a chunk. */
@@ -84,12 +76,11 @@ QString AttachmentTransfer::hubTarget(const QString& hostFp, const QString& hub)
 bool AttachmentTransfer::isHubTarget(const QString& target) {
     if (!target.startsWith(QLatin1String("hub:"))) return false;
     const QStringList parts = target.mid(4).split(QLatin1Char('/'));
-    static const QRegularExpression fp(QStringLiteral("\\A([0-9a-f]{64})?\\z"));
-    return parts.size() == 2 && fp.match(parts[0]).hasMatch() && isAttachmentId(parts[1]);
+    return parts.size() == 2 && (parts[0].isEmpty() || model::ids::isLowerHex(parts[0], 64)) && model::ids::isHexId(parts[1]);
 }
 
 void AttachmentTransfer::setHubFile(const QString& localId, const HubFile& file) {
-    if (!isAttachmentId(localId) || !isAttachmentId(file.wireId) || file.hash.size() != 32) return;
+    if (!model::ids::isHexId(localId) || !model::ids::isHexId(file.wireId) || file.hash.size() != 32) return;
     // Bounded by use: the longest unused go first, never one being fetched (review 6).
     if (hubFiles_.size() >= kMaxHubFiles && !hubFiles_.contains(localId)) dropOldest(hubStamp_, &hubFiles_, localByWire_);
     if (hubKnown_.size() >= kMaxHubIdsKnown && !hubKnown_.contains(localId)) dropOldest<QHash<QString, HubFile>>(hubKnown_, nullptr, localByWire_);
@@ -239,7 +230,7 @@ void AttachmentTransfer::cancelUpload(const QString& ref) {
 }
 
 void AttachmentTransfer::fetchToFile(const QString& attachmentId, const QString& path, qint64 maxBytes) {
-    if (!isAttachmentId(attachmentId) || fetches_.contains(attachmentId) || path.isEmpty() || maxBytes <= 0) return;
+    if (!model::ids::isHexId(attachmentId) || fetches_.contains(attachmentId) || path.isEmpty() || maxBytes <= 0) return;
     targets_.insert(attachmentId, Target{ path, maxBytes });
     fetch(attachmentId);
 }
@@ -249,7 +240,7 @@ bool AttachmentTransfer::isFetching(const QString& attachmentId) const {
 }
 
 void AttachmentTransfer::fetch(const QString& attachmentId) {
-    if (!isAttachmentId(attachmentId) || fetches_.contains(attachmentId)) return;
+    if (!model::ids::isHexId(attachmentId) || fetches_.contains(attachmentId)) return;
 
     // A token naming a file its hub post does not list: nothing to ask anyone for. Said on the next pass, once the
     // caller has marked it as loading.
@@ -431,13 +422,13 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         auto it = uploads_.find(ref);
         if (it == uploads_.end()) {
             // Cancelled while its beginning was on the way.
-            if (isAttachmentId(id)) release(id);
+            if (model::ids::isHexId(id)) release(id);
             return;
         }
 
         // The id names files on this disk from here on, so it has to be
         // shaped like one before it is believed.
-        if (!error.isEmpty() || !isAttachmentId(id)) return failUpload(ref, error.isEmpty() ? QStringLiteral("SERVER_ERROR") : error);
+        if (!error.isEmpty() || !model::ids::isHexId(id)) return failUpload(ref, error.isEmpty() ? QStringLiteral("SERVER_ERROR") : error);
 
         it->attachmentId = id;
         it->chunkSize = obj["chunkSize"].toInt();

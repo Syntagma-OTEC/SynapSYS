@@ -262,7 +262,7 @@ void LinkController::onLinkFrame(quint32 magic, const QJsonObject& obj) {
         const QString platform = obj.value("platform").toString();
         // The old device learns the new one's platform; the new one is told nothing of the old one's.
         peerPlatform_ = asNew ? QString() : (DeviceIdentity::isPlatform(platform) ? platform : QStringLiteral("other"));
-        if (!dmwire::isDeviceId(sid_) || !dmwire::isDeviceId(peerDeviceId_)) {
+        if (!model::ids::isDeviceId(sid_) || !model::ids::isDeviceId(peerDeviceId_)) {
             fail(QStringLiteral("INVALID_FORMAT"), 0, true, QStringLiteral("INVALID_FORMAT"));
             return;
         }
@@ -453,7 +453,7 @@ void LinkController::onHandshake(const QJsonObject& msg) {
             const QJsonObject given = item.json.value("names").toObject();
             const QJsonObject platforms = item.json.value("platforms").toObject();
             for (auto it = given.constBegin(); it != given.constEnd(); ++it) {
-                if (!dmwire::isDeviceId(it.key())) continue;
+                if (!model::ids::isDeviceId(it.key())) continue;
                 const QString platform = platforms.value(it.key()).toString();
                 if (it.key() == ownId) DeviceIdentity::setName(account, key, it.value().toString());
                 else names.insert(it.key(), { DeviceIdentity::cleanName(it.value().toString()),

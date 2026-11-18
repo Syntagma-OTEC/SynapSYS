@@ -37,13 +37,6 @@
 
 namespace synapsys::controller::dmwire {
 
-    /** @return Whether @p id is a decimal user id the server could have given (1..20 digits, not 0). */
-    inline bool isUserId(const QString& id) {
-        if (id.isEmpty() || id.size() > 20) return false;
-        for (const QChar c : id)
-            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
-        return id.toULongLong() != 0;
-    }
 
     /**
      * @return Whether @p id names a person: a userId of this server, or the store key of someone on a linked
@@ -54,14 +47,6 @@ namespace synapsys::controller::dmwire {
         return network::peer::isKey(id);
     }
 
-    /** @return Whether @p id is a device id: 32 lower-case hex digits. */
-    inline bool isDeviceId(const QString& id) {
-        if (id.size() != 32) return false;
-        for (const QChar c : id)
-            if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f'))))
-                return false;
-        return true;
-    }
 
     /** @return The bytes of a base64 field, or empty when it is not strict base64. */
     inline QByteArray bytesOf(const QJsonValue& v) {
@@ -113,7 +98,7 @@ namespace synapsys::controller::dmwire {
         Incoming in;
         in.sentCopy = magic == MAGIC_DM_MESSAGE_SENT_COPY;
         in.fromDeviceId = obj.value("fromDeviceId").toString();
-        if (!isDeviceId(in.fromDeviceId)) return std::nullopt;
+        if (!model::ids::isDeviceId(in.fromDeviceId)) return std::nullopt;
 
         if (in.sentCopy) {
             in.toUserId = obj.value("toUserId").toString();
@@ -240,7 +225,7 @@ namespace synapsys::controller::dmwire {
         r.ephemeral = obj.value("ephemeral").toBool(false);
         // From a linked server, or from someone here with a friend request (17h); a device session never carries one.
         r.first = r.device ? QJsonObject() : obj.value("first").toObject();
-        if (!isPeer(r.fromUserId) || !isDeviceId(r.fromDeviceId) || !isDeviceId(r.toDeviceId)
+        if (!isPeer(r.fromUserId) || !model::ids::isDeviceId(r.fromDeviceId) || !model::ids::isDeviceId(r.toDeviceId)
             || r.ephemeralPublicKey.size() != int(crypto_scalarmult_BYTES) || !spk || *spk == 0 || !opk)
             return std::nullopt;
         r.spkKeyId = static_cast<qint64>(*spk);
@@ -294,7 +279,7 @@ namespace synapsys::controller::dmwire {
             d.spkPublicKey = bytesOf(spk.value("publicKey"));
             d.spkSignature = bytesOf(spk.value("signature"));
             const auto spkId = numberOf(spk.value("keyId"));
-            if (!isDeviceId(QString::fromLatin1(d.deviceId)) || d.spkPublicKey.size() != int(crypto_scalarmult_BYTES)
+            if (!model::ids::isDeviceId(QString::fromLatin1(d.deviceId)) || d.spkPublicKey.size() != int(crypto_scalarmult_BYTES)
                 || d.spkSignature.size() != int(crypto_sign_BYTES) || !spkId || *spkId == 0)
                 return std::nullopt;
             d.spkKeyId = static_cast<qint64>(*spkId);
@@ -329,7 +314,7 @@ namespace synapsys::controller::dmwire {
         const QJsonObject seen = obj.value("lastActive").toObject();
         for (auto it = seen.constBegin(); it != seen.constEnd() && out.size() < network::DeviceList::kMaxDevices; ++it) {
             const auto ms = numberOf(it.value());
-            if (isDeviceId(it.key()) && ms) out.insert(it.key(), static_cast<qint64>(*ms));
+            if (model::ids::isDeviceId(it.key()) && ms) out.insert(it.key(), static_cast<qint64>(*ms));
         }
         return out;
     }
@@ -467,7 +452,7 @@ namespace synapsys::controller::dmwire {
 
             // "0" and empty name nobody (a refusal of a frame that did not parse); passed on as they are.
             if (id.isEmpty() || id == QLatin1String("0")) continue;
-            if (!network::peer::isUserId(id)) return false;
+            if (!model::ids::isUserId(id)) return false;
 
             // 2^63 and up is this client's own range for addresses nobody was found at (peer::unansweredKey()):
             // no server gives such an id, so a frame naming one is refused (17g-2b).
@@ -493,7 +478,7 @@ namespace synapsys::controller::dmwire {
      */
     inline bool address(QJsonObject& obj, const QString& peerKey, const QString& fingerprint, const char* userField,
                         const char* serverField) {
-        if (network::peer::isUserId(peerKey)) {
+        if (model::ids::isUserId(peerKey)) {
             obj[QLatin1String(userField)] = peerKey;
             return true;
         }

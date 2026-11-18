@@ -26,6 +26,8 @@
 
 #include <algorithm>
 #include <functional>
+
+#include "src/model/Ids.h"
 #include <optional>
 
 namespace synapsys::controller::hubwire {
@@ -62,17 +64,11 @@ namespace synapsys::controller::hubwire {
 
     // --- Shapes -------------------------------------------------------------------------------------
 
-    /** @return Whether @p id is 32 lower-case hex digits: a hub, channel, post or op id. */
-    bool isHexId(const QString& id);
-
     /** @return Whether @p fp is a server fingerprint: 64 lower-case hex digits. */
     bool isFingerprint(const QString& fp);
 
     /** @return Whether @p fp names a hub's host: a fingerprint, or empty for this server. */
     inline bool isHostFp(const QString& fp) { return fp.isEmpty() || isFingerprint(fp); }
-
-    /** @return Whether @p id is an account id: 1-20 decimal digits, not 0. */
-    bool isUserId(const QString& id);
 
     /** @return An account id as a frame carries it (a string, or a whole number); empty when it is not one. */
     QString userIdOf(const QJsonValue& value);

@@ -88,7 +88,7 @@ namespace {
             const QJsonObject h = it.value().toObject();
             const double c = h.value("c").toDouble(-1);
             const QByteArray hash = QByteArray::fromBase64(h.value("h").toString().toLatin1());
-            if (SyncEntry::isDeviceId(it.key()) && c >= 1 && c <= static_cast<double>(SyncEntry::kMaxCounter)
+            if (model::ids::isDeviceId(it.key()) && c >= 1 && c <= static_cast<double>(SyncEntry::kMaxCounter)
                 && hash.size() == SyncEntry::kHashBytes)
                 out.insert(it.key(), { static_cast<quint64>(c), hash });
         }

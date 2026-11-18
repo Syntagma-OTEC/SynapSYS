@@ -289,7 +289,7 @@ QVector<PinsPanel::Entry> PinController::entriesFor(const QList<Message>& messag
     pins.reserve(messages.size());
     for (const Message& m : messages) {
         // What someone blocked pinned or wrote is not shown here either.
-        if (synapsys::network::BlockedUsers::instance().contains(QString::number(m.userId()))) continue;
+        if (synapsys::network::BlockedUsers::instance().isBlocked(m.userId())) continue;
 
         const QString text = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
             [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,

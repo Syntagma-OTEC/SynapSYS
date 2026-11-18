@@ -1,34 +1,22 @@
 #include "DmMessageCrypto.h"
 
+#include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
 
-#include <QRegularExpression>
 
 #include <stdexcept>
 
 namespace synapsys::crypto {
 
 namespace {
-    /** @brief Whether @p id is an account id as a server writes it: decimal, canonical, not zero. */
-    bool isAccountId(const QString& id) {
-        bool ok = false;
-        const qulonglong value = id.toULongLong(&ok);
-        return ok && value != 0 && QString::number(value) == id;
-    }
-
-    /** @brief Whether @p id is a device id: 32 lower-case hex digits. */
-    bool isDeviceId(const QString& id) {
-        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
-        return shape.match(id).hasMatch();
-    }
 
     void requireParty(const DmAddress& party, bool withDevice) {
         // Without its server a party is not one person: refused rather than sealed loosely.
-        if (party.serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !isAccountId(party.userId))
+        if (party.serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !model::ids::isUserId(party.userId))
             throw std::runtime_error("A DM party has no server key or id");
-        if (withDevice && !isDeviceId(party.deviceId))
+        if (withDevice && !model::ids::isDeviceId(party.deviceId))
             throw std::runtime_error("A DM party has no device id");
     }
 

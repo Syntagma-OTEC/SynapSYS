@@ -1100,7 +1100,7 @@ void UiController::onMemberContextMenu(const QPoint& pos) {
     // Blocking last, after a line, in red; unblocking is not dangerous and stays plain.
     if (!self) {
         menu.addSeparator();
-        if (synapsys::network::BlockedUsers::instance().contains(QString::number(userId))) {
+        if (synapsys::network::BlockedUsers::instance().isBlocked(userId)) {
             menu.addAction(menuIcon(u"block"), QCoreApplication::translate("UiController", "contextAction.unblockUser.text"),
                            [this, userId] { requestBlockChange(userId, false); });
         } else {

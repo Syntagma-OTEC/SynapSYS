@@ -1768,19 +1768,19 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
         case DmControl::Kind::SyncHead: {
             quint64 counter = 0;
             QByteArray hash;
-            if (DmControl::parseSyncHead(body, counter, hash) && dmwire::isDeviceId(fromDeviceId))
+            if (DmControl::parseSyncHead(body, counter, hash) && model::ids::isDeviceId(fromDeviceId))
                 emit syncHeadReceived(fromDeviceId, counter, hash);
             return;
         }
         case DmControl::Kind::KeysNeed: {
             quint32 version = 0;
-            if (DmControl::parseKeysNeed(body, version) && dmwire::isDeviceId(fromDeviceId))
+            if (DmControl::parseKeysNeed(body, version) && model::ids::isDeviceId(fromDeviceId))
                 emit keysNeeded(fromDeviceId, version);
             return;
         }
         case DmControl::Kind::KeysNone: {
             quint32 version = 0;
-            if (DmControl::parseKeysNone(body, version) && dmwire::isDeviceId(fromDeviceId))
+            if (DmControl::parseKeysNone(body, version) && model::ids::isDeviceId(fromDeviceId))
                 emit keysAbsent(fromDeviceId, version);
             return;
         }

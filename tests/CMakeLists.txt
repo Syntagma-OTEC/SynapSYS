@@ -203,6 +203,8 @@ synapsys_add_test(tst_blockedusers)
 # The stores that keep a copy of the master key all get the rotated one (P01).
 synapsys_add_test(tst_masterkeyholders)
 target_compile_definitions(tst_masterkeyholders PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# Every place that reads a user id takes the one written form ("007" is refused everywhere).
+synapsys_add_test(tst_ids)
 synapsys_add_test(tst_dmsessioncache)
 synapsys_add_test(tst_dmunreadstore)
 synapsys_add_test(tst_readstatestore)

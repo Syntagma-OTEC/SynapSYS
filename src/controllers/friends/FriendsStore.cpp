@@ -6,6 +6,7 @@
 
 #include "FriendsStore.h"
 
+#include "src/model/Ids.h"
 #include "src/shared/UsernamePolicy.h"
 
 #include <QJsonArray>
@@ -38,12 +39,6 @@ namespace {
         return a.key() < b.key();
     }
 
-    bool isDecimalId(const QString& id) {
-        if (id.isEmpty() || id.size() > 20) return false;
-        for (const QChar c : id)
-            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
-        return id.toULongLong() != 0;
-    }
 }
 
 // --- Entry --------------------------------------------------------------------------------------------------
@@ -119,7 +114,7 @@ bool isFp(const QString& fp) {
 
 bool isPersonId(const QString& userId) {
     if (userId.startsWith(QLatin1Char('@'))) return utils::isValidUsername(userId.mid(1));
-    return isDecimalId(userId);
+    return model::ids::isUserId(userId);
 }
 
 QString cleaned(const QString& text, int max) {

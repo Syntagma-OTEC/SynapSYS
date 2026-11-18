@@ -461,7 +461,7 @@ private slots:
         QCOMPARE(batches.at(2).second.size(), 30);
         QCOMPARE(batches.at(3), (QPair<QString, QStringList>{ b, QStringList{ QStringLiteral("9") } }));
         for (const auto& batch : batches)
-            for (const QString& userId : batch.second) QVERIFY(peer::isUserId(userId) && userId.toULongLong() < (quint64(1) << 63));
+            for (const QString& userId : batch.second) QVERIFY(synapsys::model::ids::isUserId(userId) && userId.toULongLong() < (quint64(1) << 63));
         QVERIFY(people::profileBatches({ QStringLiteral("5"), QStringLiteral("x") }).isEmpty());
     }
 

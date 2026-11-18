@@ -19,7 +19,7 @@ PrekeyService::SignedPrekey PrekeyService::generateSignedPrekey(const QByteArray
     bool idOk = false;
     const qulonglong id = userId.toULongLong(&idOk);
     if (identitySignPrivateKey.size() != crypto_sign_SECRETKEYBYTES || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES
-        || !idOk || id == 0 || !LocalVault::isDeviceId(QString::fromLatin1(deviceId)))
+        || !idOk || id == 0 || !model::ids::isDeviceId(QString::fromLatin1(deviceId)))
         throw std::runtime_error("Cannot sign a prekey without the identity, the server's key, the account and the device");
 
     SignedPrekey spk;
@@ -51,7 +51,7 @@ bool PrekeyService::signatureMatches(const SignedPrekey& spk, const QByteArray& 
                                      const QByteArray& serverIdentityKey, const QByteArray& userId,
                                      const QByteArray& deviceId) {
     if (spk.signature.size() != crypto_sign_BYTES || identitySignPublicKey.size() != crypto_sign_PUBLICKEYBYTES
-        || !LocalVault::isDeviceId(QString::fromLatin1(deviceId)))
+        || !model::ids::isDeviceId(QString::fromLatin1(deviceId)))
         return false;
 
     const QByteArray message = signedPrekeyMessage(serverIdentityKey, userId, deviceId, spk.keyId, spk.publicKey);

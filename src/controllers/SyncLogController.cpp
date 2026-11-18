@@ -71,7 +71,7 @@ namespace {
             const QJsonObject h = it.value().toObject();
             const double c = h.value("c").toDouble(-1);
             const QByteArray hash = QByteArray::fromBase64(h.value("h").toString().toLatin1());
-            if (!SyncEntry::isDeviceId(it.key()) || c < 1 || c > static_cast<double>(SyncEntry::kMaxCounter)
+            if (!model::ids::isDeviceId(it.key()) || c < 1 || c > static_cast<double>(SyncEntry::kMaxCounter)
                 || hash.size() != SyncEntry::kHashBytes)
                 continue;
             out.insert(it.key(), { static_cast<quint64>(c), hash });
@@ -300,7 +300,7 @@ void SyncLogController::start() {
     if (active_ || testState_) return;
     const QString account = session_->dmAccountId();
     const QString device = session_->dmDeviceId();
-    if (account.isEmpty() || !LocalVault::isDeviceId(device) || session_->dmMasterKey().isEmpty()) return;
+    if (account.isEmpty() || !model::ids::isDeviceId(device) || session_->dmMasterKey().isEmpty()) return;
 
     accountId_ = account;
     deviceId_ = device;
@@ -488,7 +488,7 @@ void SyncLogController::onMasterKeyReplaced() {
 void SyncLogController::takeRecoveryList(const QStringList& deviceIds) {
     QStringList listed;
     for (const QString& id : deviceIds)
-        if (SyncEntry::isDeviceId(id) && !listed.contains(id) && listed.size() < Gate::kMaxSeed) listed << id;
+        if (model::ids::isDeviceId(id) && !listed.contains(id) && listed.size() < Gate::kMaxSeed) listed << id;
     if (listed.isEmpty()) return;
     takeSeed(QJsonObject{ { "listed", QJsonArray::fromStringList(listed) }, { "removed", QJsonObject() } });
 }
@@ -598,7 +598,7 @@ std::shared_ptr<SyncLogController::Loaded> SyncLogController::readKept(const QSt
             for (const QJsonValue& v : obj.value("e").toArray()) {
                 const QJsonArray a = v.toArray();
                 const int kind = a.at(2).toInt();
-                if (a.size() != 4 || !SyncEntry::isDeviceId(a.at(0).toString()) || !SyncCrypto::isKind(kind)) continue;
+                if (a.size() != 4 || !model::ids::isDeviceId(a.at(0).toString()) || !SyncCrypto::isKind(kind)) continue;
                 out->cache.append({ a.at(0).toString(), static_cast<quint64>(a.at(1).toDouble()), static_cast<Kind>(kind),
                                     QByteArray::fromBase64(a.at(3).toString().toLatin1()) });
             }
@@ -1000,7 +1000,7 @@ void SyncLogController::scanItems(const QString& within) {
 QStringList SyncLogController::pinsOf(const QString& body) {
     QStringList ids;
     const auto add = [&ids](const QString& id) {
-        if (SyncEntry::isDeviceId(id) && !ids.contains(id) && ids.size() < syncwire::kMaxEntryPins) ids << id;
+        if (model::ids::isDeviceId(id) && !ids.contains(id) && ids.size() < syncwire::kMaxEntryPins) ids << id;
     };
     for (const auto& a : utils::MessageMarkup::attachments(body)) add(a.id);
     for (const auto& f : utils::MessageMarkup::files(body)) {
@@ -1873,7 +1873,7 @@ void SyncLogController::onSyncFrame(quint32 magic, const QJsonObject& obj) {
             // Coalesced by the server already; a little more here, behind the page being read. It names the
             // second's last writer, which may be this device when another wrote in the same second: a device
             // that wrote everything in it is not told at all, so every push is read.
-            if (dmwire::isDeviceId(obj.value("device").toString())) pushedTimer_->start();
+            if (model::ids::isDeviceId(obj.value("device").toString())) pushedTimer_->start();
             return;
         case MAGIC_SYNC_COMPACT_BEGIN_RESPONSE:
             onFoldBegin(obj);

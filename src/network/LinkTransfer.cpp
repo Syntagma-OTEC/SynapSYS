@@ -65,7 +65,7 @@ namespace {
 
         QMap<QString, QString> out;
         for (auto it = names.begin(); it != names.end(); ++it) {
-            if (!LocalVault::isDeviceId(it.key()) || !it.value().isString()) return std::nullopt;
+            if (!model::ids::isDeviceId(it.key()) || !it.value().isString()) return std::nullopt;
             const QString name = it.value().toString();
             if (name.size() > 64) return std::nullopt;
             out.insert(it.key(), name);
@@ -82,7 +82,7 @@ namespace {
         const QJsonObject platforms = json.value("platforms").toObject();
         if (platforms.size() > LinkTransfer::kMaxDeviceNames) return std::nullopt;
         for (auto it = platforms.begin(); it != platforms.end(); ++it) {
-            if (!LocalVault::isDeviceId(it.key()) || !DeviceIdentity::isPlatform(it.value().toString())) return std::nullopt;
+            if (!model::ids::isDeviceId(it.key()) || !DeviceIdentity::isPlatform(it.value().toString())) return std::nullopt;
             out.insert(it.key(), it.value().toString());
         }
         return out;
@@ -301,7 +301,7 @@ bool LinkTransfer::Writer::loadNextItem() {
         QJsonObject names;
         QJsonObject platforms;
         for (auto it = deviceNames_.constBegin(); it != deviceNames_.constEnd(); ++it) {
-            if (!LocalVault::isDeviceId(it.key())) continue;
+            if (!model::ids::isDeviceId(it.key())) continue;
             names[it.key()] = it.value().left(64);
             const QString platform = devicePlatforms_.value(it.key());
             if (DeviceIdentity::isPlatform(platform)) platforms[it.key()] = platform;

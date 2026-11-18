@@ -829,7 +829,7 @@ void PlexusSection::onList(const QJsonObject& obj) {
             BlockedUser user;
             user.fingerprint = o.value("fingerprint").toString();
             user.userId = o.value("userId").toString();
-            if (plexus::fingerprintHex(user.fingerprint).isEmpty() || !synapsys::network::peer::isUserId(user.userId)) continue;
+            if (plexus::fingerprintHex(user.fingerprint).isEmpty() || !synapsys::model::ids::isUserId(user.userId)) continue;
             user.alias = clean(o.value("alias").toString(), plexus::kAliasMaxLength);
             user.name = clean(o.value("name").toString(), 32);
             user.sinceMs = msFrom(o.value("since"));

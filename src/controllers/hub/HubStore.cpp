@@ -39,7 +39,7 @@ HubStore::Contents HubStore::load(const QString& accountId, const QByteArray& ma
             op.hostFp = o.value(QLatin1String("hostFp")).toString();
             op.hub = o.value(QLatin1String("hub")).toString();
             op.opId = o.value(QLatin1String("opId")).toString();
-            if (hubwire::isHostFp(op.hostFp) && hubwire::isHexId(op.hub) && hubwire::isHexId(op.opId)) out.unsend.append(op);
+            if (hubwire::isHostFp(op.hostFp) && model::ids::isHexId(op.hub) && model::ids::isHexId(op.opId)) out.unsend.append(op);
         }
     } catch (const std::exception& e) {
         qWarning() << "Hubs: the kept hub file does not open:" << e.what();

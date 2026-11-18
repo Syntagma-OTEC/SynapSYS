@@ -484,11 +484,7 @@ namespace synapsys::utils::DmControl {
         const QString answer = rest.mid(colon + 1);
 
         // A decimal id, or a linked server's person by their store key (PeerRef.h, 17g-2).
-        if (!network::peer::isRemote(id)) {
-            if (id.size() > 20) return false;
-            for (const QChar c : id)
-                if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
-        }
+        if (!network::peer::isKey(id)) return false;
         if (answer != QLatin1String("accept") && answer != QLatin1String("reject")) return false;
         peerUserId = id;
         accepted = answer == QLatin1String("accept");

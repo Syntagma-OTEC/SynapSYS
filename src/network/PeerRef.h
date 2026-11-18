@@ -23,8 +23,8 @@
 #include <QString>
 
 #include <optional>
-#include <sodium.h>
 
+#include "src/model/Ids.h"
 #include "src/shared/UsernamePolicy.h"
 
 namespace synapsys::network {
@@ -40,6 +40,9 @@ namespace synapsys::network {
 
         /** @return Whether they are on another server. */
         bool remote() const { return !serverKey.isEmpty(); }
+
+        /** @return Their store key (peer::keyOf()); empty when the userId or the server key is off. */
+        QString key(const QByteArray& homeKey) const;
     };
 
     namespace peer {
@@ -47,37 +50,22 @@ namespace synapsys::network {
         /** @brief Length of a server tag: 16 bytes as lower-case hex. */
         inline constexpr int kTagChars = 32;
 
-        /** @return Whether @p id is a userId as servers make them: 1..20 decimal digits, not 0. */
-        inline bool isUserId(const QString& id) {
-            if (id.isEmpty() || id.size() > 20) return false;
-            for (const QChar c : id)
-                if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
-            return id.toULongLong() != 0;
-        }
 
-        /** @return Whether @p tag is a server tag: 32 lower-case hex digits. */
-        inline bool isTag(const QString& tag) {
-            if (tag.size() != kTagChars) return false;
-            for (const QChar c : tag)
-                if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f'))))
-                    return false;
-            return true;
-        }
 
         /** @return Whether @p key is the store key of someone on a linked server: "r<tag>-<userId>". */
         inline bool isRemote(const QString& key) {
             return key.size() > 2 + kTagChars && key.at(0) == QLatin1Char('r') && key.at(1 + kTagChars) == QLatin1Char('-')
-                && isTag(key.mid(1, kTagChars)) && isUserId(key.mid(2 + kTagChars));
+                && model::ids::isTag(key.mid(1, kTagChars)) && model::ids::isUserId(key.mid(2 + kTagChars));
         }
 
         /** @return Whether @p key names a person: a userId on this server, or a remote key. */
         inline bool isKey(const QString& key) {
-            return isUserId(key) || isRemote(key);
+            return model::ids::isUserId(key) || isRemote(key);
         }
 
         /** @return The store key of someone on the server tagged @p tag; empty when either part is off. */
         inline QString remoteKey(const QString& tag, const QString& userId) {
-            if (!isTag(tag) || !isUserId(userId)) return {};
+            if (!model::ids::isTag(tag) || !model::ids::isUserId(userId)) return {};
             return QLatin1Char('r') + tag + QLatin1Char('-') + userId;
         }
 
@@ -88,7 +76,7 @@ namespace synapsys::network {
 
         /** @return The userId inside a store key (the key itself for a local one); empty when it is not a key. */
         inline QString userIdOf(const QString& key) {
-            if (isUserId(key)) return key;
+            if (model::ids::isUserId(key)) return key;
             return isRemote(key) ? key.mid(2 + kTagChars) : QString();
         }
 
@@ -98,19 +86,7 @@ namespace synapsys::network {
          * Kept here too so the pure code and its tests need no vault: BLAKE2b-128 over
          * "synapsys-vault-server-v1\0" || key, lower-case hex.
          */
-        inline QString tagOfServerKey(const QByteArray& serverKey) {
-            if (serverKey.size() != int(crypto_sign_PUBLICKEYBYTES)) return {};
-            static const QByteArray domain("synapsys-vault-server-v1", 25);
-            unsigned char out[16];
-            crypto_generichash_state state;
-            crypto_generichash_init(&state, nullptr, 0, sizeof(out));
-            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(domain.constData()),
-                                      static_cast<unsigned long long>(domain.size()));
-            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(serverKey.constData()),
-                                      static_cast<unsigned long long>(serverKey.size()));
-            crypto_generichash_final(&state, out, sizeof(out));
-            return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
-        }
+        QString tagOfServerKey(const QByteArray& serverKey);
 
         /**
          * @brief The store key of @p ref.
@@ -119,18 +95,12 @@ namespace synapsys::network {
          * @return Their key; empty when the userId or the server key is off.
          */
         inline QString keyOf(const PeerRef& ref, const QByteArray& homeKey) {
-            if (!ref.remote() || ref.serverKey == homeKey) return isUserId(ref.userId) ? ref.userId : QString();
+            if (!ref.remote() || ref.serverKey == homeKey) return model::ids::isUserId(ref.userId) ? ref.userId : QString();
             return remoteKey(tagOfServerKey(ref.serverKey), ref.userId);
         }
 
         /** @return The 64 lower-case hex digits of a server's fingerprint (BLAKE2b-256 of its key), as the wire names it. */
-        inline QString fingerprintOf(const QByteArray& serverKey) {
-            if (serverKey.size() != int(crypto_sign_PUBLICKEYBYTES)) return {};
-            unsigned char hash[32];
-            crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(serverKey.constData()),
-                               static_cast<unsigned long long>(serverKey.size()), nullptr, 0);
-            return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(hash), sizeof(hash)).toHex());
-        }
+        QString fingerprintOf(const QByteArray& serverKey);
 
         /**
          * @return A fingerprint as the server wrote it (any case, groups apart by colons, spaces or dashes, or
@@ -181,17 +151,7 @@ namespace synapsys::network {
          * "is it mine" and "is it theirs" still hold, and no remote person reads as user 0 or as a local member.
          * @return It; 0 when @p key is no key.
          */
-        inline quint64 numericId(const QString& key) {
-            if (isUserId(key)) return key.toULongLong();
-            if (!isRemote(key)) return 0;
-            const QByteArray bytes = key.toLatin1();
-            unsigned char hash[8];
-            crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(bytes.constData()),
-                               static_cast<unsigned long long>(bytes.size()), nullptr, 0);
-            quint64 n = 0;
-            for (unsigned char b : hash) n = (n << 8) | b;
-            return (n & ~(quint64(1) << 63)) | (quint64(1) << 63);
-        }
+        quint64 numericId(const QString& key);
 
         /** @return Whether a model's user number is a linked server's person's (numericId()). */
         inline bool isRemoteNumber(quint64 id) { return (id >> 63) != 0; }
@@ -209,27 +169,7 @@ namespace synapsys::network {
          * @param fileId The id their message names, 32 lower-case hex digits.
          * @return The parked id, 32 lower-case hex digits; empty when either is off.
          */
-        inline QString parkedFileId(const QString& fingerprint, const QString& fileId) {
-            const QByteArray fp = QByteArray::fromHex(normalFingerprint(fingerprint).toLatin1());
-            if (fp.size() != 32 || fileId.size() != 32) return {};
-            for (const QChar c : fileId)
-                if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f'))))
-                    return {};
-            const QByteArray id = QByteArray::fromHex(fileId.toLatin1());
-
-            static const QByteArray domain("SynapSYS/plexus/file/v1");
-            unsigned char out[16];
-            crypto_generichash_state state;
-            crypto_generichash_init(&state, nullptr, 0, sizeof(out));
-            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(domain.constData()),
-                                      static_cast<unsigned long long>(domain.size()));
-            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(fp.constData()),
-                                      static_cast<unsigned long long>(fp.size()));
-            crypto_generichash_update(&state, reinterpret_cast<const unsigned char*>(id.constData()),
-                                      static_cast<unsigned long long>(id.size()));
-            crypto_generichash_final(&state, out, sizeof(out));
-            return QString::fromLatin1(QByteArray(reinterpret_cast<const char*>(out), sizeof(out)).toHex());
-        }
+        QString parkedFileId(const QString& fingerprint, const QString& fileId);
 
         /**
          * @brief The store key of an address no lookup found anyone at (17g-2b).
@@ -240,16 +180,7 @@ namespace synapsys::network {
          * same each time the address is written to.
          * @return It; empty when the tag or the name is off.
          */
-        inline QString unansweredKey(const QString& tag, const QString& name) {
-            if (!isTag(tag) || name.isEmpty() || name.size() > 64) return {};
-            const QByteArray bytes = QByteArray("synapsys-unanswered-v1") + '\0' + tag.toLatin1() + '\0' + name.toLower().toUtf8();
-            unsigned char hash[8];
-            crypto_generichash(hash, sizeof(hash), reinterpret_cast<const unsigned char*>(bytes.constData()),
-                               static_cast<unsigned long long>(bytes.size()), nullptr, 0);
-            quint64 n = 0;
-            for (unsigned char b : hash) n = (n << 8) | b;
-            return remoteKey(tag, QString::number(n | (quint64(1) << 63)));
-        }
+        QString unansweredKey(const QString& tag, const QString& name);
 
         /** @return Whether @p key is an address no lookup found anyone at (unansweredKey()): nothing about it ever leaves. */
         inline bool isUnanswered(const QString& key) {

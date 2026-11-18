@@ -30,7 +30,7 @@ void SyncLogController::maybeCatchUp() {
     // The one seen last first: the likeliest to be online and to know the most.
     QList<Sibling> siblings = siblings_();
     siblings.erase(std::remove_if(siblings.begin(), siblings.end(),
-                                  [this](const Sibling& s) { return s.deviceId == deviceId_ || !dmwire::isDeviceId(s.deviceId); }),
+                                  [this](const Sibling& s) { return s.deviceId == deviceId_ || !model::ids::isDeviceId(s.deviceId); }),
                    siblings.end());
     std::stable_sort(siblings.begin(), siblings.end(), [](const Sibling& a, const Sibling& b) { return a.lastActiveMs > b.lastActiveMs; });
 

@@ -67,7 +67,7 @@ namespace {
 // --- Hlc -------------------------------------------------------------------------
 
 bool Hlc::isValid() const {
-    return ms >= 0 && ms <= kMaxMs && SyncEntry::isDeviceId(d);
+    return ms >= 0 && ms <= kMaxMs && model::ids::isDeviceId(d);
 }
 
 int Hlc::compare(const Hlc& a, const Hlc& b) {
@@ -168,15 +168,9 @@ Hlc HlcClock::merge(const Hlc& remote, qint64 wallMs) {
 
 // --- SyncEntry -------------------------------------------------------------------
 
-bool SyncEntry::isDeviceId(const QString& id) {
-    if (id.size() != 32) return false;
-    return std::all_of(id.begin(), id.end(), [](QChar ch) {
-        return (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) || (ch >= QLatin1Char('a') && ch <= QLatin1Char('f'));
-    });
-}
 
 bool SyncEntry::isValid() const {
-    return isDeviceId(device) && counter >= 1 && counter <= kMaxCounter && prev.size() == kHashBytes
+    return model::ids::isDeviceId(device) && counter >= 1 && counter <= kMaxCounter && prev.size() == kHashBytes
         && hlc.isValid() && SyncKeys::isValid(key);
 }
 
@@ -228,7 +222,7 @@ QByteArray SyncEntry::hash(const QByteArray& plaintext) {
 SyncEntry SyncEntry::next(const Head& prevHead, const QString& deviceId, const Hlc& t, const Draft& draft) {
     const bool headOk = prevHead.c == 0 ? prevHead.hash.isEmpty() || prevHead.hash.size() == kHashBytes
                                         : prevHead.hash.size() == kHashBytes;
-    if (!headOk || prevHead.c >= kMaxCounter || !isDeviceId(deviceId) || !t.isValid() || !draft.isValid())
+    if (!headOk || prevHead.c >= kMaxCounter || !model::ids::isDeviceId(deviceId) || !t.isValid() || !draft.isValid())
         return {};
 
     SyncEntry entry;
@@ -314,7 +308,7 @@ std::optional<SyncKeys::Family> SyncKeys::family(const QString& key) {
             if (!isDecimal(a) && !peer::isRemote(a)) return std::nullopt;
             break;
         case Family::DevName:
-            if (!SyncEntry::isDeviceId(a)) return std::nullopt;
+            if (!model::ids::isDeviceId(a)) return std::nullopt;
             break;
         case Family::Sys:
             if (a != QLatin1String("history")) return std::nullopt;

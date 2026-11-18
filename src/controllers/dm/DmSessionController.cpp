@@ -2532,7 +2532,7 @@ void DmSessionController::dropHeldQuietly(const QString& userId) {
 
 void DmSessionController::startFriendRequest(const QString& userId, const QByteArray& linkFp) {
     const QString account = session_->dmAccountId();
-    if (!network::peer::isUserId(userId) || userId == ownUserId() || account.isEmpty()) return;
+    if (!model::ids::isUserId(userId) || userId == ownUserId() || account.isEmpty()) return;
 
     // Waiting for its first message already (an earlier try): it may go now.
     if (!pendingOutgoingDmRequests_.contains(userId)) restorePendingFirst(userId);

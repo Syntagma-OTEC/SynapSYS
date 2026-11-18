@@ -71,7 +71,7 @@ bool addEntryNow(QMenu& menu, const QString& fp, const QString& userId, const QS
 
 bool addEntryForPeerNow(QMenu& menu, const QString& peerKey, const QString& username) {
     namespace peer = synapsys::network::peer;
-    if (peer::isUserId(peerKey)) return addEntryNow(menu, QString(), peerKey, username, QString());
+    if (model::ids::isUserId(peerKey)) return addEntryNow(menu, QString(), peerKey, username, QString());
     if (!peer::isRemote(peerKey)) return false;
 
     // A linked server's person: their server by its tag, their name as it was told.

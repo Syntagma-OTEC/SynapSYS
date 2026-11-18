@@ -1,4 +1,5 @@
 #include "MessageMarkup.h"
+#include "src/model/Ids.h"
 #include "src/utils/TextSanitize.h"
 
 #include "src/model/Forward.h"
@@ -200,13 +201,12 @@ QString body(const QString& text) {
 QString withLinkPreview(const LinkPreview& preview, const QString& body) {
     if (!preview.isValid() || preview.url.size() > kPreviewUrlMax || !isHttpsLink(preview.url)) return body;
 
-    static const QRegularExpression imageId(QStringLiteral("\\A[0-9a-f]{32}\\z"));
     return QStringLiteral("<link:%1:%2:%3:%4:%5>")
                .arg(QString::fromLatin1(QUrl::toPercentEncoding(preview.url)),
                     encodeField(preview.site, kPreviewSiteMax),
                     encodeField(preview.title, kPreviewTitleMax),
                     encodeField(preview.description, kPreviewDescriptionMax),
-                    imageId.match(preview.imageId).hasMatch() ? preview.imageId : QString())
+                    model::ids::isHexId(preview.imageId) ? preview.imageId : QString())
            + body;
 }
 
@@ -412,10 +412,6 @@ namespace {
         return images + spans;
     }
 
-    bool isLowerHexId(const QString& id) {
-        static const QRegularExpression shape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
-        return shape.match(id).hasMatch();
-    }
 }
 
 QStringList attachmentIds(const QString& text) {
@@ -431,7 +427,7 @@ QString rewriteAttachmentIds(const QString& text, const std::function<QString(co
     QString out = text;
     for (const int at : attachmentIdSpans(text)) {
         const QString mapped = map ? map(text.mid(at, 32)) : QString();
-        out.replace(at, 32, isLowerHexId(mapped) ? mapped : QString(32, QLatin1Char('0')));
+        out.replace(at, 32, model::ids::isHexId(mapped) ? mapped : QString(32, QLatin1Char('0')));
     }
     return out;
 }

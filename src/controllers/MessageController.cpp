@@ -1133,7 +1133,7 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
         ? messageModel->nameForUserId(userId) : username;
 
     // Someone blocked is not shown typing; a stop still goes through, for one blocked mid-sentence.
-    if (isTyping && synapsys::network::BlockedUsers::instance().contains(QString::number(userId))) return;
+    if (isTyping && synapsys::network::BlockedUsers::instance().isBlocked(userId)) return;
 
     if (!channelId.isEmpty() && synapsys::utils::isValidUsername(username))
         emit typingStatusChanged(channelId, username, shown, isTyping);
@@ -1325,14 +1325,14 @@ void MessageController::handleDmRequest(const QJsonObject& obj) {
 void MessageController::handleDmRequestAccept(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
     const QString fromDeviceId = obj["fromDeviceId"].toString();
-    if (!dmwire::isPeer(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
+    if (!dmwire::isPeer(fromUserId) || !model::ids::isDeviceId(fromDeviceId)) return;
     emit dmRequestAccepted(fromUserId, fromDeviceId);
 }
 
 void MessageController::handleDmRequestReject(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
     const QString fromDeviceId = obj["fromDeviceId"].toString();
-    if (!dmwire::isPeer(fromUserId) || !dmwire::isDeviceId(fromDeviceId)) return;
+    if (!dmwire::isPeer(fromUserId) || !model::ids::isDeviceId(fromDeviceId)) return;
     emit dmRequestRejected(fromUserId, fromDeviceId,
                            obj["reason"].toString() == QLatin1String("KEYS") ? QStringLiteral("KEYS") : QString());
 }

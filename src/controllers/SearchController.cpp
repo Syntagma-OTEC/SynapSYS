@@ -351,7 +351,7 @@ void SearchController::onAnswer(const QJsonObject& answer) {
         const model::Message found = model::Message::fromJsonObject(v.toObject());
 
         // Nothing someone blocked wrote, nor what it was about; the count says as much.
-        if (synapsys::network::BlockedUsers::instance().contains(QString::number(found.userId()))) {
+        if (synapsys::network::BlockedUsers::instance().isBlocked(found.userId())) {
             ++leftOut;
             continue;
         }

@@ -28,15 +28,6 @@ namespace {
         return key.mid(prefix.size());
     }
 
-    /** @brief Whether @p s names a DM peer: decimal digits, or someone on a linked server (PeerRef.h, 17g-2). */
-    bool isPeer(const QString& s) {
-        if (peer::isRemote(s)) return true;
-        if (s.isEmpty() || s.size() > 20) return false;
-        for (QChar c : s)
-            if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
-        return true;
-    }
-
     /** @brief Puts @p key in @p out when it is valid and starts with @p within. */
     void put(QMap<QString, QJsonValue>& out, const QString& within, const QString& key, const QJsonValue& value) {
         if (!key.isEmpty() && key.startsWith(within)) out.insert(key, value);
@@ -221,7 +212,7 @@ QMap<QString, QJsonValue> HintAdapter::items(const Context& ctx, const QString& 
 bool HintAdapter::apply(const Context& ctx, const QString& key, const QJsonValue& value) {
     const QString peer = partOf(key, prefix());
     FirstContactStore& store = FirstContactStore::instance();
-    if (!isPeer(peer) || peer == ctx.ownUserId || !store.isOpen()) return false;
+    if (!peer::isKey(peer) || peer == ctx.ownUserId || !store.isOpen()) return false;
 
     // true dismisses; null shows it again; nothing else is a value of this item.
     if (!value.isNull() && !(value.isBool() && value.toBool())) return false;
@@ -302,7 +293,7 @@ QMap<QString, QJsonValue> DeviceNamesAdapter::readAll(const Context& ctx) const 
 
     // This device's own name is kept in its device file.
     const DeviceIdentity::Device self = DeviceIdentity::load(ctx.accountId, ctx.masterKey);
-    if (LocalVault::isDeviceId(self.deviceId)) names.insert(self.deviceId, { self.name, self.platform });
+    if (model::ids::isDeviceId(self.deviceId)) names.insert(self.deviceId, { self.name, self.platform });
     for (auto it = names.constBegin(); it != names.constEnd(); ++it) {
         QJsonObject v{ { "n", it->name } };
         if (!it->platform.isEmpty()) v["p"] = it->platform;
@@ -353,7 +344,7 @@ QMap<QString, QJsonValue> VerifiedAdapter::readAll(const Context& ctx) const {
     const QString within = prefix();
     QMap<QString, QJsonValue> out;
     for (const QString& peer : DmPeerIdentityStore::verifiedPeers(ctx.accountId, ctx.masterKey)) {
-        if (peer == ctx.ownUserId || !isPeer(peer)) continue;
+        if (peer == ctx.ownUserId || !peer::isKey(peer)) continue;
         const DmPeerIdentityStore::PeerIdentity id = DmPeerIdentityStore::load(ctx.accountId, peer, ctx.masterKey);
         if (!id.isValid()) continue;
         put(out, within, SyncKeys::verified(peer),
@@ -366,7 +357,7 @@ bool VerifiedAdapter::apply(const Context& ctx, const QString& key, const QJsonV
     invalidate();
 
     const QString peer = partOf(key, prefix());
-    if (!isPeer(peer) || peer == ctx.ownUserId) return false;
+    if (!peer::isKey(peer) || peer == ctx.ownUserId) return false;
 
     const DmPeerIdentityStore::PeerIdentity id = DmPeerIdentityStore::load(ctx.accountId, peer, ctx.masterKey);
     if (!id.isValid()) return false;
@@ -393,7 +384,7 @@ QMap<QString, QJsonValue> AgreementAdapter::readAll(const Context& ctx) const {
     const QString within = prefix();
     QMap<QString, QJsonValue> out;
     for (const QString& peer : DmConversationState::peers(ctx.accountId)) {
-        if (peer == ctx.ownUserId || !isPeer(peer)) continue;
+        if (peer == ctx.ownUserId || !peer::isKey(peer)) continue;
         try {
             const DmConversationState::State s = DmConversationState::load(ctx.accountId, peer, ctx.masterKey);
             QJsonObject v{ { "o", s.keepOutgoing }, { "i", s.keepIncoming } };
@@ -410,7 +401,7 @@ bool AgreementAdapter::apply(const Context& ctx, const QString& key, const QJson
     invalidate();
 
     const QString peer = partOf(key, prefix());
-    if (!isPeer(peer) || peer == ctx.ownUserId || !value.isObject()) return false;
+    if (!peer::isKey(peer) || peer == ctx.ownUserId || !value.isObject()) return false;
     if (!DmConversationState::exists(ctx.accountId, peer)) return false;
 
     const QJsonObject v = value.toObject();

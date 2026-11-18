@@ -328,7 +328,7 @@ bool DevicesController::rename(const QString& deviceId, const QString& name) {
 
 void DevicesController::onOwnDeviceNamed(const QString& deviceId, const QString& name) {
     const QString account = session_->dmAccountId();
-    if (account.isEmpty() || !dmwire::isDeviceId(deviceId)) return;
+    if (account.isEmpty() || !model::ids::isDeviceId(deviceId)) return;
 
     // Renamed on another device: this one's own file too, when it is this one.
     if (deviceId == session_->dmDeviceId()) DeviceIdentity::setName(account, session_->dmMasterKey(), name);
@@ -386,7 +386,7 @@ bool DevicesController::completeRemoval(const QString& deviceId, const QString& 
 
     if (state_ == State::Removing || !reissueFor_.isEmpty()) return refuse(QStringLiteral("BUSY"));
     if (!session_->isDmDeviceLinked() || !list_) return refuse(QStringLiteral("NOT_LINKED"));
-    if (deviceId == session_->dmDeviceId() || !dmwire::isDeviceId(deviceId)) return refuse(QStringLiteral("THIS_DEVICE"));
+    if (deviceId == session_->dmDeviceId() || !model::ids::isDeviceId(deviceId)) return refuse(QStringLiteral("THIS_DEVICE"));
     if (list_->contains(deviceId)) return refuse(QStringLiteral("NOT_ALLOWED"));
     if (credential.isEmpty()) return refuse(QStringLiteral("NO_CREDENTIAL"));
 

@@ -3,6 +3,7 @@
 #include "DmPeerIdentityStore.h"
 #include "LocalVault.h"
 #include "PeerRef.h"
+#include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
@@ -16,12 +17,6 @@
 namespace synapsys::network {
 
 namespace {
-    /** @brief A user id as servers write them: canonical decimal, not zero. */
-    bool isUserId(const QString& id) {
-        bool ok = false;
-        const qulonglong value = id.toULongLong(&ok);
-        return ok && value != 0 && QString::number(value) == id;
-    }
 
     QList<QByteArray> asBytes(const QStringList& ids) {
         QList<QByteArray> out;
@@ -59,7 +54,7 @@ bool DeviceList::isWellFormed(bool requireSignature) const {
     if (ids.isEmpty() || ids.size() > kMaxDevices) return false;
 
     for (int i = 0; i < ids.size(); ++i) {
-        if (!LocalVault::isDeviceId(ids.at(i))) return false;
+        if (!model::ids::isDeviceId(ids.at(i))) return false;
         if (i > 0 && !(ids.at(i - 1) < ids.at(i))) return false;   // sorted and unique
     }
 
@@ -77,7 +72,7 @@ bool DeviceList::sign(const QByteArray& identitySignPrivateKey, const QByteArray
     ids = sorted(ids);
 
     if (!isWellFormed(false) || identitySignPrivateKey.size() != crypto_sign_SECRETKEYBYTES
-        || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !isUserId(userId))
+        || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !model::ids::isUserId(userId))
         return false;
 
     const QByteArray msg = message(serverIdentityKey, userId);
@@ -93,7 +88,7 @@ bool DeviceList::sign(const QByteArray& identitySignPrivateKey, const QByteArray
 bool DeviceList::verify(const QByteArray& identitySignPublicKey, const QByteArray& serverIdentityKey,
                         const QString& userId) const {
     if (!isWellFormed(true) || identitySignPublicKey.size() != crypto_sign_PUBLICKEYBYTES
-        || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !isUserId(userId))
+        || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || !model::ids::isUserId(userId))
         return false;
 
     const QByteArray msg = message(serverIdentityKey, userId);

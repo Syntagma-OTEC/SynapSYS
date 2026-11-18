@@ -7,6 +7,7 @@
 #include "SavedMessages.h"
 #include "LocalVault.h"
 
+#include "src/model/Ids.h"
 #include "src/utils/TextSanitize.h"
 
 #include <sodium.h>
@@ -23,11 +24,6 @@
 namespace synapsys::network {
 
 namespace {
-    /** @brief A channel's or a person's id, or a channel message's: a positive number, written plainly. */
-    bool isNumber(const QString& id) {
-        bool ok = false;
-        return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
-    }
 
     /** @brief A direct message's id: 32 lowercase hex digits. */
     bool isDmMessageId(const QString& id) {
@@ -197,10 +193,10 @@ qint64 SavedMessages::nextReminderMs() const {
 
 bool SavedMessages::cleaned(Entry& e) {
     // Ids that are ids: a channel's message by its number, a DM's by its hex.
-    const bool place = isNumber(e.placeId);
-    const bool message = e.dm ? isDmMessageId(e.messageId) : isNumber(e.messageId);
+    const bool place = model::ids::isDecimalId(e.placeId);
+    const bool message = e.dm ? isDmMessageId(e.messageId) : model::ids::isDecimalId(e.messageId);
     if (!place || !message) return false;
-    if (!e.authorId.isEmpty() && !isNumber(e.authorId)) e.authorId.clear();
+    if (!e.authorId.isEmpty() && !model::ids::isDecimalId(e.authorId)) e.authorId.clear();
 
     e.author = text::displayName(e.author, kMaxName);
     e.where = text::displayName(e.where, kMaxName);

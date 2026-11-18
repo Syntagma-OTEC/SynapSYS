@@ -26,7 +26,7 @@
 namespace synapsys::controller::syncwire {
 
     using dmwire::bytesOf;
-    using dmwire::isDeviceId;
+    using model::ids::isDeviceId;
 
     /** @brief Most entries one APPEND carries; the server's limit. */
     inline constexpr int kMaxAppendEntries = 64;

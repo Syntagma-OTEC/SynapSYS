@@ -218,7 +218,7 @@ void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) 
             if (msg.deleted() || msg.userId() == me) continue;
 
             // Someone blocked does not light the channel, as no mention of theirs counts.
-            if (synapsys::network::BlockedUsers::instance().contains(QString::number(msg.userId()))) continue;
+            if (synapsys::network::BlockedUsers::instance().isBlocked(msg.userId())) continue;
             u.unread = true;
             if (mentionsMe(msg, false)) ++u.mentions;
         }
@@ -252,7 +252,7 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     }
 
     if (message.deleted()) return;
-    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return;
+    if (synapsys::network::BlockedUsers::instance().isBlocked(message.userId())) return;
 
     // Open behind another window: the line goes above the first that came meanwhile.
     UiMessageModel* model = uiController_->getMessageModel();
@@ -387,7 +387,7 @@ bool ChannelUnreadController::mentionsMe(const Message& message, bool live) cons
     if (me == 0 || message.deleted()) return false;
 
     // A mention by someone blocked is no mention: no number on the channel.
-    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return false;
+    if (synapsys::network::BlockedUsers::instance().isBlocked(message.userId())) return false;
 
     const Message plain = messageController_->decryptForDisplay(message);
     if (MessageMarkup::mentions(plain.content(), me)) return true;

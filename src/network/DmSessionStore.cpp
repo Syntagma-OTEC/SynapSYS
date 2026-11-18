@@ -483,7 +483,7 @@ QList<DmSessionStore::FirstPart> DmSessionStore::loadPendingFirst(const QString&
             p.spkKeyId = o.value("spk").toString().toLongLong();
             p.hasOpk = o.contains("opk");
             p.opkKeyId = o.value("opk").toString().toLongLong();
-            if (!LocalVault::isDeviceId(p.deviceId) || p.ephemeralPublicKey.size() != 32 || p.spkKeyId <= 0
+            if (!model::ids::isDeviceId(p.deviceId) || p.ephemeralPublicKey.size() != 32 || p.spkKeyId <= 0
                 || (p.hasOpk && p.opkKeyId <= 0))
                 continue;
             out << p;

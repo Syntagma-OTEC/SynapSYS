@@ -70,7 +70,7 @@ void FirstContactStore::open(const QString& accountId, const QByteArray& masterK
                 r.preview = o.value("preview").toString().left(kMaxPreviewChars);
                 r.firstTooLarge = o.value("big").toBool(false);
                 if (QJsonDocument(r.first).toJson(QJsonDocument::Compact).size() > kMaxFirstBytes) r.first = QJsonObject();
-                if (!LocalVault::isPeerId(r.fromUserId) || !LocalVault::isDeviceId(r.fromDeviceId)
+                if (!LocalVault::isPeerId(r.fromUserId) || !model::ids::isDeviceId(r.fromDeviceId)
                     || r.ephemeralPublicKey.size() != kKeyBytes || heldFrom(r.fromUserId))
                     continue;
                 held_.append(r);
@@ -144,7 +144,7 @@ std::optional<FirstContactStore::HeldRequest> FirstContactStore::heldFrom(const 
 }
 
 void FirstContactStore::hold(const HeldRequest& request) {
-    if (!isOpen() || !LocalVault::isPeerId(request.fromUserId) || !LocalVault::isDeviceId(request.fromDeviceId)
+    if (!isOpen() || !LocalVault::isPeerId(request.fromUserId) || !model::ids::isDeviceId(request.fromDeviceId)
         || request.ephemeralPublicKey.size() != kKeyBytes)
         return;
 

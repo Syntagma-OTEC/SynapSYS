@@ -2,6 +2,7 @@
 
 #include <QLocale>
 
+#include "src/model/Ids.h"
 #include "src/utils/AnimatedPicture.h"
 #include "src/utils/AppPaths.h"
 #include "src/shared/UsernamePolicy.h"
@@ -1048,8 +1049,7 @@ void UiMessageModel::clear() {
 }
 
 QString UiMessageModel::profilePictureCachePath(const QString& serverTag) {
-    static const QRegularExpression tagShape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
-    if (!tagShape.match(serverTag).hasMatch()) return {};
+    if (!synapsys::model::ids::isTag(serverTag)) return {};
 
     // Under the app's own data, not wherever the process happened to start.
     return synapsys::utils::appDataDir() + QStringLiteral("/profilePictures/") + serverTag + QStringLiteral(".cch");
@@ -1475,7 +1475,7 @@ bool UiMessageModel::byBlocked(const Message& msg) const {
     if (isDivider(msg) || author == 0 || author == Message::kReflexAuthorId || author == ownUserId_) return false;
     if (blockedTest_) return blockedTest_(author);
 
-    return synapsys::network::BlockedUsers::instance().contains(QString::number(author));
+    return synapsys::network::BlockedUsers::instance().isBlocked(author);
 }
 
 void UiMessageModel::ensureBlockedRuns() const {

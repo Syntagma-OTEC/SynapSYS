@@ -19,6 +19,8 @@
 
 #include <functional>
 
+#include "PeerRef.h"
+
 namespace synapsys::network {
 
     /**
@@ -89,6 +91,12 @@ namespace synapsys::network {
 
         /** @return Whether @p userId is blocked. Empty or unknown ids are not. */
         bool contains(const QString& userId) const { return !userId.isEmpty() && blocks_.contains(userId); }
+
+        /** @return Whether @p who is blocked. Someone on this server has an empty serverKey. */
+        bool isBlocked(const PeerRef& who) const { return contains(who.key({})); }
+
+        /** @return Whether the member a home model numbers @p userId is blocked; a linked server's number never is. */
+        bool isBlocked(quint64 userId) const { return isBlocked(PeerRef{ {}, QString::number(userId), {} }); }
 
         /** @return Whether anyone is blocked, so callers can skip their filtering cheaply. */
         bool isEmpty() const { return blocks_.isEmpty(); }

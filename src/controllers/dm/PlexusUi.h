@@ -338,7 +338,7 @@ namespace synapsys::controller::plexusui {
         QJsonObject body{ { "alias", alias }, { "blocked", blocked } };
         if (person.startsWith(QLatin1Char('#'))) {
             const QString id = person.mid(1);
-            if (!network::peer::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) return std::nullopt;
+            if (!model::ids::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) return std::nullopt;
             body.insert(QStringLiteral("userId"), id);
             return body;
         }

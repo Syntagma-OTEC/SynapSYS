@@ -53,6 +53,8 @@
 
 #include <optional>
 
+#include "src/model/Ids.h"
+
 class QRecursiveMutex;
 
 namespace synapsys::network {
@@ -510,16 +512,6 @@ namespace synapsys::network {
          */
         static bool isPeerId(const QString& userId);
 
-        /**
-         * @brief Whether a string is a device id: exactly 32 lower-case hex digits.
-         *
-         * Made by each device for itself (DeviceIdentity), and part of file
-         * names (dm_session_<account>_<peer>_<device>.json).
-         *
-         * @param deviceId The id.
-         * @return true if it is shaped like one.
-         */
-        static bool isDeviceId(const QString& deviceId);
 
         /**
          * @brief A file of an account's under the data directory.
@@ -536,7 +528,7 @@ namespace synapsys::network {
          * @param prefix What the name starts with.
          * @param accountId The account; see isAccountId().
          * @param peerUserId The peer; see isPeerId().
-         * @param deviceId The peer's device; see isDeviceId().
+         * @param deviceId The peer's device; see model::ids::isDeviceId().
          * @return The path, or empty when any id is not shaped like one.
          */
         static QString deviceFile(const QString& prefix, const QString& accountId,

@@ -3,6 +3,7 @@
 #include "AppLockController.h"
 #include "VoiceController.h"
 
+#include "src/model/Ids.h"
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/network/NotifySettings.h"
@@ -66,13 +67,6 @@ namespace {
         QByteArray bytes(16, Qt::Uninitialized);
         randombytes_buf(bytes.data(), size_t(bytes.size()));
         return QString::fromLatin1(bytes.toHex());
-    }
-
-    bool validId(const QString& id) {
-        if (id.size() != 32) return false;
-        for (const QChar c : id)
-            if (!((c >= QLatin1Char('0') && c <= QLatin1Char('9')) || (c >= QLatin1Char('a') && c <= QLatin1Char('f')))) return false;
-        return true;
     }
 
     /** @return "4:12" or "1:02:05". */
@@ -435,7 +429,7 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
     const QString& peer = from;
     const QString type = signal["t"].toString();
     const QString id = signal["id"].toString();
-    if (!peers::isKey(peer) || !validId(id)) return;
+    if (!peers::isKey(peer) || !model::ids::isHexId(id)) return;
 
     if (type == QLatin1String("ring")) {
         QByteArray key = QByteArray::fromBase64(signal["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
@@ -508,7 +502,7 @@ void DmCallController::onOwnSignal(const QString& peer, const QJsonObject& signa
     const QString& to = peer;
     const QString type = signal["t"].toString();
     const QString id = signal["id"].toString();
-    if (!peers::isKey(to) || !validId(id)) return;
+    if (!peers::isKey(to) || !model::ids::isHexId(id)) return;
 
     // Answered, or refused, on another device of this account: this one stops ringing.
     if ((type == QLatin1String("accept") || type == QLatin1String("decline")) && offer_.peer == to && offer_.id == id) {

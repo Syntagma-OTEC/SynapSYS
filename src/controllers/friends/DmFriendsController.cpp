@@ -341,7 +341,7 @@ bool DmFriendsController::applyRecord(const QJsonValue& value) {
 std::optional<DmFriendsController::Who> DmFriendsController::whoOfPeer(const QString& peerKey) const {
     Who w;
     w.peer = peerKey;
-    if (network::peer::isUserId(peerKey)) {
+    if (model::ids::isUserId(peerKey)) {
         w.userId = peerKey;
         if (members_) w.username = members_->usernameOf(peerKey.toULongLong());
         return w;
@@ -362,8 +362,8 @@ QString DmFriendsController::keyOfPeer(const QString& peerKey) const {
 }
 
 QString DmFriendsController::peerOf(const QString& fp, const QString& userId) const {
-    if (fp.isEmpty()) return network::peer::isUserId(userId) ? userId : QString();
-    if (!network::peer::isUserId(userId)) return {};
+    if (fp.isEmpty()) return model::ids::isUserId(userId) ? userId : QString();
+    if (!model::ids::isUserId(userId)) return {};
     const auto server = network::PlexusPeersStore::instance().byFingerprint(fp);
     return server ? network::peer::remoteKey(server->tag, userId) : QString();
 }

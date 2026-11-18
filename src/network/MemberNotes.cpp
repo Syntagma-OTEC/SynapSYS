@@ -5,6 +5,8 @@
  */
 
 #include "MemberNotes.h"
+
+#include "src/model/Ids.h"
 #include "LocalVault.h"
 
 #include <sodium.h>
@@ -15,13 +17,6 @@
 #include <QJsonObject>
 
 namespace synapsys::network {
-
-namespace {
-    bool isUserId(const QString& id) {
-        bool ok = false;
-        return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
-    }
-}
 
 MemberNotes& MemberNotes::instance() {
     static MemberNotes notes;
@@ -47,7 +42,7 @@ void MemberNotes::open(const QString& accountId, const QByteArray& masterKey) {
         // Read as if typed again: a file changed by hand gives no more than the editor would.
         for (auto it = saved.constBegin(); it != saved.constEnd() && notes_.size() < kMaxEntries; ++it) {
             const QString text = cleaned(it.value().toString());
-            if (isUserId(it.key()) && !text.isEmpty()) notes_.insert(it.key(), text);
+            if (model::ids::isUserId(it.key()) && !text.isEmpty()) notes_.insert(it.key(), text);
         }
     } catch (const std::exception& e) {
         qWarning() << "MemberNotes: could not open the saved notes:" << e.what();
@@ -69,7 +64,7 @@ void MemberNotes::replaceKey(const QByteArray& newKey) {
 }
 
 bool MemberNotes::setNote(const QString& userId, const QString& text) {
-    if (!isOpen() || !isUserId(userId)) return false;
+    if (!isOpen() || !model::ids::isUserId(userId)) return false;
 
     const QString kept = cleaned(text);
     if (kept == notes_.value(userId)) return true;

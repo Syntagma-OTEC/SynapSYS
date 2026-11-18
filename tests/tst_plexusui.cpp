@@ -102,7 +102,7 @@ private slots:
         QVERIFY(peer::isRemote(key));
         QVERIFY(peer::isKey(key));
         QCOMPARE(peer::tagOf(key), kTag);
-        QVERIFY(peer::isUserId(peer::userIdOf(key)));
+        QVERIFY(synapsys::model::ids::isUserId(peer::userIdOf(key)));
         QVERIFY(peer::userIdOf(key).toULongLong() >= (quint64(1) << 63));
         QCOMPARE(key, peer::unansweredKey(kTag, QStringLiteral("nobody")));
         QVERIFY(key != peer::unansweredKey(kOtherTag, QStringLiteral("nobody")));

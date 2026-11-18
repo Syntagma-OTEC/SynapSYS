@@ -25,6 +25,8 @@
 #include <optional>
 #include <sodium.h>
 
+#include "src/model/Ids.h"
+
 namespace synapsys::utils::DmEnvelope {
 
     /** @brief Starts every envelope. */
@@ -48,10 +50,7 @@ namespace synapsys::utils::DmEnvelope {
 
     /** @return Whether @p id has the shape of a message id. */
     inline bool isId(const QString& id) {
-        if (id.size() != kIdLength) return false;
-        for (const QChar c : id)
-            if (!((c >= u'0' && c <= u'9') || (c >= u'a' && c <= u'f'))) return false;
-        return true;
+        return model::ids::isLowerHex(id, kIdLength);
     }
 
     /** @return A fresh message id: 128 random bits as lowercase hex. */

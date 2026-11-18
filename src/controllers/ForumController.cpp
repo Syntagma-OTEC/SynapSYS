@@ -414,7 +414,7 @@ void ForumController::showList(const QJsonObject& page) {
         if (sealed.kind() != forum::kForum || sealed.id().isEmpty()) continue;
 
         // A post by someone blocked is not listed; its replies stay where others wrote them.
-        if (synapsys::network::BlockedUsers::instance().contains(QString::number(sealed.userId()))) continue;
+        if (synapsys::network::BlockedUsers::instance().isBlocked(sealed.userId())) continue;
 
         shown_.insert(sealed.id(), sealed);
 
@@ -910,7 +910,7 @@ void ForumController::showSimilar(const QJsonObject& answer) {
     for (const QJsonValue& v : answer["posts"].toArray()) {
         const Message sealed = Message::fromJsonObject(v.toObject());
         if (sealed.kind() != forum::kForum || sealed.id().isEmpty()) continue;
-        if (synapsys::network::BlockedUsers::instance().contains(QString::number(sealed.userId()))) continue;
+        if (synapsys::network::BlockedUsers::instance().isBlocked(sealed.userId())) continue;
 
         const forum::PostState state = forum::PostState::fromJson(sealed.card());
         ForumPostDialog::Similar p;

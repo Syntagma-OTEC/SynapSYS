@@ -29,7 +29,7 @@ QMap<QString, DeviceNames::Entry> DeviceNames::load(const QString& accountId, co
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
     for (auto it = obj.constBegin(); it != obj.constEnd() && out.size() < kMaxEntries; ++it) {
-        if (!LocalVault::isDeviceId(it.key())) continue;
+        if (!model::ids::isDeviceId(it.key())) continue;
         const QJsonObject e = it.value().toObject();
         const QString platform = e.value("platform").toString();
         out.insert(it.key(), { DeviceIdentity::cleanName(e.value("name").toString()),
@@ -44,7 +44,7 @@ bool DeviceNames::store(const QString& accountId, const QByteArray& masterKey, c
 
     QJsonObject devices;
     for (auto it = names.constBegin(); it != names.constEnd() && devices.size() < kMaxEntries; ++it) {
-        if (!LocalVault::isDeviceId(it.key())) continue;
+        if (!model::ids::isDeviceId(it.key())) continue;
         QJsonObject e{ {"name", DeviceIdentity::cleanName(it->name)} };
         if (DeviceIdentity::isPlatform(it->platform)) e["platform"] = it->platform;
         devices.insert(it.key(), e);
@@ -65,7 +65,7 @@ bool DeviceNames::store(const QString& accountId, const QByteArray& masterKey, c
 
 bool DeviceNames::set(const QString& accountId, const QByteArray& masterKey, const QString& deviceId,
                       const QString& name, const QString& platform) {
-    if (!LocalVault::isDeviceId(deviceId)) return false;
+    if (!model::ids::isDeviceId(deviceId)) return false;
     QMap<QString, Entry> names = load(accountId, masterKey);
     Entry& e = names[deviceId];
     e.name = DeviceIdentity::cleanName(name);

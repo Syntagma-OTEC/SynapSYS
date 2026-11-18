@@ -37,7 +37,7 @@ namespace {
         return decoded.decoded;
     }
 
-    bool isCompactionId(const QString& id) { return SyncEntry::isDeviceId(id); }
+    bool isCompactionId(const QString& id) { return model::ids::isDeviceId(id); }
 
     /** @brief One record as it goes into a page: [key, ms, n, d, value]. */
     QByteArray recordBytes(const QString& key, const SyncSnapshot::Record& record) {
@@ -102,13 +102,13 @@ SyncSnapshot::Writer::Writer(const State& head) {
         return;
     }
     for (auto it = head_.heads.constBegin(); it != head_.heads.constEnd(); ++it) {
-        if (!SyncEntry::isDeviceId(it.key()) || it->c < 1 || it->hash.size() != SyncEntry::kHashBytes) {
+        if (!model::ids::isDeviceId(it.key()) || it->c < 1 || it->hash.size() != SyncEntry::kHashBytes) {
             error_ = QStringLiteral("malformed head");
             return;
         }
     }
     for (auto it = head_.runs.constBegin(); it != head_.runs.constEnd(); ++it) {
-        if (!SyncEntry::isDeviceId(it.key())) {
+        if (!model::ids::isDeviceId(it.key())) {
             error_ = QStringLiteral("malformed run");
             return;
         }
@@ -292,7 +292,7 @@ std::optional<SyncSnapshot::Page> SyncSnapshot::readPage(const QByteArray& bytes
         for (auto it = heads.begin(); it != heads.end(); ++it) {
             const QJsonObject d = it.value().toObject();
             const std::optional<quint64> c = strictInteger(d.value("c"), SyncEntry::kMaxCounter);
-            if (!SyncEntry::isDeviceId(it.key()) || !c) {
+            if (!model::ids::isDeviceId(it.key()) || !c) {
                 setError(error, QStringLiteral("malformed head"));
                 return std::nullopt;
             }

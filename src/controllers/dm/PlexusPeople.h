@@ -239,7 +239,7 @@ namespace synapsys::controller::plexuspeople {
      */
     inline std::optional<Profile> parseProfile(const QJsonObject& o, const QString& tag) {
         const QString userId = o.value("userId").toString();
-        if (!network::peer::isUserId(userId) || userId.toULongLong() >= (quint64(1) << 63)) return std::nullopt;
+        if (!model::ids::isUserId(userId) || userId.toULongLong() >= (quint64(1) << 63)) return std::nullopt;
 
         Profile p;
         p.peer = network::peer::remoteKey(tag, userId);

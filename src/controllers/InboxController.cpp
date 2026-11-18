@@ -269,7 +269,7 @@ void InboxController::onAnswer(const QJsonObject& answer) {
         const QJsonObject r = reminders.at(i).toObject();
         const model::Message found = model::Message::fromJsonObject(r.value("message").toObject());
         if (found.kind() != model::posts::kPost || !session_->canIn(found.channelId().toULongLong(), model::ViewChannel)) continue;
-        if (network::BlockedUsers::instance().contains(QString::number(found.userId()))) continue;
+        if (network::BlockedUsers::instance().isBlocked(found.userId())) continue;
 
         const model::Message m = messageController_->decryptForDisplay(found);
         const QDateTime at = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.value("at").toDouble()));
@@ -285,7 +285,7 @@ void InboxController::onAnswer(const QJsonObject& answer) {
         const model::Message found = model::Message::fromJsonObject(messages.at(i).toObject());
 
         // The server leaves out the blocked, the account's own and what it cannot see; checked again here all the same.
-        if (found.userId() == me || network::BlockedUsers::instance().contains(QString::number(found.userId()))) continue;
+        if (found.userId() == me || network::BlockedUsers::instance().isBlocked(found.userId())) continue;
         if (reminded.contains(found.id())) continue;
         const auto inThread = threads_.constFind(found.channelId());
         const quint64 place = inThread != threads_.constEnd() ? inThread->channelId : found.channelId().toULongLong();

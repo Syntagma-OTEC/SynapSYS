@@ -61,7 +61,7 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
 
     // Someone blocked reaches nobody here: not by a mention, a reply or anything else.
-    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return Reason::None;
+    if (synapsys::network::BlockedUsers::instance().isBlocked(message.userId())) return Reason::None;
 
     const model::Message opened = messageController_->decryptForDisplay(message);
 
@@ -126,7 +126,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     const Reason reason = reasonFor(message, plaintext, roleId, everyoneCounts);
 
     // Nobody blocked, whatever the level: reasonFor() says nothing of them either.
-    if (synapsys::network::BlockedUsers::instance().contains(QString::number(message.userId()))) return;
+    if (synapsys::network::BlockedUsers::instance().isBlocked(message.userId())) return;
 
     // A reply to a forum post this account follows tells of itself, mentioning it or not.
     QString followed;

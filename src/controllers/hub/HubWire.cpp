@@ -23,14 +23,6 @@
 namespace synapsys::controller::hubwire {
 
 namespace {
-    bool isLowerHex(const QString& text, int length) {
-        if (text.size() != length) return false;
-        for (const QChar c : text) {
-            const char16_t u = c.unicode();
-            if (!((u >= u'0' && u <= u'9') || (u >= u'a' && u <= u'f'))) return false;
-        }
-        return true;
-    }
 
     /** @return A whole number from a frame, within [lo, hi]; @p fallback for anything else. */
     qint64 boundedInt(const QJsonValue& v, qint64 lo, qint64 hi, qint64 fallback = 0) {
@@ -71,7 +63,7 @@ namespace {
     /** @return An avatar or icon hash: 64 lower-case hex digits, or empty. */
     QString hashOf(const QJsonValue& v) {
         const QString s = v.toString();
-        return isLowerHex(s, 64) ? s : QString();
+        return model::ids::isLowerHex(s, 64) ? s : QString();
     }
 
     const char* const kOps[] = { "post", "edit", "delete", "react", "unreact",
@@ -119,21 +111,10 @@ QString rankWord(Rank rank) {
 
 // --- Shapes ------------------------------------------------------------------------------------------------
 
-bool isHexId(const QString& id) { return isLowerHex(id, 32); }
-
-bool isFingerprint(const QString& fp) { return isLowerHex(fp, 64); }
-
-bool isUserId(const QString& id) {
-    if (id.isEmpty() || id.size() > 20 || id.at(0) == QLatin1Char('0')) return false;
-    for (const QChar c : id)
-        if (c < QLatin1Char('0') || c > QLatin1Char('9')) return false;
-    bool ok = false;
-    id.toULongLong(&ok);
-    return ok;
-}
+bool isFingerprint(const QString& fp) { return model::ids::isLowerHex(fp, 64); }
 
 QString userIdOf(const QJsonValue& value) {
-    if (value.isString()) return isUserId(value.toString()) ? value.toString() : QString();
+    if (value.isString()) return model::ids::isUserId(value.toString()) ? value.toString() : QString();
     const qint64 n = boundedInt(value, 1, (1LL << 53));
     return n > 0 ? QString::number(n) : QString();
 }
@@ -167,7 +148,7 @@ std::optional<QVector<FileRef>> parseFiles(const QJsonValue& value) {
         f.id = o.value(QLatin1String("id")).toString();
         f.hash = o.value(QLatin1String("hash")).toString();
         f.size = boundedInt(o.value(QLatin1String("size")), 1, (1LL << 53), 0);
-        if (!isHexId(f.id) || !isBlobHash(f.hash) || seen.contains(f.id)) return std::nullopt;
+        if (!model::ids::isHexId(f.id) || !isBlobHash(f.hash) || seen.contains(f.id)) return std::nullopt;
         seen.insert(f.id);
         out.append(f);
     }
@@ -217,7 +198,7 @@ std::optional<ChannelKind> kindOf(const QString& word) {
 std::optional<Channel> parseChannel(const QJsonObject& obj) {
     Channel c;
     c.id = obj.value(QLatin1String("id")).toString();
-    if (!isHexId(c.id)) return std::nullopt;
+    if (!model::ids::isHexId(c.id)) return std::nullopt;
     c.name = cleanName(obj.value(QLatin1String("name")).toString(), kChannelNameMax);
     if (c.name.isEmpty()) return std::nullopt;
     const auto kind = kindOf(obj.value(QLatin1String("type")).toString());
@@ -249,7 +230,7 @@ std::optional<Hub> parseHub(const QJsonObject& obj) {
     Hub h;
     h.hostFp = obj.value(QLatin1String("hostFp")).toString();
     h.hub = obj.value(QLatin1String("hub")).toString();
-    if (!isHostFp(h.hostFp) || !isHexId(h.hub)) return std::nullopt;
+    if (!isHostFp(h.hostFp) || !model::ids::isHexId(h.hub)) return std::nullopt;
     h.hostAlias = cleanName(obj.value(QLatin1String("hostAlias")).toString(), kNameMax);
     h.name = cleanName(obj.value(QLatin1String("name")).toString(), kNameMax);
     if (h.name.isEmpty()) return std::nullopt;
@@ -300,7 +281,7 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
     Post p;
     p.seq = boundedInt(obj.value(QLatin1String("seq")), 1, (1LL << 53));
     p.postId = obj.value(QLatin1String("postId")).toString();
-    if (p.seq <= 0 || !isHexId(p.postId)) return std::nullopt;
+    if (p.seq <= 0 || !model::ids::isHexId(p.postId)) return std::nullopt;
     const QJsonObject author = obj.value(QLatin1String("author")).toObject();
     p.authorFp = author.value(QLatin1String("fp")).toString();
     p.authorId = userIdOf(author.value(QLatin1String("userId")));
@@ -316,7 +297,7 @@ std::optional<Post> parsePost(const QJsonObject& obj) {
     // thread may come as null: none.
     if (const QJsonValue thread = obj.value(QLatin1String("thread")); !thread.isNull() && !thread.isUndefined()) {
         p.thread = obj.value(QLatin1String("thread")).toString();
-        if (!isHexId(p.thread) || p.thread == p.postId) return std::nullopt;
+        if (!model::ids::isHexId(p.thread) || p.thread == p.postId) return std::nullopt;
     }
     if (!p.isReply()) {
         const QJsonObject replies = obj.value(QLatin1String("replies")).toObject();
@@ -409,7 +390,7 @@ std::optional<Card> parseCard(const QJsonObject& obj) {
     c.displayName = obj.value(QLatin1String("displayName")).toString();
     if (c.displayName.size() > 64 * 2 || c.displayName != cleanName(c.displayName, 64)) return std::nullopt;
     c.avatarHash = obj.value(QLatin1String("avatarHash")).toString();
-    if (!c.avatarHash.isEmpty() && !isLowerHex(c.avatarHash, 64)) return std::nullopt;
+    if (!c.avatarHash.isEmpty() && !model::ids::isLowerHex(c.avatarHash, 64)) return std::nullopt;
     c.signPub = base64Of(obj.value(QLatin1String("signPub")), 32);
     c.issuedAt = timeOf(obj.value(QLatin1String("issuedAt")));
     c.cardSig = base64Of(obj.value(QLatin1String("cardSig")), 64);
@@ -538,7 +519,7 @@ Admin parseAdmin(const QJsonObject& obj) {
         Admin::Invite i{ o.value(QLatin1String("hostFp")).toString(), cleanName(o.value(QLatin1String("hostAlias")).toString(), kNameMax),
                          o.value(QLatin1String("hub")).toString(), cleanName(o.value(QLatin1String("name")).toString(), kNameMax),
                          countOf(o.value(QLatin1String("servers")), kServersMax * 4), timeOf(o.value(QLatin1String("invitedAt"))) };
-        if (isFingerprint(i.hostFp) && isHexId(i.hub) && !i.name.isEmpty()) a.invites.append(i);
+        if (isFingerprint(i.hostFp) && model::ids::isHexId(i.hub) && !i.name.isEmpty()) a.invites.append(i);
     }
     for (const QJsonValue& v : obj.value(QLatin1String("taking")).toArray()) {
         if (a.taking.size() >= kHubsMax) break;
@@ -548,7 +529,7 @@ Admin parseAdmin(const QJsonObject& obj) {
                          countOf(o.value(QLatin1String("servers")), kServersMax * 4),
                          countOf(o.value(QLatin1String("localMembers")), kMembersMax * 4),
                          o.value(QLatin1String("mayJoin")).toBool(true), o.value(QLatin1String("up")).toBool(true) };
-        if (isFingerprint(t.hostFp) && isHexId(t.hub) && !t.name.isEmpty()) a.taking.append(t);
+        if (isFingerprint(t.hostFp) && model::ids::isHexId(t.hub) && !t.name.isEmpty()) a.taking.append(t);
     }
     for (const QJsonValue& v : obj.value(QLatin1String("hosted")).toArray()) {
         if (a.hosted.size() >= kHubsMax) break;
@@ -572,7 +553,7 @@ Admin parseAdmin(const QJsonObject& obj) {
         }
         h.posts = boundedInt(o.value(QLatin1String("posts")), 0, (1LL << 53));
         h.bytes = boundedInt(o.value(QLatin1String("bytes")), 0, (1LL << 53));
-        if (isHexId(h.hub) && !h.name.isEmpty()) a.hosted.append(h);
+        if (model::ids::isHexId(h.hub) && !h.name.isEmpty()) a.hosted.append(h);
     }
 
     // Moves (protocol 68): out of here and into here, each by a hub id and a server's fingerprint, in a state named.
@@ -594,7 +575,7 @@ Admin parseAdmin(const QJsonObject& obj) {
         m.by = o.value(QLatin1String("by")).toString() == QLatin1String("owner") ? QStringLiteral("owner") : QStringLiteral("operator");
         for (const QJsonValue& u : o.value(QLatin1String("unlinked")).toArray())
             if (isFingerprint(u.toString()) && m.unlinked.size() < kServersMax && !m.unlinked.contains(u.toString())) m.unlinked << u.toString();
-        if (isHexId(m.hub) && !m.name.isEmpty() && isFingerprint(m.to) && stateOk(m.state)) a.outgoing.append(m);
+        if (model::ids::isHexId(m.hub) && !m.name.isEmpty() && isFingerprint(m.to) && stateOk(m.state)) a.outgoing.append(m);
     }
     for (const QJsonValue& v : moves.value(QLatin1String("incoming")).toArray()) {
         if (a.incoming.size() >= kHubsMax) break;
@@ -613,7 +594,7 @@ Admin parseAdmin(const QJsonObject& obj) {
         m.done = std::min(boundedInt(o.value(QLatin1String("done")), 0, (1LL << 53)), m.total);
         for (const QJsonValue& u : o.value(QLatin1String("unlinked")).toArray())
             if (isFingerprint(u.toString()) && m.unlinked.size() < kServersMax && !m.unlinked.contains(u.toString())) m.unlinked << u.toString();
-        if (isFingerprint(m.hostFp) && isHexId(m.hub) && !m.name.isEmpty() && stateOk(m.state)) a.incoming.append(m);
+        if (isFingerprint(m.hostFp) && model::ids::isHexId(m.hub) && !m.name.isEmpty() && stateOk(m.state)) a.incoming.append(m);
     }
     return a;
 }
@@ -657,8 +638,8 @@ QByteArray payloadFor(const WaitingOp& op) {
 }
 
 QByteArray actMessage(const Act& act) {
-    if (act.hostKey.size() != 32 || act.authorServerKey.size() != 32 || !isHexId(act.hub) || !isHexId(act.channel)
-        || !isHexId(act.postId) || !isUserId(act.authorUserId) || !isOp(act.op) || act.timeMs < 0)
+    if (act.hostKey.size() != 32 || act.authorServerKey.size() != 32 || !model::ids::isHexId(act.hub) || !model::ids::isHexId(act.channel)
+        || !model::ids::isHexId(act.postId) || !model::ids::isUserId(act.authorUserId) || !isOp(act.op) || act.timeMs < 0)
         return {};
     return synapsys::network::hubPostMessage(act.hostKey, act.hub.toLatin1(), act.channel.toLatin1(), act.authorServerKey,
                                              act.authorUserId.toULongLong(), act.op.toLatin1(), act.postId.toLatin1(), act.timeMs,
@@ -685,7 +666,7 @@ bool verifyAct(const QByteArray& signPub, const Act& act, const QByteArray& sig)
 }
 
 bool verifyCard(const QByteArray& serverKey, const QByteArray& hostKey, const QString& hub, const Card& card) {
-    if (serverKey.size() != 32 || hostKey.size() != 32 || !isHexId(hub) || !isUserId(card.userId) || card.signPub.size() != 32
+    if (serverKey.size() != 32 || hostKey.size() != 32 || !model::ids::isHexId(hub) || !model::ids::isUserId(card.userId) || card.signPub.size() != 32
         || card.cardSig.size() != 64)
         return false;
     const QByteArray msg = synapsys::network::hubMemberMessage(hostKey, hub.toLatin1(), serverKey, card.userId.toULongLong(),
@@ -981,17 +962,17 @@ namespace {
     bool waitingShapeOk(const WaitingOp& op) {
         if (!op.files.isEmpty() && op.op != QLatin1String("post") && op.op != QLatin1String("edit") && op.op != QLatin1String("reply"))
             return false;
-        if (op.op == QLatin1String("reply")) return isHexId(op.thread) && op.thread != op.postId && textFits(op.text);
+        if (op.op == QLatin1String("reply")) return model::ids::isHexId(op.thread) && op.thread != op.postId && textFits(op.text);
         if (isHubAct(op.op) && (op.channel != op.hub || op.postId != op.opId)) return false;
         if (op.op == QLatin1String("role"))
-            return isFingerprint(op.targetFp) && isUserId(op.targetId) && rankOf(op.role) && op.role != QLatin1String("owner");
+            return isFingerprint(op.targetFp) && model::ids::isUserId(op.targetId) && rankOf(op.role) && op.role != QLatin1String("owner");
         if (op.op == QLatin1String("kick") || op.op == QLatin1String("ban") || op.op == QLatin1String("unban"))
-            return isFingerprint(op.targetFp) && isUserId(op.targetId);
+            return isFingerprint(op.targetFp) && model::ids::isUserId(op.targetId);
         if (op.op == QLatin1String("channel")) {
             if (op.sub == QLatin1String("add")) return !op.name.isEmpty() && kindOf(op.type).has_value();
-            if (op.sub == QLatin1String("rename")) return isHexId(op.targetChannel) && !op.name.isEmpty();
-            if (op.sub == QLatin1String("remove")) return isHexId(op.targetChannel);
-            if (op.sub == QLatin1String("move")) return isHexId(op.targetChannel) && op.position >= 0;
+            if (op.sub == QLatin1String("rename")) return model::ids::isHexId(op.targetChannel) && !op.name.isEmpty();
+            if (op.sub == QLatin1String("remove")) return model::ids::isHexId(op.targetChannel);
+            if (op.sub == QLatin1String("move")) return model::ids::isHexId(op.targetChannel) && op.position >= 0;
             return false;
         }
         if (op.op == QLatin1String("move")) return isFingerprint(op.targetFp);
@@ -1064,8 +1045,8 @@ QVector<WaitingOp> waitingFromJson(const QJsonArray& list) {
         op.state = state == QLatin1String("queued") ? WaitingOp::State::Queued
                  : state == QLatin1String("expired") ? WaitingOp::State::Expired
                  : state == QLatin1String("refused") ? WaitingOp::State::Refused : WaitingOp::State::Sending;
-        if (!isHostFp(op.hostFp) || !isHexId(op.hub) || !isHexId(op.channel) || !isHexId(op.opId) || !isOp(op.op)
-            || !isHexId(op.postId) || op.sig.size() != 64 || seen.contains(op.opId))
+        if (!isHostFp(op.hostFp) || !model::ids::isHexId(op.hub) || !model::ids::isHexId(op.channel) || !model::ids::isHexId(op.opId) || !isOp(op.op)
+            || !model::ids::isHexId(op.postId) || op.sig.size() != 64 || seen.contains(op.opId))
             continue;
         if ((op.op == QLatin1String("react") || op.op == QLatin1String("unreact")) && !isEmoji(op.emoji)) continue;
         if (!waitingShapeOk(op)) continue;
@@ -1085,7 +1066,7 @@ QHash<QString, qint64> readsFromJson(const QJsonObject& obj) {
     QHash<QString, qint64> out;
     for (auto it = obj.constBegin(); it != obj.constEnd() && out.size() < kReadsMax; ++it) {
         const QStringList parts = it.key().split(QLatin1Char('/'));
-        if (parts.size() != 3 || !isHostFp(parts[0]) || !isHexId(parts[1]) || !isHexId(parts[2])) continue;
+        if (parts.size() != 3 || !isHostFp(parts[0]) || !model::ids::isHexId(parts[1]) || !model::ids::isHexId(parts[2])) continue;
         const qint64 seq = boundedInt(it.value(), 0, (1LL << 53), -1);
         if (seq >= 0) out.insert(it.key(), seq);
     }
@@ -1115,7 +1096,7 @@ std::optional<QVector<FormerHost>> parseHosts(const QJsonValue& value) {
 }
 
 std::optional<QHash<QString, QByteArray>> verifyHostChain(const QString& hub, const QVector<FormerHost>& hosts, const QByteArray& currentKey) {
-    if (!isHexId(hub) || currentKey.size() != 32 || hosts.size() > kFormerHostsMax) return std::nullopt;
+    if (!model::ids::isHexId(hub) || currentKey.size() != 32 || hosts.size() > kFormerHostsMax) return std::nullopt;
     QHash<QString, QByteArray> out;
     for (int i = 0; i < hosts.size(); ++i) {
         const FormerHost& h = hosts[i];
@@ -1138,7 +1119,7 @@ std::optional<QHash<QString, QByteArray>> verifyHostChain(const QString& hub, co
 
 // --- Files (protocol 66) -------------------------------------------------------------------------------------
 
-bool isBlobHash(const QString& hash) { return isLowerHex(hash, 64); }
+bool isBlobHash(const QString& hash) { return model::ids::isLowerHex(hash, 64); }
 
 QString blobHash(const QByteArray& blob) {
     unsigned char out[32];
@@ -1148,7 +1129,7 @@ QString blobHash(const QByteArray& blob) {
 }
 
 QString hostFileId(const QString& hostFp, const QString& homeFp, const QString& attachmentId) {
-    if (!isHexId(attachmentId)) return {};
+    if (!model::ids::isHexId(attachmentId)) return {};
     if (hostFp.isEmpty()) return attachmentId;
     return synapsys::network::peer::parkedFileId(homeFp, attachmentId);
 }
@@ -1174,12 +1155,12 @@ QString viewText(const QString& hubKey, const QString& text, const QVector<FileR
 // --- Mentions in posts (17h-fix) ------------------------------------------------------------------------------
 
 QString personToken(const QString& wireFp, const QString& userId) {
-    if (!isFingerprint(wireFp) || !isUserId(userId)) return {};
+    if (!isFingerprint(wireFp) || !model::ids::isUserId(userId)) return {};
     return QStringLiteral("<@hub:") + wireFp + QLatin1Char('/') + userId + QLatin1Char('>');
 }
 
 QString channelToken(const QString& channelId) {
-    if (!isHexId(channelId)) return {};
+    if (!model::ids::isHexId(channelId)) return {};
     return QStringLiteral("<#hub:") + channelId + QLatin1Char('>');
 }
 
@@ -1230,7 +1211,7 @@ QString mapMentions(const QString& text, const std::function<QString(const QStri
             if (!channel) continue;
             shown = channel(m.captured(3));
         } else {
-            if (!person || !isUserId(m.captured(2))) continue;
+            if (!person || !model::ids::isUserId(m.captured(2))) continue;
             shown = person(m.captured(1), m.captured(2));
         }
         out += text.mid(last, m.capturedStart(0) - last) + shown;
@@ -1242,12 +1223,12 @@ QString mapMentions(const QString& text, const std::function<QString(const QStri
 // --- Search (protocol 66) ------------------------------------------------------------------------------------
 
 QJsonObject searchBody(const QString& hostFp, const QString& hub, const SearchRequest& r, int offset) {
-    if (!isHostFp(hostFp) || !isHexId(hub) || !r.valid() || offset < 0) return {};
+    if (!isHostFp(hostFp) || !model::ids::isHexId(hub) || !r.valid() || offset < 0) return {};
     QJsonObject body{ { "hostFp", hostFp }, { "hub", hub }, { "offset", offset }, { "limit", kSearchPage } };
     const QString words = r.text.trimmed();
     if (!words.isEmpty()) body["text"] = words.left(kSearchTextMax);
-    if (isHexId(r.channel)) body["channel"] = r.channel;
-    if (isFingerprint(r.authorFp) && isUserId(r.authorId)) body["author"] = QJsonObject{ { "fp", r.authorFp }, { "userId", r.authorId } };
+    if (model::ids::isHexId(r.channel)) body["channel"] = r.channel;
+    if (isFingerprint(r.authorFp) && model::ids::isUserId(r.authorId)) body["author"] = QJsonObject{ { "fp", r.authorFp }, { "userId", r.authorId } };
     if (r.has == QLatin1String("file") || r.has == QLatin1String("image") || r.has == QLatin1String("link")) body["has"] = r.has;
     if (r.before > 0) body["before"] = double(r.before);
     if (r.after > 0) body["after"] = double(r.after);
@@ -1269,7 +1250,7 @@ SearchPage parseSearch(const QJsonObject& obj, const QString& askedChannel) {
         if (!p || p->deleted || p->removed || seen.contains(p->postId)) continue;
         QString channel = o.value(QLatin1String("channel")).toString();
         if (channel.isEmpty()) channel = askedChannel;
-        if (!isHexId(channel)) continue;
+        if (!model::ids::isHexId(channel)) continue;
         seen.insert(p->postId);
         page.found.append({ *p, channel });
     }
@@ -1324,7 +1305,7 @@ QHash<QString, QVector<CallMember>> parseCallList(const QJsonArray& calls) {
         if (out.size() >= kChannelsMax) break;
         const QJsonObject o = v.toObject();
         const QString channel = o.value(QLatin1String("channel")).toString();
-        if (!isHexId(channel) || out.contains(channel)) continue;
+        if (!model::ids::isHexId(channel) || out.contains(channel)) continue;
         const QVector<CallMember> members = parseCallMembers(o.value(QLatin1String("members")).toArray());
         if (!members.isEmpty()) out.insert(channel, members);
     }
@@ -1358,7 +1339,7 @@ std::optional<QByteArray> openCallKey(const QByteArray& sealed, const QByteArray
 bool verifyCallKey(const QByteArray& hostKey, const QString& hub, const QString& channel, const QString& callId, int keyIndex,
                    const QByteArray& sealed, const QByteArray& keySig) {
     if (hostKey.size() != crypto_sign_PUBLICKEYBYTES || keySig.size() != crypto_sign_BYTES || sealed.isEmpty()) return false;
-    if (!isHexId(hub) || !isHexId(channel) || !isHexId(callId) || keyIndex < 0 || keyIndex >= kCallKeyRing) return false;
+    if (!model::ids::isHexId(hub) || !model::ids::isHexId(channel) || !model::ids::isHexId(callId) || keyIndex < 0 || keyIndex >= kCallKeyRing) return false;
     const QByteArray message = network::hubCallKeyMessage(hostKey, hub.toLatin1(), channel.toLatin1(), callId.toLatin1(),
                                                           static_cast<quint32>(keyIndex), payloadHash(sealed));
     return crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(keySig.constData()),
@@ -1368,7 +1349,7 @@ bool verifyCallKey(const QByteArray& hostKey, const QString& hub, const QString&
 }
 
 quint64 callNumber(const QString& fp, const QString& userId, const QString& ownFp, const QByteArray& serverKey) {
-    if (!isUserId(userId)) return 0;
+    if (!model::ids::isUserId(userId)) return 0;
     if (fp.isEmpty() || fp == ownFp) return userId.toULongLong();
     if (serverKey.size() != 32) return 0;
     return network::peer::numericId(network::peer::remoteKey(network::peer::tagOfServerKey(serverKey), userId));
@@ -1384,7 +1365,7 @@ CallWay callWayOf(const QJsonObject& ticket) {
 
 QString callIdOf(const QJsonObject& ticket) {
     const QString id = ticket.value(QLatin1String("callId")).toString();
-    return isHexId(id) ? id : QString();
+    return model::ids::isHexId(id) ? id : QString();
 }
 
 }
