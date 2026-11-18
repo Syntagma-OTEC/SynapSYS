@@ -38,14 +38,14 @@ public:
 
     /** @brief Where a tile goes, and how it is drawn there. */
     enum class Kind { Grid, Big, Strip };
-    struct Place {
+    struct TileSlot {
         int index = 0;  ///< Into tiles().
         QRect rect;
         Kind kind = Kind::Grid;
     };
 
     /** @return Each tile's place for the current size; in Focus the large one first. */
-    QVector<Place> layoutTiles() const;
+    QVector<TileSlot> layoutTiles() const;
 
     const QVector<StreamView>& tiles() const { return tiles_; }
 
@@ -93,7 +93,7 @@ private:
     };
     Shown shownFor(const StreamView& s) const;
 
-    void paintTile(QPainter& p, const Place& place);
+    void paintTile(QPainter& p, const TileSlot& place);
     void showSwitch(QPainter& p, const StreamView& s, int index, const QPointF& topRight);
 
     /** @brief Words over the tile where its picture was, and a button under them (Resume, Bring back). */

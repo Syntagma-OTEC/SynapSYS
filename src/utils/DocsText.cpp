@@ -76,7 +76,7 @@ namespace {
             auto it = placeRx().globalMatch(joined);
             while (it.hasNext()) {
                 const auto m = it.next();
-                row.places.append(Place{ m.captured(2), m.captured(1).simplified() });
+                row.places.append(FileSlot{ m.captured(2), m.captured(1).simplified() });
             }
             out.append(row);
             paragraph.clear();
@@ -207,7 +207,7 @@ QStringList tokensOf(const QVector<MessageMarkup::Attachment>& pictures, const Q
 QSet<QString> placedKeys(const QString& body) {
     QSet<QString> keys;
     for (const Block& b : blocks(body))
-        for (const Place& p : b.places) keys.insert(p.key);
+        for (const FileSlot& p : b.places) keys.insert(p.key);
     return keys;
 }
 

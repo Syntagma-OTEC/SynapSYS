@@ -601,7 +601,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     pages_->setObjectName(QStringLiteral("mediaPages"));
     inside->addWidget(pages_);
 
-    dock_ = new MediaDock(sounds_, MediaDock::Place::Foot, this);
+    dock_ = new MediaDock(sounds_, MediaDock::Spot::Foot, this);
     dock_->hide();
     outer->addWidget(dock_);
     connect(sounds_, &SoundQueue::currentChanged, this, [this](const QString& itemId) {

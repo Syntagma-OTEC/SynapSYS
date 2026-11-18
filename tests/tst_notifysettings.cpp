@@ -59,19 +59,19 @@ private slots:
         QCOMPARE(settings().levelFor(QStringLiteral("11"), QStringLiteral("1"), false), Level::Mentions);
         QCOMPARE(settings().levelFor(QStringLiteral("11"), QStringLiteral("1"), true), Level::All);
 
-        NotifySettings::Place category;
+        NotifySettings::Settings category;
         category.level = Level::Nothing;
         QVERIFY(settings().setPlace(Kind::Category, QStringLiteral("1"), category));
         QCOMPARE(settings().levelFor(QStringLiteral("11"), QStringLiteral("1"), true), Level::Nothing);
 
-        NotifySettings::Place own;
+        NotifySettings::Settings own;
         own.level = Level::All;
         QVERIFY(settings().setPlace(Kind::Channel, QStringLiteral("11"), own));
         QCOMPARE(settings().levelFor(QStringLiteral("11"), QStringLiteral("1"), false), Level::All);
         QCOMPARE(settings().levelFor(QStringLiteral("12"), QStringLiteral("1"), false), Level::Nothing);
 
         // The defaults remove a place again.
-        QVERIFY(settings().setPlace(Kind::Channel, QStringLiteral("11"), NotifySettings::Place{}));
+        QVERIFY(settings().setPlace(Kind::Channel, QStringLiteral("11"), NotifySettings::Settings{}));
         QCOMPARE(settings().entries().size(), 1);
     }
 
@@ -99,7 +99,7 @@ private slots:
 
     void ignoringEveryoneHoldsForTheCategoryToo() {
         settings().open(kAccount, key('a'));
-        NotifySettings::Place p;
+        NotifySettings::Settings p;
         p.ignoreEveryone = true;
         QVERIFY(settings().setPlace(Kind::Category, QStringLiteral("1"), p));
         QVERIFY(settings().ignoresEveryone(QStringLiteral("11"), QStringLiteral("1")));
@@ -128,7 +128,7 @@ private slots:
 
     void badIdsAndTheLimitAreRefused() {
         settings().open(kAccount, key('a'));
-        NotifySettings::Place p;
+        NotifySettings::Settings p;
         p.level = Level::All;
         for (const char* bad : { "", "0", "-5", "abc", "012", "123456789012345678901" })
             QVERIFY(!settings().setPlace(Kind::Channel, QString::fromLatin1(bad), p));

@@ -166,8 +166,8 @@ void NotifyDialog::refreshMuteNote() {
                        + tr("button.unmuteNow").toHtmlEscaped() + QStringLiteral("</a>"));
 }
 
-NotifySettings::Place NotifyDialog::chosen() const {
-    NotifySettings::Place place = start_;
+NotifySettings::Settings NotifyDialog::chosen() const {
+    NotifySettings::Settings place = start_;
     place.level = static_cast<NotifySettings::Level>(std::max(0, level_->checkedId()));
     place.ignoreEveryone = everyone_->isChecked();
 

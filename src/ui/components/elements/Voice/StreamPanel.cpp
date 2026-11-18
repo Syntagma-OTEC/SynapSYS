@@ -360,7 +360,7 @@ QVector<StreamPanel::TileSize> StreamPanel::tileSizes() const {
     // Under Watch together the tiles are not on screen: no pictures are asked for them.
     if (pages_->currentIndex() != 1 || !isVisible() || watchShown()) return out;
 
-    for (const StreamGrid::Place& place : grid_->layoutTiles()) {
+    for (const StreamGrid::TileSlot& place : grid_->layoutTiles()) {
         const StreamView& s = grid_->tiles()[place.index];
         if (s.you || s.poppedOut) continue;
         out.append({ s.userId, s.screen, s.camera, place.rect.size() });

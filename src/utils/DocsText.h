@@ -27,7 +27,7 @@
 namespace synapsys::utils::docs {
 
     /** @brief One place in a row: which file, and the words under it. */
-    struct Place {
+    struct FileSlot {
         QString key;
         QString caption;
     };
@@ -38,7 +38,7 @@ namespace synapsys::utils::docs {
 
         Kind kind = Kind::Markdown;
         QString markdown;         ///< For Markdown.
-        QVector<Place> places;    ///< For a row.
+        QVector<FileSlot> places; ///< For a row.
     };
 
     /** @return A page's words in the order they are shown. */

@@ -142,7 +142,7 @@ void DocsPageView::rebuild() {
             block.built = MessageDocument::build(b.markdown, people_, false, st, 600, channels_);
         } else {
             ++rows;
-            for (const docs::Place& place : b.places) {
+            for (const docs::FileSlot& place : b.places) {
                 Item item;
                 item.caption = place.caption;
                 if (const docs::Media* m = docs::find(media_, place.key)) item.media = *m;

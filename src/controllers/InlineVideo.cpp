@@ -91,7 +91,7 @@ void InlineVideo::playSound(UiMessageView* view, const QModelIndex& index, int f
     }
 
     // The queue's bar on the card while it is the one playing; it stopping, or another starting, lets the card go.
-    sound_ = new MediaDock(sounds_, MediaDock::Place::Card, view->viewport());
+    sound_ = new MediaDock(sounds_, MediaDock::Spot::Card, view->viewport());
     connect(sounds_, &SoundQueue::currentChanged, sound_, [this, item](const QString& playing) { if (playing != item) stop(); });
     emit cardShowsSound(true);
 

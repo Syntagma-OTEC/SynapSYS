@@ -44,7 +44,7 @@ namespace {
     }
 
     /** @brief A mute in force at @p now. */
-    bool mutedAt(const NotifySettings::Place& p, qint64 now) {
+    bool mutedAt(const NotifySettings::Settings& p, qint64 now) {
         return p.mutedUntilMs == NotifySettings::kForever || p.mutedUntilMs > now;
     }
 
@@ -108,7 +108,7 @@ void NotifySettings::open(const QString& accountId, const QByteArray& masterKey)
                     || !(isId(key.mid(1)) || (key.at(0) == QLatin1Char('d') && peer::isRemote(key.mid(1)))))
                     continue;
 
-                Place p;
+                Settings p;
                 const int level = o.value("l").toInt();
                 if (level < 0 || level > static_cast<int>(Level::Nothing)) continue;
                 p.level = static_cast<Level>(level);
@@ -156,7 +156,7 @@ void NotifySettings::takeOldAnnouncementChoices() {
         settings.remove(id);
         if (!isId(id) || places_.contains(keyOf(Kind::Channel, id)) || places_.size() >= kMaxEntries) continue;
 
-        Place p;
+        Settings p;
         if (value == QLatin1String("mentions")) p.level = Level::Mentions;
         else if (value == QLatin1String("off")) p.level = Level::Nothing;
         else continue;   // "all" is what an announcement channel does anyway
@@ -167,14 +167,14 @@ void NotifySettings::takeOldAnnouncementChoices() {
     if (moved) save();
 }
 
-NotifySettings::Place NotifySettings::place(Kind kind, const QString& id) const {
-    Place p = places_.value(keyOf(kind, id));
+NotifySettings::Settings NotifySettings::place(Kind kind, const QString& id) const {
+    Settings p = places_.value(keyOf(kind, id));
     // A mute that ended is no mute, whether or not the timer has swept it yet.
     if (p.mutedUntilMs != 0 && !mutedAt(p, nowMs())) p.mutedUntilMs = 0;
     return p;
 }
 
-bool NotifySettings::setPlace(Kind kind, const QString& id, const Place& place) {
+bool NotifySettings::setPlace(Kind kind, const QString& id, const Settings& place) {
     if (!isOpen() || !isIdFor(kind, id)) return false;
 
     const QString key = keyOf(kind, id);
@@ -195,13 +195,13 @@ bool NotifySettings::setPlace(Kind kind, const QString& id, const Place& place) 
 bool NotifySettings::mute(Kind kind, const QString& id, qint64 forMs) {
     if (forMs != kForever && (forMs <= 0 || forMs > 366LL * 24 * 3600 * 1000)) return false;
 
-    Place p = place(kind, id);
+    Settings p = place(kind, id);
     p.mutedUntilMs = forMs == kForever ? kForever : nowMs() + forMs;
     return setPlace(kind, id, p);
 }
 
 void NotifySettings::unmute(Kind kind, const QString& id) {
-    Place p = place(kind, id);
+    Settings p = place(kind, id);
     if (p.mutedUntilMs == 0) return;
     p.mutedUntilMs = 0;
     setPlace(kind, id, p);
@@ -237,7 +237,7 @@ QVector<NotifySettings::Entry> NotifySettings::entries() const {
     out.reserve(places_.size());
     const qint64 now = nowMs();
     for (auto it = places_.constBegin(); it != places_.constEnd(); ++it) {
-        Place p = *it;
+        Settings p = *it;
         if (p.mutedUntilMs != 0 && !mutedAt(p, now)) p.mutedUntilMs = 0;
         if (p.isDefault()) continue;
 

@@ -739,7 +739,7 @@ void HubCallUi::updateWatched() {
     if (shown && page_->streamPanel()->isVisible())
         for (const StreamPanel::TileSize& tile : page_->streamPanel()->tileSizes()) take(tile.userId, tile.screen, tile.camera, tile.size);
     if (shown && page_->roomShare()->isVisible())
-        for (const StreamGrid::Place& p : page_->roomShare()->grid()->layoutTiles()) {
+        for (const StreamGrid::TileSlot& p : page_->roomShare()->grid()->layoutTiles()) {
             const StreamView& v = page_->roomShare()->grid()->tiles()[p.index];
             take(v.userId, v.screen, v.camera, p.rect.size());
         }

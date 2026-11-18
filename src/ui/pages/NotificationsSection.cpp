@@ -268,7 +268,7 @@ void NotificationsSection::rebuildMuted() {
 }
 
 QString NotificationsSection::detailOf(const NotifySettings::Entry& entry) const {
-    const NotifySettings::Place& p = entry.place;
+    const NotifySettings::Settings& p = entry.place;
     if (p.mutedUntilMs != 0) return notify::mutedText(p.mutedUntilMs);
 
     // Set apart without a mute: what it notifies of, and @everyone if that is off.
@@ -325,7 +325,7 @@ void NotificationsSection::addMutedRow(const NotifySettings::Entry& entry) {
     connect(button, &QPushButton::clicked, this, [kind = entry.kind, id = entry.id, muted] {
         auto& settings = NotifySettings::instance();
         if (muted) settings.unmute(kind, id);
-        else       settings.setPlace(kind, id, NotifySettings::Place{});
+        else       settings.setPlace(kind, id, NotifySettings::Settings{});
     });
     h->addWidget(button);
 

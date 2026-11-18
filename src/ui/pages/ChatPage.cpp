@@ -802,7 +802,7 @@ void ChatPage::buildSidebar() {
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
     voiceConnected_->hide();
-    sideDock_ = new MediaDock(sounds_, MediaDock::Place::Side, this);
+    sideDock_ = new MediaDock(sounds_, MediaDock::Spot::Side, this);
     sideDock_->hide();
 
     // As wide as the column, which has the width; none of them asks for one of its own.

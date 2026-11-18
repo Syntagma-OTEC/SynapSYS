@@ -49,22 +49,22 @@ namespace synapsys::network {
         static constexpr int kMaxEntries = 2000;
 
         /** @brief One place's settings. The defaults are not stored. */
-        struct Place {
+        struct Settings {
             Level  level = Level::Follow;
             bool   ignoreEveryone = false; ///< @everyone and @here count for nothing here.
             qint64 mutedUntilMs = 0;       ///< 0: not muted; kForever: until unmuted; else when it ends.
 
             bool isDefault() const { return level == Level::Follow && !ignoreEveryone && mutedUntilMs == 0; }
-            bool operator==(const Place& other) const {
+            bool operator==(const Settings& other) const {
                 return level == other.level && ignoreEveryone == other.ignoreEveryone && mutedUntilMs == other.mutedUntilMs;
             }
         };
 
         /** @brief A place set apart from the defaults, as the settings list shows it. */
         struct Entry {
-            Kind    kind;
-            QString id;
-            Place   place;
+            Kind     kind;
+            QString  id;
+            Settings place;
         };
 
         static NotifySettings& instance();
@@ -88,13 +88,13 @@ namespace synapsys::network {
         bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return A place's own settings; the defaults when it has none. */
-        Place place(Kind kind, const QString& id) const;
+        Settings place(Kind kind, const QString& id) const;
 
         /**
          * @brief Sets a place's own settings; the defaults remove it.
          * @return false when closed, the id is not one, or the list is full.
          */
-        bool setPlace(Kind kind, const QString& id, const Place& place);
+        bool setPlace(Kind kind, const QString& id, const Settings& place);
 
         /** @brief Mutes a place for @p forMs milliseconds, or kForever. */
         bool mute(Kind kind, const QString& id, qint64 forMs);
@@ -149,7 +149,7 @@ namespace synapsys::network {
 
         QString accountId_;
         QByteArray masterKey_;
-        QHash<QString, Place> places_;
+        QHash<QString, Settings> places_;
         QTimer* expiry_ = nullptr;
         qint64 clock_ = 0;
     };

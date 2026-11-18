@@ -16,7 +16,7 @@ class QLabel;
 
 /**
  * @class NotifyDialog
- * @brief Edits one place's network::NotifySettings::Place; Done saves it, Cancel leaves it.
+ * @brief Edits one place's network::NotifySettings::Settings; Done saves it, Cancel leaves it.
  */
 class NotifyDialog : public QDialog {
     Q_OBJECT
@@ -33,12 +33,12 @@ public:
                  synapsys::network::NotifySettings::Level inherited, const QString& inheritedFrom, QWidget* parent = nullptr);
 
     /** @return The settings as chosen, the mute measured from now. */
-    synapsys::network::NotifySettings::Place chosen() const;
+    synapsys::network::NotifySettings::Settings chosen() const;
 
 private:
     void refreshMuteNote();
 
-    synapsys::network::NotifySettings::Place start_;
+    synapsys::network::NotifySettings::Settings start_;
     QButtonGroup* mute_ = nullptr;
     QButtonGroup* level_ = nullptr;
     QCheckBox* everyone_ = nullptr;

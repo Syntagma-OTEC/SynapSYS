@@ -255,21 +255,21 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     // How this device tells of new posts here.
     QVBoxLayout* notify = panel_->addSection(text("label.postNotifications"), aboutTab);
     // The channel's own level, as its Notifications dialog sets it; the same as the category's leaves it following.
-    using Settings = network::NotifySettings;
+    using Notify = network::NotifySettings;
     const QString id = QString::number(channel);
     const QString category = QString::number(session_->categoryOfChannel(channel));
     auto* choice = new QComboBox(panel_);
-    choice->addItem(text("label.notifyAll"), static_cast<int>(Settings::Level::All));
-    choice->addItem(text("label.notifyMentions"), static_cast<int>(Settings::Level::Mentions));
-    choice->addItem(text("label.notifyOff"), static_cast<int>(Settings::Level::Nothing));
-    choice->setCurrentIndex(choice->findData(static_cast<int>(Settings::instance().levelFor(id, category, true))));
-    choice->setEnabled(Settings::instance().isOpen());
+    choice->addItem(text("label.notifyAll"), static_cast<int>(Notify::Level::All));
+    choice->addItem(text("label.notifyMentions"), static_cast<int>(Notify::Level::Mentions));
+    choice->addItem(text("label.notifyOff"), static_cast<int>(Notify::Level::Nothing));
+    choice->setCurrentIndex(choice->findData(static_cast<int>(Notify::instance().levelFor(id, category, true))));
+    choice->setEnabled(Notify::instance().isOpen());
     connect(choice, &QComboBox::currentIndexChanged, panel_, [choice, id, category] {
-        auto& settings = Settings::instance();
-        Settings::Place place = settings.place(Settings::Kind::Channel, id);
-        const auto picked = static_cast<Settings::Level>(choice->currentData().toInt());
-        place.level = settings.levelFor(QString(), category, true) == picked ? Settings::Level::Follow : picked;
-        settings.setPlace(Settings::Kind::Channel, id, place);
+        auto& settings = Notify::instance();
+        Notify::Settings place = settings.place(Notify::Kind::Channel, id);
+        const auto picked = static_cast<Notify::Level>(choice->currentData().toInt());
+        place.level = settings.levelFor(QString(), category, true) == picked ? Notify::Level::Follow : picked;
+        settings.setPlace(Notify::Kind::Channel, id, place);
     });
 
     notify->addWidget(choice);

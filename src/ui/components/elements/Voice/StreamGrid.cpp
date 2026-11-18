@@ -86,8 +86,8 @@ quint64 StreamGrid::focusedUser() const {
     return tiles_[focusedIndex()].userId;
 }
 
-QVector<StreamGrid::Place> StreamGrid::layoutTiles() const {
-    QVector<Place> out;
+QVector<StreamGrid::TileSlot> StreamGrid::layoutTiles() const {
+    QVector<TileSlot> out;
     const int n = int(tiles_.size());
     if (n == 0) return out;
 
@@ -132,8 +132,8 @@ void StreamGrid::paintEvent(QPaintEvent* e) {
     hits_.clear();
     exposed_ = e->rect();
     shown_.resize(tiles_.size());
-    const QVector<Place> places = layoutTiles();
-    for (const Place& place : places) paintTile(p, place);
+    const QVector<TileSlot> places = layoutTiles();
+    for (const TileSlot& place : places) paintTile(p, place);
 
     // A free cell of the strip says what it is for.
     if (!callMode_ && layout_ == StreamPanel::Layout::Focus && places.size() > 1 && places.size() - 1 < kStripCells) {
@@ -232,7 +232,7 @@ void StreamGrid::repaintChanged() {
         update();
         return;
     }
-    for (const Place& place : layoutTiles()) {
+    for (const TileSlot& place : layoutTiles()) {
         const bool captionMoved = place.kind == Kind::Big && fps_ != paintedFps_;
         if (captionMoved || !(shownFor(tiles_[place.index]) == shown_[place.index])) update(place.rect);
     }
@@ -255,7 +255,7 @@ void StreamGrid::notice(QPainter& p, const QRectF& box, int index, const QString
     hits_.append({ at, index, what });
 }
 
-void StreamGrid::paintTile(QPainter& p, const Place& place) {
+void StreamGrid::paintTile(QPainter& p, const TileSlot& place) {
     const StreamView& s = tiles_[place.index];
     const qreal ratio = devicePixelRatioF();
     const bool big = place.kind == Kind::Big;

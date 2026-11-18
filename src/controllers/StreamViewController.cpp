@@ -218,7 +218,7 @@ QVector<StreamPanel::TileSize> StreamViewController::windowTiles() const {
     for (StreamWindow* w : popped_) if (w) windows.append(w);
     if (fullScreen_) windows.append(fullScreen_);
     for (StreamWindow* w : windows)
-        for (const StreamGrid::Place& place : w->grid()->layoutTiles()) {
+        for (const StreamGrid::TileSlot& place : w->grid()->layoutTiles()) {
             const StreamView& v = w->grid()->tiles()[place.index];
             out.append({ v.userId, v.screen, v.camera, place.rect.size() });
         }
@@ -371,7 +371,7 @@ void StreamViewController::updateWatched() {
     if (page_ && streamingOpen() && inThisCall())
         for (const StreamPanel::TileSize& tile : page_->streamPanel()->tileSizes()) take(tile);
     if (page_ && page_->roomShare()->isVisible())
-        for (const StreamGrid::Place& place : page_->roomShare()->grid()->layoutTiles()) {
+        for (const StreamGrid::TileSlot& place : page_->roomShare()->grid()->layoutTiles()) {
             const StreamView& v = page_->roomShare()->grid()->tiles()[place.index];
             take({ v.userId, v.screen, v.camera, place.rect.size() });
         }

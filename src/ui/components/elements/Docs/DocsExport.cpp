@@ -62,7 +62,7 @@ DocsExport::DocsExport(const QVector<Page>& pages, Format format, const QString&
         const QVector<text_::Media> all = text_::mediaOf(p.media);
         for (const text_::Block& b : text_::blocks(p.body)) {
             if (b.kind != text_::Block::Kind::Media) continue;
-            for (const text_::Place& place : b.places)
+            for (const text_::FileSlot& place : b.places)
                 if (const text_::Media* m = text_::find(all, place.key); m && m->kind == text_::Media::Kind::Picture)
                     pictures_.insert(m->picture.id, m->picture);
         }
@@ -82,7 +82,7 @@ QVector<synapsys::utils::MessageMarkup::Attachment> DocsExport::picturesOf(const
     const QVector<text_::Media> all = text_::mediaOf(page.media);
     for (const text_::Block& b : text_::blocks(page.body)) {
         if (b.kind != text_::Block::Kind::Media) continue;
-        for (const text_::Place& place : b.places)
+        for (const text_::FileSlot& place : b.places)
             if (const text_::Media* m = text_::find(all, place.key); m && m->kind == text_::Media::Kind::Picture && !seen.contains(m->picture.id)) {
                 seen.insert(m->picture.id);
                 out.append(m->picture);
@@ -161,7 +161,7 @@ QString DocsExport::markdownOf(const Page& p, const std::function<QString(const 
         }
 
         // A row of files: each picture where it is, the rest by name.
-        for (const text_::Place& place : b.places) {
+        for (const text_::FileSlot& place : b.places) {
             const text_::Media* m = text_::find(all, place.key);
             const QString name = m && m->kind == text_::Media::Kind::Picture ? pictureName(m->picture.id) : QString();
             if (!name.isEmpty()) out += QStringLiteral("![%1](%2)\n\n").arg(place.caption, name);

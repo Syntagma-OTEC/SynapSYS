@@ -26,13 +26,13 @@ class MediaDock : public QFrame {
     Q_OBJECT
 public:
     /** @brief Where it is. */
-    enum class Place {
+    enum class Spot {
         Foot,   ///< Along a media channel's foot: everything.
         Card,   ///< Over a message's card: the card is its picture, one sound, nothing to step through.
         Side    ///< In the sidebar, away from where it plays: two lines, the buttons only.
     };
 
-    MediaDock(SoundQueue* queue, Place place, QWidget* parent = nullptr);
+    MediaDock(SoundQueue* queue, Spot place, QWidget* parent = nullptr);
 
     /** @return The queue it shows. */
     SoundQueue* queue() const { return queue_; }
@@ -58,7 +58,7 @@ private:
     void fitWidth();
 
     SoundQueue* queue_;
-    Place place_;
+    Spot place_;
 
     QLabel* cover_ = nullptr;
     QWidget* words_ = nullptr;

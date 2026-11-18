@@ -56,19 +56,19 @@ namespace {
     }
 }
 
-MediaDock::MediaDock(SoundQueue* queue, Place place, QWidget* parent) : QFrame(parent), queue_(queue), place_(place) {
+MediaDock::MediaDock(SoundQueue* queue, Spot place, QWidget* parent) : QFrame(parent), queue_(queue), place_(place) {
     Q_ASSERT(queue_);
     setObjectName(QStringLiteral("mediaDock"));
-    setProperty("inCard", place == Place::Card);
-    setProperty("inSidebar", place == Place::Side);
-    setFixedHeight(place == Place::Side ? kSideHeight : 64);
+    setProperty("inCard", place == Spot::Card);
+    setProperty("inSidebar", place == Spot::Side);
+    setFixedHeight(place == Spot::Side ? kSideHeight : 64);
 
     cover_ = new QLabel(this);
     cover_->setObjectName(QStringLiteral("mediaDockCover"));
-    const int cover = place == Place::Side ? kSideCover : kCover;
+    const int cover = place == Spot::Side ? kSideCover : kCover;
     cover_->setFixedSize(cover, cover);
     cover_->setAlignment(Qt::AlignCenter);
-    cover_->setVisible(place != Place::Card);
+    cover_->setVisible(place != Spot::Card);
 
     auto* words = new QVBoxLayout;
     words->setSpacing(0);
@@ -90,7 +90,7 @@ MediaDock::MediaDock(SoundQueue* queue, Place place, QWidget* parent) : QFrame(p
     play_ = new QPushButton(this);
     play_->setObjectName(QStringLiteral("mediaDockPlay"));
     play_->setCursor(Qt::PointingHandCursor);
-    const int disc = place == Place::Side ? 30 : 36;
+    const int disc = place == Spot::Side ? 30 : 36;
     play_->setFixedSize(disc, disc);
     play_->setIconSize(QSize(16, 16));
     next_ = iconButton(":/icons/assets/icons/media/next.svg", text("tooltip.dockNext"), 30, this);
@@ -118,7 +118,7 @@ MediaDock::MediaDock(SoundQueue* queue, Place place, QWidget* parent) : QFrame(p
     loop_ = iconButton(":/icons/assets/icons/media/loop.svg", text("tooltip.dockLoopAll"), 30, this);
     stop_ = iconButton(":/icons/assets/icons/close.svg", text("tooltip.dockStop"), 30, this);
 
-    if (place == Place::Side) {
+    if (place == Spot::Side) {
         // Two lines: what plays, then its buttons.
         auto* column = new QVBoxLayout(this);
         column->setContentsMargins(10, 8, 10, 8);
@@ -205,7 +205,7 @@ void MediaDock::showCurrent() {
 
     // Its cover, or the glyph for what it is.
     QPixmap shown;
-    const int cover = place_ == Place::Side ? kSideCover : kCover;
+    const int cover = place_ == Spot::Side ? kSideCover : kCover;
     if (!e.picture.id.isEmpty()) {
         const auto frame = AttachmentImages::instance().frameFor(e.picture, QSize(cover, cover), e.dm);
         if (frame.state == AttachmentImages::State::Ready) shown = frame.pixmap;
@@ -248,7 +248,7 @@ void MediaDock::showCurrent() {
                                                        16, themed(loop == SoundQueue::Loop::Off ? "text-primary" : "accent"))));
     loop_->setToolTip(loop == SoundQueue::Loop::Off ? text("tooltip.dockLoopAll")
                       : loop == SoundQueue::Loop::All ? text("tooltip.dockLoopOne") : text("tooltip.dockLoopOff"));
-    if (place_ == Place::Side) words_->setCursor(entry && !e.channelId.isEmpty() ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    if (place_ == Spot::Side) words_->setCursor(entry && !e.channelId.isEmpty() ? Qt::PointingHandCursor : Qt::ArrowCursor);
 
     // A video's own window has its controls.
     const bool sound = entry && !e.video;
@@ -267,7 +267,7 @@ void MediaDock::showTime() {
 }
 
 QSize MediaDock::minimumSizeHint() const {
-    return place_ == Place::Side ? QSize(0, kSideHeight) : QSize(kLeastWidth, 64);
+    return place_ == Spot::Side ? QSize(0, kSideHeight) : QSize(kLeastWidth, 64);
 }
 
 QSize MediaDock::sizeHint() const {
@@ -281,7 +281,7 @@ void MediaDock::resizeEvent(QResizeEvent* event) {
 
 void MediaDock::fitWidth() {
     const bool many = queue_->queue().size() > 1;
-    if (place_ == Place::Side) {
+    if (place_ == Spot::Side) {
         shuffle_->setVisible(many);
         loop_->setVisible(true);
         previous_->setVisible(many);
@@ -296,11 +296,11 @@ void MediaDock::fitWidth() {
     const int timeWidth = at_->fontMetrics().horizontalAdvance(QStringLiteral("00:00:00"));
     struct Part { QWidget* widget; int width; };
     const QVector<Part> fixedParts = {
-        { cover_, place_ == Place::Card ? 0 : kCover }, { play_, play_->width() }, { position_, position_->minimumWidth() },
+        { cover_, place_ == Spot::Card ? 0 : kCover }, { play_, play_->width() }, { position_, position_->minimumWidth() },
         { stop_, stop_->width() },
     };
-    int words = place_ == Place::Card ? 140 : 190;
-    bool volume = true, times = true, shuffle = many && place_ != Place::Card, loop = true, steps = many;
+    int words = place_ == Spot::Card ? 140 : 190;
+    bool volume = true, times = true, shuffle = many && place_ != Spot::Card, loop = true, steps = many;
 
     auto needed = [&] {
         int sum = 28 + words;

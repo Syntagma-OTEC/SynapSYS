@@ -133,7 +133,7 @@ bool NotifyAdapter::apply(const Context&, const QString& key, const QJsonValue& 
     else if (scope == QLatin1String("dm")) kind = NotifySettings::Kind::Dm;
     else return false;
 
-    NotifySettings::Place place;
+    NotifySettings::Settings place;
     if (value.isObject()) {
         const QJsonObject v = value.toObject();
         const int level = v.value("l").toInt(-1);
