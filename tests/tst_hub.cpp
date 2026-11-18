@@ -9,6 +9,9 @@
  * @author SashexSRB
  */
 
+#include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/HubChannelSource.h"
+#include "src/session/ClientSession.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubStore.h"
 #include "src/model/Message.h"
@@ -982,6 +985,30 @@ private slots:
         QVERIFY(!hubs.mayPost(key, news));
         QVERIFY(!hubs.mayEditChannels(key));
 
+        // The hub's channel sources answer from the same ranks: a member writes in the lobby, not in the announcements.
+        using synapsys::controller::ChannelAction;
+        synapsys::controller::HubChannelSource lobbySource(&hubs, key, kChannel);
+        synapsys::controller::HubChannelSource newsSource(&hubs, key, news);
+        QSignalSpy rights(&newsSource, &synapsys::controller::ChannelSource::rightsChanged);
+        QCOMPARE(lobbySource.place(), synapsys::model::Place::hubChannel(key, kChannel));
+        QVERIFY(lobbySource.can(ChannelAction::Post));
+        QVERIFY(!newsSource.can(ChannelAction::Post));
+        QVERIFY(!newsSource.can(ChannelAction::CreateAnnouncements));
+        QVERIFY(!lobbySource.can(ChannelAction::Pin));
+        QVERIFY(!lobbySource.can(ChannelAction::ManageMessages));
+        QVERIFY(!lobbySource.can(ChannelAction::ManageChannel));
+        QVERIFY(!lobbySource.can(ChannelAction::Join));   // a text channel holds no call
+        QVERIFY(!lobbySource.can(ChannelAction::ManageItems));
+
+        // With the hub channel open the channel views get its source; a channel of this server opened takes over.
+        synapsys::session::ClientSession session;
+        synapsys::controller::ChannelSources sources(&session, &hubs);
+        session.setCurrentHubChannel(key, kChannel);
+        QCOMPARE(sources.current()->place(), synapsys::model::Place::hubChannel(key, kChannel));
+        QVERIFY(sources.can(ChannelAction::Post));
+        session.setCurrentChannelId(7);
+        QCOMPARE(sources.current()->place(), synapsys::model::Place::channel(7));
+
         auto postJson = [&](int seq, const Keys& signer, const QString& userId, const QString& text, const QString& thread = QString()) {
             const QString postId = QStringLiteral("%1").arg(seq + (thread.isEmpty() ? 0 : 500), 32, 16, QLatin1Char('0'));
             const Act a{ own.pub, hub, kChannel, own.pub, userId, thread.isEmpty() ? QStringLiteral("post") : QStringLiteral("reply"), postId,
@@ -1013,6 +1040,13 @@ private slots:
         QCOMPARE(hubs.myRank(key), Rank::Admin);
         QVERIFY(hubs.mayPost(key, news));
         QVERIFY(hubs.mayEditChannels(key));
+        QVERIFY(!rights.isEmpty());
+        QVERIFY(newsSource.can(ChannelAction::Post));
+        QVERIFY(newsSource.can(ChannelAction::CreateAnnouncements));
+        QVERIFY(lobbySource.can(ChannelAction::Pin));
+        QVERIFY(lobbySource.can(ChannelAction::ManageMessages));
+        QVERIFY(lobbySource.can(ChannelAction::ManageChannel));
+        QVERIFY(!lobbySource.can(ChannelAction::CreateAnnouncements));   // not an announcement channel
         sent.clear();
         QCOMPARE(hubs.removeOther(rootId), synapsys::controller::HubController::ActError::None);
         QCOMPARE(sent.last().second.value("op").toString(), QStringLiteral("remove"));

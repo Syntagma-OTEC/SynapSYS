@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "src/controllers/hub/HubTrust.h"
 #include "src/controllers/hub/HubWire.h"
 
 #include <QHash>
@@ -79,6 +80,12 @@ namespace synapsys::controller {
 
         /** @brief Who this client is. */
         void setIdentity(Identity identity) { identity_ = std::move(identity); }
+
+        /** @return Who this client is, as setIdentity() said. */
+        const Identity& identity() const { return identity_; }
+
+        /** @return Every check of cards, posts and this account's signed acts (HubTrust.h). */
+        const HubTrust& trust() const { return trust_; }
 
         // --- What the server says ---
 
@@ -580,13 +587,7 @@ namespace synapsys::controller {
         /** @return One post's check against what is held, in the open channel. */
         hubwire::Verdict verifyPost(const hubwire::Post& post) const;
 
-        /** @return One post's check against what is held, in a channel of a hub. */
-        hubwire::Verdict verifyPostIn(const QString& hubKey, const QString& channelId, const hubwire::Post& post) const;
-
         void onSearch(const QJsonObject& obj);
-
-        /** @brief Takes off an edit that does not verify from a post that does (finding 10, review 2). */
-        static void stripForgedEdit(hubwire::Post& post, const hubwire::Verdict& verdict);
 
         /** @brief Asks for a page of the open search from @p offset. */
         void askSearch(int offset);
@@ -603,13 +604,6 @@ namespace synapsys::controller {
 
         /** @brief Adds a card to a hub's cards (one per signing key, the newest kept); false when nothing held changed. */
         bool addCard(const QString& hubKey, hubwire::Card card);
-
-        /** @return Whether a held card verifies and, for this server's own people in a hub hosted elsewhere, matches what
-         *          this client knows of them (finding 2). */
-        bool cardOk(const QString& hubKey, const hubwire::Card& card) const;
-
-        /** @return The author's server key for checks (D5). */
-        hubwire::ServerKey authorKey(const QString& hubKey, const QString& fp) const;
 
         /** @return Whether the post settles one of this account's waiting posts in a hub (stored): it is dropped then. */
         bool settle(const QString& hubKey, const QString& postId);
@@ -633,9 +627,6 @@ namespace synapsys::controller {
         /** @brief Makes, signs, keeps and sends one act in a hub (hub, ids, time filled in here). */
         ActError actIn(const QString& hubKey, hubwire::WaitingOp w);
 
-        /** @brief Signs @p op again with a new time. */
-        bool sign(hubwire::WaitingOp& op) const;
-
         /** @brief Marks a channel read up to its newest post. */
         void markRead(const QString& hubKey, const QString& channelId);
 
@@ -651,6 +642,7 @@ namespace synapsys::controller {
 
         std::function<bool(quint32, const QJsonObject&)> send_;
         Identity identity_;
+        HubTrust trust_{ *this };
 
         QVector<hubwire::Hub> hubs_;
         bool listPending_ = false;
@@ -670,7 +662,6 @@ namespace synapsys::controller {
         QHash<QString, int> membersPending_;      ///< Hub key -> offset asked for.
         QSet<QString> picturesAsked_;             ///< "<hubKey>|<hash>".
         QSet<QString> myReactions_;               ///< "<hubKey>|<postId>|<emoji>" this account reacted with, as seen here.
-        mutable QHash<QString, bool> cardOk_;     ///< "<hubKey>|<memberKey>|<signPub>|<issuedAt>" -> verified.
         QStringList readOrder_;                   ///< reads_' keys, oldest first, for the cap.
         QVector<hubwire::WaitingOp> unsend_;      ///< Taken back while offline.
         int picturesInFlight_ = 0;
@@ -714,12 +705,8 @@ namespace synapsys::controller {
         // 17g-7:
         QHash<QString, QString> pendingMoves_;    ///< New hub key -> the old host (fp) a list named it away from, waiting for proof.
         QPair<QString, QString> reopen_;          ///< The new hub key and channel to open again once its move is proven (it was open).
-        mutable QHash<QByteArray, hubwire::Verdict> verdicts_;   ///< verdictKey() -> its verdict (review E-M1), cleared at kVerdictsKept.
         QTimer* reloadTimer_ = nullptr;           ///< Coalesces "reload" events of the open hub.
         QString reloadHub_;                       ///< The hub a reload is due for.
         int reloadWaits_ = 0;                     ///< Times the reload waited for a page on its way.
-
-        /** @brief Verdicts kept before the cache starts again (each a 32-byte key). */
-        static constexpr int kVerdictsKept = 20000;
     };
 }

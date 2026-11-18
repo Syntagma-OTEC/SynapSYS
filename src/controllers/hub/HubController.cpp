@@ -206,12 +206,11 @@ void HubController::onSignedOut() {
     reads_.clear();
     readOrder_.clear();
     myReactions_.clear();
-    cardOk_.clear();
+    trust_.forget();
     formerHosts_.clear();
     chainSeen_.clear();
     pendingMoves_.clear();
     reopen_ = {};
-    verdicts_.clear();
     reloadTimer_->stop();
     reloadHub_.clear();
     storeAccount_.clear();
@@ -231,7 +230,7 @@ void HubController::peersChanged() {
         formerHosts_.remove(it.key());
         it = chainSeen_.erase(it);
     }
-    cardOk_.clear();
+    trust_.forget();
     recheck();
     emit postsChanged();
     emit hubsChanged();
@@ -584,39 +583,7 @@ bool HubController::addCard(const QString& key, Card c) {
     return true;
 }
 
-ServerKey HubController::authorKey(const QString& key, const QString& fp) const {
-    const auto linked = [](const QString& serverFp) {
-        const auto s = network::PlexusPeersStore::instance().byFingerprint(serverFp);
-        return s && s->linked ? s->key : QByteArray();
-    };
-    const MembersState& state = members(key);
-    const ServerKey found = keyForServer(fp, ownFingerprint(), identity_.serverKey ? identity_.serverKey() : QByteArray(), linked,
-                                         state.servers);
-    if (found.source != KeySource::Unknown) return found;
 
-    // A server that left the hub is in no list any more: the key its members' cards carry stands in (held to the
-    // fingerprint when it was taken).
-    const auto kept = state.leftKeys.constFind(fp);
-    return kept != state.leftKeys.constEnd() ? ServerKey{ *kept, KeySource::ViaHost } : ServerKey{};
-}
-
-bool HubController::cardOk(const QString& key, const Card& c) const {
-    const QString cacheKey = key + QLatin1Char('|') + c.key() + QLatin1Char('|') + QString::fromLatin1(c.signPub.toHex())
-                           + QLatin1Char('|') + QString::number(c.issuedAt) + QLatin1Char('|') + c.host;
-    if (const auto it = cardOk_.constFind(cacheKey); it != cardOk_.constEnd()) return *it;
-    const Hub* h = hub(key);
-    // Under the host key it was issued for (protocol 68: a former host's, vouched for by the chain).
-    bool okay = h && cardVerifies(authorKey(key, c.fp), hostKeys(key).of(c.host), h->hub, c);
-
-    // This server's own people in a hub hosted elsewhere: the card says what this client knows of them, or it is
-    // refused (finding 2: the host could swap in a card from an old join).
-    if (okay && h && !h->hostFp.isEmpty() && c.fp.isEmpty() && identity_.localMember)
-        if (const auto known = identity_.localMember(c.userId))
-            okay = known->first == c.username && (known->second.isEmpty() || known->second == c.displayName);
-    if (cardOk_.size() > 20000) cardOk_.clear();
-    cardOk_.insert(cacheKey, okay);
-    return okay;
-}
 
 void HubController::markMine(Post& post) const {
     const Hub* h = hub(openHub_);
@@ -755,7 +722,7 @@ void HubController::onEvent(const QJsonObject& obj) {
             if (!known) {
                 srv->members = 0;
                 m.servers.append(*srv);
-                cardOk_.clear();
+                trust_.forget();
                 serverAdded = true;
             }
         }
@@ -765,7 +732,7 @@ void HubController::onEvent(const QJsonObject& obj) {
         // The same word again (a repeated event, a host replaying it): nothing changed, nothing is checked or drawn
         // again (review E-M1).
         if (!serverAdded && !cardAdded && m.order.contains(mk)) return;
-        if (!cardOk(key, card)) {
+        if (!trust_.cardOk(key, card)) {
             emit membersChanged(key);
             return;
         }
@@ -951,7 +918,7 @@ void HubController::onMembers(const QJsonObject& obj) {
             state.admins = page.admins;
             for (ServerEntry& s : page.servers) s.fp = ownOrFp(s.fp);
             state.servers = page.servers;
-            cardOk_.clear();   // the host's word on servers may have changed
+            trust_.forget();   // the host's word on servers may have changed
         }
     }
     for (const Card& c : std::as_const(page.members)) {
@@ -1009,7 +976,7 @@ const Card* HubController::card(const QString& key, const QString& fp, const QSt
     // The newest card that verifies: only signed fields are ever shown (finding 2).
     const Card* best = nullptr;
     for (const Card& c : *held)
-        if ((!best || c.issuedAt > best->issuedAt) && cardOk(key, c)) best = &c;
+        if ((!best || c.issuedAt > best->issuedAt) && trust_.cardOk(key, c)) best = &c;
     return best;
 }
 
@@ -1074,7 +1041,7 @@ QString HubController::vouched(const QString& alias, const QString& fp) const {
 
 QByteArray HubController::serverKeyOf(const QString& key, const QString& fp) const {
     // The key D5 would check a card with: own, linked, or vouched for by the host and matching the fingerprint.
-    return authorKey(key, ownOrFp(fp)).key;
+    return trust_.authorKey(key, ownOrFp(fp)).key;
 }
 
 QString HubController::serverIconOf(const QString& key, const QString& fp) const {
@@ -1117,51 +1084,11 @@ void HubController::onAvatar(const QJsonObject& obj) {
 // --- Checks --------------------------------------------------------------------------------------------------
 
 Verdict HubController::verifyPost(const Post& post) const {
-    return verifyPostIn(openHub_, openChannel_, post);
+    return trust_.verify(openHub_, openChannel_, post);
 }
 
-Verdict HubController::verifyPostIn(const QString& key, const QString& channelId, const Post& post) const {
-    const Hub* h = hub(key);
-    if (!h) return {};
 
-    // The signing keys of the author's cards that verify (each card checked once: cardOk_ keeps the answer).
-    QVector<QByteArray> keys;
-    const auto it = members_.constFind(key);
-    if (it != members_.constEnd())
-        for (const Card& c : it->cards.value(memberKey(post.authorFp, post.authorId)))
-            if (cardOk(key, c)) keys.append(c.signPub);
-    if (keys.isEmpty()) {
-        // None that verifies: none held at all, or the held ones fail.
-        Verdict v;
-        const bool anyHeld = it != members_.constEnd() && !it->cards.value(memberKey(post.authorFp, post.authorId)).isEmpty();
-        v.check = !anyHeld ? Check::NoCard : authorKey(key, post.authorFp).source == KeySource::Unknown ? Check::NoKey : Check::BadCard;
-        return v;
-    }
-    std::sort(keys.begin(), keys.end());
 
-    // The same post against the same keys has the same verdict (review E-M1): it is worked out once. The key holds
-    // everything the verdict depends on, so a card, server key or chain that changes asks again by itself.
-    const HostKeys hosts = hostKeys(key);
-    const ServerKey author = authorKey(key, post.authorFp);
-    const QByteArray cacheKey = verdictKey(post, hosts, h->hub, channelId, keys, author);
-    if (const auto known = verdicts_.constFind(cacheKey); known != verdicts_.constEnd()) return *known;
-    const Verdict v = verifyPostKeys(post, hosts, h->hub, channelId, keys, author);
-    if (verdicts_.size() >= kVerdictsKept) verdicts_.clear();
-    verdicts_.insert(cacheKey, v);
-    return v;
-}
-
-void HubController::stripForgedEdit(Post& post, const Verdict& verdict) {
-    // A post that verifies but whose edit does not: the post's own words and files stay (finding 10). One that does not
-    // verify is not shown at all, and keeps its edit for a later check.
-    if (verdict.check != Check::Valid || !post.edited || verdict.editValid) return;
-    post.edited = false;
-    post.editText.clear();
-    post.editSig.clear();
-    post.editTime = 0;
-    post.editFiles.clear();
-    post.editHost.clear();
-}
 
 bool HubController::recheck(const QString& author) {
     // Held posts are the verified versions, or the failed ones as they came: checked again with the cards held now.
@@ -1169,9 +1096,9 @@ bool HubController::recheck(const QString& author) {
     bool changed = false;
     const auto one = [&](const QString& channelId, Post& p, Check& check) {
         if (!author.isEmpty() && memberKey(p.authorFp, p.authorId) != author) return;
-        const Verdict v = verifyPostIn(openHub_, channelId, p);
+        const Verdict v = trust_.verify(openHub_, channelId, p);
         const bool hadEdit = p.edited;
-        stripForgedEdit(p, v);
+        HubTrust::stripForgedEdit(p, v);
         changed = changed || check != v.check || hadEdit != p.edited;
         check = v.check;
     };
@@ -1201,16 +1128,6 @@ bool HubController::recheck(const QString& author) {
 
 // --- Acts ----------------------------------------------------------------------------------------------------
 
-bool HubController::sign(WaitingOp& op) const {
-    const Hub* h = hub(op.hubKey());
-    if (!h || !identity_.signPrivateKey || !identity_.serverKey || !identity_.userId) return false;
-    // Never for no host key (a Retry after a move to a host whose key is not known yet): that act could verify nowhere.
-    if (hostKey(*h).size() != 32) return false;
-    const Act a{ hostKey(*h), op.hub, op.channel, identity_.serverKey(), identity_.userId(), op.op, op.postId, op.timeMs,
-                 payloadFor(op) };
-    op.sig = signAct(identity_.signPrivateKey(), a);
-    return op.sig.size() == 64;
-}
 
 HubController::ActError HubController::act(const QString& op, const QString& postId, const QString& text, const QString& emoji,
                                            const QVector<FileRef>& files) {
@@ -1259,7 +1176,7 @@ HubController::ActError HubController::actIn(const QString& key, WaitingOp w) {
     }
     w.timeMs = now();
     w.queuedMs = w.timeMs;
-    if (hostKey(*h).isEmpty() || !sign(w)) return ActError::NoKey;
+    if (hostKey(*h).isEmpty() || !trust_.sign(w)) return ActError::NoKey;
 
     if ((w.op == QLatin1String("react") || w.op == QLatin1String("unreact")) && myReactions_.size() < 10000) {
         const QString mark = key + QLatin1Char('|') + w.postId + QLatin1Char('|') + w.emoji;
@@ -1432,7 +1349,7 @@ void HubController::retry(const QString& opId) {
         again.state = WaitingOp::State::Sending;
         again.retried = true;
         again.error.clear();
-        if (!sign(again)) return;
+        if (!trust_.sign(again)) return;
         w = again;
         saveSoon();
         if (connected_) send(MAGIC_HUB_OP, opBody(w));
@@ -1457,7 +1374,7 @@ void HubController::retryWith(const QString& opId, const QString& typed, const Q
         again.state = WaitingOp::State::Sending;
         again.retried = true;
         again.error.clear();
-        if (!sign(again)) return;
+        if (!trust_.sign(again)) return;
         w = again;
         saveSoon();
         if (connected_) send(MAGIC_HUB_OP, opBody(w));
@@ -1526,7 +1443,7 @@ QVector<Post> HubController::takeListPage(const QJsonArray& list, QHash<QString,
         seen.insert(p->postId);
         p->authorFp = ownOrFp(p->authorFp);
         const Verdict verdict = verifyPost(*p);
-        stripForgedEdit(*p, verdict);
+        HubTrust::stripForgedEdit(*p, verdict);
         checks.insert(p->postId, verdict.check);
         out.append(*p);
     }
@@ -2244,8 +2161,8 @@ void HubController::onSearch(const QJsonObject& obj) {
         if (!channel(key, f.channel)) continue;
         if (std::any_of(search_.found.begin(), search_.found.end(), [&](const Found& x) { return x.post.postId == f.post.postId; })) continue;
         // Only what verifies is shown, in the channel the post is in (its signature names it); a forged edit is not.
-        const Verdict verdict = verifyPostIn(key, f.channel, f.post);
-        stripForgedEdit(f.post, verdict);
+        const Verdict verdict = trust_.verify(key, f.channel, f.post);
+        HubTrust::stripForgedEdit(f.post, verdict);
         search_.checks.insert(f.post.postId, verdict.check);
         search_.found.append(f);
     }
@@ -2314,7 +2231,7 @@ void HubController::takeHosts(const QString& key, const QJsonObject& obj) {
     formerHosts_.insert(key, *keys);
 
     // Cards checked before under no key, or another, are checked again; the open channel's posts too.
-    cardOk_.clear();
+    trust_.forget();
     if (key == openHub_) recheck();
 
     // A move the list named without proof is followed once this chain names the old host (review E-M2).
@@ -2453,7 +2370,7 @@ void HubController::rekey(const QString& oldFp, const QString& hubId, const QStr
     // The old host's chain is not the new host's: pages from there bring theirs.
     formerHosts_.remove(from);
     chainSeen_.remove(from);
-    cardOk_.clear();
+    trust_.forget();
 
     // Marks kept by hub key: reactions as seen here, pictures asked for.
     const auto follow = [&](QSet<QString>& marks) {

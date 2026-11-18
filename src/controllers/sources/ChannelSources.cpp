@@ -6,19 +6,26 @@
 #include "ChannelSources.h"
 
 #include "src/controllers/sources/HomeChannelSource.h"
+#include "src/controllers/sources/HubChannelSource.h"
 #include "src/session/ClientSession.h"
 
 namespace synapsys::controller {
 
-ChannelSources::ChannelSources(session::ClientSession* session, QObject* parent) : QObject(parent), session_(session) {}
+ChannelSources::ChannelSources(session::ClientSession* session, const HubController* hubs, QObject* parent)
+    : QObject(parent), session_(session), hubs_(hubs) {}
 
 ChannelSources::~ChannelSources() = default;
 
 ChannelSource* ChannelSources::current() const {
-    const quint64 channel = session_->currentChannelId();
-    if (channel == 0) return nullptr;
-    if (!home_ || home_->channelId() != channel) home_ = std::make_unique<HomeChannelSource>(session_, channel);
-    return home_.get();
+    if (const quint64 channel = session_->currentChannelId(); channel != 0) {
+        if (!home_ || home_->channelId() != channel) home_ = std::make_unique<HomeChannelSource>(session_, channel);
+        return home_.get();
+    }
+
+    const model::Place place = session_->currentPlace();
+    if (place.kind != model::PlaceKind::HubChannel || !hubs_) return nullptr;
+    if (!hub_ || hub_->place() != place) hub_ = std::make_unique<HubChannelSource>(hubs_, place.hubId, place.id);
+    return hub_.get();
 }
 
 bool ChannelSources::can(ChannelAction action) const {

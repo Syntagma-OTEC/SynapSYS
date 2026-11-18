@@ -24,7 +24,7 @@ class TestChannelSources : public QObject {
 private slots:
     void nothingOpenMayNothing() {
         session::ClientSession s;
-        controller::ChannelSources sources(&s);
+        controller::ChannelSources sources(&s, nullptr);
         QVERIFY(!sources.current());
         QVERIFY(!sources.can(ChannelAction::Post));
     }
@@ -32,7 +32,7 @@ private slots:
     // can() answers what canIn() answers for the open channel, action by action.
     void canMatchesThePermissions() {
         session::ClientSession s;
-        controller::ChannelSources sources(&s);
+        controller::ChannelSources sources(&s, nullptr);
         s.setChannelTypes({ { 7, model::ChannelType::Text } });
         grant(s, { { 7, model::SendMessages | model::AttachFiles | model::Connect | model::Whisper } });
         s.setCurrentChannelId(7);
@@ -57,7 +57,7 @@ private slots:
     // Managing items takes the type's own permission; a text channel has none to grant.
     void manageItemsFollowsTheType() {
         session::ClientSession s;
-        controller::ChannelSources sources(&s);
+        controller::ChannelSources sources(&s, nullptr);
         s.setChannelTypes({ { 7, model::ChannelType::Text }, { 8, model::ChannelType::Announcements } });
         grant(s, { { 7, model::ManageAnnouncements }, { 8, model::ManageAnnouncements } });
         s.setCurrentChannelId(7);
@@ -69,7 +69,7 @@ private slots:
     // The source follows the channel; a conversation over it leaves the channel views, and so the source, as they are.
     void followsTheOpenChannel() {
         session::ClientSession s;
-        controller::ChannelSources sources(&s);
+        controller::ChannelSources sources(&s, nullptr);
         s.setCurrentChannelId(7);
         QCOMPARE(sources.current()->place(), model::Place::channel(7));
         s.setCurrentChannelId(8);
@@ -85,7 +85,7 @@ private slots:
 
     void newPermissionsSayRightsChanged() {
         session::ClientSession s;
-        controller::ChannelSources sources(&s);
+        controller::ChannelSources sources(&s, nullptr);
         s.setCurrentChannelId(7);
         QSignalSpy spy(sources.current(), &controller::ChannelSource::rightsChanged);
         grant(s, { { 7, model::SendMessages } });

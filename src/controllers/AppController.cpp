@@ -152,7 +152,8 @@ AppController::AppController(
     appLock_              = new AppLockController(uiController, authController_, socketManager, serverListController_,
                                                   session_, this);
     // The source of the channel the channel views show: what they may do there (can()), and later what they show.
-    channelSources_       = new ChannelSources(session_, this);
+    hubController_        = new synapsys::controller::HubController(this);
+    channelSources_       = new ChannelSources(session_, hubController_, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, channelSources_, this);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
@@ -1047,7 +1048,6 @@ void AppController::connectSignals() {
             &synapsys::controller::PlexusUiController::picturesStored);
 
     // --- Plexus Hub (17g-5): the hubs, their channels and posts, and Settings › Plexus › Hubs ---------------
-    hubController_ = new synapsys::controller::HubController(this);
     hubController_->setSender([this](quint32 magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
     synapsys::controller::HubController::Identity hubIdentity;
     hubIdentity.serverKey = [this] { return socketManager->currentServerIdentityKey(); };
