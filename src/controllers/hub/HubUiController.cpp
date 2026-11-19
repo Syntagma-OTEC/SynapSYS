@@ -194,10 +194,9 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     });
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, threadPanel_->view(), [this] { threadPanel_->view()->viewport()->update(); });
 
-    // 17h-fix: a send shows as waiting only once it is kWaitShownMs old: the rows again then.
-    waitTimer_ = new QTimer(this);
-    waitTimer_->setSingleShot(true);
-    connect(waitTimer_, &QTimer::timeout, this, [this] {
+    // 17h-fix: a send shows as waiting only once it is old enough (SendWaitGate): the rows again then.
+    waitGate_ = new SendWaitGate(this);
+    connect(waitGate_, &SendWaitGate::due, this, [this] {
         refreshPosts();
         refreshThread();
     });
@@ -1602,30 +1601,11 @@ void HubUiController::refreshPosts() {
         rows.append(messageFor(key, p, check));
     }
 
-    // What waits to send, under the posts (D12): "Waiting to send · n", then each. A send younger than kWaitShownMs is a
-    // plain row where its post will be, no line, no state (17h-fix): one confirmed sooner shows no waiting at all.
+    // What waits to send, under the posts (D12).
     const QVector<WaitingOp> waiting = hubs_->waitingPosts(key, hubs_->openChannel());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const qsizetype due = std::count_if(waiting.cbegin(), waiting.cend(), [now](const WaitingOp& w) { return waitShown(w, now); });
     waitingShown_ = !waiting.isEmpty();
-    if (!waiting.isEmpty()) {
-        if (due > 0) {
-            const qint64 newest = waiting.last().timeMs;
-            model::Message line(QString(), text("label.hubWaitingToSend").arg(due), QDateTime::fromMSecsSinceEpoch(newest).toUTC());
-            line.setId(QStringLiteral("divider-hubwaiting"));
-            rows.append(line);
-        }
-        const quint64 me = authorOf(key, QString(), ownId);
-        for (const WaitingOp& w : waiting) {
-            registerFiles(key, w.files);
-            model::Message m(QString(), viewText(key, showMentions(key, w.text), w.files), QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
-            m.setId(QStringLiteral("hubwait-") + w.opId);
-            m.setUserId(me);
-            m.setUsername(names_.value(me));
-            rows.append(m);
-        }
-        scheduleWaitShown(waiting, now);
-    }
+    rows.append(waitingRows(key, waiting, now));
     if (!names_.contains(self)) authorOf(key, QString(), ownId);
 
     UiMessageDelegate* delegate = view->delegate();
@@ -1889,7 +1869,7 @@ QString HubUiController::excerptOf(const QString& key, const Post& post, Check c
     if (check != Check::Valid) return text("label.hubQuietRow").arg(addressOf(key, post.authorFp, post.authorId));
     // The words alone: never a file token (it holds the file's key).
     // Mentions by name (17h-fix); another server's tokens as words.
-    QString words = plainMentions(key, plexuspeople::neutralizeRemote(utils::MessageMarkup::body(post.shownText()),
+    QString words = hubs_->plainMentions(key, plexuspeople::neutralizeRemote(utils::MessageMarkup::body(post.shownText()),
                                                                       DmMessageController::neutralWords())).left(400);
     words.replace(QLatin1Char('\n'), QLatin1Char(' '));
     return words.simplified();
@@ -2013,28 +1993,10 @@ void HubUiController::refreshThread() {
         rows.append(messageFor(key, p, check));
     }
     const QString ownId = QString::number(session_->user().userId());
-    // As the channel's (17h-fix): a reply shows as waiting only once it is kWaitShownMs old.
+    // What waits to send, under the replies, as under the channel's posts.
     const QVector<WaitingOp> waiting = hubs_->waitingReplies();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const qsizetype due = std::count_if(waiting.cbegin(), waiting.cend(), [now](const WaitingOp& w) { return waitShown(w, now); });
-    if (!waiting.isEmpty()) {
-        if (due > 0) {
-            model::Message waitLine(QString(), text("label.hubWaitingToSend").arg(due),
-                                    QDateTime::fromMSecsSinceEpoch(waiting.last().timeMs).toUTC());
-            waitLine.setId(QStringLiteral("divider-hubwaiting"));
-            rows.append(waitLine);
-        }
-        scheduleWaitShown(waiting, now);
-        const quint64 me = authorOf(key, QString(), ownId);
-        for (const WaitingOp& w : waiting) {
-            registerFiles(key, w.files);
-            model::Message m(QString(), viewText(key, showMentions(key, w.text), w.files), QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
-            m.setId(QStringLiteral("hubwait-") + w.opId);
-            m.setUserId(me);
-            m.setUsername(names_.value(me));
-            rows.append(m);
-        }
-    }
+    rows.append(waitingRows(key, waiting, now));
     const quint64 self = numberOf(QString(), ownId);
     if (!names_.contains(self)) authorOf(key, QString(), ownId);
     threadDelegate_->setCurrentUsername(names_.value(self));
@@ -2333,20 +2295,6 @@ QString HubUiController::showMentions(const QString& key, const QString& words) 
     });
 }
 
-QString HubUiController::plainMentions(const QString& key, const QString& words) const {
-    const QString own = hubs_->ownFingerprint();
-    const auto neutral = DmMessageController::neutralWords();
-    return mapMentions(words, [&](const QString& wireFp, const QString& userId) -> QString {
-        const QString fp = wireFp == own ? QString() : wireFp;
-        const Card* c = hubs_->card(key, fp, userId);
-        if (!c || c->username.isEmpty()) return neutral.someone;
-        return QLatin1Char('@') + (fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + hubs_->serverName(key, fp));
-    }, [&](const QString& channelId) -> QString {
-        const Channel* ch = hubs_->channel(key, channelId);
-        return ch ? QLatin1Char('#') + ch->name : neutral.channel;
-    });
-}
-
 QString HubUiController::typedAgain(const QString& body) const {
     static const QRegularExpression token(QStringLiteral("<([@#])([0-9]{1,20})>"));
     QString out;
@@ -2587,20 +2535,38 @@ void HubUiController::applyControls() {
 
 bool HubUiController::waitShown(const WaitingOp& op, qint64 nowMs) {
     if (op.state == WaitingOp::State::Expired || op.state == WaitingOp::State::Refused) return true;
-    return op.timeMs <= 0 || nowMs - op.timeMs >= kWaitShownMs;
+    return SendWaitGate::shown(op.timeMs, nowMs);
+}
+
+QList<model::Message> HubUiController::waitingRows(const QString& key, const QVector<WaitingOp>& waiting, qint64 nowMs) {
+    // "Waiting to send · n" once any send is old enough to show as waiting, then each send where its post will be. A
+    // younger one is a plain row with no line and no state (17h-fix): one confirmed sooner shows no waiting at all.
+    QList<model::Message> rows;
+    if (waiting.isEmpty()) return rows;
+    const qsizetype due = std::count_if(waiting.cbegin(), waiting.cend(), [nowMs](const WaitingOp& w) { return waitShown(w, nowMs); });
+    if (due > 0) {
+        model::Message line(QString(), text("label.hubWaitingToSend").arg(due), QDateTime::fromMSecsSinceEpoch(waiting.last().timeMs).toUTC());
+        line.setId(QStringLiteral("divider-hubwaiting"));
+        rows.append(line);
+    }
+
+    const quint64 me = authorOf(key, QString(), QString::number(session_->user().userId()));
+    for (const WaitingOp& w : waiting) {
+        registerFiles(key, w.files);
+        model::Message m(QString(), viewText(key, showMentions(key, w.text), w.files), QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
+        m.setId(QStringLiteral("hubwait-") + w.opId);
+        m.setUserId(me);
+        m.setUsername(names_.value(me));
+        rows.append(m);
+    }
+    scheduleWaitShown(waiting, nowMs);
+    return rows;
 }
 
 void HubUiController::scheduleWaitShown(const QVector<WaitingOp>& waiting, qint64 nowMs) {
-    // The youngest send not shown as waiting yet: the rows again once it turns kWaitShownMs old (a confirmation sooner
-    // takes it away first, and nothing shows).
-    qint64 due = -1;
+    // The rows again once the youngest send turns old enough (a confirmation sooner takes it away, and nothing shows).
     for (const WaitingOp& w : waiting)
-        if (!waitShown(w, nowMs)) {
-            const qint64 left = kWaitShownMs - (nowMs - w.timeMs);
-            if (due < 0 || left < due) due = left;
-        }
-    if (due < 0) return;
-    if (!waitTimer_->isActive() || waitTimer_->remainingTime() > due) waitTimer_->start(int(std::clamp<qint64>(due + 20, 20, kWaitShownMs + 20)));
+        if (!waitShown(w, nowMs)) waitGate_->wakeFor(w.timeMs, nowMs);
 }
 
 // --- Why? ----------------------------------------------------------------------------------------------------

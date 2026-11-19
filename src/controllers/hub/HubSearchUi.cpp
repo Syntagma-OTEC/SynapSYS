@@ -331,7 +331,7 @@ void HubSearchUi::refresh() {
         const Card* card = check == Check::Valid ? hubs_->card(key, f.post.authorFp, f.post.authorId) : nullptr;
         const QString author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : address;
         // Only verified words, mentions as names (17h-fix); one that fails says so, as its row does.
-        const QString words = check == Check::Valid ? utils::MessageMarkup::body(plainMentions(key, f.post.shownText())).left(kExcerptLength)
+        const QString words = check == Check::Valid ? utils::MessageMarkup::body(hubs_->plainMentions(key, f.post.shownText())).left(kExcerptLength)
                                                     : text("label.hubQuietRow").arg(address);
         results.append({ f.post.postId, f.channel, where, author, QDateTime::fromMSecsSinceEpoch(f.post.stored > 0 ? f.post.stored : f.post.time).toUTC(),
                          words });
@@ -342,21 +342,6 @@ void HubSearchUi::refresh() {
     panel_->setResults(results, std::max(0, state.total - leftOut_), state.more, append, model::search::terms(words_));
     // A later page that did not come: what was found stays, the reason beside its count (review 7).
     if (!state.moreError.isEmpty()) panel_->setNote(words(state.moreError));
-}
-
-QString HubSearchUi::plainMentions(const QString& key, const QString& words) const {
-    // As the hub's own excerpts show them: "@name" (another server's person "@name@alias"), "#channel"; what is not known
-    // here as the words a linked server's unknown token gets.
-    const QString own = hubs_->ownFingerprint();
-    return mapMentions(words, [&](const QString& wireFp, const QString& userId) -> QString {
-        const QString fp = wireFp == own ? QString() : wireFp;
-        const Card* c = hubs_->card(key, fp, userId);
-        if (!c || c->username.isEmpty()) return QCoreApplication::translate("DmMessageController", "label.remoteMention");
-        return QLatin1Char('@') + (fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + hubs_->serverName(key, fp));
-    }, [&](const QString& channelId) -> QString {
-        const Channel* ch = hubs_->channel(key, channelId);
-        return ch ? QLatin1Char('#') + ch->name : QCoreApplication::translate("DmMessageController", "label.remoteChannel");
-    });
 }
 
 void HubSearchUi::activate(int index) {

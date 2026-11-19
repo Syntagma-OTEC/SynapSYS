@@ -105,12 +105,6 @@ namespace synapsys::controller::plexusui {
     };
 
     /** @return The line a send in @p state shows while its server's link is @p linkUp. */
-    /** @brief How old a queued send is before it shows as waiting (17h-fix): one delivered sooner shows nothing. */
-    inline constexpr qint64 kWaitShownMs = 5000;
-
-    /** @return Whether a send that went at @p sentMs shows as waiting at @p nowMs (an unknown time counts as old). */
-    inline bool waitShown(qint64 sentMs, qint64 nowMs) { return sentMs <= 0 || nowMs - sentMs >= kWaitShownMs; }
-
     inline SendLine sendLine(dmwire::SendState state, bool linkUp) {
         switch (state) {
             case dmwire::SendState::Queued:  return linkUp ? SendLine::None : SendLine::Waiting;

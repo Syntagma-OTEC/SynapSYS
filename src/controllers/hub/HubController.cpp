@@ -13,6 +13,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/utils/AvatarStore.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1031,6 +1032,19 @@ QString HubController::serverName(const QString& key, const QString& fp) const {
     // Only the host's word: never a name this client uses for another server (finding 5).
     const ServerEntry* s = server(key, wanted);
     return vouched(s ? s->alias : QString(), wanted);
+}
+
+QString HubController::plainMentions(const QString& key, const QString& words) const {
+    const QString own = ownFingerprint();
+    return mapMentions(words, [&](const QString& wireFp, const QString& userId) -> QString {
+        const QString fp = wireFp == own ? QString() : wireFp;
+        const Card* c = card(key, fp, userId);
+        if (!c || c->username.isEmpty()) return QCoreApplication::translate("DmMessageController", "label.remoteMention");
+        return QLatin1Char('@') + (fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + serverName(key, fp));
+    }, [&](const QString& channelId) -> QString {
+        const Channel* ch = channel(key, channelId);
+        return ch ? QLatin1Char('#') + ch->name : QCoreApplication::translate("DmMessageController", "label.remoteChannel");
+    });
 }
 
 QString HubController::vouched(const QString& alias, const QString& fp) const {

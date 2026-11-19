@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "src/controllers/SendWaitGate.h"
 #include "src/controllers/hub/HubWire.h"
 #include "src/model/Message.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -221,10 +222,7 @@ namespace synapsys::controller {
         /** @return A post's right-click menu at @p globalPos, open; nullptr when nothing is offered (UI harness too). */
         QMenu* openPostMenu(UiMessageView* list, const QModelIndex& index, const QPoint& globalPos);
 
-        /** @brief How long a send waits before it shows as waiting: one confirmed sooner shows nothing (17h-fix). */
-        static constexpr qint64 kWaitShownMs = 5000;
-
-        /** @return Whether a waiting act shows as waiting now: failed, or sent at least kWaitShownMs ago. */
+        /** @return Whether a waiting act shows as waiting now: failed, or old enough (SendWaitGate). */
         static bool waitShown(const hubwire::WaitingOp& op, qint64 nowMs);
 
     private:
@@ -400,8 +398,6 @@ namespace synapsys::controller {
         /** @return A post's words with its hub mentions as the list shows them (persons and channels registered). */
         QString showMentions(const QString& hubKey, const QString& words);
 
-        /** @return A post's words with its hub mentions as plain words ("@name", "#channel"), for excerpts. */
-        QString plainMentions(const QString& hubKey, const QString& words) const;
 
         /** @return A row's words as the composer takes them for an edit: the list's mention tokens typed again. */
         QString typedAgain(const QString& body) const;
@@ -413,8 +409,11 @@ namespace synapsys::controller {
         /** @brief The right column's Search, Pinned and Threads while a hub channel is open: lit and on as it is. */
         void applyControls();
 
-        /** @brief Schedules the rows again for when the youngest waiting send turns kWaitShownMs old. */
+        /** @brief Schedules the rows again for when the youngest waiting send turns old enough. */
         void scheduleWaitShown(const QVector<hubwire::WaitingOp>& waiting, qint64 nowMs);
+
+        /** @return The rows of what waits to send (a "Waiting to send" line, then each send), for the list or a thread. */
+        QList<model::Message> waitingRows(const QString& key, const QVector<hubwire::WaitingOp>& waiting, qint64 nowMs);
 
         /** @brief A row's edit in its composer (the hover bar's Edit, the menu's). */
         void beginEdit(const QModelIndex& index, bool inThread);
@@ -511,6 +510,6 @@ namespace synapsys::controller {
         mutable QHash<QString, QString> mentionPictures_; ///< Offered name -> picture hash.
         mutable QVector<QPair<QString, QString>> mentionTokens_;   ///< Offered name -> token.
         mutable QVector<QPair<QString, QString>> channelTokens_;   ///< Channel name -> token.
-        QTimer* waitTimer_ = nullptr;        ///< scheduleWaitShown()'s.
+        SendWaitGate* waitGate_ = nullptr;   ///< scheduleWaitShown()'s.
     };
 }

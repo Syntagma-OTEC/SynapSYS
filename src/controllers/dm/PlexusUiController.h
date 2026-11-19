@@ -13,6 +13,8 @@
 
 #include <functional>
 
+#include "src/controllers/SendWaitGate.h"
+
 class ChatPage;
 class QTimer;
 class NewMessageDialog;
@@ -95,9 +97,9 @@ namespace synapsys::controller {
 
         QTimer* repaintSoon_ = nullptr;
 
-        /** @brief The state lines and rows again once the youngest queued send is plexusui::kWaitShownMs old (17h-fix). */
+        /** @brief The state lines and rows again once the youngest queued send is old enough to show as waiting. */
         void waitLater(qint64 sentMs) const;
-        QTimer* waitShown_ = nullptr;
+        SendWaitGate* waitGate_ = nullptr;
 
         /** @brief The Requests view's cards and header again. */
         void refreshRequests();

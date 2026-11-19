@@ -77,8 +77,6 @@ namespace synapsys::controller {
         /** @return The members and channels a filter may name in the open hub, with numbers for the members. */
         utils::SearchNames names() const;
 
-        /** @return @p words of hub @p key with its mention tokens as names ("@name", "#channel"; 17h-fix). */
-        QString plainMentions(const QString& key, const QString& words) const;
 
         HubController* hubs_;
         QPointer<SearchPanel> panel_;   ///< A widget of the page: it may go before this does.

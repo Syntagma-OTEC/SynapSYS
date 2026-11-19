@@ -211,6 +211,8 @@ synapsys_add_test(tst_dmgates)
 synapsys_add_test(tst_place)
 # The channel views' source follows the open channel; can() answers as the permissions do (P08c).
 synapsys_add_test(tst_channelsources)
+# A send shows as waiting once it is old enough, and the gate wakes its owner then (P10a).
+synapsys_add_test(tst_sendwaitgate)
 synapsys_add_test(tst_dmsessioncache)
 synapsys_add_test(tst_dmunreadstore)
 synapsys_add_test(tst_readstatestore)
