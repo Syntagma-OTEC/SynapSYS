@@ -140,6 +140,98 @@ namespace {
     }
 }
 
+// --- A post's and a reply's right-click menu ----------------------------------------------------------------------
+
+/**
+ * @class HubMenuRules
+ * @brief A hub's rules for its rows' menu (UiController lays it out): react, its thread, pin, edit, copy, the author's card
+ *        and Add friend, delete one's own or a moderator's Remove, as the hub's ranks allow.
+ */
+class HubMenuRules : public MessageMenuRules {
+public:
+    explicit HubMenuRules(HubUiController* hub) : hub_(hub) {}
+
+    bool hasMenu(const QModelIndex& index) const override {
+        if (!index.isValid() || !hub_->hubs_->isOpen() || !hub_->page_) return false;
+        const QString id = index.data(UiMessageModel::MessageIdRole).toString();
+        if (id.isEmpty() || id.startsWith(QLatin1String("divider-"))) return false;
+        if (waiting(index)) return true;
+        const auto post = hub_->hubs_->findPost(id);
+        return post && !post->deleted && !post->removed;
+    }
+
+    Offers offers(const QModelIndex& index) const override {
+        Offers o;
+        const bool wait = waiting(index);
+        const auto post = wait ? std::nullopt : hub_->hubs_->findPost(index.data(UiMessageModel::MessageIdRole).toString());
+        const UiMessageDelegate::HubRules rules = post ? hub_->rulesFor(index, inThread(index)) : UiMessageDelegate::HubRules{};
+        const bool own = wait || (post && hub_->hubs_->isSelf(post->authorFp, post->authorId));
+        if (post) {
+            o.react = true;
+            if (rules.thread) o.thread = post->replies > 0 ? Thread::Open : Thread::Reply;
+            o.pin = rules.pin;
+            o.pinned = post->pinned;
+            o.edit = own;
+        }
+
+        // Its words as they read (mentions by name), and its author: their card and Add friend.
+        const QString words = hub_->typedAgain(index.data(UiMessageModel::BodyRole).toString());
+        const bool author = !own && hub_->persons_.contains(index.data(UiMessageModel::UserIdRole).toULongLong());
+        if (!words.trimmed().isEmpty()) o.copyText = words;
+        o.profile = author;
+        o.lineBeforeCopy = !o.copyText.isEmpty() || author;
+
+        // One's own (or a waiting send) is deleted; another's taken down by a moderator.
+        o.removal = own ? Removal::Delete : rules.remove ? Removal::Remove : Removal::None;
+        return o;
+    }
+
+    void react(const QModelIndex& index, const QPoint& at) override {
+        if (!hub_->pick_) return;
+        const QPersistentModelIndex held(index);
+        hub_->pick_(QRect(at, QSize(1, 1)), [hub = hub_, held](const QString& key) { if (held.isValid()) hub->reactFrom(held, key); });
+    }
+
+    void openThread(const QModelIndex& index) override {
+        hub_->openThread(index.data(UiMessageModel::MessageIdRole).toString());
+    }
+
+    void pin(const QModelIndex& index, bool pin) override {
+        hub_->warnAct(hub_->hubs_->setPinned(index.data(UiMessageModel::MessageIdRole).toString(), pin));
+    }
+
+    void edit(const QModelIndex& index) override { hub_->beginEdit(index, inThread(index)); }
+
+    void remove(const QModelIndex& index) override { hub_->deleteRow(index, true); }
+
+    void profile(const QModelIndex& index, const QPoint& at) override {
+        const auto who = hub_->persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
+        if (who != hub_->persons_.constEnd()) hub_->showCard(who->fp, who->userId, QRect(at, QSize(1, 1)));
+    }
+
+    void addFriendEntry(QMenu& menu, const QModelIndex& index) const override {
+        if (waiting(index)) return;
+        const auto post = hub_->hubs_->findPost(index.data(UiMessageModel::MessageIdRole).toString());
+        if (!post || hub_->hubs_->isSelf(post->authorFp, post->authorId)) return;
+        const auto who = hub_->persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
+        if (who == hub_->persons_.constEnd()) return;
+        const Card* c = hub_->hubs_->card(hub_->hubs_->openHub(), who->fp, who->userId);
+        if (!c) return;
+        const bool here = who->fp.isEmpty() || who->fp == hub_->hubs_->ownFingerprint();
+        const auto server = here ? std::nullopt : network::PlexusPeersStore::instance().byFingerprint(who->fp);
+        if (here || server) synapsys::ui::friends::addEntry(menu, here ? QString() : who->fp, who->userId, c->username, here ? QString() : server->alias);
+    }
+
+private:
+    static bool waiting(const QModelIndex& index) {
+        return index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("hubwait-"));
+    }
+
+    bool inThread(const QModelIndex& index) const { return index.model() == hub_->threadModel_; }
+
+    HubUiController* hub_;
+};
+
 HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                                  QObject* parent)
     : QObject(parent), hubs_(hubs), page_(page), session_(session), prompts_(prompts) {
@@ -424,9 +516,10 @@ void HubUiController::setMessageLists(UiController* lists) {
     lists_ = lists;
     model_ = new UiMessageModel(this);
     // Drawn, hovered and its files handled as the channel's list; the menu is the hub's.
-    const auto menu = [this](const QModelIndex& index, const QPoint& at) { openPostMenu(index, at); };
-    rows_ = lists_->addListModel(list(), model_, menu);
-    threadDelegate_ = lists_->addListModel(threadPanel_->view(), threadModel_, menu);
+    // A post's and a reply's right-click menu: the channel's, with what a hub allows.
+    menuRules_ = std::make_shared<HubMenuRules>(this);
+    rows_ = lists_->addListModel(list(), model_, menuRules_);
+    threadDelegate_ = lists_->addListModel(threadPanel_->view(), threadModel_, menuRules_);
 }
 
 void HubUiController::showRows(bool hub) {
@@ -2382,103 +2475,6 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
     info.remote = remote;
     if (!c->avatarHash.isEmpty() && info.avatarBase64.isEmpty()) hubs_->wantPicture(key, *c);
     card_->showFor(info, anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
-}
-
-QMenu* HubUiController::openPostMenu(const QModelIndex& index, const QPoint& globalPos) {
-    if (!index.isValid() || !hubs_->isOpen() || !page_) return nullptr;
-    const bool inThread = index.model() == threadModel_;
-    UiMessageView* list = inThread ? threadPanel_->view() : this->list();
-    using Blocked = UiMessageModel::Blocked;
-    const int blocked = index.data(UiMessageModel::BlockedRole).toInt();
-    if (blocked == int(Blocked::Gone) || blocked == int(Blocked::Folded)) return nullptr;
-    const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-    if (id.isEmpty() || id.startsWith(QLatin1String("divider-"))) return nullptr;
-    const bool waiting = id.startsWith(QLatin1String("hubwait-"));
-    const auto post = waiting ? std::nullopt : hubs_->findPost(id);
-    if (!waiting && (!post || post->deleted || post->removed)) return nullptr;
-
-    // The channel's menu's entries a hub has, in its order and words (UiController's), wired to HubController.
-    using synapsys::ui::menuIcon;
-    const auto home = [](const char* key) { return QCoreApplication::translate("UiController", key); };
-    const auto rows = [](const char* key) { return QCoreApplication::translate("UiMessageDelegate", key); };
-    auto* menu = new synapsys::ui::Menu(page_);
-    menu->setAttribute(Qt::WA_DeleteOnClose);
-    const QPersistentModelIndex held(index);
-    const UiMessageDelegate::HubRules rules = waiting ? UiMessageDelegate::HubRules{} : rulesFor(index, inThread);
-    const bool own = waiting || hubs_->isSelf(post->authorFp, post->authorId);
-    QList<QAction*> dangerous;
-
-    if (!waiting) {
-        connect(menu->addAction(menuIcon(u"react"), home("contextAction.addReaction.text")), &QAction::triggered, this, [this, held, globalPos] {
-            if (!pick_ || !held.isValid()) return;
-            pick_(QRect(globalPos, QSize(1, 1)), [this, held](const QString& key) {
-                if (held.isValid()) reactFrom(held, key);
-            });
-        });
-        if (rules.thread)
-            connect(menu->addAction(menuIcon(u"thread"), post->replies > 0 ? home("contextAction.openThread.text") : rows("tooltip.hubReplyInThread")),
-                    &QAction::triggered, this, [this, id] { openThread(id); });
-        if (rules.pin) {
-            const bool pinned = post->pinned;
-            connect(menu->addAction(menuIcon(u"pin"), home(pinned ? "contextAction.unpinMessage.text" : "contextAction.pinMessage.text")),
-                    &QAction::triggered, this, [this, id, pinned] { warnAct(hubs_->setPinned(id, !pinned)); });
-        }
-        if (own)
-            connect(menu->addAction(menuIcon(u"edit"), home("contextAction.editMessage.text")), &QAction::triggered, this,
-                    [this, held, inThread] { if (held.isValid()) beginEdit(held, inThread); });
-    }
-
-    // Right-clicked on one of its pictures: that picture's own actions.
-    auto* delegate = static_cast<UiMessageDelegate*>(list->itemDelegate());
-    const int image = delegate->imageAt(list->visualRect(index), index, list->viewport()->mapFromGlobal(globalPos));
-    if (image >= 0) {
-        menu->addSeparator();
-        const auto attachment = index.data(UiMessageModel::AttachmentsRole).value<QVector<utils::MessageMarkup::Attachment>>().value(image);
-        const bool loaded = !utils::AttachmentImages::instance().fileFor(attachment).isEmpty();
-        QAction* save = menu->addAction(menuIcon(u"download"), home("contextAction.saveImage.text"));
-        connect(save, &QAction::triggered, this, [this, attachment] { ImageViewerDialog::saveAs(attachment, page_->window()); });
-        QAction* copy = menu->addAction(menuIcon(u"image"), home("contextAction.copyImage.text"));
-        connect(copy, &QAction::triggered, this, [attachment] { ImageViewerDialog::copy(attachment); });
-        save->setEnabled(loaded);
-        copy->setEnabled(loaded);
-    }
-
-    // Its words, as they read (mentions by name), and its author: their card and Add friend.
-    const QString words = typedAgain(index.data(UiMessageModel::BodyRole).toString());
-    const auto author = persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
-    if (!words.trimmed().isEmpty() || (!own && author != persons_.constEnd())) menu->addSeparator();
-    if (!words.trimmed().isEmpty())
-        connect(menu->addAction(menuIcon(u"copy"), home("contextAction.copyText.text")), &QAction::triggered, this,
-                [words] { QApplication::clipboard()->setText(words); });
-    if (!own && author != persons_.constEnd()) {
-        const Person who = *author;
-        connect(menu->addAction(menuIcon(u"user"), home("contextAction.profile.text")), &QAction::triggered, this,
-                [this, who, globalPos] { showCard(who.fp, who.userId, QRect(globalPos, QSize(1, 1))); });
-        if (const Card* c = hubs_->card(hubs_->openHub(), who.fp, who.userId)) {
-            const bool here = who.fp.isEmpty() || who.fp == hubs_->ownFingerprint();
-            const auto server = here ? std::nullopt : network::PlexusPeersStore::instance().byFingerprint(who.fp);
-            if (here || server) synapsys::ui::friends::addEntry(*menu, here ? QString() : who.fp, who.userId, c->username, here ? QString() : server->alias);
-        }
-    }
-
-    // Deleting one's own (or a waiting send), or a moderator's Remove, last, after a line, in red.
-    if (own)
-        dangerous << synapsys::ui::Menu::markDanger(menu->addAction(home("contextAction.deleteMessage.text")), u"del");
-    else if (rules.remove)
-        dangerous << synapsys::ui::Menu::markDanger(menu->addAction(rows("tooltip.hubRemovePost")), u"del");
-    for (QAction* action : std::as_const(dangerous))
-        connect(action, &QAction::triggered, this, [this, held] { if (held.isValid()) deleteRow(held, true); });
-    if (!dangerous.isEmpty()) {
-        for (QAction* action : std::as_const(dangerous)) menu->removeAction(action);
-        if (!menu->isEmpty()) menu->addSeparator();
-        menu->addActions(dangerous);
-    }
-    if (menu->isEmpty()) {
-        menu->deleteLater();
-        return nullptr;
-    }
-    popUpInWindow(menu, globalPos);
-    return menu;
 }
 
 // --- The right column's controls and waiting sends (17h-fix) ----------------------------------------------------

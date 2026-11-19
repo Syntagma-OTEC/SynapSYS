@@ -84,6 +84,36 @@
 using synapsys::controller::UiController;
 using synapsys::controller::TemplateImportController;
 
+namespace synapsys::controller {
+
+    /**
+     * @class HomeMenuRules
+     * @brief This server's rules for a bound list's message menu: what its channel's permissions, the conversation or the
+     *        thread allow, and the entries' actions as UiController's requests.
+     */
+    class HomeMenuRules : public MessageMenuRules {
+    public:
+        HomeMenuRules(UiController* ui, DynQTextEdit* composer, std::function<quint64()> channel, bool main);
+
+        Offers offers(const QModelIndex& index) const override;
+        void react(const QModelIndex& index, const QPoint& at) override;
+        void openThread(const QModelIndex& index) override;
+        void pin(const QModelIndex& index, bool pin) override;
+        void edit(const QModelIndex& index) override;
+        void remove(const QModelIndex& index) override;
+        void addFriendEntry(QMenu& menu, const QModelIndex& index) const override;
+
+    private:
+        /** @return Whether the row is this account's own message. */
+        bool own(const QModelIndex& index) const;
+
+        UiController* ui_;
+        DynQTextEdit* composer_;            ///< Where the list's replies are written; whether one may reply.
+        std::function<quint64()> channel_;  ///< Whose permissions hold in the list.
+        bool main_;                         ///< The channel's own list (conversations and notebooks too).
+    };
+}
+
 namespace {
     /**
      * @brief The smallest the window gets. On a desktop, enough for the chat with its channels beside it,
@@ -169,7 +199,8 @@ UiController::~UiController() {
 
 void UiController::bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                                    std::function<quint64()> channel, bool main) {
-    lists_.append({ view, model, composer, std::move(channel), main, {}, nullptr, {} });
+    lists_.append({ view, model, composer, channel, main, {}, nullptr,
+                    std::make_shared<synapsys::controller::HomeMenuRules>(this, composer, channel, main) });
     connect(model, &UiMessageModel::picturesNeeded, this, &UiController::picturesNeeded);
     UiMessageDelegate* msgDelegate = wireRows(view, model, true, main);
     lists_.last().delegate = msgDelegate;
@@ -232,10 +263,10 @@ void UiController::bindView(UiMessageView* view) {
 }
 
 UiMessageDelegate* UiController::addListModel(UiMessageView* view, UiMessageModel* model,
-                                              std::function<void(const QModelIndex&, const QPoint&)> openMenu) {
+                                              std::shared_ptr<synapsys::controller::MessageMenuRules> rules) {
     const MessageList* bound = listFor(view);
     const bool first = !bound;
-    lists_.append({ view, model, bound ? bound->composer : nullptr, {}, false, {}, nullptr, std::move(openMenu) });
+    lists_.append({ view, model, bound ? bound->composer : nullptr, {}, false, {}, nullptr, std::move(rules) });
     UiMessageDelegate* rows = wireRows(view, model, false, false);
     lists_.last().delegate = rows;
 
@@ -1183,12 +1214,6 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
     // Where it opens: under the pointer, or under the button that asked for it.
     const QPoint at = shownAt.isNull() ? view->viewport()->mapToGlobal(pos) : shownAt;
 
-    // Another place's rows (a hub channel's) have that place's menu.
-    if (list->openMenu) {
-        if (index.isValid()) list->openMenu(index, at);
-        return;
-    }
-
     // A blocked message out of sight, or folded under its placeholder, has no menu until it is shown.
     using Blocked = UiMessageModel::Blocked;
     const int blocked = index.data(UiMessageModel::BlockedRole).toInt();
@@ -1249,19 +1274,6 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
             return;
         }
 
-        bool isOwn    = index.data(UiMessageModel::UsernameRole).toString() == currentUsername_;
-        // Other people's messages go only where the server lets this account manage them;
-        // a post, where it may manage its kind of content.
-        const bool isItem = index.data(UiMessageModel::PostTitleRole).isValid();
-        const quint64 moderates = isItem && session_ ? model::managePermission(session_->channelType(channel)) : 0;
-        bool manages  = session_ && (moderates != 0 ? session_->canIn(channel, static_cast<model::Permission>(moderates))
-                                                    : session_->canIn(channel, model::ManageMessages));
-        bool deleted  = index.data(UiMessageModel::DeletedRole).toBool();
-        bool divider  = index.data(UiMessageModel::DividerRole).toBool();
-        // A conversation's own events are this device's, and not anyone's to delete.
-        const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
-        const bool inDm = list->main && session_ && !session_->currentDmPeerId().isEmpty();
-
         // An answer only this user sees is this device's alone: what can be done with it is its own part of the menu.
         if (index.data(UiMessageModel::PrivateRole).toBool()) {
             if (list->extendMenu) list->extendMenu(menu, index);
@@ -1269,132 +1281,87 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
             return;
         }
 
+        // What the list's place offers for it (this server's rules, or a hub's), laid out the same way for both.
+        MessageMenuRules* rules = list->rules.get();
+        if (!rules || !rules->hasMenu(index)) return;
+        const MessageMenuRules::Offers o = rules->offers(index);
+        const auto words = [](const char* key) { return QCoreApplication::translate("UiController", key); };
+
         // What to do with it: answer, react, talk about it in a thread, pin it, change it.
-        if (!deleted && !divider && list->composer && list->composer->isEnabled() && list->composer->isVisible())
-            menu.addAction(menuIcon(u"reply"),
-                QCoreApplication::translate("UiController", "contextAction.replyMessage.text"),
-                [=]{ emit replyMessageRequested(QModelIndex(held)); }
-            );
+        if (o.reply)
+            menu.addAction(menuIcon(u"reply"), words("contextAction.replyMessage.text"), [=]{ emit replyMessageRequested(QModelIndex(held)); });
+        if (o.react)
+            menu.addAction(menuIcon(u"react"), words("contextAction.addReaction.text"), [=]{ if (held.isValid()) rules->react(held, at); });
 
-        if (!deleted && !divider) {
-            menu.addAction(menuIcon(u"react"),
-                QCoreApplication::translate("UiController", "contextAction.addReaction.text"),
-                [=]{ emit reactionPickerRequested(QModelIndex(held), QRect(at, QSize(1, 1))); }
-            );
-        }
-
-        // A conversation branching off it, in a channel's own list: opened if
-        // there is one, started if there may be.
-        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
-        const bool notice = !index.data(UiMessageModel::NoticeTargetRole).toString().isEmpty();
-        if (list->main && !inDm && !deleted && !divider && !notice && channel != 0) {
-            if (!thread.isEmpty())
-                menu.addAction(menuIcon(u"thread"), QCoreApplication::translate("UiController", "contextAction.openThread.text"),
-                               [=]{ emit threadOpenRequested(thread); });
-            else if (session_ && session_->canIn(channel, model::SendMessages)
-                     && model::holdsMessages(session_->channelType(channel)))
-                menu.addAction(menuIcon(u"thread"), QCoreApplication::translate("UiController", "contextAction.createThread.text"),
-                               [=]{ emit threadCreateRequested(QModelIndex(held)); });
+        using Thread = MessageMenuRules::Thread;
+        if (o.thread != Thread::None) {
+            const QString label = o.thread == Thread::Open  ? words("contextAction.openThread.text")
+                                : o.thread == Thread::Start ? words("contextAction.createThread.text")
+                                                            : QCoreApplication::translate("UiMessageDelegate", "tooltip.hubReplyInThread");
+            menu.addAction(menuIcon(u"thread"), label, [=]{ if (held.isValid()) rules->openThread(held); });
         }
 
         // Passed on somewhere else, or kept to read again; a pin's notice is neither.
-        if (!deleted && !divider && !notice && !event && mayForward_ && mayForward_(index))
-            menu.addAction(menuIcon(u"fwd"), QCoreApplication::translate("UiController", "contextAction.forwardMessage.text"),
-                           [=]{ emit forwardMessageRequested(QModelIndex(held)); });
+        if (o.forward)
+            menu.addAction(menuIcon(u"fwd"), words("contextAction.forwardMessage.text"), [=]{ emit forwardMessageRequested(QModelIndex(held)); });
 
         // Into a list as an item: from a channel, never a conversation, and only lists this account adds items to.
-        const QString words = index.data(UiMessageModel::ContentRole).toString();
-        if (list->main && !inDm && !deleted && !divider && !notice && !event && channel != 0 && session_ && !words.trimmed().isEmpty()) {
-            QVector<QPair<QString, quint64>> lists;
-            for (quint64 id : session_->channelIds())
-                if (session_->channelType(id) == model::ChannelType::List && session_->threadParent(id) == 0
-                    && session_->canIn(id, model::ViewChannel) && session_->canIn(id, model::CreateListItems))
-                    lists.append({ getMessageModel()->nameForChannelId(id), id });
-            std::sort(lists.begin(), lists.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
-
-            if (!lists.isEmpty()) {
-                QMenu* into = menu.addMenu(menuIcon(u"list"), QCoreApplication::translate("UiController", "contextAction.addToList.text"));
-                const QString where = QString::number(channel);
-                for (const auto& [name, id] : std::as_const(lists))
-                    into->addAction(synapsys::ui::Menu::fitted(*into, name), [=] { emit addToListRequested(id, where, heldId, words); });
-            }
+        if (!o.lists.isEmpty()) {
+            QMenu* into = menu.addMenu(menuIcon(u"list"), words("contextAction.addToList.text"));
+            const QString where = QString::number(channel);
+            const QString item = o.listWords;
+            for (const auto& [name, id] : o.lists)
+                into->addAction(synapsys::ui::Menu::fitted(*into, name), [=] { emit addToListRequested(id, where, heldId, item); });
         }
 
-        if (!deleted && !divider && !notice && !event && synapsys::network::SavedMessages::instance().isOpen()) {
-            const bool saved = synapsys::network::SavedMessages::instance().containsMessage(
-                index.data(UiMessageModel::MessageIdRole).toString());
+        if (o.save)
             menu.addAction(menuIcon(u"save"),
-                synapsys::ui::withHint(QCoreApplication::translate("UiController", saved ? "contextAction.unsaveMessage.text"
-                                                                                         : "contextAction.saveMessage.text"),
-                                       QCoreApplication::translate("UiController", "contextAction.saveMessage.hint")),
+                synapsys::ui::withHint(words(o.saved ? "contextAction.unsaveMessage.text" : "contextAction.saveMessage.text"),
+                                       words("contextAction.saveMessage.hint")),
                 [=]{ emit saveMessageRequested(QModelIndex(held)); });
-        }
 
         // A copy into a personal notebook: any of them, or one made for it.
-        const auto& notes = synapsys::network::PersonalNotes::instance();
-        if (!deleted && !divider && !notice && !event && notes.isOpen()) {
-            QMenu* into = menu.addMenu(menuIcon(u"notebook"), QCoreApplication::translate("UiController", "contextAction.saveToNotes.text"));
+        if (o.notes) {
+            const auto& notes = synapsys::network::PersonalNotes::instance();
+            QMenu* into = menu.addMenu(menuIcon(u"notebook"), words("contextAction.saveToNotes.text"));
             for (const auto& n : notes.notebooks()) {
                 const QString id = n.id;
                 into->addAction(menuIcon(u"notebook"), synapsys::ui::Menu::fitted(*into, n.name), [=] { emit saveToNotesRequested(QModelIndex(held), id); });
             }
             if (!notes.notebooks().isEmpty()) into->addSeparator();
-            into->addAction(menuIcon(u"plus"), QCoreApplication::translate("UiController", "contextAction.newNotebook.text"),
-                            [=] { emit saveToNotesRequested(QModelIndex(held), QString()); });
+            into->addAction(menuIcon(u"plus"), words("contextAction.newNotebook.text"), [=] { emit saveToNotesRequested(QModelIndex(held), QString()); });
         }
 
-        // Both people in a conversation may pin; in a channel, those it allows. A
-        // thread's messages are not pinned: its channel's pins are the channel's.
-        const bool mayPin = list->main && (inDm || (session_ && session_->canIn(channel, model::PinMessages)));
-        if (!deleted && !divider && mayPin) {
-            const bool pinned = index.data(UiMessageModel::PinnedRole).toBool();
-            menu.addAction(menuIcon(u"pin"),
-                QCoreApplication::translate("UiController", pinned ? "contextAction.unpinMessage.text"
-                                                                   : "contextAction.pinMessage.text"),
-                [=]{ emit pinMessageRequested(heldId, !pinned); }
-            );
+        if (o.pin) {
+            const bool pinned = o.pinned;
+            menu.addAction(menuIcon(u"pin"), words(pinned ? "contextAction.unpinMessage.text" : "contextAction.pinMessage.text"),
+                           [=]{ if (held.isValid()) rules->pin(held, !pinned); });
         }
 
-        // A card's words stay as they were answered on; it can be closed, and a form's answers read.
-        const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
-        const bool post = index.data(UiMessageModel::PostTitleRole).isValid();
-        // A forward stays the copy it is.
-        const bool forward = index.data(UiMessageModel::ForwardRole).isValid();
-        if (!deleted && !divider && isOwn && card.isEmpty() && !post && !forward)
-            menu.addAction(menuIcon(u"edit"),
-                QCoreApplication::translate("UiController", "contextAction.editMessage.text"),
-                [=]{ emit editMessageRequested(QModelIndex(held)); }
-            );
+        if (o.edit)
+            menu.addAction(menuIcon(u"edit"), words("contextAction.editMessage.text"), [=]{ if (held.isValid()) rules->edit(held); });
 
         // A post is changed in the dialog it was written in.
-        if (!deleted && isOwn && post)
-            menu.addAction(menuIcon(u"edit"), QCoreApplication::translate("UiController", "contextAction.editPost.text"),
-                           [=]{ emit postEditRequested(QModelIndex(held)); });
+        if (o.editPost)
+            menu.addAction(menuIcon(u"edit"), words("contextAction.editPost.text"), [=]{ emit postEditRequested(QModelIndex(held)); });
 
-        if (!card.isEmpty() && (isOwn || manages)) {
-            const bool poll = card["kind"].toString() == synapsys::model::cards::kPoll;
-            if (poll == false)
-                menu.addAction(menuIcon(u"list"), QCoreApplication::translate("UiController", "contextAction.formAnswers.text"),
-                               [=]{ emit cardAnswersRequested(QModelIndex(held)); });
-            if (!synapsys::model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc()))
-                menu.addAction(menuIcon(u"close"), QCoreApplication::translate("UiController", poll ? "contextAction.closePoll.text"
-                                                                                                    : "contextAction.closeForm.text"),
-                               [=]{ emit cardCloseRequested(QModelIndex(held)); });
-        }
+        // A card's words stay as they were answered on; it can be closed, and a form's answers read.
+        if (o.cardAnswers)
+            menu.addAction(menuIcon(u"list"), words("contextAction.formAnswers.text"), [=]{ emit cardAnswersRequested(QModelIndex(held)); });
+        if (o.cardClose)
+            menu.addAction(menuIcon(u"close"), words(o.poll ? "contextAction.closePoll.text" : "contextAction.closeForm.text"),
+                           [=]{ emit cardCloseRequested(QModelIndex(held)); });
 
         // On a reaction's chip, those who manage a channel's messages may take
         // that reaction off for everyone; the server checks the same.
-        if (!deleted && !inDm && channel != 0 && session_ && session_->canIn(channel, model::ManageMessages)) {
-            auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
+        if (o.clearReactions) {
             const QString key = delegate->reactionKeyAt(view->visualRect(index), index, pos);
-            const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
             if (!key.isEmpty())
-                menu.addAction(menuIcon(u"close"), QCoreApplication::translate("UiController", "contextAction.removeReaction.text"),
-                               [=]{ emit reactionClearRequested(messageId, key); });
+                menu.addAction(menuIcon(u"close"), words("contextAction.removeReaction.text"), [=]{ emit reactionClearRequested(heldId, key); });
         }
 
         // Right-clicked on one of its images: that image's own actions.
-        auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
         const int image = delegate->imageAt(view->visualRect(index), index, pos);
         if (image >= 0) {
             menu.addSeparator();
@@ -1402,9 +1369,9 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
                                     .value<QVector<synapsys::utils::MessageMarkup::Attachment>>();
             const auto attachment = images.value(image);
             const bool here = !synapsys::utils::AttachmentImages::instance().fileFor(attachment).isEmpty();
-            QAction* save = menu.addAction(menuIcon(u"download"), QCoreApplication::translate("UiController", "contextAction.saveImage.text"),
+            QAction* save = menu.addAction(menuIcon(u"download"), words("contextAction.saveImage.text"),
                 [this, attachment] { ImageViewerDialog::saveAs(attachment, mainWindow); });
-            QAction* copy = menu.addAction(menuIcon(u"image"), QCoreApplication::translate("UiController", "contextAction.copyImage.text"),
+            QAction* copy = menu.addAction(menuIcon(u"image"), words("contextAction.copyImage.text"),
                 [attachment] { ImageViewerDialog::copy(attachment); });
 
             save->setEnabled(here);
@@ -1416,56 +1383,49 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
                 const QByteArray file = here ? synapsys::utils::AttachmentImages::instance().fileFor(attachment) : QByteArray();
                 const QString hash = file.isEmpty() ? QString() : synapsys::network::GifFavorites::hashOf(file);
                 const bool starred = !hash.isEmpty() && favorites.contains(hash);
-                QAction* star = menu.addAction(menuIcon(u"star"), starred
-                        ? QCoreApplication::translate("UiController", "contextAction.unfavoriteGif.text")
-                        : QCoreApplication::translate("UiController", "contextAction.favoriteGif.text"),
+                QAction* star = menu.addAction(menuIcon(u"star"),
+                    words(starred ? "contextAction.unfavoriteGif.text" : "contextAction.favoriteGif.text"),
                     [this, attachment] { toggleGifFavorite(attachment); });
                 star->setEnabled(!file.isEmpty() && favorites.isOpen());
             }
         }
 
-        // Reading it again later, and taking its words or its id along.
-        const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-        const bool stored = messageId.toULongLong() != 0;
-        const QString body = index.data(UiMessageModel::BodyRole).toString();
-        const bool unreadable = !list->main || inDm || channel == 0 || deleted || divider || event || !stored;
-        if (!unreadable || (!deleted && !body.isEmpty()) || manages) menu.addSeparator();
+        // Reading it again later, and taking its words, its id or its author along.
+        if (o.lineBeforeCopy) menu.addSeparator();
 
-        if (!unreadable)
+        if (o.markUnread != 0) {
+            const QString where = QString::number(o.markUnread);
             menu.addAction(menuIcon(u"unread"),
-                synapsys::ui::withHint(QCoreApplication::translate("UiController", "contextAction.markUnread.text"),
-                                       QCoreApplication::translate("UiController", "contextAction.markUnread.hint")),
-                [=]{ emit markUnreadRequested(QString::number(channel), messageId); });
-
-        if (!deleted && !divider && !body.isEmpty())
-            menu.addAction(menuIcon(u"copy"), QCoreApplication::translate("UiController", "contextAction.copyText.text"),
-                           [body]{ QApplication::clipboard()->setText(body); });
-
-        if (manages)
-            menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyMessageId.text"),
-                           [messageId]{ QApplication::clipboard()->setText(messageId); });
-
-        // Add friend (17h): the author, someone here, or the linked server's person of the conversation open.
-        if (!deleted && !divider && !event && !isOwn) {
-            const quint64 author = index.data(UiMessageModel::UserIdRole).toULongLong();
-            const QString dmPeer = session_ ? session_->currentDmPeerId() : QString();
-            if (author != 0 && author < (quint64(1) << 63))
-                synapsys::ui::friends::addEntry(menu, QString(), QString::number(author),
-                                                index.data(UiMessageModel::UsernameRole).toString(), QString());
-            else if (inDm && synapsys::network::peer::isRemote(dmPeer) && synapsys::network::peer::numericId(dmPeer) == author)
-                synapsys::ui::friends::addEntryForPeer(menu, dmPeer, QString());
+                synapsys::ui::withHint(words("contextAction.markUnread.text"), words("contextAction.markUnread.hint")),
+                [=]{ emit markUnreadRequested(where, heldId); });
         }
 
-        // The server's reflexes, in a section of their own.
-        if (list->extendMenu && !deleted && !divider) list->extendMenu(menu, index);
+        if (!o.copyText.isEmpty()) {
+            const QString text = o.copyText;
+            menu.addAction(menuIcon(u"copy"), words("contextAction.copyText.text"), [text]{ QApplication::clipboard()->setText(text); });
+        }
 
-        if (!deleted && !event && (isOwn || manages))
+        if (o.copyId)
+            menu.addAction(menuIcon(u"id"), words("contextAction.copyMessageId.text"), [heldId]{ QApplication::clipboard()->setText(heldId); });
+
+        if (o.profile)
+            menu.addAction(menuIcon(u"user"), words("contextAction.profile.text"), [=]{ if (held.isValid()) rules->profile(held, at); });
+
+        rules->addFriendEntry(menu, index);
+
+        // The server's reflexes, in a section of their own.
+        if (o.extend && list->extendMenu) list->extendMenu(menu, index);
+
+        using Removal = MessageMenuRules::Removal;
+        if (o.removal != Removal::None)
             dangerous << synapsys::ui::Menu::markDanger(menu.addAction(
-                QCoreApplication::translate("UiController", "contextAction.deleteMessage.text"),
-                [=]{ emit deleteMessageRequested(QModelIndex(held)); }), u"del");
+                o.removal == Removal::Delete ? words("contextAction.deleteMessage.text")
+                                             : QCoreApplication::translate("UiMessageDelegate", "tooltip.hubRemovePost"),
+                [=]{ if (held.isValid()) rules->remove(held); }), u"del");
     }
 
-    const bool manages = session_ && session_->canIn(channel, model::ManageMessages);
+    // Choosing several messages is a channel's (a hub's list has no channel here).
+    const bool manages = list->channel && session_ && session_->canIn(channel, model::ManageMessages);
     if (manages) {
         menu.addSeparator();
         menu.addAction(menuIcon(bulkModeActive_ ? u"close" : u"select"), bulkModeActive_
@@ -1744,4 +1704,133 @@ void UiController::askForTargetChannel(std::function<void(const QString&)> onCho
         names, [ids, onChosen = std::move(onChosen)](int index) {
             if (index >= 0 && index < ids.size()) onChosen(ids[index]);
         });
+}
+// --- This server's menu rules -----------------------------------------------------------------------------------
+
+namespace synapsys::controller {
+
+HomeMenuRules::HomeMenuRules(UiController* ui, DynQTextEdit* composer, std::function<quint64()> channel, bool main)
+    : ui_(ui), composer_(composer), channel_(std::move(channel)), main_(main) {}
+
+bool HomeMenuRules::own(const QModelIndex& index) const {
+    return index.data(UiMessageModel::UsernameRole).toString() == ui_->currentUsername_;
+}
+
+MessageMenuRules::Offers HomeMenuRules::offers(const QModelIndex& index) const {
+    Offers o;
+    const session::ClientSession* session = ui_->session_;
+    const quint64 channel = channel_ ? channel_() : 0;
+    const bool isOwn = own(index);
+
+    // Other people's messages go only where the server lets this account manage them;
+    // a post, where it may manage its kind of content.
+    const bool isItem = index.data(UiMessageModel::PostTitleRole).isValid();
+    const quint64 moderates = isItem && session ? model::managePermission(session->channelType(channel)) : 0;
+    const bool manages = session && (moderates != 0 ? session->canIn(channel, static_cast<model::Permission>(moderates))
+                                                    : session->canIn(channel, model::ManageMessages));
+    const bool deleted = index.data(UiMessageModel::DeletedRole).toBool();
+    const bool divider = index.data(UiMessageModel::DividerRole).toBool();
+    // A conversation's own events are this device's, and not anyone's to delete.
+    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
+    const bool event = messageId.startsWith(QStringLiteral("divider-"));
+    const bool inDm = main_ && session && !session->currentDmPeerId().isEmpty();
+    const bool notice = !index.data(UiMessageModel::NoticeTargetRole).toString().isEmpty();
+    const bool shown = !deleted && !divider;
+
+    o.reply = shown && composer_ && composer_->isEnabled() && composer_->isVisible();
+    o.react = shown;
+
+    // A conversation branching off it, in a channel's own list: opened if there is one, started if there may be.
+    if (main_ && !inDm && shown && !notice && channel != 0) {
+        if (!index.data(UiMessageModel::ThreadIdRole).toString().isEmpty())
+            o.thread = Thread::Open;
+        else if (session && session->canIn(channel, model::SendMessages) && model::holdsMessages(session->channelType(channel)))
+            o.thread = Thread::Start;
+    }
+
+    o.forward = shown && !notice && !event && ui_->mayForward_ && ui_->mayForward_(index);
+
+    // Into a list as an item: from a channel, never a conversation, and only lists this account adds items to.
+    const QString words = index.data(UiMessageModel::ContentRole).toString();
+    if (main_ && !inDm && shown && !notice && !event && channel != 0 && session && !words.trimmed().isEmpty()) {
+        for (quint64 id : session->channelIds())
+            if (session->channelType(id) == model::ChannelType::List && session->threadParent(id) == 0
+                && session->canIn(id, model::ViewChannel) && session->canIn(id, model::CreateListItems))
+                o.lists.append({ ui_->getMessageModel()->nameForChannelId(id), id });
+        std::sort(o.lists.begin(), o.lists.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+        o.listWords = words;
+    }
+
+    o.save = shown && !notice && !event && network::SavedMessages::instance().isOpen();
+    o.saved = o.save && network::SavedMessages::instance().containsMessage(messageId);
+    o.notes = shown && !notice && !event && network::PersonalNotes::instance().isOpen();
+
+    // Both people in a conversation may pin; in a channel, those it allows. A
+    // thread's messages are not pinned: its channel's pins are the channel's.
+    o.pin = shown && main_ && (inDm || (session && session->canIn(channel, model::PinMessages)));
+    o.pinned = index.data(UiMessageModel::PinnedRole).toBool();
+
+    // A card's words stay as they were answered on; a forward stays the copy it is; a post is edited in its dialog.
+    const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
+    const bool forward = index.data(UiMessageModel::ForwardRole).isValid();
+    o.edit = shown && isOwn && card.isEmpty() && !isItem && !forward;
+    o.editPost = !deleted && isOwn && isItem;
+    if (!card.isEmpty() && (isOwn || manages)) {
+        o.poll = card["kind"].toString() == model::cards::kPoll;
+        o.cardAnswers = !o.poll;
+        o.cardClose = !model::cards::isClosed(card["state"].toObject(), QDateTime::currentDateTimeUtc());
+    }
+
+    o.clearReactions = !deleted && !inDm && channel != 0 && session && session->canIn(channel, model::ManageMessages);
+
+    // Reading it again later, and taking its words or its id along.
+    const QString body = index.data(UiMessageModel::BodyRole).toString();
+    const bool unreadable = !main_ || inDm || channel == 0 || deleted || divider || event || messageId.toULongLong() == 0;
+    o.lineBeforeCopy = !unreadable || (!deleted && !body.isEmpty()) || manages;
+    o.markUnread = unreadable ? 0 : channel;
+    if (shown) o.copyText = body;
+    o.copyId = manages;
+    o.extend = shown;
+    if (!deleted && !event && (isOwn || manages)) o.removal = Removal::Delete;
+    return o;
+}
+
+void HomeMenuRules::react(const QModelIndex& index, const QPoint& at) {
+    emit ui_->reactionPickerRequested(index, QRect(at, QSize(1, 1)));
+}
+
+void HomeMenuRules::openThread(const QModelIndex& index) {
+    const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+    if (!thread.isEmpty()) emit ui_->threadOpenRequested(thread);
+    else emit ui_->threadCreateRequested(index);
+}
+
+void HomeMenuRules::pin(const QModelIndex& index, bool pin) {
+    emit ui_->pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), pin);
+}
+
+void HomeMenuRules::edit(const QModelIndex& index) {
+    emit ui_->editMessageRequested(index);
+}
+
+void HomeMenuRules::remove(const QModelIndex& index) {
+    emit ui_->deleteMessageRequested(index);
+}
+
+void HomeMenuRules::addFriendEntry(QMenu& menu, const QModelIndex& index) const {
+    // Add friend (17h): the author, someone here, or the linked server's person of the conversation open.
+    const bool deleted = index.data(UiMessageModel::DeletedRole).toBool();
+    const bool divider = index.data(UiMessageModel::DividerRole).toBool();
+    const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));
+    if (deleted || divider || event || own(index)) return;
+
+    const quint64 author = index.data(UiMessageModel::UserIdRole).toULongLong();
+    const QString dmPeer = ui_->session_ ? ui_->session_->currentDmPeerId() : QString();
+    const bool inDm = main_ && !dmPeer.isEmpty();
+    if (author != 0 && author < (quint64(1) << 63))
+        ui::friends::addEntry(menu, QString(), QString::number(author), index.data(UiMessageModel::UsernameRole).toString(), QString());
+    else if (inDm && network::peer::isRemote(dmPeer) && network::peer::numericId(dmPeer) == author)
+        ui::friends::addEntryForPeer(menu, dmPeer, QString());
+}
+
 }

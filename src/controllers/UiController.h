@@ -32,6 +32,8 @@
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
+#include "src/controllers/sources/MessageMenuRules.h"
+#include <memory>
 
 using synapsys::model::User;
 using synapsys::theme::ThemeManager;
@@ -76,8 +78,11 @@ namespace synapsys::controller {
      * user and channel views read, handles page transitions, and emits signals
      * for user interactions such as login, disconnect or channel edits.
      */
+    class HomeMenuRules;
+
     class UiController : public QObject {
         Q_OBJECT
+        friend class HomeMenuRules;
     public:
         /**
          * @brief Sets up the models and views of both pages and switches between them.
@@ -214,11 +219,10 @@ namespace synapsys::controller {
          * @brief Another model for a bound list (a hub channel's posts on the channel's list), or the model of a list not
          *        bound yet (a hub thread's replies): drawn, hovered and its files handled as the channel's list; its cards,
          *        links, threads, pins and menu are its place's own.
-         * @param openMenu A row's menu at a global point.
+         * @param rules What its rows' right-click menu offers and does.
          * @return Its delegate, for the place's own wiring.
          */
-        UiMessageDelegate* addListModel(UiMessageView* view, UiMessageModel* model,
-                                        std::function<void(const QModelIndex&, const QPoint&)> openMenu);
+        UiMessageDelegate* addListModel(UiMessageView* view, UiMessageModel* model, std::shared_ptr<MessageMenuRules> rules);
 
         /** @brief Shows @p model (bindMessageList()'s or addListModel()'s) in @p view, with its delegate; nullptr for its own. */
         void showListModel(UiMessageView* view, UiMessageModel* model);
@@ -824,8 +828,8 @@ namespace synapsys::controller {
             /** @brief What else its menu offers for a message, as a forum post's replies offer "Mark as solution". */
             std::function<void(QMenu&, const QModelIndex&)> extendMenu;
             UiMessageDelegate*       delegate = nullptr;
-            /** @brief Another place's menu for its rows (addListModel()); the app's when empty. */
-            std::function<void(const QModelIndex&, const QPoint&)> openMenu;
+            /** @brief What its rows' menu offers: this server's (HomeMenuRules), or another place's (addListModel()). */
+            std::shared_ptr<MessageMenuRules> rules;
         };
 
         /** @return A delegate for @p model's rows in @p view, wired as every list's; @p homeActions adds this server's cards, threads, pins and links. */

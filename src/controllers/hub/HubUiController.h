@@ -17,6 +17,7 @@
 #include "src/controllers/SendWaitGate.h"
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/ComposerHandover.h"
+#include "src/controllers/sources/MessageMenuRules.h"
 #include "src/controllers/sources/HubMessageSource.h"
 #include "src/controllers/hub/HubWire.h"
 #include "src/model/Message.h"
@@ -29,6 +30,7 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 #include "src/controllers/hub/HubController.h"
@@ -69,8 +71,11 @@ namespace synapsys::controller {
      * @brief Shows HubController's state and passes on what is clicked and typed; holds only which pop-up is open,
      *        what is being edited, and whether the side panel is wanted.
      */
+    class HubMenuRules;
+
     class HubUiController : public QObject, public ComposerHandover {
         Q_OBJECT
+        friend class HubMenuRules;
     public:
         HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                         QObject* parent = nullptr);
@@ -238,9 +243,6 @@ namespace synapsys::controller {
 
         /** @return The hub's card of another server's person while one shows, for the UI harness. */
         MemberCard* remoteCard() const;
-
-        /** @return A post's right-click menu at @p globalPos, open; nullptr when nothing is offered (UI harness too). */
-        QMenu* openPostMenu(const QModelIndex& index, const QPoint& globalPos);
 
         /** @return Whether a waiting act shows as waiting now: failed, or old enough (SendWaitGate). */
         static bool waitShown(const hubwire::WaitingOp& op, qint64 nowMs);
@@ -546,5 +548,6 @@ namespace synapsys::controller {
         UiController* lists_ = nullptr;      ///< See setMessageLists().
         UiMessageModel* model_ = nullptr;    ///< The open channel's rows, shown in the channel page's list.
         UiMessageDelegate* rows_ = nullptr;  ///< Their delegate there.
+        std::shared_ptr<HubMenuRules> menuRules_;   ///< What a post's or reply's right-click menu offers.
     };
 }
