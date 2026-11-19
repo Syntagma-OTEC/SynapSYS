@@ -799,10 +799,11 @@ QTreeView[chosenMark="true"]::item:selected:hover {
     color: @text-bright@;
 }
 
-/* The channel list's rows as the Hubs list draws its own (17h-fix): their hover 4 px in from the sides
+/* The channel lists' rows (the Hubs tab's too): their hover 4 px in from the sides
    (ChannelItemDelegate::kRowInset); the delegate draws the glyph and the name and sets the row's height. */
 QTreeView#channelTree::item,
-QTreeView#favouritesTree::item {
+QTreeView#favouritesTree::item,
+QTreeView#hubTree::item {
     padding: 0px;
     margin: 0px 4px;
 }
@@ -7602,39 +7603,40 @@ QLabel#plexusUserBlockError {
    Plexus Hub (17g-5): the Hubs tab, a hub channel, the Join pop-up, Settings › Plexus › Hubs.
    ============================================================ */
 
-/* The Hubs tab's page (board HubSidebar): one card, its rows and the note unframed on it. */
-QFrame#hubList {
+/* The Hubs tab's page (board HubSidebar): one card, its tree, cards and note unframed on it. */
+QFrame#hubsPage {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
 }
 
-QFrame#hubList QWidget#hubListRows,
-QFrame#hubList QWidget#hubListCallPeople,
-QFrame#hubList QLabel,
-QFrame#hubList QFrame#hubListFoot,
-QFrame#hubList QFrame#hubJoinCard QWidget {
+QFrame#hubsPage QWidget#hubsRows,
+QFrame#hubsPage QWidget#hubsOthers,
+QFrame#hubsPage QLabel,
+QFrame#hubsPage QFrame#hubsFoot,
+QFrame#hubsPage QFrame#hubJoinCard QWidget {
     background: transparent;
 }
 
-QFrame#hubList QFrame#hubListFoot {
+QFrame#hubsPage QTreeView#hubTree {
+    background-color: transparent;
+    border: none;
+    border-radius: 0px;
+    padding: 0px;
+}
+
+QFrame#hubsPage QFrame#hubsFoot {
     border: none;
     border-top: 1px solid @border@;
 }
 
-QLabel#hubListHeading {
+QLabel#hubsHeading {
     color: @text-muted@;
     font-size: @type-label-size@;
     font-weight: @type-label-weight@;
 }
 
-QLabel#hubListOffline {
-    color: @warning-text@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
-}
-
-QFrame#hubList QFrame#hubJoinCard {
+QFrame#hubsPage QFrame#hubJoinCard {
     background: transparent;
     border: 1px solid @border@;
     border-radius: 8px;
@@ -7647,13 +7649,13 @@ QLabel#hubJoinCardName {
 }
 
 QLabel#hubJoinCardLine,
-QLabel#hubListNote {
+QLabel#hubsNote {
     color: @text-muted@;
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
 }
 
-QFrame#hubList QPushButton#hubJoinButton {
+QFrame#hubsPage QPushButton#hubJoinButton {
     background-color: @hover-surface@;
     color: @text-bright@;
     border: 1px solid @border-hover@;
@@ -7665,11 +7667,11 @@ QFrame#hubList QPushButton#hubJoinButton {
     font-weight: @type-label-weight@;
 }
 
-QFrame#hubList QPushButton#hubJoinButton:hover {
+QFrame#hubsPage QPushButton#hubJoinButton:hover {
     background-color: @bg-elevated@;
 }
 
-QFrame#hubList QPushButton#hubJoinButton:disabled {
+QFrame#hubsPage QPushButton#hubJoinButton:disabled {
     color: @text-disabled@;
 }
 

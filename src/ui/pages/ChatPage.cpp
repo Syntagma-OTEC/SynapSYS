@@ -41,7 +41,7 @@
 #include "src/ui/components/elements/Plexus/RequestsView.h"
 #include "src/ui/components/elements/Friends/FriendsView.h"
 #include "src/ui/components/elements/Sidebar/MessagesList.h"
-#include "src/ui/components/elements/Sidebar/HubList.h"
+#include "src/ui/components/elements/Hub/HubsPage.h"
 #include "src/ui/components/elements/Hub/HubBanners.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/theme/ThemeColors.h"
@@ -809,8 +809,8 @@ void ChatPage::buildSidebar() {
     sidebarPages_->addWidget(messagesList_);
     personalList_ = new PersonalList(this);
     sidebarPages_->addWidget(personalList_);
-    hubList_ = new HubList(this);
-    sidebarPages_->addWidget(hubList_);
+    hubsPage_ = new HubsPage(this);
+    sidebarPages_->addWidget(hubsPage_);
 
     selfPanel_ = new SelfPanel(this);
     voiceConnected_ = new VoiceConnectedPanel(this);
@@ -821,7 +821,7 @@ void ChatPage::buildSidebar() {
     // As wide as the column, which has the width; none of them asks for one of its own.
     for (QWidget* w : std::initializer_list<QWidget*>{ serverHeader_, sidebarSwitch_, sidebarPages_, sideDock_, voiceConnected_, selfPanel_, channelsPage_,
                                                        favouritesTree_, ui_->channelTree, ui_->dmConversationsView, personalList_, messagesList_,
-                                                       hubList_ }) {
+                                                       hubsPage_ }) {
         w->setMaximumWidth(QWIDGETSIZE_MAX);
         w->setSizePolicy(QSizePolicy::Ignored, w->sizePolicy().verticalPolicy());
     }
@@ -839,7 +839,7 @@ void ChatPage::buildSidebar() {
     connect(sidebarSwitch_, &SidebarSwitch::pageChanged, this, [this](SidebarSwitch::Page page) {
         sidebarPages_->setCurrentWidget(page == SidebarSwitch::Page::Messages ? static_cast<QWidget*>(messagesList_)
                                         : page == SidebarSwitch::Page::Personal ? static_cast<QWidget*>(personalList_)
-                                        : page == SidebarSwitch::Page::Hubs ? static_cast<QWidget*>(hubList_) : channelsPage_);
+                                        : page == SidebarSwitch::Page::Hubs ? static_cast<QWidget*>(hubsPage_) : channelsPage_);
     });
 
     connect(ui_->dmConversationsView, &DmConversationsView::heldCountChanged, messagesList_, &MessagesList::setRequestCount);

@@ -8,6 +8,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
+#include "src/ui/components/elements/Plexus/PlexusBadge.h"
 
 #include <QCoreApplication>
 #include <QHash>
@@ -45,6 +46,16 @@ namespace {
     constexpr int kFace = 20;
     constexpr int kFaceStep = 15;      ///< Each face over the one before by 5 px.
     constexpr int kMaxFaces = 5;
+    constexpr int kBadge = 16;         ///< A category's badge (a hub's host).
+    constexpr int kNoteInset = 22;     ///< From the row's left edge to a category's note.
+
+    /** @return A category's note's font (a hub's host offline). */
+    QFont noteFont(const QFont& base) { return synapsys::theme::textFont(synapsys::theme::Text::FinePrint, base); }
+
+    /** @return The height a category's note adds under its name: its line and 4 px. */
+    int noteHeight(const QModelIndex& category, const QFont& base) {
+        return category.data(CategoryNoteRole).toString().isEmpty() ? 0 : QFontMetrics(noteFont(base)).height() + 4;
+    }
 
     /**
      * @return The line's colour: the text's, a little over a third of the way from the panel behind it.
@@ -176,7 +187,7 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
                        static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) == synapsys::model::ChannelType::Streaming);
         }
 
-        // Chosen: the fill and the accent under it, inset as the stylesheet insets an item (the Hubs list's row, 17h-fix).
+        // Chosen: the fill and the accent under it, inset as the stylesheet insets an item.
         if (row.state & QStyle::State_Selected) synapsys::ui::paintChosenRow(painter, QRectF(boxOf(row.rect)));
         // The theme draws the row's hover; the glyph and the name as every channel list draws them (paintChannelRow).
         QStyleOptionViewItem look = row;
@@ -269,12 +280,11 @@ QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
         size.setHeight(synapsys::theme::DisplayPrefs::textPx(kChannelRowHeight));
 
         // Only whether anyone is there matters to the height: not their faces, which cost a picture each.
-        const quint64 call = callChannelOf(index);
-        const bool anyone = call != 0 && (callCount_ ? callCount_(call) > 0 : !facesOf(index).isEmpty());
+        const bool anyone = isCallRow(index) && (callCount_ ? callCount_(index) > 0 : !facesOf(index).isEmpty());
         if (anyone) size.rheight() += synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
         return size;
     }
-    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryRowHeight));
+    return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kCategoryRowHeight) + noteHeight(index, option.font));
 }
 
 void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
@@ -292,11 +302,36 @@ void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionVie
     const QColor colour = ink.isValid() ? ink : option.palette.text().color();
 
     // Clear of the "+" a category may offer at the end of its row.
+    // The header over its note, if it has one (a hub's host offline).
+    const int note = noteHeight(index, option.font);
+    const QRect header = option.rect.adjusted(0, 0, 0, -note);
+
+    // A badge at the right end (a hub's host), the name kept 6 px clear of it.
+    const QRect badge = categoryBadgeBox(header, index);
+    if (!badge.isEmpty())
+        synapsys::ui::plexus::paintHubBadge(painter, QRectF(badge), index.data(CategoryBadgeRole).toString(),
+                                            index.data(CategoryBadgeKeyRole).toByteArray(), index.data(CategoryBadgeIconRole).toString(), 4);
+
     const auto* tree = qobject_cast<const ChannelTreeView*>(view_);
-    const int plus = tree && tree->offersCreate(index) ? ChannelTreeView::kCreateRoom : 0;
-    paintCategoryHeader(painter, option.rect, kCategoryInset, index.data(Qt::DisplayRole).toString(), view_->isExpanded(index), colour,
+    const int plus = tree && tree->offersCreate(index) ? ChannelTreeView::kCreateRoom : !badge.isEmpty() ? header.right() + 1 - badge.left() + 6 - 8 : 0;
+    paintCategoryHeader(painter, header, kCategoryInset, index.data(Qt::DisplayRole).toString(), view_->isExpanded(index), colour,
                         option.font, plus);
+
+    if (note > 0) {
+        const QFont font = noteFont(option.font);
+        painter->setFont(font);
+        painter->setPen(theme.color(QStringLiteral("warning-text")));
+        const QRect words(option.rect.left() + kNoteInset, header.bottom() + 1, std::max(0, option.rect.width() - kNoteInset - 8), note - 4);
+        painter->drawText(words, Qt::AlignLeft | Qt::AlignVCenter,
+                          QFontMetrics(font).elidedText(index.data(CategoryNoteRole).toString(), Qt::ElideRight, words.width()));
+    }
     painter->restore();
+}
+
+QRect ChannelItemDelegate::categoryBadgeBox(const QRect& row, const QModelIndex& category) {
+    if (category.data(CategoryBadgeRole).toString().isEmpty()) return {};
+    const int header = synapsys::theme::DisplayPrefs::textPx(kCategoryRowHeight);
+    return QRect(row.right() - kRowInset - 4 - kBadge + 1, row.top() + (header - kBadge) / 2, kBadge, kBadge);
 }
 
 void ChannelItemDelegate::paintCategoryHeader(QPainter* painter, const QRect& row, int inset, const QString& name, bool open,
@@ -399,17 +434,14 @@ void ChannelItemDelegate::initStyleOption(QStyleOptionViewItem* option, const QM
     // Room for LIVE at the end: paint() cuts the name short before it.
 }
 
-quint64 ChannelItemDelegate::callChannelOf(const QModelIndex& index) const {
-    if (!index.parent().isValid() || isThreadRow(index)) return 0;
+bool ChannelItemDelegate::isCallRow(const QModelIndex& index) {
+    if (!index.parent().isValid() || isThreadRow(index)) return false;
     const auto type = static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt());
-    if (type != synapsys::model::ChannelType::Voice && type != synapsys::model::ChannelType::Streaming) return 0;
-    return index.data(PersistentIdRole).toString().toULongLong();
+    return type == synapsys::model::ChannelType::Voice || type == synapsys::model::ChannelType::Streaming;
 }
 
 QVector<VoiceFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
-    if (!callFaces_) return {};
-    const quint64 call = callChannelOf(index);
-    return call != 0 ? callFaces_(call) : QVector<VoiceFace>();
+    return callFaces_ && isCallRow(index) ? callFaces_(index) : QVector<VoiceFace>();
 }
 
 bool ChannelItemDelegate::showsLive(const QModelIndex& index) const {

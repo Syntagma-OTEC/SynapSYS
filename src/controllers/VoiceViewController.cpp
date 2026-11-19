@@ -95,13 +95,15 @@ VoiceViewController::VoiceViewController(VoiceController* voice, ChatPage* page,
 void VoiceViewController::connectSignals() {
     // The faces under each voice channel in the list.
     if (auto* delegate = dynamic_cast<ChannelItemDelegate*>(channelTree_->itemDelegate()))
-        delegate->setCallFaces([this](quint64 channelId) {
-            QVector<VoiceFace> faces = facesOf(channelId);
+        delegate->setCallFaces([this](const QModelIndex& channel) {
+            QVector<VoiceFace> faces = facesOf(channel.data(PersistentIdRole).toString().toULongLong());
             for (VoiceFace& f : faces) f.picture = voicepaint::face(f, 20, 1.0);
             return faces;
         });
     if (auto* delegate = dynamic_cast<ChannelItemDelegate*>(channelTree_->itemDelegate()))
-        delegate->setCallCount([this](quint64 channelId) { return int(voice_->members(channelId).size()); });
+        delegate->setCallCount([this](const QModelIndex& channel) {
+            return int(voice_->members(channel.data(PersistentIdRole).toString().toULongLong()).size());
+        });
 
     connect(voice_, &VoiceController::callsChanged, this, [this](quint64 channelId) {
         refreshRooms();

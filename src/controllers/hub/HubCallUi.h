@@ -16,7 +16,7 @@
 
 #include "src/controllers/VoiceController.h"
 #include "src/controllers/hub/HubWire.h"
-#include "src/ui/components/elements/Sidebar/HubList.h"
+#include "src/ui/components/elements/Hub/HubsPage.h"
 #include "src/ui/components/elements/Voice/StreamPanel.h"
 
 #include <QHash>
@@ -76,7 +76,7 @@ namespace synapsys::controller {
         void setOwnFlags(Flags flags);
 
         /** @return Who is in a call channel's call, as the Hubs list's rows under it show them. */
-        QVector<HubList::CallPerson> peopleOf(const QString& hubKey, const QString& channelId) const;
+        QVector<HubsPage::CallPerson> peopleOf(const QString& hubKey, const QString& channelId) const;
 
         /**
          * @return Why a hub's calls cannot be joined from here: "Voice in <hub> needs <server> to relay calls." and the like;

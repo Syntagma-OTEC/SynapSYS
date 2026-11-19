@@ -44,7 +44,7 @@
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/elements/MemberCard/MemberCard.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
-#include "src/ui/components/elements/Sidebar/HubList.h"
+#include "src/ui/components/elements/Hub/HubsPage.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/ui/components/elements/Threads/ThreadListPanel.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
@@ -955,7 +955,7 @@ void HubUiController::connectSignals() {
                         : reason == QLatin1String("moved") ? text("label.hubMovedOut") : text("label.hubRemovedFrom")).arg(hubName));
     });
 
-    connect(page_->hubList(), &HubList::channelClicked, this, [this](const QString& key, const QString& channelId) {
+    connect(page_->hubsPage(), &HubsPage::channelClicked, this, [this](const QString& key, const QString& channelId) {
         openChannel(key, channelId);
         // A voice channel's row joins its call too (17g-6c).
         if (calls_) calls_->activate(key, channelId);
@@ -963,23 +963,23 @@ void HubUiController::connectSignals() {
     // Hub calls (17g-6c): who is in each, under its row; the call panel opens its channel.
     if (calls_) {
         calls_->connectSignals();
-        connect(calls_, &HubCallUi::peopleChanged, page_->hubList(), [this, list = QPointer<HubList>(page_->hubList())](const QString& key,
+        connect(calls_, &HubCallUi::peopleChanged, page_->hubsPage(), [this, list = QPointer<HubsPage>(page_->hubsPage())](const QString& key,
                                                                                                                          const QString& channelId) {
             if (list) list->setCallPeople(key, channelId, calls_->peopleOf(key, channelId));
         });
         connect(calls_, &HubCallUi::openChannelRequested, this, &HubUiController::openChannel);
     }
-    connect(page_->hubList(), &HubList::joinClicked, this, &HubUiController::openJoin);
-    connect(page_->hubList(), &HubList::leaveRequested, this, &HubUiController::confirmLeave);
-    connect(page_->hubList(), &HubList::editChannelsRequested, this, &HubUiController::openChannels);
+    connect(page_->hubsPage(), &HubsPage::joinClicked, this, &HubUiController::openJoin);
+    connect(page_->hubsPage(), &HubsPage::leaveRequested, this, &HubUiController::confirmLeave);
+    connect(page_->hubsPage(), &HubsPage::editChannelsRequested, this, &HubUiController::openChannels);
     // Its owner's move (17g-6d): the pop-up, or the cancel's yes; the move's end re-keys everything held for the hub.
-    connect(page_->hubList(), &HubList::moveRequested, this, &HubUiController::openMove);
-    connect(page_->hubList(), &HubList::cancelMoveRequested, this, &HubUiController::confirmCancelMove);
+    connect(page_->hubsPage(), &HubsPage::moveRequested, this, &HubUiController::openMove);
+    connect(page_->hubsPage(), &HubsPage::cancelMoveRequested, this, &HubUiController::confirmCancelMove);
     connect(hubs_, &HubController::hubMoved, this, &HubUiController::onHubMoved);
     connect(hubs_, &HubController::moveStarted, this, &HubUiController::onMoveStarted);
     connect(banners(), &HubBanners::movedNoticeClosed, this, [this] { movedNotices_.remove(hubs_->openHub()); });
     // A hub's ranks asked for when its menu opens and they are not known yet (it was never opened here).
-    connect(page_->hubList(), &HubList::headerMenuOpened, hubs_, &HubController::fetchRanks);
+    connect(page_->hubsPage(), &HubsPage::headerMenuOpened, hubs_, &HubController::fetchRanks);
 
     // The Search page (17g-6b): a result opens its channel, its thread, the post.
     search_->connectSignals();
@@ -1052,7 +1052,7 @@ void HubUiController::connectSignals() {
                             static_cast<QWidget*>(threadPanel_), static_cast<QWidget*>(searchPanel_),
                             static_cast<QWidget*>(page_->streamSide()) })
             if (page_->sidePanel() == w) page_->setSidePanel(nullptr);
-        page_->hubList()->setChosen(QString(), QString());
+        page_->hubsPage()->setChosen(QString(), QString());
     });
 
     // Blocks changed (E5): the lists hide or show again; the message rows follow on their own.
@@ -1538,7 +1538,7 @@ void HubUiController::onHubMoved(const QString& oldKey, const QString& newKey) {
     // The open hub followed (HubController re-keyed it): the list's choice and the page under the new key.
     if (hubs_->openHub() == newKey && page_->isHubShown()) {
         session_->setCurrentHubChannel(newKey, hubs_->openChannel());
-        page_->hubList()->setChosen(newKey, hubs_->openChannel());
+        page_->hubsPage()->setChosen(newKey, hubs_->openChannel());
         refreshOpen();
     }
 }
@@ -1554,9 +1554,9 @@ void HubUiController::refreshTab() {
 
 void HubUiController::refreshList() {
     if (!page_) return;  // the window closing (pageGone())
-    QVector<HubList::Hub> joined, others;
+    QVector<HubsPage::Hub> joined, others;
     for (const Hub& h : hubs_->hubs()) {
-        HubList::Hub row;
+        HubsPage::Hub row;
         row.key = h.key();
         row.name = h.name;
         row.host = hubs_->hostName(h);
@@ -1574,7 +1574,7 @@ void HubUiController::refreshList() {
         if (h.joined) {
             const QString blocked = calls_ ? calls_->blockedWhy(h.key()) : QString();
             for (const Channel& c : h.channels) {
-                HubList::Channel item;
+                HubsPage::Channel item;
                 item.id = c.id;
                 item.name = c.name;
                 item.announcement = c.announcement;
@@ -1595,25 +1595,25 @@ void HubUiController::refreshList() {
     // Only the unread counts changed: the rows' counts in place, nothing rebuilt (finding 7).
     QString shape = homeName();
     for (const auto* group : { &joined, &others })
-        for (const HubList::Hub& r : *group) {
+        for (const HubsPage::Hub& r : *group) {
             shape += QLatin1Char('\n') + r.key + r.name + r.host + (r.offline ? QLatin1Char('o') : QLatin1Char('u'))
                    + QString::number(r.servers) + QLatin1Char('/') + QString::number(r.members) + (r.joining ? QLatin1Char('j') : QLatin1Char('-'))
                    + (r.mayJoin ? QLatin1Char('m') : QLatin1Char('-')) + (r.mayEditChannels ? QLatin1Char('e') : QLatin1Char('-'))
                    + (r.mayMove ? QLatin1Char('v') : QLatin1Char('-')) + (r.mayCancelMove ? QLatin1Char('c') : QLatin1Char('-'))
                    + QString::fromLatin1(r.hostKey.toHex()) + r.hostIcon;
-            for (const HubList::Channel& c : r.channels)
+            for (const HubsPage::Channel& c : r.channels)
                 shape += QLatin1Char('|') + c.id + c.name + QString::number(int(c.kind)) + (c.callBlocked ? QLatin1Char('b') : QLatin1Char('-')) + c.callTip;
         }
     if (shape == listShape_) {
-        for (const HubList::Hub& r : std::as_const(joined))
-            for (const HubList::Channel& c : r.channels) {
-                page_->hubList()->setUnread(r.key, c.id, c.unread);
-                if (c.isCall()) page_->hubList()->setCallPeople(r.key, c.id, c.people);
+        for (const HubsPage::Hub& r : std::as_const(joined))
+            for (const HubsPage::Channel& c : r.channels) {
+                page_->hubsPage()->setUnread(r.key, c.id, c.unread);
+                if (c.isCall()) page_->hubsPage()->setCallPeople(r.key, c.id, c.people);
             }
         return;
     }
     listShape_ = shape;
-    page_->hubList()->setHubs(homeName(), joined, others);
+    page_->hubsPage()->setHubs(homeName(), joined, others);
 }
 
 void HubUiController::confirmLeave(const QString& hubKey) {
@@ -1658,7 +1658,7 @@ void HubUiController::openChannel(const QString& hubKey, const QString& channelI
     composer()->clear();
     showRows(true);
     page_->sidebarSwitch()->setPage(SidebarSwitch::Page::Hubs);
-    page_->hubList()->setChosen(hubKey, channelId);
+    page_->hubsPage()->setChosen(hubKey, channelId);
     refreshOpen();
     refreshPosts();
     if (calls_) calls_->showOpen();

@@ -426,9 +426,9 @@ VoiceFace HubCallUi::voiceFace(const Face& face) const {
     return f;
 }
 
-QVector<HubList::CallPerson> HubCallUi::peopleOf(const QString& hubKey, const QString& channelId) const {
+QVector<HubsPage::CallPerson> HubCallUi::peopleOf(const QString& hubKey, const QString& channelId) const {
     const HubCallPlace place = placeOf(hubKey, channelId);
-    QVector<HubList::CallPerson> out;
+    QVector<HubsPage::CallPerson> out;
     if (place.isEmpty()) return out;
     for (const Face& f : facesOf(place)) out.append({ f.name, f.letter, f.pictureHash, f.member.voice });
     return out;

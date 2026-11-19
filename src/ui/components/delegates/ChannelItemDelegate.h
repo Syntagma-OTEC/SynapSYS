@@ -69,14 +69,46 @@ public:
     /** @brief How far a channel's row (its fill, its hover, the chosen mark) stays in from the list's sides (17h-fix). */
     static constexpr int kRowInset = 4;
 
-    /** @brief A channel's row, at 100 % text: the channel list's and the Hubs list's alike (17h-fix). */
+    /** @brief A channel's row, at 100 % text. */
     static constexpr int kChannelRowHeight = 32;
 
     /** @brief A category's row, at 100 % text, its name centred in it. */
     static constexpr int kCategoryRowHeight = 24;
 
+    /** @return Where a category's badge (CategoryBadgeRole) stands in its row; empty for none. */
+    static QRect categoryBadgeBox(const QRect& row, const QModelIndex& category);
+
+    /** @brief A channel's glyph, at 100 % text. */
+    static constexpr int kChannelGlyphSize = 16;
+
     /**
-     * @brief A category's header as every channel list draws it (17h-fix: the home tree and the Hubs list alike): the
+     * @brief Draws a thread's row as a line from its channel turning into its name, and a channel with
+     *        threads with the start of that line; anything else as the theme does.
+     */
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+
+    /** @brief Who is in a voice or streaming channel's call, by its row, each with their 20 px face drawn; empty for nobody. */
+    using CallFaces = std::function<QVector<VoiceFace>(const QModelIndex& channel)>;
+
+    /**
+     * @brief Where the faces under a voice or streaming channel come from (board Sidebar: a stack and
+     *        "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row).
+     *
+     * A channel with people in its call is that much taller; the view is told
+     * to lay out again when the calls change.
+     */
+    void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
+
+    /** @brief How many are in a voice channel's call, by its row: all a row's height needs, so no face is drawn for it. */
+    using CallCount = std::function<int(const QModelIndex& channel)>;
+    void setCallCount(CallCount count) { callCount_ = std::move(count); }
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
+
+private:
+    /**
+     * @brief A category's header as every channel list draws it: the
      *        name, small and muted, from @p inset, then the chevron 4 px after it, down while open, right while folded.
      * @param painter The row's painter.
      * @param row The header's box; the name is centred in its height.
@@ -94,7 +126,7 @@ public:
     static QRect channelGlyphBox(const QRect& box);
 
     /**
-     * @brief A channel's row as every channel list draws it (17h-fix: the home tree and the Hubs list alike), over its
+     * @brief A channel's row as every channel list draws it, over its
      *        fill: the glyph 8 px into the row's box, the name 8 px after it, elided 8 px (plus @p reserved) before the
      *        box's right end.
      * @param painter The row's painter.
@@ -108,36 +140,6 @@ public:
     static void paintChannelRow(QPainter* painter, const QRect& box, const QPixmap& glyph, const QString& name, const QFont& font,
                                 const QColor& ink, int reserved);
 
-    /** @brief A channel's glyph, at 100 % text. */
-    static constexpr int kChannelGlyphSize = 16;
-
-    /**
-     * @brief Draws a thread's row as a line from its channel turning into its name, and a channel with
-     *        threads with the start of that line; anything else as the theme does.
-     */
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
-
-
-    /** @brief Who is in a voice channel's call, by its id, each with their 20 px face drawn; empty for nobody. */
-    using CallFaces = std::function<QVector<VoiceFace>(quint64 channelId)>;
-
-    /**
-     * @brief Where the faces under a voice or streaming channel come from (board Sidebar: a stack and
-     *        "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row).
-     *
-     * A channel with people in its call is that much taller; the view is told
-     * to lay out again when the calls change.
-     */
-    void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
-
-    /** @brief How many are in a voice channel's call, by its id: all a row's height needs, so no face is drawn for it. */
-    using CallCount = std::function<int(quint64 channelId)>;
-    void setCallCount(CallCount count) { callCount_ = std::move(count); }
-
-protected:
-    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
-
-private:
     /** @brief Where a channel's line to its threads runs, and how far its name sits from its glyph. */
     struct Spine {
         qreal x = 0;  ///< Under the middle of its glyph.
@@ -163,6 +165,7 @@ private:
      */
     void paintCategory(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
+
     /** @brief A thread's name, @p gap after the end of its line, in a pill when pointed at or chosen. */
     void paintThreadPill(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
                          qreal lineEnd, int gap) const;
@@ -176,8 +179,8 @@ private:
     CallFaces callFaces_;
     CallCount callCount_;
 
-    /** @return The id of the voice or streaming channel @p index is; 0 for anything else. */
-    quint64 callChannelOf(const QModelIndex& index) const;
+    /** @return Whether @p index is a voice or streaming channel's row. */
+    static bool isCallRow(const QModelIndex& index);
 
     /** @return The faces under @p index's row; none for anything but a voice or streaming channel. */
     QVector<VoiceFace> facesOf(const QModelIndex& index) const;

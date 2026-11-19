@@ -24692,7 +24692,7 @@ Reached at %2</translation>
         </message>
     </context>
     <context>
-        <name>HubList</name>
+        <name>HubsPage</name>
         <message>
             <source>label.hubMembersMany</source>
             <translation>%1 members</translation>
@@ -24752,14 +24752,6 @@ Reached at %2</translation>
         <message>
             <source>action.hubEditChannels</source>
             <translation>Edit channels…</translation>
-        </message>
-        <message>
-            <source>label.hubInVoice</source>
-            <translation>%1 in voice</translation>
-        </message>
-        <message>
-            <source>label.hubWatching</source>
-            <translation>%1 watching</translation>
         </message>
         <message>
             <source>action.hubMove</source>

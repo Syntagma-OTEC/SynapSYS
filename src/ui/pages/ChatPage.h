@@ -65,7 +65,7 @@ class RolesView;
 class RequestsView;
 class FriendsView;
 class MessagesList;
-class HubList;
+class HubsPage;
 class MembersPanel;
 class HubBanners;
 
@@ -130,7 +130,7 @@ public:
     MembersPanel* membersPanel() const { return membersPanel_; }
 
     /** @return The Hubs tab's page of the left column (17g-5). */
-    HubList* hubList() const { return hubList_; }
+    HubsPage* hubsPage() const { return hubsPage_; }
 
     /** @return What an open hub channel says over the channel's list (17g-5). */
     HubBanners* hubBanners() const { return hubBanners_; }
@@ -479,7 +479,7 @@ private:
     MessagesList*   messagesList_  = nullptr;   ///< The Messages tab's page of sidebarPages_ (17g-2b).
     RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
     FriendsView*    friendsView_   = nullptr;   ///< The Friends page (17h).
-    HubList*        hubList_       = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
+    HubsPage*       hubsPage_      = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
     MembersPanel*   membersPanel_  = nullptr;   ///< The members list's page of the right column.
     HubBanners*     hubBanners_    = nullptr;   ///< Over the list while a hub channel is open (17g-5).
     bool            hubOpen_       = false;     ///< showHub() until leaveHub().

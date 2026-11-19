@@ -61,6 +61,49 @@ void ChannelTreeView::setActiveThreadId(quint64 threadId) {
     viewport()->update();
 }
 
+void ChannelTreeView::setActiveRow(const QModelIndex& row) {
+    rowMarks_ = true;
+    if (row == QModelIndex(activeRow_)) return;
+    activeRow_ = row;
+    viewport()->update();
+}
+
+void ChannelTreeView::setFitsRows(bool on) {
+    fitsRows_ = on;
+    setVerticalScrollBarPolicy(on ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
+    setHorizontalScrollBarPolicy(on ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
+    if (!on) return;
+    connect(this, &QTreeView::expanded, this, &ChannelTreeView::fitSoon, Qt::UniqueConnection);
+    connect(this, &QTreeView::collapsed, this, &ChannelTreeView::fitSoon, Qt::UniqueConnection);
+    if (model()) setModel(model());
+    fitSoon();
+}
+
+void ChannelTreeView::setModel(QAbstractItemModel* rows) {
+    for (const QMetaObject::Connection& c : std::as_const(fitWatch_)) disconnect(c);
+    fitWatch_.clear();
+    if (rows != model()) QTreeView::setModel(rows);
+    if (!fitsRows_ || !rows) return;
+    fitWatch_ << connect(rows, &QAbstractItemModel::rowsInserted, this, &ChannelTreeView::fitSoon)
+              << connect(rows, &QAbstractItemModel::rowsRemoved, this, &ChannelTreeView::fitSoon)
+              << connect(rows, &QAbstractItemModel::modelReset, this, &ChannelTreeView::fitSoon)
+              << connect(rows, &QAbstractItemModel::layoutChanged, this, &ChannelTreeView::fitSoon)
+              << connect(rows, &QAbstractItemModel::dataChanged, this, &ChannelTreeView::fitSoon);
+}
+
+void ChannelTreeView::fitSoon() {
+    if (fitDue_) return;
+    fitDue_ = true;
+    QMetaObject::invokeMethod(this, &ChannelTreeView::fitRows, Qt::QueuedConnection);
+}
+
+void ChannelTreeView::fitRows() {
+    fitDue_ = false;
+    if (!fitsRows_) return;
+    const QMargins m = contentsMargins();
+    setFixedHeight(viewportSizeHint().height() + m.top() + m.bottom() + 2 * frameWidth());
+}
+
 void ChannelTreeView::setHighlightsCurrent(bool on) {
     highlightsCurrent_ = on;
     viewport()->update();
@@ -114,6 +157,16 @@ bool ChannelTreeView::viewportEvent(QEvent* event) {
     if (event->type() == QEvent::ToolTip) {
         auto* help = static_cast<QHelpEvent*>(event);
         const QModelIndex index = indexAt(help->pos());
+        // A category's badge says whose it is, over the badge only (a hub's "Hosted on <host>").
+        const QRect badge = index.isValid() && !index.parent().isValid() ? ChannelItemDelegate::categoryBadgeBox(visualRect(index), index) : QRect();
+        if (!badge.isEmpty()) {
+            const QString tip = index.data(CategoryBadgeTipRole).toString();
+            if (badge.contains(help->pos()) && !tip.isEmpty())
+                QToolTip::showText(help->globalPos(), synapsys::ui::plainToolTip(tip), viewport(), badge);
+            else
+                QToolTip::hideText();
+            return true;
+        }
         if (offersCreate(index) && createRect(index).contains(help->pos())) {
             QToolTip::showText(help->globalPos(),
                                synapsys::ui::plainToolTip(QCoreApplication::translate("ChannelTreeView", "tooltip.createChannelIn")
@@ -148,6 +201,7 @@ void ChannelTreeView::currentChanged(const QModelIndex& current, const QModelInd
 }
 
 bool ChannelTreeView::isActive(const QModelIndex& index) const {
+    if (rowMarks_) return index.isValid() && index == QModelIndex(activeRow_);
     if (highlightsCurrent_) return index.isValid() && index == currentIndex();
     if (!index.parent().isValid()) return false;
 

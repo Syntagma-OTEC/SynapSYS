@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <QList>
+#include <QMetaObject>
 #include <QPersistentModelIndex>
 #include <QTreeView>
 
@@ -65,6 +67,21 @@ public:
      * @param on Whether the current row is the marked one.
      */
     void setHighlightsCurrent(bool on);
+
+    /**
+     * @brief Marks @p row as the open one, whatever ids its model's rows carry (a hub's channels, which repeat between
+     *        hubs); an invalid row marks none. Once called, the active ids no longer mark rows.
+     */
+    void setActiveRow(const QModelIndex& row);
+
+    /** @brief As tall as its rows, never scrolling itself: a page that scrolls holds it (the Hubs tab). */
+    void setFitsRows(bool on);
+
+    /** @brief Sets the height to the rows' again, at once: after their heights changed without the model saying so. */
+    void fitRows();
+
+    /** @brief Follows the new model's rows for setFitsRows(). */
+    void setModel(QAbstractItemModel* model) override;
 
     /**
      * @brief Whether a category folds on a double-click instead of a click.
@@ -155,4 +172,16 @@ private:
 
     /** @brief See setFoldsOnDoubleClick(). */
     bool foldsOnDoubleClick_ = false;
+
+    /** @brief See setActiveRow(). */
+    QPersistentModelIndex activeRow_;
+    bool rowMarks_ = false;
+
+    /** @brief See setFitsRows(). */
+    bool fitsRows_ = false;
+    bool fitDue_ = false;
+    QList<QMetaObject::Connection> fitWatch_;   ///< The model's signals fitSoon() follows.
+
+    /** @brief fitRows() once the current burst of changes is over. */
+    void fitSoon();
 };
