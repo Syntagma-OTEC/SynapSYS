@@ -3,12 +3,10 @@
  * @brief Pinned messages: pinning and unpinning, the list of them, and going to one.
  * @author SashexSRB
  *
- * In a channel the server keeps the pins, as many as are pinned, and says
- * when one changes; it also writes the notice that a message was pinned. The
- * list of them comes a page at a time, and the server's search finds words
- * among them. In a conversation the
- * pins are said inside it, sealed like everything else, and kept with its
- * history on each device; see DmMessageController::sendDmPin().
+ * A channel's pins come from its source (PinSource: this server's channel, a page at a time with
+ * the server's search among them, or a Plexus Hub's channel). In a conversation the pins are
+ * said inside it, sealed like everything else, and kept with its history on each device; see
+ * DmMessageController::sendDmPin().
  */
 
 #pragma once
@@ -20,9 +18,8 @@
 #include <QDateTime>
 #include <QJsonObject>
 #include <QObject>
+#include <QPointer>
 #include <QString>
-
-class QTimer;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -84,23 +81,11 @@ namespace synapsys::controller {
         /** @brief Fills the panel with a conversation's pins, which are all on this device, or those of them with the words typed. */
         void showConversationPins();
 
-        /** @return The channel open now, or empty in a conversation or with nothing open. */
-        QString openChannel() const;
+        /** @return The open channel's pins; nullptr in a conversation, with nothing open, or in a channel without pins. */
+        PinSource* pins() const;
 
-        /** @brief Asks for the first page of the open channel's pins, or of those with the words typed. */
-        void requestFirstPage();
-
-        /** @brief Asks for the page after the last one shown. */
-        void requestNextPage();
-
-        /** @brief Asks the server for the pins of the open channel with the words typed; @p olderThan for the page after it. */
-        void requestSearch(const QString& olderThan = QString());
-
-        /** @brief A page of what the server found among the pins. */
-        void onSearchAnswer(const QJsonObject& answer);
-
-        /** @return A page of messages as the panel shows them. */
-        QVector<PinsPanel::Entry> entriesFor(const QList<model::Message>& messages) const;
+        /** @brief The panel shows what @p source gives (nullptr: nothing more). */
+        void listen(PinSource* source);
 
         ChatPage*                 page_;
         UiController*             uiController_;
@@ -116,24 +101,9 @@ namespace synapsys::controller {
         /** @brief The page's pinned messages. */
         PinsPanel* panel_;
 
-        /** @brief The channel the panel lists; empty for a conversation's pins. */
-        QString listing_;
-
-        /** @brief Where the next page of pins starts: when the last one shown was pinned, and its id. */
-        QDateTime nextAt_;
-        QString   nextId_;
-
-        /** @brief Whether a next page has been asked for and not come. */
-        bool pageAsked_ = false;
-
-        /** @brief The search the panel asked last; answers to any other are dropped. */
-        int searchRequest_ = 0;
-
-        /** @brief Whether that search asks for the page after the ones shown. */
-        bool searchAppends_ = false;
-
-        /** @brief Asks again when the server was not ready for a search. */
-        QTimer* searchRetry_ = nullptr;
+        /** @brief The source the panel shows; null for a conversation's pins. */
+        QPointer<PinSource> listened_;
+        QList<QMetaObject::Connection> listening_;
     };
 
 }

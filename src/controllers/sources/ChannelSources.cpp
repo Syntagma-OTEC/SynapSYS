@@ -22,15 +22,28 @@ void ChannelSources::setHome(network::SocketManager* socket, ChannelController* 
     home_.reset();
 }
 
+void ChannelSources::setHomePins(MessageController* messages, UiMessageModel* names) {
+    pinWiring_ = { session_, socket_, messages, channels_, names };
+    home_.reset();
+}
+
+void ChannelSources::setHubPins(PinSource* pins) {
+    hubPins_ = pins;
+    hub_.reset();
+}
+
 ChannelSource* ChannelSources::current() const {
     if (const quint64 channel = session_->currentChannelId(); channel != 0) {
-        if (!home_ || home_->channelId() != channel) home_ = std::make_unique<HomeChannelSource>(session_, channel, socket_, channels_);
+        if (!home_ || home_->channelId() != channel) {
+            home_ = std::make_unique<HomeChannelSource>(session_, channel, socket_, channels_);
+            home_->setPinWiring(pinWiring_);
+        }
         return home_.get();
     }
 
     const model::Place place = session_->currentPlace();
     if (place.kind != model::PlaceKind::HubChannel || !hubs_) return nullptr;
-    if (!hub_ || hub_->place() != place) hub_ = std::make_unique<HubChannelSource>(hubs_, place.hubId, place.id);
+    if (!hub_ || hub_->place() != place) hub_ = std::make_unique<HubChannelSource>(hubs_, place.hubId, place.id, hubPins_);
     return hub_.get();
 }
 

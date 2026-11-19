@@ -43,6 +43,13 @@ HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 ch
     connect(session_, &session::ClientSession::permissionsChanged, this, &ChannelSource::rightsChanged);
 }
 
+void HomeChannelSource::setPinWiring(const HomePinSource::Wiring& wiring) {
+    // Pins are messages: a channel of a kind without them has none.
+    if (!wiring.socket || !wiring.messages || !wiring.channels || !wiring.names) return;
+    if (!model::holdsMessages(session_->channelType(channelId_))) return;
+    pins_ = std::make_unique<HomePinSource>(wiring, this, channelId_);
+}
+
 bool HomeChannelSource::can(ChannelAction action) const {
     const quint64 permission = permissionFor(action, session_->channelType(channelId_));
     return permission != 0 && session_->canIn(channelId_, static_cast<model::Permission>(permission));

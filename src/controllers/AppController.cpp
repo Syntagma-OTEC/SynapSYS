@@ -764,6 +764,8 @@ void AppController::connectSignals() {
     notificationController_->connectSignals();
     presenceController_->connectSignals();
 
+    // A channel's pins, a page at a time from the server (HomePinSource).
+    channelSources_->setHomePins(messageController, uiController->getMessageModel());
     pinController_ = new PinController(uiController->chatPage(), uiController, messageController, socketManager, session_,
                                        channelSources_, channelController_, dmMessageController_, dmConversationController_, prompts_, this);
     pinController_->connectSignals();
@@ -1117,6 +1119,7 @@ void AppController::connectSignals() {
 
     hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
     hubUiController_->setChannelSources(channelSources_);
+    channelSources_->setHubPins(hubUiController_->pinSource());
     hubUiController_->setHomeName(homeName);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does (17g-6a, C6).
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });

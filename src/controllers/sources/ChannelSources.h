@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "src/controllers/sources/ChannelAction.h"
+#include "src/controllers/sources/HomePinSource.h"
 
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::session { class ClientSession; }
@@ -41,6 +42,12 @@ namespace synapsys::controller {
         /** @brief What a channel of this server sends and pages through; until then its source keeps no messages. */
         void setHome(network::SocketManager* socket, ChannelController* channels);
 
+        /** @brief What a channel of this server lists its pins through (HomePinSource). */
+        void setHomePins(MessageController* messages, UiMessageModel* names);
+
+        /** @brief A hub channel's pins (HubUiController's). */
+        void setHubPins(PinSource* pins);
+
         /** @return The source of the channel the channel views show; nullptr while none is open. */
         ChannelSource* current() const;
 
@@ -54,6 +61,8 @@ namespace synapsys::controller {
         ChannelController* channels_ = nullptr;
         mutable std::unique_ptr<HomeChannelSource> home_;
         mutable std::unique_ptr<HubChannelSource> hub_;
+        HomePinSource::Wiring pinWiring_;   ///< See setHomePins().
+        PinSource* hubPins_ = nullptr;      ///< See setHubPins().
     };
 
 }

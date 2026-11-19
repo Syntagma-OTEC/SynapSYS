@@ -46,7 +46,6 @@ class HubChannelsDialog;
 class SearchPanel;
 class HubJoinDialog;
 class HubSidePanel;
-class PinsPanel;
 class QMenu;
 class QTimer;
 class ThreadListPanel;
@@ -72,10 +71,12 @@ namespace synapsys::controller {
      *        what is being edited, and whether the side panel is wanted.
      */
     class HubMenuRules;
+    class HubPinSource;
 
     class HubUiController : public QObject, public ComposerHandover {
         Q_OBJECT
         friend class HubMenuRules;
+        friend class HubPinSource;
     public:
         HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                         QObject* parent = nullptr);
@@ -133,15 +134,15 @@ namespace synapsys::controller {
         QString whyText(const QString& rowId) const;
 
         /** @brief What the right column shows beside an open hub channel (17g-6a; Search 17g-6b). */
-        enum class Side { None, Members, Pins, Threads, Thread, Search };
+        enum class Side { None, Members, Threads, Thread, Search };
 
         /** @brief Shows @p side beside the channel; Thread only while a thread is open. */
         void setSide(Side side);
 
         Side side() const { return side_; }
 
-        /** @return The hub's Pinned page, for the UI harness. */
-        PinsPanel* pinsPanel() const { return pinsPanel_; }
+        /** @return An open hub channel's pins, which PinController lists (ChannelSources::setHubPins()). */
+        PinSource* pinSource() const { return pinSource_; }
 
         /** @return The hub's Threads page, for the UI harness. */
         ThreadListPanel* threadListPanel() const { return threadList_; }
@@ -300,9 +301,6 @@ namespace synapsys::controller {
 
         /** @brief Asks for an in-app yes, then leaves the hub (finding 11). */
         void confirmLeave(const QString& hubKey);
-
-        /** @brief The pins page from what HubController holds. */
-        void refreshPins();
 
         /** @brief The threads page from what HubController holds. */
         void refreshThreads();
@@ -466,7 +464,7 @@ namespace synapsys::controller {
         std::function<void()> leavePlace_;
         std::function<void(const QRect&, std::function<void(const QString&)>)> pick_;
         HubSidePanel* panel_ = nullptr;
-        PinsPanel* pinsPanel_ = nullptr;
+        PinSource* pinSource_ = nullptr;     ///< The pins PinController lists (HubPinSource).
         ThreadListPanel* threadList_ = nullptr;
         ThreadPanel* threadPanel_ = nullptr;
         UiMessageModel* threadModel_ = nullptr;

@@ -16,6 +16,7 @@
 
 #include "src/controllers/sources/ChannelAction.h"
 #include "src/controllers/sources/MessageSource.h"
+#include "src/controllers/sources/PinSource.h"
 #include "src/model/Place.h"
 
 namespace synapsys::controller {
@@ -37,6 +38,9 @@ namespace synapsys::controller {
 
         /** @return Its messages, to send and page through; nullptr for a channel that keeps none here. */
         virtual MessageSource* messages() const { return nullptr; }
+
+        /** @return Its pinned messages; nullptr for a channel that has none (a call, a page of its own). */
+        virtual PinSource* pins() const { return nullptr; }
 
     signals:
         /** @brief What can() answers may have changed. */

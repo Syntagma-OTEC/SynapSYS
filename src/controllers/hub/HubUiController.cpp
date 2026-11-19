@@ -232,6 +232,74 @@ private:
     HubUiController* hub_;
 };
 
+// --- The pins, in the channel page's Pinned list ------------------------------------------------------------------
+
+/**
+ * @class HubPinSource
+ * @brief A hub channel's pins for PinController: asked from the host while the list is open, newest first, those of
+ *        blocked people left out, Unpin for moderators and up; a hub's pins have no search.
+ */
+class HubPinSource : public PinSource {
+public:
+    explicit HubPinSource(HubUiController* hub) : PinSource(hub), hub_(hub) {
+        connect(hub_->hubs_, &HubController::pinsChanged, this, [this] { if (open_) give(); });
+        // Blocks changed (E5): the list hides or shows again.
+        connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, [this] { if (open_) give(); });
+    }
+
+    void open(const QString&) override {
+        // Asked afresh each time the list opens; dropped when it closes.
+        if (!open_) hub_->hubs_->setPinsShown(true);
+        open_ = true;
+        give();
+    }
+
+    void close() override {
+        if (!std::exchange(open_, false)) return;
+        hub_->hubs_->setPinsShown(false);
+    }
+
+    void loadMore() override { hub_->hubs_->loadMorePins(); }
+
+    MessageSource::Outcome setPinned(const QString& messageId, bool pin) override {
+        return HubMessageSource::outcomeOf(hub_->hubs_->setPinned(messageId, pin));
+    }
+
+    void jump(const QString& messageId) override { hub_->jumpTo(messageId, QString()); }
+
+private:
+    /** @brief The list as the host gave it, or that it is on its way. */
+    void give() {
+        HubController* hubs = hub_->hubs_;
+        if (!hubs->isOpen()) return;
+        const HubController::ListState& pins = hubs->pins();
+        if (!pins.loaded) {
+            emit loading();
+            return;
+        }
+        const QString key = hubs->openHub();
+        Page page;
+        for (const Post& p : pins.posts) {
+            // What someone blocked wrote is not listed here either (as the channel's pins).
+            if (hub_->isBlocked(key, p.authorFp, p.authorId)) continue;
+            const Check check = pins.checks.value(p.postId, Check::NoCard);
+            const Card* card = check == Check::Valid ? hubs->card(key, p.authorFp, p.authorId) : nullptr;
+            PinsPanel::Entry e;
+            e.messageId = p.postId;
+            e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : hub_->addressOf(key, p.authorFp, p.authorId);
+            e.sent = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
+            e.excerpt = hub_->excerptOf(key, p, check);
+            page.pins.append(e);
+        }
+        page.more = pins.more;
+        page.mayUnpin = mayPin(hubs->myRank(key));
+        emit firstPage(page);
+    }
+
+    HubUiController* hub_;
+    bool open_ = false;
+};
+
 HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                                  QObject* parent)
     : QObject(parent), hubs_(hubs), page_(page), session_(session), prompts_(prompts) {
@@ -257,9 +325,8 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     page_->addSidePanel(panel_);
 
     // 17g-6a: the Pinned and Threads pages and the open thread, the local panels' look in the same column.
-    pinsPanel_ = new PinsPanel(page_);
-    pinsPanel_->setSearchShown(false);
-    page_->addSidePanel(pinsPanel_);
+    // The pins in the channel page's own Pinned list (PinController), from the hub (P11).
+    pinSource_ = new HubPinSource(this);
     threadList_ = new ThreadListPanel(page_);
     threadList_->setHubMode(true);
     page_->addSidePanel(threadList_);
@@ -659,7 +726,6 @@ void HubUiController::connectSignals() {
         if (key != hubs_->openHub()) return;
         refreshPostsSoon(true);
     });
-    connect(hubs_, &HubController::pinsChanged, this, &HubUiController::refreshPins);
     connect(hubs_, &HubController::threadsChanged, this, &HubUiController::refreshThreads);
     connect(hubs_, &HubController::threadChanged, this, [this] {
         if (hubs_->openThreadRoot().isEmpty() && side_ == Side::Thread) setSide(threadFrom_);
@@ -760,14 +826,6 @@ void HubUiController::connectSignals() {
         prompts_->warn(text("messageBox.hubSaveWaits.title"), text("label.hubSaveWaits").arg(h ? hubs_->hostName(*h) : QString()));
     });
 
-    // The Pinned page: a click goes to the post when it is loaded; Unpin for moderators and up.
-    connect(pinsPanel_, &PinsPanel::closeRequested, this, [this] { setSide(Side::Members); });
-    connect(pinsPanel_, &PinsPanel::moreWanted, hubs_, &HubController::loadMorePins);
-    connect(pinsPanel_, &PinsPanel::unpinRequested, this, [this](const QString& id) { warnAct(hubs_->setPinned(id, false)); });
-    connect(pinsPanel_, &PinsPanel::jumpRequested, this, [this](const QString& id) {
-        jumpTo(id, QString());
-    });
-
     // The Threads page and the open thread.
     connect(threadList_, &ThreadListPanel::closeRequested, this, [this] { setSide(Side::Members); });
     connect(threadList_, &ThreadListPanel::moreWanted, hubs_, &HubController::loadMoreThreads);
@@ -796,7 +854,7 @@ void HubUiController::connectSignals() {
         threadEditing_.clear();
         threadPanel_->input()->setEditingIndicatorVisible(false);
         if (side_ == Side::Thread) releaseThreadPanel();
-        if (side_ == Side::Thread || side_ == Side::Pins || side_ == Side::Threads || side_ == Side::Search) side_ = Side::Members;
+        if (side_ == Side::Thread || side_ == Side::Threads || side_ == Side::Search) side_ = Side::Members;
         search_->setShown(false);
         // Files attached for the hub left go (and what the server holds of them), as a channel's do.
         dropTray(main_);
@@ -807,13 +865,11 @@ void HubUiController::connectSignals() {
         // The streaming channel's header buttons go with the hub (17h-fix); the right column's buttons as the place left
         // has them (nothing open: no pins or threads to list).
         if (calls_) calls_->showOpen();
-        if (session_->currentChannelId() == 0 && session_->currentDmPeerId().isEmpty()) {
-            page_->button(ChatPage::RightPanel::Pins)->setEnabled(false);
+        if (session_->currentChannelId() == 0 && session_->currentDmPeerId().isEmpty())
             page_->button(ChatPage::RightPanel::Threads)->setEnabled(false);
-        }
         jumpPost_.clear();
         jumpRoot_.clear();
-        for (QWidget* w : { static_cast<QWidget*>(panel_), static_cast<QWidget*>(pinsPanel_), static_cast<QWidget*>(threadList_),
+        for (QWidget* w : { static_cast<QWidget*>(panel_), static_cast<QWidget*>(threadList_),
                             static_cast<QWidget*>(threadPanel_), static_cast<QWidget*>(searchPanel_),
                             static_cast<QWidget*>(page_->streamSide()) })
             if (page_->sidePanel() == w) page_->setSidePanel(nullptr);
@@ -821,10 +877,7 @@ void HubUiController::connectSignals() {
     });
 
     // Blocks changed (E5): the lists hide or show again; the message rows follow on their own.
-    connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, [this] {
-        refreshPins();
-        refreshThreads();
-    });
+    connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, &HubUiController::refreshThreads);
 
     // The lists: the app's message rows, with what a hub allows.
     wireRows(delegate, false);
@@ -869,13 +922,11 @@ void HubUiController::connectSignals() {
     }
 
 
-    // The right column's Search, Pinned and Threads are the hub's while a hub channel is open (the home controllers leave
-    // them alone then), each toggling its page beside the channel; the members page is where they come back to.
+    // The right column's Search and Threads are the hub's while a hub channel is open (the home controllers leave them
+    // alone then), each toggling its page beside the channel; the members page is where they come back to. Pinned is
+    // PinController's, over the hub's PinSource.
     connect(page_->button(ChatPage::RightPanel::Search), &QToolButton::clicked, this, [this] {
         if (page_->isHubShown()) setSide(side_ == Side::Search ? Side::Members : Side::Search);
-    });
-    connect(page_->button(ChatPage::RightPanel::Pins), &QToolButton::clicked, this, [this] {
-        if (page_->isHubShown()) setSide(side_ == Side::Pins ? Side::Members : Side::Pins);
     });
     connect(page_->button(ChatPage::RightPanel::Threads), &QToolButton::clicked, this, [this] {
         if (page_->isHubShown()) setSide(side_ == Side::Threads || side_ == Side::Thread ? Side::Members : Side::Threads);
@@ -1826,10 +1877,8 @@ void HubUiController::setSide(Side side) {
     const Side before = side_;
     side_ = side;
 
-    // The Pinned and Threads pages ask afresh each time they open, and drop what they held when they close.
-    if (side == Side::Pins && before != Side::Pins) pinsPanel_->setLoading();
+    // The Threads page asks afresh each time it opens, and drops what it held when it closes.
     if (side == Side::Threads && before != Side::Threads) threadList_->setLoading();
-    hubs_->setPinsShown(side == Side::Pins);
     hubs_->setThreadsShown(side == Side::Threads);
     search_->setShown(side == Side::Search);
     hubs_->setMembersShown(side == Side::Members);
@@ -1868,12 +1917,13 @@ void HubUiController::refreshSide() {
             shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : panel_;
             break;
         }
-        case Side::Pins:    shown = h->up ? static_cast<QWidget*>(pinsPanel_) : panel_; break;
         case Side::Threads: shown = h->up ? static_cast<QWidget*>(threadList_) : panel_; break;
         case Side::Thread:  shown = threadPanel_; break;
         // The host away: the page says so itself (search waits for it).
         case Side::Search:  shown = searchPanel_; break;
     }
+    // A page of the hub's own over the Pinned list, which goes (it comes back from the button).
+    if (side_ == Side::Threads || side_ == Side::Thread || side_ == Side::Search) page_->show(ChatPage::RightPanel::Pins, false);
     page_->setSidePanel(shown);
     applyControls();
 
@@ -1961,31 +2011,6 @@ QString HubUiController::excerptOf(const QString& key, const Post& post, Check c
                                                                       DmMessageController::neutralWords())).left(400);
     words.replace(QLatin1Char('\n'), QLatin1Char(' '));
     return words.simplified();
-}
-
-void HubUiController::refreshPins() {
-    if (!page_) return;  // the window closing (pageGone())
-    if (!hubs_->isOpen()) return;
-    const HubController::ListState& pins = hubs_->pins();
-    if (!pins.loaded) {
-        pinsPanel_->setLoading();
-        return;
-    }
-    const QString key = hubs_->openHub();
-    QVector<PinsPanel::Entry> entries;
-    for (const Post& p : pins.posts) {
-        // What someone blocked wrote is not listed here either (as the channel's pins).
-        if (isBlocked(key, p.authorFp, p.authorId)) continue;
-        const Check check = pins.checks.value(p.postId, Check::NoCard);
-        const Card* card = check == Check::Valid ? hubs_->card(key, p.authorFp, p.authorId) : nullptr;
-        PinsPanel::Entry e;
-        e.messageId = p.postId;
-        e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : addressOf(key, p.authorFp, p.authorId);
-        e.sent = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
-        e.excerpt = excerptOf(key, p, check);
-        entries.append(e);
-    }
-    pinsPanel_->setPins(entries, -1, pins.more, mayPin(hubs_->myRank(key)));
 }
 
 void HubUiController::refreshThreads() {
@@ -2483,10 +2508,9 @@ void HubUiController::applyControls() {
     if (!page_ || !page_->isHubShown()) return;
     const Hub* h = hubs_->hub(hubs_->openHub());
     const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
-    // As a channel has them: Search, Pinned and Threads for the posts (none for a call), lit while their page is up.
+    // As a channel has them: Search, and Threads for the posts (none for a call), lit while their page is up.
     const bool posts = h && c && !c->isCall();
     const std::pair<QToolButton*, bool> lit[] = { { page_->button(ChatPage::RightPanel::Search), side_ == Side::Search },
-                                                  { page_->button(ChatPage::RightPanel::Pins), side_ == Side::Pins },
                                                   { page_->button(ChatPage::RightPanel::Threads), side_ == Side::Threads || side_ == Side::Thread } };
     for (const auto& [button, open] : lit) {
         if (!button) continue;
