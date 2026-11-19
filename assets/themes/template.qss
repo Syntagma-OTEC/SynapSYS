@@ -7673,8 +7673,8 @@ QFrame#hubList QPushButton#hubJoinButton:disabled {
     color: @text-disabled@;
 }
 
-/* A hub channel (boards HubChannel, HubOffline): the banner, the posts' card and its empty history. */
-QWidget#hubView,
+/* A hub channel (boards HubChannel, HubOffline): the banners over the channel's list and its empty history. */
+QWidget#hubBanners,
 QWidget#hubEmpty {
     background: transparent;
 }
@@ -7777,18 +7777,7 @@ QLabel#hubCallNote {
     font-weight: @type-meta-weight@;
 }
 
-QFrame#hubPosts {
-    background-color: @bg-panel@;
-    border: 1px solid @border@;
-    border-radius: 8px;
-}
-
-QFrame#hubPosts > QListView#hubMessages {
-    background: transparent;
-    border: none;
-}
-
-QFrame#hubPosts QLabel {
+QWidget#hubEmpty QLabel {
     background: transparent;
 }
 

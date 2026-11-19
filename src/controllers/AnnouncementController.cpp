@@ -139,7 +139,7 @@ void AnnouncementController::connectSignals() {
     });
 
     // A post's comments: its thread, started on the first.
-    auto* delegate = static_cast<UiMessageDelegate*>(page_->form()->listMessages->itemDelegate());
+    auto* delegate = page_->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::postCommentClicked, threadController_, &ThreadController::commentOn);
 
     // Posts that ask: their counts asked for as they come, each once per opening, and again a moment after one changes.
@@ -407,7 +407,7 @@ void AnnouncementController::showMissing(const QModelIndex& index) {
 
     const QString id = index.data(UiMessageModel::MessageIdRole).toString();
     const QString title = index.data(UiMessageModel::PostTitleRole).toString();
-    const auto* delegate = static_cast<UiMessageDelegate*>(page_->form()->listMessages->itemDelegate());
+    const auto* delegate = page_->form()->listMessages->ownDelegate();
     const QString remindWords = delegate->remindText(index);
     auto* dialog = new PostAcksDialog(title, missing,
                                       QCoreApplication::translate("UiMessageDelegate", "label.gotItCount")

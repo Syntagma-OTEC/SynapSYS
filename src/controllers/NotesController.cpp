@@ -130,7 +130,7 @@ NotesController::NotesController(session::ClientSession* session, MessageControl
     flash_ = new QTimer(this);
     flash_->setSingleShot(true);
     connect(flash_, &QTimer::timeout, this, [this] {
-        static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setFlashedMessageId(QString());
+        ui_->listMessages->ownDelegate()->setFlashedMessageId(QString());
         ui_->listMessages->viewport()->update();
     });
 }
@@ -250,7 +250,7 @@ void NotesController::open(const QString& notebookId) {
     const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
     if (!notebook) return;
 
-    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    auto* delegate = ui_->listMessages->ownDelegate();
     delegate->setNotesContext(true);
     delegate->setNotesForwardable(session_->user().userId() != 0);
     delegate->setNotesCalendarable(PersonalCalendar::instance().isOpen());
@@ -301,7 +301,7 @@ void NotesController::left() {
     shown_.clear();
     uiController_->chatPage()->personalList()->setCurrent(QString());
     if (uiController_->chatPage()->sidePanel() == panel_) uiController_->chatPage()->setSidePanel(nullptr);
-    static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setNotesContext(false);
+    ui_->listMessages->ownDelegate()->setNotesContext(false);
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) edit->setGifEnabled(true);
 }
 
@@ -408,7 +408,7 @@ void NotesController::showNote(const QString& noteId) {
 
     const QModelIndex index = messages->index(row);
     ui_->listMessages->scrollTo(index, QAbstractItemView::PositionAtCenter);
-    static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setFlashedMessageId(noteId);
+    ui_->listMessages->ownDelegate()->setFlashedMessageId(noteId);
     ui_->listMessages->viewport()->update();
     flash_->start(1600);
 }
@@ -538,7 +538,7 @@ QString NotesController::thumbnail(const QString& base64) {
 }
 
 void NotesController::refreshForwardable() {
-    static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setNotesForwardable(session_->user().userId() != 0);
+    ui_->listMessages->ownDelegate()->setNotesForwardable(session_->user().userId() != 0);
     ui_->listMessages->viewport()->update();
 }
 

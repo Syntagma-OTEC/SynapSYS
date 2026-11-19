@@ -148,8 +148,8 @@ void SavedController::connectSignals() {
 
     // The rows mark what is saved.
     const auto isSaved = [](const QString& messageId) { return SavedMessages::instance().containsMessage(messageId); };
-    static_cast<UiMessageDelegate*>(page_->form()->listMessages->itemDelegate())->setSavedTest(isSaved);
-    static_cast<UiMessageDelegate*>(page_->threadPanel()->view()->itemDelegate())->setSavedTest(isSaved);
+    page_->form()->listMessages->ownDelegate()->setSavedTest(isSaved);
+    page_->threadPanel()->view()->ownDelegate()->setSavedTest(isSaved);
 
     // The Saved page's buttons.
     connect(panel_->saved(), &SavedPanel::jumpRequested, this, &SavedController::jump);

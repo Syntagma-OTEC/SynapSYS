@@ -130,7 +130,7 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
     connect(reflexes_, &ReflexController::privateAnswerDismissed, this, [this](quint64 channel, const QString& id) {
         if (showsChannel(channel)) messages_->dropLocalMessage(id);
     });
-    auto* delegate = static_cast<UiMessageDelegate*>(page->form()->listMessages->itemDelegate());
+    auto* delegate = page->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::privateAnswerDismissed, this, [this](const QString& id) {
         reflexes_->dismissAnswer(session_->currentChannelId(), id);
     });

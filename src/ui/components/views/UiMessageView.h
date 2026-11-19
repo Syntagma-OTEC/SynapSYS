@@ -23,6 +23,7 @@
 
 class NewMessagesBar;
 class PresentBar;
+class UiMessageDelegate;
 
 /**
  * @class UiMessageView
@@ -31,6 +32,12 @@ class PresentBar;
 class UiMessageView : public QListView {
     Q_OBJECT
 public:
+    /** @return The delegate it was bound with (its own rows'), whichever model it shows now. */
+    UiMessageDelegate* ownDelegate() const { return ownDelegate_; }
+
+    /** @brief See ownDelegate(); set once, by the list's binding. */
+    void setOwnDelegate(UiMessageDelegate* delegate) { if (!ownDelegate_) ownDelegate_ = delegate; }
+
     /**
      * @brief Reads from the top, as a page does, rather than holding a short list against the bottom
      *        as a conversation does: a forum post with its replies.
@@ -136,6 +143,7 @@ protected:
     void changeEvent(QEvent* event) override;
 
 private:
+    UiMessageDelegate* ownDelegate_ = nullptr;   ///< See ownDelegate().
     /** @brief Whether the newest message is in view, so the list follows it. */
     bool pinned_ = true;
 

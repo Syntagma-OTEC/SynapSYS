@@ -40,7 +40,7 @@
 #include "src/ui/components/elements/Friends/FriendsView.h"
 #include "src/ui/components/elements/Sidebar/MessagesList.h"
 #include "src/ui/components/elements/Sidebar/HubList.h"
-#include "src/ui/components/elements/Hub/HubView.h"
+#include "src/ui/components/elements/Hub/HubBanners.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
@@ -84,7 +84,10 @@ void ChatPage::buildMiddle() {
     auto* messages = new QVBoxLayout(messagesPage_);
     messages->setContentsMargins(0, 0, 0, 0);
     messages->setSpacing(middle->spacing());
-    // A voice channel's rooms come first, over its chat.
+    // An open hub channel's banners first (17g-5): the host away, a move, why its call cannot be joined.
+    hubBanners_ = new HubBanners(messagesPage_);
+    messages->addWidget(hubBanners_);
+    // A voice channel's rooms come next, over its chat.
     voiceRooms_ = new VoiceRoomsPanel(messagesPage_);
     voiceRooms_->hide();
     messages->addWidget(voiceRooms_);
@@ -201,6 +204,7 @@ void ChatPage::buildMiddle() {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
     }
+    hubBanners_->setList(ui_->listMessages);
     composerNotice_ = new synapsys::ui::ComposerNotice(messagesPage_);
     composerNotice_->hide();
     messages->addWidget(composerNotice_);
@@ -220,7 +224,6 @@ void ChatPage::buildMiddle() {
     schedulingView_ = new SchedulingView(this);
     requestsView_ = new RequestsView(this);
     friendsView_ = new FriendsView(this);
-    hubView_ = new HubView(this);
 
     // As small as the kind open asks for: a docs editor nobody has open keeps no window wide.
     middlePages_ = new synapsys::ui::CurrentPageStack(this);
@@ -238,7 +241,6 @@ void ChatPage::buildMiddle() {
     middlePages_->addWidget(schedulingView_);
     middlePages_->addWidget(requestsView_);
     middlePages_->addWidget(friendsView_);
-    middlePages_->addWidget(hubView_);
     using synapsys::model::ChannelType;
     typePages_ = {
         { ChannelType::Media, mediaView_ },       { ChannelType::Rules, rulesView_ },
@@ -248,7 +250,12 @@ void ChatPage::buildMiddle() {
     };
     connect(middlePages_, &QStackedWidget::currentChanged, this, [this] {
         emit requestsShownChanged(isRequestsShown());
-        emit hubShownChanged(isHubShown());
+        // Another page closes an open hub channel; the channel's page comes back without it.
+        if (middlePages_->currentWidget() != messagesPage_ && hubOpen_) {
+            hubOpen_ = false;
+            hubBanners_->clear();
+        }
+        sayHubShown();
         emit friendsShownChanged(isFriendsShown());
     });
     switchingPanel_ = new SwitchingPanel(this);
@@ -278,24 +285,6 @@ void ChatPage::showMessagesPage() {
     roomShare_->hide();
     streamPanel_->hide();
     middlePages_->setCurrentWidget(messagesPage_);
-}
-
-void ChatPage::placeCallPanels(QBoxLayout* layout, int index) {
-    auto* home = static_cast<QBoxLayout*>(messagesPage_->layout());
-    QBoxLayout* to = layout ? layout : home;
-    const bool lent = layout != nullptr;
-    if (lent == callPanelsLent_ && (!lent || to->indexOf(voiceRooms_) == index)) return;
-    callPanelsLent_ = lent;
-
-    // The rooms at their height, the watched screen and the streams taking most of it, as over a channel's chat.
-    int at = lent ? index : 0;
-    for (const auto& [panel, stretch] : { std::pair<QWidget*, int>{ voiceRooms_, 0 }, { roomShare_, 3 }, { streamPanel_, 3 } }) {
-        const bool shown = !panel->isHidden();
-        if (QLayout* from = panel->parentWidget() ? panel->parentWidget()->layout() : nullptr) from->removeWidget(panel);
-        if (to->parentWidget() && panel->parentWidget() != to->parentWidget()) panel->setParent(to->parentWidget());
-        to->insertWidget(at++, panel, stretch);
-        panel->setVisible(shown && lent);
-    }
 }
 
 void ChatPage::setChatBeside(bool beside) {
@@ -369,11 +358,28 @@ bool ChatPage::isFriendsShown() const {
 void ChatPage::showHub() {
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
     setChatBeside(false);
-    middlePages_->setCurrentWidget(hubView_);
+    hubOpen_ = true;
+    // The channel's page with its composer; a call channel's panels as HubCallUi shows them.
+    showMessagesPage();
+    sayHubShown();
+}
+
+void ChatPage::leaveHub() {
+    if (!hubOpen_) return;
+    hubOpen_ = false;
+    hubBanners_->clear();
+    sayHubShown();
 }
 
 bool ChatPage::isHubShown() const {
-    return middlePages_->currentWidget() == hubView_;
+    return hubOpen_ && middlePages_->currentWidget() == messagesPage_;
+}
+
+void ChatPage::sayHubShown() {
+    const bool shown = isHubShown();
+    if (shown == hubShownSaid_) return;
+    hubShownSaid_ = shown;
+    emit hubShownChanged(shown);
 }
 
 void ChatPage::showSwitching(const QString& title, const QString& line, const QString& back) {
@@ -500,9 +506,8 @@ void ChatPage::buildSearch() {
 }
 
 void ChatPage::showRight(QWidget* page) {
-    // A conversation wants room the members list does not: the column keeps a width for each. A side panel of its
-    // own that holds one (a hub's thread, 17g-6a) says so with the "wideSide" property.
-    if (columns_) columns_->setRightWide(page == threadPanel_ || (page && page->property("wideSide").toBool()));
+    // A conversation wants room the members list does not: the column keeps a width for each.
+    if (columns_) columns_->setRightWide(page == threadPanel_);
 
     rightPages_->setCurrentWidget(page);
 

@@ -148,7 +148,7 @@ void PinController::connectSignals() {
     });
 
     // A notice of a pin leads to what was pinned.
-    auto* delegate = static_cast<UiMessageDelegate*>(uiController_->chatPage()->form()->listMessages->itemDelegate());
+    auto* delegate = uiController_->chatPage()->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::noticeClicked, channelController_, &ChannelController::jumpToMessage);
 }
 

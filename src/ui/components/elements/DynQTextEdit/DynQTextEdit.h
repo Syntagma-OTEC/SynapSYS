@@ -167,9 +167,9 @@ public:
 
     /**
      * @brief The line on the right of the composer, before its buttons (17g-3b, board PlexusDM: "Files up to 25 MB"
-     *        to a linked server's person); empty for none.
+     *        to a linked server's person); empty for none. @p warn draws it in the warning color ("Host offline").
      */
-    void setCapLine(const QString& text);
+    void setCapLine(const QString& text, bool warn = false);
 
     /** @return The line set by setCapLine(); empty for none. */
     QString capLine() const;

@@ -7,7 +7,8 @@
  *        post with files, the Search page; 17g-6c: voice and streaming channels (HubCallUi); 17g-6d: an owner's Move hub…
  *        and Cancel move, the banner while a hub moves and the notice once it moved; 17h-fix: the composer's emoji picker,
  *        @ and # mentions, GIFs, a member's card, the posts' right-click menu, the right column's controls for a hub, a
- *        send's waiting state only after 5 s; wired to HubController, which holds the state.
+ *        send's waiting state only after 5 s; P10d: a hub channel shows on the channel page's own list and composer (its
+ *        posts as a model of the list's, the composer handed over); wired to HubController, which holds the state.
  * @author SashexSRB
  */
 
@@ -15,6 +16,7 @@
 
 #include "src/controllers/SendWaitGate.h"
 #include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/ComposerHandover.h"
 #include "src/controllers/sources/HubMessageSource.h"
 #include "src/controllers/hub/HubWire.h"
 #include "src/model/Message.h"
@@ -33,6 +35,8 @@
 #include "src/ui/pages/server/HubDialogs.h"
 
 class ChatPage;
+class HubBanners;
+
 class DynQTextEdit;
 class GifPicker;
 class MemberCard;
@@ -55,24 +59,44 @@ namespace synapsys::ui { class IUserPrompts; }
 namespace synapsys::controller {
 
     class ComposerAttachments;
+    class UiController;
     class HubCallUi;
     class HubSearchUi;
     class VoiceController;
-    class InlineVideo;
 
     /**
      * @class HubUiController
      * @brief Shows HubController's state and passes on what is clicked and typed; holds only which pop-up is open,
      *        what is being edited, and whether the side panel is wanted.
      */
-    class HubUiController : public QObject {
+    class HubUiController : public QObject, public ComposerHandover {
         Q_OBJECT
     public:
         HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                         QObject* parent = nullptr);
 
-        /** @brief Connects everything; call once. */
+        /** @brief Connects everything; call once, after setMessageLists(). */
         void connectSignals();
+
+        /** @brief The channel page's list, where an open hub channel's posts show as a model of their own. */
+        void setMessageLists(UiController* lists);
+
+        /** @return The open hub channel's rows (shown in the channel page's list), for the UI harness. */
+        UiMessageModel* model() const { return model_; }
+
+        // --- ComposerHandover: the channel page's composer while a hub channel is open ---
+        bool takes(const DynQTextEdit* composer) const override;
+        void send(DynQTextEdit* composer) override;
+        bool escape(DynQTextEdit* composer) override;
+        void attach(DynQTextEdit* composer) override;
+        void offerFiles(DynQTextEdit* composer, const QStringList& paths, const QByteArray& bytes, const QString& name) override;
+        void openGifs(DynQTextEdit* composer, QWidget* anchor) override;
+        void editLast(DynQTextEdit* composer) override;
+        QStringList mentionCandidates() const override;
+        QString mentionLabel(const QString& name) const override;
+        QPixmap mentionPicture(const QString& name) const override;
+        QStringList channelCandidates() const override;
+        QString draftKey(const DynQTextEdit* composer) const override;
 
         /** @brief This server's name, as its saved entry has it. */
         void setHomeName(std::function<QString()> homeName) { homeName_ = std::move(homeName); }
@@ -194,15 +218,6 @@ namespace synapsys::controller {
 
         // --- 17h-fix ---
 
-        /** @brief Opens the app's emoji picker over a composer (UiController's, shared with the channel's composer). */
-        void setEmojiPicker(std::function<void(DynQTextEdit*)> open) { openEmoji_ = std::move(open); }
-
-        /** @brief The shared picker chose an emoji for @p target: put in when it is a hub composer. */
-        void emojiPicked(DynQTextEdit* target, const QString& glyph);
-
-        /** @brief The shared picker chose one of this server's emoji for @p target (sent as :name:, as hubs show them). */
-        void customEmojiPicked(DynQTextEdit* target, quint64 id);
-
         /** @brief Where GIFs are found (the channel composer's service). Call before connectSignals(). */
         void setGifService(network::GifService* gifs) { gifs_ = gifs; }
 
@@ -225,12 +240,29 @@ namespace synapsys::controller {
         MemberCard* remoteCard() const;
 
         /** @return A post's right-click menu at @p globalPos, open; nullptr when nothing is offered (UI harness too). */
-        QMenu* openPostMenu(UiMessageView* list, const QModelIndex& index, const QPoint& globalPos);
+        QMenu* openPostMenu(const QModelIndex& index, const QPoint& globalPos);
 
         /** @return Whether a waiting act shows as waiting now: failed, or old enough (SendWaitGate). */
         static bool waitShown(const hubwire::WaitingOp& op, qint64 nowMs);
 
     private:
+        /** @return The channel page's list and composer, and what the hub says over them. */
+        UiMessageView* list() const;
+        DynQTextEdit* composer() const;
+        HubBanners* banners() const;
+
+        /** @brief What the composer says while the hub channel is open (its placeholder, the words at its right end). */
+        void setComposer(const QString& placeholder, const QString& right, bool warn, bool enabled);
+
+        /** @brief The posts shown in the channel page's list, or its own rows again. */
+        void showRows(bool hub);
+
+        /** @return Whether @p edit is the thread panel's composer (a reply's), not the channel's. */
+        bool isReplyComposer(const DynQTextEdit* edit) const;
+
+        /** @brief The channel page's thread panel given back: its own rows, its composer cleared. */
+        void releaseThreadPanel();
+
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
          *        widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
@@ -285,7 +317,7 @@ namespace synapsys::controller {
         /** @brief Sends what the thread's composer holds: a reply, or an edit of one. */
         void sendReply(const QString& text);
 
-        /** @brief Wires a list's delegate for hub rows: retry, why, delete or remove, edit, reactions. */
+        /** @brief Wires a list's delegate for hub rows: retry, why, delete or remove, edit, reactions, cards and links. */
         void wireRows(UiMessageDelegate* delegate, bool inThread);
 
         /** @brief Says why an act could not be made, in an in-app notice. */
@@ -342,12 +374,6 @@ namespace synapsys::controller {
         /** @brief Goes to a post (or its thread) that was asked for when it is there; false while it is not. */
         bool jumpTo(const QString& postId, const QString& threadRoot);
 
-        /** @brief Wires a hub list's file and picture actions: view, save, show in folder, play. */
-        void wireFiles(UiMessageDelegate* delegate, UiMessageView* view);
-
-        /** @brief The composer's "+", drops and pastes: files for the open hub, within its cap. */
-        bool prepareAttach();
-
         /** @brief One composer's files: where they go (hub, channel, the thread for replies), and a send waiting for them. */
         struct Tray {
             ComposerAttachments* files = nullptr;
@@ -394,9 +420,6 @@ namespace synapsys::controller {
         void sendReplyWithFiles(const QString& text);
 
         // --- 17h-fix ---
-
-        /** @brief The composers' @ and # lists, their pictures and shown names (both composers). */
-        void wireMentions(DynQTextEdit* composer);
 
         /** @brief The hub's people and channels as the composers offer them and a send writes them; built when stale. */
         void buildMentionNames() const;
@@ -466,14 +489,12 @@ namespace synapsys::controller {
         QString listShape_;                  ///< What the Hubs list was last built from, but unread counts.
         QHash<QString, QString> quietWhy_;   ///< Quiet row id -> its explanation.
         QString editing_;                    ///< The post being edited in the composer; empty for none.
-        bool loadingOlder_ = false;
 
         // 17g-6b:
         network::AttachmentTransfer* transfer_ = nullptr;
         Tray main_;                          ///< The channel composer's files.
         Tray reply_;                         ///< The open thread composer's files.
         qint64 homeMaxBytes_ = 25LL * 1024 * 1024;
-        InlineVideo* video_ = nullptr;       ///< A video or sound playing in a hub post's card.
         SearchPanel* searchPanel_ = nullptr;
         HubSearchUi* search_ = nullptr;
         /** @brief A failed post's files going up again (Retry). */
@@ -500,7 +521,6 @@ namespace synapsys::controller {
         QSet<QString> movingSeen_;           ///< Open hubs shown moving: their leaving servers go when the move ends.
 
         // 17h-fix:
-        std::function<void(DynQTextEdit*)> openEmoji_;
         network::GifService* gifs_ = nullptr;
         QPointer<GifPicker> gifPicker_;     ///< On the window: gone with it.
         Tray gif_;                           ///< A picked GIF going up, posted alone once it is.
@@ -521,5 +541,10 @@ namespace synapsys::controller {
         mutable QVector<QPair<QString, QString>> channelTokens_;   ///< Channel name -> token.
         SendWaitGate* waitGate_ = nullptr;   ///< scheduleWaitShown()'s.
         const ChannelSources* sources_ = nullptr;   ///< See setChannelSources().
+
+        // P10d:
+        UiController* lists_ = nullptr;      ///< See setMessageLists().
+        UiMessageModel* model_ = nullptr;    ///< The open channel's rows, shown in the channel page's list.
+        UiMessageDelegate* rows_ = nullptr;  ///< Their delegate there.
     };
 }

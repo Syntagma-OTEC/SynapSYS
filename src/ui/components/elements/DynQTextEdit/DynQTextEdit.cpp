@@ -1,6 +1,7 @@
 #include "DynQTextEdit.h"
 #include "src/ui/BoldSafe.h"
 #include "src/ui/components/elements/CommandPopup/CommandPopup.h"
+#include <QStyle>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QFrame>
@@ -695,7 +696,12 @@ QWidget* DynQTextEdit::attachButton() const {
     return attachButton_;
 }
 
-void DynQTextEdit::setCapLine(const QString& text) {
+void DynQTextEdit::setCapLine(const QString& text, bool warn) {
+    if (capLine_->property("warn").toBool() != warn) {
+        capLine_->setProperty("warn", warn);
+        capLine_->style()->unpolish(capLine_);
+        capLine_->style()->polish(capLine_);
+    }
     if (capLine_->text() == text && capLine_->isHidden() == text.isEmpty()) return;
     capLine_->setText(text);
     capLine_->setVisible(!text.isEmpty());

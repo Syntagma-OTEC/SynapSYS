@@ -403,7 +403,7 @@ void ThreadController::connectSignals() {
     connect(uiController_, &UiController::threadOpenRequested, this, &ThreadController::open);
     connect(uiController_, &UiController::threadCreateRequested, this, &ThreadController::startFromMessage);
 
-    auto* channelDelegate = static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate());
+    auto* channelDelegate = ui->listMessages->ownDelegate();
     connect(channelDelegate, &UiMessageDelegate::threadChipClicked, this, &ThreadController::open);
     channelDelegate->setThreadInfoProvider([this](const QString& threadId) {
         UiMessageDelegate::ThreadInfo info;
@@ -905,7 +905,8 @@ void ThreadController::refreshHeader() {
 void ThreadController::applyPermissions() {
     const quint64 channel = openParentId();
     if (open_ == 0 || channel == 0) {
-        panel_->input()->setEnabled(false);
+        // A hub's thread in the panel writes there itself (ComposerHandover).
+        if (!composer_ || !composer_->handedOver()) panel_->input()->setEnabled(false);
         delegate_->setCanManageMessages(false);
         delegate_->setCanManageItems(false);
         return;

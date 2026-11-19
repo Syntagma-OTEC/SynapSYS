@@ -135,7 +135,7 @@ void PlexusUiController::connectSignals() {
     }
 
     // Messages: their author's server after the name, and a send's state line with Retry.
-    auto* delegate = qobject_cast<UiMessageDelegate*>(page->form()->listMessages->itemDelegate());
+    auto* delegate = page->form()->listMessages->ownDelegate();
     if (delegate) {
         delegate->setRemoteAuthor([this](quint64 id) -> std::optional<UiMessageDelegate::RemoteAuthor> {
             const QString peer = session_->currentDmPeerId();

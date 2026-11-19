@@ -66,7 +66,7 @@ class RequestsView;
 class FriendsView;
 class MessagesList;
 class HubList;
-class HubView;
+class HubBanners;
 
 namespace synapsys::ui {
     class ChatColumn;
@@ -128,13 +128,22 @@ public:
     /** @return The Hubs tab's page of the left column (17g-5). */
     HubList* hubList() const { return hubList_; }
 
-    /** @return An open hub channel's middle page (17g-5). */
-    HubView* hubView() const { return hubView_; }
+    /** @return What an open hub channel says over the channel's list (17g-5). */
+    HubBanners* hubBanners() const { return hubBanners_; }
 
-    /** @brief Shows the open hub channel in the middle. */
+    /** @brief Shows the open hub channel in the middle: the channel's list and composer, its banners over them. */
     void showHub();
 
-    /** @return Whether a hub channel is the middle page. */
+    /** @brief The hub channel is no longer the place open (another place opened over the same list). */
+    void leaveHub();
+
+    /**
+     * @brief Moves the chat (the messages, the typing line, the composer and what takes its place) onto the
+     *        streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it.
+     */
+    void setChatBeside(bool beside);
+
+    /** @return Whether a hub channel is shown in the middle. */
     bool isHubShown() const;
 
     /** @brief Shows the Requests view in the middle (17g-2b). */
@@ -157,16 +166,6 @@ public:
 
     /** @return A streaming channel's People and Chat, in the members list's place while one is open. */
     StreamSide* streamSide() const { return streamSide_; }
-
-    /**
-     * @brief Lends a channel call's panels (the voice rooms, the watched room screen, the streams) to another page's
-     *        @p layout at @p index, in their order and with their shares of the height, so a Plexus Hub's call channel
-     *        shows the same page as a channel's (17h-fix); nullptr gives them back over the chat here.
-     */
-    void placeCallPanels(QBoxLayout* layout, int index);
-
-    /** @return Whether the call panels are lent to another page. */
-    bool callPanelsLent() const { return callPanelsLent_; }
 
     /** @brief Above one's own panel while in a call. */
     VoiceConnectedPanel* voiceConnected() const { return voiceConnected_; }
@@ -477,7 +476,12 @@ private:
     RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
     FriendsView*    friendsView_   = nullptr;   ///< The Friends page (17h).
     HubList*        hubList_       = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
-    HubView*        hubView_       = nullptr;   ///< An open hub channel's middle page (17g-5).
+    HubBanners*     hubBanners_    = nullptr;   ///< Over the list while a hub channel is open (17g-5).
+    bool            hubOpen_       = false;     ///< showHub() until leaveHub().
+    bool            hubShownSaid_  = false;     ///< What hubShownChanged() last said.
+
+    /** @brief hubShownChanged() when isHubShown() changed. */
+    void sayHubShown();
 
     /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
     QFrame* channelsPage_ = nullptr;
@@ -551,16 +555,9 @@ private:
     /** @brief The composer or its notice, whichever applies, when the channel has a composer. */
     void refreshComposer();
 
-    /**
-     * @brief Moves the chat (the messages, the typing line, the composer and what takes its place) onto the
-     *        streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it.
-     */
-    void setChatBeside(bool beside);
-
     /** @brief The messages' page in the middle, its composer wanted; showMessages() without moving the chat. */
     void showMessagesPage();
     bool chatBeside_ = false;
-    bool callPanelsLent_ = false;   ///< placeCallPanels(): on another page.
     ChannelPlaceholder* placeholder_ = nullptr;
     RulesView*      rulesView_     = nullptr;
     RolesView*      rolesView_     = nullptr;

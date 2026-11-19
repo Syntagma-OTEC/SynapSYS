@@ -808,9 +808,9 @@ void AppController::connectSignals() {
     channelViewersController_->connectSignals();
 
     cardController_ = new CardController(mainWindow, uiController, messageController, socketManager, session_, prompts_, this);
-    cardController_->addList(uiController->getMessageModel(), static_cast<UiMessageDelegate*>(ui->listMessages->itemDelegate()));
+    cardController_->addList(uiController->getMessageModel(), ui->listMessages->ownDelegate());
     cardController_->addList(threadController_->model(),
-                             static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate()));
+                             uiController->chatPage()->threadPanel()->view()->ownDelegate());
     cardController_->connectSignals();
 
     // Polls and forms from either composer, where it writes.
@@ -1138,13 +1138,6 @@ void AppController::connectSignals() {
 
     // 17h-fix: the composers' emoji picker and GIFs as the channel's, people's cards, conversations and blocks, links.
     hubUiController_->setGifService(gifService_);
-    hubUiController_->setEmojiPicker([this](DynQTextEdit* composer) { uiController->openEmojiPicker(composer); });
-    connect(uiController, &UiController::emojiSelected, hubUiController_, [this](const QString& glyph) {
-        hubUiController_->emojiPicked(uiController->emojiTarget(), glyph);
-    });
-    connect(uiController, &UiController::customEmojiSelected, hubUiController_, [this](quint64 id) {
-        hubUiController_->customEmojiPicked(uiController->emojiTarget(), id);
-    });
     synapsys::controller::HubUiController::PeopleActions hubPeople;
     hubPeople.localCard = [this](quint64 userId, const QRect& anchor, bool leftOf) { return uiController->showMemberCardAt(userId, anchor, leftOf); };
     hubPeople.startDm = [this](const QString& peer, const QString& name) { dmSessionController_->requestStartDm(peer, name); };
@@ -1186,6 +1179,10 @@ void AppController::connectSignals() {
     if (auto* calls = hubUiController_->callUi()) calls->setStreamView(streamViewController_);
     connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
             &synapsys::controller::HubUiController::setHomeMaxBytes);
+    // Its channels show on the channel page's own list and composer (P10d).
+    hubUiController_->setMessageLists(uiController);
+    composerController_->setHandover(hubUiController_);
+    threadComposer_->setHandover(hubUiController_);
     hubUiController_->connectSignals();
     if (auto* calls = hubUiController_->callUi()) {
         connect(messageController, &MessageController::ownCallFlagsReceived, calls, [calls](bool host, bool relay) {
@@ -1331,7 +1328,7 @@ void AppController::connectSignals() {
     voiceCues->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::peerAnswered, voiceCues, &synapsys::controller::VoiceCues::peerAnswered);
     connect(dmCallController_, &synapsys::controller::DmCallController::peerEnded, voiceCues, &synapsys::controller::VoiceCues::peerEnded);
-    connect(static_cast<UiMessageDelegate*>(uiController->chatPage()->form()->listMessages->itemDelegate()),
+    connect(uiController->chatPage()->form()->listMessages->ownDelegate(),
             &UiMessageDelegate::callBackRequested, this, [this] {
                 if (session_->isInDmConversation()) dmCallController_->call(session_->currentDmPeerId(), false);
             });
@@ -1434,7 +1431,7 @@ void AppController::connectSignals() {
     });
     reflexChatController_ = new ReflexChatController(uiController, messageController, reflexController_, session_, prompts_, this);
     reflexChatController_->addList(threadController_->model(),
-                                   static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate()));
+                                   uiController->chatPage()->threadPanel()->view()->ownDelegate());
     connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
@@ -1442,7 +1439,7 @@ void AppController::connectSignals() {
     connect(threadController_, &ThreadController::messageWanted, channelController_, &ChannelController::openMessage);
 
     // Reactions in the thread go the same way as in its channel.
-    auto* threadDelegate = static_cast<UiMessageDelegate*>(uiController->chatPage()->threadPanel()->view()->itemDelegate());
+    auto* threadDelegate = uiController->chatPage()->threadPanel()->view()->ownDelegate();
     connect(threadDelegate, &UiMessageDelegate::reactionToggled, reactionController_, &ReactionController::toggle);
     connect(threadDelegate, &UiMessageDelegate::reactionPickerRequested, reactionController_, &ReactionController::openPicker);
 

@@ -51,6 +51,7 @@ class DynQTextEdit;
 class EmojiPicker;
 class SelfPanel;
 class UiMessageModel;
+class UiMessageDelegate;
 class UiMessageView;
 namespace synapsys::ui { class Menu; }
 class ServerHeader;
@@ -208,6 +209,19 @@ namespace synapsys::controller {
          */
         void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                              std::function<quint64()> channel, bool main = false);
+
+        /**
+         * @brief Another model for a bound list (a hub channel's posts on the channel's list), or the model of a list not
+         *        bound yet (a hub thread's replies): drawn, hovered and its files handled as the channel's list; its cards,
+         *        links, threads, pins and menu are its place's own.
+         * @param openMenu A row's menu at a global point.
+         * @return Its delegate, for the place's own wiring.
+         */
+        UiMessageDelegate* addListModel(UiMessageView* view, UiMessageModel* model,
+                                        std::function<void(const QModelIndex&, const QPoint&)> openMenu);
+
+        /** @brief Shows @p model (bindMessageList()'s or addListModel()'s) in @p view, with its delegate; nullptr for its own. */
+        void showListModel(UiMessageView* view, UiMessageModel* model);
 
         /**
          * @brief Lets something else add to a bound list's message menu.
@@ -809,7 +823,16 @@ namespace synapsys::controller {
             bool                     main = false;
             /** @brief What else its menu offers for a message, as a forum post's replies offer "Mark as solution". */
             std::function<void(QMenu&, const QModelIndex&)> extendMenu;
+            UiMessageDelegate*       delegate = nullptr;
+            /** @brief Another place's menu for its rows (addListModel()); the app's when empty. */
+            std::function<void(const QModelIndex&, const QPoint&)> openMenu;
         };
+
+        /** @return A delegate for @p model's rows in @p view, wired as every list's; @p homeActions adds this server's cards, threads, pins and links. */
+        UiMessageDelegate* wireRows(UiMessageView* view, UiMessageModel* model, bool homeActions, bool main);
+
+        /** @brief What every bound list does whatever model it shows: hover, menu, repaints. Once per list. */
+        void bindView(UiMessageView* view);
 
         /** @return The list whose view or model @p viewOrModel is; null for none. */
         const MessageList* listFor(const QObject* viewOrModel) const;

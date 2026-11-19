@@ -781,7 +781,7 @@ void ForumController::showPostMenu(const QString& postId, const QPoint& globalPo
 }
 
 void ForumController::refreshPostMenu() {
-    auto* rows = static_cast<UiMessageDelegate*>(page_->threadPanel()->view()->itemDelegate());
+    auto* rows = page_->threadPanel()->view()->ownDelegate();
     const Message& post = threadController_->forumPost();
     const quint64 channel = session_->currentChannelId();
     const bool shown = forumOpen() && threadController_->forumOpen() && !post.id().isEmpty()

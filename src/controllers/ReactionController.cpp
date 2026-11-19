@@ -34,7 +34,7 @@ ReactionController::ReactionController(QWidget* window, UiController* uiControll
       socketManager_(socketManager), session_(session), dmMessages_(dmMessages), prompts_(prompts) {}
 
 void ReactionController::connectSignals() {
-    auto* delegate = static_cast<UiMessageDelegate*>(uiController_->chatPage()->form()->listMessages->itemDelegate());
+    auto* delegate = uiController_->chatPage()->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::reactionToggled, this, &ReactionController::toggle);
     connect(delegate, &UiMessageDelegate::reactionPickerRequested, this, &ReactionController::openPicker);
     connect(uiController_, &UiController::reactionPickerRequested, this, &ReactionController::openPicker);

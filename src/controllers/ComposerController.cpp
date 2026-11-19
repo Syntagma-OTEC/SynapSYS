@@ -157,6 +157,11 @@ namespace {
 }
 
 void ComposerController::attachClicked() {
+    if (handedOver()) {
+        handover_->attach(input_);
+        return;
+    }
+
     // To someone on a linked server only while their server takes files (17g-3).
     if (!prepareAttachTarget()) return;
 
@@ -214,6 +219,7 @@ void ComposerController::connectSignals() {
     // Escape and the banner's close button end whichever mode is showing: an
     // edit throws its text away, a reply keeps what has been typed.
     auto endMode = [this] {
+        if (handedOver() && handover_->escape(input_)) return;
         if (isEditingMessage_) cancelMessageEdit();
         else                   cancelReply();
     };
@@ -221,14 +227,16 @@ void ComposerController::connectSignals() {
 
     // With neither to end, Escape is the chat's: it marks the channel read.
     connect(input_, &DynQTextEdit::escapePressed, this, [this, endMode] {
+        if (handedOver() && handover_->escape(input_)) return;
         if (isEditingMessage_ || !replyingToId_.isEmpty()) endMode();
         else emit escapeUnused(QGuiApplication::keyboardModifiers());
     });
 
-    input_->setMentionCandidateProvider([this] { return mentionCandidates(); });
+    input_->setMentionCandidateProvider([this] { return handedOver() ? handover_->mentionCandidates() : mentionCandidates(); });
 
     // Channels can be linked from a DM as well: both people are on this server.
     input_->setChannelCandidateProvider([this] {
+        if (handedOver()) return handover_->channelCandidates();
         QStringList names;
         QStandardItemModel* channels = uiController_->getChannelModel();
         for (int cat = 0; cat < channels->rowCount(); ++cat)
@@ -247,6 +255,7 @@ void ComposerController::connectSignals() {
     }
 
     input_->setMentionAvatarProvider([this](const QString& name) {
+        if (handedOver()) return handover_->mentionPicture(name);
         const quint64 id = mentionIndex().idByName.value(name.toLower());
         const QModelIndex row = id ? uiController_->getUsersTreeModel()->indexOfUser(id) : QModelIndex();
         const QString avatar = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
@@ -256,6 +265,7 @@ void ComposerController::connectSignals() {
 
     // A member is offered under the name they are shown by, as well as their username.
     input_->setMentionLabelProvider([this](const QString& name) {
+        if (handedOver()) return handover_->mentionLabel(name);
         return mentionIndex().labels.value(name);
     });
 
@@ -273,10 +283,12 @@ void ComposerController::connectSignals() {
 
     connect(input_, &DynQTextEdit::attachButtonClicked, this, &ComposerController::attachClicked);
     connect(input_, &DynQTextEdit::filesOffered, this, [this](const QStringList& paths) {
-        if (prepareAttachTarget()) attachments_->addFiles(paths, dmPeer());
+        if (handedOver()) handover_->offerFiles(input_, paths, {}, {});
+        else if (prepareAttachTarget()) attachments_->addFiles(paths, dmPeer());
     });
     connect(input_, &DynQTextEdit::imageDataOffered, this, [this](const QByteArray& bytes, const QString& name) {
-        if (prepareAttachTarget()) attachments_->addData(bytes, name, dmPeer());
+        if (handedOver()) handover_->offerFiles(input_, {}, bytes, name);
+        else if (prepareAttachTarget()) attachments_->addData(bytes, name, dmPeer());
     });
     connect(input_, &DynQTextEdit::gifButtonClicked, this, &ComposerController::openGifPicker);
 
@@ -327,7 +339,7 @@ void ComposerController::connectSignals() {
 
     // Return pressed while the images were still going up: sent once they are.
     connect(attachments_, &ComposerAttachments::allUploaded, this, [this] {
-        if (sendWhenReady_) sendMessage();
+        if (sendWhenReady_ && !handedOver()) sendMessage();
     });
 
     // The picker is shared: what is picked goes to the composer it was opened from.
@@ -338,7 +350,7 @@ void ComposerController::connectSignals() {
 
     // A sticker goes at once, a message of its own; whatever was typed stays.
     connect(uiController_, &UiController::stickerSelected, this, [this](quint64 id) {
-        if (uiController_->emojiTarget() == input_) sendSticker(id);
+        if (uiController_->emojiTarget() == input_ && !handedOver()) sendSticker(id);
     });
 
     // One of the server's shows as its picture, is sent by name and arrives by id.
@@ -381,6 +393,11 @@ void ComposerController::connectSignals() {
         connect(session_, &session::ClientSession::currentChannelChanged, this, &ComposerController::swapDraft);
         connect(session_, &session::ClientSession::currentDmPeerChanged, this, &ComposerController::swapDraft);
         connect(session_, &session::ClientSession::currentNotebookChanged, this, &ComposerController::swapDraft);
+        // A hub channel's composer is its own: what this server's place had in it (an edit, files, a reply) is left behind.
+        connect(session_, &session::ClientSession::placeChanged, this, [this] {
+            if (handedOver()) resetComposerMode();
+            swapDraft();
+        });
 
         // A notebook keeps its pictures and files here; what was picked for elsewhere is not carried in or out.
         connect(session_, &session::ClientSession::currentNotebookChanged, this, [this](const QString& notebookId) {
@@ -401,6 +418,7 @@ void ComposerController::connectSignals() {
 }
 
 QString ComposerController::draftKey() const {
+    if (handedOver()) return handover_->draftKey(input_);
     if (main_ && !session_->currentNotebookId().isEmpty()) return QStringLiteral("n") + session_->currentNotebookId();
     const QString server = server_ ? server_() + QLatin1Char('/') : QString();
     if (!dmPeer().isEmpty()) return server + QStringLiteral("d") + dmPeer();
@@ -455,6 +473,10 @@ void ComposerController::swapDraft() {
 }
 
 void ComposerController::editLastOwnMessage() {
+    if (handedOver()) {
+        handover_->editLast(input_);
+        return;
+    }
     if (isEditingMessage_ || !attachments_->isEmpty() || !input_->isEnabled()) return;
 
     const quint64 me = static_cast<quint64>(session_->user().userId());
@@ -626,6 +648,11 @@ MessageMarkup::LinkPreview ComposerController::previewForSend(const QString& typ
 // --- Send and edit dispatch: is a DM peer selected, or are we in a channel? ---
 
 void ComposerController::sendMessage() {
+    if (handedOver()) {
+        handover_->send(input_);
+        return;
+    }
+
     // A notebook keeps what is written here, with or without a connection, and sends nothing.
     if (inNotebook()) {
         const QString written = input_->typedText().trimmed();
@@ -766,6 +793,10 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
 // --- GIFs: picked, fetched whole, sent at once as a message of their own ---
 
 void ComposerController::openGifPicker(QWidget* anchor) {
+    if (handedOver()) {
+        handover_->openGifs(input_, anchor);
+        return;
+    }
     if (inNotebook() || !prepareAttachTarget()) return;
     if (!gifPicker_) {
         gifPicker_ = new GifPicker(gifs_, input_->window());

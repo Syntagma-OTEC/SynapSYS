@@ -184,6 +184,9 @@ ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
 
 void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers, const QString& state, bool archived,
                             bool isPrivate) {
+    // A channel's thread again after a hub's (setHubThread()): its menu back.
+    menu_->show();
+    header_->buttons = menu_;
     header_->set(name, channelName, followers, state, archived, isPrivate);
 }
 

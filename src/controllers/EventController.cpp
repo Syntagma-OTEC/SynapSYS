@@ -214,8 +214,7 @@ void EventController::applyIdentityToUi(const User& user) {
     // UiController and the message delegate each hold their own copy of who we
     // are, so both are rewritten here: set once at login, they went on describing
     // the person we used to be after a rename or a role change.
-    auto* delegate = static_cast<UiMessageDelegate*>(
-        ui->listMessages->itemDelegate());
+    auto* delegate = ui->listMessages->ownDelegate();
     delegate->setCurrentUsername(user.username());
 
     uiController->setCurrentUsername(user.username());

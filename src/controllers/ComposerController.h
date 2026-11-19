@@ -17,6 +17,7 @@
 
 #include "src/controllers/sources/MessageSource.h"
 #include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/ComposerHandover.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/components/elements/GifPicker/GifPicker.h"
@@ -119,6 +120,12 @@ public:
      */
     void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
 
+    /** @brief Who takes this composer while their place is open (a hub channel); none for this server's alone. */
+    void setHandover(ComposerHandover* handover) { handover_ = handover; }
+
+    /** @return Whether the composer is handed over now (setHandover()). */
+    bool handedOver() const { return handover_ && handover_->takes(input_); }
+
     /** @brief Where the main composer writes while a personal notebook is open: there, never to the server. */
     void setNotes(NotesController* notes) { notes_ = notes; }
 
@@ -204,6 +211,7 @@ private:
     std::function<quint64()> channel_;
     bool                     main_;
     const ChannelSources*    sources_;
+    ComposerHandover*        handover_ = nullptr;   ///< See setHandover().
 
     /** @return Where it sends now; 0 for nowhere. */
     quint64 channelId() const;

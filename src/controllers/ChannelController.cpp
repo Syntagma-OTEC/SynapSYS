@@ -56,7 +56,7 @@ ChannelController::ChannelController(
     flashTimer_ = new QTimer(this);
     flashTimer_->setSingleShot(true);
     connect(flashTimer_, &QTimer::timeout, this, [this] {
-        static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setFlashedMessageId(QString());
+        ui_->listMessages->ownDelegate()->setFlashedMessageId(QString());
         ui_->listMessages->viewport()->update();
     });
 }
@@ -185,7 +185,7 @@ void ChannelController::connectSignals() {
             continuePendingJump(!messages.isEmpty());
         }, Qt::QueuedConnection);
 
-    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    auto* delegate = ui_->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::replyPreviewClicked,
             this, &ChannelController::jumpToReplyParent);
 
@@ -246,7 +246,7 @@ void ChannelController::onChannelSelected(
     session_->setCurrentDmPeerId(QString());
     ui_->dmConversationsView->clearSelection();
 
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
+    ui_->listMessages->ownDelegate()->setDmContext(false);
 
     if (!current.isValid()) {
         resetToNoChannelState();
@@ -312,7 +312,7 @@ void ChannelController::applyChannelPermissions() {
     if (!session_->currentDmPeerId().isEmpty()) return;
 
     const quint64 channel = session_->currentChannelId();
-    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    auto* delegate = ui_->listMessages->ownDelegate();
     refreshModeration();
     if (channel == 0) {
         delegate->setCanManageMessages(false);
@@ -475,11 +475,11 @@ void ChannelController::resetToNoChannelState() {
     ui_->listMessages->viewport()->update();
     ui_->inputMessage->setEnabled(false);
 
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(false);
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageMessages(false);
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanManageItems(false);
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanPinMessages(false);
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setCanStartThreads(false);
+    ui_->listMessages->ownDelegate()->setDmContext(false);
+    ui_->listMessages->ownDelegate()->setCanManageMessages(false);
+    ui_->listMessages->ownDelegate()->setCanManageItems(false);
+    ui_->listMessages->ownDelegate()->setCanPinMessages(false);
+    ui_->listMessages->ownDelegate()->setCanStartThreads(false);
 
     ui_->inputMessage->setPlaceholderText(
         QCoreApplication::translate("AppController", "placeholder.messageInputNoChannel.text")
@@ -917,7 +917,7 @@ void ChannelController::scrollToAndFlash(int row) {
     const QModelIndex idx = model->index(row);
     ui_->listMessages->scrollTo(idx, QAbstractItemView::PositionAtCenter);
 
-    auto* delegate = static_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate());
+    auto* delegate = ui_->listMessages->ownDelegate();
     delegate->setFlashedMessageId(idx.data(UiMessageModel::MessageIdRole).toString());
     ui_->listMessages->viewport()->update();
     flashTimer_->start(1600);

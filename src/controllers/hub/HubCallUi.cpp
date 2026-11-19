@@ -16,7 +16,7 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/components/dialogs/GoLiveDialog.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
-#include "src/ui/components/elements/Hub/HubView.h"
+#include "src/ui/components/elements/Hub/HubBanners.h"
 #include "src/ui/components/elements/Voice/RoomSharePanel.h"
 #include "src/ui/components/elements/Voice/StreamGrid.h"
 #include "src/ui/components/elements/Voice/StreamPanel.h"
@@ -473,14 +473,16 @@ void HubCallUi::activate(const QString& hubKey, const QString& channelId) {
 
 void HubCallUi::showOpen() {
     if (!page_) return;
-    HubView* view = page_->hubView();
+    HubBanners* banners = page_->hubBanners();
     const HubCallPlace place = page_->isHubShown() ? placeOf(hubs_->openHub(), hubs_->openChannel()) : HubCallPlace{};
     if (place.isEmpty()) {
-        // A text channel, or the hub page left: the channel page's panels and the posts go back where they belong.
-        if (view->mode() != HubView::Mode::Posts) view->setMode(HubView::Mode::Posts);
-        view->setCallNote(QString());
-        view->setChatBeside(nullptr);
-        if (page_->callPanelsLent()) page_->placeCallPanels(nullptr, 0);
+        // A text channel, or the hub left: the page shows the posts alone (whatever opens next sets its own panels).
+        banners->setCallNote(QString());
+        if (page_->isHubShown()) {
+            page_->voiceRooms()->hide();
+            page_->streamPanel()->hide();
+            page_->setChatBeside(false);
+        }
         refreshBar();
         if (streamView_) streamView_->hubPlaceChanged();
         return;
@@ -488,14 +490,12 @@ void HubCallUi::showOpen() {
 
     // The channel page's own call panels (17h-fix), as a channel's: the rooms over the posts, or the streams with the
     // posts in the right column's Chat tab (HubUiController shows that column's People and Chat).
-    view->setMode(place.streaming ? HubView::Mode::Streaming : HubView::Mode::Voice);
-    view->setCallNote(blockedWhy(place.hubKey()));
-    page_->placeCallPanels(view->callLayout(), view->callIndex());
+    banners->setCallNote(blockedWhy(place.hubKey()));
     page_->streamPanel()->setVisible(place.streaming);
     page_->voiceRooms()->setVisible(!place.streaming);
     page_->roomShare()->hide();
-    view->setChatBeside(place.streaming ? page_->streamSide()->chatHost() : nullptr);
-    if (!place.streaming) page_->voiceRooms()->setMaxListHeight(view->height() * 33 / 100);
+    page_->setChatBeside(place.streaming);
+    if (!place.streaming) page_->voiceRooms()->setMaxListHeight(page_->hubBanners()->parentWidget()->height() * 33 / 100);
     listCalls(place.hubKey());
     refreshPage();
     if (streamView_) streamView_->hubPlaceChanged();
@@ -518,7 +518,6 @@ void HubCallUi::refreshPage() {
 }
 
 void HubCallUi::refreshVoicePage(const HubCallPlace& place) {
-    HubView* view = page_->hubView();
     const QVector<Face> faces = facesOf(place);
     const bool here = inCall(place);
     const bool connected = here && voice_->phase() == VoiceController::Phase::In;
@@ -547,7 +546,7 @@ void HubCallUi::refreshVoicePage(const HubCallPlace& place) {
     rooms->setRooms({ lobby }, 0, here, joinable, 96, false, {});
     rooms->setBroadcast(QString(), QString());
     rooms->setStagePlace(VoiceRoomsPanel::StagePlace::None, 0, false);
-    rooms->setMaxListHeight(view->height() * 33 / 100);
+    rooms->setMaxListHeight(page_->hubBanners()->parentWidget()->height() * 33 / 100);
 
     // While one watches, the picture takes the lobby's place (board VSWatch), as in a channel's page.
     const QString watched = connected ? voice_->watchingHubScreen() : QString();

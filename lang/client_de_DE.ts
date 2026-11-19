@@ -24771,7 +24771,7 @@ Erreicht unter %2</translation>
         </message>
     </context>
     <context>
-        <name>HubView</name>
+        <name>HubBanners</name>
         <message>
             <source>label.hubHostOffline</source>
             <translation>%1 ist offline</translation>

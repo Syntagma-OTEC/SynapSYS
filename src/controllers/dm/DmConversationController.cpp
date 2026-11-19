@@ -336,7 +336,7 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
 void DmConversationController::switchToDmConversation(const QString& peerUserId) {
     if (peerUserId.isEmpty() || peerUserId == session_->currentDmPeerId()) return;
 
-    dynamic_cast<UiMessageDelegate*>(ui_->listMessages->itemDelegate())->setDmContext(true);
+    ui_->listMessages->ownDelegate()->setDmContext(true);
 
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
