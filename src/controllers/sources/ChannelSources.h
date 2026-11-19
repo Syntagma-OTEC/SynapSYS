@@ -11,10 +11,12 @@
 
 #include "src/controllers/sources/ChannelAction.h"
 
+namespace synapsys::network { class SocketManager; }
 namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
+    class ChannelController;
     class ChannelSource;
     class HomeChannelSource;
     class HubChannelSource;
@@ -36,6 +38,9 @@ namespace synapsys::controller {
         ChannelSources(session::ClientSession* session, const HubController* hubs, QObject* parent = nullptr);
         ~ChannelSources() override;
 
+        /** @brief What a channel of this server sends and pages through; until then its source keeps no messages. */
+        void setHome(network::SocketManager* socket, ChannelController* channels);
+
         /** @return The source of the channel the channel views show; nullptr while none is open. */
         ChannelSource* current() const;
 
@@ -45,6 +50,8 @@ namespace synapsys::controller {
     private:
         session::ClientSession* session_;
         const HubController* hubs_;
+        network::SocketManager* socket_ = nullptr;
+        ChannelController* channels_ = nullptr;
         mutable std::unique_ptr<HomeChannelSource> home_;
         mutable std::unique_ptr<HubChannelSource> hub_;
     };

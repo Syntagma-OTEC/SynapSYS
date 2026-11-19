@@ -1,5 +1,6 @@
 #include "ComposerController.h"
 #include "NotesController.h"
+#include "src/controllers/sources/ChannelSource.h"
 #include "src/ui/Avatars.h"
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
@@ -59,6 +60,7 @@ ComposerController::ComposerController(
       model_(target.model),
       channel_(target.channel),
       main_(target.main),
+      sources_(target.sources),
       uiController_(uiController),
       socketManager_(socketManager),
       session_(session),
@@ -410,6 +412,11 @@ quint64 ComposerController::channelId() const {
     return channel_();
 }
 
+MessageSource* ComposerController::messages() const {
+    const ChannelSource* source = sources_ ? sources_->current() : nullptr;
+    return source ? source->messages() : nullptr;
+}
+
 bool ComposerController::inNotebook() const {
     return main_ && notes_ && notes_->isOpen();
 }
@@ -674,8 +681,8 @@ void ComposerController::sendMessage() {
         const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_, images, editingFiles_, preview);
         if (!dmPeer().isEmpty())
             dmMessageController_->sendDmMessageEdit(dmPeer(), editingMessageId_, content);
-        else
-            channelController_->sendMessageEdit(editingMessageId_, editingChannelId_, content);
+        else if (MessageSource* target = messages())
+            target->edit(editingMessageId_, editingChannelId_, content);
 
         cancelMessageEdit();
         return;
@@ -738,22 +745,19 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
         return false;
     }
 
-    if (!channelController_->canEncryptFor(QString::number(channelId()))) {
+    MessageSource* target = messages();
+    if (!target) return false;
+
+    QStringList ids = images->attachmentIds();
+    if (previewImage) ids += previewImage->attachmentIds();
+
+    if (target->send(QString::number(channelId()), content, ids) == MessageSource::SendResult::NoKey) {
         prompts_->warn(
             QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.title"),
             QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.body")
         );
         return false;
     }
-
-    QStringList ids = images->attachmentIds();
-    if (previewImage) ids += previewImage->attachmentIds();
-
-    socketManager_->sendMessage(
-        Message(session_->user().username(), content, QString::number(channelId())),
-        ids
-    );
-    channelController_->noteSent(channelId());
 
     images->commitSent(false, true);
     if (previewImage) previewImage->commitSent(false, true);
@@ -836,8 +840,8 @@ void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
 
     if (!dmPeer().isEmpty())
         dmMessageController_->sendDmMessageDelete(dmPeer(), messageId);
-    else
-        channelController_->sendMessageDelete(messageId, QString::number(channelId()));
+    else if (MessageSource* target = messages())
+        target->remove(messageId, QString::number(channelId()));
 }
 
 // --- Edit state ---
@@ -944,8 +948,8 @@ void ComposerController::toggleTask(const QModelIndex& index, int taskIndex) {
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
     if (!dmPeer().isEmpty())
         dmMessageController_->sendDmMessageEdit(dmPeer(), messageId, toggled);
-    else
-        channelController_->sendMessageEdit(messageId, QString::number(channelId()), toggled);
+    else if (MessageSource* target = messages())
+        target->edit(messageId, QString::number(channelId()), toggled);
 }
 
 void ComposerController::resetComposerMode() {

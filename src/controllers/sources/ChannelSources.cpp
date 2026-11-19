@@ -16,9 +16,15 @@ ChannelSources::ChannelSources(session::ClientSession* session, const HubControl
 
 ChannelSources::~ChannelSources() = default;
 
+void ChannelSources::setHome(network::SocketManager* socket, ChannelController* channels) {
+    socket_ = socket;
+    channels_ = channels;
+    home_.reset();
+}
+
 ChannelSource* ChannelSources::current() const {
     if (const quint64 channel = session_->currentChannelId(); channel != 0) {
-        if (!home_ || home_->channelId() != channel) home_ = std::make_unique<HomeChannelSource>(session_, channel);
+        if (!home_ || home_->channelId() != channel) home_ = std::make_unique<HomeChannelSource>(session_, channel, socket_, channels_);
         return home_.get();
     }
 

@@ -15,6 +15,7 @@
 #include <QObject>
 
 #include "src/controllers/sources/ChannelAction.h"
+#include "src/controllers/sources/MessageSource.h"
 #include "src/model/Place.h"
 
 namespace synapsys::controller {
@@ -33,6 +34,9 @@ namespace synapsys::controller {
 
         /** @return Whether the user may do @p action here right now. */
         virtual bool can(ChannelAction action) const = 0;
+
+        /** @return Its messages, to send and page through; nullptr for a channel that keeps none here. */
+        virtual MessageSource* messages() const { return nullptr; }
 
     signals:
         /** @brief What can() answers may have changed. */

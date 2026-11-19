@@ -15,6 +15,8 @@
 #include <QModelIndex>
 #include <QString>
 
+#include "src/controllers/sources/MessageSource.h"
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/components/elements/GifPicker/GifPicker.h"
@@ -57,6 +59,7 @@ public:
         UiMessageModel*          model = nullptr; ///< What that list shows.
         std::function<quint64()> channel;         ///< Where it sends, as it is now; 0 for nowhere.
         bool                     main = false;    ///< The channel's own: it also writes to conversations.
+        const ChannelSources*    sources = nullptr; ///< Whose messages a channel's words go to (MessageSource).
     };
 
     /**
@@ -200,9 +203,13 @@ private:
     UiMessageModel*          model_;
     std::function<quint64()> channel_;
     bool                     main_;
+    const ChannelSources*    sources_;
 
     /** @return Where it sends now; 0 for nowhere. */
     quint64 channelId() const;
+
+    /** @return The open channel's messages, where a channel's words go; nullptr while none is open. */
+    MessageSource* messages() const;
 
     /** @brief See setThreadStarter(). */
     std::function<void()> threadStarter_;

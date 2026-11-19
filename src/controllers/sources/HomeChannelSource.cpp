@@ -36,8 +36,10 @@ namespace {
     }
 }
 
-HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 channelId, QObject* parent)
+HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 channelId, network::SocketManager* socket,
+                                     ChannelController* channels, QObject* parent)
     : ChannelSource(parent), session_(session), channelId_(channelId) {
+    if (socket && channels) messages_ = std::make_unique<HomeMessageSource>(session_, socket, channels);
     connect(session_, &session::ClientSession::permissionsChanged, this, &ChannelSource::rightsChanged);
 }
 

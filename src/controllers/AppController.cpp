@@ -155,6 +155,7 @@ AppController::AppController(
     hubController_        = new synapsys::controller::HubController(this);
     channelSources_       = new ChannelSources(session_, hubController_, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, channelSources_, this);
+    channelSources_->setHome(socketManager, channelController_);
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
@@ -191,6 +192,7 @@ AppController::AppController(
     channelComposer.model = uiController->getMessageModel();
     channelComposer.channel = [this] { return session_->currentChannelId(); };
     channelComposer.main = true;
+    channelComposer.sources = channelSources_;
     composerController_ = new ComposerController(channelComposer, uiController, socketManager, session_, prompts,
                                                    channelController_, dmMessageController_,
                                                    attachmentTransfer_, gifService_, this);
@@ -206,6 +208,7 @@ AppController::AppController(
     threadComposer.model = threadController_->model();
     threadComposer.channel = [this] { return threadController_->openThreadId(); };
     threadComposer.main = false;
+    threadComposer.sources = channelSources_;
     threadComposer_ = new ComposerController(threadComposer, uiController, socketManager, session_, prompts,
                                              channelController_, dmMessageController_,
                                              attachmentTransfer_, gifService_, this);

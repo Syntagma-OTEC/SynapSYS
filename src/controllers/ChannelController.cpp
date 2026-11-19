@@ -1,5 +1,6 @@
 #include "ChannelController.h"
 
+#include "src/controllers/sources/ChannelSource.h"
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
 #include "src/shared/SecureProtocol.h"
@@ -88,9 +89,9 @@ void ChannelController::connectSignals() {
 
     connect(ui_->listMessages->verticalScrollBar(), &QScrollBar::valueChanged,
         this, [this](int value) {
-            if (value == ui_->listMessages->verticalScrollBar()->minimum()) {
-                this->requestMoreMessages();
-            }
+            if (value != ui_->listMessages->verticalScrollBar()->minimum()) return;
+            if (const ChannelSource* source = sources_->current())
+                if (MessageSource* messages = source->messages()) messages->loadOlder();
         });
 
     connect(uiController_, &UiController::requestChannelUpdate,
