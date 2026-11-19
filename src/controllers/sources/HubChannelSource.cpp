@@ -9,8 +9,8 @@
 
 namespace synapsys::controller {
 
-HubChannelSource::HubChannelSource(const HubController* hubs, const QString& hubKey, const QString& channelId, QObject* parent)
-    : ChannelSource(parent), hubs_(hubs), hubKey_(hubKey), channelId_(channelId) {
+HubChannelSource::HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId, QObject* parent)
+    : ChannelSource(parent), hubs_(hubs), hubKey_(hubKey), channelId_(channelId), messages_(std::make_unique<HubMessageSource>(hubs)) {
     // Ranks come with the members list and its events; a channel's type or an announcement flag with the hub.
     connect(hubs_, &HubController::membersChanged, this, [this](const QString& hubKey) {
         if (hubKey == hubKey_) emit rightsChanged();

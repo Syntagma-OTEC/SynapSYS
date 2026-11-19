@@ -35,7 +35,7 @@ namespace synapsys::controller {
     class ChannelSources : public QObject {
         Q_OBJECT
     public:
-        ChannelSources(session::ClientSession* session, const HubController* hubs, QObject* parent = nullptr);
+        ChannelSources(session::ClientSession* session, HubController* hubs, QObject* parent = nullptr);
         ~ChannelSources() override;
 
         /** @brief What a channel of this server sends and pages through; until then its source keeps no messages. */
@@ -49,7 +49,7 @@ namespace synapsys::controller {
 
     private:
         session::ClientSession* session_;
-        const HubController* hubs_;
+        HubController* hubs_;
         network::SocketManager* socket_ = nullptr;
         ChannelController* channels_ = nullptr;
         mutable std::unique_ptr<HomeChannelSource> home_;

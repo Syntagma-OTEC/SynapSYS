@@ -9,6 +9,10 @@
 
 #include <QString>
 
+#include <memory>
+
+#include "src/controllers/sources/HubMessageSource.h"
+
 namespace synapsys::controller {
 
     class HubController;
@@ -23,15 +27,17 @@ namespace synapsys::controller {
     class HubChannelSource : public ChannelSource {
         Q_OBJECT
     public:
-        HubChannelSource(const HubController* hubs, const QString& hubKey, const QString& channelId, QObject* parent = nullptr);
+        HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId, QObject* parent = nullptr);
 
         model::Place place() const override { return model::Place::hubChannel(hubKey_, channelId_); }
         bool can(ChannelAction action) const override;
+        MessageSource* messages() const override { return messages_.get(); }
 
     private:
-        const HubController* hubs_;
+        HubController* hubs_;
         QString hubKey_;
         QString channelId_;
+        std::unique_ptr<HubMessageSource> messages_;
     };
 
 }

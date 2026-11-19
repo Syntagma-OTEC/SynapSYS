@@ -11,6 +11,7 @@
 
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/HubChannelSource.h"
+#include "src/controllers/sources/HubMessageSource.h"
 #include "src/session/ClientSession.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubStore.h"
@@ -821,6 +822,52 @@ private slots:
     }
 
     // E1, E2: ranks and what each may do on whom; the client offers only these.
+    // A hub channel's messages as the views use them (HubMessageSource): the open channel only, a signed act each.
+    void messageSource() {
+        const Keys own = fromSeed("404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f");
+        const Keys author = fromSeed("202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f");
+        synapsys::controller::HubController hubs;
+        QVector<QPair<quint32, QJsonObject>> sent;
+        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        synapsys::controller::HubController::Identity id;
+        id.serverKey = [&] { return own.pub; };
+        id.userId = [] { return QStringLiteral("42"); };
+        id.username = [] { return QStringLiteral("kestrel"); };
+        id.signPrivateKey = [&] { return author.priv; };
+        id.signPublicKey = [&] { return author.pub; };
+        hubs.setIdentity(id);
+        hubs.onConnected();
+        const QString news = QStringLiteral("11111111111111111111111111111111");
+        const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 0 } };
+        const QJsonObject announce{ { "id", news }, { "name", "news" }, { "type", "announcement" }, { "position", 1 }, { "last", 0 } };
+        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+            { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, announce } } } } } });
+        QVERIFY(hubs.open(hubKey(QString(), kHub), kChannel));
+
+        synapsys::controller::HubMessageSource messages(&hubs);
+        QVERIFY(!messages.send(news, QStringLiteral("elsewhere"), {}).done);
+        QVERIFY(!messages.send(kChannel, QStringLiteral("with a file"), { QStringLiteral("f1") }).done);
+        sent.clear();
+        QVERIFY(messages.send(kChannel, QStringLiteral("from the source"), {}).done);
+        QCOMPARE(sent.size(), 1);
+        QCOMPARE(sent.last().second.value("op").toString(), QStringLiteral("post"));
+        const QString postOp = sent.last().second.value("opId").toString();
+
+        const auto refused = messages.edit(QStringLiteral("ffffffffffffffffffffffffffffffff"), kChannel, QStringLiteral("x"));
+        QVERIFY(!refused.done && !refused.title.isEmpty());
+
+        // A post still waiting for its answer is taken back from the host.
+        sent.clear();
+        QVERIFY(messages.remove(QStringLiteral("hubwait-") + postOp, kChannel).done);
+        QVERIFY(std::any_of(sent.cbegin(), sent.cend(), [&](const auto& f) {
+            return f.first == MAGIC_HUB_UNSEND && f.second.value("opId").toString() == postOp;
+        }));
+
+        QVERIFY(synapsys::controller::HubMessageSource::outcomeOf(synapsys::controller::HubController::ActError::Empty).done);
+        QVERIFY(!synapsys::controller::HubMessageSource::outcomeOf(synapsys::controller::HubController::ActError::Full).done);
+        QCOMPARE(synapsys::controller::HubMessageSource::keepTokens(QStringLiteral("old words"), QStringLiteral("new")), QStringLiteral("new"));
+    }
+
     void ranks() {
         QCOMPARE(rankOf(QStringLiteral("owner")), std::optional<Rank>(Rank::Owner));
         QCOMPARE(rankOf(QStringLiteral("moderator")), std::optional<Rank>(Rank::Moderator));
@@ -1028,6 +1075,7 @@ private slots:
         QCOMPARE(hubs.checkOf(9), Check::Valid);
         QCOMPARE(hubs.posts().size(), 2);   // the removed one is not held, as a deleted one is not
         const QString rootId = root.value("postId").toString();
+
 
         // A member offers nothing on a moderator's post, nor pins; own posts keep Delete.
         QCOMPARE(hubs.removeOther(rootId), synapsys::controller::HubController::ActError::NotAllowed);

@@ -23,20 +23,26 @@ namespace synapsys::controller {
     public:
         using QObject::QObject;
 
-        /** @brief How a send went. */
-        enum class SendResult {
-            Sent,     ///< On its way.
-            NoKey,    ///< The channel's key is not known here yet: nothing went.
+        /**
+         * @struct Outcome
+         * @brief How a send, an edit or a take-down went: done, or why not, as a warning to show.
+         */
+        struct Outcome {
+            bool done = true;
+            QString title;   ///< The warning's title; empty for nothing to show.
+            QString text;    ///< Its words.
+
+            static Outcome failed(const QString& title, const QString& text) { return { false, title, text }; }
         };
 
         /** @brief Sends @p content, with the uploaded pictures and files @p attachmentIds, to @p channelId. */
-        virtual SendResult send(const QString& channelId, const QString& content, const QStringList& attachmentIds) = 0;
+        virtual Outcome send(const QString& channelId, const QString& content, const QStringList& attachmentIds) = 0;
 
         /** @brief Replaces the words of message @p messageId in @p channelId with @p content. */
-        virtual void edit(const QString& messageId, const QString& channelId, const QString& content) = 0;
+        virtual Outcome edit(const QString& messageId, const QString& channelId, const QString& content) = 0;
 
         /** @brief Takes down message @p messageId in @p channelId (asked first by whoever calls). */
-        virtual void remove(const QString& messageId, const QString& channelId) = 0;
+        virtual Outcome remove(const QString& messageId, const QString& channelId) = 0;
 
         /** @brief Asks for the page before the oldest message shown, when there is one. */
         virtual void loadOlder() = 0;

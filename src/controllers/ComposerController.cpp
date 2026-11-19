@@ -417,6 +417,11 @@ MessageSource* ComposerController::messages() const {
     return source ? source->messages() : nullptr;
 }
 
+bool ComposerController::shown(const MessageSource::Outcome& outcome) const {
+    if (!outcome.done && !outcome.title.isEmpty()) prompts_->warn(outcome.title, outcome.text);
+    return outcome.done;
+}
+
 bool ComposerController::inNotebook() const {
     return main_ && notes_ && notes_->isOpen();
 }
@@ -682,7 +687,7 @@ void ComposerController::sendMessage() {
         if (!dmPeer().isEmpty())
             dmMessageController_->sendDmMessageEdit(dmPeer(), editingMessageId_, content);
         else if (MessageSource* target = messages())
-            target->edit(editingMessageId_, editingChannelId_, content);
+            shown(target->edit(editingMessageId_, editingChannelId_, content));
 
         cancelMessageEdit();
         return;
@@ -751,13 +756,7 @@ bool ComposerController::deliver(const QString& content, ComposerAttachments* im
     QStringList ids = images->attachmentIds();
     if (previewImage) ids += previewImage->attachmentIds();
 
-    if (target->send(QString::number(channelId()), content, ids) == MessageSource::SendResult::NoKey) {
-        prompts_->warn(
-            QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.title"),
-            QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.body")
-        );
-        return false;
-    }
+    if (!shown(target->send(QString::number(channelId()), content, ids))) return false;
 
     images->commitSent(false, true);
     if (previewImage) previewImage->commitSent(false, true);
@@ -841,7 +840,7 @@ void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
     if (!dmPeer().isEmpty())
         dmMessageController_->sendDmMessageDelete(dmPeer(), messageId);
     else if (MessageSource* target = messages())
-        target->remove(messageId, QString::number(channelId()));
+        shown(target->remove(messageId, QString::number(channelId())));
 }
 
 // --- Edit state ---
@@ -949,7 +948,7 @@ void ComposerController::toggleTask(const QModelIndex& index, int taskIndex) {
     if (!dmPeer().isEmpty())
         dmMessageController_->sendDmMessageEdit(dmPeer(), messageId, toggled);
     else if (MessageSource* target = messages())
-        target->edit(messageId, QString::number(channelId()), toggled);
+        shown(target->edit(messageId, QString::number(channelId()), toggled));
 }
 
 void ComposerController::resetComposerMode() {

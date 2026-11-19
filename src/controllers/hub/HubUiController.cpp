@@ -6,6 +6,7 @@
 
 #include "HubUiController.h"
 
+#include "src/controllers/sources/ChannelSource.h"
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/InlineVideo.h"
 #include "src/controllers/dm/DmMessageController.h"
@@ -696,8 +697,10 @@ void HubUiController::connectSignals() {
     // Older history near the top.
     connect(view->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
         if (value < 60 && hubs_->hasOlder() && !hubs_->historyLoading() && page_->isHubShown()) {
-            loadingOlder_ = true;
-            hubs_->loadOlder();
+            if (MessageSource* target = messages()) {
+                loadingOlder_ = true;
+                target->loadOlder();
+            }
         }
     });
 
@@ -823,8 +826,10 @@ void HubUiController::wireRows(UiMessageDelegate* delegate, bool inThread) {
 void HubUiController::deleteRow(const QModelIndex& index, bool confirm) {
     // Read now: the questions run their own loops, and the list may change under them.
     const QString id = index.data(UiMessageModel::MessageIdRole).toString();
+    MessageSource* target = messages();
+    if (!target) return;
     if (id.startsWith(QLatin1String("hubwait-"))) {
-        hubs_->unsend(id.mid(8));
+        target->remove(id, hubs_->openChannel());
         return;
     }
     const Hub* h = hubs_->hub(hubs_->openHub());
@@ -837,13 +842,13 @@ void HubUiController::deleteRow(const QModelIndex& index, bool confirm) {
         if (prompts_ && !prompts_->confirm(text("messageBox.hubRemovePost.title"),
                                            text("messageBox.hubRemovePost.body").arg(addressOf(h->key(), post->authorFp, post->authorId), h->name)))
             return;
-        warnAct(hubs_->removeOther(id));
+        warn(target->remove(id, hubs_->openChannel()));
         return;
     }
     // One call: a name holding "%2" stays a name.
     if (confirm && prompts_ && !prompts_->confirm(text("messageBox.hubDeletePost.title"), text("messageBox.hubDeletePost.body").arg(hubs_->hostName(*h))))
         return;
-    hubs_->remove(id);
+    warn(target->remove(id, hubs_->openChannel()));
 }
 
 void HubUiController::beginEdit(const QModelIndex& index, bool inThread) {
@@ -887,13 +892,16 @@ void HubUiController::reactFrom(const QModelIndex& index, const QString& key) {
 }
 
 void HubUiController::warnAct(HubController::ActError result) {
-    if (result == HubController::ActError::None || result == HubController::ActError::Empty || !prompts_) return;
-    const QString why = result == HubController::ActError::TooLong ? text("error.hubTooLong")
-                      : result == HubController::ActError::Moving ? text("error.hubMoving")
-                      : result == HubController::ActError::NotAllowed ? text("error.hubNotAllowed")
-                      : result == HubController::ActError::NoKey ? text("error.hubNoKey")
-                      : result == HubController::ActError::Full ? text("error.hubWaitingFull") : errorText(QString());
-    prompts_->warn(text("messageBox.hubActFailed.title"), why);
+    warn(HubMessageSource::outcomeOf(result));
+}
+
+void HubUiController::warn(const MessageSource::Outcome& outcome) {
+    if (!outcome.done && !outcome.title.isEmpty() && prompts_) prompts_->warn(outcome.title, outcome.text);
+}
+
+MessageSource* HubUiController::messages() const {
+    const ChannelSource* source = sources_ ? sources_->current() : nullptr;
+    return source && source->place().kind == model::PlaceKind::HubChannel ? source->messages() : nullptr;
 }
 
 void HubUiController::wireFiles(UiMessageDelegate* delegate, UiMessageView* list) {
@@ -944,12 +952,6 @@ void HubUiController::registerFiles(const QString& key, const QVector<FileRef>& 
     for (const FileRef& f : files)
         transfer_->setHubFile(localFileId(key, f.id, f.hash),
                               network::AttachmentTransfer::HubFile{ h->hostFp, h->hub, f.id, QByteArray::fromHex(f.hash.toLatin1()), f.size });
-}
-
-QString HubUiController::keepTokens(const QString& oldText, const QString& body) {
-    namespace markup = utils::MessageMarkup;
-    return markup::withAttachments(markup::attachments(oldText),
-                                   markup::withFiles(markup::files(oldText), markup::withLinkPreview(markup::linkPreview(oldText), body)));
 }
 
 bool HubUiController::trayReady(Tray& t) {
@@ -1065,18 +1067,12 @@ void HubUiController::send(const QString& typedWords) {
     }
     if (typed.trimmed().isEmpty()) return;
 
-    // An edit keeps the post's words' file tokens and its files (F3: keep, never add).
-    HubController::ActError result;
-    if (editing_.isEmpty()) {
-        result = hubs_->post(typed);
-    } else {
-        // The list's copy (review 12), else any held.
-        auto held = hubs_->heldPost(editing_);
-        if (!held) held = hubs_->findPost(editing_);
-        result = held ? hubs_->edit(editing_, keepTokens(held->shownText(), typed.trimmed()), held->shownFiles())
-                      : HubController::ActError::NotAllowed;
-    }
-    if (result == HubController::ActError::None || result == HubController::ActError::Empty) {
+    // Through the open hub channel's messages (an edit keeps the post's file tokens and files, F3).
+    MessageSource* target = messages();
+    if (!target) return;
+    const MessageSource::Outcome outcome = editing_.isEmpty() ? target->send(hubs_->openChannel(), typed, {})
+                                                              : target->edit(editing_, hubs_->openChannel(), typed);
+    if (outcome.done) {
         page_->hubView()->composer()->clear();
         if (!editing_.isEmpty()) {
             editing_.clear();
@@ -1084,7 +1080,7 @@ void HubUiController::send(const QString& typedWords) {
         }
         return;
     }
-    warnAct(result);
+    warn(outcome);
 }
 
 void HubUiController::sendReply(const QString& typedWords) {
@@ -1101,7 +1097,7 @@ void HubUiController::sendReply(const QString& typedWords) {
         // A reply's edit keeps its files, as a post's does: the thread's copy (review 12).
         auto held = hubs_->heldPost(threadEditing_);
         if (!held) held = hubs_->findPost(threadEditing_);
-        result = held ? hubs_->edit(threadEditing_, keepTokens(held->shownText(), typed.trimmed()), held->shownFiles())
+        result = held ? hubs_->edit(threadEditing_, HubMessageSource::keepTokens(held->shownText(), typed.trimmed()), held->shownFiles())
                       : HubController::ActError::NotAllowed;
     }
     if (result == HubController::ActError::None || result == HubController::ActError::Empty) {

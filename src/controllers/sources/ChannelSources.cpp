@@ -11,7 +11,7 @@
 
 namespace synapsys::controller {
 
-ChannelSources::ChannelSources(session::ClientSession* session, const HubController* hubs, QObject* parent)
+ChannelSources::ChannelSources(session::ClientSession* session, HubController* hubs, QObject* parent)
     : QObject(parent), session_(session), hubs_(hubs) {}
 
 ChannelSources::~ChannelSources() = default;

@@ -14,6 +14,8 @@
 #pragma once
 
 #include "src/controllers/SendWaitGate.h"
+#include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/HubMessageSource.h"
 #include "src/controllers/hub/HubWire.h"
 #include "src/model/Message.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
@@ -175,6 +177,9 @@ namespace synapsys::controller {
         /** @brief The calls (17g-6c): voice and streaming channels join through it. Call before connectSignals(). */
         void setVoice(VoiceController* voice);
 
+        /** @brief Where the open hub channel's posts go and come from (ChannelSources::current()). */
+        void setChannelSources(const ChannelSources* sources) { sources_ = sources; }
+
         /** @return The hub calls' screens; null before setVoice(). */
         HubCallUi* callUi() const { return calls_; }
 
@@ -286,6 +291,12 @@ namespace synapsys::controller {
         /** @brief Says why an act could not be made, in an in-app notice. */
         void warnAct(HubController::ActError result);
 
+        /** @brief Shows @p outcome's warning when it is not done. */
+        void warn(const MessageSource::Outcome& outcome);
+
+        /** @return The open hub channel's messages (its ChannelSource); nullptr when none is open. */
+        MessageSource* messages() const;
+
         /** @brief Turns the side buttons' checks to what is shown. */
         void applySideButtons();
 
@@ -321,8 +332,6 @@ namespace synapsys::controller {
         /** @brief Sends the composer's words with the files attached, once all are uploaded (17g-6b). */
         void sendWithFiles(const QString& text);
 
-        /** @return @p body behind the file tokens of @p oldText: an edit keeps the post's files (F3). */
-        static QString keepTokens(const QString& oldText, const QString& body);
 
         /** @brief Uploads a failed post's files again from this device's copies, then sends it again (F2: Retry). */
         void reupload(const QString& opId);
@@ -511,5 +520,6 @@ namespace synapsys::controller {
         mutable QVector<QPair<QString, QString>> mentionTokens_;   ///< Offered name -> token.
         mutable QVector<QPair<QString, QString>> channelTokens_;   ///< Channel name -> token.
         SendWaitGate* waitGate_ = nullptr;   ///< scheduleWaitShown()'s.
+        const ChannelSources* sources_ = nullptr;   ///< See setChannelSources().
     };
 }

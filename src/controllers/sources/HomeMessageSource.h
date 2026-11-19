@@ -25,9 +25,9 @@ namespace synapsys::controller {
         HomeMessageSource(session::ClientSession* session, network::SocketManager* socket, ChannelController* channels,
                           QObject* parent = nullptr);
 
-        SendResult send(const QString& channelId, const QString& content, const QStringList& attachmentIds) override;
-        void edit(const QString& messageId, const QString& channelId, const QString& content) override;
-        void remove(const QString& messageId, const QString& channelId) override;
+        Outcome send(const QString& channelId, const QString& content, const QStringList& attachmentIds) override;
+        Outcome edit(const QString& messageId, const QString& channelId, const QString& content) override;
+        Outcome remove(const QString& messageId, const QString& channelId) override;
         void loadOlder() override;
 
     private:

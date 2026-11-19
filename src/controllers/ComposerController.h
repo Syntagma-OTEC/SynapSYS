@@ -211,6 +211,9 @@ private:
     /** @return The open channel's messages, where a channel's words go; nullptr while none is open. */
     MessageSource* messages() const;
 
+    /** @return Whether @p outcome is done; its warning shown when it is not. */
+    bool shown(const MessageSource::Outcome& outcome) const;
+
     /** @brief See setThreadStarter(). */
     std::function<void()> threadStarter_;
 

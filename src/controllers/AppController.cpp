@@ -1116,6 +1116,7 @@ void AppController::connectSignals() {
     });
 
     hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
+    hubUiController_->setChannelSources(channelSources_);
     hubUiController_->setHomeName(homeName);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does (17g-6a, C6).
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
