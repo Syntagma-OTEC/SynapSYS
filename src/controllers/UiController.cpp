@@ -2,6 +2,7 @@
 #include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/network/BlockedUsers.h"
 #include "UiController.h"
+#include "src/controllers/sources/MemberSource.h"
 #include "src/network/SavedMessages.h"
 
 #include "src/ui/NotifyMenus.h"
@@ -85,6 +86,26 @@ using synapsys::controller::UiController;
 using synapsys::controller::TemplateImportController;
 
 namespace synapsys::controller {
+
+    /**
+     * @class HomeMemberSource
+     * @brief This server's roster in the members column, through the open channel's viewers: a member's card and menu
+     *        as UiController's.
+     */
+    class HomeMemberSource : public MemberSource {
+    public:
+        HomeMemberSource(UiController* ui, UsersTreeView* list) : MemberSource(ui), ui_(ui), list_(list) {}
+
+        QAbstractItemModel* model() const override { return list_ ? list_->rosterRows() : nullptr; }
+
+        void openCard(const QModelIndex& row, const QRect& globalRow) override { ui_->onMemberClicked(row, globalRow); }
+
+        void openMenu(const QModelIndex& row, const QPoint& globalPos) override { ui_->onMemberContextMenu(row, globalPos); }
+
+    private:
+        UiController* ui_;
+        QPointer<UsersTreeView> list_;   ///< Goes with the page when the window closes.
+    };
 
     /**
      * @class HomeMenuRules
@@ -437,13 +458,8 @@ void UiController::setupUiComponents() {
     usersTreeModel = new UsersTreeModel(this);
     usersTreeModel->setPictureSource(pictureSource);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
-
-    connect(static_cast<UsersTreeView*>(ui->usrTreeView), &UsersTreeView::memberClicked,
-            this, &UiController::onMemberClicked);
-
-    // A right-click on a member: their card, a message, their id, and the server's reflexes.
-    ui->usrTreeView->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(ui->usrTreeView, &QWidget::customContextMenuRequested, this, &UiController::onMemberContextMenu);
+    // A click on a member: their card; a right click: their card, a message, their id, and the server's reflexes.
+    homeMembers_ = new HomeMemberSource(this, static_cast<UsersTreeView*>(ui->usrTreeView));
 
     adminUserModel = new AdminUserModel(this);
     adminUserModel->setPictureSource(pictureSource);
@@ -1154,9 +1170,8 @@ void UiController::setMemberMenuExtension(std::function<void(QMenu&, quint64)> e
     if (memberCard_) memberCard_->setMenuExtension(memberMenu_);
 }
 
-void UiController::onMemberContextMenu(const QPoint& pos) {
+void UiController::onMemberContextMenu(const QModelIndex& index, const QPoint& globalPos) {
     auto* tree = ui->usrTreeView;
-    const QModelIndex index = tree->indexAt(pos);
     const quint64 userId = index.data(UsersTreeModel::UserIdRole).toULongLong();
     if (userId == 0 || !session_) return;
 
@@ -1196,7 +1211,7 @@ void UiController::onMemberContextMenu(const QPoint& pos) {
         }
     }
 
-    menu.exec(tree->viewport()->mapToGlobal(pos));
+    menu.exec(globalPos);
 }
 
 void UiController::setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend) {

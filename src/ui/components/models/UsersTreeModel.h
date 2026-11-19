@@ -50,6 +50,12 @@ public:
         ShownNameRole,                   ///< What they are shown as: their display name, or their username without one.
         GroupNameRole,                   ///< On a group's row: its name, without the count its heading carries.
         TimedOutUntilRole,               ///< Until when they are timed out, in ms since the epoch; 0 when they are not.
+        DetailRole,                      ///< What a place says of them, under the name while they set no status line.
+        ServerNameRole,                  ///< On a group's row: the server it lists, on its badge; empty for a role's group.
+        ServerKeyRole,                   ///< On a group's row: that server's key, for its badge.
+        ServerIconRole,                  ///< On a group's row: that server's icon, for its badge.
+        PeerServerRole,                  ///< Their server's fingerprint; empty for this server.
+        PeerUserRole,                    ///< Their user id on their server, as text.
     };
 
     /** @brief How a user is shown in the tree. */

@@ -66,6 +66,7 @@ class RequestsView;
 class FriendsView;
 class MessagesList;
 class HubList;
+class MembersPanel;
 class HubBanners;
 
 namespace synapsys::ui {
@@ -124,6 +125,9 @@ public:
 
     /** @return Whether the Friends page is the middle page (17h). */
     bool isFriendsShown() const;
+
+    /** @return The members column: the users tree, framed by what a place says of its members. */
+    MembersPanel* membersPanel() const { return membersPanel_; }
 
     /** @return The Hubs tab's page of the left column (17g-5). */
     HubList* hubList() const { return hubList_; }
@@ -476,6 +480,7 @@ private:
     RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
     FriendsView*    friendsView_   = nullptr;   ///< The Friends page (17h).
     HubList*        hubList_       = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
+    MembersPanel*   membersPanel_  = nullptr;   ///< The members list's page of the right column.
     HubBanners*     hubBanners_    = nullptr;   ///< Over the list while a hub channel is open (17g-5).
     bool            hubOpen_       = false;     ///< showHub() until leaveHub().
     bool            hubShownSaid_  = false;     ///< What hubShownChanged() last said.

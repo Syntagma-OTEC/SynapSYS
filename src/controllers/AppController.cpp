@@ -47,7 +47,6 @@
 #include "src/utils/PictureMovie.h"
 #include "src/utils/TextSanitize.h"
 #include <sodium.h>
-#include "src/ui/components/elements/Hub/HubSidePanel.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/utils/AttachmentFiles.h"
@@ -1091,21 +1090,6 @@ void AppController::connectSignals() {
     connect(socketManager, &SocketManager::connectionEnded, hubController_, &synapsys::controller::HubController::onDisconnected);
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, hubController_,
             &synapsys::controller::HubController::peersChanged);
-    // This server's members in a hub's members panel as the home members list shows them (17h-fix): presence, their own
-    // status line, the name's role color, from the roster.
-    HubSidePanel::setLocalLooks([members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](const QString& userId)
-        -> std::optional<HubSidePanel::LocalLook> {
-        if (!members) return std::nullopt;
-        const QModelIndex at = members->indexOfUser(userId.toULongLong());
-        if (!at.isValid()) return std::nullopt;
-        HubSidePanel::LocalLook look;
-        look.status = at.data(UsersTreeModel::StatusRole).toInt();
-        look.customStatus = at.data(UsersTreeModel::CustomStatusRole).toString();
-        look.nameColor = at.data(UsersTreeModel::RoleColorRole).value<QColor>();
-        return look;
-    });
-    connect(uiController->getUsersTreeModel(), &UsersTreeModel::membersChanged, this, [] { HubSidePanel::localLooksChanged(); });
-    connect(uiController->getUsersTreeModel(), &UsersTreeModel::treeRebuilt, this, [] { HubSidePanel::localLooksChanged(); });
     // This server's icon came or changed: its hubs show it again (the list's badges, the chip, the members' group).
     connect(uiController, &UiController::serverIdentityChanged, hubController_, [this] { emit hubController_->hubsChanged(); });
 
@@ -1120,6 +1104,12 @@ void AppController::connectSignals() {
     hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
     hubUiController_->setChannelSources(channelSources_);
     channelSources_->setHubPins(hubUiController_->pinSource());
+    // This server's members in a hub as the home members list shows them (17h-fix): presence, status line, role color.
+    hubUiController_->setRoster(uiController->getUsersTreeModel());
+    // The members column lists the open place's members: the roster, or the open hub's.
+    memberListController_ = new MemberListController(uiController->chatPage()->membersPanel(), session_, this);
+    memberListController_->connectSignals();
+    memberListController_->setSources(uiController->homeMembers(), hubUiController_->memberSource());
     hubUiController_->setHomeName(homeName);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does (17g-6a, C6).
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });

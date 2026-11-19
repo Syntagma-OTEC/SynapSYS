@@ -6,13 +6,15 @@
 
 #pragma once
 
+#include <QList>
+#include <QMetaObject>
 #include <QTreeView>
 #include "src/ui/components/models/ChannelViewersProxy.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 
 /**
  * @class UsersTreeView
- * @brief Shows the roster grouped by role and hides categories that are empty.
+ * @brief Shows the roster grouped by role, or another place's members, and hides groups that are empty.
  */
 class UsersTreeView : public QTreeView {
     Q_OBJECT
@@ -28,6 +30,15 @@ public:
      * @param model The roster to show.
      */
     void setUsersModel(UsersTreeModel* model);
+
+    /** @return The roster as the open channel shows it: what the view shows until setRowsModel() says otherwise. */
+    QAbstractItemModel* rosterRows() const;
+
+    /**
+     * @brief Shows other rows, in UsersTreeModel's roles: a place's members (MemberSource::model()).
+     * @param rows The rows; rosterRows() again for this server's roster.
+     */
+    void setRowsModel(QAbstractItemModel* rows);
 
     /**
      * @brief Lists only the members who can see the open channel.
@@ -46,29 +57,29 @@ public:
 
 signals:
     /**
-     * @brief The user asked to start a direct message.
-     * @param userId The peer to message.
-     * @param username Their display name.
-     */
-    /**
      * @brief A member row was clicked.
      * @param index The row, in the users model.
      * @param rowRect Where the row is on screen, in global coordinates.
      */
     void memberClicked(const QModelIndex& index, const QRect& rowRect);
 
+    /**
+     * @brief A member row was right-clicked.
+     * @param index The row, in the model shown.
+     * @param globalPos Where its menu opens.
+     */
+    void memberMenuRequested(const QModelIndex& index, const QPoint& globalPos);
+
 protected:
     /** @brief A new language names the groups again. */
     void changeEvent(QEvent* event) override;
 
+    /** @brief A right click on a member row asks for their menu. */
+    void contextMenuEvent(QContextMenuEvent* event) override;
+
 private slots:
     /** @brief Hides the categories that have no users in them. */
     void refreshCategoryVisibility();
-
-    /**
-     * @brief Builds and shows the context menu for the row under the cursor.
-     * @param pos Where the menu was asked for, in view coordinates.
-     */
 
 private:
     /**
@@ -85,4 +96,7 @@ private:
 
     /** @brief The member whose card is open from here. */
     quint64 chosenUserId_ = 0;
+
+    /** @brief What a model other than the roster's tells of rows that came or went. */
+    QList<QMetaObject::Connection> rowsWatch_;
 };

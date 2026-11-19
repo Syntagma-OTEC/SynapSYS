@@ -45,7 +45,7 @@ class MemberCard;
 class HubChannelsDialog;
 class SearchPanel;
 class HubJoinDialog;
-class HubSidePanel;
+class UsersTreeModel;
 class QMenu;
 class QTimer;
 class ThreadListPanel;
@@ -72,11 +72,14 @@ namespace synapsys::controller {
      */
     class HubMenuRules;
     class HubPinSource;
+    class HubMemberSource;
+    class MemberSource;
 
     class HubUiController : public QObject, public ComposerHandover {
         Q_OBJECT
         friend class HubMenuRules;
         friend class HubPinSource;
+        friend class HubMemberSource;
     public:
         HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                         QObject* parent = nullptr);
@@ -121,8 +124,11 @@ namespace synapsys::controller {
         /** @brief Opens the Join pop-up of a hub not joined. */
         void openJoin(const QString& hubKey);
 
-        /** @return The side panel, for the UI harness. */
-        HubSidePanel* sidePanel() const { return panel_; }
+        /** @return The open hub's members, which MemberListController lists in the members column. */
+        MemberSource* memberSource() const;
+
+        /** @brief This server's roster: its members in a hub show with their presence, status line and role color. */
+        void setRoster(const UsersTreeModel* roster);
 
         /** @return The Join pop-up while it is open, for the UI harness. */
         HubJoinDialog* joinDialog() const;
@@ -463,7 +469,7 @@ namespace synapsys::controller {
         std::function<QString()> homeName_;
         std::function<void()> leavePlace_;
         std::function<void(const QRect&, std::function<void(const QString&)>)> pick_;
-        HubSidePanel* panel_ = nullptr;
+        HubMemberSource* members_ = nullptr;   ///< See memberSource().
         PinSource* pinSource_ = nullptr;     ///< The pins PinController lists (HubPinSource).
         ThreadListPanel* threadList_ = nullptr;
         ThreadPanel* threadPanel_ = nullptr;

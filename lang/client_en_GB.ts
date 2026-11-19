@@ -24798,17 +24798,6 @@ Reached at %2</translation>
         </message>
     </context>
     <context>
-        <name>HubSidePanel</name>
-        <message>
-            <source>label.hubMembers</source>
-            <translation>Members</translation>
-        </message>
-        <message>
-            <source>button.hubLeave</source>
-            <translation>Leave hub</translation>
-        </message>
-    </context>
-    <context>
         <name>HubUiController</name>
         <message>
             <source>label.hubMembersCountOneServer</source>
@@ -25297,6 +25286,14 @@ Reached at %2</translation>
         <message>
             <source>error.hubMoveNone</source>
             <translation>No move is running for this hub anymore.</translation>
+        </message>
+        <message>
+            <source>label.hubMembers</source>
+            <translation>Members</translation>
+        </message>
+        <message>
+            <source>button.hubLeave</source>
+            <translation>Leave hub</translation>
         </message>
     </context>
     <context>

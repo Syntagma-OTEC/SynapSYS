@@ -25,6 +25,11 @@
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
+#include "src/controllers/sources/MemberSource.h"
+#include "src/ui/PlainText.h"
+#include "src/ui/components/models/UsersTreeModel.h"
+
+#include <QStandardItemModel>
 #include "src/utils/ExpressionCatalog.h"
 #include "src/ui/components/dialogs/HubJoinDialog.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
@@ -34,7 +39,6 @@
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/ui/components/elements/GifPicker/GifPicker.h"
-#include "src/ui/components/elements/Hub/HubSidePanel.h"
 #include "src/ui/components/elements/Hub/HubBanners.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -232,6 +236,189 @@ private:
     HubUiController* hub_;
 };
 
+// --- The members, in the members column --------------------------------------------------------------------------
+
+/** @brief One member as the hub's members column lists them. */
+struct HubMemberRow {
+    QString name;          ///< Shown name.
+    QString letter;        ///< Whose initial while no picture is held.
+    QString pictureHash;
+    QString detail;        ///< "you", "name@alias", "name@alias · hub admin", "name@alias · hub moderator".
+    QString fp;            ///< Their server; empty for this one.
+    QString userId;
+    bool menu = false;     ///< Theirs has a menu: everyone but oneself.
+};
+
+/** @brief One server's members. */
+struct HubMemberGroup {
+    QString head;          ///< "SYNTAGMA · YOUR SERVER · 62".
+    QString server;        ///< Its shown name, on its badge.
+    QByteArray serverKey;
+    QString serverIcon;
+    QVector<HubMemberRow> people;
+};
+
+/**
+ * @class HubMembersModel
+ * @brief A hub's members by server in the members list's roles. This server's members show as its roster does
+ *        (presence, own status line, role color), read from it when drawn; a picture once it is held.
+ */
+class HubMembersModel : public QStandardItemModel {
+public:
+    enum Role { PictureRole = UsersTreeModel::PeerUserRole + 1, MenuRole };
+
+    explicit HubMembersModel(QObject* parent) : QStandardItemModel(parent) {}
+
+    void setRoster(const UsersTreeModel* roster) { roster_ = roster; }
+
+    /** @brief The groups shown: the same people in the same places are changed in place, so the list keeps its scroll. */
+    void show(const QVector<HubMemberGroup>& groups) {
+        if (sameShape(groups)) {
+            for (int g = 0; g < groups.size(); ++g) {
+                fillGroup(item(g), groups[g]);
+                for (int r = 0; r < groups[g].people.size(); ++r) fillRow(item(g)->child(r), groups[g].people[r]);
+            }
+            return;
+        }
+
+        clear();
+        for (const HubMemberGroup& group : groups) {
+            auto* head = new QStandardItem;
+            head->setFlags(Qt::ItemIsEnabled);
+            fillGroup(head, group);
+            for (const HubMemberRow& person : group.people) {
+                auto* row = new QStandardItem;
+                row->setFlags(Qt::ItemIsEnabled);
+                fillRow(row, person);
+                head->appendRow(row);
+            }
+            appendRow(head);
+        }
+    }
+
+    /** @brief The roster or the pictures held changed: every member's row is drawn again. */
+    void touchRows() {
+        for (int g = 0; g < rowCount(); ++g) {
+            const QModelIndex group = index(g, 0);
+            if (const int n = rowCount(group)) emit dataChanged(index(0, 0, group), index(n - 1, 0, group));
+        }
+    }
+
+    QVariant data(const QModelIndex& at, int role) const override {
+        if (!at.parent().isValid()) return QStandardItemModel::data(at, role);
+        switch (role) {
+            // The picture's hash only once it is held: their initial until then, as before it came.
+            case UsersTreeModel::AvatarHashRole: {
+                const QString hash = QStandardItemModel::data(at, PictureRole).toString();
+                return hash.isEmpty() || utils::AvatarStore::instance().get(hash).isEmpty() ? QString() : hash;
+            }
+            case UsersTreeModel::AvatarBase64Role: {
+                const QString hash = QStandardItemModel::data(at, PictureRole).toString();
+                return hash.isEmpty() ? QString() : utils::AvatarStore::instance().get(hash);
+            }
+            case UsersTreeModel::StatusRole:
+            case UsersTreeModel::CustomStatusRole:
+            case UsersTreeModel::RoleColorRole:
+                return local(at).data(role);
+            // Their own status line in the detail's place: the detail on hover.
+            case Qt::ToolTipRole: {
+                const QString detail = QStandardItemModel::data(at, UsersTreeModel::DetailRole).toString();
+                if (detail.isEmpty() || local(at).data(UsersTreeModel::CustomStatusRole).toString().isEmpty()) return {};
+                return ui::plainToolTip(detail);
+            }
+            default:
+                return QStandardItemModel::data(at, role);
+        }
+    }
+
+private:
+    bool sameShape(const QVector<HubMemberGroup>& groups) const {
+        if (rowCount() != groups.size()) return false;
+        for (int g = 0; g < groups.size(); ++g) {
+            const QStandardItem* head = item(g);
+            if (head->rowCount() != groups[g].people.size()) return false;
+            for (int r = 0; r < groups[g].people.size(); ++r) {
+                const QStandardItem* row = head->child(r);
+                if (row->data(UsersTreeModel::PeerServerRole).toString() != groups[g].people[r].fp
+                    || row->data(UsersTreeModel::PeerUserRole).toString() != groups[g].people[r].userId)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    static void fillGroup(QStandardItem* head, const HubMemberGroup& group) {
+        head->setData(group.head, Qt::DisplayRole);
+        head->setData(group.server, UsersTreeModel::ServerNameRole);
+        head->setData(group.serverKey, UsersTreeModel::ServerKeyRole);
+        head->setData(group.serverIcon, UsersTreeModel::ServerIconRole);
+    }
+
+    static void fillRow(QStandardItem* row, const HubMemberRow& person) {
+        row->setData(person.name, Qt::DisplayRole);
+        row->setData(person.name, UsersTreeModel::ShownNameRole);
+        row->setData(person.letter, UsersTreeModel::UsernameRole);
+        row->setData(person.detail, UsersTreeModel::DetailRole);
+        row->setData(person.fp, UsersTreeModel::PeerServerRole);
+        row->setData(person.userId, UsersTreeModel::PeerUserRole);
+        row->setData(person.pictureHash, PictureRole);
+        row->setData(person.menu, MenuRole);
+    }
+
+    /** @return This server's member's row in its roster; invalid for another server's. */
+    QModelIndex local(const QModelIndex& at) const {
+        if (!roster_ || !QStandardItemModel::data(at, UsersTreeModel::PeerServerRole).toString().isEmpty()) return {};
+        return roster_->indexOfUser(QStandardItemModel::data(at, UsersTreeModel::PeerUserRole).toString().toULongLong());
+    }
+
+    QPointer<const UsersTreeModel> roster_;
+};
+
+/**
+ * @class HubMemberSource
+ * @brief The open hub's members for the members column: by server, with how many, where the hub is stored and Leave
+ *        hub; while the host is offline, what still works. A member's card and menu as HubUiController's.
+ */
+class HubMemberSource : public MemberSource {
+public:
+    explicit HubMemberSource(HubUiController* hub) : MemberSource(hub), hub_(hub), rows_(new HubMembersModel(this)) {}
+
+    QAbstractItemModel* model() const override { return rows_; }
+
+    HubMembersModel* rows() const { return rows_; }
+
+    MembersPanel::Frame frame() const override { return frame_; }
+
+    void setFrame(const MembersPanel::Frame& frame) {
+        if (frame == frame_) return;
+        frame_ = frame;
+        emit frameChanged();
+    }
+
+    // Copies: a slot may list the members again, and the row with them.
+    void openCard(const QModelIndex& row, const QRect& globalRow) override {
+        const QString fp = row.data(UsersTreeModel::PeerServerRole).toString();
+        const QString userId = row.data(UsersTreeModel::PeerUserRole).toString();
+        hub_->showCard(fp, userId, globalRow, true);
+    }
+
+    void openMenu(const QModelIndex& row, const QPoint& globalPos) override {
+        if (!row.data(HubMembersModel::MenuRole).toBool()) return;
+        const QString fp = row.data(UsersTreeModel::PeerServerRole).toString();
+        const QString userId = row.data(UsersTreeModel::PeerUserRole).toString();
+        hub_->openMemberMenu(fp, userId, globalPos);
+    }
+
+    void act() override {
+        if (hub_->hubs_->isOpen()) hub_->confirmLeave(hub_->hubs_->openHub());
+    }
+
+private:
+    HubUiController* hub_;
+    HubMembersModel* rows_;
+    MembersPanel::Frame frame_;
+};
+
 // --- The pins, in the channel page's Pinned list ------------------------------------------------------------------
 
 /**
@@ -321,8 +508,8 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
         postsTimer_->setInterval(int(std::clamp<qint64>(took.elapsed(), kPostsPauseMs, 1000)));
     });
 
-    panel_ = new HubSidePanel(page_);
-    page_->addSidePanel(panel_);
+    // The members in the members column (MemberListController), by server (P12).
+    members_ = new HubMemberSource(this);
 
     // 17g-6a: the Pinned and Threads pages and the open thread, the local panels' look in the same column.
     // The pins in the channel page's own Pinned list (PinController), from the hub (P11).
@@ -735,7 +922,7 @@ void HubUiController::connectSignals() {
     connect(hubs_, &HubController::pictureStored, this, [this] {
         if (page_->isHubShown()) list()->viewport()->update();
         threadPanel_->view()->viewport()->update();
-        for (QWidget* w : panel_->findChildren<QWidget*>()) w->update();
+        members_->rows()->touchRows();
     });
     connect(hubs_, &HubController::joinFailed, this, [this](const QString&, const QString& error) {
         if (prompts_) prompts_->warn(text("messageBox.hubJoinFailed.title"),
@@ -793,14 +980,6 @@ void HubUiController::connectSignals() {
     connect(banners(), &HubBanners::movedNoticeClosed, this, [this] { movedNotices_.remove(hubs_->openHub()); });
     // A hub's ranks asked for when its menu opens and they are not known yet (it was never opened here).
     connect(page_->hubList(), &HubList::headerMenuOpened, hubs_, &HubController::fetchRanks);
-    connect(panel_, &HubSidePanel::leaveClicked, this, [this] { if (hubs_->isOpen()) confirmLeave(hubs_->openHub()); });
-    connect(panel_, &HubSidePanel::personMenuRequested, this, [this](const QString& fp, const QString& userId, const QPoint& at) {
-        openMemberMenu(fp, userId, at);
-    });
-    // A member's row opens their card to its left, as the members list's does (17h-fix).
-    connect(panel_, &HubSidePanel::personClicked, this, [this](const QString& fp, const QString& userId, const QRect& row) {
-        showCard(fp, userId, row, true);
-    });
 
     // The Search page (17g-6b): a result opens its channel, its thread, the post.
     search_->connectSignals();
@@ -869,7 +1048,7 @@ void HubUiController::connectSignals() {
             page_->button(ChatPage::RightPanel::Threads)->setEnabled(false);
         jumpPost_.clear();
         jumpRoot_.clear();
-        for (QWidget* w : { static_cast<QWidget*>(panel_), static_cast<QWidget*>(threadList_),
+        for (QWidget* w : { static_cast<QWidget*>(threadList_),
                             static_cast<QWidget*>(threadPanel_), static_cast<QWidget*>(searchPanel_),
                             static_cast<QWidget*>(page_->streamSide()) })
             if (page_->sidePanel() == w) page_->setSidePanel(nullptr);
@@ -1899,6 +2078,17 @@ void HubUiController::applySideButtons() {
     applyControls();
 }
 
+MemberSource* HubUiController::memberSource() const {
+    return members_;
+}
+
+void HubUiController::setRoster(const UsersTreeModel* roster) {
+    members_->rows()->setRoster(roster);
+    if (!roster) return;
+    connect(roster, &UsersTreeModel::membersChanged, members_, [this] { members_->rows()->touchRows(); });
+    connect(roster, &UsersTreeModel::treeRebuilt, members_, [this] { members_->rows()->touchRows(); });
+}
+
 void HubUiController::refreshSide() {
     if (!page_) return;  // the window closing (pageGone())
     if (!hubs_->isOpen() || !page_->isHubShown()) return;
@@ -1911,13 +2101,13 @@ void HubUiController::refreshSide() {
     QWidget* shown = nullptr;
     switch (side_) {
         case Side::None:    shown = nullptr; break;
-        // A streaming channel's People and Chat, as a channel's (17h-fix); the hub's members otherwise.
+        // A streaming channel's People and Chat, as a channel's (17h-fix); the members column otherwise.
         case Side::Members: {
             const Channel* open = hubs_->channel(key, hubs_->openChannel());
-            shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : panel_;
+            shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : nullptr;
             break;
         }
-        case Side::Threads: shown = h->up ? static_cast<QWidget*>(threadList_) : panel_; break;
+        case Side::Threads: shown = h->up ? static_cast<QWidget*>(threadList_) : nullptr; break;
         case Side::Thread:  shown = threadPanel_; break;
         // The host away: the page says so itself (search waits for it).
         case Side::Search:  shown = searchPanel_; break;
@@ -1932,7 +2122,7 @@ void HubUiController::refreshSide() {
         QStringList others;
         for (const ServerEntry& s : hubs_->members(key).servers)
             if (!s.fp.isEmpty() && !s.host && others.size() < 2) others << hubs_->serverName(key, s.fp);
-        QVector<HubSidePanel::Fact> facts;
+        QVector<MembersPanel::Fact> facts;
         // One call each: names holding "%2" stay names.
         facts.append({ true, others.isEmpty() ? text("label.hubFactWorks").arg(homeName())
                                               : text("label.hubFactWorksWith").arg(homeName(), others.join(QStringLiteral(", "))) });
@@ -1940,7 +2130,7 @@ void HubUiController::refreshSide() {
         facts.append({ true, text("label.hubFactDelete") });
         facts.append({ false, text("label.hubFactWait").arg(host) });
         facts.append({ false, text("label.hubFactExpire") });
-        panel_->setOffline(text("label.hubWhileOffline").arg(host), facts);
+        members_->setFrame({ text("label.hubWhileOffline").arg(host), {}, {}, {}, facts });
         return;
     }
 
@@ -1948,9 +2138,9 @@ void HubUiController::refreshSide() {
     const HubController::MembersState& m = hubs_->members(key);
     const QString ownId = QString::number(session_->user().userId());
     const QLocale locale;
-    QVector<HubSidePanel::Group> groups;
+    QVector<HubMemberGroup> groups;
     for (const ServerEntry& s : groupOrder(m.servers, QString())) {
-        HubSidePanel::Group g;
+        HubMemberGroup g;
         g.server = hubs_->serverName(key, s.fp);
         g.serverKey = hubs_->serverKeyOf(key, s.fp);
         g.serverIcon = hubs_->serverIconOf(key, s.fp);
@@ -1965,7 +2155,7 @@ void HubUiController::refreshSide() {
             const Card* verified = hubs_->card(key, s.fp, memberKeyText.mid(slash + 1));
             if (!verified) continue;
             const Card& c = *verified;
-            HubSidePanel::Person p;
+            HubMemberRow p;
             p.name = c.displayName.isEmpty() ? c.username : c.displayName;
             p.letter = c.username;
             p.pictureHash = c.avatarHash;
@@ -1973,7 +2163,7 @@ void HubUiController::refreshSide() {
             const QString address = c.username + QLatin1Char('@') + g.server;
             const Rank rank = hubs_->rankOf(key, c.fp, c.userId);
             // The owner and admins show as "hub admin" (as the board shows the creator), moderators as "hub moderator".
-            p.sub = you ? (rank >= Rank::Admin ? text("label.hubYouAdmin") : rank == Rank::Moderator ? text("label.hubYouModerator") : text("label.hubYou"))
+            p.detail = you ? (rank >= Rank::Admin ? text("label.hubYouAdmin") : rank == Rank::Moderator ? text("label.hubYouModerator") : text("label.hubYou"))
                         : rank >= Rank::Admin ? text("label.hubAddressAdmin").arg(address)
                         : rank == Rank::Moderator ? text("label.hubAddressModerator").arg(address) : address;
             p.fp = c.fp;
@@ -1987,9 +2177,11 @@ void HubUiController::refreshSide() {
         groups.append(g);
     }
     // One call: numbers as the language writes them; the servers taking part, one or n (17h-fix).
-    panel_->setMembers(m.servers.size() == 1 ? text("label.hubMembersCountOneServer").arg(locale.toString(m.total))
-                                             : text("label.hubMembersCount").arg(locale.toString(m.total), locale.toString(m.servers.size())), groups,
-                       text("label.hubStoresNote").arg(host));
+    members_->rows()->show(groups);
+    members_->setFrame({ text("label.hubMembers"),
+                         m.servers.size() == 1 ? text("label.hubMembersCountOneServer").arg(locale.toString(m.total))
+                                               : text("label.hubMembersCount").arg(locale.toString(m.total), locale.toString(m.servers.size())),
+                         text("label.hubStoresNote").arg(host), text("button.hubLeave"), {} });
 }
 
 // --- Pins, threads and the open thread (17g-6a) --------------------------------------------------------------

@@ -79,10 +79,13 @@ namespace synapsys::controller {
      * for user interactions such as login, disconnect or channel edits.
      */
     class HomeMenuRules;
+    class HomeMemberSource;
+    class MemberSource;
 
     class UiController : public QObject {
         Q_OBJECT
         friend class HomeMenuRules;
+        friend class HomeMemberSource;
     public:
         /**
          * @brief Sets up the models and views of both pages and switches between them.
@@ -133,6 +136,9 @@ namespace synapsys::controller {
          * @return The model, owned here.
          */
         UsersTreeModel* getUsersTreeModel() const { return usersTreeModel; }
+
+        /** @return This server's roster as the members column lists it (MemberListController). */
+        MemberSource* homeMembers() const { return homeMembers_; }
 
         /**
          * @brief The model backing the message view.
@@ -778,6 +784,7 @@ namespace synapsys::controller {
 
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;
+        MemberSource* homeMembers_ = nullptr;   ///< See homeMembers().
 
         /** @brief Chooses between the channels and the conversations in the left column. */
         SidebarSwitch* sidebarSwitch_ = nullptr;
@@ -878,8 +885,8 @@ namespace synapsys::controller {
          */
         void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
 
-        /** @brief The members list's context menu, for the member under @p pos. */
-        void onMemberContextMenu(const QPoint& pos);
+        /** @brief The members list's context menu for the member in @p index, at @p globalPos. */
+        void onMemberContextMenu(const QModelIndex& index, const QPoint& globalPos);
 
         /**
          * @brief Opens a member's card beside what was clicked in a conversation.

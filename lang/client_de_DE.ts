@@ -24798,17 +24798,6 @@ Erreicht unter %2</translation>
         </message>
     </context>
     <context>
-        <name>HubSidePanel</name>
-        <message>
-            <source>label.hubMembers</source>
-            <translation>Mitglieder</translation>
-        </message>
-        <message>
-            <source>button.hubLeave</source>
-            <translation>Hub verlassen</translation>
-        </message>
-    </context>
-    <context>
         <name>HubUiController</name>
         <message>
             <source>label.hubMembersCountOneServer</source>
@@ -25297,6 +25286,14 @@ Erreicht unter %2</translation>
         <message>
             <source>error.hubMoveNone</source>
             <translation>Für diesen Hub läuft kein Umzug mehr.</translation>
+        </message>
+        <message>
+            <source>label.hubMembers</source>
+            <translation>Mitglieder</translation>
+        </message>
+        <message>
+            <source>button.hubLeave</source>
+            <translation>Hub verlassen</translation>
         </message>
     </context>
     <context>

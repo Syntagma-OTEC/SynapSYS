@@ -3,6 +3,7 @@
 #include "src/ui/components/delegates/UsersItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 
+#include <QContextMenuEvent>
 #include <QEvent>
 
 UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
@@ -47,6 +48,27 @@ void UsersTreeView::setUsersModel(UsersTreeModel* model) {
     expandAll();
 }
 
+QAbstractItemModel* UsersTreeView::rosterRows() const {
+    return viewers_;
+}
+
+void UsersTreeView::setRowsModel(QAbstractItemModel* rows) {
+    if (!rows || rows == model()) return;
+
+    for (const QMetaObject::Connection& c : std::as_const(rowsWatch_)) disconnect(c);
+    rowsWatch_.clear();
+    setModel(rows);
+
+    // The roster's own signals keep its groups shown or hidden; another model's rows coming and going do.
+    if (rows != viewers_) {
+        rowsWatch_ << connect(rows, &QAbstractItemModel::modelReset, this, &UsersTreeView::refreshCategoryVisibility)
+                   << connect(rows, &QAbstractItemModel::rowsInserted, this, &UsersTreeView::refreshCategoryVisibility)
+                   << connect(rows, &QAbstractItemModel::rowsRemoved, this, &UsersTreeView::refreshCategoryVisibility);
+    }
+    expandAll();
+    refreshCategoryVisibility();
+}
+
 void UsersTreeView::setChosenUserId(quint64 userId) {
     if (chosenUserId_ == userId) return;
     chosenUserId_ = userId;
@@ -56,6 +78,12 @@ void UsersTreeView::setChosenUserId(quint64 userId) {
 void UsersTreeView::changeEvent(QEvent* event) {
     QTreeView::changeEvent(event);
     if (event->type() == QEvent::LanguageChange && model_) model_->retranslate();
+}
+
+void UsersTreeView::contextMenuEvent(QContextMenuEvent* event) {
+    const QModelIndex row = indexAt(event->pos());
+    if (row.isValid() && row.parent().isValid()) emit memberMenuRequested(row, viewport()->mapToGlobal(event->pos()));
+    event->accept();
 }
 
 void UsersTreeView::updateRowsShowing(const QSet<QString>& keys) {
@@ -79,13 +107,14 @@ void UsersTreeView::setViewers(const ChannelViewersProxy::Filter& filter) {
 }
 
 void UsersTreeView::refreshCategoryVisibility() {
-    if (!viewers_) return;
+    const QAbstractItemModel* rows = model();
+    if (!rows) return;
 
     // Counted as shown: a group with nobody here who can see the channel goes
     // too. Only what differs is set: each call lays the tree out again.
-    for (int i = 0; i < viewers_->rowCount(); ++i) {
-        const QModelIndex group = viewers_->index(i, 0);
-        const bool empty = viewers_->rowCount(group) == 0;
+    for (int i = 0; i < rows->rowCount(); ++i) {
+        const QModelIndex group = rows->index(i, 0);
+        const bool empty = rows->rowCount(group) == 0;
         if (isRowHidden(i, QModelIndex()) != empty) setRowHidden(i, QModelIndex(), empty);
         if (!isExpanded(group)) expand(group);
     }

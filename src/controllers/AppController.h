@@ -42,6 +42,7 @@
 #include "src/controllers/BlockController.h"
 #include "src/controllers/NotificationController.h"
 #include "src/controllers/PresenceController.h"
+#include "src/controllers/MemberListController.h"
 #include "src/controllers/PinController.h"
 #include "src/controllers/SearchController.h"
 #include "src/controllers/InboxController.h"
@@ -412,6 +413,9 @@ private:
 
     /** @brief Pinned messages: the pin actions, the list, the jump. */
     PinController* pinController_ = nullptr;
+
+    /** @brief The members column: the open place's members. */
+    MemberListController* memberListController_ = nullptr;
     SearchController* searchController_ = nullptr;
     InboxController* inboxController_ = nullptr;
     SavedController* savedController_ = nullptr;

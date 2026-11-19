@@ -8,6 +8,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ModerationGlyphs.h"
+#include "src/ui/components/elements/Plexus/PlexusBadge.h"
 
 #include <QApplication>
 #include <QDateTime>
@@ -19,6 +20,18 @@ namespace {
     constexpr int kGroupHeight = 28; ///< A group's heading row, its name centred in it.
     /** @brief How far an offline member fades back. */
     constexpr qreal kOfflineOpacity = 0.45;
+
+    /** @brief A server's group heading: small capitals with a little air between them. */
+    QFont serverHeadFont(const QFont& base) {
+        QFont f = synapsys::theme::textFont(synapsys::theme::Text::Badge, base);
+        f.setLetterSpacing(QFont::PercentageSpacing, 105);
+        return f;
+    }
+
+    /** @brief A server's group heading row: 10 px over the words, 4 px under. */
+    int serverHeadHeight(const QFont& base) {
+        return 10 + QFontMetrics(synapsys::theme::textFont(synapsys::theme::Text::Badge, base)).height() + 4;
+    }
 }
 
 void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
@@ -27,6 +40,26 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
 
     // A group's heading, as "Moderators — 3": small and muted, smaller than the names under it.
     if (!index.parent().isValid()) {
+        // A server's group (a hub's members): its badge, 14 px, then "SERVER · HOST · 12".
+        const QString server = index.data(UsersTreeModel::ServerNameRole).toString();
+        if (!server.isEmpty()) {
+            const QFont font = serverHeadFont(option.font);
+            const QRect r = option.rect;
+            const int words = r.height() - 14;
+            const QRect badge(r.left() + 8, r.top() + 10 + (words - 14) / 2, 14, 14);
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            synapsys::ui::plexus::paintHubBadge(painter, QRectF(badge), server, index.data(UsersTreeModel::ServerKeyRole).toByteArray(),
+                                                index.data(UsersTreeModel::ServerIconRole).toString(), 3);
+            painter->setFont(font);
+            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")));
+            const QRect text(badge.right() + 7, r.top() + 10, std::max(0, r.right() - badge.right() - 14), words);
+            painter->drawText(text, Qt::AlignLeft | Qt::AlignVCenter,
+                              QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, text.width()));
+            painter->restore();
+            return;
+        }
+
         const QFont font = synapsys::theme::textFont(synapsys::theme::Text::Label, option.font);
         const QColor muted = synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted"));
 
@@ -65,19 +98,23 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
             ->drawPrimitive(QStyle::PE_PanelItemViewItem, &background, painter, host);
     }
 
-    // Someone not connected steps back, and comes forward again when pointed at.
-    const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
+    // Someone not connected steps back, and comes forward again when pointed at. Whose presence is not known (another
+    // server's member in a hub) has no mark and never fades.
+    const QVariant statusData = index.data(UsersTreeModel::StatusRole);
+    const auto status = static_cast<UsersTreeModel::UserStatus>(statusData.toInt());
     const bool hovered = option.state & QStyle::State_MouseOver;
     MemberLook look;
     look.picture = avatarFor(index, kAvatar, option.palette);
-    look.mark = UsersTreeModel::markFor(status);
-    look.faded = !UsersTreeModel::isPresent(status) && !hovered && !chosen;
+    look.mark = statusData.isValid() ? UsersTreeModel::markFor(status) : PresenceAvatar::Mark::None;
+    look.faded = statusData.isValid() && !UsersTreeModel::isPresent(status) && !hovered && !chosen;
     look.name = index.data(UsersTreeModel::ShownNameRole).toString();
     // The highest coloured role colours the name.
     const QColor roleColour = index.data(UsersTreeModel::RoleColorRole).value<QColor>();
     look.nameColor = option.state & QStyle::State_Selected ? option.palette.highlightedText().color()
                    : roleColour.isValid() ? roleColour : option.palette.text().color();
+    // Their own status line; else what the place says of them.
     look.second = index.data(UsersTreeModel::CustomStatusRole).toString();
+    if (look.second.isEmpty()) look.second = index.data(UsersTreeModel::DetailRole).toString();
     look.timedOut = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();
     paintMember(painter, rect, look, option.font, option.palette, host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
 
@@ -131,8 +168,11 @@ void UsersItemDelegate::paintMember(QPainter* painter, const QRect& rect, const 
 }
 
 QSize UsersItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    if (!index.parent().isValid())
+    if (!index.parent().isValid()) {
+        if (!index.data(UsersTreeModel::ServerNameRole).toString().isEmpty())
+            return QSize(option.rect.width(), serverHeadHeight(option.font));
         return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kGroupHeight));
+    }
     return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 

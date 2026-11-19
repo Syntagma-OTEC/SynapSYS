@@ -7797,53 +7797,64 @@ QLabel#composerCapLine[warn="true"] {
     color: @warning-text@;
 }
 
-/* Beside it: the members by server, or what still works while the host is offline. */
-QFrame#hubSidePanel {
+/* The members column: the tree alone, or framed when a place says more of its members (a hub's: by server, or what
+   still works while the host is offline). Framed, the panel is the card and the tree lies in it. */
+QFrame#membersPanel {
+    background: transparent;
+    border: none;
+}
+
+QFrame#membersPanel[framed="true"] {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
 }
 
-QFrame#hubSidePanel QWidget#hubSideHead,
-QFrame#hubSidePanel QStackedWidget#hubSidePages,
-QFrame#hubSidePanel QWidget#hubSideMembers,
-QFrame#hubSidePanel QWidget#hubPeople,
-QFrame#hubSidePanel QWidget#hubSideFacts,
-QFrame#hubSidePanel QWidget#hubSideFact,
-QFrame#hubSidePanel QLabel {
+QFrame#membersPanel[framed="true"] QTreeView#usrTreeView {
+    background: transparent;
+    border: none;
+    border-radius: 0px;
+}
+
+QFrame#membersPanel QWidget#membersHead,
+QFrame#membersPanel QWidget#membersFoot,
+QFrame#membersPanel QScrollArea#membersFactsScroll,
+QFrame#membersPanel QWidget#membersFacts,
+QFrame#membersPanel QWidget#membersFact,
+QFrame#membersPanel QLabel {
     background: transparent;
 }
 
-QFrame#hubSidePanel QWidget#hubSideHead {
+QFrame#membersPanel QWidget#membersHead {
     border: none;
     border-bottom: 1px solid @border@;
 }
 
-QLabel#hubSideTitle {
+QLabel#membersTitle {
     color: @text-bright@;
     font-size: @type-meta-size@;
     font-weight: 600;
 }
 
-QLabel#hubSideCount {
+QLabel#membersCount {
     color: @text-faint@;
     font-size: @type-label-size@;
     font-weight: @type-body-weight@;
 }
 
-QFrame#hubSidePanel QFrame#hubSideNote {
+QFrame#membersPanel QFrame#membersNote {
     background: transparent;
     border: 1px solid @border@;
     border-radius: 8px;
 }
 
-QLabel#hubSideNoteText {
+QLabel#membersNoteText {
     color: @text-muted@;
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
 }
 
-QLabel#hubSideFactText {
+QLabel#membersFactText {
     color: @text-primary@;
     font-size: @type-label-size@;
     font-weight: @type-body-weight@;
@@ -8172,8 +8183,8 @@ QDialog#hubRolesDialog QLabel {
     background: transparent;
 }
 
-/* Leave hub under the members (17g-5 review): a flat danger-text button, 32 px. */
-QFrame#hubSidePanel QPushButton#hubSideLeave {
+/* The members column's action (a hub's Leave hub, 17g-5 review): a flat danger-text button, 32 px. */
+QFrame#membersPanel QPushButton#membersAction {
     background: transparent;
     border: none;
     border-radius: 8px;
@@ -8185,7 +8196,7 @@ QFrame#hubSidePanel QPushButton#hubSideLeave {
     font-weight: @type-body-weight@;
 }
 
-QFrame#hubSidePanel QPushButton#hubSideLeave:hover {
+QFrame#membersPanel QPushButton#membersAction:hover {
     background-color: @chip-danger-surface@;
 }
 
