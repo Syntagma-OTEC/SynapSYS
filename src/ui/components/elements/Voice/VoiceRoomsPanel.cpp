@@ -304,7 +304,7 @@ public:
 
     void setSpeaking(const QSet<quint64>& ids) {
         for (VoiceRoomView& r : rooms_)
-            for (VoiceFace& f : r.people) f.speaking = ids.contains(f.userId);
+            for (CallFace& f : r.people) f.speaking = ids.contains(f.userId);
         update();
     }
 
@@ -453,7 +453,7 @@ protected:
         }
     }
 
-    void paintPerson(QPainter& p, const VoiceFace& f, int top, bool hovered, bool inStage, qreal ratio) {
+    void paintPerson(QPainter& p, const CallFace& f, int top, bool hovered, bool inStage, qreal ratio) {
         // In a stage's box, the hover stays inside it.
         if (hovered) {
             p.setPen(Qt::NoPen);
@@ -535,7 +535,7 @@ protected:
         paintHeading(p, row.top, kStageHead, t("label.stageHeading").arg(row.count).arg(room.maxSpeakers), t("label.stageHeard"));
     }
 
-    void paintSpeaker(QPainter& p, const VoiceFace& f, int top, bool hovered, qreal ratio) {
+    void paintSpeaker(QPainter& p, const CallFace& f, int top, bool hovered, qreal ratio) {
         const int left = kStageIndent + 1;
         if (hovered) {
             p.setPen(Qt::NoPen);
@@ -573,7 +573,7 @@ protected:
         return QRect(width() - 12 - w, top + (kHandHeight - 26) / 2, w, 26);
     }
 
-    void paintHand(QPainter& p, const VoiceFace& f, int top, bool hovered, qreal ratio) {
+    void paintHand(QPainter& p, const CallFace& f, int top, bool hovered, qreal ratio) {
         const int left = kStageIndent + 5;
         if (f.you || hovered) {
             p.setPen(Qt::NoPen);
@@ -638,7 +638,7 @@ protected:
 
         const int right = width() - 12 - 14;
         int shown = 0;
-        for (const VoiceFace& f : room.people) {
+        for (const CallFace& f : room.people) {
             if (f.onStage || shown >= kAudienceFaces || x + kFace > right - 60) continue;
             p.drawPixmap(QPointF(x, row.top + (kAudienceHeight - kFace) / 2.0), voicepaint::face(f, kFace, ratio));
             x += kFace - 6;
@@ -739,7 +739,7 @@ protected:
         // A person held and pulled: carried towards a room.
         if ((e->buttons() & Qt::LeftButton) && pressRow_ >= 0 && rows_[pressRow_].kind == Row::Person && !dragging_
             && (e->position().toPoint() - pressAt_).manhattanLength() >= QApplication::startDragDistance()) {
-            const VoiceFace& f = rooms_[rows_[pressRow_].room].people[rows_[pressRow_].person];
+            const CallFace& f = rooms_[rows_[pressRow_].room].people[rows_[pressRow_].person];
             if (movable_.contains(f.userId)) {
                 dragging_ = true;
                 setCursor(Qt::ClosedHandCursor);
@@ -903,7 +903,7 @@ private:
 
         QVector<int> speakers, hands, audience;
         for (int i = 0; i < room.people.size(); ++i) {
-            const VoiceFace& f = room.people[i];
+            const CallFace& f = room.people[i];
             if (f.onStage) speakers.append(i);
             else {
                 audience.append(i);

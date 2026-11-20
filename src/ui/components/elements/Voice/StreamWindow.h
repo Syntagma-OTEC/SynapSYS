@@ -31,7 +31,7 @@ public:
     StreamGrid* grid() const { return grid_; }
 
     /** @brief The stream as it is now; @p channel for the title. */
-    void setStream(const StreamView& view, const QString& channel);
+    void setStream(const CallFace& view, const QString& channel);
 
     /** @brief Opens it: full screen on the owner's screen, or beside it. */
     void present();

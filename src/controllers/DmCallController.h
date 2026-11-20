@@ -15,8 +15,7 @@ class IncomingCallCard;
 class QTimer;
 class StreamWindow;
 class UsersTreeModel;
-struct VoiceFace;
-struct StreamView;
+struct CallFace;
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class IUserPrompts; class RingSound; }
@@ -175,7 +174,7 @@ namespace synapsys::controller {
         void refreshLeftPanel();
         void updateWatched();
 
-        VoiceFace faceOf(const QString& key) const;
+        CallFace faceOf(const QString& key) const;
         QString nameOf(const QString& key) const;
 
         /** @return The number the engine and the views name the call's other person by; 0 for none. */
@@ -188,7 +187,7 @@ namespace synapsys::controller {
         QString aliasOf(const QString& peer) const;
         /** @return The ring card's note: what accepting would end or leave; empty for nothing. */
         QString acceptNote() const;
-        QVector<StreamView> tiles() const;
+        QVector<CallFace> tiles() const;
 
         void openGoLive();
         void showPeerMenu(quint64 userId, const QPoint& globalPos);

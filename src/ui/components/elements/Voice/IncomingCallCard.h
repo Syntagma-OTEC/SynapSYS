@@ -26,7 +26,7 @@ public:
      * @param video A video call: they start with their camera on.
      * @param note What accepting would end ("Accepting leaves Lounge"); empty for nothing.
      */
-    void setCall(const VoiceFace& caller, bool video, const QString& note);
+    void setCall(const CallFace& caller, bool video, const QString& note);
 
     /** @brief How long it has rung, in seconds. */
     void setRingingFor(int seconds);

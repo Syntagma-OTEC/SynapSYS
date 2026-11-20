@@ -85,7 +85,7 @@ namespace voicepaint {
     };
 
     /** @return Their picture, or their initial on their colour, round. */
-    inline QPixmap face(const VoiceFace& f, int size, qreal) {
+    inline QPixmap face(const CallFace& f, int size, qreal) {
         return FaceCache::instance().get(f.username.isEmpty() ? f.name : f.username, f.avatar, size);
     }
 
@@ -107,7 +107,7 @@ namespace voicepaint {
     };
 
     /** @return Their deafen and mute, rightmost first; a moderator's over their own, deafened over muted. */
-    inline QVector<StateIcon> stateIcons(const VoiceFace& f) {
+    inline QVector<StateIcon> stateIcons(const CallFace& f) {
         QVector<StateIcon> out;
         if (f.serverDeafened) out.append({ u"headphones-off", true });
         else if (f.deafened) out.append({ u"headphones-off", false });

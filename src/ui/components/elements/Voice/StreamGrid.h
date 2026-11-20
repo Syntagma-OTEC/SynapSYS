@@ -29,7 +29,7 @@ public:
     explicit StreamGrid(QWidget* parent = nullptr);
 
     void setFrames(synapsys::voice::VideoFrames* frames);
-    void setTiles(const QVector<StreamView>& tiles);
+    void setTiles(const QVector<CallFace>& tiles);
     void setSpeaking(const QSet<quint64>& ids);
     void setLayout(StreamPanel::Layout layout, quint64 focused);
 
@@ -47,7 +47,7 @@ public:
     /** @return Each tile's place for the current size; in Focus the large one first. */
     QVector<TileSlot> layoutTiles() const;
 
-    const QVector<StreamView>& tiles() const { return tiles_; }
+    const QVector<CallFace>& tiles() const { return tiles_; }
 
     /** @return The large tile's person in Focus; 0 in the grid or with no tiles. */
     quint64 focusedUser() const;
@@ -91,16 +91,16 @@ private:
         qint64 corner = 0;
         bool operator==(const Shown& o) const { return main == o.main && corner == o.corner; }
     };
-    Shown shownFor(const StreamView& s) const;
+    Shown shownFor(const CallFace& s) const;
 
     void paintTile(QPainter& p, const TileSlot& place);
-    void showSwitch(QPainter& p, const StreamView& s, int index, const QPointF& topRight);
+    void showSwitch(QPainter& p, const CallFace& s, int index, const QPointF& topRight);
 
     /** @brief Words over the tile where its picture was, and a button under them (Resume, Bring back). */
     void notice(QPainter& p, const QRectF& box, int index, const QString& words, const QString& button, Hit::What what);
 
     synapsys::voice::VideoFrames* frames_ = nullptr;
-    QVector<StreamView> tiles_;
+    QVector<CallFace> tiles_;
     StreamPanel::Layout layout_ = StreamPanel::Layout::Grid;
     quint64 focused_ = 0;
     bool callMode_ = false;

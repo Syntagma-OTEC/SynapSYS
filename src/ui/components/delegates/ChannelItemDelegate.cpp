@@ -178,7 +178,7 @@ void ChannelItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
 
     if (!isThreadRow(index)) {
         // A voice channel with people in its call: its own row on top, their faces under it.
-        const QVector<VoiceFace> faces = facesOf(index);
+        const QVector<CallFace> faces = facesOf(index);
         QStyleOptionViewItem row = option;
         if (!faces.isEmpty()) {
             const int below = synapsys::theme::DisplayPrefs::textPx(kFacesHeight);
@@ -440,25 +440,25 @@ bool ChannelItemDelegate::isCallRow(const QModelIndex& index) {
     return type == synapsys::model::ChannelType::Voice || type == synapsys::model::ChannelType::Streaming;
 }
 
-QVector<VoiceFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
-    return callFaces_ && isCallRow(index) ? callFaces_(index) : QVector<VoiceFace>();
+QVector<CallFace> ChannelItemDelegate::facesOf(const QModelIndex& index) const {
+    return callFaces_ && isCallRow(index) ? callFaces_(index) : QVector<CallFace>();
 }
 
 bool ChannelItemDelegate::showsLive(const QModelIndex& index) const {
     if (static_cast<synapsys::model::ChannelType>(index.data(ChannelTypeRole).toInt()) != synapsys::model::ChannelType::Streaming) return false;
-    for (const VoiceFace& f : facesOf(index))
+    for (const CallFace& f : facesOf(index))
         if (f.live) return true;
     return false;
 }
 
-void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& all, bool streaming) const {
+void ChannelItemDelegate::paintFaces(QPainter* painter, const QRect& rect, const QVector<CallFace>& all, bool streaming) const {
     const auto& theme = synapsys::theme::ThemeColors::instance();
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     // A streaming channel shows who is live while anyone is; everyone in it otherwise.
-    QVector<VoiceFace> faces;
-    for (const VoiceFace& f : all)
+    QVector<CallFace> faces;
+    for (const CallFace& f : all)
         if (f.live) faces.append(f);
     const int live = int(faces.size());
     if (!streaming || faces.isEmpty()) faces = all;

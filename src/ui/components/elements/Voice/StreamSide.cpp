@@ -46,7 +46,7 @@ public:
         setMouseTracking(true);
     }
 
-    void setGroups(const QVector<StreamPerson>& live, const QVector<StreamPerson>& inVoice, const QVector<StreamPerson>& watching) {
+    void setGroups(const QVector<CallFace>& live, const QVector<CallFace>& inVoice, const QVector<CallFace>& watching) {
         groups_ = { { t("label.streamSideLive"), live }, { t("label.streamSideInVoice"), inVoice },
                     { t("label.streamSideWatching"), watching } };
         setFixedHeight(heightNeeded());
@@ -55,7 +55,7 @@ public:
 
     void setSpeaking(const QSet<quint64>& ids) {
         for (Group& g : groups_)
-            for (StreamPerson& p : g.people) p.speaking = ids.contains(p.userId);
+            for (CallFace& p : g.people) p.speaking = ids.contains(p.userId);
         update();
     }
 
@@ -83,7 +83,7 @@ protected:
             p.drawText(QRect(6, y + 10, width() - 12, kHeading - 16), Qt::AlignVCenter | Qt::AlignLeft,
                        g.name.arg(g.people.size()));
             y += kHeading;
-            for (const StreamPerson& person : g.people) {
+            for (const CallFace& person : g.people) {
                 paintRow(p, person, y, ratio, name, detail);
                 y += kRow + 2;
             }
@@ -96,20 +96,20 @@ protected:
     }
 
     void mousePressEvent(QMouseEvent* e) override {
-        const StreamPerson* person = personAt(e->position().toPoint());
+        const CallFace* person = personAt(e->position().toPoint());
         if (!person || person->you || (e->button() != Qt::LeftButton && e->button() != Qt::RightButton)) return;
         emit side_->personMenuRequested(person->userId, e->globalPosition().toPoint());
     }
 
     void mouseMoveEvent(QMouseEvent* e) override {
-        const StreamPerson* person = personAt(e->position().toPoint());
+        const CallFace* person = personAt(e->position().toPoint());
         setCursor(person && !person->you ? Qt::PointingHandCursor : Qt::ArrowCursor);
     }
 
 private:
     struct Group {
         QString name;  ///< With %1 for how many.
-        QVector<StreamPerson> people;
+        QVector<CallFace> people;
     };
 
     int heightNeeded() const {
@@ -119,12 +119,12 @@ private:
         return std::max(h, 40);
     }
 
-    const StreamPerson* personAt(const QPoint& at) const {
+    const CallFace* personAt(const QPoint& at) const {
         int y = 0;
         for (const Group& g : groups_) {
             if (g.people.isEmpty()) continue;
             y += kHeading;
-            for (const StreamPerson& person : g.people) {
+            for (const CallFace& person : g.people) {
                 if (at.y() >= y && at.y() < y + kRow) return &person;
                 y += kRow + 2;
             }
@@ -132,9 +132,9 @@ private:
         return nullptr;
     }
 
-    void paintRow(QPainter& p, const StreamPerson& person, int y, qreal ratio, const QFont& nameFont, const QFont& detailFont) {
+    void paintRow(QPainter& p, const CallFace& person, int y, qreal ratio, const QFont& nameFont, const QFont& detailFont) {
         // Their face, ringed while they talk.
-        VoiceFace face;
+        CallFace face;
         face.userId = person.userId;
         face.name = person.name;
         face.username = person.username;
@@ -148,7 +148,7 @@ private:
         if (person.screen) icons.append(u"screen");
         if (person.camera) icons.append(u"camera");
         if (person.muted) icons.append(u"mic-off");
-        if (person.watching) icons.append(u"eye");
+        if (person.onlyWatching) icons.append(u"eye");
         int right = width() - 6;
         for (auto it = icons.crbegin(); it != icons.crend(); ++it) {
             right -= kIcon;
@@ -236,8 +236,8 @@ StreamSide::StreamSide(QWidget* parent) : QWidget(parent) {
     retranslate();
 }
 
-void StreamSide::setPeople(const QVector<StreamPerson>& live, const QVector<StreamPerson>& inVoice,
-                           const QVector<StreamPerson>& watching) {
+void StreamSide::setPeople(const QVector<CallFace>& live, const QVector<CallFace>& inVoice,
+                           const QVector<CallFace>& watching) {
     people_->setGroups(live, inVoice, watching);
     count_ = int(live.size() + inVoice.size() + watching.size());
     retranslate();

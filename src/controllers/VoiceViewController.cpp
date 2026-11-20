@@ -27,14 +27,11 @@
 #include <QCoreApplication>
 #include <QDialog>
 #include <QEvent>
-#include <QHBoxLayout>
 #include <QKeySequence>
-#include <QLabel>
 #include <QPainter>
 #include <QSlider>
 #include <QStandardItemModel>
 #include <QTreeView>
-#include <QVBoxLayout>
 #include <QWidgetAction>
 
 #include <algorithm>
@@ -49,7 +46,7 @@ namespace {
     /** @brief A person's menu's first line: their face, their name, and where they are (board VCVoiceMenu). */
     class MenuHeader : public QWidget {
     public:
-        MenuHeader(const VoiceFace& face, const QString& where, QWidget* parent) : QWidget(parent), face_(face), where_(where) {
+        MenuHeader(const CallFace& face, const QString& where, QWidget* parent) : QWidget(parent), face_(face), where_(where) {
             setObjectName(QStringLiteral("voiceMenuHeader"));
             setFixedHeight(44);
             setMinimumWidth(258);
@@ -80,7 +77,7 @@ namespace {
         }
 
     private:
-        VoiceFace face_;
+        CallFace face_;
         QString where_;
     };
 }
@@ -96,8 +93,8 @@ void VoiceViewController::connectSignals() {
     // The faces under each voice channel in the list.
     if (auto* delegate = dynamic_cast<ChannelItemDelegate*>(channelTree_->itemDelegate()))
         delegate->setCallFaces([this](const QModelIndex& channel) {
-            QVector<VoiceFace> faces = facesOf(channel.data(PersistentIdRole).toString().toULongLong());
-            for (VoiceFace& f : faces) f.picture = voicepaint::face(f, 20, 1.0);
+            QVector<CallFace> faces = facesOf(channel.data(PersistentIdRole).toString().toULongLong());
+            for (CallFace& f : faces) f.picture = voicepaint::face(f, 20, 1.0);
             return faces;
         });
     if (auto* delegate = dynamic_cast<ChannelItemDelegate*>(channelTree_->itemDelegate()))
@@ -198,11 +195,11 @@ bool VoiceViewController::eventFilter(QObject* watched, QEvent* event) {
     return QObject::eventFilter(watched, event);
 }
 
-QVector<VoiceFace> VoiceViewController::facesOf(quint64 channelId) const {
-    QVector<VoiceFace> out;
+QVector<CallFace> VoiceViewController::facesOf(quint64 channelId) const {
+    QVector<CallFace> out;
     const quint64 me = quint64(session_->user().userId());
     for (const CallMember& m : voice_->members(channelId)) {
-        VoiceFace f;
+        CallFace f;
         f.userId = m.userId;
         f.username = members_->usernameOf(m.userId);
         f.name = members_->shownNameOf(m.userId);
@@ -283,7 +280,7 @@ void VoiceViewController::refreshRooms() {
     quint64 hereRoom = 0;
     QString broadcaster;
     const QVector<CallMember> members = voice_->members(open);
-    const QVector<VoiceFace> faces = facesOf(open);
+    const QVector<CallFace> faces = facesOf(open);
     for (int i = 0; i < faces.size() && i < members.size(); ++i) {
         const CallMember& m = members[i];
         if (m.userId == me) hereRoom = m.roomId;
@@ -334,7 +331,7 @@ void VoiceViewController::refreshRooms() {
     if (connected && mine != rooms.end()) {
         if (sharer != 0 && voice_->watchingScreen() != sharer) {
             QString who;
-            for (const VoiceFace& f : mine->people)
+            for (const CallFace& f : mine->people)
                 if (f.userId == sharer) who = f.name;
             if (who.size() > 16) who = who.left(15) + QChar(0x2026);
             mine->watch = text("button.roomShareWatch").arg(who);
@@ -518,7 +515,7 @@ void VoiceViewController::refreshSelf() {
     QString tip;
     if (sharer != 0) {
         QString who;
-        for (const VoiceFace& f : facesOf(channel))
+        for (const CallFace& f : facesOf(channel))
             if (f.userId == sharer) who = f.name;
         tip = text("tooltip.roomShareTaken").arg(who);
     } else if (listening) {
@@ -568,8 +565,8 @@ void VoiceViewController::openRoomShare() {
 
 void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos) {
     const quint64 channel = session_->currentChannelId();
-    VoiceFace face;
-    for (const VoiceFace& f : facesOf(channel))
+    CallFace face;
+    for (const CallFace& f : facesOf(channel))
         if (f.userId == userId) face = f;
     if (face.userId == 0) return;
 
@@ -595,33 +592,8 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
 
     // For this device alone: how loud they are, and Mute for me (board VCVoiceMenu).
     if (!face.you) {
-        auto* box = new QWidget(&menu);
-        box->setObjectName(QStringLiteral("voiceMenuVolume"));
-        auto* column = new QVBoxLayout(box);
-        column->setContentsMargins(10, 4, 10, 4);
-        column->setSpacing(6);
-        auto* row = new QHBoxLayout;
-        auto* label = new QLabel(text("label.voiceVolumeForYou"), box);
-        label->setObjectName(QStringLiteral("menuHeading"));
-        auto* value = new QLabel(box);
-        row->addWidget(label, 1);
-        row->addWidget(value);
-        column->addLayout(row);
-        auto* slider = new QSlider(Qt::Horizontal, box);
-        slider->setRange(0, int(voice::settings::kMaxPeerGain * 100));
-        slider->setSingleStep(5);
-        slider->setPageStep(25);
-        slider->setValue(int(voice::settings::volumeFor(userId) * 100 + 0.5));
-        slider->setAccessibleName(text("label.voiceVolumeForYou"));
-        value->setText(QStringLiteral("%1 %").arg(slider->value()));
-        connect(slider, &QSlider::valueChanged, this, [this, userId, value](int v) {
-            value->setText(QStringLiteral("%1 %").arg(v));
-            voice_->setVolume(userId, v / 100.0);
-        });
-        column->addWidget(slider);
-        auto* volume = new QWidgetAction(&menu);
-        volume->setDefaultWidget(box);
-        menu.addAction(volume);
+        connect(Menu::addVolume(menu, text("label.voiceVolumeForYou"), voice::settings::volumeFor(userId), voice::settings::kMaxPeerGain),
+                &QSlider::valueChanged, this, [this, userId](int v) { voice_->setVolume(userId, v / 100.0); });
 
         QAction* mute = menu.addAction(menuIcon(u"mic-off"), text("action.voiceMuteForMe"));
         mute->setCheckable(true);

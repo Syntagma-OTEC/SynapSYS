@@ -35,10 +35,10 @@ public:
      * @param facts What follows it: how many are in it and how many watch.
      * @param faces Who is in it.
      */
-    void setRoom(const QString& roomName, const QString& facts, const QVector<VoiceFace>& faces);
+    void setRoom(const QString& roomName, const QString& facts, const QVector<CallFace>& faces);
 
     /** @brief The shared screen; a view without a person shows none. */
-    void setTile(const StreamView& tile);
+    void setTile(const CallFace& tile);
 
     void setSpeaking(const QSet<quint64>& userIds);
 

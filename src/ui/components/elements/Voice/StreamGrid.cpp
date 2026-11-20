@@ -23,7 +23,7 @@ namespace {
     constexpr int kRoundButton = 28;
 
     /** @return The picture a tile shows first: their screen, unless they asked for the camera alone. */
-    VideoKind mainKind(const StreamView& s) {
+    VideoKind mainKind(const CallFace& s) {
         return s.screen && !(s.camera && s.show == StreamShow::Camera) ? VideoKind::Screen : VideoKind::Camera;
     }
 
@@ -64,13 +64,13 @@ void StreamGrid::setFrames(synapsys::voice::VideoFrames* frames) {
     update();
 }
 
-void StreamGrid::setTiles(const QVector<StreamView>& tiles) {
+void StreamGrid::setTiles(const QVector<CallFace>& tiles) {
     tiles_ = tiles.mid(0, StreamPanel::kMaxTiles);
     update();
 }
 
 void StreamGrid::setSpeaking(const QSet<quint64>& ids) {
-    for (StreamView& s : tiles_) s.speaking = ids.contains(s.userId);
+    for (CallFace& s : tiles_) s.speaking = ids.contains(s.userId);
     update();
 }
 
@@ -202,7 +202,7 @@ void StreamGrid::framesCame() {
     // The large tile's frames are counted, for its caption.
     const bool big = !tiles_.isEmpty() && (layout_ == StreamPanel::Layout::Focus || tiles_.size() == 1);
     if (frames_ && big) {
-        const StreamView& s = tiles_[focusedIndex()];
+        const CallFace& s = tiles_[focusedIndex()];
         const qint64 key = frames_->latest(s.you ? 0 : s.userId, mainKind(s)).cacheKey();
         if (key != lastFrame_) {
             lastFrame_ = key;
@@ -216,7 +216,7 @@ void StreamGrid::framesCame() {
     if (!repaint_->isActive()) repaint_->start();
 }
 
-StreamGrid::Shown StreamGrid::shownFor(const StreamView& s) const {
+StreamGrid::Shown StreamGrid::shownFor(const CallFace& s) const {
     Shown out;
     if (!frames_ || s.paused || s.poppedOut) return out;
 
@@ -256,7 +256,7 @@ void StreamGrid::notice(QPainter& p, const QRectF& box, int index, const QString
 }
 
 void StreamGrid::paintTile(QPainter& p, const TileSlot& place) {
-    const StreamView& s = tiles_[place.index];
+    const CallFace& s = tiles_[place.index];
     const qreal ratio = devicePixelRatioF();
     const bool big = place.kind == Kind::Big;
     const bool strip = place.kind == Kind::Strip;
@@ -290,7 +290,7 @@ void StreamGrid::paintTile(QPainter& p, const TileSlot& place) {
     } else if (exposed && (!away || strip || box.height() < 120)) {
         const int size = strip ? 36 : 64;
         p.setOpacity(away ? 0.4 : 1.0);
-        p.drawPixmap(QPointF(box.center().x() - size / 2.0, box.center().y() - size / 2.0), voicepaint::face(faceOf(s), size, ratio));
+        p.drawPixmap(QPointF(box.center().x() - size / 2.0, box.center().y() - size / 2.0), voicepaint::face(s, size, ratio));
         p.setOpacity(1.0);
     }
     if (exposed && s.screen && s.camera && s.show == StreamShow::Both && !away && !strip && frames_) {
@@ -354,7 +354,7 @@ void StreamGrid::paintTile(QPainter& p, const TileSlot& place) {
     const int nameWidth = std::min(int(box.width()) - 120, QFontMetrics(label).horizontalAdvance(name) + 12 + face + 6);
     const QRectF nameBox(box.left() + (big ? 10 : 8), box.top() + (big ? 10 : 8), std::max(40, nameWidth), pillHeight);
     p.drawRoundedRect(nameBox, pillHeight / 2.0, pillHeight / 2.0);
-    p.drawPixmap(QPointF(nameBox.left() + 3, nameBox.top() + (pillHeight - face) / 2.0), voicepaint::face(faceOf(s), face, ratio));
+    p.drawPixmap(QPointF(nameBox.left() + 3, nameBox.top() + (pillHeight - face) / 2.0), voicepaint::face(s, face, ratio));
     p.setPen(token("text-bright"));
     p.drawText(nameBox.adjusted(face + 9, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
                QFontMetrics(label).elidedText(name, Qt::ElideRight, int(nameBox.width()) - face - 15));
@@ -366,7 +366,7 @@ void StreamGrid::paintTile(QPainter& p, const TileSlot& place) {
     const int liveWidth = QFontMetrics(lf).horizontalAdvance(t("label.streamLive")) + 12;
     qreal right = box.right() - (big ? 10 : 8);
     if (!big && !callMode_) {
-        const QString watching = QString::number(s.watching);
+        const QString watching = QString::number(s.othersInCall);
         const int ww = 12 + 12 + 4 + QFontMetrics(small).horizontalAdvance(watching);
         pill(p, QPointF(right - ww, box.top() + 8), watching, u"eye", small, ratio, glass());
         right -= ww + 4;
@@ -405,7 +405,7 @@ void StreamGrid::paintTile(QPainter& p, const TileSlot& place) {
     edge(p, box, s.speaking, radius);
 }
 
-void StreamGrid::showSwitch(QPainter& p, const StreamView& s, int index, const QPointF& topRight) {
+void StreamGrid::showSwitch(QPainter& p, const CallFace& s, int index, const QPointF& topRight) {
     QFont f = font();
     f = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, f);
     const QFontMetrics fm(f);

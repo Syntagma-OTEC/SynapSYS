@@ -1,30 +1,13 @@
 #pragma once
 
+#include "src/controllers/sources/CallFace.h"
+
 #include <QFrame>
 #include <QPixmap>
 #include <QSet>
 #include <QVector>
 
 class QScrollArea;
-
-/** @brief One person in a call, as the rooms panel and the channel list show them. */
-struct VoiceFace {
-    quint64 userId = 0;
-    QString name;      ///< What they are shown as.
-    QString username;  ///< For their picture and initial.
-    QString avatar;    ///< Their picture, base64; empty for their initial.
-    bool you = false;
-    bool speaking = false;
-    bool muted = false;
-    bool deafened = false;
-    bool serverMuted = false;
-    bool serverDeafened = false;
-    bool whispering = false;  ///< Whispering to this device now.
-    bool live = false;        ///< Showing a screen or a camera (streaming channels).
-    bool onStage = false;     ///< In a stage room: one of its speakers.
-    qint64 handSinceMs = 0;   ///< In a stage room's audience: when they raised a hand; 0 for none.
-    QPixmap picture;   ///< Their face, already drawn, where a list needs it ready (ChannelItemDelegate).
-};
 
 /** @brief A room as the panel shows it: the lobby (id 0) or one of the channel's rooms. */
 struct VoiceRoomView {
@@ -37,7 +20,7 @@ struct VoiceRoomView {
     int maxSpeakers = 0;
     QString watch;             ///< One's own room while someone else shares a screen there: the Watch button's words.
     QString watching;          ///< One's own room while one shares there: how many watch, in words.
-    QVector<VoiceFace> people;
+    QVector<CallFace> people;
 };
 
 /**

@@ -20,7 +20,7 @@
 #include <functional>
 
 class QTreeView;
-struct VoiceFace;
+struct CallFace;
 
 /**
  * @class ChannelItemDelegate
@@ -88,7 +88,7 @@ public:
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
     /** @brief Who is in a voice or streaming channel's call, by its row, each with their 20 px face drawn; empty for nobody. */
-    using CallFaces = std::function<QVector<VoiceFace>(const QModelIndex& channel)>;
+    using CallFaces = std::function<QVector<CallFace>(const QModelIndex& channel)>;
 
     /** Where the faces under a voice or streaming channel come from (board Sidebar: a stack and "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row). */
     void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
@@ -177,10 +177,10 @@ private:
     static bool isCallRow(const QModelIndex& index);
 
     /** @return The faces under @p index's row; none for anything but a voice or streaming channel. */
-    QVector<VoiceFace> facesOf(const QModelIndex& index) const;
+    QVector<CallFace> facesOf(const QModelIndex& index) const;
 
     /** @brief The faces and "N in voice" under a voice channel, or those live and "3 live · 9 here" under a streaming one. */
-    void paintFaces(QPainter* painter, const QRect& rect, const QVector<VoiceFace>& faces, bool streaming) const;
+    void paintFaces(QPainter* painter, const QRect& rect, const QVector<CallFace>& faces, bool streaming) const;
 
     /** @return Whether @p index is a streaming channel with someone live: LIVE at its row's right end. */
     bool showsLive(const QModelIndex& index) const;

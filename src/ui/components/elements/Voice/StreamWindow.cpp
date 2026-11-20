@@ -26,7 +26,7 @@ StreamWindow::StreamWindow(Mode mode, quint64 userId, synapsys::voice::VideoFram
     if (mode_ == Mode::FullScreen) connect(grid_, &StreamGrid::tileDoubleClicked, this, &QWidget::close);
 }
 
-void StreamWindow::setStream(const StreamView& view, const QString& channel) {
+void StreamWindow::setStream(const CallFace& view, const QString& channel) {
     grid_->setTiles({ view });
     setWindowTitle(streampaint::t("label.streamWindowTitle").arg(view.name, channel));
 }

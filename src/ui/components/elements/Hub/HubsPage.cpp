@@ -92,9 +92,9 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
 
     // Who is in a call channel's call, as faces under its row.
     static_cast<ChannelItemDelegate*>(tree_->itemDelegate())->setCallFaces([this](const QModelIndex& channel) {
-        QVector<VoiceFace> faces;
+        QVector<CallFace> faces;
         for (const CallPerson& person : people_.value(keyOf(channel.data(HubKeyRole).toString(), channel.data(PersistentIdRole).toString()))) {
-            VoiceFace face;
+            CallFace face;
             face.name = person.name;
             face.username = person.letter;
             const QString b64 = person.pictureHash.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(person.pictureHash);

@@ -32,13 +32,9 @@
 
 #include <QCoreApplication>
 #include <QDialog>
-#include <QHBoxLayout>
-#include <QLabel>
 #include <QPushButton>
 #include <QSlider>
 #include <QTimer>
-#include <QVBoxLayout>
-#include <QWidgetAction>
 
 #include <sodium.h>
 
@@ -105,7 +101,7 @@ void HubCallUi::setStreamView(StreamViewController* streamView) {
         return !place.isEmpty() && place.streaming && inCall(place) && voice_->phase() == VoiceController::Phase::In;
     };
     source.live = [this] {
-        if (!voice_->inHubCall()) return QVector<StreamView>();
+        if (!voice_->inHubCall()) return QVector<CallFace>();
         const HubCallPlace place = voice_->hubPlace();
         return liveTiles(place, facesOf(place));
     };
@@ -233,7 +229,7 @@ void HubCallUi::connectSignals() {
     });
     connect(streams, &StreamPanel::showPicked, this, [this, mine](quint64 number, StreamShow show) {
         if (!mine()) return;
-        voice::settings::setStreamShowFor(number, voice::settings::StreamShow(int(show)));
+        voice::settings::setStreamShowFor(number, show);
         refreshPage();
     });
     connect(streams, &StreamPanel::soundClicked, this, [this, mine](quint64 number) {
@@ -241,24 +237,24 @@ void HubCallUi::connectSignals() {
         voice::settings::setStreamMutedFor(number, !voice::settings::streamMutedFor(number));
         refreshPage();
     });
-    connect(streams, &StreamPanel::shareScreenClicked, this, [this, mine] {
+    connect(streams->controls(), &CallControlBar::shareClicked, this, [this, mine] {
         if (!mine()) return;
         if (voice_->showing(voice::VideoKind::Screen)) voice_->stopLive(voice::VideoKind::Screen);
         else openGoLive(false);
     });
-    connect(streams, &StreamPanel::cameraClicked, this, [this, mine] {
+    connect(streams->controls(), &CallControlBar::cameraClicked, this, [this, mine] {
         if (!mine()) return;
         if (voice_->showing(voice::VideoKind::Camera)) voice_->stopLive(voice::VideoKind::Camera);
         else openGoLive(true);
     });
-    connect(streams, &StreamPanel::microphoneClicked, this, [this, mine] {
+    connect(streams->controls(), &CallControlBar::microphoneClicked, this, [this, mine] {
         if (!mine()) return;
         if (!voice_->inVoice()) voice_->setVoiceJoined(true);
         else voice_->setMuted(!(voice_->muted() || voice_->deafened()));
     });
-    connect(streams, &StreamPanel::deafenClicked, this, [this, mine] { if (mine()) voice_->setDeafened(!voice_->deafened()); });
-    connect(streams, &StreamPanel::leaveClicked, this, [this, mine] { if (mine()) voice_->leave(); });
-    connect(streams, &StreamPanel::settingsClicked, this, [this, mine] { if (mine()) emit voiceSettingsRequested(); });
+    connect(streams->controls(), &CallControlBar::deafenClicked, this, [this, mine] { if (mine()) voice_->setDeafened(!voice_->deafened()); });
+    connect(streams->controls(), &CallControlBar::leaveClicked, this, [this, mine] { if (mine()) voice_->leave(); });
+    connect(streams->controls(), &CallControlBar::settingsClicked, this, [this, mine] { if (mine()) emit voiceSettingsRequested(); });
     // The page's window buttons, theatre and double clicks are StreamViewController's for a hub call too (HubSource).
     // Grid or Focus from the header's tabs while in the call, as a channel's.
     connect(page_->channelBar(), &ChannelBar::tabClicked, this, [this, mine](int index) {
@@ -411,8 +407,8 @@ QVector<HubCallUi::Face> HubCallUi::facesOf(const HubCallPlace& place) const {
     return out;
 }
 
-VoiceFace HubCallUi::voiceFace(const Face& face) const {
-    VoiceFace f;
+CallFace HubCallUi::voiceFace(const Face& face) const {
+    CallFace f;
     f.userId = face.number;
     f.name = face.name;
     f.username = face.letter;
@@ -553,11 +549,11 @@ void HubCallUi::refreshVoicePage(const HubCallPlace& place) {
     rooms->setVisible(watched.isEmpty());
     page_->roomShare()->setVisible(!watched.isEmpty());
     if (watched.isEmpty()) {
-        page_->roomShare()->setTile(StreamView{});
+        page_->roomShare()->setTile(CallFace{});
         return;
     }
     int watching = 0;
-    StreamView tile;
+    CallFace tile;
     for (const Face& f : faces) {
         if (f.member.watching) ++watching;
         if (f.member.key() != watched) continue;
@@ -568,7 +564,7 @@ void HubCallUi::refreshVoicePage(const HubCallPlace& place) {
         tile.screen = true;
         tile.liveSinceMs = f.member.liveSince;
         tile.speaking = voice_->speaking(f.number);
-        tile.watching = watching;
+        tile.othersInCall = watching;
         tile.sound = voice_->engine()->hasStreamSound(f.number);
         tile.soundMuted = voice::settings::streamMutedFor(f.number);
     }
@@ -578,13 +574,13 @@ void HubCallUi::refreshVoicePage(const HubCallPlace& place) {
     page_->roomShare()->setTile(tile);
 }
 
-QVector<StreamView> HubCallUi::liveTiles(const HubCallPlace& place, const QVector<Face>& faces) const {
+QVector<CallFace> HubCallUi::liveTiles(const HubCallPlace& place, const QVector<Face>& faces) const {
     Q_UNUSED(place);
-    QVector<StreamView> live;
+    QVector<CallFace> live;
     const int others = std::max(0, int(faces.size()) - 1);
     for (const Face& f : faces) {
         if (!f.member.live()) continue;
-        StreamView s;
+        CallFace s;
         s.userId = f.number;
         s.name = f.name;
         s.username = f.letter;
@@ -595,9 +591,9 @@ QVector<StreamView> HubCallUi::liveTiles(const HubCallPlace& place, const QVecto
         s.camera = f.member.camera;
         s.you = f.you;
         s.speaking = voice_->speaking(f.number);
-        s.watching = others;
+        s.othersInCall = others;
         s.paused = paused_.contains(f.number);
-        s.show = StreamShow(int(voice::settings::streamShowFor(f.number)));
+        s.show = voice::settings::streamShowFor(f.number);
         s.sound = !s.you && voice_->engine()->hasStreamSound(f.number);
         s.soundMuted = voice::settings::streamMutedFor(f.number);
         s.poppedOut = streamView_ && streamView_->poppedOut(f.number);
@@ -619,10 +615,10 @@ void HubCallUi::refreshStreamPage(const HubCallPlace& place) {
         paused_.clear();
     }
 
-    QVector<VoiceFace> inVoice;
+    QVector<CallFace> inVoice;
     for (const Face& f : faces)
         if (f.member.voice) inVoice.append(voiceFace(f));
-    const QVector<StreamView> live = liveTiles(place, faces);
+    const QVector<CallFace> live = liveTiles(place, faces);
     refreshSide(faces);
 
     const bool open = blockedWhy(place.hubKey()).isEmpty();
@@ -630,7 +626,7 @@ void HubCallUi::refreshStreamPage(const HubCallPlace& place) {
         panel->showOutside(live, voice_->available() && open, open);
         return;
     }
-    StreamPanel::Controls c;
+    CallControlBar::State c;
     c.sharing = voice_->showing(voice::VideoKind::Screen);
     c.camera = voice_->showing(voice::VideoKind::Camera);
     c.canShare = true;
@@ -640,17 +636,17 @@ void HubCallUi::refreshStreamPage(const HubCallPlace& place) {
     c.muted = voice_->muted();
     c.deafened = voice_->deafened();
     c.theatre = streamView_ && streamView_->theatre();
-    c.canPopOut = std::any_of(live.cbegin(), live.cend(), [](const StreamView& v) { return !v.you; });
+    c.canPopOut = std::any_of(live.cbegin(), live.cend(), [](const CallFace& v) { return !v.you; });
     panel->setLayout(focus_ ? StreamPanel::Layout::Focus : StreamPanel::Layout::Grid, focused_);
     panel->showInside(live, inVoice, c);
 }
 
 void HubCallUi::refreshSide(const QVector<Face>& faces) {
     // The People tab as a channel's (board VCStreamSide): LIVE with what each shows and how many watch, IN VOICE, WATCHING.
-    QVector<StreamPerson> live, inVoice, watching;
+    QVector<CallFace> live, inVoice, watching;
     const int others = std::max(0, int(faces.size()) - 1);
     for (const Face& f : faces) {
-        StreamPerson p;
+        CallFace p;
         p.userId = f.number;
         p.name = f.name;
         p.username = f.letter;
@@ -666,7 +662,7 @@ void HubCallUi::refreshSide(const QVector<Face>& faces) {
         } else if (f.member.voice) {
             inVoice.append(p);
         } else {
-            p.watching = true;
+            p.onlyWatching = true;
             watching.append(p);
         }
     }
@@ -739,7 +735,7 @@ void HubCallUi::updateWatched() {
         for (const StreamPanel::TileSize& tile : page_->streamPanel()->tileSizes()) take(tile.userId, tile.screen, tile.camera, tile.size);
     if (shown && page_->roomShare()->isVisible())
         for (const StreamGrid::TileSlot& p : page_->roomShare()->grid()->layoutTiles()) {
-            const StreamView& v = page_->roomShare()->grid()->tiles()[p.index];
+            const CallFace& v = page_->roomShare()->grid()->tiles()[p.index];
             take(v.userId, v.screen, v.camera, p.rect.size());
         }
     // A stream in its own window (StreamViewController's) is received for it whatever is open.
@@ -825,33 +821,9 @@ QMenu* HubCallUi::openPersonMenu(quint64 number, const QPoint& globalPos) {
 
     // For this device alone: how loud they are, and Mute for me (board VCVoiceMenu).
     if (!face.you) {
-        auto* box = new QWidget(menu);
-        box->setObjectName(QStringLiteral("voiceMenuVolume"));
-        auto* column = new QVBoxLayout(box);
-        column->setContentsMargins(10, 4, 10, 4);
-        column->setSpacing(6);
-        auto* row = new QHBoxLayout;
-        auto* label = new QLabel(wordsOf("VoiceViewController", "label.voiceVolumeForYou"), box);
-        label->setObjectName(QStringLiteral("menuHeading"));
-        auto* value = new QLabel(box);
-        row->addWidget(label, 1);
-        row->addWidget(value);
-        column->addLayout(row);
-        auto* slider = new QSlider(Qt::Horizontal, box);
-        slider->setRange(0, int(voice::settings::kMaxPeerGain * 100));
-        slider->setSingleStep(5);
-        slider->setPageStep(25);
-        slider->setValue(int(voice::settings::volumeFor(number) * 100 + 0.5));
-        slider->setAccessibleName(label->text());
-        value->setText(QStringLiteral("%1 %").arg(slider->value()));
-        connect(slider, &QSlider::valueChanged, this, [this, number, value](int v) {
-            value->setText(QStringLiteral("%1 %").arg(v));
-            voice_->setVolume(number, v / 100.0);
-        });
-        column->addWidget(slider);
-        auto* volume = new QWidgetAction(menu);
-        volume->setDefaultWidget(box);
-        menu->addAction(volume);
+        connect(Menu::addVolume(*menu, wordsOf("VoiceViewController", "label.voiceVolumeForYou"), voice::settings::volumeFor(number),
+                                voice::settings::kMaxPeerGain),
+                &QSlider::valueChanged, this, [this, number](int v) { voice_->setVolume(number, v / 100.0); });
 
         QAction* mute = menu->addAction(menuIcon(u"mic-off"), wordsOf("VoiceViewController", "action.voiceMuteForMe"));
         mute->setCheckable(true);

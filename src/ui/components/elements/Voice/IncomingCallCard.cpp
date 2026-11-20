@@ -83,7 +83,7 @@ IncomingCallCard::IncomingCallCard(QWidget* window) : QFrame(window), window_(wi
     hide();
 }
 
-void IncomingCallCard::setCall(const VoiceFace& caller, bool video, const QString& note) {
+void IncomingCallCard::setCall(const CallFace& caller, bool video, const QString& note) {
     video_ = video;
 
     // Their face, ringed in green while it rings.

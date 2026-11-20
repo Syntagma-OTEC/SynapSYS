@@ -1,5 +1,7 @@
 #pragma once
 
+#include "src/controllers/sources/CallFace.h"
+
 #include <QSet>
 #include <QVector>
 #include <QWidget>
@@ -7,21 +9,6 @@
 class QPushButton;
 class QScrollArea;
 class QStackedWidget;
-
-/** @brief Someone in a streaming channel's call, as its People tab lists them. */
-struct StreamPerson {
-    quint64 userId = 0;
-    QString name;      ///< What they are shown as.
-    QString username;  ///< For their picture and initial.
-    QString avatar;    ///< Their picture, base64; empty for their initial.
-    QString detail;    ///< The second line: what they show, how many watch; empty for none.
-    bool screen = false;
-    bool camera = false;
-    bool muted = false;     ///< By themselves or a moderator.
-    bool watching = false;  ///< Only watching: not in the talk.
-    bool speaking = false;
-    bool you = false;
-};
 
 /**
  * @class StreamSide
@@ -41,7 +28,7 @@ public:
     explicit StreamSide(QWidget* parent = nullptr);
 
     /** @brief Who is in the call, by group; each in the order to list them. */
-    void setPeople(const QVector<StreamPerson>& live, const QVector<StreamPerson>& inVoice, const QVector<StreamPerson>& watching);
+    void setPeople(const QVector<CallFace>& live, const QVector<CallFace>& inVoice, const QVector<CallFace>& watching);
 
     /** @brief Who is talking changed; nothing else did. */
     void setSpeaking(const QSet<quint64>& userIds);

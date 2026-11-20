@@ -130,7 +130,7 @@ namespace synapsys::controller {
         QVector<Face> facesOf(const HubCallPlace& place) const;
 
         /** @return @p face as the voice views take it. */
-        VoiceFace voiceFace(const Face& face) const;
+        CallFace voiceFace(const Face& face) const;
 
         /** @return Whether this device is in @p place's call and connected. */
         bool inCall(const HubCallPlace& place) const;
@@ -166,7 +166,7 @@ namespace synapsys::controller {
         void refreshSide(const QVector<Face>& faces);
 
         /** @return Who is live in @p place's call, as its tiles show them on this device. */
-        QVector<StreamView> liveTiles(const HubCallPlace& place, const QVector<Face>& faces) const;
+        QVector<CallFace> liveTiles(const HubCallPlace& place, const QVector<Face>& faces) const;
 
         /** @brief Says why the host refused something of the call. */
         void onRefused(const HubCallPlace& place, const QString& what, const QString& error);

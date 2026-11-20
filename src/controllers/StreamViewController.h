@@ -16,7 +16,7 @@ class ChatPage;
 class QShortcut;
 class StreamGrid;
 class StreamWindow;
-struct StreamView;
+struct CallFace;
 class UsersTreeModel;
 
 namespace synapsys::session { class ClientSession; }
@@ -63,7 +63,7 @@ namespace synapsys::controller {
         struct HubSource {
             std::function<bool()> streamingOpen;                   ///< A hub streaming channel is the page.
             std::function<bool()> inCall;                          ///< And this device is in its call.
-            std::function<QVector<StreamView>()> live;             ///< Who is live in the hub call, as tiles (this device's own marked).
+            std::function<QVector<CallFace>()> live;             ///< Who is live in the hub call, as tiles (this device's own marked).
             std::function<QString()> name;                         ///< The call's channel, for the windows' titles.
             std::function<void(bool camera)> goLive;               ///< The hub's Go live pop-up.
             std::function<void(quint64, const QPoint&)> menu;      ///< A person's menu.
@@ -131,7 +131,7 @@ namespace synapsys::controller {
         void showStreamMenu(quint64 userId, const QPoint& globalPos);
 
         /** @return Who is live in @p channelId's call, as their tiles show them on this device. */
-        QVector<StreamView> liveIn(quint64 channelId) const;
+        QVector<CallFace> liveIn(quint64 channelId) const;
 
         /** @brief The screen shared in one's voice room that this device watches, as the room panel's tile. */
         void refreshRoomShare();

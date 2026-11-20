@@ -11,7 +11,7 @@ class ChatPage;
 class QStandardItemModel;
 class QTreeView;
 class UsersTreeModel;
-struct VoiceFace;
+struct CallFace;
 
 namespace synapsys::session { class ClientSession; }
 
@@ -51,7 +51,7 @@ namespace synapsys::controller {
 
     private:
         /** @return Who is in @p channelId's call, as they are shown. */
-        QVector<VoiceFace> facesOf(quint64 channelId) const;
+        QVector<CallFace> facesOf(quint64 channelId) const;
 
         void refreshRooms();
         /** @brief The list after calls changed: @p channelId's, or any of them when 0. */

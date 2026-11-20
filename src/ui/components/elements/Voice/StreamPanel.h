@@ -1,5 +1,8 @@
 #pragma once
 
+#include "src/controllers/sources/CallFace.h"
+
+#include "CallControlBar.h"
 #include "VoiceRoomsPanel.h"
 
 #include <QFrame>
@@ -8,33 +11,8 @@
 class QLabel;
 class QPushButton;
 class QStackedWidget;
-class QToolButton;
 
 namespace synapsys::voice { class VideoFrames; }
-
-/** @brief Which of someone's pictures a tile shows while they share a screen and their camera. */
-enum class StreamShow : quint8 { Both = 0, Screen = 1, Camera = 2 };
-
-/** @brief Someone live in a streaming channel, as the panel shows them. */
-struct StreamView {
-    quint64 userId = 0;
-    QString name;      ///< What they are shown as.
-    QString username;  ///< For their picture and initial.
-    QString avatar;    ///< Their picture, base64; empty for their initial.
-    QString title;     ///< Their stream's title; may be empty.
-    qint64 liveSinceMs = 0;
-    bool screen = false;
-    bool camera = false;
-    bool you = false;
-    bool speaking = false;
-    int watching = 0;  ///< How many others are in the call.
-    bool paused = false;                ///< Not received, for this device only.
-    StreamShow show = StreamShow::Both; ///< With a screen and a camera: which to show.
-    QString quality;   ///< How it is received, as the focused tile's caption ends: "Auto quality".
-    bool sound = false;       ///< Their stream carries sound.
-    bool soundMuted = false;  ///< Its sound is muted for this device.
-    bool poppedOut = false;   ///< Shown in a window of its own instead.
-};
 
 /**
  * @class StreamPanel
@@ -69,24 +47,10 @@ public:
      * @param canWatch Connect in the channel, and a build with voice.
      * @param canSpeak Speak as well: Join voice is offered.
      */
-    void showOutside(const QVector<StreamView>& live, bool canWatch, bool canSpeak);
-
-    /** @brief The state of the round controls in the call. */
-    struct Controls {
-        bool sharing = false;     ///< This device shows a screen.
-        bool camera = false;      ///< This device shows its camera.
-        bool canShare = false;
-        bool canCamera = false;
-        bool inVoice = false;     ///< Talking along; else only watching.
-        bool canSpeak = false;
-        bool muted = false;
-        bool deafened = false;
-        bool theatre = false;     ///< The side columns are hidden.
-        bool canPopOut = false;   ///< Someone else's stream is there to pop out or show full screen.
-    };
+    void showOutside(const QVector<CallFace>& live, bool canWatch, bool canSpeak);
 
     /** @brief Inside the call: a tile per person live, who talks along, and the controls. */
-    void showInside(const QVector<StreamView>& tiles, const QVector<VoiceFace>& inVoice, const Controls& controls);
+    void showInside(const QVector<CallFace>& tiles, const QVector<CallFace>& inVoice, const CallControlBar::State& controls);
 
     /** @brief Who is talking changed; nothing else did. */
     void setSpeaking(const QSet<quint64>& userIds);
@@ -108,9 +72,8 @@ public:
     /** @return The tiles, for what a stream's own window shows the same way. */
     class StreamGrid* grid() const { return grid_; }
 
-    /** @return The round share and camera buttons, what their menus hang from. */
-    QWidget* shareButton() const;
-    QWidget* cameraButton() const;
+    /** @return The round controls and the extras. */
+    CallControlBar* controls() const { return bar_; }
 
     /** @return Every tile shown now, with its size; empty outside the call or while hidden. */
     QVector<TileSize> tileSizes() const;
@@ -123,11 +86,6 @@ public:
 signals:
     void watchRequested();
     void joinVoiceRequested();
-    void shareScreenClicked();
-    void cameraClicked();
-    void microphoneClicked();
-    void deafenClicked();
-    void leaveClicked();
 
     /** @brief The tiles changed size or number: the sizes asked for may need to follow. */
     void tilesResized();
@@ -153,12 +111,6 @@ signals:
     /** @brief Bring back on the tile of a stream in its own window. */
     void bringBackClicked(quint64 userId);
 
-    // The buttons right of the round controls (board VCStream).
-    void popOutClicked();
-    void theatreClicked();
-    void fullScreenClicked();
-    void settingsClicked();
-
 private:
     void refreshControls();
 
@@ -170,13 +122,6 @@ private:
     class StreamGrid* grid_ = nullptr;
     QStackedWidget* middle_ = nullptr;   ///< The tiles, or Watch together.
     class VoiceStack* voiceStack_ = nullptr;
-    QToolButton* share_ = nullptr;
-    QToolButton* camera_ = nullptr;
-    QToolButton* mic_ = nullptr;
-    QToolButton* deafen_ = nullptr;
-    QToolButton* leave_ = nullptr;
-    QToolButton* theatre_ = nullptr;
-    QToolButton* popOut_ = nullptr;
-    QToolButton* fullScreen_ = nullptr;
-    Controls controls_;
+    CallControlBar* bar_ = nullptr;
+    CallControlBar::State state_;
 };

@@ -1959,7 +1959,8 @@ QToolButton#streamExtra[on="true"] {
 /* A DM call over its conversation (boards DMCallVoice, DMCallVideo): the stage and the bar lie on the panel. */
 QStackedWidget#dmCallStage,
 QWidget#dmCallFaces,
-QWidget#dmCallExtras {
+QWidget#callControls,
+QWidget#callExtras {
     background: transparent;
     border: none;
 }

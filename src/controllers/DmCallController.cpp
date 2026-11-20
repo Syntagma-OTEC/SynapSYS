@@ -35,15 +35,11 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
-#include <QHBoxLayout>
 #include <QJsonObject>
-#include <QLabel>
 #include <QRandomGenerator>
 #include <QSlider>
 #include <QTimer>
 #include <QToolButton>
-#include <QVBoxLayout>
-#include <QWidgetAction>
 
 #include <sodium.h>
 
@@ -201,10 +197,10 @@ void DmCallController::connectSignals() {
 
     DmCallPanel* panel = page_->dmCallPanel();
     panel->setFrames(&voice_->engine()->frames());
-    connect(panel, &DmCallPanel::endClicked, this, &DmCallController::hangUp);
-    connect(panel, &DmCallPanel::microphoneClicked, this, [this] { voice_->setMuted(!(voice_->muted() || voice_->deafened())); });
-    connect(panel, &DmCallPanel::deafenClicked, this, [this] { voice_->setDeafened(!voice_->deafened()); });
-    connect(panel, &DmCallPanel::cameraClicked, this, [this] {
+    connect(panel->controls(), &CallControlBar::leaveClicked, this, &DmCallController::hangUp);
+    connect(panel->controls(), &CallControlBar::microphoneClicked, this, [this] { voice_->setMuted(!(voice_->muted() || voice_->deafened())); });
+    connect(panel->controls(), &CallControlBar::deafenClicked, this, [this] { voice_->setDeafened(!voice_->deafened()); });
+    connect(panel->controls(), &CallControlBar::cameraClicked, this, [this] {
         if (voice_->showing(voice::VideoKind::Camera)) {
             voice_->stopLive(voice::VideoKind::Camera);
             return;
@@ -213,7 +209,7 @@ void DmCallController::connectSignals() {
         camera.kind = voice::VideoSource::Kind::Camera;
         voice_->showInDm(std::nullopt, camera, lastLevel_);
     });
-    connect(panel, &DmCallPanel::shareScreenClicked, this, [this] {
+    connect(panel->controls(), &CallControlBar::shareClicked, this, [this] {
         if (!voice_->showing(voice::VideoKind::Screen)) {
             openGoLive();
             return;
@@ -221,16 +217,16 @@ void DmCallController::connectSignals() {
         ui::Menu menu;
         menu.addAction(ui::menuIcon(u"screen-share"), text("action.callShareOther"), this, [this] { openGoLive(); });
         menu.addAction(ui::menuIcon(u"screen"), text("action.callStopSharing"), this, [this] { voice_->stopLive(voice::VideoKind::Screen); });
-        QWidget* anchor = page_->dmCallPanel()->shareButton();
+        QWidget* anchor = page_->dmCallPanel()->controls()->shareButton();
         menu.exec(anchor->mapToGlobal(QPoint(0, -menu.sizeHint().height() - 4)));
     });
-    connect(panel, &DmCallPanel::popOutClicked, this, [this] { openWindow(false); });
-    connect(panel, &DmCallPanel::fullScreenClicked, this, [this] { openWindow(true); });
-    connect(panel, &DmCallPanel::theatreClicked, this, [this] {
+    connect(panel->controls(), &CallControlBar::popOutClicked, this, [this] { openWindow(false); });
+    connect(panel->controls(), &CallControlBar::fullScreenClicked, this, [this] { openWindow(true); });
+    connect(panel->controls(), &CallControlBar::theatreClicked, this, [this] {
         page_->columns()->setTheatre(!page_->columns()->theatre());
         refresh();
     });
-    connect(panel, &DmCallPanel::settingsClicked, this, &DmCallController::voiceSettingsRequested);
+    connect(panel->controls(), &CallControlBar::settingsClicked, this, &DmCallController::voiceSettingsRequested);
 
     // Comparing safety words (board CallCompare): They match marks this side verified; They differ changes nothing.
     connect(panel, &DmCallPanel::compareClicked, this, &DmCallController::toggleCompare);
@@ -264,7 +260,7 @@ void DmCallController::connectSignals() {
         refresh();
     });
     connect(grid, &StreamGrid::showPicked, this, [this](quint64 userId, StreamShow show) {
-        voice::settings::setStreamShowFor(userId, voice::settings::StreamShow(int(show)));
+        voice::settings::setStreamShowFor(userId, show);
         refresh();
     });
 
@@ -581,7 +577,7 @@ void DmCallController::presentOffer() {
         return;
     }
 
-    const VoiceFace face = faceOf(offer_.peer);
+    const CallFace face = faceOf(offer_.peer);
     cardAvatar_ = face.avatar;
     card_->setCall(face, offer_.video, acceptNote());
     card_->setRingingFor(int(offer_.since.elapsed() / 1000));
@@ -751,7 +747,7 @@ void DmCallController::picturesChanged() {
 
     // The card only when the ringing person's picture is another now: it lays itself out and comes to the front.
     if (!offer_.peer.isEmpty() && card_->isVisible()) {
-        const VoiceFace face = faceOf(offer_.peer);
+        const CallFace face = faceOf(offer_.peer);
         if (face.avatar != cardAvatar_) {
             cardAvatar_ = face.avatar;
             card_->setCall(face, offer_.video, acceptNote());
@@ -761,9 +757,9 @@ void DmCallController::picturesChanged() {
     if (!call_.peer.isEmpty()) refreshPanel();
 }
 
-VoiceFace DmCallController::faceOf(const QString& key) const {
+CallFace DmCallController::faceOf(const QString& key) const {
     const quint64 userId = peers::numericId(key);
-    VoiceFace f;
+    CallFace f;
     f.userId = userId;
     f.name = nameOf(key);
     if (!peers::isRemote(key)) {
@@ -787,16 +783,16 @@ QString DmCallController::ownKey() const {
     return QString::number(quint64(session_->user().userId()));
 }
 
-QVector<StreamView> DmCallController::tiles() const {
-    QVector<StreamView> out;
+QVector<CallFace> DmCallController::tiles() const {
+    QVector<CallFace> out;
     if (call_.peer.isEmpty() || voice_->dmPeerKey() != call_.peer || voice_->phase() != VoiceController::Phase::In) return out;
 
     // Theirs first and large, one's own in the strip.
     auto add = [&](const QString& key, bool you, bool screen, bool camera) {
         if (!screen && !camera) return;
         const quint64 userId = peers::numericId(key);
-        const VoiceFace f = faceOf(key);
-        StreamView v;
+        const CallFace f = faceOf(key);
+        CallFace v;
         v.userId = userId;
         v.name = f.name;
         v.username = f.username;
@@ -805,7 +801,7 @@ QVector<StreamView> DmCallController::tiles() const {
         v.camera = camera;
         v.you = you;
         v.speaking = f.speaking;
-        v.show = StreamShow(int(voice::settings::streamShowFor(userId)));
+        v.show = voice::settings::streamShowFor(userId);
         v.quality = text("label.callQualityAuto");
         v.sound = !you && voice_->engine()->hasStreamSound(userId);
         v.soundMuted = voice::settings::streamMutedFor(userId);
@@ -867,9 +863,9 @@ void DmCallController::refreshPanel() {
     const QString peerNote = ringing ? text("label.callRinging") : voice_->speaking(peerNumber()) ? text("label.callTalking") : QString();
     panel->setPeople(faceOf(ownKey()), faceOf(call_.peer), ringing, peerNote, status);
 
-    const QVector<StreamView> t = tiles();
+    const QVector<CallFace> t = tiles();
     panel->setTiles(t, peerNumber());
-    StreamPanel::Controls c;
+    CallControlBar::State c;
     c.sharing = voice_->showing(voice::VideoKind::Screen);
     c.camera = voice_->showing(voice::VideoKind::Camera);
     c.muted = voice_->muted();
@@ -887,9 +883,9 @@ void DmCallController::refreshPanel() {
     panel->showCompare(compareOpen_ && call_.answered && !compareWords_.isEmpty());
 
     if (window_) {
-        for (const StreamView& v : t)
+        for (const CallFace& v : t)
             if (v.userId == peerNumber()) {
-                StreamView w = v;
+                CallFace w = v;
                 w.poppedOut = false;
                 window_->setStream(w, nameOf(call_.peer));
             }
@@ -963,33 +959,8 @@ void DmCallController::showPeerMenu(quint64 userId, const QPoint& globalPos) {
 
     // Their stream's sound and their voice, each its own volume (board VCStreamFocus).
     auto addVolume = [&](const QString& what, double now, auto apply) {
-        auto* box = new QWidget(&menu);
-        box->setObjectName(QStringLiteral("voiceMenuVolume"));
-        auto* column = new QVBoxLayout(box);
-        column->setContentsMargins(10, 4, 10, 4);
-        column->setSpacing(6);
-        auto* row = new QHBoxLayout;
-        auto* label = ui::plainLabel(new QLabel(box));
-        label->setText(Menu::fitted(menu, what));
-        auto* value = new QLabel(box);
-        row->addWidget(label, 1);
-        row->addWidget(value);
-        column->addLayout(row);
-        auto* slider = new QSlider(Qt::Horizontal, box);
-        slider->setRange(0, int(voice::settings::kMaxPeerGain * 100));
-        slider->setSingleStep(5);
-        slider->setPageStep(25);
-        slider->setValue(int(now * 100 + 0.5));
-        slider->setAccessibleName(what);
-        value->setText(QStringLiteral("%1 %").arg(slider->value()));
-        connect(slider, &QSlider::valueChanged, this, [value, apply](int v) {
-            value->setText(QStringLiteral("%1 %").arg(v));
-            apply(v / 100.0);
-        });
-        column->addWidget(slider);
-        auto* volume = new QWidgetAction(&menu);
-        volume->setDefaultWidget(box);
-        menu.addAction(volume);
+        connect(Menu::addVolume(menu, what, now, voice::settings::kMaxPeerGain), &QSlider::valueChanged, this,
+                [apply](int v) { apply(v / 100.0); });
     };
     const bool sound = voice_->engine()->hasStreamSound(userId);
     if (sound)

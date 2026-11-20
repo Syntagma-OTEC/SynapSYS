@@ -18,6 +18,8 @@
 #include <QStringList>
 #include <QStringView>
 
+class QSlider;
+
 namespace synapsys::ui {
 
     /**
@@ -100,6 +102,9 @@ namespace synapsys::ui {
          * @param text The heading.
          */
         static void addHeading(QMenu& menu, const QString& text);
+
+        /** @brief Adds a volume row: its words, the percent and a slider in percent. */
+        static QSlider* addVolume(QMenu& menu, const QString& words, double now, double most);
 
     protected:
         /** @brief Marks a dangerous entry for the stylesheet's red rule. */

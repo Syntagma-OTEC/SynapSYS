@@ -8,12 +8,16 @@
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
+#include "PlainText.h"
 
 #include <QAction>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QSlider>
 #include <QStyleOptionMenuItem>
+#include <QVBoxLayout>
 #include <QWidgetAction>
 
 namespace synapsys::ui {
@@ -74,6 +78,35 @@ void Menu::addHeading(QMenu& menu, const QString& text) {
     heading->setDefaultWidget(label);
     heading->setEnabled(false);
     menu.addAction(heading);
+}
+
+QSlider* Menu::addVolume(QMenu& menu, const QString& words, double now, double most) {
+    auto* box = new QWidget(&menu);
+    box->setObjectName(QStringLiteral("voiceMenuVolume"));
+    auto* column = new QVBoxLayout(box);
+    column->setContentsMargins(10, 4, 10, 4);
+    column->setSpacing(6);
+    auto* row = new QHBoxLayout;
+    auto* label = plainLabel(new QLabel(box));
+    label->setText(fitted(menu, words));
+    auto* value = new QLabel(box);
+    row->addWidget(label, 1);
+    row->addWidget(value);
+    column->addLayout(row);
+
+    auto* slider = new QSlider(Qt::Horizontal, box);
+    slider->setRange(0, int(most * 100));
+    slider->setSingleStep(5);
+    slider->setPageStep(25);
+    slider->setValue(int(now * 100 + 0.5));
+    slider->setAccessibleName(words);
+    value->setText(QStringLiteral("%1 %").arg(slider->value()));
+    connect(slider, &QSlider::valueChanged, value, [value](int v) { value->setText(QStringLiteral("%1 %").arg(v)); });
+    column->addWidget(slider);
+    auto* volume = new QWidgetAction(&menu);
+    volume->setDefaultWidget(box);
+    menu.addAction(volume);
+    return slider;
 }
 
 void Menu::initStyleOption(QStyleOptionMenuItem* option, const QAction* action) const {

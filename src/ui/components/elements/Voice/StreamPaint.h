@@ -84,13 +84,4 @@ namespace streampaint {
         p.setPen(Qt::white);
         p.drawText(box, Qt::AlignCenter, text);
     }
-
-    inline VoiceFace faceOf(const StreamView& s) {
-        VoiceFace f;
-        f.userId = s.userId;
-        f.name = s.name;
-        f.username = s.username;
-        f.avatar = s.avatar;
-        return f;
-    }
 }

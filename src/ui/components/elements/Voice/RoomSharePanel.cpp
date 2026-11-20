@@ -35,7 +35,7 @@ public:
         setFixedHeight(kHeaderHeight);
     }
 
-    void setFaces(const QVector<VoiceFace>& faces) {
+    void setFaces(const QVector<CallFace>& faces) {
         faces_ = faces;
         updateGeometry();
         update();
@@ -43,7 +43,7 @@ public:
 
     void setSpeaking(const QSet<quint64>& ids) {
         bool changed = false;
-        for (VoiceFace& f : faces_) {
+        for (CallFace& f : faces_) {
             const bool now = ids.contains(f.userId);
             changed = changed || now != f.speaking;
             f.speaking = now;
@@ -89,7 +89,7 @@ protected:
     }
 
 private:
-    QVector<VoiceFace> faces_;
+    QVector<CallFace> faces_;
 };
 
 // --- The panel ------------------------------------------------------------------
@@ -152,7 +152,7 @@ void RoomSharePanel::setFrames(synapsys::voice::VideoFrames* frames) {
     grid_->setFrames(frames);
 }
 
-void RoomSharePanel::setRoom(const QString& roomName, const QString& facts, const QVector<VoiceFace>& faces) {
+void RoomSharePanel::setRoom(const QString& roomName, const QString& facts, const QVector<CallFace>& faces) {
     // The name takes what the facts and faces leave it, cut short with an ellipsis.
     room_->setFullText(roomName.toUpper());
     room_->setToolTip(synapsys::ui::plainToolTip(roomName));
@@ -160,8 +160,8 @@ void RoomSharePanel::setRoom(const QString& roomName, const QString& facts, cons
     faces_->setFaces(faces);
 }
 
-void RoomSharePanel::setTile(const StreamView& tile) {
-    grid_->setTiles(tile.userId != 0 ? QVector<StreamView>{ tile } : QVector<StreamView>());
+void RoomSharePanel::setTile(const CallFace& tile) {
+    grid_->setTiles(tile.userId != 0 ? QVector<CallFace>{ tile } : QVector<CallFace>());
     grid_->setLayout(StreamPanel::Layout::Focus, tile.userId);
 }
 
