@@ -74,6 +74,7 @@ public:
         QString username;      ///< Their username there.
         QString alias;         ///< Their server's alias here; empty for this server.
         bool message = false;  ///< Whether Message shows (their server is linked here).
+        QString peer;          ///< Their conversation key while Message shows.
     };
 
     struct Info {
@@ -217,6 +218,7 @@ signals:
      * @param block Whether to block them.
      */
     void blockRequested(quint64 userId, bool block);
+    void blockKeyRequested(const QString& key, bool block);
 
 protected:
     /** @brief Paints the banner, the avatar over it and the status bubble. */

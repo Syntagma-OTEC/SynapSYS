@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QRandomGenerator>
 #include <QScrollBar>
+#include <QTimer>
 #include <QToolButton>
 
 #include <functional>
@@ -445,4 +446,20 @@ void UiMessageView::changeEvent(QEvent* event) {
         scheduleDelayedItemsLayout();
         viewport()->update();
     }
+}
+
+void UiMessageView::flash(const QModelIndex& index) {
+    if (!flashTimer_) {
+        flashTimer_ = new QTimer(this);
+        flashTimer_->setSingleShot(true);
+        connect(flashTimer_, &QTimer::timeout, this, [this] {
+            if (flashed_) flashed_->setFlashedMessageId(QString());
+            viewport()->update();
+        });
+    }
+    scrollTo(index, PositionAtCenter);
+    flashed_ = static_cast<UiMessageDelegate*>(itemDelegate());
+    flashed_->setFlashedMessageId(index.data(UiMessageModel::MessageIdRole).toString());
+    viewport()->update();
+    flashTimer_->start(1600);
 }

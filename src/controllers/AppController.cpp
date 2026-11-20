@@ -86,6 +86,8 @@
 #include "src/controllers/sources/HubCallSource.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubUiController.h"
+#include "src/controllers/sources/HubMemberSource.h"
+#include "src/controllers/sources/HubPinSource.h"
 #include "src/controllers/sources/HubMessageSource.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/server/HubSection.h"
@@ -1108,12 +1110,11 @@ void AppController::connectSignals() {
     channelSources_->setHubLists(hubUiController_->pinSource(), hubMessages);
     searchController_->setHubSource(hubUiController_->searchSource());
     // This server's members in a hub as the home members list shows them: presence, status line, role color.
-    hubUiController_->setRoster(uiController->getUsersTreeModel());
+    hubUiController_->memberSource()->setRoster(uiController->getUsersTreeModel());
     // The members column lists the open place's members: the roster, or the open hub's.
     memberListController_ = new MemberListController(uiController->chatPage()->membersPanel(), session_, this);
     memberListController_->connectSignals();
     memberListController_->setSources(uiController->homeMembers(), hubUiController_->memberSource());
-    hubUiController_->setHomeName(homeName);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does.
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
     // An operator's block of a hub member of a server not linked here goes as Settings' does (17g-6a E2E).
@@ -1128,14 +1129,7 @@ void AppController::connectSignals() {
     // A failed hub post's files go up again through the same transfer.
     hubUiController_->setTransfer(attachmentTransfer_);
 
-    // the composers' emoji picker and GIFs as the channel's, people's cards, conversations and blocks, links.
     hubUiController_->setGifService(gifService_);
-    synapsys::controller::HubUiController::PeopleActions hubPeople;
-    hubPeople.localCard = [this](quint64 userId, const QRect& anchor, bool leftOf) { return uiController->showMemberCardAt(userId, anchor, leftOf); };
-    hubPeople.startDm = [this](const QString& peer, const QString& name) { dmSessionController_->requestStartDm(peer, name); };
-    hubPeople.block = [this](const QString& peer, bool block) { blockController_->requestChangeKey(peer, block); };
-    hubPeople.openLink = [this](const QString& href, const QString& words) { uiController->openMessageLink(href, words); };
-    hubUiController_->setPeopleActions(hubPeople);
 
     // Hub calls: the call is VoiceController's; who is who and the sealed key come from the hub side.
     synapsys::controller::HubCallSide hubCalls;
@@ -1830,9 +1824,7 @@ void AppController::openManageServers() {
     };
     actions.clearTrust = [this](const QString& id) { serverListController_->clearTrust(id); };
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(new ManageServersDialog(entries(), std::move(actions)), mainWindow, options);
+    synapsys::ui::Overlay::openSelfTitled(new ManageServersDialog(entries(), std::move(actions)), mainWindow);
 }
 
 void AppController::refreshServerColumn() {
@@ -2515,9 +2507,7 @@ void AppController::openQuickSwitcher() {
         else                                                    switchToDmConversation(t.id);
     });
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(content, mainWindow, options);
+    synapsys::ui::Overlay::openSelfTitled(content, mainWindow);
 }
 
 void AppController::openContactLink(const QString& link) {

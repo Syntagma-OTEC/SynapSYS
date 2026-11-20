@@ -410,9 +410,7 @@ void HubChannelsDialog::rebuild() {
             connect(confirm, &QDialog::accepted, this, [this, id] {
                 emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "remove" }, { "channel", id } });
             });
-            synapsys::ui::OverlayOptions options;
-            options.heading = false;
-            synapsys::ui::Overlay::open(confirm, this, options);
+            synapsys::ui::Overlay::openSelfTitled(confirm, this);
         });
         h->addWidget(glyph, 0, Qt::AlignVCenter);
         h->addWidget(name, 1);
@@ -645,9 +643,7 @@ void HubRolesDialog::confirmKick() {
     auto* dialog = new PlexusConfirmDialog(QStringLiteral("hubKickDialog"), tr("label.hubKickTitle").arg(nameOf(fp, userId).second, hubName_),
                                            tr("label.hubKickText"), tr("button.hubKickConfirm"));
     connect(dialog, &QDialog::accepted, this, [this, fp, userId] { send(fp, userId, QStringLiteral("kick")); });
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void HubRolesDialog::confirmBan() {
@@ -660,9 +656,7 @@ void HubRolesDialog::confirmBan() {
     connect(dialog, &QDialog::accepted, this, [this, dialog, fp, userId] {
         send(fp, userId, QStringLiteral("ban"), QString(), dialog->removePosts());
     });
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void HubRolesDialog::setSearch(const QString& text) {

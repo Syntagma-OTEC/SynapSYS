@@ -52,13 +52,6 @@ ChannelController::ChannelController(
     Q_ASSERT(messageController_);
     Q_ASSERT(socketManager_);
     Q_ASSERT(session_);
-
-    flashTimer_ = new QTimer(this);
-    flashTimer_->setSingleShot(true);
-    connect(flashTimer_, &QTimer::timeout, this, [this] {
-        ui_->listMessages->ownDelegate()->setFlashedMessageId(QString());
-        ui_->listMessages->viewport()->update();
-    });
 }
 
 void ChannelController::connectSignals() {
@@ -913,14 +906,7 @@ void ChannelController::continuePendingJump(bool hasMore) {
 }
 
 void ChannelController::scrollToAndFlash(int row) {
-    UiMessageModel* model = uiController_->getMessageModel();
-    const QModelIndex idx = model->index(row);
-    ui_->listMessages->scrollTo(idx, QAbstractItemView::PositionAtCenter);
-
-    auto* delegate = ui_->listMessages->ownDelegate();
-    delegate->setFlashedMessageId(idx.data(UiMessageModel::MessageIdRole).toString());
-    ui_->listMessages->viewport()->update();
-    flashTimer_->start(1600);
+    ui_->listMessages->flash(uiController_->getMessageModel()->index(row));
 }
 
 void ChannelController::switchToFirstAvailableChannel() {

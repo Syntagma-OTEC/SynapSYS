@@ -406,16 +406,12 @@ void DevicesCard::finishRename(bool keep) {
 void DevicesCard::openLink() {
     if (!link_ || !devices_ || !devices_->canLinkMore()) return;
     // Its own title, with the cross beside it.
-    OverlayOptions options;
-    options.heading = false;
-    Overlay::open(new LinkDeviceDialog(link_, ownName_), this, options);
+    Overlay::openSelfTitled(new LinkDeviceDialog(link_, ownName_), this);
 }
 
 void DevicesCard::openRemove(const QString& deviceId, const QString& label) {
     if (!devices_ || !socketManager_) return;
-    OverlayOptions options;
-    options.heading = false;
-    Overlay::open(new RemoveDeviceDialog(devices_, socketManager_, deviceId, label, ownName_), this, options);
+    Overlay::openSelfTitled(new RemoveDeviceDialog(devices_, socketManager_, deviceId, label, ownName_), this);
 }
 
 }

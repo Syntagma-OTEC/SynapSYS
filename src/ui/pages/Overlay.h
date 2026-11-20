@@ -74,6 +74,13 @@ namespace synapsys::ui {
          */
         static Overlay* open(QWidget* content, QWidget* over, const OverlayOptions& options = {});
 
+        /** @brief open() for content that shows its own title. */
+        static Overlay* openSelfTitled(QWidget* content, QWidget* over) {
+            OverlayOptions options;
+            options.heading = false;
+            return open(content, over, options);
+        }
+
         /**
          * @brief The overlay in front in a window.
          * @param window A top-level widget.

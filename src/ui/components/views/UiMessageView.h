@@ -20,6 +20,9 @@
 #include "src/model/ChannelType.h"
 
 #include <QListView>
+#include <QPointer>
+
+class QTimer;
 
 class NewMessagesBar;
 class PresentBar;
@@ -34,6 +37,9 @@ class UiMessageView : public QListView {
 public:
     /** @return The delegate it was bound with (its own rows'), whichever model it shows now. */
     UiMessageDelegate* ownDelegate() const { return ownDelegate_; }
+
+    /** @brief Scrolls @p index to the middle and lights it for a moment. */
+    void flash(const QModelIndex& index);
 
     /** @brief See ownDelegate(); set once, by the list's binding. */
     void setOwnDelegate(UiMessageDelegate* delegate) { if (!ownDelegate_) ownDelegate_ = delegate; }
@@ -144,6 +150,8 @@ protected:
 
 private:
     UiMessageDelegate* ownDelegate_ = nullptr;   ///< See ownDelegate().
+    QTimer* flashTimer_ = nullptr;
+    QPointer<UiMessageDelegate> flashed_;        ///< The rows that light the flashed one.
     /** @brief Whether the newest message is in view, so the list follows it. */
     bool pinned_ = true;
 

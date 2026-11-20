@@ -933,9 +933,7 @@ void DmCallController::openGoLive() {
         lastLevel_ = dialog->level();
         voice_->showInDm(dialog->screenSource(), dialog->cameraSource(), dialog->level());
     });
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, page_->window(), options);
+    ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void DmCallController::openWindow(bool fullScreen) {

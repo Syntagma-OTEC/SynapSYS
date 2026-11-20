@@ -444,9 +444,7 @@ void StreamViewController::openGoLive(bool camera) {
         lastLevel_ = dialog->level();
         calls->goLive(open, dialog->screenSource(), dialog->cameraSource(), dialog->level(), dialog->title());
     });
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, page_->window(), options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void StreamViewController::refreshSide(const model::Place& place) {

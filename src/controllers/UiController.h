@@ -364,6 +364,9 @@ namespace synapsys::controller {
          */
         bool showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf);
 
+        /** @brief The one card, for someone this roster may not hold. */
+        void showCardAt(const MemberCard::Info& info, const QRect& anchor, bool leftOf);
+
         /**
          * @brief Opens a link from a message, asking first when it is not what it says.
          * @param href Where it goes.

@@ -28,6 +28,10 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
         hide();
         emit blockRequested(userId, block);
     });
+    connect(view_, &MemberCardView::blockKeyRequested, this, [this](const QString& key, bool block) {
+        hide();
+        emit blockKeyRequested(key, block);
+    });
     connect(view_, &MemberCardView::roleAddRequested, this, &MemberCard::roleAddRequested);
     connect(view_, &MemberCardView::endTimeoutRequested, this, &MemberCard::endTimeoutRequested);
     connect(view_, &MemberCardView::roleRemoveRequested, this, &MemberCard::roleRemoveRequested);

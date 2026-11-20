@@ -344,7 +344,6 @@ namespace synapsys::controller {
         void closeList();
 
         /** @brief Ends the highlight on a message jumped to; takes threads gone quiet off the tree. */
-        QTimer* flashTimer_ = nullptr;
         QTimer* quietTimer_ = nullptr;
     };
 

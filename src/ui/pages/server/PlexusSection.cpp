@@ -972,9 +972,7 @@ void PlexusSection::openUserBlock() {
     });
     connect(dialog, &QDialog::finished, this, [this] { blockPending_ = false; });
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void PlexusSection::showAddError(int field, const QString& text) {
@@ -1337,9 +1335,7 @@ void PlexusSection::compareKey(const QString& alias) {
         sendFor(MAGIC_PLEXUS_LINK_APPROVE, QJsonObject{ { "alias", dialog->alias() }, { "fingerprint", chosen } });
     });
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void PlexusSection::confirmRemove(const QString& alias) {
@@ -1352,9 +1348,7 @@ void PlexusSection::confirmRemove(const QString& alias) {
         if (linkNamed(dialog->alias())) sendFor(MAGIC_PLEXUS_LINK_REMOVE, QJsonObject{ { "alias", dialog->alias() } });
     });
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void PlexusSection::sendServerBlock(const QString& fingerprint, bool blocked) {
@@ -1377,9 +1371,7 @@ void PlexusSection::openServerBlock(const QString& alias) {
     serverBlockDialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog] { sendServerBlock(dialog->fingerprint(), true); });
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void PlexusSection::copyOwnFingerprint() {

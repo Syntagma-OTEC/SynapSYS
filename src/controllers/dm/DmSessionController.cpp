@@ -225,9 +225,7 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
     });
 
     // Its own title, with the cross beside it.
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, ui_->dmConversationsView->window(), options);
+    ui::Overlay::openSelfTitled(dialog, ui_->dmConversationsView->window());
 }
 
 // --- First contact ---

@@ -345,9 +345,7 @@ void HubSection::openNew() {
         dialog->setBusy(true);
         send(MAGIC_HUB_NEW, QJsonObject{ { "name", name }, { "description", description } });
     });
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void HubSection::openChannels(const QString& hubId) {
@@ -359,9 +357,7 @@ void HubSection::openChannels(const QString& hubId) {
         dialog->setOperator(true);
         dialog->setChannels(h.channels);
         connect(dialog, &HubChannelsDialog::channelRequested, this, [this](const QJsonObject& body) { send(MAGIC_HUB_CHANNEL, body); });
-        synapsys::ui::OverlayOptions options;
-        options.heading = false;
-        synapsys::ui::Overlay::open(dialog, this, options);
+        synapsys::ui::Overlay::openSelfTitled(dialog, this);
         return;
     }
 }
@@ -373,9 +369,7 @@ void HubSection::openRoles(const QString& hubId) {
         auto* dialog = new HubRolesDialog(h.hub, h.name);
         rolesDialog_ = dialog;
         connect(dialog, &HubRolesDialog::request, this, [this](quint32 magic, const QJsonObject& body) { send(magic, body); });
-        synapsys::ui::OverlayOptions options;
-        options.heading = false;
-        synapsys::ui::Overlay::open(dialog, this, options);
+        synapsys::ui::Overlay::openSelfTitled(dialog, this);
         dialog->start();
         return;
     }
@@ -397,9 +391,7 @@ void HubSection::openMove(const QString& hubId) {
             moveAsked_ = hubId;
             send(MAGIC_HUB_ADMIN_MOVE, QJsonObject{ { "hub", hubId }, { "target", target } });
         });
-        synapsys::ui::OverlayOptions options;
-        options.heading = false;
-        synapsys::ui::Overlay::open(dialog, this, options);
+        synapsys::ui::Overlay::openSelfTitled(dialog, this);
         return;
     }
 }
@@ -532,9 +524,7 @@ void HubSection::confirmClose(const QString& hubId) {
             send(MAGIC_HUB_CLOSE, QJsonObject{ { "hub", hubId } });
             rebuild();
         });
-        synapsys::ui::OverlayOptions options;
-        options.heading = false;
-        synapsys::ui::Overlay::open(dialog, this, options);
+        synapsys::ui::Overlay::openSelfTitled(dialog, this);
         return;
     }
 }
@@ -544,9 +534,7 @@ void HubSection::confirm(const QString& objectName, const QString& title, const 
     auto* dialog = new PlexusConfirmDialog(objectName, title, text, confirmText);
     confirmDialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [onYes = std::move(onYes)] { onYes(); });
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void HubSection::rebuild() {

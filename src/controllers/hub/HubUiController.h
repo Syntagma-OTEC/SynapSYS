@@ -31,11 +31,9 @@ class ChatPage;
 class HubBanners;
 
 class DynQTextEdit;
-class MemberCard;
 class HubChannelsDialog;
 class SearchPanel;
 class HubJoinDialog;
-class UsersTreeModel;
 class QMenu;
 class QTimer;
 class ThreadPanel;
@@ -62,13 +60,9 @@ namespace synapsys::controller {
     class HubMessageSource;
     class HubPinSource;
     class HubMemberSource;
-    class MemberSource;
 
     class HubUiController : public QObject {
         Q_OBJECT
-        friend class HubPinSource;
-        friend class HubMemberSource;
-        friend class HubSearchSource;
     public:
         HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                         QObject* parent = nullptr);
@@ -78,9 +72,6 @@ namespace synapsys::controller {
 
         /** @brief The channel page's lists and the posts they show while a hub channel is open. */
         void setMessageLists(UiController* lists, HubMessageSource* messages);
-
-        /** @brief This server's name, as its saved entry has it. */
-        void setHomeName(std::function<QString()> homeName) { homeName_ = std::move(homeName); }
 
         /** @brief What leaves the open channel's message routing (MessageController's). */
         void setLeavePlace(std::function<void()> leave) { leavePlace_ = std::move(leave); }
@@ -92,27 +83,16 @@ namespace synapsys::controller {
         void openJoin(const QString& hubKey);
 
         /** @return The open hub's members, which MemberListController lists in the members column. */
-        MemberSource* memberSource() const;
-
-        /** @brief This server's roster: its members in a hub show with their presence, status line and role color. */
-        void setRoster(const UsersTreeModel* roster);
+        HubMemberSource* memberSource() const { return members_; }
 
         /** @return The Join pop-up while it is open, for the UI harness. */
         HubJoinDialog* joinDialog() const;
 
-        /** @brief Shows or hides the side panel (the Hub info button). */
-        void setSideShown(bool shown);
-
-        /** @brief What the right column shows beside an open hub channel. */
-        enum class Side { None, Members, Thread };
-
-        /** @brief Shows @p side beside the channel; Thread only while a thread is open. */
-        void setSide(Side side);
-
-        Side side() const { return side_; }
+        /** @return Whether the open hub thread is in the thread panel. */
+        bool threadShown() const;
 
         /** @return An open hub channel's pins, which PinController lists (ChannelSources::setHubPins()). */
-        PinSource* pinSource() const { return pinSource_; }
+        HubPinSource* pinSource() const { return pinSource_; }
 
         /** @return The open thread's panel, for the UI harness. */
         ThreadPanel* threadPanel() const { return threadPanel_; }
@@ -177,23 +157,11 @@ namespace synapsys::controller {
         /** @brief Where GIFs are found (the channel composer's service). Call before connectSignals(). */
         void setGifService(network::GifService* gifs) { gifs_ = gifs; }
 
-        /** @brief What a person's card and menu do outside the hub: this server's own card, a conversation, a block. */
-        struct PeopleActions {
-            std::function<bool(quint64 userId, const QRect& anchor, bool leftOf)> localCard;   ///< false when the roster lacks them.
-            std::function<void(const QString& peer, const QString& name)> startDm;           ///< A conversation by its key.
-            std::function<void(const QString& peer, bool block)> block;                      ///< A block by its key.
-            std::function<void(const QString& href, const QString& text)> openLink;          ///< A link in a post (UiController's).
-        };
-        void setPeopleActions(PeopleActions actions) { people_ = std::move(actions); }
-
         /**
          * @brief Opens a hub member's card beside @p anchor (global): this server's own card for its people, else the card
          *        with name@alias, Message (their server linked here) and Block.
          */
         void showCard(const QString& fp, const QString& userId, const QRect& anchor, bool leftOf = false);
-
-        /** @return The hub's card of another server's person while one shows, for the UI harness. */
-        MemberCard* remoteCard() const;
 
     signals:
         /** @brief The open hub channel's bar was set: what the call views put in it goes back. */
@@ -213,6 +181,7 @@ namespace synapsys::controller {
 
         /** @brief The channel page's thread panel given back: its own rows, its composer cleared. */
         void releaseThreadPanel();
+        void showThread(bool shown);
 
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
@@ -254,9 +223,6 @@ namespace synapsys::controller {
         void refreshSide();
         void applyBar();
 
-        /** @return This server's name. */
-        QString homeName() const;
-
         /** @brief Uploads a failed post's files again from this device's copies, then sends it again (F2: Retry). */
         void reupload(const QString& opId);
 
@@ -266,17 +232,13 @@ namespace synapsys::controller {
         /** @brief Goes to a post (or its thread) that was asked for when it is there; false while it is not. */
         bool jumpTo(const QString& postId, const QString& threadRoot);
 
-        /** @brief Whom a model number (an author or a mention) names. */
-        struct Person { QString fp; QString userId; };
-
         HubController* hubs_;
         QPointer<ChatPage> page_;          ///< Gone first when the window closes: pageGone() cuts what could reach it.
         session::ClientSession* session_;
         ui::IUserPrompts* prompts_;
-        std::function<QString()> homeName_;
         std::function<void()> leavePlace_;
-        HubMemberSource* members_ = nullptr;   ///< See memberSource().
-        PinSource* pinSource_ = nullptr;     ///< The pins PinController lists (HubPinSource).
+        HubMemberSource* members_ = nullptr;
+        HubPinSource* pinSource_ = nullptr;
         ThreadPanel* threadPanel_ = nullptr;
         QPointer<HubJoinDialog> joinDialog_;
         QPointer<HubChannelsDialog> channelsDialog_;
@@ -284,7 +246,6 @@ namespace synapsys::controller {
         std::function<bool()> isOperator_;
         std::function<bool(quint32, const QJsonObject&)> plexusSend_;
         QString blockPending_;               ///< "<fp>/<userId>" of a block sent from the members' menu; empty for none.
-        Side side_ = Side::Members;
         QTimer* postsTimer_ = nullptr;       ///< Draws the header and side panel again after member changes.
         qint64 homeMaxBytes_ = 25LL * 1024 * 1024;   ///< This server's file cap, for the hub composer's cap line.
         QString listShape_;                  ///< What the Hubs list was last built from, but unread counts.
@@ -314,9 +275,6 @@ namespace synapsys::controller {
         QSet<QString> movingSeen_;           ///< Open hubs shown moving: their leaving servers go when the move ends.
 
         network::GifService* gifs_ = nullptr;
-        PeopleActions people_;
-        QPointer<MemberCard> card_;          ///< Another server's person's card, on the window (this server's own is UiController's).
-        Person cardOf_;                      ///< Whom card_ shows.
         const ChannelSources* sources_ = nullptr;   ///< See setChannelSources().
 
         UiController* lists_ = nullptr;      ///< See setMessageLists().

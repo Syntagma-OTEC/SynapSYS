@@ -253,9 +253,7 @@ void RolesChannelController::edit() {
                                     {"groups", dialog->groupsJson()} });
     });
     // It has its own heading, as the board has it.
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, page_->window(), options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 }

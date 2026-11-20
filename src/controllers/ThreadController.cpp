@@ -96,13 +96,6 @@ ThreadController::ThreadController(const ControllerContext& context, QObject* pa
     delegate_->setCanPinMessages(false);
     panel_->input()->setEnabled(false);
 
-    flashTimer_ = new QTimer(this);
-    flashTimer_->setSingleShot(true);
-    connect(flashTimer_, &QTimer::timeout, this, [this] {
-        delegate_->setFlashedMessageId(QString());
-        panel_->view()->viewport()->update();
-    });
-
     // Threads go quiet without anything said: now and then the tree is told.
     quietTimer_ = new QTimer(this);
     quietTimer_->setInterval(15 * 60 * 1000);
@@ -428,10 +421,7 @@ void ThreadController::connectSignals() {
     connect(delegate_, &UiMessageDelegate::replyPreviewClicked, this, [this](const QModelIndex& index) {
         const int row = model_->rowForMessageId(index.data(UiMessageModel::ReplyRefRole).toString());
         if (row < 0) return;
-        panel_->view()->scrollTo(model_->index(row), QAbstractItemView::PositionAtCenter);
-        delegate_->setFlashedMessageId(model_->index(row).data(UiMessageModel::MessageIdRole).toString());
-        panel_->view()->viewport()->update();
-        flashTimer_->start(1600);
+        panel_->view()->flash(model_->index(row));
     });
 
     // Replies to what is not loaded: their parents looked up, as the channel's are.
@@ -964,10 +954,7 @@ void ThreadController::continueJump() {
         QMetaObject::invokeMethod(this, [this, id = at.data(UiMessageModel::MessageIdRole).toString()] {
             const int r = model_->rowForMessageId(id);
             if (r < 0) return;
-            panel_->view()->scrollTo(model_->index(r), QAbstractItemView::PositionAtCenter);
-            delegate_->setFlashedMessageId(id);
-            panel_->view()->viewport()->update();
-            flashTimer_->start(1600);
+            panel_->view()->flash(model_->index(r));
         }, Qt::QueuedConnection);
         return;
     }

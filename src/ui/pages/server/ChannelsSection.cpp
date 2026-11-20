@@ -901,9 +901,7 @@ void ChannelsSection::onAddChannel() {
     });
 
     // It shows its own heading, as the board has it.
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, this, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void ChannelsSection::addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name,

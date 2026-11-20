@@ -602,6 +602,7 @@ MemberCard* UiController::memberCard() {
         connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
         connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
         connect(memberCard_, &MemberCard::blockRequested, this, &UiController::requestBlockChange);
+        connect(memberCard_, &MemberCard::blockKeyRequested, this, &UiController::requestBlockChangeKey);
         auto* members = static_cast<UsersTreeView*>(ui->usrTreeView);
         connect(memberCard_, &MemberCard::hidden, members, [members] { members->setChosenUserId(0); });
 
@@ -949,9 +950,7 @@ void UiController::createChannelIn(const QModelIndex& index) {
     });
 
     // It shows its own heading, as the board has it.
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, mainWindow, options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, mainWindow);
 }
 
 void UiController::setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead) {
@@ -1066,8 +1065,12 @@ bool UiController::showMemberCardAt(quint64 userId, const QRect& anchor, bool le
     if (!session_) return false;
     const QModelIndex row = usersTreeModel->indexOfUser(userId);
     if (!row.isValid()) return false;
-    memberCard()->showFor(cardInfoFor(row), anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
+    showCardAt(cardInfoFor(row), anchor, leftOf);
     return true;
+}
+
+void UiController::showCardAt(const MemberCard::Info& info, const QRect& anchor, bool leftOf) {
+    memberCard()->showFor(info, anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
 }
 
 MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {

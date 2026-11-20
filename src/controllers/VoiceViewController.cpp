@@ -380,9 +380,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
         voice_->saveRoom(channel, room, temporary || picked.temporary);
     });
 
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, page_->window(), options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void VoiceViewController::showRoomMenu(quint64 roomId, const QPoint& globalPos) {
@@ -531,9 +529,7 @@ void VoiceViewController::openRoomShare() {
         lastShareLevel_ = dialog->level();
         calls->goLive(mine, dialog->screenSource(), std::nullopt, dialog->level(), QString());
     });
-    synapsys::ui::OverlayOptions options;
-    options.heading = false;
-    synapsys::ui::Overlay::open(dialog, page_->window(), options);
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos) {

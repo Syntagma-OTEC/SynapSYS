@@ -359,9 +359,7 @@ void FriendsUi::confirm(const QString& fp, const QString& userId, bool block) {
         if (block) friends_->block(fp, userId);
         else friends_->remove(fp, userId);
     });
-    OverlayOptions options;
-    options.heading = false;
-    Overlay::open(dialog, ui_->chatPage(), options);
+    Overlay::openSelfTitled(dialog, ui_->chatPage());
 }
 
 void FriendsUi::openAdd(const QString& who, const QString& error) {
@@ -383,9 +381,7 @@ void FriendsUi::openAdd(const QString& who, const QString& error) {
         dialog->setBusy(true);
         friends_->addFriend(typed);
     });
-    OverlayOptions options;
-    options.heading = false;
-    Overlay::open(dialog, ui_->chatPage(), options);
+    Overlay::openSelfTitled(dialog, ui_->chatPage());
 }
 
 void FriendsUi::onRequestDone(const QString& who, const QString& error) {
@@ -416,9 +412,7 @@ bool FriendsUi::showLinkMismatch(const QString& who) {
     auto* dialog = new ContactLinkDialog(link->username, link->authority());
     dialog->setHome(homeName());
     dialog->setState(ContactLinkDialog::State::KeyMismatch);
-    OverlayOptions options;
-    options.heading = false;
-    Overlay::open(dialog, ui_->chatPage(), options);
+    Overlay::openSelfTitled(dialog, ui_->chatPage());
     return true;
 }
 

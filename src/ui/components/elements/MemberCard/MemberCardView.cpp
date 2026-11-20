@@ -339,12 +339,14 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     connect(session_, &synapsys::session::ClientSession::presenceChanged, this, &MemberCardView::refreshOwnPresence);
 
     connect(message_, &QPushButton::clicked, this, [this] {
-        emit sendMessageRequested(QString::number(info_.userId), info_.username);
+        if (info_.remote) emit sendMessageRequested(info_.remote->peer, info_.remote->username);
+        else emit sendMessageRequested(QString::number(info_.userId), info_.username);
     });
     connect(edit_, &QPushButton::clicked, this, &MemberCardView::editProfileRequested);
     connect(block_, &QPushButton::clicked, this, [this] {
         const bool blocked = synapsys::network::BlockedUsers::instance().contains(blockKey());
-        emit blockRequested(info_.userId, !blocked);
+        if (info_.remote) emit blockKeyRequested(blockKey(), !blocked);
+        else emit blockRequested(info_.userId, !blocked);
     });
     connect(&synapsys::network::BlockedUsers::instance(), &synapsys::network::BlockedUsers::changed, this,
             [this](const QString& userId) { if (userId.isEmpty() || userId == blockKey()) refreshBlock(); });

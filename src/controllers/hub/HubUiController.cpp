@@ -10,6 +10,9 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/sources/HubCallSource.h"
+#include "src/controllers/sources/HubMemberSource.h"
+#include "src/controllers/sources/HubPinSource.h"
+#include "src/controllers/sources/HubSearchSource.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/model/Role.h"
 #include "src/network/AttachmentTransfer.h"
@@ -25,17 +28,12 @@
 #include "src/utils/AvatarStore.h"
 #include "src/controllers/sources/MemberSource.h"
 #include "src/controllers/sources/SearchSource.h"
-#include "src/model/SearchText.h"
 #include "src/utils/MessageMarkup.h"
-#include "src/ui/PlainText.h"
-#include "src/ui/components/models/UsersTreeModel.h"
 
-#include <QStandardItemModel>
 #include "src/utils/ExpressionCatalog.h"
 #include "src/ui/components/dialogs/HubJoinDialog.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
-#include "src/ui/components/elements/Search/SearchPanel.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"
@@ -43,7 +41,6 @@
 #include "src/controllers/UiController.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/elements/MemberCard/MemberCard.h"
-#include "src/ui/components/elements/Pins/PinsPanel.h"
 #include "src/ui/components/elements/Hub/HubsPage.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
 #include "src/controllers/sources/HubThreadSource.h"
@@ -109,435 +106,6 @@ namespace {
 
 }
 
-// --- The members, in the members column --------------------------------------------------------------------------
-
-/** @brief One member as the hub's members column lists them. */
-struct HubMemberRow {
-    QString name;          ///< Shown name.
-    QString letter;        ///< Whose initial while no picture is held.
-    QString pictureHash;
-    QString detail;        ///< "you", "name@alias", "name@alias · hub admin", "name@alias · hub moderator".
-    QString fp;            ///< Their server; empty for this one.
-    QString userId;
-    bool menu = false;     ///< Theirs has a menu: everyone but oneself.
-};
-
-/** @brief One server's members. */
-struct HubMemberGroup {
-    QString head;          ///< "SYNTAGMA · YOUR SERVER · 62".
-    QString server;        ///< Its shown name, on its badge.
-    QByteArray serverKey;
-    QString serverIcon;
-    QVector<HubMemberRow> people;
-};
-
-/** A hub's members by server in the members list's roles. */
-class HubMembersModel : public QStandardItemModel {
-public:
-    enum Role { PictureRole = UsersTreeModel::PeerUserRole + 1, MenuRole };
-
-    explicit HubMembersModel(QObject* parent) : QStandardItemModel(parent) {}
-
-    void setRoster(const UsersTreeModel* roster) { roster_ = roster; }
-
-    /** @brief The groups shown: the same people in the same places are changed in place, so the list keeps its scroll. */
-    void show(const QVector<HubMemberGroup>& groups) {
-        if (sameShape(groups)) {
-            for (int g = 0; g < groups.size(); ++g) {
-                fillGroup(item(g), groups[g]);
-                for (int r = 0; r < groups[g].people.size(); ++r) fillRow(item(g)->child(r), groups[g].people[r]);
-            }
-            return;
-        }
-
-        clear();
-        for (const HubMemberGroup& group : groups) {
-            auto* head = new QStandardItem;
-            head->setFlags(Qt::ItemIsEnabled);
-            fillGroup(head, group);
-            for (const HubMemberRow& person : group.people) {
-                auto* row = new QStandardItem;
-                row->setFlags(Qt::ItemIsEnabled);
-                fillRow(row, person);
-                head->appendRow(row);
-            }
-            appendRow(head);
-        }
-    }
-
-    /** @brief The roster or the pictures held changed: every member's row is drawn again. */
-    void touchRows() {
-        for (int g = 0; g < rowCount(); ++g) {
-            const QModelIndex group = index(g, 0);
-            if (const int n = rowCount(group)) emit dataChanged(index(0, 0, group), index(n - 1, 0, group));
-        }
-    }
-
-    QVariant data(const QModelIndex& at, int role) const override {
-        if (!at.parent().isValid()) return QStandardItemModel::data(at, role);
-        switch (role) {
-            // The picture's hash only once it is held: their initial until then, as before it came.
-            case UsersTreeModel::AvatarHashRole: {
-                const QString hash = QStandardItemModel::data(at, PictureRole).toString();
-                return hash.isEmpty() || utils::AvatarStore::instance().get(hash).isEmpty() ? QString() : hash;
-            }
-            case UsersTreeModel::AvatarBase64Role: {
-                const QString hash = QStandardItemModel::data(at, PictureRole).toString();
-                return hash.isEmpty() ? QString() : utils::AvatarStore::instance().get(hash);
-            }
-            case UsersTreeModel::StatusRole:
-            case UsersTreeModel::CustomStatusRole:
-            case UsersTreeModel::RoleColorRole:
-                return local(at).data(role);
-            // Their own status line in the detail's place: the detail on hover.
-            case Qt::ToolTipRole: {
-                const QString detail = QStandardItemModel::data(at, UsersTreeModel::DetailRole).toString();
-                if (detail.isEmpty() || local(at).data(UsersTreeModel::CustomStatusRole).toString().isEmpty()) return {};
-                return ui::plainToolTip(detail);
-            }
-            default:
-                return QStandardItemModel::data(at, role);
-        }
-    }
-
-private:
-    bool sameShape(const QVector<HubMemberGroup>& groups) const {
-        if (rowCount() != groups.size()) return false;
-        for (int g = 0; g < groups.size(); ++g) {
-            const QStandardItem* head = item(g);
-            if (head->rowCount() != groups[g].people.size()) return false;
-            for (int r = 0; r < groups[g].people.size(); ++r) {
-                const QStandardItem* row = head->child(r);
-                if (row->data(UsersTreeModel::PeerServerRole).toString() != groups[g].people[r].fp
-                    || row->data(UsersTreeModel::PeerUserRole).toString() != groups[g].people[r].userId)
-                    return false;
-            }
-        }
-        return true;
-    }
-
-    static void fillGroup(QStandardItem* head, const HubMemberGroup& group) {
-        head->setData(group.head, Qt::DisplayRole);
-        head->setData(group.server, UsersTreeModel::ServerNameRole);
-        head->setData(group.serverKey, UsersTreeModel::ServerKeyRole);
-        head->setData(group.serverIcon, UsersTreeModel::ServerIconRole);
-    }
-
-    static void fillRow(QStandardItem* row, const HubMemberRow& person) {
-        row->setData(person.name, Qt::DisplayRole);
-        row->setData(person.name, UsersTreeModel::ShownNameRole);
-        row->setData(person.letter, UsersTreeModel::UsernameRole);
-        row->setData(person.detail, UsersTreeModel::DetailRole);
-        row->setData(person.fp, UsersTreeModel::PeerServerRole);
-        row->setData(person.userId, UsersTreeModel::PeerUserRole);
-        row->setData(person.pictureHash, PictureRole);
-        row->setData(person.menu, MenuRole);
-    }
-
-    /** @return This server's member's row in its roster; invalid for another server's. */
-    QModelIndex local(const QModelIndex& at) const {
-        if (!roster_ || !QStandardItemModel::data(at, UsersTreeModel::PeerServerRole).toString().isEmpty()) return {};
-        return roster_->indexOfUser(QStandardItemModel::data(at, UsersTreeModel::PeerUserRole).toString().toULongLong());
-    }
-
-    QPointer<const UsersTreeModel> roster_;
-};
-
-/** The open hub's members for the members column: by server, with how many, where the hub is stored and Leave hub; while the host is offline, what still works. */
-class HubMemberSource : public MemberSource {
-public:
-    explicit HubMemberSource(HubUiController* hub) : MemberSource(hub), hub_(hub), rows_(new HubMembersModel(this)) {}
-
-    QAbstractItemModel* model() const override { return rows_; }
-
-    HubMembersModel* rows() const { return rows_; }
-
-    MembersPanel::Frame frame() const override { return frame_; }
-
-    void setFrame(const MembersPanel::Frame& frame) {
-        if (frame == frame_) return;
-        frame_ = frame;
-        emit frameChanged();
-    }
-
-    // Copies: a slot may list the members again, and the row with them.
-    void openCard(const QModelIndex& row, const QRect& globalRow) override {
-        const QString fp = row.data(UsersTreeModel::PeerServerRole).toString();
-        const QString userId = row.data(UsersTreeModel::PeerUserRole).toString();
-        hub_->showCard(fp, userId, globalRow, true);
-    }
-
-    void openMenu(const QModelIndex& row, const QPoint& globalPos) override {
-        if (!row.data(HubMembersModel::MenuRole).toBool()) return;
-        const QString fp = row.data(UsersTreeModel::PeerServerRole).toString();
-        const QString userId = row.data(UsersTreeModel::PeerUserRole).toString();
-        hub_->openMemberMenu(fp, userId, globalPos);
-    }
-
-    void act() override {
-        if (hub_->hubs_->isOpen()) hub_->confirmLeave(hub_->hubs_->openHub());
-    }
-
-private:
-    HubUiController* hub_;
-    HubMembersModel* rows_;
-    MembersPanel::Frame frame_;
-};
-
-// --- The search, in the channel page's Search panel -------------------------------------------------------------
-
-/** The open hub's search for SearchController: the host runs it over the hub's posts and replies; every result is checked here as a post is, in the channel it is in, and results by people this account blocked are left out (E5). */
-class HubSearchSource : public SearchSource {
-public:
-    explicit HubSearchSource(HubUiController* hub) : SearchSource(hub), hub_(hub), hubs_(hub->hubs_) {
-        connect(hubs_, &HubController::searchChanged, this, [this] { refresh(); });
-        // The host back: a search it could not answer goes again.
-        connect(hubs_, &HubController::hostBack, this, [this](const QString& key) {
-            if (active_ && waitingForHost_ && key == hubs_->openHub()) emit runAgain();
-        });
-    }
-
-    QString placeholder() const override {
-        const Hub* h = hubs_->hub(hubs_->openHub());
-        // One call: a name holding "%2" stays a name.
-        return h ? text("placeholder.hubSearch").arg(h->name) : searchText("placeholder.searchServer");
-    }
-
-    QString placeKey() const override { return QStringLiteral("hub:") + hubs_->openHub(); }
-
-    utils::SearchNames names() const override {
-        utils::SearchNames n;
-        memberByNumber_.clear();
-        const QString key = hubs_->openHub();
-        const Hub* h = hubs_->hub(key);
-        if (!h) return n;
-
-        // The members whose card verifies, by the name this client shows (others with their server).
-        quint64 number = 0;
-        for (const QString& mk : hubs_->members(key).order) {
-            const int slash = mk.indexOf(QLatin1Char('/'));
-            const QString fp = mk.left(slash), id = mk.mid(slash + 1);
-            const Card* c = hubs_->card(key, fp, id);
-            if (!c) continue;
-            ++number;
-            memberByNumber_.insert(number, qMakePair(fp, id));
-            n.members.append({ number, fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + hubs_->serverName(key, fp) });
-        }
-        for (const Channel& c : h->channels) n.channels.append({ c.id, c.name });
-        return n;
-    }
-
-    Offer offer() const override {
-        Offer o;
-        o.keys = { QStringLiteral("from"), QStringLiteral("in"), QStringLiteral("has"), QStringLiteral("before"), QStringLiteral("after") };
-        o.kinds = { QStringLiteral("link"), QStringLiteral("image"), QStringLiteral("file") };
-        o.openChannel = hubs_->openChannel();
-        o.openChannelDetail = text("hint.hubThisChannel");
-        return o;
-    }
-
-    QString refusal(const utils::SearchQuery& query) const override {
-        // What a hub's host takes: one author, one channel, one kind; no mentions or pins (F6).
-        const quint8 kinds = query.has;
-        const int kindCount = ((kinds & model::search::HasLink) ? 1 : 0) + ((kinds & model::search::HasImage) ? 1 : 0)
-                            + ((kinds & (model::search::HasFile | model::search::HasVideo)) ? 1 : 0);
-        if (query.authorIds.size() > 1 || query.channelIds.size() > 1 || kindCount > 1 || !query.mentionIds.isEmpty() || query.pinned)
-            return text("label.hubSearchOneEach");
-        return requestFor(query).valid() ? QString() : text("label.hubSearchNeedsMore");
-    }
-
-    void run(const utils::SearchQuery& query) override {
-        const Hub* h = hubs_->hub(hubs_->openHub());
-        if (!h) return;
-        active_ = true;
-        listed_.clear();
-        roots_.clear();
-        consumed_ = 0;
-        // The host away: said at once, asked again when it is back.
-        waitingForHost_ = !h->up;
-        if (waitingForHost_) {
-            hubs_->clearSearch();
-            emit message(text("label.hubSearchOffline").arg(hubs_->hostName(*h)));
-            return;
-        }
-        emit searching();
-        hubs_->search(requestFor(query));
-    }
-
-    void loadMore() override { if (active_) hubs_->loadMoreSearch(); }
-
-    void activate(const SearchPanel::Result& result) override {
-        hub_->openFound(result.channelId, result.messageId, roots_.value(result.messageId));
-    }
-
-    void stop() override {
-        if (!active_) return;
-        active_ = false;
-        waitingForHost_ = false;
-        listed_.clear();
-        roots_.clear();
-        consumed_ = 0;
-        hubs_->clearSearch();
-    }
-
-private:
-    hubwire::SearchRequest requestFor(const utils::SearchQuery& query) const {
-        hubwire::SearchRequest request;
-        request.text = query.text;
-        request.channel = query.channelIds.value(0);
-        if (!query.authorIds.isEmpty()) {
-            const auto member = memberByNumber_.value(query.authorIds.first());
-            request.authorFp = hubs_->wireFingerprint(member.first);
-            request.authorId = member.second;
-        }
-        const quint8 kinds = query.has;
-        request.has = (kinds & model::search::HasLink) ? QStringLiteral("link") : (kinds & model::search::HasImage) ? QStringLiteral("image")
-                    : (kinds & (model::search::HasFile | model::search::HasVideo)) ? QStringLiteral("file") : QString();
-        request.after = query.afterMs.value_or(0);
-        request.before = query.beforeMs.value_or(0);
-        return request;
-    }
-
-    void refresh() {
-        if (!active_) return;
-        const HubController::SearchState& state = hubs_->searchState();
-        const QString key = hubs_->openHub();
-        const Hub* h = hubs_->hub(key);
-        if (!h || !state.loaded) return;
-
-        const auto words = [&](const QString& e) {
-            return e == QLatin1String("HOST_OFFLINE") || e == QLatin1String("PEER_UNREACHABLE") ? text("label.hubSearchOffline").arg(hubs_->hostName(*h))
-                 : e == QLatin1String("RATE_LIMITED") ? text("label.hubSearchTooFast")
-                 : e == QLatin1String("DISCONNECTED") ? searchText("label.searchOffline")
-                                                      : searchText("label.searchFailed");
-        };
-        // The host away: asked again by itself once it is back (review 8).
-        if (state.error == QLatin1String("HOST_OFFLINE") || state.moreError == QLatin1String("HOST_OFFLINE")) waitingForHost_ = true;
-        if (!state.error.isEmpty()) {
-            emit message(words(state.error));
-            return;
-        }
-
-        // Another page added to the ones listed, or the list anew.
-        const bool append = consumed_ > 0 && state.found.size() >= consumed_ && state.found.first().post.postId == firstId_;
-        if (!append) {
-            listed_.clear();
-            roots_.clear();
-            consumed_ = 0;
-            leftOut_ = 0;
-        }
-        QVector<SearchPanel::Result> results;
-        for (int i = consumed_; i < state.found.size(); ++i) {
-            const hubwire::Found& f = state.found[i];
-            // Nothing someone blocked wrote (E5); the count says as much.
-            if (hubs_->trust().blocked(key, f.post.authorFp, f.post.authorId)) {
-                ++leftOut_;
-                continue;
-            }
-            const Channel* c = hubs_->channel(key, f.channel);
-            // The panel puts the channel's "#" before it; a reply: its channel and the thread it is in.
-            const QString channel = c ? c->name : QString();
-            const QString where = f.post.isReply() ? searchText("label.searchInThread").arg(channel, text("label.hubThread")) : channel;
-            const Check check = hubs_->searchCheckOf(f.post.postId);
-            const QString address = hubs_->trust().addressOf(key, f.post.authorFp, f.post.authorId);
-            const Card* card = check == Check::Valid ? hubs_->card(key, f.post.authorFp, f.post.authorId) : nullptr;
-            const QString author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : address;
-            // Only verified words, mentions as names; one that fails says so, as its row does.
-            const QString found = check == Check::Valid ? utils::MessageMarkup::body(hubs_->plainMentions(key, f.post.shownText())).left(kSearchExcerpt)
-                                                        : hubs_->trust().quietLine(key, f.post.authorFp, f.post.authorId);
-            results.append({ f.post.postId, f.channel, where, author,
-                             QDateTime::fromMSecsSinceEpoch(f.post.stored > 0 ? f.post.stored : f.post.time).toUTC(), found });
-            listed_.append(f.post.postId);
-            if (!f.post.thread.isEmpty()) roots_.insert(f.post.postId, f.post.thread);
-        }
-        consumed_ = int(state.found.size());
-        firstId_ = state.found.isEmpty() ? QString() : state.found.first().post.postId;
-        emit found(results, std::max(0, state.total - leftOut_), state.more, append);
-        // A later page that did not come: what was found stays, the reason beside its count (review 7).
-        if (!state.moreError.isEmpty()) emit note(words(state.moreError));
-    }
-
-    static QString searchText(const char* key) { return QCoreApplication::translate("SearchController", key); }
-
-    /** @brief A result's words, at most. */
-    static constexpr int kSearchExcerpt = 400;
-
-    HubUiController* hub_;
-    HubController* hubs_;
-    mutable QHash<quint64, QPair<QString, QString>> memberByNumber_;   ///< names()' numbers -> (fp, userId).
-    QStringList listed_;                 ///< The results taken in, in order.
-    QHash<QString, QString> roots_;      ///< A reply's thread root, by its postId.
-    int consumed_ = 0;                   ///< Results of HubController's list taken in (listed or left out).
-    int leftOut_ = 0;                    ///< Of those, left out (blocked authors).
-    QString firstId_;                    ///< The first result's postId, to tell a further page from a new list.
-    bool active_ = false;                ///< run() until stop().
-    bool waitingForHost_ = false;        ///< The search shown waits for the hub's host: run again when it is back.
-};
-
-// --- The pins, in the channel page's Pinned list ------------------------------------------------------------------
-
-/** A hub channel's pins for PinController: asked from the host while the list is open, newest first, those of blocked people left out, Unpin for moderators and up; a hub's pins have no search. */
-class HubPinSource : public PinSource {
-public:
-    explicit HubPinSource(HubUiController* hub) : PinSource(hub), hub_(hub) {
-        connect(hub_->hubs_, &HubController::pinsChanged, this, [this] { if (open_) give(); });
-        // Blocks changed (E5): the list hides or shows again.
-        connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, [this] { if (open_) give(); });
-    }
-
-    void open(const QString&) override {
-        // Asked afresh each time the list opens; dropped when it closes.
-        if (!open_) hub_->hubs_->setPinsShown(true);
-        open_ = true;
-        give();
-    }
-
-    void close() override {
-        if (!std::exchange(open_, false)) return;
-        hub_->hubs_->setPinsShown(false);
-    }
-
-    void loadMore() override { hub_->hubs_->loadMorePins(); }
-
-    MessageSource::Outcome setPinned(const QString& messageId, bool pin) override {
-        return HubMessageSource::outcomeOf(hub_->hubs_->setPinned(messageId, pin));
-    }
-
-    void jump(const QString& messageId) override { hub_->jumpTo(messageId, QString()); }
-
-private:
-    /** @brief The list as the host gave it, or that it is on its way. */
-    void give() {
-        HubController* hubs = hub_->hubs_;
-        if (!hubs->isOpen()) return;
-        const HubController::ListState& pins = hubs->pins();
-        if (!pins.loaded) {
-            emit loading();
-            return;
-        }
-        const QString key = hubs->openHub();
-        Page page;
-        for (const Post& p : pins.posts) {
-            // What someone blocked wrote is not listed here either (as the channel's pins).
-            if (hubs->trust().blocked(key, p.authorFp, p.authorId)) continue;
-            const Check check = pins.checks.value(p.postId, Check::NoCard);
-            const Card* card = check == Check::Valid ? hubs->card(key, p.authorFp, p.authorId) : nullptr;
-            PinsPanel::Entry e;
-            e.messageId = p.postId;
-            e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : hubs->trust().addressOf(key, p.authorFp, p.authorId);
-            e.sent = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
-            e.excerpt = hubs->trust().excerpt(key, p, check);
-            page.pins.append(e);
-        }
-        page.more = pins.more;
-        page.mayUnpin = mayPin(hubs->myRank(key));
-        emit firstPage(page);
-    }
-
-    HubUiController* hub_;
-    bool open_ = false;
-};
-
 HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                                  QObject* parent)
     : QObject(parent), hubs_(hubs), page_(page), session_(session), prompts_(prompts) {
@@ -548,24 +116,20 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     postsTimer_ = new QTimer(this);
     postsTimer_->setSingleShot(true);
     postsTimer_->setInterval(kPostsPauseMs);
-    connect(postsTimer_, &QTimer::timeout, this, [this] {
-        if (!page_) return;
-        refreshOpen();
-        refreshSide();
+    connect(postsTimer_, &QTimer::timeout, this, &HubUiController::refreshOpen);
+
+    // The members, pins and search the home columns list; what they open comes back here.
+    members_ = new HubMemberSource(hubs_, session_, this);
+    connect(members_, &HubMemberSource::cardWanted, this, [this](const QString& fp, const QString& userId, const QRect& anchor) {
+        showCard(fp, userId, anchor, true);
     });
-
-    // The members in the members column (MemberListController), by server.
-    members_ = new HubMemberSource(this);
-
-    // the Pinned and Threads pages and the open thread, the local panels' look in the same column.
-    // The pins in the channel page's own Pinned list (PinController), from the hub.
-    pinSource_ = new HubPinSource(this);
-    // The open thread in the channel page's own thread panel: its replies as a model of that list's.
+    connect(members_, &HubMemberSource::menuWanted, this, &HubUiController::openMemberMenu);
+    connect(members_, &HubMemberSource::leaveWanted, this, &HubUiController::confirmLeave);
+    pinSource_ = new HubPinSource(hubs_, this);
+    connect(pinSource_, &HubPinSource::jumpWanted, this, [this](const QString& postId) { jumpTo(postId, QString()); });
+    searchSource_ = new HubSearchSource(hubs_, this);
+    connect(searchSource_, &HubSearchSource::foundWanted, this, &HubUiController::openFound);
     threadPanel_ = page_->threadPanel();
-
-    // the hub's Search page, the local search panel's look in the same column.
-    // The search in the channel page's own Search panel (SearchController), asked of the host.
-    searchSource_ = new HubSearchSource(this);
 }
 
 void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
@@ -632,10 +196,6 @@ HubJoinDialog* HubUiController::joinDialog() const {
     return joinDialog_.data();
 }
 
-QString HubUiController::homeName() const {
-    return homeName_ ? homeName_() : QString();
-}
-
 UiMessageView* HubUiController::list() const {
     return page_->form()->listMessages;
 }
@@ -662,7 +222,7 @@ void HubUiController::setMessageLists(UiController* lists, HubMessageSource* mes
         if (hubs_->isOpen()) openChannel(hubs_->openHub(), channelId);
     });
     connect(messages_, &HubMessageSource::linkWanted, this, [this](const QString& href, const QString& words) {
-        if (people_.openLink) people_.openLink(href, words);
+        lists_->openMessageLink(href, words);
     });
     connect(messages_, &HubMessageSource::rowsShown, this, &HubUiController::onRowsShown);
 }
@@ -701,14 +261,13 @@ void HubUiController::connectSignals() {
     });
     connect(hubs_, &HubController::threadChanged, this, [this] {
         const QString root = hubs_->openThreadRoot();
-        if (root.isEmpty()) { if (side_ == Side::Thread) setSide(Side::Members); }
-        else if (side_ != Side::Thread) openThread(root);  // opened from the Threads list
+        if (root.isEmpty()) showThread(false);
+        else if (!threadShown()) openThread(root);  // opened from the Threads list
         else refreshThread();
     });
     connect(hubs_, &HubController::pictureStored, this, [this] {
         if (page_->isHubShown()) list()->viewport()->update();
         threadPanel_->view()->viewport()->update();
-        members_->rows()->touchRows();
     });
     connect(hubs_, &HubController::joinFailed, this, [this](const QString&, const QString& error) {
         if (prompts_) prompts_->warn(text("messageBox.hubJoinFailed.title"),
@@ -781,12 +340,10 @@ void HubUiController::connectSignals() {
 
     // The open thread.
     connect(threadPanel_, &ThreadPanel::closeRequested, this, [this] {
-        if (side_ != Side::Thread) return;
-        hubs_->closeThread();
-        setSide(Side::Members);
+        showThread(false);
     });
     connect(threadPanel_->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (value < 60 && hubs_->hasOlderReplies() && !hubs_->repliesLoading() && side_ == Side::Thread) hubs_->loadOlderReplies();
+        if (value < 60 && hubs_->hasOlderReplies() && !hubs_->repliesLoading() && threadShown()) hubs_->loadOlderReplies();
     });
 
     // Leaving the hub's page, for a channel, a conversation or anything else: nothing is open there any more.
@@ -799,9 +356,7 @@ void HubUiController::connectSignals() {
         if (shown) return;
         hubs_->close();
         session_->setCurrentHubChannel(QString(), QString());
-        if (side_ == Side::Thread) releaseThreadPanel();
-        if (side_ == Side::Thread) side_ = Side::Members;
-        if (card_) card_->hide();
+        if (threadShown()) releaseThreadPanel();
         jumpPost_.clear();
         jumpRoot_.clear();
         for (QWidget* w : { static_cast<QWidget*>(threadPanel_),
@@ -866,7 +421,6 @@ void HubUiController::pageGone() {
 void HubUiController::setVoice(VoiceController* voice) {
     if (calls_ || !voice) return;
     calls_ = new HubCallSource(hubs_, voice, session_, prompts_, this);
-    calls_->setHomeName([this] { return homeName(); });
 }
 
 // --- Moves -----------------------------------------------------------------------------------------
@@ -878,7 +432,7 @@ QVector<HubMoveDialog::Target> HubUiController::moveTargets(const QString& key) 
     if (!h) return out;
     for (const ServerEntry& s : hubs_->members(key).servers) {
         if (s.host || s.fp == h->hostFp) continue;
-        out.append({ hubs_->wireFingerprint(s.fp), s.fp.isEmpty() ? homeName() : hubs_->serverName(key, s.fp) });
+        out.append({ hubs_->wireFingerprint(s.fp), s.fp.isEmpty() ? hubs_->homeName() : hubs_->serverName(key, s.fp) });
     }
     return out;
 }
@@ -906,9 +460,7 @@ void HubUiController::openMove(const QString& key) {
                           : result == HubController::ActError::NoKey ? text("error.hubNoKey")
                           : result == HubController::ActError::Full ? text("error.hubWaitingFull") : text("error.hubNotAllowed"));
     });
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, page_->window(), options);
+    ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void HubUiController::confirmCancelMove(const QString& hubKey) {
@@ -1010,7 +562,7 @@ void HubUiController::refreshList() {
         }
     }
     // Only the unread counts changed: the rows' counts in place, nothing rebuilt (finding 7).
-    QString shape = homeName();
+    QString shape = hubs_->homeName();
     for (const auto* group : { &joined, &others })
         for (const HubsPage::Hub& r : *group) {
             shape += QLatin1Char('\n') + r.key + r.name + r.host + (r.offline ? QLatin1Char('o') : QLatin1Char('u'))
@@ -1030,7 +582,7 @@ void HubUiController::refreshList() {
         return;
     }
     listShape_ = shape;
-    page_->hubsPage()->setHubs(homeName(), joined, others);
+    page_->hubsPage()->setHubs(hubs_->homeName(), joined, others);
 }
 
 void HubUiController::confirmLeave(const QString& hubKey) {
@@ -1081,8 +633,8 @@ void HubUiController::openJoin(const QString& hubKey) {
     f.servers = h->servers;
     f.members = h->members;
     f.channels = h->channelCount >= 0 ? h->channelCount : h->channels.isEmpty() ? -1 : int(h->channels.size());
-    f.home = homeName();
-    f.address = session_->user().username() + QLatin1Char('@') + homeName();
+    f.home = hubs_->homeName();
+    f.address = session_->user().username() + QLatin1Char('@') + hubs_->homeName();
     if (h->hostFp.isEmpty()) {
         f.chips.append({ f.home, text("label.hubChipHostYou").arg(f.home), f.hostKey, QString() });
     } else {
@@ -1093,9 +645,7 @@ void HubUiController::openJoin(const QString& hubKey) {
     auto* dialog = new HubJoinDialog(f);
     joinDialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, hubKey] { hubs_->join(hubKey); });
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, page_->window(), options);
+    ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void HubUiController::applyBar() {
@@ -1181,7 +731,7 @@ void HubUiController::onRowsShown() {
     if (!h) return;
 
     // History missing while the host is away: "History is on <host>" over what waits.
-    banners()->setHistoryMissing(hubs_->historyMissing() || (!h->up && hubs_->posts().isEmpty()), hubs_->hostName(*h), homeName());
+    banners()->setHistoryMissing(hubs_->historyMissing() || (!h->up && hubs_->posts().isEmpty()), hubs_->hostName(*h), hubs_->homeName());
 
     // A post the Search page asked for, once its channel's newest page is in (older ones are not looked for).
     if (!jumpPost_.isEmpty() && !hubs_->historyLoading()) {
@@ -1217,147 +767,48 @@ bool HubUiController::jumpTo(const QString& postId, const QString& threadRoot) {
     }
     const int row = messages_->rows()->rowForMessageId(postId);
     if (row < 0 || !page_->isHubShown()) return false;
-    list()->scrollTo(messages_->rows()->index(row), QAbstractItemView::PositionAtCenter);
-    auto* rows = static_cast<UiMessageDelegate*>(list()->itemDelegate());
-    rows->setFlashedMessageId(postId);
-    list()->viewport()->update();
-    QTimer::singleShot(1600, rows, [this, rows] {
-        rows->setFlashedMessageId(QString());
-        if (page_ && page_->isHubShown()) list()->viewport()->update();
-    });
+    list()->flash(messages_->rows()->index(row));
     return true;
 }
 
 // --- The side panel ------------------------------------------------------------------------------------------
 
-void HubUiController::setSideShown(bool shown) {
-    setSide(shown ? Side::Members : Side::None);
+bool HubUiController::threadShown() const {
+    return messages_ && threadPanel_->view()->model() == messages_->threadRows();
 }
 
-void HubUiController::setSide(Side side) {
-    if (side == Side::Thread && hubs_->openThreadRoot().isEmpty()) side = Side::Members;
-    const Side before = side_;
-    side_ = side;
-
-    hubs_->setMembersShown(side == Side::Members);
-    if (side != Side::Thread && !hubs_->openThreadRoot().isEmpty() && before == Side::Thread) hubs_->closeThread();
-    if (side == Side::Thread && before != Side::Thread) {
+void HubUiController::showThread(bool shown) {
+    if (shown == threadShown()) return;
+    hubs_->setMembersShown(!shown);
+    if (shown) {
         page_->setThreadInMiddle(false);
         lists_->showListModel(threadPanel_->view(), messages_->threadRows());
-    } else if (side != Side::Thread && before == Side::Thread) {
+    } else {
+        if (!hubs_->openThreadRoot().isEmpty()) hubs_->closeThread();
         releaseThreadPanel();
     }
     refreshSide();
-    if (side == Side::Thread) refreshThread();
+    if (shown) refreshThread();
 }
 
 SearchSource* HubUiController::searchSource() const {
     return searchSource_;
 }
 
-MemberSource* HubUiController::memberSource() const {
-    return members_;
-}
-
-void HubUiController::setRoster(const UsersTreeModel* roster) {
-    members_->rows()->setRoster(roster);
-    if (!roster) return;
-    connect(roster, &UsersTreeModel::membersChanged, members_, [this] { members_->rows()->touchRows(); });
-    connect(roster, &UsersTreeModel::treeRebuilt, members_, [this] { members_->rows()->touchRows(); });
-}
-
 void HubUiController::refreshSide() {
-    if (!page_) return;  // the window closing (pageGone())
-    if (!hubs_->isOpen() || !page_->isHubShown()) return;
-    const QString key = hubs_->openHub();
-    const Hub* h = hubs_->hub(key);
-    if (!h) return;
-    const QString host = hubs_->hostName(*h);
+    if (!page_ || !hubs_->isOpen() || !page_->isHubShown()) return;  // !page_: the window closing (pageGone())
 
-    // Which page: the members (or, the host away, what still works), or the open thread.
-    QWidget* shown = nullptr;
-    switch (side_) {
-        case Side::None:    shown = nullptr; break;
-        // A streaming channel's People and Chat, as a channel's; the members column otherwise.
-        case Side::Members: {
-            const Channel* open = hubs_->channel(key, hubs_->openChannel());
-            shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : nullptr;
-            break;
-        }
-        case Side::Thread:  shown = threadPanel_; break;
-    }
-    // The open thread over the Pinned and Threads lists, which go (they come back from their buttons).
-    if (side_ == Side::Thread) {
+    // The open thread over the Pinned and Threads lists (they come back from their buttons); a streaming channel's
+    // People and Chat; the members column otherwise.
+    const Channel* open = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
+    QWidget* shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : nullptr;
+    if (threadShown()) {
+        shown = threadPanel_;
         page_->show(ChatPage::RightPanel::Pins, false);
         page_->show(ChatPage::RightPanel::Threads, false);
     }
     page_->setSidePanel(shown);
-
-    // While the host is away: what still works (board HubOffline).
-    if (!h->up) {
-        QStringList others;
-        for (const ServerEntry& s : hubs_->members(key).servers)
-            if (!s.fp.isEmpty() && !s.host && others.size() < 2) others << hubs_->serverName(key, s.fp);
-        QVector<MembersPanel::Fact> facts;
-        // One call each: names holding "%2" stay names.
-        facts.append({ true, others.isEmpty() ? text("label.hubFactWorks").arg(homeName())
-                                              : text("label.hubFactWorksWith").arg(homeName(), others.join(QStringLiteral(", "))) });
-        facts.append({ true, text("label.hubFactWrite").arg(homeName(), host) });
-        facts.append({ true, text("label.hubFactDelete") });
-        facts.append({ false, text("label.hubFactWait").arg(host) });
-        facts.append({ false, text("label.hubFactExpire") });
-        members_->setFrame({ text("label.hubWhileOffline").arg(host), {}, {}, {}, facts });
-        return;
-    }
-
-    // The members by server: this one first, then the host, then the rest.
-    const HubController::MembersState& m = hubs_->members(key);
-    const QString ownId = QString::number(session_->user().userId());
-    const QLocale locale;
-    QVector<HubMemberGroup> groups;
-    for (const ServerEntry& s : groupOrder(m.servers, QString())) {
-        HubMemberGroup g;
-        g.server = hubs_->serverName(key, s.fp);
-        g.serverKey = hubs_->serverKeyOf(key, s.fp);
-        g.serverIcon = hubs_->serverIconOf(key, s.fp);
-        const QString name = g.server.toUpper();
-        g.head = s.fp.isEmpty() ? text("label.hubGroupYours").arg(name, locale.toString(s.members))
-               : s.host ? text("label.hubGroupHost").arg(name, locale.toString(s.members))
-                        : text("label.hubGroupOther").arg(name, locale.toString(s.members));
-        for (const QString& memberKeyText : m.order) {
-            const int slash = memberKeyText.indexOf(QLatin1Char('/'));
-            if (memberKeyText.left(slash) != s.fp) continue;
-            // Only members whose card verifies are listed, by what it says (finding 2).
-            const Card* verified = hubs_->card(key, s.fp, memberKeyText.mid(slash + 1));
-            if (!verified) continue;
-            const Card& c = *verified;
-            HubMemberRow p;
-            p.name = c.displayName.isEmpty() ? c.username : c.displayName;
-            p.letter = c.username;
-            p.pictureHash = c.avatarHash;
-            const bool you = c.fp.isEmpty() && c.userId == ownId;
-            const QString address = c.username + QLatin1Char('@') + g.server;
-            const Rank rank = hubs_->rankOf(key, c.fp, c.userId);
-            // The owner and admins show as "hub admin" (as the board shows the creator), moderators as "hub moderator".
-            p.detail = you ? (rank >= Rank::Admin ? text("label.hubYouAdmin") : rank == Rank::Moderator ? text("label.hubYouModerator") : text("label.hubYou"))
-                        : rank >= Rank::Admin ? text("label.hubAddressAdmin").arg(address)
-                        : rank == Rank::Moderator ? text("label.hubAddressModerator").arg(address) : address;
-            p.fp = c.fp;
-            p.userId = c.userId;
-            // Everyone else's menu has their card at least; what the viewer's rank allows after it.
-            p.menu = !you;
-            if (you) g.people.prepend(p);
-            else g.people.append(p);
-            hubs_->wantPicture(key, c);
-        }
-        groups.append(g);
-    }
-    // One call: numbers as the language writes them; the servers taking part, one or n.
-    members_->rows()->show(groups);
-    members_->setFrame({ text("label.hubMembers"),
-                         m.servers.size() == 1 ? text("label.hubMembersCountOneServer").arg(locale.toString(m.total))
-                                               : text("label.hubMembersCount").arg(locale.toString(m.total), locale.toString(m.servers.size())),
-                         text("label.hubStoresNote").arg(host), text("button.hubLeave"), {} });
+    members_->refresh();
 }
 
 // --- Pins, threads and the open thread --------------------------------------------------------------
@@ -1373,9 +824,9 @@ void HubUiController::releaseThreadPanel() {
 
 void HubUiController::openThread(const QString& rootPostId) {
     if (!hubs_->openThread(rootPostId)) return;
-    setSide(Side::Thread);
+    showThread(true);
     // Once the panel is laid out beside the channel: a hidden widget takes no focus.
-    QTimer::singleShot(0, this, [this] { if (page_ && side_ == Side::Thread) threadPanel_->input()->setFocus(); });
+    QTimer::singleShot(0, this, [this] { if (page_ && threadShown()) threadPanel_->input()->setFocus(); });
 }
 
 void HubUiController::refreshThread() {
@@ -1420,14 +871,14 @@ QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId,
     const auto home = [](const char* key) { return QCoreApplication::translate("UiController", key); };
     connect(menu->addAction(menuIcon(u"user"), home("contextAction.profile.text")), &QAction::triggered, this,
             [this, fp, userId, globalPos] { showCard(fp, userId, QRect(globalPos, QSize(1, 1)), true); });
-    if (const Card* c = hubs_->card(key, fp, userId); c && people_.startDm) {
+    if (const Card* c = hubs_->card(key, fp, userId); c && lists_) {
         const bool here = fp.isEmpty() || fp == hubs_->ownFingerprint();
         const auto server = here ? std::nullopt : synapsys::network::PlexusPeersStore::instance().byFingerprint(fp);
         const QString peer = here ? userId : server && server->linked ? network::peer::remoteKey(server->tag, userId) : QString();
         const QString username = c->username;
         if (!peer.isEmpty())
             connect(menu->addAction(menuIcon(u"dm"), home("contextAction.sendMessage.text")), &QAction::triggered, this,
-                    [this, peer, username] { if (people_.startDm) people_.startDm(peer, username); });
+                    [this, peer, username] { emit lists_->requestStartDm(peer, username); });
     }
     menu->addSeparator();
 
@@ -1465,7 +916,7 @@ QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId,
     // This server's operator blocks a person of another server, linked or not (17g-6a E2E): Settings lists linked ones only.
     if (!fp.isEmpty() && isOperator_ && isOperator_() && plexusSend_) {
         // One call: a name holding "%2" stays a name.
-        QAction* block = synapsys::ui::Menu::markDanger(menu->addAction(text("action.hubBlockOn").arg(homeName())), u"block");
+        QAction* block = synapsys::ui::Menu::markDanger(menu->addAction(text("action.hubBlockOn").arg(hubs_->homeName())), u"block");
         connect(block, &QAction::triggered, this, [this, fp, userId] { confirmBlock(fp, userId); });
         dangerous << block;
     }
@@ -1490,16 +941,14 @@ void HubUiController::confirmBan(const QString& fp, const QString& userId) {
     connect(dialog, &QDialog::accepted, this, [this, dialog, key, fp, userId] {
         warnAct(hubs_->ban(key, fp, userId, dialog->removePosts()));
     });
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, page_->window(), options);
+    ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void HubUiController::confirmBlock(const QString& fp, const QString& userId) {
     const QString key = hubs_->openHub();
     const Hub* h = hubs_->hub(key);
     if (!h || fp.isEmpty() || !plexusSend_ || !isOperator_ || !isOperator_()) return;
-    auto* dialog = new HubBlockDialog(hubs_->trust().addressOf(key, fp, userId), homeName(), h->name, h->hostFp.isEmpty());
+    auto* dialog = new HubBlockDialog(hubs_->trust().addressOf(key, fp, userId), hubs_->homeName(), h->name, h->hostFp.isEmpty());
     connect(dialog, &QDialog::accepted, this, [this, fp, userId] {
         // The fingerprint as the wire writes it; this server's own people are never offered.
         const QString wire = hubs_->wireFingerprint(fp);
@@ -1508,9 +957,7 @@ void HubUiController::confirmBlock(const QString& fp, const QString& userId) {
         plexusSend_(MAGIC_PLEXUS_USER_BLOCK, QJsonObject{ { "fingerprint", synapsys::ui::plexus::fingerprintWire(wire) }, { "userId", userId },
                                                          { "blocked", true } });
     });
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, page_->window(), options);
+    ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 void HubUiController::onUserBlockAnswered(const QJsonObject& obj) {
@@ -1566,64 +1013,38 @@ void HubUiController::openChannels(const QString& key) {
                                        : result == HubController::ActError::Full ? text("error.hubWaitingFull") : HubMessageSource::errorText(QString()));
         }
     });
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, page_->window(), options);
+    ui::Overlay::openSelfTitled(dialog, page_->window());
 }
 
 // --- A member's card and a post's menu -----------------------------------------------------------------
 
-MemberCard* HubUiController::remoteCard() const {
-    return card_.data();
-}
-
 void HubUiController::showCard(const QString& fp, const QString& userId, const QRect& anchor, bool leftOf) {
     const QString key = hubs_->openHub();
     const Card* c = hubs_->card(key, fp, userId);
-    if (!c || !page_) return;
+    if (!c || !lists_) return;
 
-    // This server's people: the card this server shows them with, its own actions and all.
+    // This server's people: the card this server shows them with; another server's (or one who left): name@alias.
     const bool here = fp.isEmpty() || fp == hubs_->ownFingerprint();
-    if (here && people_.localCard && people_.localCard(userId.toULongLong(), anchor, leftOf)) return;
-
-    // Another server's person (or one who left here): the same card with name@alias; Message when their server is linked
-    // here, Block by their remote key, Add friend in its menu.
-    if (!card_) {
-        card_ = new MemberCard(session_, page_->window());
-        card_->setObjectName(QStringLiteral("hubMemberCard"));
-        connect(card_, &MemberCard::sendMessageRequested, this, [this](const QString&, const QString&) {
-            const auto server = network::PlexusPeersStore::instance().byFingerprint(cardOf_.fp);
-            const Card* shown = hubs_->card(hubs_->openHub(), cardOf_.fp, cardOf_.userId);
-            if (!server || !server->linked || !shown || !people_.startDm) return;
-            card_->hide();
-            people_.startDm(network::peer::remoteKey(server->tag, cardOf_.userId), shown->username);
-        });
-        connect(card_, &MemberCard::blockRequested, this, [this](quint64, bool block) {
-            const QString blockKey = cardOf_.fp.isEmpty() ? cardOf_.userId
-                : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(hubs_->openHub(), cardOf_.fp)), cardOf_.userId);
-            card_->hide();
-            if (people_.block && !cardOf_.userId.isEmpty()) people_.block(blockKey, block);
-        });
-    }
-    cardOf_ = { here ? QString() : fp, userId };
-    const QString server = here ? homeName() : hubs_->serverName(key, fp);
+    if (here && lists_->showMemberCardAt(userId.toULongLong(), anchor, leftOf)) return;
+    const QString server = here ? hubs_->homeName() : hubs_->serverName(key, fp);
     const auto linked = here ? std::nullopt : network::PlexusPeersStore::instance().byFingerprint(fp);
     MemberCard::Info info;
-    info.userId = standInNumber(cardOf_.fp, userId);
+    info.userId = standInNumber(here ? QString() : fp, userId);
     info.username = c->username + QLatin1Char('@') + server;
     info.displayName = c->displayName;
     info.avatarBase64 = c->avatarHash.isEmpty() ? QString() : utils::AvatarStore::instance().get(c->avatarHash);
     MemberCardView::Remote remote;
     remote.blockKey = here ? userId
                            : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(key, fp)), userId);
-    remote.fp = cardOf_.fp;
+    remote.fp = here ? QString() : fp;
     remote.userId = userId;
     remote.username = c->username;
     remote.alias = linked ? linked->alias : QString();
     remote.message = linked && linked->linked;
+    remote.peer = remote.message ? network::peer::remoteKey(linked->tag, userId) : QString();
     info.remote = remote;
     if (!c->avatarHash.isEmpty() && info.avatarBase64.isEmpty()) hubs_->wantPicture(key, *c);
-    card_->showFor(info, anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
+    lists_->showCardAt(info, anchor, leftOf);
 }
 
 }

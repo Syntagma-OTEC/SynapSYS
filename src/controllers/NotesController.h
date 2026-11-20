@@ -178,7 +178,6 @@ private:
     UiController* uiController_ = nullptr;
     Ui::ChatPage* ui_ = nullptr;
     NotebookPanel* panel_ = nullptr;
-    QTimer* flash_ = nullptr;
     QString shown_;
     SavedController* saved_ = nullptr;
     std::function<Server()> server_;

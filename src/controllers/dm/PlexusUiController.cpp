@@ -272,9 +272,7 @@ void PlexusUiController::openNewMessage() {
         emit ui_->requestStartDm(userId, name);
     });
 
-    ui::OverlayOptions options;
-    options.heading = false;
-    ui::Overlay::open(dialog, ui_->chatPage()->window(), options);
+    ui::Overlay::openSelfTitled(dialog, ui_->chatPage()->window());
 }
 
 QString PlexusUiController::userIdOf(const QString& username) const {

@@ -82,6 +82,7 @@ signals:
      * @param block Whether to block them.
      */
     void blockRequested(quint64 userId, bool block);
+    void blockKeyRequested(const QString& key, bool block);
 
     /**
      * @brief The user chose a presence, from their own card.

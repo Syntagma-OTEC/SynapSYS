@@ -126,13 +126,6 @@ NotesController::NotesController(session::ClientSession* session, MessageControl
     : QObject(parent), session_(session), messageController_(messageController), uiController_(uiController), ui_(ui) {
     panel_ = new NotebookPanel;
     uiController_->chatPage()->addSidePanel(panel_);
-
-    flash_ = new QTimer(this);
-    flash_->setSingleShot(true);
-    connect(flash_, &QTimer::timeout, this, [this] {
-        ui_->listMessages->ownDelegate()->setFlashedMessageId(QString());
-        ui_->listMessages->viewport()->update();
-    });
 }
 
 QString NotesController::text(const char* key) const {
@@ -396,11 +389,7 @@ void NotesController::showNote(const QString& noteId) {
         if (row < 0) return;
     }
 
-    const QModelIndex index = messages->index(row);
-    ui_->listMessages->scrollTo(index, QAbstractItemView::PositionAtCenter);
-    ui_->listMessages->ownDelegate()->setFlashedMessageId(noteId);
-    ui_->listMessages->viewport()->update();
-    flash_->start(1600);
+    ui_->listMessages->flash(messages->index(row));
 }
 
 bool NotesController::addNote(const QString& note) {

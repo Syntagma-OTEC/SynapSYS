@@ -282,7 +282,6 @@ private:
     bool lookupScheduled_ = false;
 
     /** @brief Ends the highlight on a message jumped to. */
-    QTimer* flashTimer_ = nullptr;
 
     /**
      * @brief Shows the open channel's slow mode and lock in the bar, and why the composer is closed.

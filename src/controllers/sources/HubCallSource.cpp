@@ -116,11 +116,11 @@ QString HubCallSource::blockedWhy(const QString& hubKey) const {
     if (h->hostFp.isEmpty()) {
         if (own_.host) return {};
         // One call each: names holding "%2" stay names.
-        return text("label.hubCallNoHost").arg(h->name, homeName());
+        return text("label.hubCallNoHost").arg(h->name, hubs_->homeName());
     }
     const auto server = network::PlexusPeersStore::instance().byFingerprint(h->hostFp);
     if (server && server->callHost) return {};
-    if (!own_.relay) return text("label.hubCallNeedsRelay").arg(h->name, homeName());
+    if (!own_.relay) return text("label.hubCallNeedsRelay").arg(h->name, hubs_->homeName());
     return text("label.hubCallNoHost").arg(h->name, hubs_->hostName(*h));
 }
 

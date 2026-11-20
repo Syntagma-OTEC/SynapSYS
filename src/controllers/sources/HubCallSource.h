@@ -28,7 +28,6 @@ namespace synapsys::controller {
         HubCallSource(HubController* hubs, VoiceController* voice, session::ClientSession* session, ui::IUserPrompts* prompts,
                       QObject* parent = nullptr);
 
-        void setHomeName(std::function<QString()> homeName) { homeName_ = std::move(homeName); }
         void setErrorText(std::function<QString(const QString&)> errorText) { errorText_ = std::move(errorText); }
         void setOwnFlags(Flags flags);
 
@@ -91,12 +90,10 @@ namespace synapsys::controller {
         void onEnded(const HubCallPlace& place, const QString& reason);
 
         QString hubName(const QString& hubKey) const;
-        QString homeName() const { return homeName_ ? homeName_() : QString(); }
 
         HubController* hubs_;
         session::ClientSession* session_;
         ui::IUserPrompts* prompts_;
-        std::function<QString()> homeName_;
         std::function<QString(const QString&)> errorText_;
         Flags own_;
         QSet<QString> listed_;   ///< Hubs whose calls were asked for on this connection.
