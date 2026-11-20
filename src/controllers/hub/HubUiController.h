@@ -1,14 +1,7 @@
 /**
  * @file HubUiController.h
  * @brief The Plexus Hub screens: the Hubs tab and its list, the Join pop-up, a hub channel's header, posts,
- *        composer and side panel, the host-offline page; 17g-6a: the members' menu with ranks, kick and ban, the hover
- *        bar's Reply in thread, Pin and Remove, the Pinned and Threads pages and the open thread beside the channel,
- *        Edit channels from the Hubs list, blocked people hidden; 17g-6b: files in the composer and in posts, Retry of a
- *        post with files, the Search page; 17g-6c: voice and streaming channels (HubCallUi); 17g-6d: an owner's Move hub…
- *        and Cancel move, the banner while a hub moves and the notice once it moved; 17h-fix: the composer's emoji picker,
- *        @ and # mentions, GIFs, a member's card, the posts' right-click menu, the right column's controls for a hub, a
- *        send's waiting state only after 5 s; P10d: a hub channel shows on the channel page's own list and composer (its
- *        posts as a model of the list's, the composer handed over); wired to HubController, which holds the state.
+ *        composer and side panel, the host-offline page; wired to HubController, which holds the state.
  * @author SashexSRB
  */
 
@@ -61,7 +54,7 @@ namespace synapsys::controller {
 
     class ComposerAttachments;
     class UiController;
-    class HubCallUi;
+    class HubCallSource;
     class HubSearchSource;
     class SearchSource;
     class VoiceController;
@@ -212,8 +205,8 @@ namespace synapsys::controller {
         /** @brief Where the open hub channel's posts go and come from (ChannelSources::current()). */
         void setChannelSources(const ChannelSources* sources) { sources_ = sources; }
 
-        /** @return The hub calls' screens; null before setVoice(). */
-        HubCallUi* callUi() const { return calls_; }
+        /** @return The hub calls' source; null before setVoice(). */
+        HubCallSource* calls() const { return calls_; }
 
         /** @brief Opens a hub's Move pop-up: its owner picks one of its servers and types its name. */
         void openMove(const QString& hubKey);
@@ -249,6 +242,10 @@ namespace synapsys::controller {
 
         /** @return Whether a waiting act shows as waiting now: failed, or old enough (SendWaitGate). */
         static bool waitShown(const hubwire::WaitingOp& op, qint64 nowMs);
+
+    signals:
+        /** @brief The open hub channel's bar was set: what the call views put in it goes back. */
+        void barApplied();
 
     private:
         /** @return The channel page's list and composer, and what the hub says over them. */
@@ -348,11 +345,6 @@ namespace synapsys::controller {
         void showWhy(const QString& rowId);
         void reactFrom(const QModelIndex& index, const QString& key);
 
-        /**
-         * @return The model's number for a member: the same for one member in every hub, never a real account's; @p salt
-         *         gives another such number for the same member (a mention of another server's person, a channel).
-         */
-        static quint64 numberOf(const QString& fp, const QString& userId, const char* salt = nullptr);
 
         /** @return This server's name. */
         QString homeName() const;
@@ -508,7 +500,7 @@ namespace synapsys::controller {
         /** @brief Stops a re-upload: what is going up is cancelled, what went up let go (review 10). */
         void abandon(const Reupload& r);
         QHash<QString, Reupload> reuploads_;  ///< By opId.
-        HubCallUi* calls_ = nullptr;         ///< Voice and streaming channels.
+        HubCallSource* calls_ = nullptr;     ///< Voice and streaming channels.
         QString jumpPost_;                   ///< A found post to go to once its channel's posts are in.
         QString jumpRoot_;                   ///< Its thread's root, for a reply.
 

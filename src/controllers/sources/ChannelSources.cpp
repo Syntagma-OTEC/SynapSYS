@@ -5,6 +5,8 @@
  */
 #include "ChannelSources.h"
 
+#include "src/controllers/hub/HubController.h"
+#include "src/controllers/sources/CallSource.h"
 #include "src/controllers/sources/HomeChannelSource.h"
 #include "src/controllers/sources/HubChannelSource.h"
 #include "src/session/ClientSession.h"
@@ -50,6 +52,32 @@ ChannelSource* ChannelSources::current() const {
 bool ChannelSources::can(ChannelAction action) const {
     const ChannelSource* source = current();
     return source && source->can(action);
+}
+
+void ChannelSources::setHomeCalls(CallSource* calls, VoiceController* voice) {
+    homeCalls_ = calls;
+    voice_ = voice;
+    connect(calls, &CallSource::changed, this, &ChannelSources::callsChanged);
+}
+
+void ChannelSources::setHubCalls(CallSource* calls) {
+    hubCalls_ = calls;
+    connect(calls, &CallSource::changed, this, &ChannelSources::callsChanged);
+}
+
+CallSource* ChannelSources::calls(const model::Place& place) const {
+    if (place.kind == model::PlaceKind::Channel) {
+        const model::ChannelType type = session_->channelType(place.id.toULongLong());
+        return type == model::ChannelType::Voice || type == model::ChannelType::Streaming ? homeCalls_ : nullptr;
+    }
+    const hubwire::Channel* channel = place.kind == model::PlaceKind::HubChannel && hubs_ ? hubs_->channel(place.hubId, place.id) : nullptr;
+    return channel && channel->isCall() ? hubCalls_ : nullptr;
+}
+
+model::Place ChannelSources::myCall() const {
+    if (!voice_ || voice_->phase() == VoiceController::Phase::Out || voice_->dmPeer() != 0) return {};
+    if (voice_->inHubCall()) return model::Place::hubChannel(voice_->hubPlace().hubKey(), voice_->hubPlace().channel);
+    return model::Place::channel(voice_->channel());
 }
 
 }

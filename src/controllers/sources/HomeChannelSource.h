@@ -8,6 +8,7 @@
 #include "src/controllers/sources/ChannelSource.h"
 #include "src/controllers/sources/HomeMessageSource.h"
 #include "src/controllers/sources/HomePinSource.h"
+#include "src/model/ChannelType.h"
 
 #include <memory>
 
@@ -31,6 +32,9 @@ namespace synapsys::controller {
 
         model::Place place() const override { return model::Place::channel(channelId_); }
         bool can(ChannelAction action) const override;
+
+        /** @return The permission @p action takes in a channel of type @p type; 0 when nothing grants it there. */
+        static quint64 permissionFor(ChannelAction action, model::ChannelType type);
         MessageSource* messages() const override { return messages_.get(); }
         PinSource* pins() const override { return pins_.get(); }
 

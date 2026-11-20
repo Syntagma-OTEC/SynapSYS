@@ -20792,10 +20792,6 @@ Reached at %2</translation>
     <context>
         <name>StreamViewController</name>
         <message>
-            <source>label.streamSomeone</source>
-            <translation>Someone</translation>
-        </message>
-        <message>
             <source>button.streamJoinVoice</source>
             <translation>Join voice</translation>
         </message>
@@ -25908,7 +25904,7 @@ Reached at %2</translation>
         </message>
     </context>
     <context>
-        <name>HubCallUi</name>
+        <name>HubCallSource</name>
         <message>
             <source>label.hubCallWhere</source>
             <translation>%1 · %2</translation>
@@ -25924,10 +25920,6 @@ Reached at %2</translation>
         <message>
             <source>label.hubCallNotHere</source>
             <translation>Voice in %1 isn&apos;t available from here.</translation>
-        </message>
-        <message>
-            <source>action.hubCallStopStream</source>
-            <translation>Stop %1&apos;s stream</translation>
         </message>
         <message>
             <source>label.hubCallHostOffline</source>

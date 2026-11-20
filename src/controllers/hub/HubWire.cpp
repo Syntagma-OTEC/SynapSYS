@@ -123,6 +123,25 @@ QString cleanName(const QString& text, int max) {
     return synapsys::text::displayName(text.left(max * 4), max);
 }
 
+
+quint64 standInNumber(const QString& fp, const QString& userId, const char* salt) {
+
+    const QByteArray key = (salt ? QByteArray(salt) + ':' : QByteArray()) + memberKey(fp, userId).toUtf8();
+
+    unsigned char h[8];
+
+    crypto_generichash(h, sizeof(h), reinterpret_cast<const unsigned char*>(key.constData()), static_cast<unsigned long long>(key.size()),
+
+                       nullptr, 0);
+
+    quint64 n = 0;
+
+    for (unsigned char b : h) n = (n << 8) | b;
+
+    return (n & 0x3FFFFFFFFFFFFFFFULL) | 0x4000000000000000ULL;
+
+}
+
 bool isEmoji(const QString& emoji) {
     if (emoji.isEmpty() || emoji.toUtf8().size() > kEmojiBytesMax) return false;
     if (emoji.startsWith(QLatin1String("c:"))) return false;   // a server's own emoji means nothing on another

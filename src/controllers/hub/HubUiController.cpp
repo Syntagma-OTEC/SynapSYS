@@ -10,7 +10,7 @@
 #include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/PlexusPeople.h"
-#include "src/controllers/hub/HubCallUi.h"
+#include "src/controllers/sources/HubCallSource.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/model/Role.h"
 #include "src/network/AttachmentTransfer.h"
@@ -86,7 +86,6 @@
 #include <QToolButton>
 #include <QTimer>
 
-#include <sodium.h>
 
 #include <algorithm>
 #include <utility>
@@ -908,17 +907,6 @@ QString HubUiController::homeName() const {
     return homeName_ ? homeName_() : QString();
 }
 
-quint64 HubUiController::numberOf(const QString& fp, const QString& userId, const char* salt) {
-    // 62 bits of BLAKE2b with bit 62 set: no server hands out such an id, and one member is one number everywhere.
-    const QByteArray key = (salt ? QByteArray(salt) + ':' : QByteArray()) + memberKey(fp, userId).toUtf8();
-    unsigned char h[8];
-    crypto_generichash(h, sizeof(h), reinterpret_cast<const unsigned char*>(key.constData()), static_cast<unsigned long long>(key.size()),
-                       nullptr, 0);
-    quint64 n = 0;
-    for (unsigned char b : h) n = (n << 8) | b;
-    return (n & 0x3FFFFFFFFFFFFFFFULL) | 0x4000000000000000ULL;
-}
-
 QString HubUiController::addressOf(const QString& hubKey, const QString& fp, const QString& userId) const {
     const Card* c = hubs_->card(hubKey, fp, userId);
     const QString name = c ? c->username : QLatin1Char('#') + userId;
@@ -1011,7 +999,7 @@ void HubUiController::editLast(DynQTextEdit* edit) {
     if (!(reply ? threadEditing_ : editing_).isEmpty() || (t.files && !t.files->isEmpty())) return;
     UiMessageModel* rows = reply ? threadModel_ : model_;
     UiMessageView* shown = reply ? threadPanel_->view() : list();
-    const quint64 self = numberOf(QString(), QString::number(session_->user().userId()));
+    const quint64 self = standInNumber(QString(), QString::number(session_->user().userId()));
     for (int row = rows->rowCount() - 1; row >= (reply ? 1 : 0); --row) {
         const QModelIndex index = rows->index(row);
         const QString id = index.data(UiMessageModel::MessageIdRole).toString();
@@ -1129,17 +1117,13 @@ void HubUiController::connectSignals() {
 
     connect(page_->hubsPage(), &HubsPage::channelClicked, this, [this](const QString& key, const QString& channelId) {
         openChannel(key, channelId);
-        // A voice channel's row joins its call too.
-        if (calls_) calls_->activate(key, channelId);
     });
-    // Hub calls: who is in each, under its row; the call panel opens its channel.
+    // Hub calls: who is in each, under its row.
     if (calls_) {
-        calls_->connectSignals();
-        connect(calls_, &HubCallUi::peopleChanged, page_->hubsPage(), [this, list = QPointer<HubsPage>(page_->hubsPage())](const QString& key,
+        connect(calls_, &HubCallSource::peopleChanged, page_->hubsPage(), [this, list = QPointer<HubsPage>(page_->hubsPage())](const QString& key,
                                                                                                                          const QString& channelId) {
             if (list) list->setCallPeople(key, channelId, calls_->peopleOf(key, channelId));
         });
-        connect(calls_, &HubCallUi::openChannelRequested, this, &HubUiController::openChannel);
     }
     connect(page_->hubsPage(), &HubsPage::joinClicked, this, &HubUiController::openJoin);
     connect(page_->hubsPage(), &HubsPage::leaveRequested, this, &HubUiController::confirmLeave);
@@ -1209,9 +1193,7 @@ void HubUiController::connectSignals() {
         dropTray(gif_);
         gifsToSend_.clear();
         if (card_) card_->hide();
-        // The streaming channel's header buttons go with the hub; the right column's buttons as the place left
-        // has them (nothing open: no pins or threads to list).
-        if (calls_) calls_->showOpen();
+        // The right column's buttons as the place left has them (nothing open: no pins or threads to list).
         if (session_->currentChannelId() == 0 && session_->currentDmPeerId().isEmpty())
             page_->button(ChatPage::RightPanel::Threads)->setEnabled(false);
         jumpPost_.clear();
@@ -1613,7 +1595,7 @@ void HubUiController::pageGone() {
 
 void HubUiController::setVoice(VoiceController* voice) {
     if (calls_ || !voice) return;
-    calls_ = new HubCallUi(hubs_, voice, page_, session_, prompts_, this);
+    calls_ = new HubCallSource(hubs_, voice, session_, prompts_, this);
     calls_->setHomeName([this] { return homeName(); });
 }
 
@@ -1808,9 +1790,11 @@ void HubUiController::openChannel(const QString& hubKey, const QString& channelI
     showRows(true);
     page_->sidebarSwitch()->setPage(SidebarSwitch::Page::Hubs);
     page_->hubsPage()->setChosen(hubKey, channelId);
+    // A call channel's panels as a channel's, its call asked for.
+    if (const Channel* c = hubs_->channel(hubKey, channelId); c && c->isCall()) page_->showChannelView(c->kind);
+    if (calls_) calls_->listCalls(hubKey);
     refreshOpen();
     refreshPosts();
-    if (calls_) calls_->showOpen();
 
     // After whatever the channel's leaving set in the header on its way out.
     QTimer::singleShot(0, this, [this] {
@@ -1859,7 +1843,7 @@ void HubUiController::applyBar() {
     if (c->isCall())
         page_->channelBar()->setHubCall(c->kind == model::ChannelType::Voice ? model::ChannelType::Voice : model::ChannelType::Streaming);
     // A streaming channel's buttons and tabs after the bar was set (setHub() clears its tabs).
-    if (calls_) calls_->refreshBar();
+    emit barApplied();
     applySideButtons();
 }
 
@@ -1874,6 +1858,7 @@ void HubUiController::refreshOpen() {
 
     applyBar();
     bar->setOffline(!h->up, host, h->name, h->since);
+    bar->setCallNote(c->isCall() && calls_ ? calls_->blockedWhy(h->key()) : QString());
 
     // A move: its banner while it runs, posting paused; once it moved, the notice until it is closed.
     const bool moving = h->moving.has_value();
@@ -1931,7 +1916,7 @@ void HubUiController::refreshOpen() {
 // --- The posts -----------------------------------------------------------------------------------------------
 
 quint64 HubUiController::authorOf(const QString& key, const QString& fp, const QString& userId, bool* added) {
-    const quint64 n = numberOf(fp, userId);
+    const quint64 n = standInNumber(fp, userId);
     if (authors_.contains(n)) return n;
     if (added) *added = true;
     persons_.insert(n, { fp, userId });
@@ -1999,7 +1984,7 @@ model::Message HubUiController::messageFor(const QString& key, const Post& p, Ch
     if (!p.isReply() && p.replies > 0) m.setThreadId(p.postId);
 
     // The host's counts as they are (D6, finding 1): this account named when it reacted, the number carried apart.
-    const quint64 self = numberOf(QString(), QString::number(session_->user().userId()));
+    const quint64 self = standInNumber(QString(), QString::number(session_->user().userId()));
     QVector<model::Reaction> reactions;
     for (const Reaction& r : p.reactions) {
         model::Reaction shown;
@@ -2032,7 +2017,7 @@ void HubUiController::refreshPosts() {
     if (!h) return;
     const HubController::MembersState& members = hubs_->members(key);
     const QString ownId = QString::number(session_->user().userId());
-    const quint64 self = numberOf(QString(), ownId);
+    const quint64 self = standInNumber(QString(), ownId);
     const QString host = hubs_->hostName(*h);
 
     // Where the reader is: kept when older posts come in above.
@@ -2464,7 +2449,7 @@ void HubUiController::refreshThread() {
     const QVector<WaitingOp> waiting = hubs_->waitingReplies();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     rows.append(waitingRows(key, waiting, now));
-    const quint64 self = numberOf(QString(), ownId);
+    const quint64 self = standInNumber(QString(), ownId);
     if (!names_.contains(self)) authorOf(key, QString(), ownId);
     threadDelegate_->setCurrentUsername(names_.value(self));
     threadModel_->setOwnUserId(self);
@@ -2712,7 +2697,7 @@ QString HubUiController::showMentions(const QString& key, const QString& words) 
             typed_.insert(n, QLatin1Char('@') + c->username);
         } else {
             // Another server's person as name@alias, never a name alone: a number of its own, not their author entry's.
-            n = numberOf(fp, userId, "mention");
+            n = standInNumber(fp, userId, "mention");
             const QString address = c->username + QLatin1Char('@') + hubs_->serverName(key, fp);
             if (names_.value(n) != address) {
                 names_.insert(n, address);
@@ -2726,7 +2711,7 @@ QString HubUiController::showMentions(const QString& key, const QString& words) 
     }, [&](const QString& channelId) -> QString {
         const Channel* ch = hubs_->channel(key, channelId);
         if (!ch) return neutral.channel;
-        const quint64 n = numberOf(QString(), channelId, "channel");
+        const quint64 n = standInNumber(QString(), channelId, "channel");
         const QString number = QString::number(n);
         channelOf_.insert(n, channelId);
         typed_.insert(n, QLatin1Char('#') + ch->name);
@@ -2827,7 +2812,7 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
     const QString server = here ? homeName() : hubs_->serverName(key, fp);
     const auto linked = here ? std::nullopt : network::PlexusPeersStore::instance().byFingerprint(fp);
     MemberCard::Info info;
-    info.userId = numberOf(cardOf_.fp, userId);
+    info.userId = standInNumber(cardOf_.fp, userId);
     info.username = c->username + QLatin1Char('@') + server;
     info.displayName = c->displayName;
     info.avatarBase64 = c->avatarHash.isEmpty() ? QString() : utils::AvatarStore::instance().get(c->avatarHash);

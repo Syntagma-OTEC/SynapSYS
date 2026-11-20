@@ -10,85 +10,40 @@
 #include <QSet>
 #include <QVector>
 
-#include <functional>
-
 class ChatPage;
 class QShortcut;
 class StreamGrid;
 class StreamWindow;
 struct CallFace;
-class UsersTreeModel;
 
 namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
+    class CallSource;
     class VoiceController;
     struct CallMember;
 
     /**
      * @class StreamViewController
-     * @brief Shows a streaming channel: who is live, Watch or Join voice, the tiles, and going live.
-     *
-     * Reads VoiceController and draws on ChatPage's StreamPanel; asks the
-     * engine only for the pictures on screen, each at the size its tile
-     * needs (a small tile the small layer, a big one the full one). The
-     * channel bar's two buttons are this controller's while a streaming
-     * channel is open: Join voice, and Start streaming with its menu; so
-     * are its Grid and Focus tabs while in the call.
-     *
-     * What each tile's menu sets is for this device alone: a paused picture
-     * is not received at all, a fixed quality asks for that layer whatever
-     * the tile's size. Both last for the call; Screen, Camera or Both is
-     * kept on the device (voice::settings::streamShowFor).
+     * @brief Shows a streaming channel, a channel's or a hub channel's (through its CallSource): who is live, Watch or Join
+     *        voice, the tiles, going live, the bar's buttons, windows and theater; asks the engine only for the pictures on
+     *        screen, each at the size its tile needs.
      */
     class StreamViewController : public QObject {
         Q_OBJECT
 
     public:
-        StreamViewController(VoiceController* voice, ChatPage* page, UsersTreeModel* members,
-                             session::ClientSession* session, const ChannelSources* sources, QObject* parent = nullptr);
+        StreamViewController(VoiceController* voice, ChatPage* page, session::ClientSession* session, const ChannelSources* sources,
+                             QObject* parent = nullptr);
 
         void connectSignals();
 
         /** @brief What the People tab says of those watching together, beside their names: in step, or loading. */
         void setWatchNotes(const QHash<quint64, QString>& notes);
 
-        /**
-         * @struct HubSource
-         * @brief A Plexus Hub streaming call as this page's data: the page, its windows, theatre and
-         *        Start streaming's menu are this controller's for a hub call too; who is live and how one goes live come
-         *        from here.
-         */
-        struct HubSource {
-            std::function<bool()> streamingOpen;                   ///< A hub streaming channel is the page.
-            std::function<bool()> inCall;                          ///< And this device is in its call.
-            std::function<QVector<CallFace>()> live;             ///< Who is live in the hub call, as tiles (this device's own marked).
-            std::function<QString()> name;                         ///< The call's channel, for the windows' titles.
-            std::function<void(bool camera)> goLive;               ///< The hub's Go live pop-up.
-            std::function<void(quint64, const QPoint&)> menu;      ///< A person's menu.
-            std::function<void(quint64)> resume;                   ///< A paused stream received again.
-            std::function<void()> changed;                         ///< What the hub page shows changed (a window, theatre).
-        };
-        void setHubSource(HubSource source) { hub_ = std::move(source); }
-
-        /** @return The windows' tiles, each at its size: a hub call asks for their pictures too (HubCallUi). */
-        QVector<StreamPanel::TileSize> windowTiles() const;
-
-        /** @return Whether theatre is on. */
-        bool theatre() const { return theatre_; }
-
-        /** @return Whether @p userId's stream is in a window of its own. */
-        bool poppedOut(quint64 userId) const { return popped_.value(userId) != nullptr; }
-
-        /** @brief A hub call channel opened or left (HubCallUi): the bar's buttons, theatre and windows follow. */
-        void hubPlaceChanged() { refresh(); }
-
-        /** @brief Start streaming's menu, under the bar's button: a channel's, or a hub streaming channel's. */
-        void showStartMenu();
-
-        /** @return The People tab's line for someone live: "<title or what they show> · <n> watching". */
-        static QString liveDetail(const QString& title, bool you, bool screen, int others);
+        /** @brief Shows the open place again: its bar was just set (a hub channel's bar is set after it opens). */
+        void refresh();
 
     signals:
         /** @brief The settings button beside the round controls: Voice and video. */
@@ -101,19 +56,25 @@ namespace synapsys::controller {
         void watchWindowRequested(bool fullScreen);
 
     private:
-        /** @return Whether a Plexus Hub channel is the page: the call panels are HubCallUi's then. */
-        bool hubPage() const;
+        /** @return The People tab's line for someone live: "<title or what they show> · <n> watching". */
+        static QString liveDetail(const QString& title, bool you, bool screen, int others);
 
-        /** @return Whether a hub streaming channel is the page and this device is in its call. */
-        bool inHubStreaming() const;
+        /** @return The windows' tiles, each at its size. */
+        QVector<StreamPanel::TileSize> windowTiles() const;
 
-        /** @return Whether the open channel is a streaming channel. */
-        bool streamingOpen() const;
+        /** @return The open place's call source when it is a streaming channel; nullptr otherwise. */
+        CallSource* streamingOpen() const;
 
-        /** @return Whether this device is in the open channel's call. */
+        /** @return Whether this device is in the open place's call and connected. */
         bool inThisCall() const;
 
-        void refresh();
+        /** @brief A tile's sound button, its Screen/Camera/Both pick, its Resume: for this device, then shown again. */
+        void toggleSound(quint64 userId);
+        void pickShow(quint64 userId, StreamShow show);
+        void resume(quint64 userId);
+
+        /** @brief Start streaming's menu, under the bar's button. */
+        void showStartMenu();
 
         /** @brief Takes or gives back the channel bar's buttons as the open channel asks. */
         void placeChanged();
@@ -130,8 +91,8 @@ namespace synapsys::controller {
         /** @brief Someone's menu, from their tile or their row: volumes, pause, quality, and a moderator's stop. */
         void showStreamMenu(quint64 userId, const QPoint& globalPos);
 
-        /** @return Who is live in @p channelId's call, as their tiles show them on this device. */
-        QVector<CallFace> liveIn(quint64 channelId) const;
+        /** @return Who is live in @p place's call, as their tiles show them on this device. */
+        QVector<CallFace> liveIn(const model::Place& place) const;
 
         /** @brief The screen shared in one's voice room that this device watches, as the room panel's tile. */
         void refreshRoomShare();
@@ -156,7 +117,7 @@ namespace synapsys::controller {
         void connectWindow(StreamWindow* window);
 
         /** @brief The People tab: who is live, who talks along, who only watches. */
-        void refreshSide(const QVector<CallMember>& members, quint64 me);
+        void refreshSide(const model::Place& place);
 
         /** @brief How a picture is received: Auto follows the tile, the others are fixed. */
         enum class Quality { Auto = 0, Full = 1, Low = 2 };
@@ -167,7 +128,6 @@ namespace synapsys::controller {
         VoiceController* voice_;
         QHash<quint64, QString> watchNotes_;
         QPointer<ChatPage> page_;
-        UsersTreeModel* members_;
         session::ClientSession* session_;
         const ChannelSources*   sources_;
         int lastLevel_ = 1;  ///< The quality last picked: the camera button uses it, and a switch keeps it.
@@ -177,9 +137,7 @@ namespace synapsys::controller {
         quint64 focused_ = 0;             ///< The large tile in Focus.
         QSet<quint64> paused_;            ///< Not received.
         QHash<quint64, Quality> quality_; ///< Fixed by the menu; Auto otherwise.
-        quint64 call_ = 0;                ///< The call the above belongs to.
-        QString hubCall_;                 ///< A hub call's key, when the call is a hub's.
-        HubSource hub_;
+        model::Place call_;               ///< The call the above belongs to.
         bool theatre_ = false;
         QString callName_;                ///< The call's channel, as its windows' titles name it.
         QHash<quint64, QPointer<StreamWindow>> popped_;  ///< Popped out, by whose stream.

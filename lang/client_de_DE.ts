@@ -20792,10 +20792,6 @@ Erreicht unter %2</translation>
     <context>
         <name>StreamViewController</name>
         <message>
-            <source>label.streamSomeone</source>
-            <translation>Jemand</translation>
-        </message>
-        <message>
             <source>button.streamJoinVoice</source>
             <translation>Sprachchat beitreten</translation>
         </message>
@@ -25908,7 +25904,7 @@ Erreicht unter %2</translation>
         </message>
     </context>
     <context>
-        <name>HubCallUi</name>
+        <name>HubCallSource</name>
         <message>
             <source>label.hubCallWhere</source>
             <translation>%1 · %2</translation>
@@ -25924,10 +25920,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.hubCallNotHere</source>
             <translation>Sprache in %1 ist von hier aus nicht verfügbar.</translation>
-        </message>
-        <message>
-            <source>action.hubCallStopStream</source>
-            <translation>Stream von %1 beenden</translation>
         </message>
         <message>
             <source>label.hubCallHostOffline</source>

@@ -82,7 +82,8 @@
 #include "src/ui/components/views/DmConversationsView.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/dm/PlexusUiController.h"
-#include "src/controllers/hub/HubCallUi.h"
+#include "src/controllers/sources/HomeCallSource.h"
+#include "src/controllers/sources/HubCallSource.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubUiController.h"
 #include "src/ui/components/models/UsersTreeModel.h"
@@ -850,9 +851,11 @@ void AppController::connectSignals() {
     // Calls in voice channels, and how they are shown.
     voiceController_ = new synapsys::controller::VoiceController(messageController, socketManager, session_, prompts_, this);
     voiceController_->connectSignals();
+    auto* homeCalls = new synapsys::controller::HomeCallSource(voiceController_, session_, uiController->getUsersTreeModel(),
+                                                               uiController->getChannelModel(), this);
+    channelSources_->setHomeCalls(homeCalls, voiceController_);
     voiceViewController_ = new synapsys::controller::VoiceViewController(voiceController_, uiController->chatPage(), ui->channelTree,
-                                                                         uiController->getChannelModel(),
-                                                                         uiController->getUsersTreeModel(), session_, channelSources_, this);
+                                                                         session_, channelSources_, this);
     voiceViewController_->connectSignals();
 
     // To another saved server in place: the header's menu, Ctrl+K, Ctrl+1–9 and Ctrl+Tab.
@@ -904,9 +907,12 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::loginSuccessful, this, &AppController::refreshServerColumn, Qt::QueuedConnection);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
-    connect(voiceViewController_, &synapsys::controller::VoiceViewController::openChannelRequested, this, &AppController::openChannel);
-    streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(),
-                                                                           uiController->getUsersTreeModel(), session_, channelSources_, this);
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::openPlaceRequested, this, [this](const synapsys::model::Place& place) {
+        if (place.kind == synapsys::model::PlaceKind::HubChannel) hubUiController_->openChannel(place.hubId, place.id);
+        else openChannel(place.id);
+    });
+    streamViewController_ = new synapsys::controller::StreamViewController(voiceController_, uiController->chatPage(), session_,
+                                                                           channelSources_, this);
     streamViewController_->connectSignals();
 
     // Watch together, in a streaming channel's call.
@@ -924,7 +930,7 @@ void AppController::connectSignals() {
     dmCallController_ = new synapsys::controller::DmCallController(voiceController_, dmMessageController_, dmConversationController_,
                                                                    uiController->chatPage(), uiController->getUsersTreeModel(),
                                                                    session_, prompts_, this);
-    dmCallController_->setChannelNames([this](quint64 id) { return voiceViewController_->channelName(id); });
+    dmCallController_->setChannelNames([homeCalls](quint64 id) { return homeCalls->name(synapsys::model::Place::channel(id)); });
     dmCallController_->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
 
@@ -1161,8 +1167,10 @@ void AppController::connectSignals() {
     };
     voiceController_->setHubSide(hubCalls);
     hubUiController_->setVoice(voiceController_);
-    // A hub streaming call's windows, theatre and Start streaming are the channel page's controller's.
-    if (auto* calls = hubUiController_->callUi()) calls->setStreamView(streamViewController_);
+    // Hub calls show on the channel page's own call views.
+    if (auto* calls = hubUiController_->calls()) channelSources_->setHubCalls(calls);
+    connect(hubUiController_, &synapsys::controller::HubUiController::barApplied, streamViewController_,
+            &synapsys::controller::StreamViewController::refresh);
     connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
             &synapsys::controller::HubUiController::setHomeMaxBytes);
     // Its channels show on the channel page's own list and composer.
@@ -1170,12 +1178,11 @@ void AppController::connectSignals() {
     composerController_->setHandover(hubUiController_);
     threadComposer_->setHandover(hubUiController_);
     hubUiController_->connectSignals();
-    if (auto* calls = hubUiController_->callUi()) {
+    if (auto* calls = hubUiController_->calls()) {
         connect(messageController, &MessageController::ownCallFlagsReceived, calls, [calls](bool host, bool relay) {
             calls->setOwnFlags({ host, relay });
         });
-        connect(messageController, &MessageController::loginSuccessful, calls, &synapsys::controller::HubCallUi::onConnected);
-        connect(calls, &synapsys::controller::HubCallUi::voiceSettingsRequested, this, openVoiceSettings);
+        connect(messageController, &MessageController::loginSuccessful, calls, &synapsys::controller::HubCallSource::onConnected);
         calls->setErrorText([this](const QString& error) { return messageController->getErrorMessage(error); });
     }
 
@@ -1743,19 +1750,14 @@ QString AppController::callPlace() const {
     if (voiceController_->phase() == VoiceController::Phase::Out) return {};
     if (voiceController_->dmPeer() != 0) return text("label.switchCallPlaceDm");
 
-    // A hub call: "Workbench · Open Workshop".
-    if (voiceController_->inHubCall() && hubUiController_ && hubUiController_->callUi()) {
-        const QString where = hubUiController_->callUi()->callWhere();
-        if (!where.isEmpty()) return where;
-    }
-
-    // "Lounge", or "Lounge › Raid team" in a room.
-    const quint64 channel = voiceController_->channel();
-    QString place = voiceViewController_->channelName(channel);
-    const quint64 me = quint64(session_->user().userId());
-    for (const auto& member : voiceController_->members(channel))
+    // "Lounge", "Lounge › Raid team" in a room, or a hub call's "Workbench · Open Workshop".
+    const synapsys::model::Place mine = channelSources_->myCall();
+    auto* calls = channelSources_->calls(mine);
+    QString place = calls ? calls->where(mine) : QString();
+    const quint64 me = calls ? calls->me(mine) : 0;
+    for (const auto& member : calls ? calls->members(mine) : QVector<synapsys::controller::CallMember>())
         if (member.userId == me && member.roomId != 0)
-            place += QStringLiteral(" \u203A ") + voiceViewController_->roomName(channel, member.roomId);
+            place += QStringLiteral(" \u203A ") + voiceViewController_->roomName(mine, member.roomId);
     return place.isEmpty() ? text("label.switchCallPlaceDm") : place;
 }
 

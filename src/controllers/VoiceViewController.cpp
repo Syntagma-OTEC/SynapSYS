@@ -2,8 +2,8 @@
 #include "src/theme/Typography.h"
 
 #include "VoiceController.h"
+#include "src/controllers/sources/CallSource.h"
 
-#include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/DisplayPrefs.h"
@@ -19,7 +19,6 @@
 #include "src/ui/components/elements/Voice/VoicePainting.h"
 #include "src/ui/components/elements/Voice/VoiceRoomsPanel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/voice/VoiceSettings.h"
@@ -30,7 +29,6 @@
 #include <QKeySequence>
 #include <QPainter>
 #include <QSlider>
-#include <QStandardItemModel>
 #include <QTreeView>
 #include <QWidgetAction>
 
@@ -48,6 +46,7 @@ namespace {
     public:
         MenuHeader(const CallFace& face, const QString& where, QWidget* parent) : QWidget(parent), face_(face), where_(where) {
             setObjectName(QStringLiteral("voiceMenuHeader"));
+            setAccessibleName(face.name);
             setFixedHeight(44);
             setMinimumWidth(258);
         }
@@ -82,18 +81,19 @@ namespace {
     };
 }
 
-VoiceViewController::VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
-                                         UsersTreeModel* members, session::ClientSession* session, const ChannelSources* sources, QObject* parent)
-    : QObject(parent), voice_(voice), page_(page), channelTree_(channelTree), channels_(channels), members_(members),
-      session_(session), sources_(sources) {
-    Q_ASSERT(voice_ && page_ && channelTree_ && channels_ && members_ && session_);
+VoiceViewController::VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, session::ClientSession* session,
+                                         const ChannelSources* sources, QObject* parent)
+    : QObject(parent), voice_(voice), page_(page), channelTree_(channelTree), session_(session), sources_(sources) {
+    Q_ASSERT(voice_ && page_ && channelTree_ && session_ && sources_);
 }
 
 void VoiceViewController::connectSignals() {
     // The faces under each voice channel in the list.
     if (auto* delegate = dynamic_cast<ChannelItemDelegate*>(channelTree_->itemDelegate()))
         delegate->setCallFaces([this](const QModelIndex& channel) {
-            QVector<CallFace> faces = facesOf(channel.data(PersistentIdRole).toString().toULongLong());
+            const model::Place place = model::Place::channel(channel.data(PersistentIdRole).toString().toULongLong());
+            CallSource* calls = sources_->calls(place);
+            QVector<CallFace> faces = calls ? calls->faces(place) : QVector<CallFace>();
             for (CallFace& f : faces) f.picture = voicepaint::face(f, 20, 1.0);
             return faces;
         });
@@ -114,10 +114,11 @@ void VoiceViewController::connectSignals() {
     });
     // Who talks changes often: only the rings are drawn again, so a drag in the rooms goes on.
     connect(voice_, &VoiceController::speakingChanged, this, [this] {
-        const quint64 open = session_->currentChannelId();
-        if (page_ && open != 0 && session_->channelType(open) == model::ChannelType::Voice) {
+        const model::Place open = session_->currentPlace();
+        CallSource* calls = sources_->calls(open);
+        if (page_ && calls && !calls->streaming(open)) {
             QSet<quint64> talking;
-            for (const CallMember& m : voice_->members(open))
+            for (const CallMember& m : calls->members(open))
                 if (voice_->speaking(m.userId)) talking.insert(m.userId);
             page_->voiceRooms()->setSpeaking(talking);
         }
@@ -128,56 +129,53 @@ void VoiceViewController::connectSignals() {
         refreshSelf();
     });
     // Once more after the page has laid out the channel: it shows the rooms, and the watched screen goes in their place.
-    connect(session_, &session::ClientSession::currentChannelChanged, this, [this] {
+    connect(session_, &session::ClientSession::placeChanged, this, [this] {
         refreshRooms();
         QMetaObject::invokeMethod(this, &VoiceViewController::refreshRooms, Qt::QueuedConnection);
     });
-    connect(members_, &UsersTreeModel::membersChanged, this, [this] {
+    connect(sources_, &ChannelSources::callsChanged, this, [this] {
         refreshRooms();
+        refreshSelf();
 
         // Names and pictures change what is drawn, not how tall a row is.
         if (channelTree_) channelTree_->viewport()->update();
     });
 
-    connect(voice_, &VoiceController::roomsChanged, this, [this](quint64 channelId) {
-        if (channelId == session_->currentChannelId()) refreshRooms();
-    });
+    connect(voice_, &VoiceController::roomsChanged, this, &VoiceViewController::refreshRooms);
     connect(voice_, &VoiceController::routeChanged, this, &VoiceViewController::refreshRooms);
 
-    // The page's call panels serve a Plexus Hub's call channel too: their clicks are not this
-    // controller's while a hub channel is the page.
-    const auto hubPage = [this] { return page_ && page_->isHubShown(); };
     VoiceRoomsPanel* rooms = page_->voiceRooms();
-    connect(rooms, &VoiceRoomsPanel::roomActivated, this, [this, hubPage](quint64 roomId) {
-        if (!hubPage()) voice_->moveTo(session_->currentChannelId(), roomId);
+    connect(rooms, &VoiceRoomsPanel::roomActivated, this, [this](quint64 roomId) {
+        const model::Place open = session_->currentPlace();
+        if (CallSource* calls = sources_->calls(open)) calls->joinRoom(open, roomId);
     });
-    connect(rooms, &VoiceRoomsPanel::personMenuRequested, this, [this, hubPage](quint64 userId, const QPoint& at) {
-        if (!hubPage()) showPersonMenu(userId, at);
+    connect(rooms, &VoiceRoomsPanel::personMenuRequested, this, &VoiceViewController::showPersonMenu);
+    connect(rooms, &VoiceRoomsPanel::roomMenuRequested, this, &VoiceViewController::showRoomMenu);
+    connect(rooms, &VoiceRoomsPanel::roomSettingsRequested, this, &VoiceViewController::editRoom);
+    connect(rooms, &VoiceRoomsPanel::addRoomRequested, this, [this] { editRoom(0); });
+    connect(rooms, &VoiceRoomsPanel::stageSelfRequested, voice_, &VoiceController::stageSelf);
+    connect(rooms, &VoiceRoomsPanel::watchRequested, this, [this](quint64) {
+        const model::Place open = session_->currentPlace();
+        if (CallSource* calls = sources_->calls(open)) calls->watch(open, calls->sharer(open));
     });
-    connect(rooms, &VoiceRoomsPanel::roomMenuRequested, this, [this, hubPage](quint64 roomId, const QPoint& at) {
-        if (!hubPage()) showRoomMenu(roomId, at);
+    connect(page_->roomShare(), &RoomSharePanel::backClicked, this, [this] {
+        const model::Place mine = sources_->myCall();
+        if (CallSource* calls = sources_->calls(mine)) calls->watch(mine, 0);
     });
-    connect(rooms, &VoiceRoomsPanel::roomSettingsRequested, this, [this, hubPage](quint64 roomId) { if (!hubPage()) editRoom(roomId); });
-    connect(rooms, &VoiceRoomsPanel::addRoomRequested, this, [this, hubPage] { if (!hubPage()) editRoom(0); });
-    connect(rooms, &VoiceRoomsPanel::stageSelfRequested, this, [this, hubPage](const QString& action) { if (!hubPage()) voice_->stageSelf(action); });
-    connect(rooms, &VoiceRoomsPanel::watchRequested, this, [this, hubPage](quint64) { if (!hubPage()) voice_->watchScreen(voice_->roomSharer()); });
-    connect(page_->roomShare(), &RoomSharePanel::backClicked, this, [this, hubPage] { if (!hubPage()) voice_->watchScreen(0); });
-    connect(rooms, &VoiceRoomsPanel::personDropped, this, [this, hubPage](quint64 userId, quint64 roomId) {
-        if (hubPage()) return;
-        const quint64 me = quint64(session_->user().userId());
-        voice_->moveTo(session_->currentChannelId(), roomId, userId == me ? 0 : userId);
+    connect(rooms, &VoiceRoomsPanel::personDropped, this, [this](quint64 userId, quint64 roomId) {
+        const quint64 channel = session_->currentChannelId();
+        if (channel != 0) voice_->moveTo(channel, roomId, userId == quint64(session_->user().userId()) ? 0 : userId);
     });
     if (rooms->parentWidget()) rooms->parentWidget()->installEventFilter(this);
 
     VoiceConnectedPanel* connected = page_->voiceConnected();
     connect(connected, &VoiceConnectedPanel::leaveRequested, voice_, &VoiceController::leave);
     connect(connected, &VoiceConnectedPanel::shareRequested, this, [this] {
-        if (voice_->inHubCall()) return;  // A hub call's panel is HubCallUi's.
         if (voice_->showing(voice::VideoKind::Screen)) voice_->stopLive(voice::VideoKind::Screen);
         else openRoomShare();
     });
     connect(connected, &VoiceConnectedPanel::openRequested, this, [this] {
-        if (voice_->channel() != 0) emit openChannelRequested(QString::number(voice_->channel()));
+        if (const model::Place mine = sources_->myCall(); mine.isValid()) emit openPlaceRequested(mine);
     });
 
     SelfPanel* self = page_->selfPanel();
@@ -195,64 +193,29 @@ bool VoiceViewController::eventFilter(QObject* watched, QEvent* event) {
     return QObject::eventFilter(watched, event);
 }
 
-QVector<CallFace> VoiceViewController::facesOf(quint64 channelId) const {
-    QVector<CallFace> out;
-    const quint64 me = quint64(session_->user().userId());
-    for (const CallMember& m : voice_->members(channelId)) {
-        CallFace f;
-        f.userId = m.userId;
-        f.username = members_->usernameOf(m.userId);
-        f.name = members_->shownNameOf(m.userId);
-        if (f.name.isEmpty()) f.name = text("label.voiceSomeone");
-        f.avatar = members_->avatarOf(m.userId);
-        f.you = m.userId == me;
-        f.speaking = voice_->speaking(m.userId);
-        f.muted = m.muted;
-        f.deafened = m.deafened;
-        f.serverMuted = m.serverMuted;
-        f.serverDeafened = m.serverDeafened;
-        f.whispering = channelId == voice_->channel() && voice_->whisperingToMe(m.userId);
-        f.live = m.live();
-        f.onStage = m.onStage;
-        f.handSinceMs = m.handSinceMs;
-        out.append(f);
-    }
-    return out;
-}
-
-QString VoiceViewController::channelName(quint64 channelId) const {
-    for (int cat = 0; cat < channels_->rowCount(); ++cat) {
-        const QStandardItem* category = channels_->item(cat);
-        for (int row = 0; category && row < category->rowCount(); ++row) {
-            const QStandardItem* item = category->child(row);
-            if (item && item->data(PersistentIdRole).toString().toULongLong() == channelId) return item->text();
-        }
-    }
-    return {};
-}
-
-QString VoiceViewController::roomName(quint64 channelId, quint64 roomId) const {
-    if (roomId == 0) return QCoreApplication::translate("VoiceRoomsPanel", "label.voiceLobby");
-    const VoiceChannelSetup setup = voice_->setup(channelId);
-    const VoiceRoomInfo* room = setup.room(roomId);
+QString VoiceViewController::roomName(const model::Place& place, quint64 roomId) const {
+    CallSource* calls = sources_->calls(place);
+    const VoiceChannelSetup setup = calls ? calls->setup(place) : VoiceChannelSetup{};
+    const VoiceRoomInfo* room = roomId != 0 ? setup.room(roomId) : nullptr;
     return room ? room->name : QCoreApplication::translate("VoiceRoomsPanel", "label.voiceLobby");
 }
 
-bool VoiceViewController::mayEdit(quint64 channelId, const VoiceRoomInfo& room) const {
-    return session_->canIn(channelId, model::ManageChannels)
-        || (room.temporary && room.createdBy == quint64(session_->user().userId()));
+bool VoiceViewController::mayEdit(const model::Place& place, const VoiceRoomInfo& room) const {
+    CallSource* calls = sources_->calls(place);
+    return calls && (calls->may(place, ChannelAction::ManageChannel)
+                     || (room.temporary && room.createdBy == calls->me(place)));
 }
 
 void VoiceViewController::refreshRooms() {
-    if (!page_) return;
-    const quint64 open = session_->currentChannelId();
-    if (open == 0 || session_->channelType(open) != model::ChannelType::Voice) return;
-    voice_->requestRooms(open);
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = sources_->calls(open);
+    if (!page_ || !calls || calls->streaming(open)) return;
+    calls->ask(open);
 
-    const quint64 me = quint64(session_->user().userId());
-    const bool inCall = voice_->channel() == open && voice_->phase() != VoiceController::Phase::Out;
-    const bool joinable = !inCall && voice_->available() && sources_->can(ChannelAction::Join);
-    const VoiceChannelSetup setup = voice_->setup(open);
+    const quint64 me = calls->me(open);
+    const bool inCall = calls->here(open);
+    const bool joinable = !inCall && voice_->available() && calls->may(open, ChannelAction::Join);
+    const VoiceChannelSetup setup = calls->setup(open);
 
     // The lobby first, then the rooms in their order; everyone in the call under the room they are in.
     QVector<VoiceRoomView> rooms;
@@ -279,8 +242,8 @@ void VoiceViewController::refreshRooms() {
 
     quint64 hereRoom = 0;
     QString broadcaster;
-    const QVector<CallMember> members = voice_->members(open);
-    const QVector<CallFace> faces = facesOf(open);
+    const QVector<CallMember> members = calls->members(open);
+    const QVector<CallFace> faces = calls->faces(open);
     for (int i = 0; i < faces.size() && i < members.size(); ++i) {
         const CallMember& m = members[i];
         if (m.userId == me) hereRoom = m.roomId;
@@ -313,23 +276,23 @@ void VoiceViewController::refreshRooms() {
     // Whom a drag may move: oneself, and with Move members everyone.
     QSet<quint64> movable;
     if (inCall) movable.insert(me);
-    if (sources_->can(ChannelAction::MoveMembers))
+    if (calls->may(open, ChannelAction::MoveMembers))
         for (const CallMember& m : members) movable.insert(m.userId);
 
-    const bool manages = sources_->can(ChannelAction::ManageChannel);
+    const bool manages = calls->may(open, ChannelAction::ManageChannel);
     const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
                                           [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
     const bool roomLeft = setup.known && setup.rooms.size() < std::min(setup.maxRooms, 25);
     const bool canAdd = voice_->available() && roomLeft
-        && (manages || (setup.tempRooms && !ownTemporary && sources_->can(ChannelAction::CreateRooms)));
+        && (manages || (setup.tempRooms && !ownTemporary && calls->may(open, ChannelAction::CreateRooms)));
 
     VoiceRoomsPanel* panel = page_->voiceRooms();
     // A screen shared in one's room: Watch it; sharing one's own, how many watch (boards VSShare, VSLive).
     const bool connected = inCall && voice_->phase() == VoiceController::Phase::In;
-    const quint64 sharer = connected ? voice_->roomSharer() : 0;
+    const quint64 sharer = connected ? calls->sharer(open) : 0;
     const auto mine = std::find_if(rooms.begin(), rooms.end(), [hereRoom](const VoiceRoomView& r) { return r.id == hereRoom; });
     if (connected && mine != rooms.end()) {
-        if (sharer != 0 && voice_->watchingScreen() != sharer) {
+        if (sharer != 0 && calls->watching(open) != sharer) {
             QString who;
             for (const CallFace& f : mine->people)
                 if (f.userId == sharer) who = f.name;
@@ -341,27 +304,30 @@ void VoiceViewController::refreshRooms() {
     }
 
     // While one watches, the picture takes the rooms' place (board VSWatch).
-    const bool watching = connected && voice_->watchingScreen() != 0;
-    page_->voiceRooms()->setVisible(!watching);
-    page_->roomShare()->setVisible(watching);
-    if (watching && mine != rooms.end()) {
+    const quint64 watched = connected ? calls->watching(open) : 0;
+    page_->voiceRooms()->setVisible(watched == 0);
+    page_->roomShare()->setVisible(watched != 0);
+    if (watched != 0 && mine != rooms.end()) {
         int watchers = 0;
         for (const CallMember& m : members)
-            if (m.watching == voice_->watchingScreen()) ++watchers;
+            if (m.watching == watched) ++watchers;
         const int people = int(mine->people.size());
         const QString count = mine->limit > 0 ? QStringLiteral("%1/%2").arg(people).arg(mine->limit) : QString::number(people);
         page_->roomShare()->setRoom(roomName(open, hereRoom), text("label.roomShareFacts").arg(count).arg(watchers), mine->people);
     }
 
+    panel->setEncryptedBy(calls->encryptedBy(open));
     panel->setRooms(rooms, hereRoom, inCall, joinable, setup.bitrate, canAdd, movable);
-    panel->setBroadcast(broadcaster, channelName(open));
+    panel->setBroadcast(broadcaster, calls->name(open));
     panel->setStagePlace(place, inLine, hands);
 }
 
 void VoiceViewController::editRoom(quint64 roomId) {
     const quint64 channel = session_->currentChannelId();
-    const VoiceChannelSetup setup = voice_->setup(channel);
-    if (channel == 0 || !page_) return;
+    const model::Place place = model::Place::channel(channel);
+    CallSource* calls = sources_->calls(place);
+    if (channel == 0 || !page_ || !calls) return;
+    const VoiceChannelSetup setup = calls->setup(place);
 
     VoiceRoomDialog::Values values;
     VoiceRoomInfo room;
@@ -369,7 +335,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
     bool offerTemporary = false;
     if (roomId == 0) {
         values.limit = setup.defaultLimit;
-        const bool manages = sources_->can(ChannelAction::ManageChannel);
+        const bool manages = calls->may(place, ChannelAction::ManageChannel);
         temporary = !manages;
 
         // Managing the channel makes rooms permanent; a switch makes a temporary one, as the server allows it.
@@ -377,10 +343,10 @@ void VoiceViewController::editRoom(quint64 roomId) {
         const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
                                               [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
         offerTemporary = manages && setup.tempRooms && !ownTemporary
-            && sources_->can(ChannelAction::CreateRooms) && sources_->can(ChannelAction::Join);
+            && calls->may(place, ChannelAction::CreateRooms) && calls->may(place, ChannelAction::Join);
     } else {
         const VoiceRoomInfo* found = setup.room(roomId);
-        if (!found || !mayEdit(channel, *found)) return;
+        if (!found || !mayEdit(place, *found)) return;
         room = *found;
         values.name = room.name;
         values.limit = room.limit;
@@ -394,7 +360,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
     }
 
     // Over the window, as the other forms are; it shows its own heading (board VCVoiceRoom).
-    auto* dialog = new VoiceRoomDialog(session_, channelName(channel), values, roomId == 0, temporary, true, offerTemporary);
+    auto* dialog = new VoiceRoomDialog(session_, calls->name(place), values, roomId == 0, temporary, true, offerTemporary);
     connect(dialog, &QDialog::finished, this, [this, dialog, channel, roomId, room, temporary](int result) mutable {
         if (result == VoiceRoomDialog::kDeleted) {
             voice_->deleteRoom(channel, roomId);
@@ -420,26 +386,30 @@ void VoiceViewController::editRoom(quint64 roomId) {
 }
 
 void VoiceViewController::showRoomMenu(quint64 roomId, const QPoint& globalPos) {
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = sources_->calls(open);
+    if (!calls) return;
     const quint64 channel = session_->currentChannelId();
-    const VoiceChannelSetup setup = voice_->setup(channel);
+    const VoiceChannelSetup setup = calls->setup(open);
     const VoiceRoomInfo* room = setup.room(roomId);
     if (roomId != 0 && !room) return;
 
     using synapsys::ui::Menu;
     using synapsys::ui::menuIcon;
-    Menu menu;
-    const bool inCall = voice_->channel() == channel && voice_->phase() == VoiceController::Phase::In;
-    const bool joinable = voice_->available() && sources_->can(ChannelAction::Join);
+    auto* menu = new Menu(page_);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    const bool inCall = calls->here(open) && voice_->phase() == VoiceController::Phase::In;
+    const bool joinable = voice_->available() && calls->may(open, ChannelAction::Join);
 
     if (inCall || joinable)
-        menu.addAction(menuIcon(u"join"), inCall ? text("action.voiceMoveHere") : text("action.voiceJoinRoom"), this,
-                       [this, channel, roomId] { voice_->moveTo(channel, roomId); });
+        menu->addAction(menuIcon(u"join"), inCall ? text("action.voiceMoveHere") : text("action.voiceJoinRoom"), this,
+                       [calls, open, roomId] { calls->joinRoom(open, roomId); });
 
     // A room whisper key reaches whichever room was picked for it here.
-    if (room && inCall && sources_->can(ChannelAction::Whisper)) {
+    if (room && inCall && calls->may(open, ChannelAction::Whisper)) {
         for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
             if (!k.room) continue;
-            QAction* pick = menu.addAction(menuIcon(u"whisper"),
+            QAction* pick = menu->addAction(menuIcon(u"whisper"),
                                            text("action.voiceWhisperRoomKey").arg(k.key.toString(QKeySequence::NativeText)), this,
                                            [this, channel, roomId, id = k.id] { voice_->pickWhisperTarget(id, channel, roomId); });
             pick->setCheckable(true);
@@ -447,14 +417,15 @@ void VoiceViewController::showRoomMenu(quint64 roomId, const QPoint& globalPos) 
         }
     }
 
-    if (room && mayEdit(channel, *room)) {
-        menu.addSeparator();
-        menu.addAction(menuIcon(u"gear"), text("action.voiceRoomSettings"), this, [this, roomId] { editRoom(roomId); });
-        QAction* remove = menu.addAction(text("action.voiceRoomDelete"), this, [this, channel, roomId] { voice_->deleteRoom(channel, roomId); });
+    if (room && mayEdit(open, *room)) {
+        menu->addSeparator();
+        menu->addAction(menuIcon(u"gear"), text("action.voiceRoomSettings"), this, [this, roomId] { editRoom(roomId); });
+        QAction* remove = menu->addAction(text("action.voiceRoomDelete"), this, [this, channel, roomId] { voice_->deleteRoom(channel, roomId); });
         Menu::markDanger(remove, u"del");
     }
 
-    if (!menu.actions().isEmpty()) menu.exec(globalPos);
+    if (menu->actions().isEmpty()) delete menu;
+    else menu->popup(globalPos);
 }
 
 void VoiceViewController::refreshList(quint64 channelId) {
@@ -485,78 +456,80 @@ void VoiceViewController::refreshSelf() {
     panel->setVisible(inCall);
     if (!inCall) return;
 
-    // A DM call's panel says whom it is with and for how long: DmCallController's; a hub call's is HubCallUi's.
-    if (voice_->inHubCall()) return;
-    const quint64 channel = voice_->channel();
-    const bool voiceRoom = voice_->dmPeer() == 0 && session_->channelType(channel) == model::ChannelType::Voice;
+    // A DM call's panel says whom it is with and for how long: DmCallController's.
+    const model::Place mine = sources_->myCall();
+    CallSource* calls = sources_->calls(mine);
+    if (!calls) return;
+    const bool voiceRoom = !calls->streaming(mine);
     if (!voiceRoom) panel->setShare(false, false, false, QString());
-    if (voice_->dmPeer() != 0) return;
     panel->setTitle(QString());
 
     const auto status = voice_->reconnecting() ? VoiceConnectedPanel::Status::Reconnecting
                       : voice_->phase() == VoiceController::Phase::In ? VoiceConnectedPanel::Status::Connected
                                                                       : VoiceConnectedPanel::Status::Connecting;
-    panel->setCall(status, channelName(channel), voice_->roundTripMs());
+    panel->setCall(status, calls->where(mine), voice_->roundTripMs());
     if (!voiceRoom) return;
 
     // Share screen beside Leave: one screen per room, from someone the room hears (boards VSShare, VSLive).
     const bool sharing = voice_->showing(voice::VideoKind::Screen);
-    const quint64 me = quint64(session_->user().userId());
+    const quint64 me = calls->me(mine);
+    const VoiceChannelSetup setup = calls->setup(mine);
     quint64 here = 0;
     bool listening = false;
-    for (const CallMember& m : voice_->members(channel))
+    for (const CallMember& m : calls->members(mine))
         if (m.userId == me) {
             here = m.roomId;
-            const VoiceChannelSetup setup = voice_->setup(channel);
             const VoiceRoomInfo* room = setup.room(m.roomId);
             listening = room && room->stage && !m.onStage;
         }
-    const quint64 sharer = voice_->roomSharer();
+    const quint64 sharer = calls->sharer(mine);
     QString tip;
     if (sharer != 0) {
         QString who;
-        for (const CallFace& f : facesOf(channel))
+        for (const CallFace& f : calls->faces(mine))
             if (f.userId == sharer) who = f.name;
         tip = text("tooltip.roomShareTaken").arg(who);
     } else if (listening) {
         tip = text("tooltip.roomShareStage");
     }
     const bool connected = voice_->phase() == VoiceController::Phase::In;
-    panel->setShare(session_->canIn(channel, model::ShareScreen), sharing, connected && (sharing || tip.isEmpty()), tip);
+    panel->setShare(calls->may(mine, ChannelAction::ShareScreen), sharing, connected && (sharing || tip.isEmpty()), tip);
     if (sharing) {
         panel->setTitle(text("label.roomShareSharingTitle"));
-        panel->setCall(status, text("label.roomShareSharingWhere").arg(roomName(channel, here), QString::number(watchersOfMe())), -1);
+        panel->setCall(status, text("label.roomShareSharingWhere").arg(roomName(mine, here), QString::number(watchersOfMe())), -1);
     }
 }
 
 int VoiceViewController::watchersOfMe() const {
-    const quint64 me = quint64(session_->user().userId());
+    const model::Place mine = sources_->myCall();
+    CallSource* calls = sources_->calls(mine);
+    const quint64 me = calls ? calls->me(mine) : 0;
     int n = 0;
-    for (const CallMember& m : voice_->members(voice_->channel()))
+    for (const CallMember& m : calls ? calls->members(mine) : QVector<CallMember>())
         if (m.watching == me) ++n;
     return n;
 }
 
 void VoiceViewController::openRoomShare() {
-    const quint64 channel = voice_->channel();
-    if (!page_ || channel == 0 || voice_->phase() != VoiceController::Phase::In
-        || session_->channelType(channel) != model::ChannelType::Voice)
-        return;
+    const model::Place mine = sources_->myCall();
+    CallSource* calls = sources_->calls(mine);
+    if (!page_ || !calls || calls->streaming(mine) || voice_->phase() != VoiceController::Phase::In) return;
 
-    const quint64 me = quint64(session_->user().userId());
+    const quint64 me = calls->me(mine);
     quint64 here = 0;
-    for (const CallMember& m : voice_->members(channel))
+    for (const CallMember& m : calls->members(mine))
         if (m.userId == me) here = m.roomId;
-    const QString room = roomName(channel, here);
+    const QString room = roomName(mine, here);
+    const QString channel = calls->name(mine);
 
     // The streaming picker, for a screen or a window only (board VSPicker); a pop-up with its own heading.
-    const VoiceChannelSetup setup = voice_->setup(channel);
-    auto* dialog = new GoLiveDialog(channelName(channel), setup.videoCap, 0, 1, GoLiveDialog::Tab::Screens, false, lastShareLevel_);
-    dialog->forRoom(text("label.roomShareWhere").arg(room, channelName(channel)), text("label.roomShareNobody").arg(room));
-    connect(dialog, &QDialog::finished, this, [this, dialog, channel](int result) {
-        if (result != QDialog::Accepted || voice_->channel() != channel) return;
+    auto* dialog = new GoLiveDialog(channel, calls->setup(mine).videoCap, 0, 1, GoLiveDialog::Tab::Screens, false, lastShareLevel_);
+    dialog->forRoom(text("label.roomShareWhere").arg(room, channel), text("label.roomShareNobody").arg(room));
+    connect(dialog, &QDialog::finished, this, [this, dialog, mine](int result) {
+        CallSource* calls = sources_->calls(mine);
+        if (result != QDialog::Accepted || !calls || sources_->myCall() != mine) return;
         lastShareLevel_ = dialog->level();
-        voice_->goLive(channel, dialog->screenSource(), std::nullopt, dialog->level(), QString());
+        calls->goLive(mine, dialog->screenSource(), std::nullopt, dialog->level(), QString());
     });
     synapsys::ui::OverlayOptions options;
     options.heading = false;
@@ -564,48 +537,52 @@ void VoiceViewController::openRoomShare() {
 }
 
 void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos) {
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = sources_->calls(open);
+    if (!calls) return;
     const quint64 channel = session_->currentChannelId();
     CallFace face;
-    for (const CallFace& f : facesOf(channel))
+    for (const CallFace& f : calls->faces(open))
         if (f.userId == userId) face = f;
     if (face.userId == 0) return;
 
     using synapsys::ui::Menu;
     using synapsys::ui::menuIcon;
-    Menu menu;
+    auto* menu = new Menu(page_);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
 
     quint64 theirRoom = 0;
     CallMember them;
-    for (const CallMember& m : voice_->members(channel))
+    for (const CallMember& m : calls->members(open))
         if (m.userId == userId) {
             theirRoom = m.roomId;
             them = m;
         }
-    const VoiceChannelSetup stageSetup = voice_->setup(channel);
+    const VoiceChannelSetup stageSetup = calls->setup(open);
     const VoiceRoomInfo* stageRoom = theirRoom != 0 ? stageSetup.room(theirRoom) : nullptr;
     const bool onStageRoom = stageRoom && stageRoom->stage;
 
-    auto* header = new QWidgetAction(&menu);
-    header->setDefaultWidget(new MenuHeader(face, text("label.voiceInRoom").arg(roomName(channel, theirRoom)), &menu));
+    auto* header = new QWidgetAction(menu);
+    header->setDefaultWidget(new MenuHeader(face, text("label.voiceInRoom").arg(roomName(open, theirRoom)), menu));
     header->setEnabled(false);
-    menu.addAction(header);
+    menu->addAction(header);
 
     // For this device alone: how loud they are, and Mute for me (board VCVoiceMenu).
     if (!face.you) {
-        connect(Menu::addVolume(menu, text("label.voiceVolumeForYou"), voice::settings::volumeFor(userId), voice::settings::kMaxPeerGain),
+        connect(Menu::addVolume(*menu, text("label.voiceVolumeForYou"), voice::settings::volumeFor(userId), voice::settings::kMaxPeerGain),
                 &QSlider::valueChanged, this, [this, userId](int v) { voice_->setVolume(userId, v / 100.0); });
 
-        QAction* mute = menu.addAction(menuIcon(u"mic-off"), text("action.voiceMuteForMe"));
+        QAction* mute = menu->addAction(menuIcon(u"mic-off"), text("action.voiceMuteForMe"));
         mute->setCheckable(true);
         mute->setChecked(voice::settings::mutedForMe(userId));
         connect(mute, &QAction::toggled, this, [this, userId](bool on) { voice_->setMutedForMe(userId, on); });
 
         // The first person whisper key now reaches them, in this channel.
-        const bool inCall = voice_->channel() == channel && voice_->phase() == VoiceController::Phase::In;
-        if (inCall && sources_->can(ChannelAction::Whisper)) {
+        const bool inCall = calls->here(open) && voice_->phase() == VoiceController::Phase::In;
+        if (inCall && calls->may(open, ChannelAction::Whisper)) {
             for (const voice::settings::WhisperKey& k : voice::settings::whisperKeys()) {
                 if (k.room) continue;
-                QAction* whisper = menu.addAction(menuIcon(u"whisper"), text("action.voiceWhisperTo").arg(face.name), this,
+                QAction* whisper = menu->addAction(menuIcon(u"whisper"), text("action.voiceWhisperTo").arg(face.name), this,
                                                   [this, channel, userId, id = k.id] { voice_->pickWhisperTarget(id, channel, userId); });
                 whisper->setShortcut(k.key);
                 whisper->setShortcutVisibleInContextMenu(true);
@@ -616,83 +593,86 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
     }
 
     // Oneself in a stage room: a hand up or down, off the stage, or onto it as a moderator.
-    const bool mayMute = sources_->can(ChannelAction::MuteMembers);
+    const bool mayMute = calls->may(open, ChannelAction::MuteMembers, userId);
     if (face.you && onStageRoom) {
-        Menu::addHeading(menu, text("label.stageMenu"));
+        Menu::addHeading(*menu, text("label.stageMenu"));
         if (them.onStage) {
-            menu.addAction(menuIcon(u"chevron-down"), text("action.stageLeave"), this, [this] { voice_->stageSelf(QStringLiteral("leave")); });
+            menu->addAction(menuIcon(u"chevron-down"), text("action.stageLeave"), this, [this] { voice_->stageSelf(QStringLiteral("leave")); });
         } else {
             if (them.handSinceMs > 0)
-                menu.addAction(menuIcon(u"hand"), text("action.stageLowerHand"), this, [this] { voice_->stageSelf(QStringLiteral("lower")); });
+                menu->addAction(menuIcon(u"hand"), text("action.stageLowerHand"), this, [this] { voice_->stageSelf(QStringLiteral("lower")); });
             else if (stageRoom->hands)
-                menu.addAction(menuIcon(u"hand"), text("action.stageRaiseHand"), this, [this] { voice_->stageSelf(QStringLiteral("raise")); });
+                menu->addAction(menuIcon(u"hand"), text("action.stageRaiseHand"), this, [this] { voice_->stageSelf(QStringLiteral("raise")); });
             if (mayMute)
-                menu.addAction(menuIcon(u"mic"), text("action.stageTake"), this,
-                               [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stage_up")); });
+                menu->addAction(menuIcon(u"mic"), text("action.stageTake"), this,
+                               [calls, open, userId] { calls->moderate(open, userId, QStringLiteral("stage_up")); });
         }
     }
 
     // A stage's moderators, Mute members: bring someone up, send them down, lower a hand. The server checks rank and seats.
     if (!face.you && mayMute && onStageRoom) {
-        Menu::addHeading(menu, text("label.stageMenu"));
+        Menu::addHeading(*menu, text("label.stageMenu"));
         if (them.onStage) {
-            menu.addAction(menuIcon(u"chevron-down"), text("action.stageDown"), this,
-                           [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stage_down")); });
+            menu->addAction(menuIcon(u"chevron-down"), text("action.stageDown"), this,
+                           [calls, open, userId] { calls->moderate(open, userId, QStringLiteral("stage_down")); });
         } else {
-            menu.addAction(menuIcon(u"hand"), text("action.stageUp"), this,
-                           [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stage_up")); });
+            menu->addAction(menuIcon(u"hand"), text("action.stageUp"), this,
+                           [calls, open, userId] { calls->moderate(open, userId, QStringLiteral("stage_up")); });
             if (them.handSinceMs > 0)
-                menu.addAction(menuIcon(u"hand"), text("action.stageLowerTheirHand"), this,
-                               [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("lower_hand")); });
+                menu->addAction(menuIcon(u"hand"), text("action.stageLowerTheirHand"), this,
+                               [calls, open, userId] { calls->moderate(open, userId, QStringLiteral("lower_hand")); });
         }
     }
 
     // What a moderator may do, each with its own permission; the server checks rank.
-    const bool mayDeafen = sources_->can(ChannelAction::DeafenMembers);
-    const bool mayMove = sources_->can(ChannelAction::MoveMembers);
+    const bool mayDeafen = calls->may(open, ChannelAction::DeafenMembers, userId);
+    const bool mayMove = calls->may(open, ChannelAction::MoveMembers, userId);
+    const bool voiceRooms = !calls->streaming(open);
     if (!face.you && (mayMute || mayDeafen || mayMove)) {
-        Menu::addHeading(menu, text("label.voiceModeration"));
+        Menu::addHeading(*menu, text("label.voiceModeration"));
         if (mayMute)
-            menu.addAction(menuIcon(u"mic-off"), face.serverMuted ? text("action.voiceUnmuteForEveryone") : text("action.voiceMuteForEveryone"),
-                           this, [this, channel, userId, on = face.serverMuted] { voice_->moderate(channel, userId, on ? QStringLiteral("unmute") : QStringLiteral("mute")); });
+            menu->addAction(menuIcon(u"mic-off"), face.serverMuted ? text("action.voiceUnmuteForEveryone") : text("action.voiceMuteForEveryone"),
+                           this, [calls, open, userId, on = face.serverMuted] { calls->moderate(open, userId, on ? QStringLiteral("unmute") : QStringLiteral("mute")); });
         if (mayDeafen)
-            menu.addAction(menuIcon(u"headphones-off"), face.serverDeafened ? text("action.voiceUndeafenForEveryone") : text("action.voiceDeafenForEveryone"),
-                           this, [this, channel, userId, on = face.serverDeafened] { voice_->moderate(channel, userId, on ? QStringLiteral("undeafen") : QStringLiteral("deafen")); });
-        if (mayMute && them.screen && session_->channelType(channel) == model::ChannelType::Voice) {
-            QAction* stop = menu.addAction(Menu::fitted(menu, synapsys::ui::literalMnemonic(text("action.roomShareStopTheirs").arg(face.name))),
-                                           this, [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("stopstream")); });
+            menu->addAction(menuIcon(u"headphones-off"), face.serverDeafened ? text("action.voiceUndeafenForEveryone") : text("action.voiceDeafenForEveryone"),
+                           this, [calls, open, userId, on = face.serverDeafened] { calls->moderate(open, userId, on ? QStringLiteral("undeafen") : QStringLiteral("deafen")); });
+        if (mayMute && them.screen && voiceRooms) {
+            QAction* stop = menu->addAction(Menu::fitted(*menu, synapsys::ui::literalMnemonic(text("action.roomShareStopTheirs").arg(face.name))),
+                                           this, [calls, open, userId] { calls->moderate(open, userId, QStringLiteral("stopstream")); });
             stop->setIcon(menuIcon(u"screen-stop"));
         }
-        if (mayMove && session_->channelType(channel) == model::ChannelType::Voice) {
+        if (mayMove && voiceRooms) {
             // Move to: a moderator's move ignores a full room, never the room's roles.
-            Menu* moveTo = new Menu(&menu);
+            Menu* moveTo = new Menu(menu);
             moveTo->setTitle(text("action.voiceMoveTo"));
             moveTo->setIcon(menuIcon(u"move"));
             const VoiceChannelSetup setup = voice_->setup(channel);
-            QVector<QPair<quint64, QString>> places{ { 0, roomName(channel, 0) } };
+            QVector<QPair<quint64, QString>> places{ { 0, roomName(open, 0) } };
             for (const VoiceRoomInfo& r : setup.rooms) places.append({ r.id, r.name });
             for (const auto& [roomId, name] : places) {
                 if (roomId == theirRoom) continue;
                 moveTo->addAction(menuIcon(u"channel-types/voice"), name, this,
                                   [this, channel, userId, roomId = roomId] { voice_->moveTo(channel, roomId, userId); });
             }
-            if (!moveTo->actions().isEmpty()) menu.addMenu(moveTo);
+            if (!moveTo->actions().isEmpty()) menu->addMenu(moveTo);
         }
         if (mayMove) {
-            QAction* out = menu.addAction(text("action.voiceDisconnect"), this,
-                                          [this, channel, userId] { voice_->moderate(channel, userId, QStringLiteral("disconnect")); });
+            QAction* out = menu->addAction(text("action.voiceDisconnect"), this,
+                                          [calls, open, userId] { calls->moderate(open, userId, QStringLiteral("disconnect")); });
             Menu::markDanger(out, u"hangup");
         }
     }
 
-    menu.addSeparator();
-    menu.addAction(menuIcon(u"user"), text("action.voiceProfile"), this,
-                   [this, userId, globalPos] { emit profileRequested(userId, QRect(globalPos, QSize(1, 1))); });
-    if (!face.you && !face.username.isEmpty())
-        menu.addAction(menuIcon(u"dm"), text("action.voiceMessage"), this,
+    if (calls->roster()) {
+        menu->addSeparator();
+        menu->addAction(menuIcon(u"user"), text("action.voiceProfile"), this,
+                       [this, userId, globalPos] { emit profileRequested(userId, QRect(globalPos, QSize(1, 1))); });
+    }
+    if (calls->roster() && !face.you && !face.username.isEmpty())
+        menu->addAction(menuIcon(u"dm"), text("action.voiceMessage"), this,
                        [this, userId, username = face.username] { emit messageRequested(QString::number(userId), username); });
 
-    menu.exec(globalPos);
+    menu->popup(globalPos);
 }
 
 }

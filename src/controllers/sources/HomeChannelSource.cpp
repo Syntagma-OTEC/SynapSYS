@@ -10,30 +10,27 @@
 
 namespace synapsys::controller {
 
-namespace {
-    /** @return The permission @p action takes in a channel of type @p type; 0 when nothing grants it there. */
-    quint64 permissionFor(ChannelAction action, model::ChannelType type) {
-        switch (action) {
-            case ChannelAction::Post:                return model::SendMessages;
-            case ChannelAction::Attach:              return model::AttachFiles;
-            case ChannelAction::Pin:                 return model::PinMessages;
-            case ChannelAction::ManageMessages:      return model::ManageMessages;
-            case ChannelAction::ManageItems:         return model::managePermission(type);
-            case ChannelAction::CreateAnnouncements: return model::CreateAnnouncements;
-            case ChannelAction::ManageAnnouncements: return model::ManageAnnouncements;
-            case ChannelAction::ManageChannel:       return model::ManageChannels;
-            case ChannelAction::Join:                return model::Connect;
-            case ChannelAction::Speak:               return model::Speak;
-            case ChannelAction::Camera:              return model::Camera;
-            case ChannelAction::ShareScreen:         return model::ShareScreen;
-            case ChannelAction::Whisper:             return model::Whisper;
-            case ChannelAction::MuteMembers:         return model::MuteMembers;
-            case ChannelAction::DeafenMembers:       return model::DeafenMembers;
-            case ChannelAction::MoveMembers:         return model::MoveMembers;
-            case ChannelAction::CreateRooms:         return model::CreateRooms;
-        }
-        return 0;
+quint64 HomeChannelSource::permissionFor(ChannelAction action, model::ChannelType type) {
+    switch (action) {
+        case ChannelAction::Post:                return model::SendMessages;
+        case ChannelAction::Attach:              return model::AttachFiles;
+        case ChannelAction::Pin:                 return model::PinMessages;
+        case ChannelAction::ManageMessages:      return model::ManageMessages;
+        case ChannelAction::ManageItems:         return model::managePermission(type);
+        case ChannelAction::CreateAnnouncements: return model::CreateAnnouncements;
+        case ChannelAction::ManageAnnouncements: return model::ManageAnnouncements;
+        case ChannelAction::ManageChannel:       return model::ManageChannels;
+        case ChannelAction::Join:                return model::Connect;
+        case ChannelAction::Speak:               return model::Speak;
+        case ChannelAction::Camera:              return model::Camera;
+        case ChannelAction::ShareScreen:         return model::ShareScreen;
+        case ChannelAction::Whisper:             return model::Whisper;
+        case ChannelAction::MuteMembers:         return model::MuteMembers;
+        case ChannelAction::DeafenMembers:       return model::DeafenMembers;
+        case ChannelAction::MoveMembers:         return model::MoveMembers;
+        case ChannelAction::CreateRooms:         return model::CreateRooms;
     }
+    return 0;
 }
 
 HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 channelId, network::SocketManager* socket,

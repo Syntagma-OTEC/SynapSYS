@@ -37,7 +37,7 @@
 
 namespace {
     QString wordsOf(const char* key) { return QCoreApplication::translate("HubsPage", key); }
-
+p
     /** @return "<hubKey>|<channel>", how a channel's call people are kept. */
     QString keyOf(const QString& hubKey, const QString& channelId) { return hubKey + QLatin1Char('|') + channelId; }
 

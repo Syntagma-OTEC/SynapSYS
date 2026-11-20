@@ -88,6 +88,9 @@ namespace synapsys::controller::hubwire {
     /** @return A member's key: "<fp>/<userId>" (fp empty for this server). */
     inline QString memberKey(const QString& fp, const QString& userId) { return fp + QLatin1Char('/') + userId; }
 
+    /** @return A member's stand-in number: 62 bits of BLAKE2b with bit 62 set, never a real account's; @p salt gives another. */
+    quint64 standInNumber(const QString& fp, const QString& userId, const char* salt = nullptr);
+
     /** @return Whether @p emoji may be a hub reaction: an emoji (no server emoji), at most kEmojiBytesMax bytes. */
     bool isEmoji(const QString& emoji);
 

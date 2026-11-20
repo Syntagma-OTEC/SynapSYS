@@ -1,9 +1,8 @@
 #include "StreamViewController.h"
 
 #include "VoiceController.h"
+#include "src/controllers/sources/CallSource.h"
 
-#include "src/model/ChannelType.h"
-#include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/Menu.h"
 #include "src/ui/PlainText.h"
@@ -14,7 +13,6 @@
 #include "src/ui/components/elements/Voice/StreamGrid.h"
 #include "src/ui/components/elements/Voice/StreamSide.h"
 #include "src/ui/components/elements/Voice/StreamWindow.h"
-#include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/ChatColumns.h"
 #include "src/ui/pages/Overlay.h"
@@ -50,9 +48,9 @@ namespace {
     }
 }
 
-StreamViewController::StreamViewController(VoiceController* voice, ChatPage* page, UsersTreeModel* members,
-                                           session::ClientSession* session, const ChannelSources* sources, QObject* parent)
-    : QObject(parent), voice_(voice), page_(page), members_(members), session_(session), sources_(sources) {}
+StreamViewController::StreamViewController(VoiceController* voice, ChatPage* page, session::ClientSession* session,
+                                           const ChannelSources* sources, QObject* parent)
+    : QObject(parent), voice_(voice), page_(page), session_(session), sources_(sources) {}
 
 void StreamViewController::connectSignals() {
     StreamPanel* panel = page_->streamPanel();
@@ -63,79 +61,66 @@ void StreamViewController::connectSignals() {
     connect(voice_, &VoiceController::liveChanged, this, &StreamViewController::refresh);
     connect(voice_, &VoiceController::roomsChanged, this, &StreamViewController::refresh);
     connect(voice_, &VoiceController::watchingChanged, this, &StreamViewController::refresh);
+    connect(sources_, &ChannelSources::callsChanged, this, &StreamViewController::refresh);
     connect(voice_, &VoiceController::speakingChanged, this, [this] {
-        if (!page_ || !streamingOpen()) return;
+        if (!page_) return;
+        const model::Place open = session_->currentPlace();
+        if (CallSource* calls = streamingOpen()) {
+            QSet<quint64> talking;
+            for (const CallMember& m : calls->members(open))
+                if (voice_->speaking(m.userId)) talking.insert(m.userId);
+            page_->streamPanel()->setSpeaking(talking);
+            page_->streamSide()->setSpeaking(talking);
+        }
+        const model::Place mine = sources_->myCall();
+        CallSource* calls = sources_->calls(mine);
         QSet<quint64> talking;
-        for (const CallMember& m : voice_->members(session_->currentChannelId()))
-            if (voice_->speaking(m.userId)) talking.insert(m.userId);
-        page_->streamPanel()->setSpeaking(talking);
-        page_->streamSide()->setSpeaking(talking);
-    });
-    connect(voice_, &VoiceController::speakingChanged, this, [this] {
-        QSet<quint64> talking;
-        for (const CallMember& m : voice_->members(voice_->channel()))
+        for (const CallMember& m : calls ? calls->members(mine) : QVector<CallMember>())
             if (voice_->speaking(m.userId)) talking.insert(m.userId);
         for (StreamWindow* w : popped_) if (w) w->grid()->setSpeaking(talking);
         if (fullScreen_) fullScreen_->grid()->setSpeaking(talking);
-        if (page_ && !hubPage()) page_->roomShare()->setSpeaking(talking);
+        page_->roomShare()->setSpeaking(talking);
     });
 
     // A screen shared in one's voice room, as one large tile in the rooms' place (board VSWatch).
     RoomSharePanel* roomShare = page_->roomShare();
     roomShare->setFrames(&voice_->engine()->frames());
-    // The page's call panels serve a Plexus Hub's call channel too: their clicks are not this
-    // controller's while a hub channel is the page.
     StreamGrid* roomGrid = roomShare->grid();
-    connect(roomGrid, &StreamGrid::resized, this, [this] { if (!hubPage()) updateWatched(); });
-    connect(roomGrid, &StreamGrid::optionsRequested, this, [this](quint64 userId, const QPoint& at) { if (!hubPage()) showStreamMenu(userId, at); });
+    connect(roomGrid, &StreamGrid::resized, this, &StreamViewController::updateWatched);
+    connect(roomGrid, &StreamGrid::optionsRequested, this, &StreamViewController::showStreamMenu);
     connect(roomGrid, &StreamGrid::tileDoubleClicked, this, [this](quint64 userId) { openWindow(true, userId); });
-    connect(roomGrid, &StreamGrid::resumeClicked, this, [this](quint64 userId) {
-        if (hubPage()) return;
-        paused_.remove(userId);
-        refresh();
-    });
-    connect(roomGrid, &StreamGrid::soundClicked, this, [this](quint64 userId) {
-        if (hubPage()) return;
-        voice::settings::setStreamMutedFor(userId, !voice::settings::streamMutedFor(userId));
-        refresh();
-    });
+    connect(roomGrid, &StreamGrid::resumeClicked, this, &StreamViewController::resume);
+    connect(roomGrid, &StreamGrid::soundClicked, this, &StreamViewController::toggleSound);
     connect(roomGrid, &StreamGrid::bringBackClicked, this, [this](quint64 userId) {
         if (StreamWindow* w = popped_.value(userId)) w->close();
     });
     // Who sends sound with their stream, as LiveKit announces it.
     connect(voice_->engine(), &voice::VoiceEngine::videosChanged, this, &StreamViewController::refresh);
-    // After the channel is open and its bar says so: the bar's tabs are cleared as it opens.
-    connect(session_, &session::ClientSession::currentChannelChanged, this, [this] {
+    // After the place is open and its bar says so: the bar's tabs are cleared as it opens.
+    connect(session_, &session::ClientSession::placeChanged, this, [this] {
         QMetaObject::invokeMethod(this, &StreamViewController::refresh, Qt::QueuedConnection);
     });
-    connect(members_, &UsersTreeModel::membersChanged, this, &StreamViewController::refresh);
 
-    connect(panel, &StreamPanel::watchRequested, this, [this] { if (hubPage()) return; voice_->join(session_->currentChannelId(), false); });
-    connect(panel, &StreamPanel::joinVoiceRequested, this, [this] { if (hubPage()) return; voice_->join(session_->currentChannelId(), true); });
-    connect(panel, &StreamPanel::tilesResized, this, [this] { if (!hubPage()) updateWatched(); });
+    const auto join = [this](bool talk) {
+        const model::Place open = session_->currentPlace();
+        CallSource* calls = sources_->calls(open);
+        if (!calls) return;
+        if (calls->here(open)) voice_->setVoiceJoined(talk);
+        else calls->join(open, talk);
+    };
+    connect(panel, &StreamPanel::watchRequested, this, [join] { join(false); });
+    connect(panel, &StreamPanel::joinVoiceRequested, this, [join] { join(true); });
+    connect(panel, &StreamPanel::tilesResized, this, &StreamViewController::updateWatched);
     connect(panel, &StreamPanel::tileClicked, this, [this](quint64 userId) {
-        if (hubPage()) return;
         focus_ = true;
         focused_ = userId;
         refresh();
     });
-    connect(panel, &StreamPanel::optionsRequested, this, [this](quint64 userId, const QPoint& at) { if (!hubPage()) showStreamMenu(userId, at); });
-    connect(page_->streamSide(), &StreamSide::personMenuRequested, this, [this](quint64 userId, const QPoint& at) { if (!hubPage()) showStreamMenu(userId, at); });
-    connect(panel, &StreamPanel::resumeClicked, this, [this](quint64 userId) {
-        if (hubPage()) return;
-        paused_.remove(userId);
-        refresh();
-    });
-    connect(panel, &StreamPanel::showPicked, this, [this](quint64 userId, StreamShow show) {
-        if (hubPage()) return;
-        voice::settings::setStreamShowFor(userId, show);
-        refresh();
-    });
-    connect(panel, &StreamPanel::soundClicked, this, [this](quint64 userId) {
-        if (hubPage()) return;
-        voice::settings::setStreamMutedFor(userId, !voice::settings::streamMutedFor(userId));
-        refresh();
-    });
+    connect(panel, &StreamPanel::optionsRequested, this, &StreamViewController::showStreamMenu);
+    connect(page_->streamSide(), &StreamSide::personMenuRequested, this, &StreamViewController::showStreamMenu);
+    connect(panel, &StreamPanel::resumeClicked, this, &StreamViewController::resume);
+    connect(panel, &StreamPanel::showPicked, this, &StreamViewController::pickShow);
+    connect(panel, &StreamPanel::soundClicked, this, &StreamViewController::toggleSound);
     connect(panel, &StreamPanel::tileDoubleClicked, this, [this](quint64 userId) { openWindow(true, userId); });
     connect(panel, &StreamPanel::bringBackClicked, this, [this](quint64 userId) {
         if (StreamWindow* w = popped_.value(userId)) w->close();
@@ -143,7 +128,7 @@ void StreamViewController::connectSignals() {
     connect(panel->controls(), &CallControlBar::popOutClicked, this, [this] { openFromBar(false, page_->streamPanel()); });
     connect(panel->controls(), &CallControlBar::fullScreenClicked, this, [this] { openFromBar(true, page_->streamPanel()); });
     connect(panel->controls(), &CallControlBar::theatreClicked, this, [this] { setTheatre(!theatre_); });
-    connect(panel->controls(), &CallControlBar::settingsClicked, this, [this] { if (!hubPage()) emit voiceSettingsRequested(); });
+    connect(panel->controls(), &CallControlBar::settingsClicked, this, &StreamViewController::voiceSettingsRequested);
 
     // T for theatre, F11 for the focused stream full screen; only while a streaming call is open, and
     // not while typing (a text field takes its letters first).
@@ -155,33 +140,30 @@ void StreamViewController::connectSignals() {
     connect(fullScreenKey_, &QShortcut::activated, this, [this] { openFromBar(true, nullptr); });
 
     connect(panel->controls(), &CallControlBar::shareClicked, this, [this] {
-        if (hubPage()) return;
         if (voice_->showing(voice::VideoKind::Screen)) showLiveMenu(voice::VideoKind::Screen, page_->streamPanel()->controls()->shareButton());
         else openGoLive(false);
     });
     connect(panel->controls(), &CallControlBar::cameraClicked, this, [this] {
-        if (hubPage()) return;
         if (voice_->showing(voice::VideoKind::Camera)) {
             showLiveMenu(voice::VideoKind::Camera, page_->streamPanel()->controls()->cameraButton());
             return;
         }
+        const model::Place open = session_->currentPlace();
         voice::VideoSource camera;
         camera.kind = voice::VideoSource::Kind::Camera;
-        voice_->goLive(session_->currentChannelId(), std::nullopt, camera, lastLevel_, QString());
+        if (CallSource* calls = sources_->calls(open)) calls->goLive(open, std::nullopt, camera, lastLevel_, QString());
     });
     connect(panel->controls(), &CallControlBar::microphoneClicked, this, [this] {
-        if (hubPage()) return;
         if (!voice_->inVoice()) voice_->setVoiceJoined(true);
         else voice_->setMuted(!(voice_->muted() || voice_->deafened()));
     });
-    connect(panel->controls(), &CallControlBar::deafenClicked, this, [this] { if (hubPage()) return; voice_->setDeafened(!voice_->deafened()); });
-    connect(panel->controls(), &CallControlBar::leaveClicked, this, [this] { if (!hubPage()) voice_->leave(); });
+    connect(panel->controls(), &CallControlBar::deafenClicked, this, [this] { voice_->setDeafened(!voice_->deafened()); });
+    connect(panel->controls(), &CallControlBar::leaveClicked, voice_, &VoiceController::leave);
 
     // The bar's buttons work only while they are this controller's.
     ChannelBar* bar = page_->channelBar();
-    connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->secondaryButton()->property("owner").toString() != QLatin1String(kOwner)) return;
-        voice_->join(session_->currentChannelId(), true);
+    connect(bar->secondaryButton(), &QPushButton::clicked, this, [bar, join] {
+        if (bar->secondaryButton()->property("owner").toString() == QLatin1String(kOwner)) join(true);
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
         if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
@@ -192,14 +174,6 @@ void StreamViewController::connectSignals() {
         focus_ = index == 1;
         refresh();
     });
-}
-
-bool StreamViewController::hubPage() const {
-    return page_ && page_->isHubShown();
-}
-
-bool StreamViewController::inHubStreaming() const {
-    return hubPage() && hub_.inCall && hub_.inCall();
 }
 
 QString StreamViewController::liveDetail(const QString& title, bool you, bool screen, int others) {
@@ -223,23 +197,24 @@ QVector<StreamPanel::TileSize> StreamViewController::windowTiles() const {
     return out;
 }
 
-bool StreamViewController::streamingOpen() const {
-    const quint64 open = session_->currentChannelId();
-    return open != 0 && session_->channelType(open) == model::ChannelType::Streaming;
+CallSource* StreamViewController::streamingOpen() const {
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = sources_->calls(open);
+    return calls && calls->streaming(open) ? calls : nullptr;
 }
 
 bool StreamViewController::inThisCall() const {
-    return voice_->channel() == session_->currentChannelId() && voice_->phase() == VoiceController::Phase::In;
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = sources_->calls(open);
+    return calls && calls->here(open) && voice_->phase() == VoiceController::Phase::In;
 }
 
 void StreamViewController::refresh() {
     if (!page_) return;
 
     // What this device picked for the call's tiles lasts for the call; its windows close with it.
-    const QString hubCall = voice_->inHubCall() ? voice_->hubPlace().key() : QString();
-    if (voice_->channel() != call_ || hubCall != hubCall_) {
-        call_ = voice_->channel();
-        hubCall_ = hubCall;
+    if (const model::Place mine = sources_->myCall(); mine != call_) {
+        call_ = mine;
         focus_ = false;
         focused_ = 0;
         paused_.clear();
@@ -247,41 +222,34 @@ void StreamViewController::refresh() {
         closeWindows();
         setTheatre(false);
     }
+    if (CallSource* mine = sources_->calls(call_)) callName_ = mine->name(call_);
     refreshWindows();
     applyStreamSound();
     refreshRoomShare();
 
     placeChanged();
-    if (!streamingOpen()) {
+    CallSource* calls = streamingOpen();
+    if (!calls) {
         updateWatched();
         return;
     }
 
-    const quint64 open = session_->currentChannelId();
-    voice_->requestRooms(open);
-    if (inThisCall()) callName_ = page_->channelBar()->name();
-    const quint64 me = quint64(session_->user().userId());
-    const QVector<CallMember> members = voice_->members(open);
-    refreshSide(members, me);
+    const model::Place open = session_->currentPlace();
+    calls->ask(open);
+    refreshSide(open);
 
     // Who talks along, under the tiles; who is live, as cards before joining and as tiles in the call.
     QVector<CallFace> inVoice;
-    for (const CallMember& m : members) {
-        if (!m.voice) continue;
-        CallFace f;
-        f.userId = m.userId;
-        f.username = members_->usernameOf(m.userId);
-        f.name = members_->shownNameOf(m.userId);
-        f.avatar = members_->avatarOf(m.userId);
-        f.you = m.userId == me;
-        f.speaking = voice_->speaking(m.userId);
-        inVoice.append(f);
-    }
+    const QVector<CallMember> members = calls->members(open);
+    const QVector<CallFace> faces = calls->faces(open);
+    for (int i = 0; i < members.size() && i < faces.size(); ++i)
+        if (members[i].voice) inVoice.append(faces[i]);
     const QVector<CallFace> live = liveIn(open);
 
     StreamPanel* panel = page_->streamPanel();
     if (!inThisCall()) {
-        panel->showOutside(live, voice_->available() && sources_->can(ChannelAction::Join), sources_->can(ChannelAction::Speak));
+        panel->showOutside(live, voice_->available() && calls->may(open, ChannelAction::Join),
+                           calls->may(open, ChannelAction::Speak) && calls->blockedWhy(open).isEmpty());
         updateWatched();
         return;
     }
@@ -289,10 +257,10 @@ void StreamViewController::refresh() {
     CallControlBar::State c;
     c.sharing = voice_->showing(voice::VideoKind::Screen);
     c.camera = voice_->showing(voice::VideoKind::Camera);
-    c.canShare = sources_->can(ChannelAction::ShareScreen);
-    c.canCamera = sources_->can(ChannelAction::Camera);
+    c.canShare = calls->may(open, ChannelAction::ShareScreen);
+    c.canCamera = calls->may(open, ChannelAction::Camera);
     c.inVoice = voice_->inVoice();
-    c.canSpeak = sources_->can(ChannelAction::Speak);
+    c.canSpeak = calls->may(open, ChannelAction::Speak);
     c.muted = voice_->muted();
     c.deafened = voice_->deafened();
     c.theatre = theatre_;
@@ -308,12 +276,13 @@ void StreamViewController::placeChanged() {
     QPushButton* secondary = bar->secondaryButton();
     QPushButton* action = bar->actionButton();
 
-    const bool here = (streamingOpen() && inThisCall()) || inHubStreaming();
+    CallSource* calls = streamingOpen();
+    const bool here = calls && inThisCall();
     if (theatreKey_) theatreKey_->setEnabled(here);
     if (fullScreenKey_) fullScreenKey_->setEnabled(here);
     if (!here) setTheatre(false);
 
-    if (!streamingOpen()) {
+    if (!calls) {
         for (QPushButton* b : { secondary, action }) {
             if (b->property("owner").toString() != QLatin1String(kOwner)) continue;
             b->hide();
@@ -323,17 +292,18 @@ void StreamViewController::placeChanged() {
     }
 
     // Join voice while only watching or outside; Start streaming for whoever may show something.
-    const bool talking = inThisCall() && voice_->inVoice();
+    const model::Place open = session_->currentPlace();
+    const bool reachable = voice_->available() && calls->blockedWhy(open).isEmpty();
+    const bool talking = here && voice_->inVoice();
     secondary->setProperty("owner", QString::fromLatin1(kOwner));
     secondary->setText(text("button.streamJoinVoice"));
-    secondary->setVisible(!talking && voice_->available() && sources_->can(ChannelAction::Speak));
+    secondary->setVisible(!talking && reachable && calls->may(open, ChannelAction::Speak));
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.streamStart"));
-    action->setVisible(voice_->available()
-                       && (sources_->can(ChannelAction::ShareScreen) || sources_->can(ChannelAction::Camera)));
+    action->setVisible(reachable && (calls->may(open, ChannelAction::ShareScreen) || calls->may(open, ChannelAction::Camera)));
 
     // Grid or Focus, once there are tiles to lay out.
-    if (inThisCall())
+    if (here)
         bar->setTabs({ text("tab.streamGrid"), text("tab.streamFocus") }, focus_ ? 1 : 0,
                      { QStringLiteral("layout-grid"), QStringLiteral("layout-focus") });
     else
@@ -341,8 +311,7 @@ void StreamViewController::placeChanged() {
 }
 
 void StreamViewController::updateWatched() {
-    // A hub call's pictures are HubCallUi's: one owner per kind of call.
-    if (voice_->phase() != VoiceController::Phase::In || voice_->inHubCall()) return;
+    if (voice_->phase() != VoiceController::Phase::In || voice_->dmPeer() != 0) return;
 
     // Each tile's picture at its size, or as fixed in its menu; a camera in a screen's corner is small.
     // A paused one is not received, nor the picture its tile does not show. A stream in its own window
@@ -383,20 +352,14 @@ void StreamViewController::updateWatched() {
 void StreamViewController::showStartMenu() {
     using synapsys::ui::Menu;
     using synapsys::ui::menuIcon;
-    // A hub streaming channel: every member may show something there, through the hub's Go live pop-up, and
-    // there is no Watch together; showing something only counts in its call.
-    const bool hub = hubPage();
-    const bool here = hub ? (hub_.inCall && hub_.inCall()) : inThisCall();
-    const auto goLive = [this, hub](bool camera) {
-        if (hub) {
-            if (hub_.goLive) hub_.goLive(camera);
-        } else {
-            openGoLive(camera);
-        }
-    };
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = streamingOpen();
+    if (!calls) return;
+    const bool here = inThisCall();
+    const auto goLive = [this](bool camera) { openGoLive(camera); };
     Menu menu;
 
-    if (hub || sources_->can(ChannelAction::ShareScreen)) {
+    if (calls->may(open, ChannelAction::ShareScreen)) {
         if (here && voice_->showing(voice::VideoKind::Screen)) {
             // Live already: something else goes out on the same stream, without stopping it first.
             menu.addAction(menuIcon(u"screen-share"), text("action.streamShareOther"), this, [goLive] { goLive(false); });
@@ -405,7 +368,7 @@ void StreamViewController::showStartMenu() {
             menu.addAction(menuIcon(u"screen-share"), text("action.streamShareScreen"), this, [goLive] { goLive(false); });
         }
     }
-    if (hub || sources_->can(ChannelAction::Camera)) {
+    if (calls->may(open, ChannelAction::Camera)) {
         if (here && voice_->showing(voice::VideoKind::Camera)) {
             menu.addAction(menuIcon(u"camera"), text("action.streamSwitchCamera"), this, [goLive] { goLive(true); });
             menu.addAction(menuIcon(u"camera-off"), text("action.streamStopCamera"), this, [this] { voice_->stopLive(voice::VideoKind::Camera); });
@@ -414,14 +377,30 @@ void StreamViewController::showStartMenu() {
         }
     }
 
-    // A video of a media channel, played here for everyone in the call; from outside it, picking one joins it to watch.
-    if (!hub && sources_->can(ChannelAction::ShareScreen) && (inThisCall() || sources_->can(ChannelAction::Join))) {
+    // A video of this server's media channel, played here for everyone in the call; from outside it, picking one joins it.
+    if (open.kind == model::PlaceKind::Channel && calls->may(open, ChannelAction::ShareScreen)
+        && (here || calls->may(open, ChannelAction::Join))) {
         if (!menu.actions().isEmpty()) menu.addSeparator();
         menu.addAction(menuIcon(u"play"), text("action.streamWatchTogether"), this, &StreamViewController::watchTogetherRequested);
     }
 
     QPushButton* action = page_->channelBar()->actionButton();
     if (!menu.actions().isEmpty()) menu.exec(action->mapToGlobal(QPoint(0, action->height() + 4)));
+}
+
+void StreamViewController::toggleSound(quint64 userId) {
+    voice::settings::setStreamMutedFor(userId, !voice::settings::streamMutedFor(userId));
+    refresh();
+}
+
+void StreamViewController::pickShow(quint64 userId, StreamShow show) {
+    voice::settings::setStreamShowFor(userId, show);
+    refresh();
+}
+
+void StreamViewController::resume(quint64 userId) {
+    paused_.remove(userId);
+    refresh();
 }
 
 void StreamViewController::setWatchNotes(const QHash<quint64, QString>& notes) {
@@ -445,41 +424,41 @@ void StreamViewController::showLiveMenu(voice::VideoKind kind, QWidget* anchor) 
 }
 
 void StreamViewController::openGoLive(bool camera) {
-    const quint64 open = session_->currentChannelId();
-    const VoiceChannelSetup setup = voice_->setup(open);
+    const model::Place open = session_->currentPlace();
+    CallSource* calls = streamingOpen();
+    if (!calls) return;
+    const VoiceChannelSetup setup = calls->setup(open);
     // Others live: someone live already only changes what they show.
-    const quint64 me = quint64(session_->user().userId());
+    const quint64 me = calls->me(open);
     int liveNow = 0;
-    for (const CallMember& m : voice_->members(open))
+    for (const CallMember& m : calls->members(open))
         if (m.live() && m.userId != me) ++liveNow;
 
     // A pop-up over the window, as the other forms are; it shows its own heading.
-    auto* dialog = new GoLiveDialog(page_->channelBar()->name(), setup.videoCap, liveNow, setup.maxStreams,
+    auto* dialog = new GoLiveDialog(calls->name(open), setup.videoCap, liveNow, setup.maxStreams,
                                     camera ? GoLiveDialog::Tab::Camera : GoLiveDialog::Tab::Screens,
                                     voice_->showing(camera ? voice::VideoKind::Camera : voice::VideoKind::Screen), lastLevel_);
     connect(dialog, &QDialog::finished, this, [this, dialog, open](int result) {
-        if (result != QDialog::Accepted) return;
+        CallSource* calls = sources_->calls(open);
+        if (result != QDialog::Accepted || !calls) return;
         lastLevel_ = dialog->level();
-        voice_->goLive(open, dialog->screenSource(), dialog->cameraSource(), dialog->level(), dialog->title());
+        calls->goLive(open, dialog->screenSource(), dialog->cameraSource(), dialog->level(), dialog->title());
     });
     synapsys::ui::OverlayOptions options;
     options.heading = false;
     synapsys::ui::Overlay::open(dialog, page_->window(), options);
 }
 
-void StreamViewController::refreshSide(const QVector<CallMember>& members, quint64 me) {
+void StreamViewController::refreshSide(const model::Place& place) {
     // LIVE with what each shows and how many watch, IN VOICE, then WATCHING (board VCStreamSide).
+    CallSource* calls = sources_->calls(place);
+    const QVector<CallMember> members = calls->members(place);
+    QVector<CallFace> faces = calls->faces(place);
     QVector<CallFace> live, inVoice, watching;
     const int others = std::max(0, int(members.size()) - 1);
-    for (const CallMember& m : members) {
-        CallFace p;
-        p.userId = m.userId;
-        const QString shown = members_->shownNameOf(m.userId);
-        p.name = shown.isEmpty() ? text("label.streamSomeone") : shown;
-        p.username = members_->usernameOf(m.userId);
-        p.avatar = members_->avatarOf(m.userId);
-        p.you = m.userId == me;
-        p.speaking = voice_->speaking(m.userId);
+    for (int i = 0; i < members.size() && i < faces.size(); ++i) {
+        const CallMember& m = members[i];
+        CallFace& p = faces[i];
         p.muted = m.voice && (m.muted || m.serverMuted);
         if (m.live()) {
             p.screen = m.screen;
@@ -507,27 +486,32 @@ QString StreamViewController::qualityName(Quality quality, bool brief) {
 void StreamViewController::showStreamMenu(quint64 userId, const QPoint& globalPos) {
     using synapsys::ui::Menu;
     using synapsys::ui::menuIcon;
-    // From a tile or row of the open channel, or from a stream's own window while another one is open.
+    // From a tile or row of the open place, or from a stream's own window while another one is open.
     const bool inCall = voice_->phase() == VoiceController::Phase::In;
-    const quint64 me = quint64(session_->user().userId());
     std::optional<CallMember> found;
-    quint64 open = 0;
-    for (const quint64 channel : { inCall ? voice_->channel() : 0, session_->currentChannelId() }) {
-        for (const CallMember& m : voice_->members(channel))
-            if (m.userId == userId) found = m;
+    QString name;
+    model::Place place;
+    CallSource* calls = nullptr;
+    for (const model::Place& at : { inCall ? sources_->myCall() : model::Place{}, session_->currentPlace() }) {
+        calls = sources_->calls(at);
+        const QVector<CallMember> members = calls ? calls->members(at) : QVector<CallMember>();
+        const QVector<CallFace> faces = calls ? calls->faces(at) : QVector<CallFace>();
+        for (int i = 0; i < members.size() && i < faces.size(); ++i)
+            if (members[i].userId == userId && !faces[i].you) {
+                found = members[i];
+                name = faces[i].name;
+            }
         if (found) {
-            open = channel;
+            place = at;
             break;
         }
     }
-    if (!found || userId == me) return;
+    if (!found) return;
 
     const CallMember who = *found;
-    const QString shown = members_->shownNameOf(userId);
-    const QString name = shown.isEmpty() ? text("label.streamSomeone") : shown;
-    const bool watched = inCall && open == voice_->channel() && who.live();
+    const bool watched = inCall && place == sources_->myCall() && who.live();
     const bool sound = watched && voice_->engine()->hasStreamSound(userId);
-    const bool mayStop = who.live() && session_->canIn(open, model::MuteMembers);
+    const bool mayStop = who.live() && calls->may(place, ChannelAction::MuteMembers, userId);
     if (!who.voice && !watched && !mayStop) return;
 
     // For this device alone (board VCStreamFocus): their voice, their picture, how it comes.
@@ -612,35 +596,31 @@ void StreamViewController::showStreamMenu(quint64 userId, const QPoint& globalPo
     if (mayStop) {
         menu.addSeparator();
         QAction* stop = menu.addAction(Menu::fitted(menu, synapsys::ui::literalMnemonic(text("action.streamStopTheirs").arg(name))), this,
-                                       [this, open, userId] { voice_->moderate(open, userId, QStringLiteral("stopstream")); });
+                                       [calls, place, userId] { calls->moderate(place, userId, QStringLiteral("stopstream")); });
         Menu::markDanger(stop, u"stop");
     }
 
     menu.exec(globalPos);
 }
 
-QVector<CallFace> StreamViewController::liveIn(quint64 channelId) const {
-    const quint64 me = quint64(session_->user().userId());
-    const QVector<CallMember> members = voice_->members(channelId);
+QVector<CallFace> StreamViewController::liveIn(const model::Place& place) const {
     QVector<CallFace> live;
+    CallSource* calls = sources_->calls(place);
+    if (!calls) return live;
+    const QVector<CallMember> members = calls->members(place);
+    QVector<CallFace> faces = calls->faces(place);
 
     // A voice channel's screens are for their rooms: only the one this device watches is received.
-    const bool voiceRooms = session_->channelType(channelId) == model::ChannelType::Voice;
-    for (const CallMember& m : members) {
-        if (!m.live()) continue;
-        if (voiceRooms && (channelId != voice_->channel() || m.userId != voice_->watchingScreen())) continue;
-        const QString shown = members_->shownNameOf(m.userId);
-        CallFace s;
-        s.userId = m.userId;
-        s.name = shown.isEmpty() ? text("label.streamSomeone") : shown;
-        s.username = members_->usernameOf(m.userId);
-        s.avatar = members_->avatarOf(m.userId);
+    const bool voiceRooms = !calls->streaming(place);
+    const quint64 watched = calls->watching(place);
+    for (int i = 0; i < members.size() && i < faces.size(); ++i) {
+        const CallMember& m = members[i];
+        if (!m.live() || (voiceRooms && m.userId != watched)) continue;
+        CallFace& s = faces[i];
         s.title = m.title;
         s.liveSinceMs = m.liveSinceMs;
         s.screen = m.screen;
         s.camera = m.camera;
-        s.you = m.userId == me;
-        s.speaking = voice_->speaking(m.userId);
         s.othersInCall = std::max(0, int(members.size()) - 1);
         s.paused = paused_.contains(m.userId);
         s.show = voice::settings::streamShowFor(m.userId);
@@ -654,11 +634,11 @@ QVector<CallFace> StreamViewController::liveIn(quint64 channelId) const {
 }
 
 void StreamViewController::refreshRoomShare() {
-    if (hubPage()) return;  // a hub call channel's (HubCallUi)
     // The watched screen as a tile; the panel's room, faces and visibility are VoiceViewController's.
-    const bool voiceCall = voice_->phase() == VoiceController::Phase::In && voice_->dmPeer() == 0
-                        && session_->channelType(voice_->channel()) == model::ChannelType::Voice;
-    const QVector<CallFace> watched = voiceCall && voice_->watchingScreen() != 0 ? liveIn(voice_->channel()) : QVector<CallFace>();
+    const model::Place mine = sources_->myCall();
+    CallSource* calls = sources_->calls(mine);
+    const bool voiceCall = calls && !calls->streaming(mine) && voice_->phase() == VoiceController::Phase::In;
+    const QVector<CallFace> watched = voiceCall && calls->watching(mine) != 0 ? liveIn(mine) : QVector<CallFace>();
     page_->roomShare()->setTile(watched.isEmpty() ? CallFace{} : watched.first());
 }
 
@@ -666,10 +646,8 @@ void StreamViewController::refreshWindows() {
     if (popped_.isEmpty() && !fullScreen_) return;
 
     // Each window shows its stream as a tile would; a stream that ended takes its window with it.
-    // A hub call's tiles from the hub, a channel call's from here.
     const bool in = voice_->phase() == VoiceController::Phase::In;
-    const QVector<CallFace> live = !in ? QVector<CallFace>() : voice_->inHubCall() ? (hub_.live ? hub_.live() : QVector<CallFace>()) : liveIn(call_);
-    const QString name = voice_->inHubCall() && hub_.name ? hub_.name() : callName_;
+    const QVector<CallFace> live = in ? liveIn(call_) : QVector<CallFace>();
     QList<StreamWindow*> windows;
     for (StreamWindow* w : popped_) if (w) windows.append(w);
     if (fullScreen_) windows.append(fullScreen_);
@@ -681,22 +659,25 @@ void StreamViewController::refreshWindows() {
         }
         CallFace view = *it;
         view.poppedOut = false;
-        w->setStream(view, name);
+        w->setStream(view, callName_);
     }
 }
 
 void StreamViewController::applyStreamSound() {
-    // A DM call's stream sound is DmCallController's, a hub call's HubCallUi's: one owner per kind of call.
-    if (voice_->dmPeer() != 0 || voice_->inHubCall()) return;
+    // A DM call's stream sound is DmCallController's.
+    if (voice_->dmPeer() != 0) return;
 
-    // Wherever this device looks: the call's sound goes on while another channel is open, as its voices do.
+    // Wherever this device looks: the call's sound goes on while another place is open, as its voices do.
     QHash<quint64, double> gains;
-    if (voice_->phase() == VoiceController::Phase::In) {
-        const quint64 me = quint64(session_->user().userId());
-        const bool voiceRooms = session_->channelType(voice_->channel()) == model::ChannelType::Voice;
-        for (const CallMember& m : voice_->members(voice_->channel())) {
+    const model::Place mine = sources_->myCall();
+    CallSource* calls = sources_->calls(mine);
+    if (calls && voice_->phase() == VoiceController::Phase::In) {
+        const quint64 me = calls->me(mine);
+        const bool voiceRooms = !calls->streaming(mine);
+        const quint64 watched = calls->watching(mine);
+        for (const CallMember& m : calls->members(mine)) {
             if (!m.live() || m.userId == me || voice::settings::streamMutedFor(m.userId)) continue;
-            if (voiceRooms && m.userId != voice_->watchingScreen()) continue;  // Only the room screen one watches.
+            if (voiceRooms && m.userId != watched) continue;  // Only the room screen one watches.
             gains.insert(m.userId, voice::settings::streamVolumeFor(m.userId));
         }
     }
@@ -704,16 +685,9 @@ void StreamViewController::applyStreamSound() {
 }
 
 void StreamViewController::openWindow(bool fullScreen, quint64 userId) {
-    // A hub call's own stream is not received back either (its tiles mark it), a channel call's by id.
-    const quint64 me = quint64(session_->user().userId());
-    if (userId == 0 || voice_->phase() != VoiceController::Phase::In) return;
-    if (voice_->inHubCall()) {
-        const QVector<CallFace> live = hub_.live ? hub_.live() : QVector<CallFace>();
-        const auto it = std::find_if(live.cbegin(), live.cend(), [userId](const CallFace& v) { return v.userId == userId; });
-        if (it == live.cend() || it->you) return;
-    } else if (userId == me) {
-        return;
-    }
+    // One's own stream is not received back, only its preview is shown.
+    CallSource* calls = sources_->calls(call_);
+    if (userId == 0 || !calls || userId == calls->me(call_) || voice_->phase() != VoiceController::Phase::In) return;
 
     // Full screen takes the place of any other full screen; a popped-out stream is only brought forward.
     if (!fullScreen) {
@@ -733,46 +707,20 @@ void StreamViewController::openWindow(bool fullScreen, quint64 userId) {
     else popped_.insert(userId, window);
     refresh();
     window->present();
-    if (voice_->inHubCall() && hub_.changed) hub_.changed();
 }
 
 void StreamViewController::connectWindow(StreamWindow* window) {
     StreamGrid* grid = window->grid();
-    // A hub call's window asks the hub for its menu and its page again; a channel call's is this controller's.
-    const auto again = [this] {
-        if (voice_->inHubCall() && hub_.changed) hub_.changed();
-        refresh();
-    };
-    connect(grid, &StreamGrid::resized, this, [this] {
-        if (voice_->inHubCall() && hub_.changed) hub_.changed();
-        else updateWatched();
-    });
-    connect(grid, &StreamGrid::optionsRequested, this, [this](quint64 userId, const QPoint& at) {
-        if (voice_->inHubCall()) {
-            if (hub_.menu) hub_.menu(userId, at);
-        } else {
-            showStreamMenu(userId, at);
-        }
-    });
-    connect(grid, &StreamGrid::resumeClicked, this, [this, again](quint64 userId) {
-        if (voice_->inHubCall() && hub_.resume) hub_.resume(userId);
-        paused_.remove(userId);
-        again();
-    });
-    connect(grid, &StreamGrid::soundClicked, this, [again](quint64 userId) {
-        voice::settings::setStreamMutedFor(userId, !voice::settings::streamMutedFor(userId));
-        again();
-    });
-    connect(grid, &StreamGrid::showPicked, this, [again](quint64 userId, StreamShow show) {
-        voice::settings::setStreamShowFor(userId, show);
-        again();
-    });
+    connect(grid, &StreamGrid::resized, this, &StreamViewController::updateWatched);
+    connect(grid, &StreamGrid::optionsRequested, this, &StreamViewController::showStreamMenu);
+    connect(grid, &StreamGrid::resumeClicked, this, &StreamViewController::resume);
+    connect(grid, &StreamGrid::soundClicked, this, &StreamViewController::toggleSound);
+    connect(grid, &StreamGrid::showPicked, this, &StreamViewController::pickShow);
     connect(window, &StreamWindow::closed, this, [this, window](quint64 userId) {
         if (fullScreen_ == window) fullScreen_ = nullptr;
         if (popped_.value(userId) == window) popped_.remove(userId);
         // Back in its tile once this one is gone.
         QMetaObject::invokeMethod(this, &StreamViewController::refresh, Qt::QueuedConnection);
-        if (hub_.changed) QMetaObject::invokeMethod(this, [this] { if (hub_.changed) hub_.changed(); }, Qt::QueuedConnection);
     });
 }
 
@@ -790,7 +738,6 @@ void StreamViewController::setTheatre(bool on) {
     theatre_ = on;
     page_->columns()->setTheatre(on);
     if (streamingOpen() && inThisCall()) refresh();
-    if (hubPage() && hub_.changed) hub_.changed();
 }
 
 void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
@@ -801,13 +748,10 @@ void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
     }
 
     // The focused stream, or the only other one there is; with several, a menu to pick from.
-    // A hub streaming channel's tiles from the hub, a channel's from here; the focused one as the page shows it.
-    const bool hub = inHubStreaming();
-    const QVector<CallFace> live = hub ? (hub_.live ? hub_.live() : QVector<CallFace>()) : liveIn(session_->currentChannelId());
     QVector<CallFace> others;
-    for (const CallFace& v : live)
+    for (const CallFace& v : liveIn(session_->currentPlace()))
         if (!v.you) others.append(v);
-    const quint64 focused = hub || focus_ ? page_->streamPanel()->grid()->focusedUser() : 0;
+    const quint64 focused = focus_ ? page_->streamPanel()->grid()->focusedUser() : 0;
     if (focused != 0 && std::any_of(others.cbegin(), others.cend(), [focused](const CallFace& v) { return v.userId == focused; })) {
         openWindow(fullScreen, focused);
         return;

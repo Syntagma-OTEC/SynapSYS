@@ -8,51 +8,43 @@
 #include "src/controllers/sources/ChannelSources.h"
 
 class ChatPage;
-class QStandardItemModel;
 class QTreeView;
-class UsersTreeModel;
 struct CallFace;
 
 namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
+    class CallSource;
     class VoiceController;
 
     /**
      * @class VoiceViewController
-     * @brief Shows calls: a voice channel's rooms, the faces under it in the list, the connected panel,
-     *        one's own mute and deafen, and a person's menu.
-     *
-     * Reads VoiceController and draws; what is asked of it goes back there.
+     * @brief Shows calls: a voice channel's rooms (a channel's or a hub channel's, through its CallSource), the faces
+     *        under it in the list, the connected panel, one's own mute and deafen, and a person's menu.
      */
     class VoiceViewController : public QObject {
         Q_OBJECT
 
     public:
-        /** @return @p channelId's name as the list shows it; empty when it is not there. */
-        QString channelName(quint64 channelId) const;
+        /** @return The name a room of @p place's call goes by: the lobby's, or its own. */
+        QString roomName(const model::Place& place, quint64 roomId) const;
 
-        /** @return The name a room goes by: the lobby's, or its own. */
-        QString roomName(quint64 channelId, quint64 roomId) const;
-
-        VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, QStandardItemModel* channels,
-                            UsersTreeModel* members, session::ClientSession* session, const ChannelSources* sources, QObject* parent = nullptr);
+        VoiceViewController(VoiceController* voice, ChatPage* page, QTreeView* channelTree, session::ClientSession* session,
+                            const ChannelSources* sources, QObject* parent = nullptr);
 
         void connectSignals();
 
     signals:
         void profileRequested(quint64 userId, const QRect& anchor);
         void messageRequested(const QString& userId, const QString& username);
-        void openChannelRequested(const QString& channelId);
+        /** @brief The call panel was clicked: the place of this device's call is to be opened. */
+        void openPlaceRequested(const synapsys::model::Place& place);
 
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
-        /** @return Who is in @p channelId's call, as they are shown. */
-        QVector<CallFace> facesOf(quint64 channelId) const;
-
         void refreshRooms();
         /** @brief The list after calls changed: @p channelId's, or any of them when 0. */
         void refreshList(quint64 channelId = 0);
@@ -69,14 +61,12 @@ namespace synapsys::controller {
         /** @return Who in one's voice room watches one's shared screen. */
         int watchersOfMe() const;
 
-        /** @return Whether this device may change room @p room of @p channelId: Manage Channels, or its maker for a temporary one. */
-        bool mayEdit(quint64 channelId, const struct VoiceRoomInfo& room) const;
+        /** @return Whether this device may change room @p room of @p place: Manage Channels, or its maker for a temporary one. */
+        bool mayEdit(const model::Place& place, const struct VoiceRoomInfo& room) const;
 
         VoiceController* voice_;
         QPointer<ChatPage> page_;
         QPointer<QTreeView> channelTree_;
-        QStandardItemModel* channels_;
-        UsersTreeModel* members_;
         session::ClientSession* session_;
         const ChannelSources*   sources_;
         QSet<quint64> tall_;  ///< The channels whose rows were last laid out taller, for someone in their call.
