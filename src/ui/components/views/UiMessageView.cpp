@@ -150,8 +150,9 @@ protected:
         const auto& colors = synapsys::theme::ThemeColors::instance();
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, true);
+        // Solid over a wallpaper: it floats over the rows, as the hover bar does.
         p.setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        p.setBrush(colors.surface(QStringLiteral("bg-elevated")));
+        p.setBrush(colors.color(QStringLiteral("bg-elevated")));
         p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
     }
 

@@ -7,6 +7,7 @@
 #include "MembersPanel.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/theme/WallpaperSurface.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
@@ -19,12 +20,13 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QStyle>
 #include <QVBoxLayout>
 
 MembersPanel::MembersPanel(UsersTreeView* list, QWidget* parent) : QFrame(parent), list_(list) {
     setObjectName(QStringLiteral("membersPanel"));
     setAttribute(Qt::WA_StyledBackground, true);
+    // The card in both looks, the tree clear in it: one surface the wallpaper shows through, framed or not.
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     // As wide and as tall as the tree asks: the column's width comes from it.
     setSizePolicy(list->sizePolicy());
 
@@ -110,15 +112,6 @@ void MembersPanel::setFrame(const Frame& frame) {
     frame_ = frame;
 
     const bool framed = !frame.title.isEmpty();
-    if (property("framed").toBool() != framed) {
-        setProperty("framed", framed);
-        for (QWidget* w : { static_cast<QWidget*>(this), static_cast<QWidget*>(list_) }) {
-            w->style()->unpolish(w);
-            w->style()->polish(w);
-        }
-        // Inside the card's 1 px border, which a property's rule does not make room for.
-        layout()->setContentsMargins(QMargins() + (framed ? 1 : 0));
-    }
 
     static_cast<ElidedLabel*>(title_)->setFullText(frame.title);
     count_->setText(frame.count);

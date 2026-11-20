@@ -1163,9 +1163,8 @@ QLineEdit#pinsPanelSearch {
     padding: 6px 10px;
 }
 
-/* The search panel's words on its card, never a band of the window's color (17h-fix: the hub's search panel too). */
-QWidget#searchPanel QLabel,
-QWidget#hubSearchPanel QLabel {
+/* The search panel's words on its card, never a band of the window's color. */
+QWidget#searchPanel QLabel {
     background: transparent;
 }
 
@@ -1649,7 +1648,6 @@ QWidget#channelPlaceholder,
 QWidget#switchingPanel,
 QWidget#serverColumn,
 QWidget#searchPanel,
-QWidget#hubSearchPanel,
 QWidget#inboxPanel,
 QWidget#pinsPanel,
 QWidget#threadListPanel,
@@ -7799,20 +7797,15 @@ QLabel#composerCapLine[warn="true"] {
     color: @warning-text@;
 }
 
-/* The members column: the tree alone, or framed when a place says more of its members (a hub's: by server, or what
-   still works while the host is offline). Framed, the panel is the card and the tree lies in it. */
+/* The members column: the panel is the card and the tree lies clear in it, so the wallpaper shows through one
+   surface; a place that says more of its members (a hub's) adds a head and a foot on the same card. */
 QFrame#membersPanel {
-    background: transparent;
-    border: none;
-}
-
-QFrame#membersPanel[framed="true"] {
     background-color: @bg-panel@;
     border: 1px solid @border@;
     border-radius: 8px;
 }
 
-QFrame#membersPanel[framed="true"] QTreeView#usrTreeView {
+QFrame#membersPanel QTreeView#usrTreeView {
     background: transparent;
     border: none;
     border-radius: 0px;

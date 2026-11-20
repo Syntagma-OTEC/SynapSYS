@@ -62,7 +62,8 @@ namespace synapsys::controller {
     class ComposerAttachments;
     class UiController;
     class HubCallUi;
-    class HubSearchUi;
+    class HubSearchSource;
+    class SearchSource;
     class VoiceController;
 
     /**
@@ -80,6 +81,7 @@ namespace synapsys::controller {
         friend class HubMenuRules;
         friend class HubPinSource;
         friend class HubMemberSource;
+        friend class HubSearchSource;
     public:
         HubUiController(HubController* hubs, ChatPage* page, session::ClientSession* session, ui::IUserPrompts* prompts,
                         QObject* parent = nullptr);
@@ -139,8 +141,8 @@ namespace synapsys::controller {
         /** @return The explanation "Why?" opens for a quiet row, for the UI harness. */
         QString whyText(const QString& rowId) const;
 
-        /** @brief What the right column shows beside an open hub channel (17g-6a; Search 17g-6b). */
-        enum class Side { None, Members, Threads, Thread, Search };
+        /** @brief What the right column shows beside an open hub channel (17g-6a). */
+        enum class Side { None, Members, Threads, Thread };
 
         /** @brief Shows @p side beside the channel; Thread only while a thread is open. */
         void setSide(Side side);
@@ -201,11 +203,8 @@ namespace synapsys::controller {
         /** @return The open thread's composer's files, for the UI harness; null before setTransfer(). */
         ComposerAttachments* replyAttachments() const { return reply_.files; }
 
-        /** @return The hub's Search page, for the UI harness. */
-        SearchPanel* searchPanel() const { return searchPanel_; }
-
-        /** @return The Search page's controller, for the UI harness. */
-        HubSearchUi* searchUi() const { return search_; }
+        /** @return The open hub's search, which SearchController runs in the channel page's Search panel. */
+        SearchSource* searchSource() const;
 
         /** @return The largest file the open hub takes from here (F5, F7): 0 for none now. */
         qint64 fileCap() const;
@@ -501,8 +500,7 @@ namespace synapsys::controller {
         Tray main_;                          ///< The channel composer's files.
         Tray reply_;                         ///< The open thread composer's files.
         qint64 homeMaxBytes_ = 25LL * 1024 * 1024;
-        SearchPanel* searchPanel_ = nullptr;
-        HubSearchUi* search_ = nullptr;
+        HubSearchSource* searchSource_ = nullptr;   ///< See searchSource().
         /** @brief A failed post's files going up again (Retry). */
         struct Reupload {
             QString hubKey;

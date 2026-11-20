@@ -1104,6 +1104,7 @@ void AppController::connectSignals() {
     hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
     hubUiController_->setChannelSources(channelSources_);
     channelSources_->setHubPins(hubUiController_->pinSource());
+    searchController_->setHubSource(hubUiController_->searchSource());
     // This server's members in a hub as the home members list shows them (17h-fix): presence, status line, role color.
     hubUiController_->setRoster(uiController->getUsersTreeModel());
     // The members column lists the open place's members: the roster, or the open hub's.

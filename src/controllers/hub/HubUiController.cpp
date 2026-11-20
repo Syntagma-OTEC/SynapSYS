@@ -12,7 +12,6 @@
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/hub/HubCallUi.h"
 #include "src/controllers/hub/HubController.h"
-#include "src/controllers/hub/HubSearchUi.h"
 #include "src/model/Role.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/network/BlockedUsers.h"
@@ -26,6 +25,9 @@
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
 #include "src/controllers/sources/MemberSource.h"
+#include "src/controllers/sources/SearchSource.h"
+#include "src/model/SearchText.h"
+#include "src/utils/MessageMarkup.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 
@@ -419,6 +421,201 @@ private:
     MembersPanel::Frame frame_;
 };
 
+// --- The search, in the channel page's Search panel -------------------------------------------------------------
+
+/**
+ * @class HubSearchSource
+ * @brief The open hub's search for SearchController (17g-6b, F6/F7): the host runs it over the hub's posts and replies;
+ *        every result is checked here as a post is, in the channel it is in, and results by people this account blocked
+ *        are left out (E5). The host takes one author, one channel, one kind and a time.
+ */
+class HubSearchSource : public SearchSource {
+public:
+    explicit HubSearchSource(HubUiController* hub) : SearchSource(hub), hub_(hub), hubs_(hub->hubs_) {
+        connect(hubs_, &HubController::searchChanged, this, [this] { refresh(); });
+        // The host back: a search it could not answer goes again.
+        connect(hubs_, &HubController::hostBack, this, [this](const QString& key) {
+            if (active_ && waitingForHost_ && key == hubs_->openHub()) emit runAgain();
+        });
+    }
+
+    QString placeholder() const override {
+        const Hub* h = hubs_->hub(hubs_->openHub());
+        // One call: a name holding "%2" stays a name.
+        return h ? text("placeholder.hubSearch").arg(h->name) : searchText("placeholder.searchServer");
+    }
+
+    QString placeKey() const override { return QStringLiteral("hub:") + hubs_->openHub(); }
+
+    utils::SearchNames names() const override {
+        utils::SearchNames n;
+        memberByNumber_.clear();
+        const QString key = hubs_->openHub();
+        const Hub* h = hubs_->hub(key);
+        if (!h) return n;
+
+        // The members whose card verifies, by the name this client shows (others with their server).
+        quint64 number = 0;
+        for (const QString& mk : hubs_->members(key).order) {
+            const int slash = mk.indexOf(QLatin1Char('/'));
+            const QString fp = mk.left(slash), id = mk.mid(slash + 1);
+            const Card* c = hubs_->card(key, fp, id);
+            if (!c) continue;
+            ++number;
+            memberByNumber_.insert(number, qMakePair(fp, id));
+            n.members.append({ number, fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + hubs_->serverName(key, fp) });
+        }
+        for (const Channel& c : h->channels) n.channels.append({ c.id, c.name });
+        return n;
+    }
+
+    Offer offer() const override {
+        Offer o;
+        o.keys = { QStringLiteral("from"), QStringLiteral("in"), QStringLiteral("has"), QStringLiteral("before"), QStringLiteral("after") };
+        o.kinds = { QStringLiteral("link"), QStringLiteral("image"), QStringLiteral("file") };
+        o.openChannel = hubs_->openChannel();
+        o.openChannelDetail = text("hint.hubThisChannel");
+        return o;
+    }
+
+    QString refusal(const utils::SearchQuery& query) const override {
+        // What a hub's host takes: one author, one channel, one kind; no mentions or pins (F6).
+        const quint8 kinds = query.has;
+        const int kindCount = ((kinds & model::search::HasLink) ? 1 : 0) + ((kinds & model::search::HasImage) ? 1 : 0)
+                            + ((kinds & (model::search::HasFile | model::search::HasVideo)) ? 1 : 0);
+        if (query.authorIds.size() > 1 || query.channelIds.size() > 1 || kindCount > 1 || !query.mentionIds.isEmpty() || query.pinned)
+            return text("label.hubSearchOneEach");
+        return requestFor(query).valid() ? QString() : text("label.hubSearchNeedsMore");
+    }
+
+    void run(const utils::SearchQuery& query) override {
+        const Hub* h = hubs_->hub(hubs_->openHub());
+        if (!h) return;
+        active_ = true;
+        listed_.clear();
+        roots_.clear();
+        consumed_ = 0;
+        // The host away: said at once, asked again when it is back.
+        waitingForHost_ = !h->up;
+        if (waitingForHost_) {
+            hubs_->clearSearch();
+            emit message(text("label.hubSearchOffline").arg(hubs_->hostName(*h)));
+            return;
+        }
+        emit searching();
+        hubs_->search(requestFor(query));
+    }
+
+    void loadMore() override { if (active_) hubs_->loadMoreSearch(); }
+
+    void activate(const SearchPanel::Result& result) override {
+        hub_->openFound(result.channelId, result.messageId, roots_.value(result.messageId));
+    }
+
+    void stop() override {
+        if (!active_) return;
+        active_ = false;
+        waitingForHost_ = false;
+        listed_.clear();
+        roots_.clear();
+        consumed_ = 0;
+        hubs_->clearSearch();
+    }
+
+private:
+    hubwire::SearchRequest requestFor(const utils::SearchQuery& query) const {
+        hubwire::SearchRequest request;
+        request.text = query.text;
+        request.channel = query.channelIds.value(0);
+        if (!query.authorIds.isEmpty()) {
+            const auto member = memberByNumber_.value(query.authorIds.first());
+            request.authorFp = hubs_->wireFingerprint(member.first);
+            request.authorId = member.second;
+        }
+        const quint8 kinds = query.has;
+        request.has = (kinds & model::search::HasLink) ? QStringLiteral("link") : (kinds & model::search::HasImage) ? QStringLiteral("image")
+                    : (kinds & (model::search::HasFile | model::search::HasVideo)) ? QStringLiteral("file") : QString();
+        request.after = query.afterMs.value_or(0);
+        request.before = query.beforeMs.value_or(0);
+        return request;
+    }
+
+    void refresh() {
+        if (!active_) return;
+        const HubController::SearchState& state = hubs_->searchState();
+        const QString key = hubs_->openHub();
+        const Hub* h = hubs_->hub(key);
+        if (!h || !state.loaded) return;
+
+        const auto words = [&](const QString& e) {
+            return e == QLatin1String("HOST_OFFLINE") || e == QLatin1String("PEER_UNREACHABLE") ? text("label.hubSearchOffline").arg(hubs_->hostName(*h))
+                 : e == QLatin1String("RATE_LIMITED") ? text("label.hubSearchTooFast")
+                 : e == QLatin1String("DISCONNECTED") ? searchText("label.searchOffline")
+                                                      : searchText("label.searchFailed");
+        };
+        // The host away: asked again by itself once it is back (review 8).
+        if (state.error == QLatin1String("HOST_OFFLINE") || state.moreError == QLatin1String("HOST_OFFLINE")) waitingForHost_ = true;
+        if (!state.error.isEmpty()) {
+            emit message(words(state.error));
+            return;
+        }
+
+        // Another page added to the ones listed, or the list anew.
+        const bool append = consumed_ > 0 && state.found.size() >= consumed_ && state.found.first().post.postId == firstId_;
+        if (!append) {
+            listed_.clear();
+            roots_.clear();
+            consumed_ = 0;
+            leftOut_ = 0;
+        }
+        QVector<SearchPanel::Result> results;
+        for (int i = consumed_; i < state.found.size(); ++i) {
+            const hubwire::Found& f = state.found[i];
+            // Nothing someone blocked wrote (E5); the count says as much.
+            if (hub_->isBlocked(key, f.post.authorFp, f.post.authorId)) {
+                ++leftOut_;
+                continue;
+            }
+            const Channel* c = hubs_->channel(key, f.channel);
+            // The panel puts the channel's "#" before it; a reply: its channel and the thread it is in.
+            const QString channel = c ? c->name : QString();
+            const QString where = f.post.isReply() ? searchText("label.searchInThread").arg(channel, text("label.hubThread")) : channel;
+            const Check check = hubs_->searchCheckOf(f.post.postId);
+            const QString address = hub_->addressOf(key, f.post.authorFp, f.post.authorId);
+            const Card* card = check == Check::Valid ? hubs_->card(key, f.post.authorFp, f.post.authorId) : nullptr;
+            const QString author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : address;
+            // Only verified words, mentions as names (17h-fix); one that fails says so, as its row does.
+            const QString found = check == Check::Valid ? utils::MessageMarkup::body(hubs_->plainMentions(key, f.post.shownText())).left(kSearchExcerpt)
+                                                        : text("label.hubQuietRow").arg(address);
+            results.append({ f.post.postId, f.channel, where, author,
+                             QDateTime::fromMSecsSinceEpoch(f.post.stored > 0 ? f.post.stored : f.post.time).toUTC(), found });
+            listed_.append(f.post.postId);
+            if (!f.post.thread.isEmpty()) roots_.insert(f.post.postId, f.post.thread);
+        }
+        consumed_ = int(state.found.size());
+        firstId_ = state.found.isEmpty() ? QString() : state.found.first().post.postId;
+        emit found(results, std::max(0, state.total - leftOut_), state.more, append);
+        // A later page that did not come: what was found stays, the reason beside its count (review 7).
+        if (!state.moreError.isEmpty()) emit note(words(state.moreError));
+    }
+
+    static QString searchText(const char* key) { return QCoreApplication::translate("SearchController", key); }
+
+    /** @brief A result's words, at most. */
+    static constexpr int kSearchExcerpt = 400;
+
+    HubUiController* hub_;
+    HubController* hubs_;
+    mutable QHash<quint64, QPair<QString, QString>> memberByNumber_;   ///< names()' numbers -> (fp, userId).
+    QStringList listed_;                 ///< The results taken in, in order.
+    QHash<QString, QString> roots_;      ///< A reply's thread root, by its postId.
+    int consumed_ = 0;                   ///< Results of HubController's list taken in (listed or left out).
+    int leftOut_ = 0;                    ///< Of those, left out (blocked authors).
+    QString firstId_;                    ///< The first result's postId, to tell a further page from a new list.
+    bool active_ = false;                ///< run() until stop().
+    bool waitingForHost_ = false;        ///< The search shown waits for the hub's host: run again when it is back.
+};
+
 // --- The pins, in the channel page's Pinned list ------------------------------------------------------------------
 
 /**
@@ -529,12 +726,8 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     });
 
     // 17g-6b: the hub's Search page, the local search panel's look in the same column.
-    searchPanel_ = new SearchPanel(page_);
-    searchPanel_->setObjectName(QStringLiteral("hubSearchPanel"));
-    page_->addSidePanel(searchPanel_);
-    search_ = new HubSearchUi(hubs_, searchPanel_, this);
-    search_->setAddress([this](const QString& fp, const QString& userId) { return addressOf(hubs_->openHub(), fp, userId); });
-    search_->setBlockedTest([this](const QString& fp, const QString& userId) { return isBlocked(hubs_->openHub(), fp, userId); });
+    // The search in the channel page's own Search panel (SearchController), asked of the host (P13).
+    searchSource_ = new HubSearchSource(this);
 }
 
 void HubUiController::setHomeMaxBytes(qint64 bytes) {
@@ -982,9 +1175,6 @@ void HubUiController::connectSignals() {
     connect(page_->hubsPage(), &HubsPage::headerMenuOpened, hubs_, &HubController::fetchRanks);
 
     // The Search page (17g-6b): a result opens its channel, its thread, the post.
-    search_->connectSignals();
-    connect(search_, &HubSearchUi::closeRequested, this, [this] { setSide(Side::Members); });
-    connect(search_, &HubSearchUi::openRequested, this, &HubUiController::openFound);
 
     // Files (17g-6b): the composer's "+", drops and pastes within the hub's cap; Retry of a post with files uploads
     // them again; a host back lets what failed meanwhile load again.
@@ -1033,8 +1223,7 @@ void HubUiController::connectSignals() {
         threadEditing_.clear();
         threadPanel_->input()->setEditingIndicatorVisible(false);
         if (side_ == Side::Thread) releaseThreadPanel();
-        if (side_ == Side::Thread || side_ == Side::Threads || side_ == Side::Search) side_ = Side::Members;
-        search_->setShown(false);
+        if (side_ == Side::Thread || side_ == Side::Threads) side_ = Side::Members;
         // Files attached for the hub left go (and what the server holds of them), as a channel's do.
         dropTray(main_);
         dropTray(reply_);
@@ -1049,7 +1238,7 @@ void HubUiController::connectSignals() {
         jumpPost_.clear();
         jumpRoot_.clear();
         for (QWidget* w : { static_cast<QWidget*>(threadList_),
-                            static_cast<QWidget*>(threadPanel_), static_cast<QWidget*>(searchPanel_),
+                            static_cast<QWidget*>(threadPanel_),
                             static_cast<QWidget*>(page_->streamSide()) })
             if (page_->sidePanel() == w) page_->setSidePanel(nullptr);
         page_->hubsPage()->setChosen(QString(), QString());
@@ -1104,9 +1293,6 @@ void HubUiController::connectSignals() {
     // The right column's Search and Threads are the hub's while a hub channel is open (the home controllers leave them
     // alone then), each toggling its page beside the channel; the members page is where they come back to. Pinned is
     // PinController's, over the hub's PinSource.
-    connect(page_->button(ChatPage::RightPanel::Search), &QToolButton::clicked, this, [this] {
-        if (page_->isHubShown()) setSide(side_ == Side::Search ? Side::Members : Side::Search);
-    });
     connect(page_->button(ChatPage::RightPanel::Threads), &QToolButton::clicked, this, [this] {
         if (page_->isHubShown()) setSide(side_ == Side::Threads || side_ == Side::Thread ? Side::Members : Side::Threads);
     });
@@ -1434,7 +1620,7 @@ void HubUiController::sendReply(const QString& typedWords) {
 void HubUiController::pageGone() {
     // Every longer-lived sender into this controller (and into its file trays, whose composers go with the page). The
     // session is the window's and may be gone already: its connections went with it.
-    const QList<const QObject*> senders{ hubs_, transfer_, calls_, search_, main_.files, reply_.files, gif_.files, gifs_,
+    const QList<const QObject*> senders{ hubs_, transfer_, calls_, main_.files, reply_.files, gif_.files, gifs_,
                                          &utils::AttachmentFiles::instance(), &utils::AttachmentImages::instance(),
                                          &network::BlockedUsers::instance(), &theme::DisplayPrefs::instance(), &AvatarCache::instance() };
     for (const QObject* sender : senders)
@@ -2059,7 +2245,6 @@ void HubUiController::setSide(Side side) {
     // The Threads page asks afresh each time it opens, and drops what it held when it closes.
     if (side == Side::Threads && before != Side::Threads) threadList_->setLoading();
     hubs_->setThreadsShown(side == Side::Threads);
-    search_->setShown(side == Side::Search);
     hubs_->setMembersShown(side == Side::Members);
     if (side != Side::Thread && !hubs_->openThreadRoot().isEmpty() && before == Side::Thread) hubs_->closeThread();
     if (side == Side::Thread && before != Side::Thread) {
@@ -2076,6 +2261,10 @@ void HubUiController::setSide(Side side) {
 void HubUiController::applySideButtons() {
     if (!page_) return;  // the window closing (pageGone())
     applyControls();
+}
+
+SearchSource* HubUiController::searchSource() const {
+    return searchSource_;
 }
 
 MemberSource* HubUiController::memberSource() const {
@@ -2109,11 +2298,9 @@ void HubUiController::refreshSide() {
         }
         case Side::Threads: shown = h->up ? static_cast<QWidget*>(threadList_) : nullptr; break;
         case Side::Thread:  shown = threadPanel_; break;
-        // The host away: the page says so itself (search waits for it).
-        case Side::Search:  shown = searchPanel_; break;
     }
     // A page of the hub's own over the Pinned list, which goes (it comes back from the button).
-    if (side_ == Side::Threads || side_ == Side::Thread || side_ == Side::Search) page_->show(ChatPage::RightPanel::Pins, false);
+    if (side_ == Side::Threads || side_ == Side::Thread) page_->show(ChatPage::RightPanel::Pins, false);
     page_->setSidePanel(shown);
     applyControls();
 
@@ -2244,7 +2431,7 @@ void HubUiController::releaseThreadPanel() {
 void HubUiController::openThread(const QString& rootPostId) {
     if (!hubs_->openThread(rootPostId)) return;
     if (side_ != Side::Thread)
-        threadFrom_ = side_ == Side::Threads || side_ == Side::Search || side_ == Side::None ? side_ : Side::Members;
+        threadFrom_ = side_ == Side::Threads || side_ == Side::None ? side_ : Side::Members;
     threadEditing_.clear();
     threadPanel_->input()->setEditingIndicatorVisible(false);
     threadPanel_->input()->clear();
@@ -2700,13 +2887,12 @@ void HubUiController::applyControls() {
     if (!page_ || !page_->isHubShown()) return;
     const Hub* h = hubs_->hub(hubs_->openHub());
     const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
-    // As a channel has them: Search, and Threads for the posts (none for a call), lit while their page is up.
+    // As a channel has them: Threads for the posts (none for a call), lit while their page is up.
     const bool posts = h && c && !c->isCall();
-    const std::pair<QToolButton*, bool> lit[] = { { page_->button(ChatPage::RightPanel::Search), side_ == Side::Search },
-                                                  { page_->button(ChatPage::RightPanel::Threads), side_ == Side::Threads || side_ == Side::Thread } };
+    const std::pair<QToolButton*, bool> lit[] = { { page_->button(ChatPage::RightPanel::Threads), side_ == Side::Threads || side_ == Side::Thread } };
     for (const auto& [button, open] : lit) {
         if (!button) continue;
-        button->setEnabled(button == page_->button(ChatPage::RightPanel::Search) ? h != nullptr : posts);
+        button->setEnabled(posts);
         const bool shown = open && !page_->isShown(ChatPage::RightPanel::Inbox);
         if (button->property("open").toBool() == shown) continue;
         button->setProperty("open", shown);

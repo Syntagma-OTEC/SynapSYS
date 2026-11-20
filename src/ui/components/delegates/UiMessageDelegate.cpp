@@ -2841,10 +2841,10 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
 
         const QColor textColour = option.palette.text().color();
 
-        // The theme's elevated surface and border, like a popup's.
+        // The theme's elevated surface and border, like a popup's: solid over a wallpaper, as it floats over the rows.
         const auto& colors = synapsys::theme::ThemeColors::instance();
         painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
+        painter->setBrush(colors.color(QStringLiteral("bg-elevated")));
         painter->drawRoundedRect(QRectF(bar).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
 
         const int iconSize = ICON_SIZE;
