@@ -86,7 +86,7 @@ void ChatPage::buildMiddle() {
     auto* messages = new QVBoxLayout(messagesPage_);
     messages->setContentsMargins(0, 0, 0, 0);
     messages->setSpacing(middle->spacing());
-    // An open hub channel's banners first (17g-5): the host away, a move, why its call cannot be joined.
+    // An open hub channel's banners first: the host away, a move, why its call cannot be joined.
     hubBanners_ = new HubBanners(messagesPage_);
     messages->addWidget(hubBanners_);
     // A voice channel's rooms come next, over its chat.
@@ -105,7 +105,7 @@ void ChatPage::buildMiddle() {
     dmCallPanel_ = new DmCallPanel(messagesPage_);
     dmCallPanel_->hide();
     messages->addWidget(dmCallPanel_, 3);
-    // Over every conversation while the server's key log contradicts itself (17b-2, board KeyLogAlarm): red, above
+    // Over every conversation while the server's key log contradicts itself: red, above
     // the unverified banner, never dismissible; 12 px 14 px, the shield, the title over the words, Details.
     keyLogAlarm_ = new QFrame(messagesPage_);
     keyLogAlarm_->setObjectName(QStringLiteral("keyLogAlarm"));
@@ -141,7 +141,7 @@ void ChatPage::buildMiddle() {
         setKeyLogBanner(keyLogBanner_, keyLogAlarmPeer_, keyLogAlarmServer_);
     });
 
-    // Over a conversation not verified yet (17b, board UnverifiedBanner): quiet, above the gap banner; 8 px 10 px 8 px 14 px,
+    // Over a conversation not verified yet: quiet, above the gap banner; 8 px 10 px 8 px 14 px,
     // the shield, the words, Compare and the cross.
     firstContactBanner_ = new QFrame(messagesPage_);
     firstContactBanner_->setObjectName(QStringLiteral("firstContactBanner"));
@@ -181,7 +181,7 @@ void ChatPage::buildMiddle() {
         if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_, firstContactRemote_);
     });
 
-    // Over a kept conversation while some entries of another device are missing (17d-2); 10 px 14 px, the icon and the words.
+    // Over a kept conversation while some entries of another device are missing; 10 px 14 px, the icon and the words.
     syncGapBanner_ = new QFrame(messagesPage_);
     syncGapBanner_->setObjectName(QStringLiteral("syncGapBanner"));
     auto* gap = new QHBoxLayout(syncGapBanner_);
@@ -345,6 +345,19 @@ void ChatPage::showRequests() {
 
 bool ChatPage::isRequestsShown() const {
     return middlePages_->currentWidget() == requestsView_;
+}
+
+void ChatPage::clearChosenRows(bool conversations) {
+    QAbstractItemView* lists[] = { ui_->channelTree, conversations ? ui_->dmConversationsView : nullptr };
+    for (QAbstractItemView* list : lists) {
+        if (!list) continue;
+        {
+            const QSignalBlocker hold(list->selectionModel());
+            list->selectionModel()->clearCurrentIndex();
+        }
+        list->clearSelection();
+    }
+    ui_->channelTree->viewport()->update();
 }
 
 void ChatPage::showFriends() {
@@ -697,7 +710,7 @@ void ChatPage::setFirstContactShown(bool shown, const QString& peerName, bool re
         firstContactPeer_ = peerName;
         firstContactRemote_ = remote;
 
-        // A linked server's person (17g-2b, board PlexusDM): the stronger nudge, 10 px 14 px, the shield with its tick,
+        // A linked server's person: the stronger nudge, 10 px 14 px, the shield with its tick,
         // "Compare safety words", no cross: it stays until the words are compared.
         firstContactBanner_->setProperty("remote", remote);
         firstContactText_->setProperty("remote", remote);
@@ -743,7 +756,7 @@ void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName, con
         keyLogAlarmTitle_->setText(tr("label.keyLogUnprovenTitle"));
         keyLogAlarmText_->setText(tr("label.keyLogUnprovenText"));
     } else if (!serverName.isEmpty()) {
-        // A linked server's log (17g-2): named, in every conversation with its people. One call each.
+        // A linked server's log: named, in every conversation with its people. One call each.
         keyLogAlarmTitle_->setText(tr("label.keyLogAlarmTitleLinked").arg(serverName));
         keyLogAlarmText_->setText(tr("label.keyLogAlarmLinked").arg(serverName));
     } else {

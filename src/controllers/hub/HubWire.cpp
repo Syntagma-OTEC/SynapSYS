@@ -50,7 +50,7 @@ namespace {
 
     /**
      * @return A post's text from a frame as it came, at most kTextMax UTF-16 units as the server and the composer count
-     *         (17g-7, review E-L2); anything longer is refused whole, never cut (the text is signed: a cut one could not
+     *; anything longer is refused whole, never cut (the text is signed: a cut one could not
      *         verify, and a longer one costs memory and layout in every list it is held in).
      */
     QString textOf(const QJsonValue& v) {
@@ -401,7 +401,7 @@ std::optional<Card> parseCard(const QJsonObject& obj) {
         if (!isFingerprint(c.host)) return std::nullopt;
     }
 
-    // A server that left the hub (17g-6d): its key as the host kept it; keyForServer() holds it to the fingerprint.
+    // A server that left the hub: its key as the host kept it; keyForServer() holds it to the fingerprint.
     if (obj.contains(QLatin1String("serverKey"))) {
         c.serverKey = base64Of(obj.value(QLatin1String("serverKey")), 32);
         if (c.serverKey.size() != 32) return std::nullopt;
@@ -1151,7 +1151,7 @@ QString viewText(const QString& hubKey, const QString& text, const QVector<FileR
     });
 }
 
-// --- Mentions in posts (17h-fix) ------------------------------------------------------------------------------
+// --- Mentions in posts ------------------------------------------------------------------------------
 
 QString personToken(const QString& wireFp, const QString& userId) {
     if (!isFingerprint(wireFp) || !model::ids::isUserId(userId)) return {};

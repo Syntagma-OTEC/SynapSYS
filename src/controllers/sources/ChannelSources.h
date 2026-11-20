@@ -23,16 +23,7 @@ namespace synapsys::controller {
     class HubChannelSource;
     class HubController;
 
-    /**
-     * @class ChannelSources
-     * @brief Hands the channel views the source of the channel they show.
-     *
-     * That is the session's current channel, or the hub channel open instead.
-     * A conversation shown over a channel leaves the channel views where they
-     * are, so the channel stays the one they ask about. The source is made when
-     * first asked for after the place changed, so a view reacting to the change
-     * already gets the new one.
-     */
+    /** Hands the channel views the source of the channel they show. */
     class ChannelSources : public QObject {
         Q_OBJECT
     public:
@@ -43,7 +34,7 @@ namespace synapsys::controller {
         void setHome(network::SocketManager* socket, ChannelController* channels);
 
         /** @brief What a channel of this server lists its pins through (HomePinSource). */
-        void setHomePins(MessageController* messages, UiMessageModel* names);
+        void setHomePins(const ControllerContext& wiring);
 
         /** @brief A hub channel's pins (HubUiController's). */
         void setHubPins(PinSource* pins);
@@ -61,7 +52,7 @@ namespace synapsys::controller {
         ChannelController* channels_ = nullptr;
         mutable std::unique_ptr<HomeChannelSource> home_;
         mutable std::unique_ptr<HubChannelSource> hub_;
-        HomePinSource::Wiring pinWiring_;   ///< See setHomePins().
+        ControllerContext pinWiring_;   ///< See setHomePins().
         PinSource* hubPins_ = nullptr;      ///< See setHubPins().
     };
 

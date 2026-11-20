@@ -1,4 +1,4 @@
-// SyncLogController: folding the log into snapshot pages (17d-2).
+// SyncLogController: folding the log into snapshot pages.
 //
 // One device at a time (the server's lease). The fold reads the log twice,
 // page by page on a worker, and never holds more than a few pages of it:
@@ -267,7 +267,7 @@ void SyncLogController::onFoldRead(const QJsonObject& obj) {
                 Opened o = openRow(row, sks.value(row.skv), server, user);
 
                 // What it is: a page by its SK and tag alone; an entry by its writer, its SK, its clock, its link;
-                // an entry under an SK no device holds, unread here for a week, goes (17d-3).
+                // an entry under an SK no device holds, unread here for a week, goes.
                 Gate::Verdict v = Gate::Verdict::Refused;
                 if (o.rejected && o.unopened) {
                     if (Gate::goesStale(row.kind == Kind::SnapshotPage, o.missingSk, row.skv, work->heldSkv,

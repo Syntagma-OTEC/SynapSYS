@@ -21,18 +21,12 @@ namespace synapsys::controller {
 
     class HubController;
 
-    /**
-     * @class HubTrust
-     * @brief Checks cards and posts against what the hubs' controller holds, and signs this account's acts.
-     */
+    /** Checks cards and posts against what the hubs' controller holds, and signs this account's acts. */
     class HubTrust {
     public:
         explicit HubTrust(const HubController& hubs);
 
-        /**
-         * @return Whether a held card verifies and, for this server's own people in a hub hosted elsewhere, matches
-         *         what this client knows of them (finding 2).
-         */
+        /** @return Whether a held card verifies and, for this server's own people in a hub hosted elsewhere, matches what this client knows of them (finding 2). */
         bool cardOk(const QString& hubKey, const hubwire::Card& card) const;
 
         /** @return The author's server key for checks (D5). */

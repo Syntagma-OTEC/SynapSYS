@@ -50,9 +50,6 @@ namespace synapsys::controller {
         /** @brief An open hub's search (HubUiController's); nullptr without hubs. */
         void setHubSource(SearchSource* hub) { hub_ = hub; }
 
-        /** @brief Runs what is in the field now, for the UI harness. */
-        void runNow();
-
         /** @brief Chooses the result at @p index, as a click does; for the UI harness. */
         void activate(int index);
 

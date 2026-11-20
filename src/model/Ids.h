@@ -13,10 +13,7 @@
 
 namespace synapsys::model::ids {
 
-    /**
-     * @return Whether @p id is a decimal id as a server writes it (user, channel, message): 1..20 digits,
-     *         no leading zero, not 0, and small enough for 64 bits.
-     */
+    /** @return Whether @p id is a decimal id as a server writes it (user, channel, message): 1..20 digits, no leading zero, not 0, and small enough for 64 bits. */
     inline bool isDecimalId(const QString& id) {
         if (id.isEmpty() || id.size() > 20 || id.at(0) == u'0') return false;
         for (const QChar c : id)

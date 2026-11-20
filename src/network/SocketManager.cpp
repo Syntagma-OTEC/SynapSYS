@@ -1542,7 +1542,7 @@ void SocketManager::onLoginSucceeded() {
     if (!pendingUsername.isEmpty()) sessionUsername_ = pendingUsername;
 
     if (!pendingCredential_.isEmpty()) {
-        // Kept apart for a recovery on this device (17d-3) remaking the codes; dropped once linked otherwise.
+        // Kept apart for a recovery on this device remaking the codes; dropped once linked otherwise.
         wipe(loginCredential_);
         loginCredential_ = QString(pendingCredential_.constData(), pendingCredential_.size());
 
@@ -1987,7 +1987,7 @@ void SocketManager::sendBackupCodeRegenerate(const QString& currentHash, std::op
         bool ok = false;
     };
 
-    // What the codes wrap (17d-3): given, or the account's as it is now.
+    // What the codes wrap: given, or the account's as it is now.
     if (!material && codeMaterial_) material = codeMaterial_();
     auto held = std::make_shared<CodeWraps::Material>();
     if (material) {
@@ -2129,7 +2129,7 @@ void SocketManager::sendRecoveryProvision(const QString& currentHash) {
         bool ok = false;
     };
 
-    // The codes wrap the code key when the account has one here (17d-3); otherwise CODE_WRAPS_SET follows.
+    // The codes wrap the code key when the account has one here; otherwise CODE_WRAPS_SET follows.
     auto held = std::make_shared<CodeWraps::Material>();
     if (codeMaterial_) {
         if (std::optional<CodeWraps::Material> m = codeMaterial_()) {
@@ -2522,18 +2522,18 @@ bool SocketManager::sendHubRequest(quint32 magic, const QJsonObject& body) {
         case MAGIC_HUB_CLOSE:
         case MAGIC_HUB_MAY_JOIN:
         case MAGIC_HUB_CHANNEL:
-        case MAGIC_HUB_PINS:          // protocol 65 (17g-6a)
+        case MAGIC_HUB_PINS:          // protocol 65
         case MAGIC_HUB_THREADS:
         case MAGIC_HUB_ROLES:
         case MAGIC_HUB_ADMIN_ROLE:
-        case MAGIC_HUB_SEARCH:        // protocol 66 (17g-6b)
-        case MAGIC_HUB_CALL_TICKET:   // protocol 67 (17g-6c)
+        case MAGIC_HUB_SEARCH:        // protocol 66
+        case MAGIC_HUB_CALL_TICKET:   // protocol 67
         case MAGIC_HUB_CALL_JOINED:
         case MAGIC_HUB_CALL_LEAVE:
         case MAGIC_HUB_CALL_SET:
         case MAGIC_HUB_CALL_MODERATE:
         case MAGIC_HUB_CALL_LIST:
-        case MAGIC_HUB_ADMIN_MOVE:    // protocol 68 (17g-6d)
+        case MAGIC_HUB_ADMIN_MOVE:    // protocol 68
         case MAGIC_HUB_ADMIN_MOVE_ANSWER:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             return true;
@@ -2778,7 +2778,7 @@ QString SocketManager::fingerprintOfPeer(const QString& peerKey) const {
 }
 
 bool SocketManager::addressTo(QJsonObject& obj, const QString& peerKey) const {
-    // An address nobody was found at (17g-2b): nothing about it ever leaves this device.
+    // An address nobody was found at: nothing about it ever leaves this device.
     if (peer::isUnanswered(peerKey)) return false;
     if (controller::dmwire::address(obj, peerKey, fingerprintOfPeer(peerKey), "toUserId", "toServer")) return true;
     qWarning() << "DM: not sent - no linked server is known for" << peerKey;
@@ -2815,7 +2815,7 @@ bool SocketManager::sendDmEnvelope(const QJsonObject& envelope, bool edit) {
 bool SocketManager::sendPlexusDmFrame(quint32 magic, const QJsonObject& body) {
     if (!isConnected() || !sessionReady || !loggedIn_) return false;
 
-    // Only a member's own Plexus DM frames (17g-2): what a server says to a server never goes from here.
+    // Only a member's own Plexus DM frames: what a server says to a server never goes from here.
     switch (magic) {
         case MAGIC_PLEXUS_PEERS_FETCH:
         case MAGIC_PLEXUS_DM_LOOKUP:
@@ -2847,7 +2847,7 @@ bool SocketManager::sendDmRequest(const QString& toUserId, const QString& toDevi
 
     QJsonObject obj;
     if (!addressTo(obj, toUserId)) return false;
-    // A first message: to a linked server's person, or a friend request to someone here (17h); never a device session's.
+    // A first message: to a linked server's person, or a friend request to someone here; never a device session's.
     if (!first.isEmpty() && !device) obj["first"] = first;
     obj["toDeviceId"]         = toDeviceId;
     obj["device"]             = device;
@@ -2880,7 +2880,7 @@ void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& 
 void SocketManager::sendBlockSet(const QString& userId, bool blocked) {
     if (!isConnected()) return;
 
-    // Someone here: {userId, blocked} as ever. A linked server's person (17g-3): {server, userId, blocked}; an
+    // Someone here: {userId, blocked} as ever. A linked server's person: {server, userId, blocked}; an
     // address nobody was found at never leaves (BlockController keeps that one here).
     QJsonObject obj{ {"blocked", blocked} };
     if (peer::isUnanswered(userId) || !controller::dmwire::address(obj, userId, fingerprintOfPeer(userId), "userId", "server")) {

@@ -147,7 +147,7 @@ void VoiceViewController::connectSignals() {
     });
     connect(voice_, &VoiceController::routeChanged, this, &VoiceViewController::refreshRooms);
 
-    // The page's call panels serve a Plexus Hub's call channel too (17h-fix, HubCallUi): their clicks are not this
+    // The page's call panels serve a Plexus Hub's call channel too: their clicks are not this
     // controller's while a hub channel is the page.
     const auto hubPage = [this] { return page_ && page_->isHubShown(); };
     VoiceRoomsPanel* rooms = page_->voiceRooms();
@@ -175,7 +175,7 @@ void VoiceViewController::connectSignals() {
     VoiceConnectedPanel* connected = page_->voiceConnected();
     connect(connected, &VoiceConnectedPanel::leaveRequested, voice_, &VoiceController::leave);
     connect(connected, &VoiceConnectedPanel::shareRequested, this, [this] {
-        if (voice_->inHubCall()) return;  // A hub call's panel is HubCallUi's (17g-6c).
+        if (voice_->inHubCall()) return;  // A hub call's panel is HubCallUi's.
         if (voice_->showing(voice::VideoKind::Screen)) voice_->stopLive(voice::VideoKind::Screen);
         else openRoomShare();
     });

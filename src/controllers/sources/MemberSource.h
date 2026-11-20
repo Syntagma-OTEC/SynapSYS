@@ -16,10 +16,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class MemberSource
-     * @brief One place's members: their rows, what the column says around them, and what a click on one does.
-     */
+    /** One place's members: their rows, what the column says around them, and what a click on one does. */
     class MemberSource : public QObject {
         Q_OBJECT
     public:

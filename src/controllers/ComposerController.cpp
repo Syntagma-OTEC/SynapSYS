@@ -162,7 +162,7 @@ void ComposerController::attachClicked() {
         return;
     }
 
-    // To someone on a linked server only while their server takes files (17g-3).
+    // To someone on a linked server only while their server takes files.
     if (!prepareAttachTarget()) return;
 
     // A notebook's "+" is Upload a file only: kept on this device, never uploaded.

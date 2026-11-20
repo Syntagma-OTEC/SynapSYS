@@ -1,6 +1,6 @@
 /**
  * @file HubUiController.h
- * @brief The Plexus Hub screens (17g-5): the Hubs tab and its list, the Join pop-up, a hub channel's header, posts,
+ * @brief The Plexus Hub screens: the Hubs tab and its list, the Join pop-up, a hub channel's header, posts,
  *        composer and side panel, the host-offline page; 17g-6a: the members' menu with ranks, kick and ban, the hover
  *        bar's Reply in thread, Pin and Remove, the Pinned and Threads pages and the open thread beside the channel,
  *        Edit channels from the Hubs list, blocked people hidden; 17g-6b: files in the composer and in posts, Retry of a
@@ -92,9 +92,6 @@ namespace synapsys::controller {
         /** @brief The channel page's list, where an open hub channel's posts show as a model of their own. */
         void setMessageLists(UiController* lists);
 
-        /** @return The open hub channel's rows (shown in the channel page's list), for the UI harness. */
-        UiMessageModel* model() const { return model_; }
-
         // --- ComposerHandover: the channel page's composer while a hub channel is open ---
         bool takes(const DynQTextEdit* composer) const override;
         void send(DynQTextEdit* composer) override;
@@ -141,7 +138,7 @@ namespace synapsys::controller {
         /** @return The explanation "Why?" opens for a quiet row, for the UI harness. */
         QString whyText(const QString& rowId) const;
 
-        /** @brief What the right column shows beside an open hub channel (17g-6a). */
+        /** @brief What the right column shows beside an open hub channel. */
         enum class Side { None, Members, Threads, Thread };
 
         /** @brief Shows @p side beside the channel; Thread only while a thread is open. */
@@ -191,7 +188,7 @@ namespace synapsys::controller {
         /** @brief A PLEXUS_USER_BLOCK answer: taken only while a block from here waits for it. */
         void onUserBlockAnswered(const QJsonObject& obj);
 
-        /** @brief Where files go and come from (17g-6b): the composer's uploads, the posts' files. Call before connectSignals(). */
+        /** @brief Where files go and come from: the composer's uploads, the posts' files. Call before connectSignals(). */
         void setTransfer(network::AttachmentTransfer* transfer);
 
         /** @brief The largest file this server takes, as it said at login. */
@@ -209,7 +206,7 @@ namespace synapsys::controller {
         /** @return The largest file the open hub takes from here (F5, F7): 0 for none now. */
         qint64 fileCap() const;
 
-        /** @brief The calls (17g-6c): voice and streaming channels join through it. Call before connectSignals(). */
+        /** @brief The calls: voice and streaming channels join through it. Call before connectSignals(). */
         void setVoice(VoiceController* voice);
 
         /** @brief Where the open hub channel's posts go and come from (ChannelSources::current()). */
@@ -218,7 +215,7 @@ namespace synapsys::controller {
         /** @return The hub calls' screens; null before setVoice(). */
         HubCallUi* callUi() const { return calls_; }
 
-        /** @brief Opens a hub's Move pop-up (17g-6d): its owner picks one of its servers and types its name. */
+        /** @brief Opens a hub's Move pop-up: its owner picks one of its servers and types its name. */
         void openMove(const QString& hubKey);
 
         /** @return The Move pop-up while open, for the UI harness. */
@@ -277,7 +274,7 @@ namespace synapsys::controller {
          */
         void pageGone();
 
-        /** @brief A hub moved (17g-6d): its notice, the open page under its new key. */
+        /** @brief A hub moved: its notice, the open page under its new key. */
         void onHubMoved(const QString& oldKey, const QString& newKey);
 
         /** @brief The owner's move started: an in-app notice naming the servers that cannot follow, kept for the banner. */
@@ -294,7 +291,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The open channel's rows (and, with @p members, its header and side panel) drawn again a moment later, once
-         *        for a burst of changes (17g-7, review E-M1); the next one waits at least as long as the last took.
+         *        for a burst of changes; the next one waits at least as long as the last took.
          */
         void refreshPostsSoon(bool members = false);
 
@@ -316,7 +313,7 @@ namespace synapsys::controller {
         /** @brief One reply of the open thread changed (an event). */
         void refreshReply(qint64 seq, bool added);
 
-        /** @return A row's hub rules: Reply in thread, Pin, Remove (17g-6a). */
+        /** @return A row's hub rules: Reply in thread, Pin, Remove. */
         UiMessageDelegate::HubRules rulesFor(const QModelIndex& index, bool inThread) const;
 
         /** @brief Sends what the thread's composer holds: a reply, or an edit of one. */
@@ -366,9 +363,8 @@ namespace synapsys::controller {
         /** @brief Names a post's files to the transfer: fetched from the hub's host, checked against their hashes. */
         void registerFiles(const QString& hubKey, const QVector<hubwire::FileRef>& files);
 
-        /** @brief Sends the composer's words with the files attached, once all are uploaded (17g-6b). */
+        /** @brief Sends the composer's words with the files attached, once all are uploaded. */
         void sendWithFiles(const QString& text);
-
 
         /** @brief Uploads a failed post's files again from this device's copies, then sends it again (F2: Retry). */
         void reupload(const QString& opId);
@@ -435,7 +431,6 @@ namespace synapsys::controller {
         /** @return A post's words with its hub mentions as the list shows them (persons and channels registered). */
         QString showMentions(const QString& hubKey, const QString& words);
 
-
         /** @return A row's words as the composer takes them for an edit: the list's mention tokens typed again. */
         QString typedAgain(const QString& body) const;
 
@@ -495,7 +490,7 @@ namespace synapsys::controller {
         QHash<QString, QString> quietWhy_;   ///< Quiet row id -> its explanation.
         QString editing_;                    ///< The post being edited in the composer; empty for none.
 
-        // 17g-6b:
+        // 
         network::AttachmentTransfer* transfer_ = nullptr;
         Tray main_;                          ///< The channel composer's files.
         Tray reply_;                         ///< The open thread composer's files.
@@ -513,18 +508,18 @@ namespace synapsys::controller {
         /** @brief Stops a re-upload: what is going up is cancelled, what went up let go (review 10). */
         void abandon(const Reupload& r);
         QHash<QString, Reupload> reuploads_;  ///< By opId.
-        HubCallUi* calls_ = nullptr;         ///< Voice and streaming channels (17g-6c).
+        HubCallUi* calls_ = nullptr;         ///< Voice and streaming channels.
         QString jumpPost_;                   ///< A found post to go to once its channel's posts are in.
         QString jumpRoot_;                   ///< Its thread's root, for a reply.
 
-        // 17g-6d:
+        // 
         QPointer<HubMoveDialog> moveDialog_;
         QString moveHub_;                    ///< The hub the Move pop-up moves.
         QSet<QString> movedNotices_;         ///< Hub keys whose "now lives on" notice shows until closed.
         QHash<QString, QStringList> moveLeaving_;   ///< Hub key -> servers that leave it at the switch (the owner's move answer).
         QSet<QString> movingSeen_;           ///< Open hubs shown moving: their leaving servers go when the move ends.
 
-        // 17h-fix:
+        // 
         network::GifService* gifs_ = nullptr;
         QPointer<GifPicker> gifPicker_;     ///< On the window: gone with it.
         Tray gif_;                           ///< A picked GIF going up, posted alone once it is.
@@ -546,7 +541,7 @@ namespace synapsys::controller {
         SendWaitGate* waitGate_ = nullptr;   ///< scheduleWaitShown()'s.
         const ChannelSources* sources_ = nullptr;   ///< See setChannelSources().
 
-        // P10d:
+        // 
         UiController* lists_ = nullptr;      ///< See setMessageLists().
         UiMessageModel* model_ = nullptr;    ///< The open channel's rows, shown in the channel page's list.
         UiMessageDelegate* rows_ = nullptr;  ///< Their delegate there.

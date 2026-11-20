@@ -199,7 +199,7 @@ void HubsPage::fillTree() {
             row->setData(hub.key, HubKeyRole);
             row->setData(int(c.kind), ChannelTypeRole);
             row->setData(c.unread > 0, UnreadBadge::ChannelUnreadRole);
-            // A call that cannot be joined from here: off, and its tooltip says why (17g-6c).
+            // A call that cannot be joined from here: off, and its tooltip says why.
             const bool off = c.isCall() && c.callBlocked;
             row->setFlags(off ? Qt::NoItemFlags : Qt::ItemIsEnabled);
             if (off) row->setData(synapsys::ui::plainToolTip(c.callTip), Qt::ToolTipRole);
@@ -257,7 +257,7 @@ void HubsPage::rebuild() {
             line->setObjectName(QStringLiteral("hubJoinCardLine"));
             line->setWordWrap(true);
             line->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            // One server or n, one member or n (17h-fix); one call: a host's name holding "%2" stays a name.
+            // One server or n, one member or n; one call: a host's name holding "%2" stays a name.
             const QString servers = hub.servers == 1 ? wordsOf("label.hubServersOne") : wordsOf("label.hubServersMany").arg(locale.toString(hub.servers));
             const QString members = hub.members == 1 ? wordsOf("label.hubMembersOne") : wordsOf("label.hubMembersMany").arg(locale.toString(hub.members));
             line->setText(wordsOf("label.hubCardLine").arg(hub.host, servers, members));
@@ -291,34 +291,6 @@ QStandardItem* HubsPage::itemOf(const QString& hubKey, const QString& channelId)
             if (head->child(r)->data(PersistentIdRole).toString() == channelId) return head->child(r);
     }
     return nullptr;
-}
-
-QModelIndex HubsPage::rowOf(const QString& hubKey, const QString& channelId) const {
-    QStandardItem* item = itemOf(hubKey, channelId);
-    return item ? item->index() : QModelIndex();
-}
-
-QModelIndex HubsPage::rowNamed(const QString& name) const {
-    for (int h = 0; h < model_->rowCount(); ++h) {
-        const QStandardItem* head = model_->item(h);
-        if (!tree_->isExpanded(head->index())) continue;
-        for (int r = 0; r < head->rowCount(); ++r)
-            if (head->child(r)->text() == name) return head->child(r)->index();
-    }
-    return {};
-}
-
-void HubsPage::clickRow(const QModelIndex& row) {
-    if (!row.isValid()) return;
-    const QRect at = tree_->visualRect(row);
-    const QPoint inRows = tree_->viewport()->mapTo(rows_, at.center());
-    scroll_->ensureVisible(inRows.x(), inRows.y(), 0, at.height());
-    const QPoint point = at.center();
-    const QPoint global = tree_->viewport()->mapToGlobal(point);
-    QMouseEvent press(QEvent::MouseButtonPress, point, global, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &press);
-    QMouseEvent release(QEvent::MouseButtonRelease, point, global, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-    QCoreApplication::sendEvent(tree_->viewport(), &release);
 }
 
 void HubsPage::setUnread(const QString& hubKey, const QString& channelId, int count) {
@@ -363,7 +335,7 @@ void HubsPage::openHeaderMenu(const QString& hubKey, const QPoint& at) {
         connect(edit, &QAction::triggered, this, [this, hubKey] { emit editChannelsRequested(hubKey); });
         menu->addSeparator();
     }
-    // Its owner moves it to another of its servers, or cancels the move until the switch (17g-6d).
+    // Its owner moves it to another of its servers, or cancels the move until the switch.
     for (const Hub& hub : std::as_const(joined_)) {
         if (hub.key != hubKey || (!hub.mayMove && !hub.mayCancelMove)) continue;
         if (hub.mayMove) {
@@ -382,23 +354,3 @@ void HubsPage::openHeaderMenu(const QString& hubKey, const QPoint& at) {
     menu->popup(at);
 }
 
-QStringList HubsPage::texts() const {
-    QStringList out;
-    if (!joined_.isEmpty()) out << static_cast<ElidedLabel*>(joinedHeading_)->fullText();
-    for (const Hub& hub : joined_) {
-        out << hub.name;
-        if (hub.offline) out << wordsOf("label.hubHostOffline");
-        if (folded_.contains(hub.key)) continue;
-        for (const Channel& c : hub.channels) out << c.name;
-    }
-    for (QWidget* w : othersBox_->findChildren<QWidget*>()) {
-        if (auto* e = dynamic_cast<ElidedLabel*>(w)) out << e->fullText();
-        else if (auto* l = qobject_cast<QLabel*>(w)) out << l->text();
-        else if (auto* b = qobject_cast<QPushButton*>(w)) out << b->text();
-    }
-    for (const Hub& hub : joined_)
-        for (const Channel& c : hub.channels)
-            for (const CallPerson& person : people_.value(keyOf(hub.key, c.id))) out << person.name;
-    out << note_->text();
-    return out;
-}

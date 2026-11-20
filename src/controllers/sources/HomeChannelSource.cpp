@@ -43,9 +43,9 @@ HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 ch
     connect(session_, &session::ClientSession::permissionsChanged, this, &ChannelSource::rightsChanged);
 }
 
-void HomeChannelSource::setPinWiring(const HomePinSource::Wiring& wiring) {
+void HomeChannelSource::setPinWiring(const ControllerContext& wiring) {
     // Pins are messages: a channel of a kind without them has none.
-    if (!wiring.socket || !wiring.messages || !wiring.channels || !wiring.names) return;
+    if (!wiring.socket || !wiring.messages || !wiring.channels || !wiring.ui) return;
     if (!model::holdsMessages(session_->channelType(channelId_))) return;
     pins_ = std::make_unique<HomePinSource>(wiring, this, channelId_);
 }

@@ -110,7 +110,7 @@ MediaDock::MediaDock(SoundQueue* queue, Spot place, QWidget* parent) : QFrame(pa
     volume_ = new QSlider(Qt::Horizontal, this);
     volume_->setRange(0, 100);
     volume_->setFixedWidth(70);
-    volume_->setToolTip(QCoreApplication::translate("VideoPlayer", "tooltip.volume"));
+    volume_->setToolTip(QCoreApplication::translate("VideoPlayerDialog", "tooltip.volume"));
     volume_->setValue(queue_->volume());
 
     shuffle_ = iconButton(":/icons/assets/icons/media/shuffle.svg", text("tooltip.dockShuffle"), 30, this);

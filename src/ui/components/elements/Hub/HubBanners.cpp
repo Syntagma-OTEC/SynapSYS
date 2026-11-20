@@ -74,7 +74,7 @@ HubBanners::HubBanners(QWidget* parent) : QWidget(parent) {
     banner_->hide();
     v->addWidget(banner_);
 
-    // A move (17g-6d), as the offline banner: the triquetra, the words, the bar while it copies; once moved, a notice the
+    // A move, as the offline banner: the triquetra, the words, the bar while it copies; once moved, a notice the
     // cross closes. Both name the hub's name and servers' names: plain text only.
     move_ = new QFrame(this);
     move_->setObjectName(QStringLiteral("hubMoveBanner"));
@@ -115,7 +115,7 @@ HubBanners::HubBanners(QWidget* parent) : QWidget(parent) {
     move_->hide();
     v->addWidget(move_);
 
-    // A voice or streaming channel (17g-6c): why it cannot be joined from here when it cannot, over its call panels.
+    // A voice or streaming channel: why it cannot be joined from here when it cannot, over its call panels.
     callNote_ = words("hubCallNote", this);
     callNote_->setContentsMargins(14, 10, 14, 10);
     callNote_->hide();
@@ -170,10 +170,6 @@ void HubBanners::setCallNote(const QString& note) {
     refreshShown();
 }
 
-QString HubBanners::callNote() const {
-    return callNote_->isHidden() ? QString() : callNote_->text();
-}
-
 void HubBanners::setOffline(bool offline, const QString& host, const QString& hub, qint64 since) {
     banner_->setVisible(offline);
     refreshShown();
@@ -226,11 +222,6 @@ void HubBanners::hideMoveBanner() {
     refreshShown();
 }
 
-QString HubBanners::moveBannerText() const {
-    if (move_->isHidden()) return {};
-    return moveLine_->isHidden() ? moveTitle_->text() : moveTitle_->text() + QLatin1Char('\n') + moveLine_->text();
-}
-
 void HubBanners::setHistoryMissing(bool shown, const QString& host, const QString& homeName) {
     emptyWanted_ = shown;
     if (shown && empty_) {
@@ -267,7 +258,7 @@ void HubBanners::changeEvent(QEvent* event) {
     const auto& colors = synapsys::theme::ThemeColors::instance();
     bannerIcon_->setPixmap(synapsys::ui::iconPixmap(u"cloud-off", 18, colors.color(QStringLiteral("warning-icon")), devicePixelRatioF()));
 
-    // The move's banner in the offline banner's colors, its notice in the chips' (17g-6d).
+    // The move's banner in the offline banner's colors, its notice in the chips'.
     const bool moved = move_->property("moved").toBool();
     moveIcon_->setPixmap(synapsys::ui::iconPixmap(u"plexus", 18, colors.color(moved ? QStringLiteral("chip-on-text") : QStringLiteral("warning-icon")),
                                                   devicePixelRatioF()));

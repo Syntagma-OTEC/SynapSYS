@@ -16,10 +16,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @struct DmGates
-     * @brief Who is a friend, what the home server closed, and whether only friends may write.
-     */
+    /** Who is a friend, what the home server closed, and whether only friends may write. */
     struct DmGates {
         /** @brief Whether the home server closed the conversation with a peer (DmConversationController::isClosed()). */
         std::function<bool(const QString&)> closed;
@@ -36,19 +33,13 @@ namespace synapsys::controller {
         /** @return Whether every gate is wired. */
         bool wired() const { return closed && isFriend && onlyFriends && isFriendRequest; }
 
-        /**
-         * @return Whether the conversation with @p peer is closed. Unwired: open, because the home server refuses
-         *         what it closed anyway, and a closed answer would park or stop every DM.
-         */
+        /** @return Whether the conversation with @p peer is closed. */
         bool closedFor(const QString& peer) const { return closed ? closed(peer) : false; }
 
         /** @return Whether @p peer is a friend. Unwired: no, so their request waits for the user instead of being accepted. */
         bool friendOf(const QString& peer) const { return isFriend ? isFriend(peer) : false; }
 
-        /**
-         * @return Whether only friends may write from linked servers. Unwired: yes, so a stranger's request from a
-         *         linked server is dropped rather than let through.
-         */
+        /** @return Whether only friends may write from linked servers. */
         bool onlyFriendsHolds() const { return onlyFriends ? onlyFriends() : true; }
 
         /** @return Whether @p peer's held request is a friend request. Unwired: no, so it still shows under Requests. */

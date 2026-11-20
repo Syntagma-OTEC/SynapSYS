@@ -1,6 +1,6 @@
 /**
  * @file SyncWire.h
- * @brief The protocol-56 sync log frames as the client reads and writes them (17d-2).
+ * @brief The protocol-56 sync log frames as the client reads and writes them.
  * @author SashexSRB
  *
  * Pure functions, no state: a frame's JSON in, a checked struct out, or the

@@ -648,7 +648,7 @@ void SyncLogController::loaded(const std::shared_ptr<Loaded>& state) {
     gate_.listed.insert(deviceId_);
     gate_.current.insert(deviceId_);
 
-    // A first read from the log's start holds rows of writers on no list until it ends (17d-3).
+    // A first read from the log's start holds rows of writers on no list until it ends.
     seedOpen_.clear();
     held_.clear();
     hold_ = network::SyncUnknownHold();

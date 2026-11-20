@@ -14,11 +14,7 @@ namespace synapsys::controller {
 
     class ChannelController;
 
-    /**
-     * @class HomeMessageSource
-     * @brief Sends through the socket, sealed with the channel's key; edits, takes down and pages through
-     *        ChannelController.
-     */
+    /** Sends through the socket, sealed with the channel's key; edits, takes down and pages through ChannelController. */
     class HomeMessageSource : public MessageSource {
         Q_OBJECT
     public:

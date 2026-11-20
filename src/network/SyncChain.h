@@ -144,9 +144,6 @@ namespace synapsys::network {
          */
         bool learnHead(const QString& device, const Head& heard);
 
-        /** @brief learnHead() for each of @p heard. @return Whether the gaps changed. */
-        bool learnHeads(const QMap<QString, Head>& heard);
-
         /**
          * @brief The heads of snapshot page 0: every device continues from there.
          *

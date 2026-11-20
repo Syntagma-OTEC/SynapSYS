@@ -114,7 +114,7 @@ void VoiceController::connectSignals() {
         voice::wipeKey(pendingDmKey_);
         hubEnding_ = HubCallPlace{};
 
-        // A hub call lived on this connection too: on the host's LiveKit, reached through this server (17g-6c).
+        // A hub call lived on this connection too: on the host's LiveKit, reached through this server.
         if (inHubCall()) {
             pendingHub_ = HubCallPlace{};
             endHubCall(false);
@@ -279,7 +279,7 @@ bool VoiceController::inVoice() const {
 void VoiceController::setVoiceJoined(bool on) {
     if (phase_ != Phase::In) return;
 
-    // A hub streaming channel's watcher joins the talk through the host (17g-6c).
+    // A hub streaming channel's watcher joins the talk through the host.
     if (inHubCall()) {
         if (!hub_.place.streaming) return;
         hub_.joinVoice = on;
@@ -419,7 +419,7 @@ void VoiceController::onDmTicket(const QJsonObject& obj) {
     if (obj.contains("error")) {
         const QString error = obj["error"].toString();
 
-        // Across servers the call's controller says it, in the call's words (17g-4); the general line goes with it.
+        // Across servers the call's controller says it, in the call's words; the general line goes with it.
         if (remote) {
             const QString general = error == QLatin1String("CALLS_FULL") ? QStringLiteral("CALL_FULL") : error;
             reset();
@@ -477,7 +477,7 @@ bool VoiceController::connectThere(const QJsonObject& obj) {
 }
 
 void VoiceController::onCallTunnel(const QJsonObject& obj) {
-    // A hub call hosted elsewhere goes through the same tunnel, by its own call id (17g-6c).
+    // A hub call hosted elsewhere goes through the same tunnel, by its own call id.
     if (hub_.tunneled && !hub_.callId.isEmpty() && obj["callId"].toString() == hub_.callId) {
         tunnel_->fromHome(obj);
         return;
@@ -489,7 +489,7 @@ void VoiceController::onCallTunnel(const QJsonObject& obj) {
 void VoiceController::onCallEnded(const QJsonObject& obj) {
     namespace peers = synapsys::network::peer;
 
-    // A hub call hosted elsewhere: its home server lost the host, or the relay (17g-6c).
+    // A hub call hosted elsewhere: its home server lost the host, or the relay.
     if (hub_.tunneled && !hub_.callId.isEmpty() && obj["callId"].toString() == hub_.callId) {
         if (peers::normalFingerprint(obj["server"].toString()) != peers::normalFingerprint(hub_.place.hostFp)) return;
         const HubCallPlace place = hub_.place;
@@ -774,7 +774,7 @@ bool VoiceController::nearby(const QUrl& url) {
 void VoiceController::engineConnected() {
     if (phase_ != Phase::Connecting) return;
 
-    // A hub call: the host confirms the join with LiveKit, then seals the key to this account (17g-6c).
+    // A hub call: the host confirms the join with LiveKit, then seals the key to this account.
     if (inHubCall()) {
         QJsonObject joined = hubBody();
         joined["callId"] = hub_.callId;
@@ -1172,7 +1172,7 @@ void VoiceController::applyToEngine() {
     if (channel_ != 0 && (!session_->canIn(channel_, model::UseVoiceActivity) || (room && room->pttOnly)))
         options.voiceActivity = false;
 
-    // A hub call: everyone in it hears everyone (17g-6c); the host's tokens decide who may publish what.
+    // A hub call: everyone in it hears everyone; the host's tokens decide who may publish what.
     if (inHubCall()) {
         applyHubToEngine(options);
         return;

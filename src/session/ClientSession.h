@@ -194,6 +194,9 @@ public:
     /** @brief Shows My calendar, or closes it; no notebook then. */
     void setMyCalendarOpen(bool open);
 
+    /** @brief No channel, conversation, notebook or My calendar open. */
+    void clearPlace();
+
     /**
      * @brief Switches the DM peer.
      * @param peerUserId The peer to open, empty to leave the conversation.
@@ -203,10 +206,7 @@ public:
     /** @brief Shows a hub's channel, or none (both empty); a channel, a conversation or a notebook of this server closes it. */
     void setCurrentHubChannel(const QString& hubKey, const QString& channelId);
 
-    /**
-     * @return Where the user is: a notebook, a hub channel, a conversation or a channel, in that order; an invalid
-     *         Place while My calendar is open or nothing is.
-     */
+    /** @return Where the user is: a notebook, a hub channel, a conversation or a channel, in that order; an invalid Place while My calendar is open or nothing is. */
     model::Place currentPlace() const;
 
     // --- DM identity ----------------------------------------------------------

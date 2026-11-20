@@ -102,12 +102,6 @@ namespace synapsys::controller {
         ~UiController();
 
         /**
-         * @brief The stacked widget that switches between pages.
-         * @return The widget, owned by the main window.
-         */
-        QStackedWidget* getStackedWidget() const;
-
-        /**
          * @brief The login page.
          * @return The page, owned by the stacked widget.
          */
@@ -122,7 +116,7 @@ namespace synapsys::controller {
         /** @brief Asks for someone to be blocked or unblocked; see blockChangeRequested(). */
         void requestBlockChange(quint64 userId, bool block) { if (userId != 0) emit blockChangeRequested(userId, block); }
 
-        /** @brief The same by store key, for a linked server's person too (17g-3); see blockKeyChangeRequested(). */
+        /** @brief The same by store key, for a linked server's person too; see blockKeyChangeRequested(). */
         void requestBlockChangeKey(const QString& peerKey, bool block) { if (!peerKey.isEmpty()) emit blockKeyChangeRequested(peerKey, block); }
 
         /**
@@ -221,13 +215,7 @@ namespace synapsys::controller {
         void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                              std::function<quint64()> channel, bool main = false);
 
-        /**
-         * @brief Another model for a bound list (a hub channel's posts on the channel's list), or the model of a list not
-         *        bound yet (a hub thread's replies): drawn, hovered and its files handled as the channel's list; its cards,
-         *        links, threads, pins and menu are its place's own.
-         * @param rules What its rows' right-click menu offers and does.
-         * @return Its delegate, for the place's own wiring.
-         */
+        /** Another model for a bound list (a hub channel's posts on the channel's list), or the model of a list not bound yet (a hub thread's replies): drawn, hovered and its files handled as the channel's list; its cards, links, threads, pins and menu are its place's own. */
         UiMessageDelegate* addListModel(UiMessageView* view, UiMessageModel* model, std::shared_ptr<MessageMenuRules> rules);
 
         /** @brief Shows @p model (bindMessageList()'s or addListModel()'s) in @p view, with its delegate; nullptr for its own. */
@@ -375,9 +363,6 @@ namespace synapsys::controller {
          * @return false when the roster does not hold them (nothing shown).
          */
         bool showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf);
-
-        /** @brief Opens the composer's emoji picker over another composer (a Plexus Hub's, 17h-fix); see emojiTarget(). */
-        void openEmojiPicker(DynQTextEdit* composer);
 
         /**
          * @brief Opens a link from a message, asking first when it is not what it says.
@@ -536,7 +521,7 @@ namespace synapsys::controller {
         /** @brief The keyboard shortcuts sheet is to open, from the self panel's menu. */
         void shortcutsRequested();
 
-        /** @brief "Share my contact" from the self panel's menu (17b). */
+        /** @brief "Share my contact" from the self panel's menu. */
         void shareContactRequested();
 
         /**
@@ -590,7 +575,7 @@ namespace synapsys::controller {
          */
         void requestPlexus(quint32 magic, const QJsonObject& body);
 
-        /** @brief Settings › Plexus › Hubs sends a request (17g-5): SocketManager::sendHubRequest. */
+        /** @brief Settings › Plexus › Hubs sends a request: SocketManager::sendHubRequest. */
         void requestHub(quint32 magic, const QJsonObject& body);
 
         /** @brief The server settings page wants the server's settings. */
@@ -631,7 +616,7 @@ namespace synapsys::controller {
 
         /**
          * @brief As blockChangeRequested(), naming the person by their store key: a userId here, or a linked server's
-         *        person's key (17g-3).
+         *        person's key.
          */
         void blockKeyChangeRequested(const QString& peerKey, bool block);
 

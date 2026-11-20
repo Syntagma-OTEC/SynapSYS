@@ -1,4 +1,4 @@
-// SyncLogController: catching up from a sibling (17d-2).
+// SyncLogController: catching up from a sibling.
 //
 // A device back after more than ten minutes offers a catch-up to each of
 // its siblings in turn, the one seen last first, until one online takes it

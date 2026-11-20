@@ -206,13 +206,6 @@ bool SyncChain::learnHead(const QString& device, const Head& heard) {
     return false;
 }
 
-bool SyncChain::learnHeads(const QMap<QString, Head>& heard) {
-    bool changed = false;
-    for (auto it = heard.constBegin(); it != heard.constEnd(); ++it)
-        changed = learnHead(it.key(), it.value()) || changed;
-    return changed;
-}
-
 bool SyncChain::adoptSnapshotHeads(const QMap<QString, Head>& snapshotHeads) {
     bool changed = false;
     for (auto it = snapshotHeads.constBegin(); it != snapshotHeads.constEnd(); ++it) {

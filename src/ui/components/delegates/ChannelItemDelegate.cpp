@@ -275,7 +275,7 @@ QSize ChannelItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
         return size;
     }
     if (index.parent().isValid()) {
-        // As tall as a hub channel's row (17h-fix), whatever the stylesheet's padding would make it.
+        // As tall as a hub channel's row, whatever the stylesheet's padding would make it.
         QSize size = QStyledItemDelegate::sizeHint(option, index);
         size.setHeight(synapsys::theme::DisplayPrefs::textPx(kChannelRowHeight));
 

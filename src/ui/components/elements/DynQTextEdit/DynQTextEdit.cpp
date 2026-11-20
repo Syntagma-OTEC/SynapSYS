@@ -151,7 +151,7 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
 
     connect(gifButton_, &QToolButton::clicked, this, [this] { emit gifButtonClicked(this); });
 
-    // What a conversation takes, before the buttons (17g-3b): fine print, out of the text's way.
+    // What a conversation takes, before the buttons: fine print, out of the text's way.
     capLine_ = synapsys::ui::plainLabel(new QLabel(this));
     capLine_->setObjectName(QStringLiteral("composerCapLine"));
     capLine_->setAttribute(Qt::WA_TransparentForMouseEvents, true);

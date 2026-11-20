@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/controllers/sources/PinSource.h"
 #include "src/model/Message.h"
 
@@ -24,24 +26,12 @@ namespace synapsys::controller {
     class ChannelSource;
     class MessageController;
 
-    /**
-     * @class HomePinSource
-     * @brief MAGIC_PIN_LIST pages and MAGIC_SEARCH among the pins, for one channel of this server.
-     */
+    /** MAGIC_PIN_LIST pages and MAGIC_SEARCH among the pins, for one channel of this server. */
     class HomePinSource : public PinSource {
         Q_OBJECT
     public:
-        /** @brief What it asks through and names people and channels by. */
-        struct Wiring {
-            session::ClientSession* session = nullptr;
-            network::SocketManager* socket = nullptr;
-            MessageController* messages = nullptr;
-            ChannelController* channels = nullptr;
-            UiMessageModel* names = nullptr;
-        };
-
         /** @param owner The channel's source, whose can() says who may pin. */
-        HomePinSource(const Wiring& wiring, const ChannelSource* owner, quint64 channelId, QObject* parent = nullptr);
+        HomePinSource(const ControllerContext& wiring, const ChannelSource* owner, quint64 channelId, QObject* parent = nullptr);
 
         bool searchable() const override { return true; }
         void open(const QString& words) override;
@@ -64,7 +54,7 @@ namespace synapsys::controller {
         /** @return Whether the user may pin and unpin here. */
         bool mayPin() const;
 
-        Wiring w_;
+        ControllerContext w_;
         const ChannelSource* owner_;
         QString channel_;
         bool open_ = false;

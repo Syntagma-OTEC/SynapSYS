@@ -67,55 +67,49 @@ namespace {
     }
 }
 
-AnnouncementController::AnnouncementController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                                               network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
-                                               ChannelController* channelController, ThreadController* threadController,
-                                               ComposerController* composer, network::AttachmentTransfer* transfer,
-                                               ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), sources_(sources), channelController_(channelController),
-      threadController_(threadController), composer_(composer), prompts_(prompts) {
-    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && channelController_
-             && threadController_ && composer_ && transfer && prompts_);
+AnnouncementController::AnnouncementController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent)
+    : QObject(parent), context_(context), threadController_(threadController), composer_(composer) {
+    Q_ASSERT(context_.page && context_.ui && context_.messages && context_.socket && context_.session && context_.channels
+             && threadController_ && composer_ && transfer && context_.prompts);
 
-    panel_ = new SidePanel(page_);
-    page_->addSidePanel(panel_);
+    panel_ = new SidePanel(context_.page);
+    context_.page->addSidePanel(panel_);
 
     // No tray: the cover is shown in the post's dialog, and sent the moment it is up.
-    cover_ = new ComposerAttachments(nullptr, transfer, prompts_, this);
+    cover_ = new ComposerAttachments(nullptr, transfer, context_.prompts, this);
 }
 
 bool AnnouncementController::announcementsOpen() const {
-    return session_->currentDmPeerId().isEmpty() && session_->currentChannelId() != 0
-        && session_->threadParent(session_->currentChannelId()) == 0
-        && session_->channelType(session_->currentChannelId()) == model::ChannelType::Announcements;
+    return context_.session->currentDmPeerId().isEmpty() && context_.session->currentChannelId() != 0
+        && context_.session->threadParent(context_.session->currentChannelId()) == 0
+        && context_.session->channelType(context_.session->currentChannelId()) == model::ChannelType::Announcements;
 }
 
 void AnnouncementController::connectSignals() {
     auto later = [this] { QMetaObject::invokeMethod(this, &AnnouncementController::placeChanged, Qt::QueuedConnection); };
-    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
-    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(session_, &session::ClientSession::permissionsChanged, this, later);
+    connect(context_.session, &session::ClientSession::currentChannelChanged, this, later);
+    connect(context_.session, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(context_.session, &session::ClientSession::permissionsChanged, this, later);
     // Every login, a reconnect too, asks afresh: nothing said while away arrived.
-    connect(messageController_, &MessageController::loginSuccessful, this, [this] { archiveFor_ = 0; });
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    connect(context_.messages, &MessageController::loginSuccessful, this, [this] { archiveFor_ = 0; });
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         pending_ = false;
         out_.reset();
         scheduled_ = QJsonArray();
         cover_->clear();
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
     });
 
-    connect(page_->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (page_->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) newPost();
+    connect(context_.page->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
+        if (context_.page->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) newPost();
     });
 
-    connect(uiController_, &UiController::postEditRequested, this, &AnnouncementController::editPost);
-    connect(messageController_, &MessageController::postArchiveReceived, this,
+    connect(context_.ui, &UiController::postEditRequested, this, &AnnouncementController::editPost);
+    connect(context_.messages, &MessageController::postArchiveReceived, this,
             [this](const QString& channelId, const QJsonArray& months, const QJsonArray& posters) {
-        if (announcementsOpen() && channelId == QString::number(session_->currentChannelId())) fillPanel(months, posters);
+        if (announcementsOpen() && channelId == QString::number(context_.session->currentChannelId())) fillPanel(months, posters);
     });
-    connect(messageController_, &MessageController::postScheduleFrame, this, &AnnouncementController::handleScheduleFrame);
+    connect(context_.messages, &MessageController::postScheduleFrame, this, &AnnouncementController::handleScheduleFrame);
 
     // The archive counts posts as they come and go, once the burst is over.
     archiveRefresh_ = new QTimer(this);
@@ -123,7 +117,7 @@ void AnnouncementController::connectSignals() {
     archiveRefresh_->setInterval(600);
     connect(archiveRefresh_, &QTimer::timeout, this, &AnnouncementController::requestArchive);
 
-    UiMessageModel* model = uiController_->getMessageModel();
+    UiMessageModel* model = context_.ui->getMessageModel();
     auto postsIn = [model](int first, int last) {
         for (int r = first; r <= last; ++r)
             if (model->index(r).data(UiMessageModel::PostTitleRole).isValid()) return true;
@@ -139,7 +133,7 @@ void AnnouncementController::connectSignals() {
     });
 
     // A post's comments: its thread, started on the first.
-    auto* delegate = page_->form()->listMessages->ownDelegate();
+    auto* delegate = context_.page->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::postCommentClicked, threadController_, &ThreadController::commentOn);
 
     // Posts that ask: their counts asked for as they come, each once per opening, and again a moment after one changes.
@@ -154,10 +148,10 @@ void AnnouncementController::connectSignals() {
     connect(acksRefresh_, &QTimer::timeout, this, [this] {
         const QSet<QString> again = std::exchange(acksAgain_, {});
         for (const QString& id : again)
-            socketManager_->sendSecureRequest(MAGIC_POST_ACKS, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
+            context_.socket->sendSecureRequest(MAGIC_POST_ACKS, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
     });
     connect(delegate, &UiMessageDelegate::postAckClicked, this, [this](const QModelIndex& index) {
-        socketManager_->sendSecureRequest(MAGIC_POST_ACK, QJsonDocument(QJsonObject{
+        context_.socket->sendSecureRequest(MAGIC_POST_ACK, QJsonDocument(QJsonObject{
             {"messageId", index.data(UiMessageModel::MessageIdRole).toString()} }).toJson(QJsonDocument::Compact));
     });
     connect(delegate, &UiMessageDelegate::postSeeWhoClicked, this, &AnnouncementController::showMissing);
@@ -178,12 +172,12 @@ void AnnouncementController::connectSignals() {
         pending_ = false;
         out_.reset();
         cover_->clear();
-        prompts_->warn(text("messageBox.postFailed.title"), error);
+        context_.prompts->warn(text("messageBox.postFailed.title"), error);
     });
 }
 
 void AnnouncementController::placeChanged() {
-    QPushButton* action = page_->channelBar()->actionButton();
+    QPushButton* action = context_.page->channelBar()->actionButton();
     const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!announcementsOpen()) {
@@ -192,18 +186,18 @@ void AnnouncementController::placeChanged() {
             action->hide();
             action->setProperty("owner", QVariant());
         }
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         return;
     }
 
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(text("button.newPost"));
-    action->setVisible(sources_->can(ChannelAction::CreateAnnouncements));
-    page_->setSidePanel(panel_);
+    action->setVisible(context_.sources->can(ChannelAction::CreateAnnouncements));
+    context_.page->setSidePanel(panel_);
 
     // Asked once per opening; new posts ask again on their own.
-    if (archiveFor_ == session_->currentChannelId()) return;
-    archiveFor_ = session_->currentChannelId();
+    if (archiveFor_ == context_.session->currentChannelId()) return;
+    archiveFor_ = context_.session->currentChannelId();
 
     // Filled once the server says who may post and when the posts were; what waits to go out, for those it is for.
     panel_->clear();
@@ -214,13 +208,13 @@ void AnnouncementController::placeChanged() {
 }
 
 void AnnouncementController::requestArchive() {
-    if (!announcementsOpen() || !socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(MAGIC_POST_ARCHIVE, QJsonDocument(QJsonObject{
-        {"channelId", QString::number(session_->currentChannelId())} }).toJson(QJsonDocument::Compact));
+    if (!announcementsOpen() || !context_.socket->isConnected()) return;
+    context_.socket->sendSecureRequest(MAGIC_POST_ARCHIVE, QJsonDocument(QJsonObject{
+        {"channelId", QString::number(context_.session->currentChannelId())} }).toJson(QJsonDocument::Compact));
 }
 
 void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArray& posters) {
-    const quint64 channel = session_->currentChannelId();
+    const quint64 channel = context_.session->currentChannelId();
     months_ = months;
     posters_ = posters;
     panel_->clear();
@@ -230,8 +224,8 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     // Who posts and how this device tells of it; the months there are posts in, a tab of their own.
     const int aboutTab = panel_->addTab(text("tab.announcementsAbout"));
     const int archiveTab = panel_->addTab(text("tab.announcementsArchive"));
-    const bool posts = sources_->can(ChannelAction::CreateAnnouncements);
-    const bool manages = sources_->can(ChannelAction::ManageAnnouncements);
+    const bool posts = context_.sources->can(ChannelAction::CreateAnnouncements);
+    const bool manages = context_.sources->can(ChannelAction::ManageAnnouncements);
     const int scheduledTab = posts || manages
         ? panel_->addTab(scheduled_.isEmpty() ? text("tab.announcementsScheduled")
                                               : text("tab.announcementsScheduledCount").arg(scheduled_.size()), QStringLiteral("scheduled"))
@@ -241,7 +235,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     for (const QJsonValue& id : posters) ids.insert(id.toString().toULongLong());
 
     QStringList allowed;
-    for (const model::RoleDef& role : session_->roles())
+    for (const model::RoleDef& role : context_.session->roles())
         if (ids.contains(role.id) && role.id != model::kEveryoneRoleId) allowed << role.name;
 
     if (ids.contains(model::kEveryoneRoleId)) {
@@ -257,7 +251,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     // The channel's own level, as its Notifications dialog sets it; the same as the category's leaves it following.
     using Notify = network::NotifySettings;
     const QString id = QString::number(channel);
-    const QString category = QString::number(session_->categoryOfChannel(channel));
+    const QString category = QString::number(context_.session->categoryOfChannel(channel));
     auto* choice = new QComboBox(panel_);
     choice->addItem(text("label.notifyAll"), static_cast<int>(Notify::Level::All));
     choice->addItem(text("label.notifyMentions"), static_cast<int>(Notify::Level::Mentions));
@@ -297,7 +291,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
         button->setCursor(Qt::PointingHandCursor);
 
         const QString firstId = m["firstId"].toString();
-        connect(button, &QPushButton::clicked, channelController_, [this, firstId] { channelController_->jumpToMessage(firstId); });
+        connect(button, &QPushButton::clicked, context_.channels, [this, firstId] { context_.channels->jumpToMessage(firstId); });
         archive->addWidget(button, 0, Qt::AlignLeft);
     }
 
@@ -305,13 +299,13 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     if (scheduledTab < 0) return;
     QVBoxLayout* waiting = panel_->addSection(QString(), scheduledTab);
     if (scheduled_.isEmpty()) waiting->addWidget(plainLabel(text("label.nothingScheduled"), "sidePanelMuted", panel_));
-    const quint64 me = static_cast<quint64>(session_->user().userId());
-    UiMessageModel* names = uiController_->getMessageModel();
+    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    UiMessageModel* names = context_.ui->getMessageModel();
     for (const QJsonValue& v : std::as_const(scheduled_)) {
         const posts::ScheduledPost post = posts::ScheduledPost::fromJson(v.toObject());
         QString title = text("label.postUnreadable");
         try {
-            const std::string plain = NCCrypt(messageController_->getChannelKey(QString::number(channel))).msgDecrypt(post.content.toStdString());
+            const std::string plain = NCCrypt(context_.messages->getChannelKey(QString::number(channel))).msgDecrypt(post.content.toStdString());
             title = posts::PostText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object()).title.simplified();
         } catch (const std::exception&) {}
 
@@ -345,9 +339,9 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
             cancel->setProperty("class", QStringLiteral("link"));
             cancel->setCursor(Qt::PointingHandCursor);
             connect(cancel, &QPushButton::clicked, this, [this, group, title] {
-                synapsys::ui::askToConfirm(page_->window(), text("label.cancelScheduledTitle"), text("label.cancelScheduledBody").arg(title),
+                synapsys::ui::askToConfirm(context_.page->window(), text("label.cancelScheduledTitle"), text("label.cancelScheduledBody").arg(title),
                                            [this, group] {
-                    socketManager_->sendSecureRequest(MAGIC_POST_SCHEDULE_CANCEL,
+                    context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULE_CANCEL,
                         QJsonDocument(QJsonObject{ {"groupId", group} }).toJson(QJsonDocument::Compact));
                 });
             });
@@ -360,9 +354,9 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
 }
 
 void AnnouncementController::newPost() {
-    if (!announcementsOpen() || !sources_->can(ChannelAction::CreateAnnouncements) || pending_ || out_) return;
+    if (!announcementsOpen() || !context_.sources->can(ChannelAction::CreateAnnouncements) || pending_ || out_) return;
 
-    const QString channel = QString::number(session_->currentChannelId());
+    const QString channel = QString::number(context_.session->currentChannelId());
     PostDialog::Publishing publishing;
     publishing.offered = true;
     publishing.channels = otherPostChannels();
@@ -384,53 +378,53 @@ void AnnouncementController::newPost() {
         sendNext();
     });
 
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void AnnouncementController::askAcksIn(int first, int last) {
-    if (!announcementsOpen() || !socketManager_->isConnected()) return;
-    UiMessageModel* model = uiController_->getMessageModel();
+    if (!announcementsOpen() || !context_.socket->isConnected()) return;
+    UiMessageModel* model = context_.ui->getMessageModel();
     for (int row = std::max(0, first); row <= last && row < model->rowCount(); ++row) {
         const QModelIndex at = model->index(row);
         const QString id = at.data(UiMessageModel::MessageIdRole).toString();
         if (!at.data(UiMessageModel::PostConfirmRole).toBool() || acksAsked_.contains(id)) continue;
         acksAsked_.insert(id);
-        socketManager_->sendSecureRequest(MAGIC_POST_ACKS, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
+        context_.socket->sendSecureRequest(MAGIC_POST_ACKS, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
     }
 }
 
 void AnnouncementController::showMissing(const QModelIndex& index) {
     const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
-    UiMessageModel* names = uiController_->getMessageModel();
+    UiMessageModel* names = context_.ui->getMessageModel();
     QStringList missing;
     for (const QJsonValue& v : acks.value("missing").toArray()) missing << names->nameForUserId(v.toString().toULongLong());
 
     const QString id = index.data(UiMessageModel::MessageIdRole).toString();
     const QString title = index.data(UiMessageModel::PostTitleRole).toString();
-    const auto* delegate = page_->form()->listMessages->ownDelegate();
+    const auto* delegate = context_.page->form()->listMessages->ownDelegate();
     const QString remindWords = delegate->remindText(index);
     auto* dialog = new PostAcksDialog(title, missing,
                                       QCoreApplication::translate("UiMessageDelegate", "label.gotItCount")
                                           .arg(acks.value("count").toInt()).arg(acks.value("total").toInt()),
                                       remindWords, remindWords == QCoreApplication::translate("UiMessageDelegate", "button.remindThem"));
     connect(dialog, &PostAcksDialog::remindRequested, this, [this, id, title] { remind(id, title); });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void AnnouncementController::remind(const QString& messageId, const QString& title) {
-    synapsys::ui::askToConfirm(page_->window(), text("label.remindTitle"), text("label.remindBody").arg(title), [this, messageId] {
-        socketManager_->sendSecureRequest(MAGIC_POST_REMIND, QJsonDocument(QJsonObject{ {"messageId", messageId} }).toJson(QJsonDocument::Compact));
+    synapsys::ui::askToConfirm(context_.page->window(), text("label.remindTitle"), text("label.remindBody").arg(title), [this, messageId] {
+        context_.socket->sendSecureRequest(MAGIC_POST_REMIND, QJsonDocument(QJsonObject{ {"messageId", messageId} }).toJson(QJsonDocument::Compact));
     });
 }
 
 QVector<QPair<QString, quint64>> AnnouncementController::otherPostChannels() const {
     QVector<QPair<QString, quint64>> out;
-    const quint64 open = session_->currentChannelId();
-    UiMessageModel* names = uiController_->getMessageModel();
-    for (quint64 id : session_->channelIds())
-        if (id != open && session_->channelType(id) == model::ChannelType::Announcements && session_->threadParent(id) == 0
-            && session_->canIn(id, model::ViewChannel) && session_->canIn(id, model::CreateAnnouncements)
-            && messageController_->hasChannelKey(QString::number(id)))
+    const quint64 open = context_.session->currentChannelId();
+    UiMessageModel* names = context_.ui->getMessageModel();
+    for (quint64 id : context_.session->channelIds())
+        if (id != open && context_.session->channelType(id) == model::ChannelType::Announcements && context_.session->threadParent(id) == 0
+            && context_.session->canIn(id, model::ViewChannel) && context_.session->canIn(id, model::CreateAnnouncements)
+            && context_.messages->hasChannelKey(QString::number(id)))
             out.append({ names->nameForChannelId(id), id });
     std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
     return out;
@@ -442,7 +436,7 @@ void AnnouncementController::sendNext() {
     // Every copy made: those for later go to the server together, to wait.
     if (out_->next >= out_->channels.size()) {
         if (out_->at.isValid() && !out_->copies.isEmpty())
-            socketManager_->sendSecureRequest(MAGIC_POST_SCHEDULE, QJsonDocument(QJsonObject{
+            context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULE, QJsonDocument(QJsonObject{
                 { "publishAt", out_->at.toMSecsSinceEpoch() }, { "posts", out_->copies } }).toJson(QJsonDocument::Compact));
         out_.reset();
         return;
@@ -467,7 +461,7 @@ void AnnouncementController::sendNext() {
 }
 
 void AnnouncementController::buildCopy(const QString& channelId) {
-    if (!out_ || !socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
+    if (!out_ || !context_.socket->isConnected() || !context_.messages->hasChannelKey(channelId)) return;
 
     const QString encoded = composer_->encodeOutgoing(out_->body);
     const QString markup = MessageMarkup::withAttachments(out_->coverPath.isEmpty() ? QVector<MessageMarkup::Attachment>{}
@@ -475,12 +469,12 @@ void AnnouncementController::buildCopy(const QString& channelId) {
     posts::PostText words{ out_->title, markup, out_->layout };
     words.confirm = out_->confirm;
     const QString plain = QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact));
-    const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+    const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 
     if (sealed.size() > kMaxSealedContent) {
         cover_->clear();
         out_.reset();
-        prompts_->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
+        context_.prompts->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
         return;
     }
 
@@ -497,29 +491,29 @@ void AnnouncementController::buildCopy(const QString& channelId) {
         out_->copies.append(request);
     } else {
         request["kind"] = posts::kPost;
-        socketManager_->sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(request).toJson(QJsonDocument::Compact));
+        context_.socket->sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(request).toJson(QJsonDocument::Compact));
     }
     if (!out_->coverPath.isEmpty()) cover_->commitSent(false, true);
 }
 
 void AnnouncementController::requestScheduled() {
-    const quint64 channel = session_->currentChannelId();
-    if (!announcementsOpen() || !socketManager_->isConnected()
-        || !(sources_->can(ChannelAction::CreateAnnouncements) || sources_->can(ChannelAction::ManageAnnouncements)))
+    const quint64 channel = context_.session->currentChannelId();
+    if (!announcementsOpen() || !context_.socket->isConnected()
+        || !(context_.sources->can(ChannelAction::CreateAnnouncements) || context_.sources->can(ChannelAction::ManageAnnouncements)))
         return;
-    socketManager_->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
         {"channelId", QString::number(channel)} }).toJson(QJsonDocument::Compact));
 }
 
 void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObject& obj) {
     const bool ok = obj["status"].toString() == QLatin1String("success");
-    const QString error = ok ? QString() : messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
-    const QString open = QString::number(session_->currentChannelId());
+    const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
+    const QString open = QString::number(context_.session->currentChannelId());
 
     switch (magic) {
         case MAGIC_POST_SCHEDULE_RESPONSE:
-            if (ok) prompts_->info(text("messageBox.postScheduled.title"), text("messageBox.postScheduled.body"));
-            else prompts_->warn(text("messageBox.postFailed.title"), error);
+            if (ok) context_.prompts->info(text("messageBox.postScheduled.title"), text("messageBox.postScheduled.body"));
+            else context_.prompts->warn(text("messageBox.postFailed.title"), error);
             break;
 
         case MAGIC_POST_SCHEDULED_RESPONSE:
@@ -533,12 +527,12 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             break;
 
         case MAGIC_POST_SCHEDULE_CANCEL_RESPONSE:
-            if (!ok) prompts_->warn(text("messageBox.postFailed.title"), error);
+            if (!ok) context_.prompts->warn(text("messageBox.postFailed.title"), error);
             break;
 
         case MAGIC_POST_ACKS_RESPONSE:
             if (ok && obj["channelId"].toString() == open)
-                uiController_->getMessageModel()->setPostAcks(obj["messageId"].toString(), QJsonObject{
+                context_.ui->getMessageModel()->setPostAcks(obj["messageId"].toString(), QJsonObject{
                     {"count", obj["count"]}, {"total", obj["total"]}, {"mine", obj["mine"]}, {"missing", obj["missing"]},
                     {"remindedAt", obj["remindedAt"]} });
             break;
@@ -546,10 +540,10 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
         case MAGIC_POST_ACK_RESPONSE: {
             // Pressed: this account's own at once, the rest as the server counts it.
             if (!ok) {
-                prompts_->warn(text("messageBox.postFailed.title"), error);
+                context_.prompts->warn(text("messageBox.postFailed.title"), error);
                 break;
             }
-            UiMessageModel* model = uiController_->getMessageModel();
+            UiMessageModel* model = context_.ui->getMessageModel();
             const QString id = obj["messageId"].toString();
             const int row = model->rowForMessageId(id);
             QJsonObject acks = row >= 0 ? model->index(row).data(UiMessageModel::PostAcksRole).toJsonObject() : QJsonObject();
@@ -562,7 +556,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
         case MAGIC_POST_ACK_UPDATE: {
             // Somebody pressed it: the count now, and who has not, a moment later, for those who see that.
             if (obj["channelId"].toString() != open) break;
-            UiMessageModel* model = uiController_->getMessageModel();
+            UiMessageModel* model = context_.ui->getMessageModel();
             const QString id = obj["messageId"].toString();
             const int row = model->rowForMessageId(id);
             if (row < 0) break;
@@ -579,30 +573,30 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
         case MAGIC_POST_REMIND_RESPONSE:
             if (ok) {
                 const int n = obj["reminded"].toInt();
-                prompts_->info(text("messageBox.reminded.title"), n == 1 ? text("messageBox.remindedOne.body") : text("messageBox.reminded.body").arg(n));
+                context_.prompts->info(text("messageBox.reminded.title"), n == 1 ? text("messageBox.remindedOne.body") : text("messageBox.reminded.body").arg(n));
                 acksAgain_.insert(obj["messageId"].toString());
                 acksRefresh_->start();
             } else if (obj["error"].toString() == QLatin1String("REMIND_TOO_SOON")) {
-                prompts_->warn(text("messageBox.postFailed.title"),
+                context_.prompts->warn(text("messageBox.postFailed.title"),
                                text("label.remindLater").arg(std::max(1, static_cast<int>(obj["retryAfterSeconds"].toDouble() / 3600.0 + 0.5))));
             } else {
-                prompts_->warn(text("messageBox.postFailed.title"), error);
+                context_.prompts->warn(text("messageBox.postFailed.title"), error);
             }
             break;
 
         case MAGIC_POST_REMINDER: {
             // A post this account has not pressed Got it on: its title opened, its author named, and said.
             const QString channel = obj["channelId"].toString();
-            if (!messageController_->hasChannelKey(channel)) break;
+            if (!context_.messages->hasChannelKey(channel)) break;
 
             // Nothing from someone blocked, here as everywhere else.
             if (synapsys::network::BlockedUsers::instance().contains(obj["authorId"].toString())) break;
             QString title;
             try {
-                const std::string plain = NCCrypt(messageController_->getChannelKey(channel)).msgDecrypt(obj["content"].toString().toStdString());
+                const std::string plain = NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(obj["content"].toString().toStdString());
                 title = posts::PostText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object()).title.simplified();
             } catch (const std::exception&) {}
-            emit postReminded(channel, title, uiController_->getMessageModel()->nameForUserId(obj["authorId"].toString().toULongLong()));
+            emit postReminded(channel, title, context_.ui->getMessageModel()->nameForUserId(obj["authorId"].toString().toULongLong()));
             break;
         }
 
@@ -610,9 +604,9 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             // One of this account's could not go out: said, with why.
             const QString channel = obj["channelId"].toString();
             if (obj["failed"].toBool())
-                prompts_->warn(text("messageBox.postNotPublished.title"),
-                               text("messageBox.postNotPublished.body").arg(uiController_->getMessageModel()->nameForChannelId(channel.toULongLong()),
-                                    messageController_->getErrorMessage(obj["reason"].toString(QStringLiteral("ACTION_FAILED")))));
+                context_.prompts->warn(text("messageBox.postNotPublished.title"),
+                               text("messageBox.postNotPublished.body").arg(context_.ui->getMessageModel()->nameForChannelId(channel.toULongLong()),
+                                    context_.messages->getErrorMessage(obj["reason"].toString(QStringLiteral("ACTION_FAILED")))));
             if (channel == open) requestScheduled();
             break;
         }
@@ -625,13 +619,13 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
 void AnnouncementController::editScheduled(const QString& groupId) {
     if (!announcementsOpen() || groupId.isEmpty()) return;
     editAsked_ = groupId;
-    socketManager_->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
-        {"channelId", QString::number(session_->currentChannelId())}, {"groupId", groupId} }).toJson(QJsonDocument::Compact));
+    context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
+        {"channelId", QString::number(context_.session->currentChannelId())}, {"groupId", groupId} }).toJson(QJsonDocument::Compact));
 }
 
 void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
     editAsked_.clear();
-    const QString open = QString::number(session_->currentChannelId());
+    const QString open = QString::number(context_.session->currentChannelId());
 
     // Every copy, opened under its own channel's key: this channel's words to change, each copy's own cover to keep.
     struct Copy { QString channel; posts::PostText words; QVector<MessageMarkup::Attachment> pictures; };
@@ -640,9 +634,9 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
     for (const QJsonValue& v : answer["posts"].toArray()) {
         const posts::ScheduledPost post = posts::ScheduledPost::fromJson(v.toObject());
         const QString channel = QString::number(post.channelId);
-        if (!messageController_->hasChannelKey(channel)) return;
+        if (!context_.messages->hasChannelKey(channel)) return;
         try {
-            const std::string plain = NCCrypt(messageController_->getChannelKey(channel)).msgDecrypt(post.content.toStdString());
+            const std::string plain = NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(post.content.toStdString());
             const posts::PostText words = posts::PostText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object());
             copies.append({ channel, words, MessageMarkup::attachments(words.body) });
         } catch (const std::exception&) {
@@ -653,7 +647,7 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
     const auto here = std::find_if(copies.begin(), copies.end(), [&open](const Copy& c) { return c.channel == open; });
     if (here == copies.end()) return;
 
-    UiMessageModel* names = uiController_->getMessageModel();
+    UiMessageModel* names = context_.ui->getMessageModel();
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(here->words.body)),
         [names](quint64 id) { return names->usernameForUserId(id); },
         [names](quint64 id) { return names->nameForChannelId(id); },
@@ -673,7 +667,7 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
     auto* dialog = new PostDialog(here->words.title, typed, !here->pictures.isEmpty(), true, here->words.layout, publishing);
     const QString group = answer["groupId"].toString();
     connect(dialog, &QDialog::accepted, this, [this, dialog, copies, group] {
-        if (!socketManager_->isConnected()) return;
+        if (!context_.socket->isConnected()) return;
 
         // Each copy sealed again under its own key, its own cover kept unless it was taken off.
         const QString encoded = composer_->encodeOutgoing(dialog->body());
@@ -681,15 +675,15 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
         for (quint64 id : MessageMarkup::mentionedRoles(MessageMarkup::body(encoded))) roles.append(QString::number(id));
         QJsonArray posts;
         for (const Copy& c : copies) {
-            if (!messageController_->hasChannelKey(c.channel)) return;
+            if (!context_.messages->hasChannelKey(c.channel)) return;
             const auto pictures = dialog->coverRemoved() ? QVector<MessageMarkup::Attachment>{} : c.pictures;
             const QString markup = MessageMarkup::withAttachments(pictures, encoded);
             posts::PostText words{ dialog->title(), markup, dialog->layout() };
             words.confirm = dialog->asksToConfirm();
             const QString plain = QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact));
-            const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(c.channel)).msgEncrypt(plain.toStdString()));
+            const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(c.channel)).msgEncrypt(plain.toStdString()));
             if (sealed.size() > kMaxSealedContent) {
-                prompts_->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
+                context_.prompts->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
                 return;
             }
 
@@ -700,10 +694,10 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
             if (!roles.isEmpty()) copy["mentionRoles"] = roles;
             posts.append(copy);
         }
-        socketManager_->sendSecureRequest(MAGIC_POST_SCHEDULE, QJsonDocument(QJsonObject{
+        context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULE, QJsonDocument(QJsonObject{
             {"groupId", group}, {"publishAt", dialog->publishAt().toMSecsSinceEpoch()}, {"posts", posts} }).toJson(QJsonDocument::Compact));
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void AnnouncementController::editPost(const QModelIndex& index) {
@@ -714,12 +708,12 @@ void AnnouncementController::editPost(const QModelIndex& index) {
     const model::Message message = model->messages().at(row);
 
     // An announcement; a forum post is changed in its own dialog.
-    if (message.kind() != posts::kPost || message.userId() != static_cast<quint64>(session_->user().userId())) return;
+    if (message.kind() != posts::kPost || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
 
     const posts::PostText words = synapsys::utils::cards::postOf(message);
     const auto pictures = MessageMarkup::attachments(words.body);
 
-    UiMessageModel* names = uiController_->getMessageModel();
+    UiMessageModel* names = context_.ui->getMessageModel();
     // As it would have been typed: names for the tokens.
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(words.body)),
         [names](quint64 id) { return names->usernameForUserId(id); },
@@ -730,25 +724,25 @@ void AnnouncementController::editPost(const QModelIndex& index) {
     const QString messageId = message.id(), channelId = message.channelId();
 
     connect(dialog, &QDialog::accepted, this, [this, dialog, messageId, channelId, pictures] {
-        if (!socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
+        if (!context_.socket->isConnected() || !context_.messages->hasChannelKey(channelId)) return;
 
         // The cover it had stays, unless it was taken off.
         const QString markup = MessageMarkup::withAttachments(dialog->coverRemoved() ? QVector<MessageMarkup::Attachment>{} : pictures,
                                                               composer_->encodeOutgoing(dialog->body()));
         const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ dialog->title(), markup, dialog->layout() }
                                                                   .toJson()).toJson(QJsonDocument::Compact));
-        const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+        const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 
         if (sealed.size() > kMaxSealedContent) {
-            prompts_->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
+            context_.prompts->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
             return;
         }
 
-        socketManager_->sendSecureRequest(MAGIC_MSG_EDIT, QJsonDocument(QJsonObject{
+        context_.socket->sendSecureRequest(MAGIC_MSG_EDIT, QJsonDocument(QJsonObject{
             {"messageId", messageId}, {"channelId", channelId}, {"content", sealed} }).toJson(QJsonDocument::Compact));
     });
 
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 }

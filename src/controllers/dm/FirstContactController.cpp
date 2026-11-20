@@ -137,7 +137,7 @@ QString FirstContactController::ownLink() const {
         network::ServerAddress::parse(network::ServerAddress{ server->host, server->port }.text());
     if (!address) return {};
 
-    // The form by server key (17g-3b): the label is this server's name as a hint; the server part decides.
+    // The form by server key: the label is this server's name as a hint; the server part decides.
     ContactLink link;
     link.form = ContactLink::Form::Server;
     link.label = contact::labelFor(homeName_ ? homeName_() : address->host);
@@ -225,7 +225,7 @@ QString FirstContactController::userIdOf(const QString& username) const {
 }
 
 QString FirstContactController::shownName(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    // Someone on a linked server: "name@alias" as their server last told it.
     if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     const QString shown = members_ ? members_->shownNameOf(userId.toULongLong()) : QString();
     return shown.isEmpty() ? userId : shown;
@@ -281,13 +281,13 @@ void FirstContactController::openLinkNow(const QString& linkText, bool mayWait) 
     link_.reset();
 
     // The server first: this one, with the key the link pins, or one it links with, by the link's server part
-    // (17g-3b); nothing is asked of any server otherwise.
+    //; nothing is asked of any server otherwise.
     const std::optional<Server> server = server_ ? server_() : std::nullopt;
     const contact::LinkResolution resolved = contact::resolveServer(*link, server ? server->pinnedKey : QByteArray(), knownServers());
     enum class Route { Here, Linked, OtherServer, ServerMismatch, NotLinked };
     Route route = Route::NotLinked;
     if (link->form == ContactLink::Form::Address) {
-        // By address (17b): this server as saved, with its pinned key; else a linked server with that key.
+        // By address: this server as saved, with its pinned key; else a linked server with that key.
         const contact::ServerCheck check = server ? contact::checkServer(*link, server->host, server->port, server->pinnedKey)
                                                   : contact::ServerCheck::OtherServer;
         route = check == contact::ServerCheck::Same       ? Route::Here
@@ -460,7 +460,7 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
             pending.dialog->setState(ContactLinkDialog::State::Failed);
             return;
         }
-        // The link's server part beside the pin (17g-3b): a later key of their server is not the one it vouched for.
+        // The link's server part beside the pin: a later key of their server is not the one it vouched for.
         if (remote && !wasVerified) rememberLinkServer(userId, linkServer);
         if (held) sessions_->acceptHeld(userId);
         if (exists && !wasVerified) messages_->recordVerifiedByLink(userId);
@@ -545,7 +545,7 @@ void FirstContactController::refresh() {
             state = verified ? ChannelBar::Verification::Verified : ChannelBar::Verification::NotVerified;
             banner = !verified && !FirstContactStore::instance().hintDismissed(peer);
 
-            // A linked server's person (17g-2b, board PlexusDM): the header carries "Carried by …" instead of the chip,
+            // A linked server's person: the header carries "Carried by …" instead of the chip,
             // and the stronger nudge stays until the words are compared (no cross).
             if (remote) {
                 state = ChannelBar::Verification::Hidden;

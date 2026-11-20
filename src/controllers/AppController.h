@@ -127,23 +127,23 @@ public:
     /** @return The account's devices, for the Devices card (linked devices, 17d). */
     synapsys::controller::DevicesController* devicesController() const { return devicesController_; }
 
-    /** @return Linking a device, for the LinkNewDevice page and the LinkTypeWords pop-up (17d). */
+    /** @return Linking a device, for the LinkNewDevice page and the LinkTypeWords pop-up. */
     synapsys::controller::LinkController* linkController() const { return linkController_; }
 
-    /** @brief The account's sync log on this device (17d-2). */
+    /** @brief The account's sync log on this device. */
     synapsys::controller::SyncLogController* syncLogController() const { return syncLogController_; }
 
-    /** @return Friends (17h): the list, requests and status sharing; the UI's only way in. Null before connectSignals(). */
+    /** @return Friends: the list, requests and status sharing; the UI's only way in. Null before connectSignals(). */
     synapsys::controller::FriendsController* friendsController() const;
 
-    /** @brief Recovery on any device with a backup code (17d-3). */
+    /** @brief Recovery on any device with a backup code. */
     synapsys::controller::CodeRecoveryController* codeRecoveryController() const { return codeRecoveryController_; }
 
-    /** @return The name of the device a removal under way is taking off the account; empty while none is (17d). */
+    /** @return The name of the device a removal under way is taking off the account; empty while none is. */
     QString removingDeviceName() const;
 
     /**
-     * @return The lead line of a codes page that is neither a plain removal's nor a plain recovery's (17d-3):
+     * @return The lead line of a codes page that is neither a plain removal's nor a plain recovery's:
      *         a device taken off to make room (with the spent code, after B), or Start over; empty otherwise.
      *         Asking clears what it says.
      */
@@ -187,7 +187,7 @@ public slots:
     void openQuickSwitcher();
 
     /**
-     * @brief Opens a synapsys:// contact link (17b): pasted in the switcher, or handed to the app by the system.
+     * @brief Opens a synapsys:// contact link: pasted in the switcher, or handed to the app by the system.
      *
      * Before the sign-in has finished, it waits for it.
      */
@@ -262,7 +262,7 @@ private:
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
     void showOwnerWelcome();
 
-    /** @brief The page a device new to an account with devices links itself on, with new words (17d). */
+    /** @brief The page a device new to an account with devices links itself on, with new words. */
     void showLinkNewDevice();
 
     /**
@@ -339,13 +339,13 @@ private:
     /** @brief Recovery on any device with a backup code: the code key, the keyring, the list, the history. */
     synapsys::controller::CodeRecoveryController* codeRecoveryController_ = nullptr;
 
-    /** @brief Whether the account's codes wrap its code key, as the server last said (17d-3); unknown until it does. */
+    /** @brief Whether the account's codes wrap its code key, as the server last said; unknown until it does. */
     std::optional<bool> codeWraps_;
 
     /** @brief This sign-in issued a new recovery phrase and codes after a recovery. */
     bool provisionedAfterRecovery_ = false;
 
-    /** @brief Start over is under way, and new codes are made once it is through (17d-3). */
+    /** @brief Start over is under way, and new codes are made once it is through. */
     bool startOverCodesDue_ = false;
     /** @brief The sign-in's password credential for those codes, when it left one; wiped once used. */
     QString startOverCredential_;
@@ -358,7 +358,7 @@ private:
     /** @brief Start over is through: new codes, with the sign-in's password or one asked for. */
     void makeCodesAfterStartOver();
 
-    /** @brief The password step that finishes a removal a recovery began to make room (17d-3). */
+    /** @brief The password step that finishes a removal a recovery began to make room. */
     void showFinishRoom(const QString& deviceId);
 
     /** @return A device of the account as this device calls it; empty when it knows no name or platform for it. */
@@ -370,7 +370,7 @@ private:
     /** @brief Wires the sync log to the stores and the conversations. */
     void wireSyncLog();
 
-    /** @brief Wires recovery with a backup code, the codes' wraps and the keys a sibling lacks (17d-3). */
+    /** @brief Wires recovery with a backup code, the codes' wraps and the keys a sibling lacks. */
     void wireCodeRecovery();
 
     /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
@@ -414,6 +414,9 @@ private:
     /** @brief Pinned messages: the pin actions, the list, the jump. */
     PinController* pinController_ = nullptr;
 
+    /** @brief What the chat page's feature controllers are wired to. */
+    ControllerContext feature_;
+
     /** @brief The members column: the open place's members. */
     MemberListController* memberListController_ = nullptr;
     SearchController* searchController_ = nullptr;
@@ -449,18 +452,18 @@ private:
     synapsys::controller::FirstContactController* firstContactController_ = nullptr;
     synapsys::controller::KeyLogController* keyLogController_ = nullptr;
     synapsys::controller::PlexusUiController* plexusUiController_ = nullptr;
-    synapsys::controller::DmFriendsController* friendsController_ = nullptr;   ///< Friends (17h).
+    synapsys::controller::DmFriendsController* friendsController_ = nullptr;   ///< Friends.
     synapsys::controller::PlexusPeopleController* plexusPeopleController_ = nullptr;
-    synapsys::controller::HubController* hubController_ = nullptr;       ///< Plexus Hub state and frames (17g-5).
-    synapsys::controller::HubUiController* hubUiController_ = nullptr;   ///< Plexus Hub screens (17g-5).
+    synapsys::controller::HubController* hubController_ = nullptr;       ///< Plexus Hub state and frames.
+    synapsys::controller::HubUiController* hubUiController_ = nullptr;   ///< Plexus Hub screens.
 
-    /** @brief Requests from other servers (17g-2), as the login profile or the last accepted change said: "linked" or "off". */
+    /** @brief Requests from other servers, as the login profile or the last accepted change said: "linked" or "off". */
     QString plexusRequests_ = QStringLiteral("linked");
 
     /** @brief Asks for the linked servers (PLEXUS_PEERS_FETCH): after the device is named, and when they change. */
     void fetchPlexusPeers();
 
-    /** @brief Says how a lookup on a linked server went, unless it opened the conversation (17g-2). */
+    /** @brief Says how a lookup on a linked server went, unless it opened the conversation. */
     void showRemoteLookup(const QString& address, int status);
     CalendarController*     calendarController_     = nullptr;
     SchedulingController*   schedulingController_   = nullptr;

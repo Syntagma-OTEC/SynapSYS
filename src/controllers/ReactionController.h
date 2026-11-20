@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include <QModelIndex>
 #include <QObject>
 #include <QPersistentModelIndex>
@@ -39,9 +41,7 @@ namespace synapsys::controller {
     class ReactionController : public QObject {
         Q_OBJECT
     public:
-        ReactionController(QWidget* window, UiController* uiController, MessageController* messageController,
-                           network::SocketManager* socketManager, session::ClientSession* session,
-                           DmMessageController* dmMessages, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        ReactionController(const ControllerContext& context, QWidget* window, DmMessageController* dmMessages, QObject* parent = nullptr);
 
         /** @brief Connects the message list, the context menu and the server's answers. Call once. */
         void connectSignals();
@@ -77,16 +77,14 @@ namespace synapsys::controller {
         void clearForEveryone(const QString& messageId, const QString& key);
 
     private:
+
+        const ControllerContext context_;
+
         /** @brief Sends one change, to the server or to the other side of the conversation. */
         void send(const QString& messageId, const QString& key, bool on);
 
         QWidget*                window_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
         DmMessageController*    dmMessages_;
-        ui::IUserPrompts*       prompts_;
 
         EmojiPicker* picker_ = nullptr;
         /** @brief What a choice in the picker goes to. */

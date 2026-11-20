@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Message.h"
 #include "src/model/RosterMember.h"
@@ -70,9 +72,7 @@ namespace synapsys::controller {
          * @param prompts How the user is told something did not work.
          * @param parent Qt parent object.
          */
-        ThreadController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                         network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
-                         ChannelController* channelController, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        ThreadController(const ControllerContext& context, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once, after setComposer(). */
         void connectSignals();
@@ -183,6 +183,10 @@ namespace synapsys::controller {
 
 
     private:
+
+
+        const ControllerContext context_;
+
         /** @brief Takes in the threads the tree carries, and puts them under their channels. */
         void onTreeLoaded(const QJsonArray& tree);
 
@@ -242,15 +246,6 @@ namespace synapsys::controller {
 
         /** @brief A thread request, sent if connected. */
         void send(quint32 magic, const QJsonObject& request);
-
-        ChatPage*                 page_;
-        UiController*             uiController_;
-        MessageController*        messageController_;
-        network::SocketManager*   socketManager_;
-        session::ClientSession*   session_;
-        const ChannelSources*     sources_;
-        ChannelController*        channelController_;
-        ui::IUserPrompts*         prompts_;
         ComposerController*       composer_ = nullptr;
 
         ThreadPanel*       panel_ = nullptr;

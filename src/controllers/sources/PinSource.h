@@ -16,10 +16,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class PinSource
-     * @brief One channel's pins: asked for a page at a time, found among by words where it can, pinned and unpinned.
-     */
+    /** One channel's pins: asked for a page at a time, found among by words where it can, pinned and unpinned. */
     class PinSource : public QObject {
         Q_OBJECT
     public:

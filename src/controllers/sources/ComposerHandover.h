@@ -17,10 +17,7 @@ class QWidget;
 
 namespace synapsys::controller {
 
-    /**
-     * @class ComposerHandover
-     * @brief What a composer hands over while its place is another's: sending, edits, files, GIFs and the @ and # lists.
-     */
+    /** What a composer hands over while its place is another's: sending, edits, files, GIFs and the @ and # lists. */
     class ComposerHandover {
     public:
         virtual ~ComposerHandover() = default;

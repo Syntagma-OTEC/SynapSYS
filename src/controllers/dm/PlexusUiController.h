@@ -1,6 +1,6 @@
 /**
  * @file PlexusUiController.h
- * @brief The cross-server DM screens (17g-2b): the Messages list's New message and Requests, the Requests view, a
+ * @brief The cross-server DM screens: the Messages list's New message and Requests, the Requests view, a
  *        linked server's person's header chip, profile panel, author badges and state lines.
  * @author SashexSRB
  */
@@ -75,10 +75,10 @@ namespace synapsys::controller {
         /** @brief Pictures were stored or decoded (imagesStored, AvatarCache::avatarReady): repainted a moment later, together. */
         void picturesStored();
 
-        /** @return How a linked server's person's name shows beside name@alias: display name, username, or "#<userId>" (17g-3). */
+        /** @return How a linked server's person's name shows beside name@alias: display name, username, or "#<userId>". */
         static QString nameShown(const QString& peer);
 
-        /** @return A linked server's person's picture hash; empty for none (17g-3). */
+        /** @return A linked server's person's picture hash; empty for none. */
         static QString pictureHashOf(const QString& peer);
 
     signals:

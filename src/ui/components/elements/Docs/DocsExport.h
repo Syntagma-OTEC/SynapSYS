@@ -57,9 +57,6 @@ public:
     /** @return How many characters of words a PDF takes at most. */
     static int maxPdfChars();
 
-    /** @return How many pictures a PDF takes at most. */
-    static int maxPdfPictures();
-
 signals:
     /** @brief A PDF's pages written so far, of all of them. */
     void progress(int done, int total);

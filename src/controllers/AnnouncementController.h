@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Post.h"
 
@@ -51,11 +53,7 @@ namespace synapsys::controller {
     class AnnouncementController : public QObject {
         Q_OBJECT
     public:
-        AnnouncementController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                               network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
-                               ChannelController* channelController, ThreadController* threadController,
-                               ComposerController* composer, network::AttachmentTransfer* transfer,
-                               ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        AnnouncementController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -72,6 +70,9 @@ namespace synapsys::controller {
         void postReminded(const QString& channelId, const QString& title, const QString& author);
 
     private:
+
+        const ControllerContext context_;
+
         /** @brief What is open changed: "New post" and the panel come or go. */
         void placeChanged();
 
@@ -113,17 +114,8 @@ namespace synapsys::controller {
 
         /** @return Whether an announcements channel is what is open. */
         bool announcementsOpen() const;
-
-        ChatPage*               page_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
-        const ChannelSources*   sources_;
-        ChannelController*      channelController_;
         ThreadController*       threadController_;
         ComposerController*     composer_;
-        ui::IUserPrompts*       prompts_;
 
         SidePanel* panel_ = nullptr;
         QTimer*    archiveRefresh_ = nullptr;

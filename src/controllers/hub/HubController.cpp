@@ -521,7 +521,7 @@ void HubController::onHistory(const QJsonObject& obj) {
     if (historyBefore_ != 0 || posts_.size() <= list.size()) more_ = obj.value(QLatin1String("more")).toBool();
 
     // An older page of nothing but removed posts and replies shows nothing: the next one is asked for from the page's own
-    // oldest, or Load older would ask for the same page forever (17g-7, after a ban took many posts). A few pages at most.
+    // oldest, or Load older would ask for the same page forever. A few pages at most.
     if (historyBefore_ != 0 && more_ && posts_.size() == held && pageOldest > 0 && pageOldest < historyBefore_
         && ++emptyPages_ <= 20) {
         const Hub* h = hub(openHub_);
@@ -620,15 +620,7 @@ bool HubController::takePost(Post post, bool fromEvent) {
     }
 
     // History says "mine" exactly for the member who asked; an event to a remote member does not (the actor rule).
-    if (fromEvent) {
-        markMine(post);
-    } else {
-        for (const Reaction& r : post.reactions) {
-            const QString mark = openHub_ + QLatin1Char('|') + post.postId + QLatin1Char('|') + r.emoji;
-            if (r.mine && myReactions_.size() < 10000) myReactions_.insert(mark);
-            else if (!r.mine) myReactions_.remove(mark);
-        }
-    }
+    takeMine(post, fromEvent);
 
     // Only what verifies is applied (finding 10): a forged edit or delete leaves the verified post as it was.
     const Verdict verdict = verifyPost(post);
@@ -1060,7 +1052,7 @@ QByteArray HubController::serverKeyOf(const QString& key, const QString& fp) con
 
 QString HubController::serverIconOf(const QString& key, const QString& fp) const {
     // Icons only of servers this one links with: a server known only by the host's word gets its letter (finding 5).
-    // This server shows its own icon, as its header does (17h-fix).
+    // This server shows its own icon, as its header does.
     Q_UNUSED(key);
     const QString wanted = ownOrFp(fp);
     if (wanted.isEmpty()) return identity_.homeIcon ? identity_.homeIcon() : QString();
@@ -1345,6 +1337,18 @@ void HubController::unsend(const QString& opId) {
     }
 }
 
+void HubController::takeMine(Post& post, bool fromEvent) {
+    if (fromEvent) {
+        markMine(post);
+        return;
+    }
+    for (const Reaction& r : post.reactions) {
+        const QString mark = openHub_ + QLatin1Char('|') + post.postId + QLatin1Char('|') + r.emoji;
+        if (r.mine && myReactions_.size() < 10000) myReactions_.insert(mark);
+        else if (!r.mine) myReactions_.remove(mark);
+    }
+}
+
 void HubController::retry(const QString& opId) {
     for (WaitingOp& w : waiting_) {
         if (w.opId != opId || (w.state != WaitingOp::State::Expired && w.state != WaitingOp::State::Refused)) continue;
@@ -1356,21 +1360,24 @@ void HubController::retry(const QString& opId) {
             emit reuploadWanted(opId);
             return;
         }
-        WaitingOp again = w;
-        again.opId = newId();
-        again.timeMs = now();
-        again.queuedMs = again.timeMs;
-        again.state = WaitingOp::State::Sending;
-        again.retried = true;
-        again.error.clear();
-        if (!trust_.sign(again)) return;
-        w = again;
-        saveSoon();
-        if (connected_) send(MAGIC_HUB_OP, opBody(w));
-        if (!expiryTimer_->isActive()) expiryTimer_->start();
-        emit waitingChanged();
+        resend(w, w);
         return;
     }
+}
+
+void HubController::resend(WaitingOp& w, WaitingOp again) {
+    again.opId = newId();
+    again.timeMs = now();
+    again.queuedMs = again.timeMs;
+    again.state = WaitingOp::State::Sending;
+    again.retried = true;
+    again.error.clear();
+    if (!trust_.sign(again)) return;
+    w = again;
+    saveSoon();
+    if (connected_) send(MAGIC_HUB_OP, opBody(w));
+    if (!expiryTimer_->isActive()) expiryTimer_->start();
+    emit waitingChanged();
 }
 
 void HubController::retryWith(const QString& opId, const QString& typed, const QVector<FileRef>& files) {
@@ -1380,20 +1387,9 @@ void HubController::retryWith(const QString& opId, const QString& typed, const Q
         if (w.opId != opId || !w.shown() || (w.state != WaitingOp::State::Expired && w.state != WaitingOp::State::Refused)) continue;
         if (!channel(w.hubKey(), w.channel)) return;
         WaitingOp again = w;
-        again.opId = newId();
         again.text = text;
         again.files = files;
-        again.timeMs = now();
-        again.queuedMs = again.timeMs;
-        again.state = WaitingOp::State::Sending;
-        again.retried = true;
-        again.error.clear();
-        if (!trust_.sign(again)) return;
-        w = again;
-        saveSoon();
-        if (connected_) send(MAGIC_HUB_OP, opBody(w));
-        if (!expiryTimer_->isActive()) expiryTimer_->start();
-        emit waitingChanged();
+        resend(w, again);
         return;
     }
 }
@@ -1790,15 +1786,7 @@ bool HubController::takeReply(Post post, bool fromEvent) {
         replyChecks_.remove(post.seq);
         return had;
     }
-    if (fromEvent) {
-        markMine(post);
-    } else {
-        for (const Reaction& r : post.reactions) {
-            const QString mark = openHub_ + QLatin1Char('|') + post.postId + QLatin1Char('|') + r.emoji;
-            if (r.mine && myReactions_.size() < 10000) myReactions_.insert(mark);
-            else if (!r.mine) myReactions_.remove(mark);
-        }
-    }
+    takeMine(post, fromEvent);
 
     // As posts are: only what verifies is applied (finding 10).
     const Verdict verdict = verifyPost(post);

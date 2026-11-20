@@ -137,7 +137,7 @@ namespace {
             out.identity = out.firstTime ? DmIdentityService::generateAndStore(accountId, out.masterKey)
                                          : DmIdentityService::load(accountId, out.masterKey);
 
-            // Linked devices (17d): sessions from before them cannot work and go, keeping what they had
+            // Linked devices: sessions from before them cannot work and go, keeping what they had
             // agreed; then this device's own id, made once. One that will not open is never made anew.
             const int dropped = network::DmConversationState::adoptLegacySessions(accountId, out.masterKey);
             if (dropped > 0) qInfo() << "DM: dropped" << dropped << "session file(s) from before linked devices";
@@ -484,7 +484,7 @@ void DmIdentityController::forgetPendingPasswordChange() {
     wipeBytes(pendingNewKey_);
 }
 
-// --- Backup-code wraps of the code key (17d-3) ---
+// --- Backup-code wraps of the code key ---
 
 void DmIdentityController::onBackupCodesAvailable(const QString& accountId, const QStringList& codes) {
     if (accountId.isEmpty() || codes.isEmpty()) return;
@@ -1053,7 +1053,7 @@ void DmIdentityController::becomeLinked(const QJsonObject& hello) {
                           {"signature", hello.value("signature")} };
     std::optional<network::DeviceList> list = network::DeviceList::fromJson(listJson);
 
-    // Only a list proven in the key log counts (17b-2); without the proof it is as if none came.
+    // Only a list proven in the key log counts; without the proof it is as if none came.
     if (list && !dmwire::helloListLogged(hello, userId, *list, socketManager_->currentServerIdentityKey())) {
         qWarning() << "DM: the server's list of this account's devices is not proven in its key log; not taken";
         list.reset();
@@ -1095,7 +1095,7 @@ void DmIdentityController::becomeLinked(const QJsonObject& hello) {
     session_->setDmDeviceLinked(true);
     emit deviceStateChanged(deviceState_);
 
-    // Whether the account's codes wrap its code key on the server (17d-3); said only by a server that knows.
+    // Whether the account's codes wrap its code key on the server; said only by a server that knows.
     if (hello.contains("codeWraps")) emit codeWrapsReported(hello.value("codeWraps").toBool());
 
     // This device's own prekeys, under its own id.
@@ -1185,7 +1185,7 @@ void DmIdentityController::onRemovedWhileConnected(const QJsonObject& listJson) 
     const QByteArray serverKey = socketManager_->currentServerIdentityKey();
 
     // No list can be fetched now. The server hands on the list that left this device out; it counts
-    // only when the account's key signed it and a proof shows it in the key log (17b-2). Without one it
+    // only when the account's key signed it and a proof shows it in the key log. Without one it
     // is only a hint: the newest list held is all there is, and the next sign-in fetches the list with
     // its proof (becomeUnlinked()).
     const auto held = network::DeviceList::cached(accountId, userId, session_->dmMasterKey());

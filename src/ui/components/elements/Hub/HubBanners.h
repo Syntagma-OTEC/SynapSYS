@@ -1,8 +1,8 @@
 /**
  * @file HubBanners.h
  * @brief What an open Plexus Hub channel says over the channel page's own list and composer (17g-5, boards HubChannel
- *        and HubOffline): the host-offline banner, the move's banner or notice (17g-6d), why a call cannot be joined
- *        from here (17g-6c), and "History is on <host>" over the list's empty room while none could be fetched.
+ *        and HubOffline): the host-offline banner, the move's banner or notice, why a call cannot be joined
+ *        from here, and "History is on <host>" over the list's empty room while none could be fetched.
  * @author SashexSRB
  */
 
@@ -16,10 +16,7 @@ class QProgressBar;
 class QPushButton;
 class UiMessageView;
 
-/**
- * @class HubBanners
- * @brief The banners above the list while a hub channel is open; HubUiController fills them.
- */
+/** The banners above the list while a hub channel is open; HubUiController fills them. */
 class HubBanners : public QWidget {
     Q_OBJECT
 public:
@@ -28,18 +25,7 @@ public:
     /** @brief The list "History is on <host>" lies over (the channel page's). */
     void setList(UiMessageView* list);
 
-    QFrame* offlineBanner() const { return banner_; }
-    QWidget* emptyState() const { return empty_; }
-
-    /** @return Whether the empty history is wanted (shown where it fits). */
-    bool historyMissingShown() const { return emptyWanted_; }
-
-    /**
-     * @brief The banner while the host is offline (board HubOffline); hidden when @p offline is false.
-     * @param host The host's shown name.
-     * @param hub The hub's name.
-     * @param since When it went; 0 for not known.
-     */
+    /** The banner while the host is offline (board HubOffline); hidden when @p offline is false. */
     void setOffline(bool offline, const QString& host, const QString& hub, qint64 since);
 
     /** @brief "History is on <host>" over the list while none could be fetched; hidden when @p shown is false. */
@@ -51,15 +37,7 @@ public:
     /** @brief Why a call cannot be joined from here ("Voice in <hub> needs <server> to relay calls."); empty hides it. */
     void setCallNote(const QString& note);
 
-    /** @return The note's words, for the UI harness. */
-    QString callNote() const;
-
-    /**
-     * @brief The banner while the hub moves (17g-6d): "<hub> is moving to <server>. Posting is paused." and how far it is.
-     * @param title The first line.
-     * @param line What the move is doing now; empty for none.
-     * @param done Items copied; with @p total 0 no bar shows.
-     */
+    /** The banner while the hub moves: "<hub> is moving to <server>. */
     void setMoving(const QString& title, const QString& line, qint64 done, qint64 total);
 
     /** @brief The notice once the hub moved ("<hub> now lives on <server>."), with a cross that closes it. */
@@ -67,12 +45,6 @@ public:
 
     /** @brief Neither the move's banner nor its notice. */
     void hideMoveBanner();
-
-    /** @return The move's banner or notice, for the UI harness. */
-    QFrame* moveBanner() const { return move_; }
-
-    /** @return Its words while it shows, for the UI harness. */
-    QString moveBannerText() const;
 
     /** @brief Nothing shown: the hub channel was left. */
     void clear();

@@ -74,7 +74,6 @@ DocsExport::DocsExport(const QVector<Page>& pages, Format format, const QString&
 }
 
 int DocsExport::maxPdfChars() { return kPdfMaxChars; }
-int DocsExport::maxPdfPictures() { return kPdfMaxPictures; }
 
 QVector<synapsys::utils::MessageMarkup::Attachment> DocsExport::picturesOf(const Page& page) const {
     QVector<synapsys::utils::MessageMarkup::Attachment> out;

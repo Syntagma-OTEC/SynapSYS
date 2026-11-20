@@ -99,7 +99,7 @@ public:
     void setMaxFileBytes(qint64 bytes);
 
     /**
-     * @brief How large a file a conversation with a linked server's person takes (17g-3): 0 for none at all
+     * @brief How large a file a conversation with a linked server's person takes: 0 for none at all
      *        (plexuspeople::fileCapBytes(): their server's maxFileMb, the conversation open both ways).
      * @param cap Given the person's store key and this server's limit.
      */
@@ -236,7 +236,7 @@ private:
 
     /**
      * @brief Whether files may go where this composer writes now, a linked server's person's conversation weighed
-     *        by fileCapFor(); sets the attachment trays' limit to it (17g-3).
+     *        by fileCapFor(); sets the attachment trays' limit to it.
      * @return false for a linked server's person who takes none: nothing is to be added.
      */
     bool prepareAttachTarget();

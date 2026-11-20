@@ -68,10 +68,7 @@ public:
      */
     void setHighlightsCurrent(bool on);
 
-    /**
-     * @brief Marks @p row as the open one, whatever ids its model's rows carry (a hub's channels, which repeat between
-     *        hubs); an invalid row marks none. Once called, the active ids no longer mark rows.
-     */
+    /** Marks @p row as the open one, whatever ids its model's rows carry (a hub's channels, which repeat between hubs); an invalid row marks none. */
     void setActiveRow(const QModelIndex& row);
 
     /** @brief As tall as its rows, never scrolling itself: a page that scrolls holds it (the Hubs tab). */

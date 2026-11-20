@@ -204,7 +204,7 @@ QString HubSection::errorText(const QString& word) const {
     if (word == QLatin1String("NO_PERMISSION")) return tr("error.hubNoPermission");
     if (word == QLatin1String("NOT_ALLOWED")) return tr("error.hubNotAllowedHere");
     if (word == QLatin1String("RATE_LIMITED")) return tr("error.hubSlowDown");
-    // Moves (17g-6d).
+    // Moves.
     if (word == QLatin1String("MOVING")) return tr("error.hubMoving");
     if (word == QLatin1String("MOVED")) return tr("error.hubMovedAway");
     if (word == QLatin1String("MOVE_PENDING")) return tr("error.hubMovePending");
@@ -237,7 +237,7 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
     const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
     const QString error = hubwire::moveErrorWord(obj);
 
-    // The Hub roles pop-up reads its own answers (17g-6a).
+    // The Hub roles pop-up reads its own answers.
     if (rolesDialog_) rolesDialog_->onFrame(magic, obj);
     switch (magic) {
         case MAGIC_HUB_ADMIN_FETCH_RESPONSE:
@@ -560,7 +560,7 @@ void HubSection::rebuild() {
 
     if (!lastError_.isEmpty()) body_->addWidget(words(lastError_, "hubSectionError", host, true));
 
-    // MOVES · n first (17g-6d): what waits for this operator's answer, and what runs.
+    // MOVES · n first: what waits for this operator's answer, and what runs.
     addMoves(host);
     const bool movesShown = !admin_.outgoing.isEmpty() || !admin_.incoming.isEmpty();
 
@@ -642,7 +642,7 @@ void HubSection::rebuild() {
             auto* leave = button(tr("button.hubLeave"), "hubDanger", row);
             leave->setEnabled(!busy_.contains(key));
             connect(leave, &QPushButton::clicked, this, [this, t, key] {
-                // Every member of this server goes with it (17h-fix): asked first.
+                // Every member of this server goes with it: asked first.
                 // One call each: a name holding "%2" stays a name.
                 confirm(QStringLiteral("hubLeaveDialog"), tr("label.hubLeaveTitle").arg(t.name),
                         tr("label.hubLeaveText").arg(QLocale().toString(t.localMembers)), tr("button.hubLeaveConfirm"), [this, t, key] {
@@ -740,7 +740,7 @@ void HubSection::rebuild() {
                         send(MAGIC_HUB_REMOVE_SERVER, QJsonObject{ { "hub", hubId }, { "fp", fp } });
                         rebuild();
                     };
-                    // An invite only is withdrawn at once; a server taking part takes its members out with it (17h-fix): asked first.
+                    // An invite only is withdrawn at once; a server taking part takes its members out with it: asked first.
                     if (invited) return go();
                     // One call: names holding "%2" stay names.
                     confirm(QStringLiteral("hubRemoveServerDialog"), tr("label.hubRemoveServerTitle").arg(alias, hubName),
@@ -786,7 +786,7 @@ void HubSection::rebuild() {
         }
         list->addWidget(inviteRow);
 
-        // Move it to another server (17g-6d), under the invite as a row of its own: the card's head keeps its width.
+        // Move it to another server, under the invite as a row of its own: the card's head keeps its width.
         auto* moveRow = new QFrame(servers);
         moveRow->setObjectName(QStringLiteral("hubServerRow"));
         moveRow->setMinimumHeight(36);

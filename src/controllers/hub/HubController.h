@@ -1,6 +1,6 @@
 /**
  * @file HubController.h
- * @brief Plexus Hub on the client (17g-5, 17g-6a, 17g-6b, 17g-6d): the hubs this member sees, the open hub channel's
+ * @brief Plexus Hub on the client: the hubs this member sees, the open hub channel's
  *        history and live posts, its pins, threads and the open thread's replies, its members with their cards and ranks,
  *        the acts this account signs (posts with files, replies, moderation, roles, channels, an owner's move), those still
  *        waiting to send, a search of the open hub, what is unread, and a hub's move to another host (everything held for
@@ -64,7 +64,7 @@ namespace synapsys::controller {
             /** @brief Every card held per member (memberKey(), fp empty for this server): one per signing key, from the
              *         members list, history pages and events (left members' too), newest issuedAt per key. */
             QHash<QString, QVector<hubwire::Card>> cards;
-            /** @brief Server keys from members' cards (17g-6d), for a server that left the hub: fp -> key, a few at most. */
+            /** @brief Server keys from members' cards, for a server that left the hub: fp -> key, a few at most. */
             QHash<QString, QByteArray> leftKeys;
             QStringList order;                       ///< memberKey()s of the members list, as fetched.
             bool complete = false;                   ///< Every page is in (or kMembersMax reached).
@@ -199,10 +199,7 @@ namespace synapsys::controller {
         /** @return A server's shown name in a hub (D11): this server's name, a linked server's alias here, else the host's alias. */
         QString serverName(const QString& hubKey, const QString& fp) const;
 
-        /**
-         * @return @p words with a hub's mention tokens as plain names, for excerpts: "@name" ("@name@alias" for another
-         *         server's person), "#channel"; what is not known here as the words a linked server's unknown token gets.
-         */
+        /** @return @p words with a hub's mention tokens as plain names, for excerpts: "@name" ("@name@alias" for another server's person), "#channel"; what is not known here as the words a linked server's unknown token gets. */
         QString plainMentions(const QString& hubKey, const QString& words) const;
 
         /** @return An alias only a host vouches for, as shown (vouchedName() against the names this client uses). */
@@ -538,7 +535,7 @@ namespace synapsys::controller {
         /**
          * @brief Hubs the list names under another host than what is held (moved while away, or a MOVED answer): their
          *        holders follow, into a joined entry whose id no other host's joined entry has, but only on proof of the
-         *        move (17g-7, review E-M2): the list before said the hub was moving there, or the new host's verified
+         *        move: the list before said the hub was moving there, or the new host's verified
          *        chain names the old host. Otherwise the pair waits in pendingMoves_ for that chain (its members are asked
          *        for, whose page brings it) and is followed nowhere until then.
          */
@@ -604,6 +601,12 @@ namespace synapsys::controller {
         /** @brief Sets "mine" on a post's reactions from this account's own acts, for a hub hosted elsewhere (the host
          *         says mine only to its own members). */
         void markMine(hubwire::Post& post) const;
+
+        /** @brief From an event, markMine(); from history, which of its reactions are this account's. */
+        void takeMine(hubwire::Post& post, bool fromEvent);
+
+        /** @brief Sends @p again in @p w's place: a fresh op id, signed, waiting anew. */
+        void resend(hubwire::WaitingOp& w, hubwire::WaitingOp again);
 
         /** @brief Takes in a post of the open channel (history or event); false when nothing shown changed. */
         bool takePost(hubwire::Post post, bool fromEvent);
@@ -708,7 +711,7 @@ namespace synapsys::controller {
         QHash<QString, QHash<QString, QByteArray>> formerHosts_;   ///< Hub key -> former hosts' keys by fingerprint (a verified chain).
         QHash<QString, QByteArray> chainSeen_;                     ///< Hub key -> the chain last verified, as it came, with the host key.
 
-        // 17g-7:
+        // 
         QHash<QString, QString> pendingMoves_;    ///< New hub key -> the old host (fp) a list named it away from, waiting for proof.
         QPair<QString, QString> reopen_;          ///< The new hub key and channel to open again once its move is proven (it was open).
         QTimer* reloadTimer_ = nullptr;           ///< Coalesces "reload" events of the open hub.

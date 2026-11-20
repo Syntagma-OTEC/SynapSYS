@@ -109,18 +109,15 @@ namespace {
     }
 }
 
-DocsController::DocsController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                               network::SocketManager* socketManager, session::ClientSession* session,
-                               network::AttachmentTransfer* transfer, ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), transfer_(transfer), prompts_(prompts) {
-    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && transfer && prompts_);
+DocsController::DocsController(const ControllerContext& context, network::AttachmentTransfer* transfer, QObject* parent)
+    : QObject(parent), context_(context), transfer_(transfer) {
+    Q_ASSERT(context_.page && context_.ui && context_.messages && context_.socket && context_.session && transfer && context_.prompts);
 
-    panel_ = new SidePanel(page_);
-    page_->addSidePanel(panel_);
+    panel_ = new SidePanel(context_.page);
+    context_.page->addSidePanel(panel_);
 
     // No tray: what is uploaded goes into the draft, where the cursor is.
-    files_ = new ComposerAttachments(nullptr, transfer, prompts_, this);
+    files_ = new ComposerAttachments(nullptr, transfer, context_.prompts, this);
 
     commentsRefresh_ = new QTimer(this);
     commentsRefresh_->setSingleShot(true);
@@ -129,7 +126,7 @@ DocsController::DocsController(ChatPage* page, UiController* uiController, Messa
         if (!open_.isEmpty() && open_ == commentsPage_) requestComments();
     });
 
-    // The hold on a page being edited, renewed well before it runs out.
+    // The hold on a context_.page being edited, renewed well before it runs out.
     renew_ = new QTimer(this);
     renew_->setInterval(docs::kLockRenewSeconds * 1000);
     connect(renew_, &QTimer::timeout, this, [this] {
@@ -143,25 +140,25 @@ void DocsController::setMaxFileBytes(qint64 bytes) {
 }
 
 bool DocsController::docsOpen() const {
-    const quint64 channel = session_->currentChannelId();
-    return session_->currentDmPeerId().isEmpty() && channel != 0 && session_->threadParent(channel) == 0
-        && session_->channelType(channel) == model::ChannelType::Docs;
+    const quint64 channel = context_.session->currentChannelId();
+    return context_.session->currentDmPeerId().isEmpty() && channel != 0 && context_.session->threadParent(channel) == 0
+        && context_.session->channelType(channel) == model::ChannelType::Docs;
 }
 
 bool DocsController::canWrite() const {
-    return docsOpen() && session_->canIn(session_->currentChannelId(), model::CreatePages);
+    return docsOpen() && context_.session->canIn(context_.session->currentChannelId(), model::CreatePages);
 }
 
 void DocsController::connectSignals() {
-    DocsView* view = page_->docsView();
-    ChannelBar* bar = page_->channelBar();
+    DocsView* view = context_.page->docsView();
+    ChannelBar* bar = context_.page->channelBar();
 
     // After the channel is open and its bar says so.
     auto later = [this] { QMetaObject::invokeMethod(this, &DocsController::placeChanged, Qt::QueuedConnection); };
-    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
-    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(session_, &session::ClientSession::permissionsChanged, this, later);
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    connect(context_.session, &session::ClientSession::currentChannelChanged, this, later);
+    connect(context_.session, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(context_.session, &session::ClientSession::permissionsChanged, this, later);
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         renew_->stop();
         commentsRefresh_->stop();
         commentAsks_.clear();
@@ -177,7 +174,7 @@ void DocsController::connectSignals() {
         open_.clear();
         listKnown_ = false;
         if (history_) history_->close();
-        if (page_ && page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page && context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
     });
 
     // The bar: Export and Edit, or Cancel and Save while writing.
@@ -215,7 +212,7 @@ void DocsController::connectSignals() {
     connect(view, &DocsView::pageMoved, this, [this](const QString& id, const QString& parentId, int index) {
         if (!canWrite()) return;
         if (parentId != QLatin1String("0") && depthOf(parentId) + 1 > docs::kMaxDepth) {
-            prompts_->warn(text("messageBox.docsFailed.title"), messageController_->getErrorMessage(QStringLiteral("TOO_DEEP")));
+            context_.prompts->warn(text("messageBox.docsFailed.title"), context_.messages->getErrorMessage(QStringLiteral("TOO_DEEP")));
             return;
         }
         send(MAGIC_DOCS_MOVE, QJsonObject{ {"pageId", id}, {"parentId", parentId}, {"index", index} });
@@ -229,17 +226,17 @@ void DocsController::connectSignals() {
             synapsys::ui::OverlayOptions options;
             options.fill = true;
             options.heading = false;
-            synapsys::ui::Overlay::open(new ImageViewerDialog(pictures, index), page_->window(), options);
+            synapsys::ui::Overlay::open(new ImageViewerDialog(pictures, index), context_.page->window(), options);
         });
         connect(pageView, &DocsPageView::videoActivated, this,
                 [this](const utils::MessageMarkup::FileAttachment& video, const utils::MessageMarkup::Attachment& poster) {
-            (new VideoPlayerDialog(video, poster, false, page_->window()))->show();
+            (new VideoPlayerDialog(video, poster, false, context_.page->window()))->show();
         });
         connect(pageView, &DocsPageView::fileActivated, this, [this](const utils::MessageMarkup::FileAttachment& file) {
-            SaveAttachment::ask(page_->window(), file, false);
+            SaveAttachment::ask(context_.page->window(), file, false);
         });
 
-        UiMessageModel* names = uiController_->getMessageModel();
+        UiMessageModel* names = context_.ui->getMessageModel();
         pageView->setNames([names](quint64 id) { return names->nameForUserId(id); },
                            [names](quint64 id) { return names->nameForChannelId(id); });
     };
@@ -275,12 +272,12 @@ void DocsController::connectSignals() {
         uploading_ = false;
         files_->clear();
         editor->setStatus(QString());
-        prompts_->warn(text("messageBox.docsFailed.title"), error);
+        context_.prompts->warn(text("messageBox.docsFailed.title"), error);
     });
 
     // What the server says.
-    connect(messageController_, &MessageController::docsFrame, this, &DocsController::handleFrame);
-    connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
+    connect(context_.messages, &MessageController::docsFrame, this, &DocsController::handleFrame);
+    connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
         // The hold went with the old connection: take it again, and see the tree as it is now.
         if (editing_ && !draft_.pageId.isEmpty()) send(MAGIC_DOCS_LOCK, QJsonObject{ {"pageId", draft_.pageId}, {"on", true} });
         commentsPage_.clear();
@@ -291,8 +288,8 @@ void DocsController::connectSignals() {
 // --- Where the reader is ---------------------------------------------------------
 
 void DocsController::placeChanged() {
-    if (!page_) return;
-    ChannelBar* bar = page_->channelBar();
+    if (!context_.page) return;
+    ChannelBar* bar = context_.page->channelBar();
     QPushButton* action = bar->actionButton();
     QPushButton* secondary = bar->secondaryButton();
 
@@ -302,17 +299,17 @@ void DocsController::placeChanged() {
                 b->hide();
                 b->setProperty("owner", QVariant());
             }
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         channel_.clear();
         return;
     }
 
     action->setProperty("owner", QString::fromLatin1(kOwner));
     secondary->setProperty("owner", QString::fromLatin1(kOwner));
-    page_->setSidePanel(panel_);
-    page_->docsView()->setCanWrite(canWrite());
+    context_.page->setSidePanel(panel_);
+    context_.page->docsView()->setCanWrite(canWrite());
 
-    const QString channel = QString::number(session_->currentChannelId());
+    const QString channel = QString::number(context_.session->currentChannelId());
     if (channel == channel_) {
         // Only what may be done here changed.
         refreshBar();
@@ -339,7 +336,7 @@ void DocsController::placeChanged() {
     dropGatheringExport();
     mode_ = Mode::Viewing;
 
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
     view->setRows({});
     view->page()->setHighlights({});
     view->setCurrent(QString());
@@ -357,17 +354,17 @@ void DocsController::placeChanged() {
 }
 
 void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
-    if (!page_) return;
+    if (!context_.page) return;
 
     const bool ok = obj["status"].toString() == QLatin1String("success");
-    const QString error = ok ? QString() : messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
-    DocsEditor* editor = page_->docsView()->editor();
+    const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
+    DocsEditor* editor = context_.page->docsView()->editor();
 
     switch (magic) {
         case MAGIC_DOCS_LIST_RESPONSE:
             if (obj["channelId"].toString() != channel_) break;
             if (ok) showList(obj);
-            else page_->docsView()->showProblem(error);
+            else context_.page->docsView()->showProblem(error);
             break;
 
         case MAGIC_DOCS_PAGE_RESPONSE: {
@@ -401,7 +398,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             }
 
             if (ok) showPage(obj);
-            else if (obj["pageId"].toString() == open_ && !editing_) page_->docsView()->showProblem(error);
+            else if (obj["pageId"].toString() == open_ && !editing_) context_.page->docsView()->showProblem(error);
             break;
         }
 
@@ -409,18 +406,18 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!templatesAsked_ || obj["channelId"].toString() != channel_) break;
             templatesAsked_ = false;
             if (ok) showNewPageDialog(obj);
-            else prompts_->warn(text("messageBox.docsFailed.title"), error);
+            else context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             break;
 
         case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
-            if (ok) prompts_->info(text("messageBox.docsTemplateSaved.title"), text("messageBox.docsTemplateSaved.body"));
-            else prompts_->warn(text("messageBox.docsFailed.title"), error);
+            if (ok) context_.prompts->info(text("messageBox.docsTemplateSaved.title"), text("messageBox.docsTemplateSaved.body"));
+            else context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             break;
 
         case MAGIC_DOCS_ACCESS_RESPONSE:
         case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
             // What changed reaches everyone as MAGIC_DOCS_UPDATE; only a refusal is said here.
-            if (!ok) prompts_->warn(text("messageBox.docsFailed.title"), error);
+            if (!ok) context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             break;
 
         case MAGIC_DOCS_UPDATE:
@@ -436,7 +433,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_DOCS_COMMENT_DELETE_RESPONSE:
         case MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE:
             // What changed reaches every reader as MAGIC_DOCS_UPDATE; only a refusal is said here.
-            if (!ok) prompts_->warn(text("messageBox.docsCommentFailed.title"), error);
+            if (!ok) context_.prompts->warn(text("messageBox.docsCommentFailed.title"), error);
             break;
 
         case MAGIC_DOCS_LOCK_RESPONSE: {
@@ -468,7 +465,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 autoSave_ = false;
                 pendingSettle_.clear();
                 refreshBar();
-                prompts_->warn(text("messageBox.docsEditRefused.title"), why);
+                context_.prompts->warn(text("messageBox.docsEditRefused.title"), why);
             } else {
                 draft_.held = false;
                 renew_->stop();
@@ -502,7 +499,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 if (pages_.contains(shown)) openPage(shown);
             } else {
                 refreshBar();
-                prompts_->warn(text("messageBox.docsSaveFailed.title"), error);
+                context_.prompts->warn(text("messageBox.docsSaveFailed.title"), error);
             }
             break;
         }
@@ -551,7 +548,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (ok) {
                 if (history_) history_->close();
             } else {
-                prompts_->warn(text("messageBox.docsFailed.title"), error);
+                context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             }
             break;
 
@@ -559,7 +556,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_DOCS_DELETE_RESPONSE:
             // What changed reaches everyone, this account too, as MAGIC_DOCS_UPDATE.
             if (!ok) {
-                prompts_->warn(text("messageBox.docsFailed.title"), error);
+                context_.prompts->warn(text("messageBox.docsFailed.title"), error);
                 refreshTree();
             }
             break;
@@ -587,7 +584,7 @@ void DocsController::showList(const QJsonObject& answer) {
     refreshTree();
 
     // Where to be: what was asked for, what was open, or the first page at the top.
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
     if (editing_ && draft_.channelId == channel_) {
         fillPanel();
         refreshBar();
@@ -657,7 +654,7 @@ void DocsController::applyUpdate(const QJsonObject& update) {
             return;
         }
         // The first pages of a channel that had none: there is something to pick now.
-        if (open_.isEmpty() && !(editing_ && draft_.channelId == channel_)) page_->docsView()->showEmpty(false);
+        if (open_.isEmpty() && !(editing_ && draft_.channelId == channel_)) context_.page->docsView()->showEmpty(false);
         // The page open, newer: read again, unless this account is writing it.
         if (id == open_ && change == QLatin1String("saved") && !(editing_ && draft_.pageId == id))
             send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", id} });
@@ -693,12 +690,12 @@ void DocsController::applyUpdate(const QJsonObject& update) {
             // Nothing left to save it over; what was typed stays in the editor, to copy.
             draft_.held = false;
             renew_->stop();
-            page_->docsView()->editor()->setStatus(text("label.docsDraftPageDeleted"));
+            context_.page->docsView()->editor()->setStatus(text("label.docsDraftPageDeleted"));
             return;
         }
         if (openGone) {
             open_.clear();
-            page_->docsView()->showEmpty(pages_.isEmpty());
+            context_.page->docsView()->showEmpty(pages_.isEmpty());
             if (history_) history_->close();
             refreshBar();
             fillPanel();
@@ -712,9 +709,9 @@ void DocsController::applyUpdate(const QJsonObject& update) {
         pages_[id].info.lockedBy = change == QLatin1String("locked") ? update["lockedBy"].toString().toULongLong() : 0;
         refreshTree();
         if (id == open_ && !editing_) {
-            DocsPageView::Content c = page_->docsView()->page()->content();
+            DocsPageView::Content c = context_.page->docsView()->page()->content();
             c.meta = metaLine(pages_.value(id).info);
-            page_->docsView()->page()->setContent(c);
+            context_.page->docsView()->page()->setContent(c);
             refreshBar();
         }
     }
@@ -734,8 +731,8 @@ void DocsController::openPage(const QString& pageId) {
 
     const bool same = pageId == open_;
     open_ = pageId;
-    page_->docsView()->setCurrent(pageId);
-    if (!same) page_->docsView()->showLoading();
+    context_.page->docsView()->setCurrent(pageId);
+    if (!same) context_.page->docsView()->showLoading();
     refreshBar();
     send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", pageId} });
 }
@@ -769,7 +766,7 @@ void DocsController::showPage(const QJsonObject& answer) {
     if (const auto rows = docs::accessFrom(answer["access"]); accessKnown_ && rows) openAccess_ = *rows;
 
     // The same page again, newer, stays where its reader was in it.
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
     const bool reload = id == shown_;
     shown_ = id;
     DocsPageView::Content content;
@@ -826,14 +823,14 @@ void DocsController::refreshTree() {
         rows.append(r);
     }
 
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
     view->setRows(rows);
     view->setCurrent(editing_ && draft_.channelId == channel_ ? draft_.pageId : open_);
 }
 
 void DocsController::refreshBar() {
     if (!docsOpen()) return;
-    ChannelBar* bar = page_->channelBar();
+    ChannelBar* bar = context_.page->channelBar();
     QPushButton* action = bar->actionButton();
     QPushButton* secondary = bar->secondaryButton();
     const bool writingHere = editing_ && draft_.channelId == channel_;
@@ -853,7 +850,7 @@ void DocsController::refreshBar() {
     for (Mode m : std::as_const(barModes_))
         names << text(m == Mode::Editing ? "tab.docsEditing" : m == Mode::Suggesting ? "tab.docsSuggesting" : "tab.docsViewing");
     bar->setTabs(barModes_.size() > 1 ? names : QStringList(), barModes_.size() > 1 ? int(barModes_.indexOf(shown)) : -1);
-    page_->docsView()->page()->setCommenting(!writingHere && canComment(), mode_ == Mode::Suggesting);
+    context_.page->docsView()->page()->setCommenting(!writingHere && canComment(), mode_ == Mode::Suggesting);
 
     if (writingHere) {
         secondary->setText(text("button.docsCancel"));
@@ -886,8 +883,8 @@ void DocsController::setMode(Mode mode) {
     if (mode == Mode::Editing) {
         // Someone else holding the page: said, and the reader stays where they were.
         const quint64 holder = pages_.value(open_).info.lockedBy;
-        if (!writingHere && holder != 0 && holder != static_cast<quint64>(session_->user().userId()))
-            prompts_->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
+        if (!writingHere && holder != 0 && holder != static_cast<quint64>(context_.session->user().userId()))
+            context_.prompts->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
         else if (!writingHere)
             startEdit();
         refreshBar();
@@ -911,7 +908,7 @@ void DocsController::fillPanel() {
     if (!docsOpen()) return;
     panel_->clear();
     panel_->setTitle(text("label.panelPageTitle"));
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
 
     const bool pageOpen = !open_.isEmpty() && pages_.contains(open_) && !(editing_ && draft_.channelId == channel_);
     if (!pageOpen) return;
@@ -956,7 +953,7 @@ void DocsController::fillPanel() {
 
 QString DocsController::metaLine(const docs::PageInfo& info) const {
     QString line = text("label.docsLastEdited").arg(nameOf(info.editedBy), agoText(info.editedAtMs), QString::number(info.version));
-    if (info.lockedBy != 0 && info.lockedBy != static_cast<quint64>(session_->user().userId()))
+    if (info.lockedBy != 0 && info.lockedBy != static_cast<quint64>(context_.session->user().userId()))
         line += QStringLiteral(" · ") + text("label.docsLockedBy").arg(nameOf(info.lockedBy));
     return line;
 }
@@ -978,7 +975,7 @@ void DocsController::startEdit() {
     draft_.baseVersion = pages_.value(open_).info.version;
     editing_ = true;
 
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
     // A suggestion being accepted starts from the words with it applied.
     view->editor()->start(pages_.value(open_).title, acceptBody_.isEmpty() ? openBody_ : acceptBody_, openMedia_, false);
     acceptBody_.clear();
@@ -1020,7 +1017,7 @@ void DocsController::showNewPageDialog(const QJsonObject& answer) {
     }
 
     const QString parentId = newPageParent_;
-    auto* dialog = new DocsNewPageDialog(choices, session_->canIn(session_->currentChannelId(), model::ManageChannels));
+    auto* dialog = new DocsNewPageDialog(choices, context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels));
     connect(dialog, &DocsNewPageDialog::deleteRequested, this, [this](const QString& id) {
         send(MAGIC_DOCS_TEMPLATE_DELETE, QJsonObject{ {"templateId", id} });
     });
@@ -1028,7 +1025,7 @@ void DocsController::showNewPageDialog(const QJsonObject& answer) {
         if (channel != channel_ || !canWrite()) return;
         startNewPage(parentId, dialog->chosen().body);
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void DocsController::startNewPage(const QString& parentId, const QString& body) {
@@ -1038,7 +1035,7 @@ void DocsController::startNewPage(const QString& parentId, const QString& body) 
     draft_.channelId = channel_;
     editing_ = true;
 
-    DocsView* view = page_->docsView();
+    DocsView* view = context_.page->docsView();
     view->editor()->start(QString(), body.left(docs::kMaxBodyChars), {}, true, placesForNewPage(), parentId);
     view->showEditor();
     view->setCurrent(QString());
@@ -1048,22 +1045,22 @@ void DocsController::startNewPage(const QString& parentId, const QString& body) 
 
 void DocsController::save() {
     if (!editing_ || draft_.saving) return;
-    DocsEditor* editor = page_->docsView()->editor();
+    DocsEditor* editor = context_.page->docsView()->editor();
 
     if (uploading_) {
         editor->setStatus(text("label.docsWaitForFiles"));
         return;
     }
     if (editor->title().isEmpty()) {
-        prompts_->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTitleNeeded"));
+        context_.prompts->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTitleNeeded"));
         return;
     }
     if (editor->body().size() > docs::kMaxBodyChars) {
-        prompts_->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
+        context_.prompts->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
         return;
     }
     if (!draft_.pageId.isEmpty() && !draft_.held) {
-        prompts_->warn(text("messageBox.docsSaveFailed.title"), messageController_->getErrorMessage(QStringLiteral("NOT_LOCKED")));
+        context_.prompts->warn(text("messageBox.docsSaveFailed.title"), context_.messages->getErrorMessage(QStringLiteral("NOT_LOCKED")));
         return;
     }
 
@@ -1085,7 +1082,7 @@ void DocsController::save() {
         if (keptIds.contains(id)) kept << token;
     }
     if (kept.size() > docs::kMaxMedia) {
-        prompts_->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooManyFiles").arg(docs::kMaxMedia));
+        context_.prompts->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooManyFiles").arg(docs::kMaxMedia));
         return;
     }
 
@@ -1093,7 +1090,7 @@ void DocsController::save() {
     for (const QString& id : editor->newIds())
         if (keptIds.contains(id)) newIds << id;
     if (newIds.size() > docs::kMaxNewAttachments) {
-        prompts_->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooManyNewFiles").arg(docs::kMaxNewAttachments));
+        context_.prompts->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooManyNewFiles").arg(docs::kMaxNewAttachments));
         return;
     }
 
@@ -1105,7 +1102,7 @@ void DocsController::save() {
     const QString content = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), draft_.channelId);
     if (title.isEmpty() || content.isEmpty()) return;
     if (title.size() > docs::kMaxSealedTitleChars || content.size() > docs::kMaxSealedContentChars) {
-        prompts_->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
+        context_.prompts->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
         return;
     }
 
@@ -1135,21 +1132,21 @@ void DocsController::leaveEditThen(const std::function<void()>& next) {
         return;
     }
 
-    DocsEditor* editor = page_->docsView()->editor();
+    DocsEditor* editor = context_.page->docsView()->editor();
     if (!editor->isModified() && !uploading_) {
         endEdit();
         next();
         return;
     }
 
-    synapsys::ui::askToConfirm(page_->window(), text("label.docsLeaveTitle"), text("label.docsLeaveBody"), [this, next] {
+    synapsys::ui::askToConfirm(context_.page->window(), text("label.docsLeaveTitle"), text("label.docsLeaveBody"), [this, next] {
         endEdit();
         next();
     });
 }
 
 void DocsController::endEdit() {
-    DocsEditor* editor = page_->docsView()->editor();
+    DocsEditor* editor = context_.page->docsView()->editor();
 
     // The hold goes back. Uploads nothing saved names are let go; the server keeps the ones a page took.
     if (!draft_.pageId.isEmpty() && draft_.held)
@@ -1167,7 +1164,7 @@ void DocsController::endEdit() {
     editor->start(QString(), QString(), {}, false);
 
     if (channel == channel_ && docsOpen()) {
-        DocsView* view = page_->docsView();
+        DocsView* view = context_.page->docsView();
         if (!open_.isEmpty() && pages_.contains(open_)) {
             view->showPage();
             view->setCurrent(open_);
@@ -1181,8 +1178,8 @@ void DocsController::endEdit() {
 
 void DocsController::attachFiles() {
     if (!editing_ || uploading_) return;
-    if (!session_->canIn(draft_.channelId.toULongLong(), model::AttachFiles)) {
-        prompts_->warn(text("messageBox.docsFailed.title"), messageController_->getErrorMessage(QStringLiteral("FORBIDDEN")));
+    if (!context_.session->canIn(draft_.channelId.toULongLong(), model::AttachFiles)) {
+        context_.prompts->warn(text("messageBox.docsFailed.title"), context_.messages->getErrorMessage(QStringLiteral("FORBIDDEN")));
         return;
     }
 
@@ -1190,7 +1187,7 @@ void DocsController::attachFiles() {
     QSettings settings;
     const QString start = settings.value(QStringLiteral("composer/attachDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
-    const QStringList paths = QFileDialog::getOpenFileNames(page_->window(),
+    const QStringList paths = QFileDialog::getOpenFileNames(context_.page->window(),
         QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.title"), start,
         QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterAll") + QStringLiteral(" (*);;")
             + QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.filter")
@@ -1205,15 +1202,15 @@ void DocsController::attachFiles() {
     if (files_->isEmpty()) return;   // none taken: it said why
 
     uploading_ = true;
-    page_->docsView()->editor()->setStatus(text("label.docsUploading"));
+    context_.page->docsView()->editor()->setStatus(text("label.docsUploading"));
 }
 
 void DocsController::offerPageLinks(const QPoint& globalPos) {
-    QMenu menu(page_);
+    QMenu menu(context_.page);
     for (const auto& [id, title] : placesForNewPage()) {
         const QString plain = pages_.value(id).title;
         menu.addAction(synapsys::ui::literalMnemonic(title), this, [this, id, plain] {
-            page_->docsView()->editor()->insertText(text_::pageLinkText(id, plain));
+            context_.page->docsView()->editor()->insertText(text_::pageLinkText(id, plain));
         });
     }
     if (menu.isEmpty()) menu.addAction(text("label.docsNoPages"))->setEnabled(false);
@@ -1223,16 +1220,16 @@ void DocsController::offerPageLinks(const QPoint& globalPos) {
 void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos) {
     if (!docsOpen() || !pages_.contains(pageId)) return;
     const Page& p = pages_.value(pageId);
-    const quint64 channel = session_->currentChannelId();
+    const quint64 channel = context_.session->currentChannelId();
 
-    synapsys::ui::Menu menu(page_);
+    synapsys::ui::Menu menu(context_.page);
     menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.docsOpen"), this, [this, pageId] { openPage(pageId); });
 
     if (canEditPage(pageId) && depthOf(pageId) < docs::kMaxDepth)
         menu.addAction(synapsys::ui::menuIcon(u"plus"), text("menu.docsNewInside"), this, [this, pageId] { newPage(pageId); });
 
     // Who may see it, for whoever manages the channel: opened first, the dialog then.
-    if (session_->canIn(channel, model::ManageChannels)) {
+    if (context_.session->canIn(channel, model::ManageChannels)) {
         menu.addAction(synapsys::ui::menuIcon(u"lock"), text("menu.docsWhoCanSee"), this, [this, pageId] {
             if (pageId == open_ && accessKnown_) openAccessDialog();
             else {
@@ -1245,14 +1242,14 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
     }
     if (pageId == open_) menu.addAction(synapsys::ui::menuIcon(u"download"), text("menu.docsExport"), this, &DocsController::exportPage);
 
-    const bool creator = p.info.createdBy == static_cast<quint64>(session_->user().userId()) && canWrite();
-    if (creator || session_->canIn(channel, model::ManagePages)) {
+    const bool creator = p.info.createdBy == static_cast<quint64>(context_.session->user().userId()) && canWrite();
+    if (creator || context_.session->canIn(channel, model::ManagePages)) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
             const int inside = int(subtreeOf(pageId).size()) - 1;
             const QString body = inside > 0 ? text("label.docsDeleteWithPages").arg(title, QString::number(inside))
                                             : text("label.docsDeleteBody").arg(title);
-            synapsys::ui::askToConfirm(page_->window(), text("label.docsDeleteTitle"), body, [this, pageId] {
+            synapsys::ui::askToConfirm(context_.page->window(), text("label.docsDeleteTitle"), body, [this, pageId] {
                 send(MAGIC_DOCS_DELETE, QJsonObject{ {"pageId", pageId} });
             });
         }), u"del");
@@ -1283,7 +1280,7 @@ void DocsController::openHistory(int version) {
     connect(dialog, &DocsHistoryDialog::restoreRequested, this, [this, dialog](int v) {
         if (!pages_.contains(historyPage_)) return;
         if (editing_ && draft_.pageId == historyPage_) {
-            prompts_->warn(text("messageBox.docsFailed.title"), text("label.docsRestoreWhileEditing"));
+            context_.prompts->warn(text("messageBox.docsFailed.title"), text("label.docsRestoreWhileEditing"));
             return;
         }
         const int base = pages_.value(historyPage_).info.version;
@@ -1293,20 +1290,20 @@ void DocsController::openHistory(int version) {
         });
     });
 
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
     send(MAGIC_DOCS_HISTORY, QJsonObject{ {"pageId", historyPage_}, {"offset", 0} });
 }
 
 void DocsController::followLink(const QString& href, const QString& words) {
     const QString pageId = text_::pageOfLink(href);
     if (pageId.isEmpty()) {
-        uiController_->openMessageLink(href, words);
+        context_.ui->openMessageLink(href, words);
         return;
     }
 
     // Another page of this channel; one that is gone says so.
     if (!pages_.contains(pageId)) {
-        prompts_->info(text("messageBox.docsPageGone.title"), text("messageBox.docsPageGone.body"));
+        context_.prompts->info(text("messageBox.docsPageGone.title"), text("messageBox.docsPageGone.body"));
         return;
     }
     if (history_ && sender() == history_->page()) history_->close();
@@ -1319,11 +1316,11 @@ void DocsController::followLink(const QString& href, const QString& words) {
 
 bool DocsController::canComment() const {
     return docsOpen() && !open_.isEmpty() && pages_.contains(open_)
-        && session_->canIn(session_->currentChannelId(), model::SendMessages);
+        && context_.session->canIn(context_.session->currentChannelId(), model::SendMessages);
 }
 
 void DocsController::requestComments(const QString& after) {
-    if (!docsOpen() || open_.isEmpty() || !socketManager_->isConnected()) return;
+    if (!docsOpen() || open_.isEmpty() || !context_.socket->isConnected()) return;
 
     // A first page starts the list again: answers to an older ask are told apart by their generation.
     if (after.isEmpty()) ++commentsGeneration_;
@@ -1393,7 +1390,7 @@ void DocsController::showComments(const QJsonObject& answer, bool ok) {
 void DocsController::refreshHighlights() {
     stale_.clear();
     where_.clear();
-    DocsPageView* view = page_->docsView()->page();
+    DocsPageView* view = context_.page->docsView()->page();
     if (!docsOpen() || open_.isEmpty() || open_ != commentsPage_) {
         view->setHighlights({});
         return;
@@ -1418,10 +1415,10 @@ void DocsController::refreshHighlights() {
 }
 
 void DocsController::fillComments(QVBoxLayout* into) {
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const bool editor = canEditPage(open_);
-    const bool moderator = session_->canIn(session_->currentChannelId(), model::ManagePages);
-    UsersTreeModel* users = uiController_->getUsersTreeModel();
+    const bool moderator = context_.session->canIn(context_.session->currentChannelId(), model::ManagePages);
+    UsersTreeModel* users = context_.ui->getUsersTreeModel();
 
     const auto entryOf = [&](const Talk& t) {
         DocsThreadCard::Entry e;
@@ -1470,7 +1467,7 @@ void DocsController::fillComments(QVBoxLayout* into) {
             currentThread_ = id;
             for (DocsThreadCard* other : panel_->findChildren<DocsThreadCard*>()) other->setCurrent(other->threadId() == id);
             if (where_.contains(id)) {
-                DocsView* view = page_->docsView();
+                DocsView* view = context_.page->docsView();
                 const int y = view->page()->yOf(where_.value(id).first, where_.value(id).second);
                 if (y >= 0) view->scrollPageTo(std::max(0, y - 48));
             }
@@ -1486,7 +1483,7 @@ void DocsController::fillComments(QVBoxLayout* into) {
             else send(MAGIC_DOCS_SUGGESTION_SETTLE, QJsonObject{ {"commentId", id}, {"accepted", false} });
         });
         connect(card, &DocsThreadCard::deleteRequested, this, [this](const QString& id) {
-            synapsys::ui::askToConfirm(page_->window(), text("label.docsDeleteCommentTitle"), text("label.docsDeleteCommentBody"),
+            synapsys::ui::askToConfirm(context_.page->window(), text("label.docsDeleteCommentTitle"), text("label.docsDeleteCommentBody"),
                                        [this, id] { send(MAGIC_DOCS_COMMENT_DELETE, QJsonObject{ {"commentId", id} }); });
         });
         into->addWidget(card);
@@ -1519,7 +1516,7 @@ void DocsController::fillComments(QVBoxLayout* into) {
 void DocsController::writeComment(const QString& threadId, const QString& quote, int block, int from, bool suggestion) {
     if (!canComment()) return;
     if (threadId.isEmpty() && quote.size() > docs::kMaxQuoteChars) {
-        prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsQuoteTooLong").arg(docs::kMaxQuoteChars));
+        context_.prompts->warn(text("messageBox.docsCommentFailed.title"), text("label.docsQuoteTooLong").arg(docs::kMaxQuoteChars));
         return;
     }
 
@@ -1542,7 +1539,7 @@ void DocsController::writeComment(const QString& threadId, const QString& quote,
         const QString sealed = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), channel_);
         if (sealed.isEmpty()) return;
         if (sealed.size() > docs::kMaxSealedCommentChars) {
-            prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsCommentTooLongSealed"));
+            context_.prompts->warn(text("messageBox.docsCommentFailed.title"), text("label.docsCommentTooLongSealed"));
             return;
         }
 
@@ -1550,7 +1547,7 @@ void DocsController::writeComment(const QString& threadId, const QString& quote,
                                                   {"kind", suggestion ? int(docs::Comment::Suggestion) : int(docs::Comment::Note)},
                                                   {"content", sealed} });
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void DocsController::acceptSuggestion(const QString& id) {
@@ -1561,14 +1558,14 @@ void DocsController::acceptSuggestion(const QString& id) {
 
     // Someone else writing the page: nothing to save it into until they are done.
     const quint64 holder = pages_.value(open_).info.lockedBy;
-    if (holder != 0 && holder != static_cast<quint64>(session_->user().userId())) {
-        prompts_->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
+    if (holder != 0 && holder != static_cast<quint64>(context_.session->user().userId())) {
+        context_.prompts->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
         return;
     }
 
     // Its text where it is now, the how-manyth of the same words in that stretch, and the Markdown with the change.
     const text_::CommentWords& w = it->words;
-    const QStringList texts = page_->docsView()->page()->blockTexts();
+    const QStringList texts = context_.page->docsView()->page()->blockTexts();
     const QPair<int, int> at = text_::findQuote(texts, w.block, w.from, w.quote);
     std::optional<QString> body;
     if (at.first >= 0) {
@@ -1577,11 +1574,11 @@ void DocsController::acceptSuggestion(const QString& id) {
         body = text_::withSuggestion(openBody_, at.first, w.quote, occurrence, w.replacement);
     }
     if (!body) {
-        prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsSuggestByHand"));
+        context_.prompts->warn(text("messageBox.docsCommentFailed.title"), text("label.docsSuggestByHand"));
         return;
     }
     if (body->size() > docs::kMaxBodyChars) {
-        prompts_->warn(text("messageBox.docsCommentFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
+        context_.prompts->warn(text("messageBox.docsCommentFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
         return;
     }
 
@@ -1623,17 +1620,17 @@ bool DocsController::canEditPage(const QString& pageId) const {
 }
 
 void DocsController::openAccessDialog() {
-    if (!docsOpen() || open_.isEmpty() || !accessKnown_ || !session_->canIn(session_->currentChannelId(), model::ManageChannels)) return;
+    if (!docsOpen() || open_.isEmpty() || !accessKnown_ || !context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels)) return;
 
     // Every role but the owner's, which holds everything wherever it is; @everyone first.
     QVector<QPair<quint64, QString>> roles{ { model::kEveryoneRoleId, QString() } };
-    for (const model::RoleDef& role : session_->roles())
+    for (const model::RoleDef& role : context_.session->roles())
         if (!role.isEveryone() && role.id != model::kOwnerRoleId) roles.append({ role.id, role.name });
 
     // Who may write pages here at all, as the channel says.
     QStringList editors;
     if (!editors_.contains(QString::number(model::kEveryoneRoleId)))
-        for (const model::RoleDef& role : session_->roles())
+        for (const model::RoleDef& role : context_.session->roles())
             if (editors_.contains(QString::number(role.id))) editors << role.name;
 
     const QString pageId = open_;
@@ -1643,7 +1640,7 @@ void DocsController::openAccessDialog() {
         for (const docs::AccessRow& r : dialog->rows()) rows.append(r.toJson());
         send(MAGIC_DOCS_ACCESS, QJsonObject{ {"pageId", pageId}, {"rows", rows} });
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void DocsController::saveAsTemplate() {
@@ -1681,7 +1678,7 @@ void DocsController::exportPage() {
         if (name.isEmpty()) name = text("label.docsUntitled");
         const QString start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + QLatin1Char('/') + name
                             + (pdf ? QStringLiteral(".pdf") : QStringLiteral(".md"));
-        const QString path = QFileDialog::getSaveFileName(page_->window(), text("dialog.docsExportSave.title"), start,
+        const QString path = QFileDialog::getSaveFileName(context_.page->window(), text("dialog.docsExportSave.title"), start,
                                                           pdf ? text("label.docsExportPdfFilter") : text("label.docsExportMarkdownFilter"));
         if (path.isEmpty() || pageId != open_) return;
 
@@ -1713,7 +1710,7 @@ void DocsController::exportPage() {
         if (!export_->waiting.isEmpty()) send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", export_->waiting.first()} });
         else exportIfGathered();
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void DocsController::dropGatheringExport() {
@@ -1721,7 +1718,7 @@ void DocsController::dropGatheringExport() {
     if (!export_ || export_->waiting.isEmpty()) return;
 
     export_.reset();
-    if (page_) refreshBar();
+    if (context_.page) refreshBar();
 }
 
 void DocsController::exportIfGathered() {
@@ -1741,10 +1738,10 @@ void DocsController::exportIfGathered() {
         if (exporter_) exporter_->deleteLater();
         refreshBar();
         if (ok && missing > 0)
-            prompts_->warn(text("messageBox.docsExportedPartly.title"),
+            context_.prompts->warn(text("messageBox.docsExportedPartly.title"),
                            text("messageBox.docsExportedPartly.body").arg(QDir::toNativeSeparators(path), QString::number(missing)));
-        else if (ok) prompts_->info(text("messageBox.docsExported.title"), text("messageBox.docsExported.body").arg(QDir::toNativeSeparators(path)));
-        else prompts_->warn(text("messageBox.docsFailed.title"), why);
+        else if (ok) context_.prompts->info(text("messageBox.docsExported.title"), text("messageBox.docsExported.body").arg(QDir::toNativeSeparators(path)));
+        else context_.prompts->warn(text("messageBox.docsFailed.title"), why);
     });
     exporter_->start();
 }
@@ -1811,17 +1808,17 @@ QVector<QPair<QString, QString>> DocsController::placesForNewPage() const {
 }
 
 QString DocsController::seal(const QString& plain, const QString& channelId) const {
-    if (!messageController_->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+    if (!context_.messages->hasChannelKey(channelId)) return {};
+    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 }
 
 QString DocsController::unseal(const QString& sealed, const QString& channelId) const {
-    if (sealed.isEmpty() || !messageController_->hasChannelKey(channelId)) return {};
+    if (sealed.isEmpty() || !context_.messages->hasChannelKey(channelId)) return {};
 
     // Text that will not open is shown as such. An exception let out of a
     // slot would end the client of everyone who opens the channel.
     try {
-        return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
+        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
     } catch (const std::exception&) {
         return text("label.docsUnreadable");
     }
@@ -1829,13 +1826,13 @@ QString DocsController::unseal(const QString& sealed, const QString& channelId) 
 
 QString DocsController::nameOf(quint64 userId) const {
     if (userId == 0) return {};
-    const QString name = uiController_->getMessageModel()->nameForUserId(userId);
+    const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
     return name.isEmpty() ? text("label.docsSomeone") : name;
 }
 
 void DocsController::send(quint32 magic, const QJsonObject& request) {
-    if (!socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+    if (!context_.socket->isConnected()) return;
+    context_.socket->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }
 
 }

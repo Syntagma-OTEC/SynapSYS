@@ -17,13 +17,7 @@ namespace synapsys::controller {
 
     class HubController;
 
-    /**
-     * @class HubChannelSource
-     * @brief One channel of a joined hub. can() answers from this account's rank in the hub and the channel's type.
-     *
-     * The host enforces the same ranks: what can() allows is what the host would take, so a view never offers what
-     * would be refused. Verdicts on posts come from HubController::trust(), never from a view.
-     */
+    /** One channel of a joined hub. */
     class HubChannelSource : public ChannelSource {
         Q_OBJECT
     public:

@@ -87,11 +87,7 @@ using synapsys::controller::TemplateImportController;
 
 namespace synapsys::controller {
 
-    /**
-     * @class HomeMemberSource
-     * @brief This server's roster in the members column, through the open channel's viewers: a member's card and menu
-     *        as UiController's.
-     */
+    /** This server's roster in the members column, through the open channel's viewers: a member's card and menu as UiController's. */
     class HomeMemberSource : public MemberSource {
     public:
         HomeMemberSource(UiController* ui, UsersTreeView* list) : MemberSource(ui), ui_(ui), list_(list) {}
@@ -107,11 +103,7 @@ namespace synapsys::controller {
         QPointer<UsersTreeView> list_;   ///< Goes with the page when the window closes.
     };
 
-    /**
-     * @class HomeMenuRules
-     * @brief This server's rules for a bound list's message menu: what its channel's permissions, the conversation or the
-     *        thread allow, and the entries' actions as UiController's requests.
-     */
+    /** This server's rules for a bound list's message menu: what its channel's permissions, the conversation or the thread allow, and the entries' actions as UiController's requests. */
     class HomeMenuRules : public MessageMenuRules {
     public:
         HomeMenuRules(UiController* ui, DynQTextEdit* composer, std::function<quint64()> channel, bool main);
@@ -1039,10 +1031,6 @@ void UiController::showCardFor(quint64 userId, const QRect& anchor) {
     memberCard()->showFor(cardInfoFor(row), anchor, MemberCard::Placement::RightOf);
 }
 
-void UiController::openEmojiPicker(DynQTextEdit* composer) {
-    if (composer) handleEmojiButton(composer);
-}
-
 bool UiController::showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf) {
     if (!session_) return false;
     const QModelIndex row = usersTreeModel->indexOfUser(userId);
@@ -1068,8 +1056,6 @@ MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     info.banned = status == UsersTreeModel::UserStatus::Banned;
     return info;
 }
-
-QStackedWidget* UiController::getStackedWidget() const { return stackedWidget; }
 
 UiMessageModel* UiController::getMessageModel() const { return messageModel; }
 QStandardItemModel* UiController::getChannelModel() const { return channelModel; }
@@ -1192,7 +1178,7 @@ void UiController::onMemberContextMenu(const QModelIndex& index, const QPoint& g
         menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyUserId.text"),
                        [userId] { QApplication::clipboard()->setText(QString::number(userId)); });
 
-    // Add friend (17h): hidden for a friend, for oneself and when friends are not wired.
+    // Add friend: hidden for a friend, for oneself and when friends are not wired.
     if (!self) synapsys::ui::friends::addEntry(menu, QString(), QString::number(userId), username, QString());
 
     // The server's reflexes for a member, in a section of their own.
@@ -1833,7 +1819,7 @@ void HomeMenuRules::remove(const QModelIndex& index) {
 }
 
 void HomeMenuRules::addFriendEntry(QMenu& menu, const QModelIndex& index) const {
-    // Add friend (17h): the author, someone here, or the linked server's person of the conversation open.
+    // Add friend: the author, someone here, or the linked server's person of the conversation open.
     const bool deleted = index.data(UiMessageModel::DeletedRole).toBool();
     const bool divider = index.data(UiMessageModel::DividerRole).toBool();
     const bool event = index.data(UiMessageModel::MessageIdRole).toString().startsWith(QStringLiteral("divider-"));

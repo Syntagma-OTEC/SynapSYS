@@ -26,10 +26,7 @@ namespace synapsys::model {
         Events,     ///< Events: Create Events makes them, Manage Events manages them.
     };
 
-    /**
-     * @struct ChannelTypeInfo
-     * @brief One channel type's row.
-     */
+    /** One channel type's row. */
     struct ChannelTypeInfo {
         ChannelType type;
         const char* name;          ///< Its name, untranslated.

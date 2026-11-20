@@ -92,7 +92,7 @@ DmMessageController::DmMessageController(
     Q_ASSERT(socketManager_);
     Q_ASSERT(prompts_);
 
-    // Send states to linked servers' people (17g-2b): written a moment after a change; an address nobody was found
+    // Send states to linked servers' people: written a moment after a change; an address nobody was found
     // at moves along its lifecycle hourly and whenever the linked servers change.
     sendStatesSave_ = new QTimer(this);
     sendStatesSave_->setSingleShot(true);
@@ -338,7 +338,7 @@ void DmMessageController::onPlexusRefused(const QString& peerUserId, const QStri
 }
 
 void DmMessageController::onPlexusStatus(const dmwire::Status& status) {
-    // A refusal is said in the log here; the conversation's state line (17g-2b) shows it, with Retry.
+    // A refusal is said in the log here; the conversation's state line shows it, with Retry.
     if (status.state == dmwire::SendState::Refused)
         qInfo() << "Plexus: a send to" << status.peer << "was refused:" << (status.error.isEmpty() ? QStringLiteral("-") : status.error);
     noteSendState(status.sendId, status.state, status.error, status.peer);
@@ -385,7 +385,7 @@ QString DmMessageController::ownUserId() const {
 }
 
 QString DmMessageController::usernameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    // Someone on a linked server: "name@alias" as their server last told it.
     if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     // The roster keeps its members by id: a lookup, not a walk over every row.
     const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
@@ -393,7 +393,7 @@ QString DmMessageController::usernameForUserId(const QString& userId) const {
 }
 
 QString DmMessageController::shownNameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    // Someone on a linked server: "name@alias" as their server last told it.
     if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     // For what is only shown: lists, the bar above a conversation, its events.
     // Questions about who someone is name them by username, which nobody else can wear.
@@ -510,7 +510,7 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
 }
 
 crypto::DmAddress DmMessageController::here(const QString& userId) const {
-    // Where the person is: their server's key and their id there (17f), for someone here or on a linked server.
+    // Where the person is: their server's key and their id there, for someone here or on a linked server.
     return { socketManager_->serverKeyOf(userId), network::peer::userIdOf(userId) };
 }
 
@@ -568,7 +568,7 @@ void DmMessageController::recordServerKeyChanged(const QString& peerUserId, cons
 }
 
 void DmMessageController::forgetSendsTo(const QString& peerUserId) {
-    // A canceled request (17g-3b): no state line, no unanswered lifecycle, no Retry for anything sent to them.
+    // A canceled request: no state line, no unanswered lifecycle, no Retry for anything sent to them.
     sendStates_.forgetPeer(peerUserId);
     if (!sendStatesAccount_.isEmpty()) sendStatesSave_->start();
 }
@@ -707,7 +707,7 @@ QString DmMessageController::callLineText(const QString& outcome, bool byMe, con
                                                           : tr("label.callLineDeclinedByPeer").arg(peerName);
     if (outcome == QLatin1String("noanswer")) return tr("label.callLineNoAnswer").arg(peerName);
 
-    // A ring from a linked server's person this server could not take (17g-4b): their server named, as it was then.
+    // A ring from a linked server's person this server could not take: their server named, as it was then.
     if (outcome.startsWith(QLatin1String("unavailable:"))) {
         const QString server = outcome.mid(12).left(64);
         return tr("label.callLineUnavailable").arg(server.isEmpty() ? QCoreApplication::translate("DmCallController", "label.callTheirServer")
@@ -726,7 +726,7 @@ bool DmMessageController::sendFriendMarker(const QString& peerUserId, const QStr
         || session_->dmAccountId().isEmpty())
         return false;
 
-    // Only the friend and presence markers (17h), as call signals: nothing in the conversation, a word in the log
+    // Only the friend and presence markers, as call signals: nothing in the conversation, a word in the log
     // if it could not go. A friend request may be a request's first message (sealAndSend lets that one through).
     QString state;
     qint64 until = 0;
@@ -950,14 +950,14 @@ void DmMessageController::transmit(Outgoing& out) {
         keys.append(dmwire::keyEntry(t.device, t.own, header, key));
     }
 
-    // To a linked server's person (17g-2): each send has its id, which the statuses name; a new one every time.
+    // To a linked server's person: each send has its id, which the statuses name; a new one every time.
     const bool remote = network::peer::isRemote(out.peer);
     out.sendId = remote ? dmwire::newSendId() : QString();
     const QString carries = out.editOf.isEmpty() ? out.messageId : out.editOf;
 
     // Their first message rides in the requests, as a whole send: their devices' keys and one's own (the home
     // server makes the copies for one's other devices once per send id). Someone on this server only for a friend
-    // request (17h): their server hands each device its key, and no status follows.
+    // request: their server hands each device its key, and no status follows.
     if (out.editOf.isEmpty() && awaitingFirst_ && awaitingFirst_(out.peer)) {
         const QString firstId = remote ? out.sendId : dmwire::newSendId();
         const QJsonObject first = dmwire::firstMessage(firstId, out.timestampMs, body, keys, peerList->version, ownList->version);
@@ -1195,7 +1195,7 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
                                       OutgoingKind kind, const QString& messageId) {
     if (toUserId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
-    // Closed by the home server (17g-3): refused here, and no session is ever set up again for it.
+    // Closed by the home server: refused here, and no session is ever set up again for it.
     if (isClosed(toUserId)) return false;
 
     // Whether this side keeps it, and which message it is, sealed with it.
@@ -1207,30 +1207,30 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
     out.timestampMs = timestampMs;
     out.kind = kind;
     out.messageId = messageId;
-    // An address nobody was found at: applied here by the caller, kept here, never delivered (17g-2b).
+    // An address nobody was found at: applied here by the caller, kept here, never delivered.
     if (network::peer::isUnanswered(toUserId)) {
         keepUnansweredHere(out);
         return true;
     }
 
-    // A request to a linked server's person still waiting for its first message (17g-3b): only what the user wrote
+    // A request to a linked server's person still waiting for its first message: only what the user wrote
     // rides in it. A marker sent before it (the key log's heads, once a contact link verified the person) would take
     // the request's place and leave the user's first message nowhere to go: it is not sent.
-    // A friend request (17h) is the one marker that may be a request's first message.
+    // A friend request is the one marker that may be a request's first message.
     if (kind != OutgoingKind::Message && !DmControl::isFriendMarker(body) && awaitingFirst_ && awaitingFirst_(toUserId)) {
         qInfo() << "DM: only the first message goes to" << toUserId << "before the request; a marker was not sent";
         return false;
     }
     out.sealedText = DmEnvelope::seal(keep, messageId.isEmpty() ? DmEnvelope::newId() : messageId, body);
 
-    // Counted for presence, which waits behind everything else this device sends (17h); a few seconds' worth.
+    // Counted for presence, which waits behind everything else this device sends; a few seconds' worth.
     if (!body.startsWith(DmControl::presencePrefix())) {
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         recentSends_.append(now);
         while (!recentSends_.isEmpty() && (recentSends_.size() > 256 || now - recentSends_.first() > 60 * 1000)) recentSends_.removeFirst();
     }
 
-    // To a linked server's person, what they wrote names its files for the home server to push first (17g-3); a
+    // To a linked server's person, what they wrote names its files for the home server to push first; a
     // Retry names them again, so they are pushed again.
     if (kind == OutgoingKind::Message && network::peer::isRemote(toUserId)) {
         out.files = plexuspeople::filesOf(body);
@@ -1280,7 +1280,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     if (toUserId.isEmpty() || plaintext.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
     // A first message to someone on a linked server rides in the request, which their side keeps whole until it
-    // is accepted: never larger than that can be (17g-2).
+    // is accepted: never larger than that can be.
     if (network::peer::isRemote(toUserId) && awaitingFirst_ && awaitingFirst_(toUserId) && plaintext.toUtf8().size() > kMaxFirstPlainBytes) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
                        QCoreApplication::translate("DmMessageController", "messageBox.dmFirstTooLong.body").arg(kMaxFirstPlainBytes / 1024));
@@ -1296,7 +1296,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     const bool keepOutgoing = dmconv::state(session_->dmAccountId(), toUserId, session_->dmMasterKey()).keepOutgoing;
 
     // Shown and kept at once; on its way when the sessions with every device are known. To an address nobody was
-    // found at (17g-2b): kept here as a found one's first message is shown, and never sent.
+    // found at: kept here as a found one's first message is shown, and never sent.
     // A later message (another device of one's own, which holds no waiting request) is answered here as a found
     // pending conversation's server answers it.
     const bool unanswered = network::peer::isUnanswered(toUserId);
@@ -1592,7 +1592,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
         return;
     }
 
-    // From a linked server's person (17g-3): every file id it names becomes the one this server parked that file
+    // From a linked server's person: every file id it names becomes the one this server parked that file
     // under, and every sticker, emoji, mention, channel or forward source of theirs neutral words, before anything
     // keeps or shows it (an edit's new text too); their ids name nothing here. One's own copy keeps its ids: those
     // files are this server's.
@@ -1608,7 +1608,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
     }
 
     if (in.sentCopy) {
-        // Another own device's presence to a friend (17h): only who sends refreshes learns from it.
+        // Another own device's presence to a friend: only who sends refreshes learns from it.
         QString state;
         qint64 untilMs = 0;
         if (opened->body.startsWith(DmControl::presencePrefix()) && DmControl::parsePresence(opened->body, state, untilMs))
@@ -1654,14 +1654,14 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
                 return;
             }
 
-            // The other side's key log head: KeyLogController's, which checks it against this device's (17b-2).
+            // The other side's key log head: KeyLogController's, which checks it against this device's.
             case DmControl::Kind::LogHead: {
                 QString payload;
                 if (DmControl::parseLogHead(body, payload)) emit logHeadReceived(peer, payload);
                 return;
             }
 
-            // A server's head as a linked server's person holds it: KeyLogController's too (17g-2b).
+            // A server's head as a linked server's person holds it: KeyLogController's too.
             case DmControl::Kind::PeerHead: {
                 QString payload;
                 if (DmControl::parsePeerHead(body, payload)) emit peerHeadReceived(peer, payload);
@@ -1672,7 +1672,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
                 emit sessionEndedByPeer(peer);
                 return;
 
-            // Friends (17h): a request or its answer, and a friend's presence. FriendsController's; never shown,
+            // Friends: a request or its answer, and a friend's presence. FriendsController's; never shown,
             // never unread, never a notification.
             case DmControl::Kind::Friend: {
                 bool accept = false;
@@ -1720,20 +1720,20 @@ void DmMessageController::onOwnControl(const QString& body, const QString& fromD
             return;
         }
         case DmControl::Kind::PeerPending: {
-            // Another device of one's own sent a request to a linked server's person, or it ended there (17g-2b).
+            // Another device of one's own sent a request to a linked server's person, or it ended there.
             QString peer;
             bool pending = false;
             if (DmControl::parsePeerPending(body, peer, pending)) emit remotePendingElsewhere(peer, pending);
             return;
         }
         case DmControl::Kind::RequestCanceled: {
-            // Another device of one's own canceled a request it sent (17g-3b): gone here too, nothing sent from here.
+            // Another device of one's own canceled a request it sent: gone here too, nothing sent from here.
             QString peer;
             if (DmControl::parseRequestCanceled(body, peer)) emit requestCanceledElsewhere(peer);
             return;
         }
         case DmControl::Kind::PeerName: {
-            // A linked server's person's username, as a lookup on another device of one's own gave it (17g-2b).
+            // A linked server's person's username, as a lookup on another device of one's own gave it.
             QString peer, name;
             if (DmControl::parsePeerName(body, peer, name)) network::PlexusPeersStore::instance().noteName(peer, name);
             return;
@@ -1796,7 +1796,7 @@ void DmMessageController::onOwnCopy(const QString& peerUserId, bool keep, const 
     const QString account = session_->dmAccountId();
     const QString own = ownUserId();
 
-    // A friend marker or a presence another own device sent (17h): the friends record carries what they changed.
+    // A friend marker or a presence another own device sent: the friends record carries what they changed.
     // Never a conversation made from one.
     if (DmControl::isFriendMarker(body) || body.startsWith(DmControl::presencePrefix())) return;
 
@@ -2263,7 +2263,7 @@ void DmMessageController::applyPeerDelete(const QString& fromUserId, const QStri
         uiController_->getMessageModel()->deleteMessage(messageId);
 }
 
-// --- Sync log (17d-2) ---
+// --- Sync log ---
 
 int DmMessageController::adoptSyncedMessages(const QString& peerUserId, const QList<SyncedMessage>& messages) {
     const QString account = session_->dmAccountId();

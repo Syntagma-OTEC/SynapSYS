@@ -1,6 +1,6 @@
 /**
  * @file PlexusUi.h
- * @brief The decisions behind the cross-server DM screens (17g-2b), kept apart from the widgets so they can be tested.
+ * @brief The decisions behind the cross-server DM screens, kept apart from the widgets so they can be tested.
  *
  * What the New message dialog makes of its To field, what a lookup's answer opens (the same for a name found and a
  * name not found), which state line a send to a linked server's person shows, what a conversation's row says under
@@ -122,7 +122,7 @@ namespace synapsys::controller::plexusui {
     inline constexpr qint64 kQueueLifeMs = 7LL * 24 * 3600 * 1000;
 
     /**
-     * @brief Where the kept first message to an address nobody was found at stands now (17g-2b): the lifecycle a found
+     * @brief Where the kept first message to an address nobody was found at stands now: the lifecycle a found
      *        one's request has, taken only from the link's state and the clock, never from anything a server says.
      *
      * Queued becomes Delivered once its server's link is up (at once, or at the next PEERS that says so), Expired after
@@ -138,7 +138,7 @@ namespace synapsys::controller::plexusui {
 
     // --- Another device of one's own: its outstanding request -----------------------------------
 
-    /** @brief What a "peer-pending:" marker from another device of one's own does here (17g-2b). */
+    /** @brief What a "peer-pending:" marker from another device of one's own does here. */
     enum class Elsewhere {
         Ignore,  ///< Nothing changes: this device's own request, one held already, a conversation already under way, or an
                  ///< "off" for an address nobody was found at (those never stop being requests).
@@ -194,14 +194,14 @@ namespace synapsys::controller::plexusui {
             Opening,       ///< A linked server's request whose preview is not opened yet.
             TooLarge,      ///< A first message too large to keep.
             AcceptFailed,  ///< Accept failed; it can be tried again.
-            VerifyFirst,   ///< A request from this server, held until verified (17b): no message rides in it.
+            VerifyFirst,   ///< A request from this server, held until verified: no message rides in it.
         };
         QString peer;          ///< Store key.
         bool remote = false;
         QString name;          ///< Their username, or "#<userId>" while it is not known.
         QString address;       ///< name@alias for a linked server's person; the name for one here.
         QString alias;         ///< Their server's alias here; empty for one here.
-        QString pictureHash;   ///< A linked server's person's picture hash (17g-3); empty for none.
+        QString pictureHash;   ///< A linked server's person's picture hash; empty for none.
         QString preview;       ///< Body Text: the sanitized preview.
         qint64 receivedMs = 0;
         Body body = Body::Text;
@@ -264,7 +264,7 @@ namespace synapsys::controller::plexusui {
         return { Age::Unit::Days, minutes / (24 * 60) };
     }
 
-    // --- Blocks, contact links and files with linked servers' people (17g-3b) -------------------------------------
+    // --- Blocks, contact links and files with linked servers' people -------------------------------------
 
     /**
      * @return Whether the profile panel offers "Copy contact link": only for a linked server's person (never an address
@@ -341,7 +341,7 @@ namespace synapsys::controller::plexusui {
         return body;
     }
 
-    /** @brief Which lookup an answer for a (server, name) belongs to (17g-3b): a typed one, a contact link's, or none. */
+    /** @brief Which lookup an answer for a (server, name) belongs to: a typed one, a contact link's, or none. */
     enum class LookupOwner { None, Typed, Link };
 
     /**
@@ -358,14 +358,14 @@ namespace synapsys::controller::plexusui {
     }
 
     /**
-     * @return Whether a held request goes when blocks change (17g-3b): a linked server's person's, now blocked (here or on
+     * @return Whether a held request goes when blocks change: a linked server's person's, now blocked (here or on
      *         another device, one at a time or with the login's list), silently as Delete does.
      */
     inline bool dropHeldOnBlock(bool remote, bool blocked, bool held) {
         return remote && blocked && held;
     }
 
-    // --- Canceling a request one sent (17g-3b) ---------------------------------------------------------------------
+    // --- Canceling a request one sent ---------------------------------------------------------------------
 
     /**
      * @return Whether canceling a request one sent tells the server (an END): a request to someone here (it may be out;
@@ -377,7 +377,7 @@ namespace synapsys::controller::plexusui {
         return !remote || firstSent;
     }
 
-    /** @brief What an END from a person does on this device (17g-3b). */
+    /** @brief What an END from a person does on this device. */
     enum class EndHere {
         Nothing,        ///< Neither a conversation nor a request of theirs here.
         DropRequest,    ///< Their request is held or being asked about, no conversation: it goes, silently.
@@ -402,7 +402,7 @@ namespace synapsys::controller::plexusui {
         return sentMs > 0 && nowMs >= sentMs && nowMs - sentMs <= kAcceptInFlightMs;
     }
 
-    // --- Friend requests out (17h) ---------------------------------------------------------------------------------
+    // --- Friend requests out ---------------------------------------------------------------------------------
 
     /**
      * @return Whether a conversation is agreed: one is here and no request of one's own to the person is still out. A

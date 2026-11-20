@@ -909,7 +909,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case DaySeparatorRole: {
         // Above the first message of each day, dividers aside; answers are in their own order, under no day.
-        // A hub's waiting posts sit under their own "Waiting to send" line (17g-5).
+        // A hub's waiting posts sit under their own "Waiting to send" line.
         if (isDivider(msg) || answers_ || msg.id().startsWith(QLatin1String("hubwait-"))) return QString();
         const QDate day = localDayAt(row);
         for (int i = row - 1; i >= 0; --i) {
@@ -1309,7 +1309,7 @@ void UiMessageModel::setSendState(const QString& messageId, int state) {
 }
 
 void UiMessageModel::refreshSendStates() {
-    // A linked server's link went up or down (17g-2b): every row with a send state may draw its line differently.
+    // A linked server's link went up or down: every row with a send state may draw its line differently.
     for (auto it = sendStates_.constBegin(); it != sendStates_.constEnd(); ++it) {
         const int row = rowForMessageId(it.key());
         if (row < 0) continue;

@@ -155,6 +155,7 @@ AppController::AppController(
     channelSources_       = new ChannelSources(session_, hubController_, this);
     channelController_    = new ChannelController(ui, uiController, messageController, socketManager, session_, channelSources_, this);
     channelSources_->setHome(socketManager, channelController_);
+    feature_ = { uiController->chatPage(), uiController, messageController, socketManager, session_, prompts, channelSources_, channelController_ };
     typingController_     = new TypingController(ui, messageController, socketManager, session_, this);
     loadingController_    = new LoadingController(uiController, messageController, socketManager, session_, this);
     channelUnreadController_ = new ChannelUnreadController(ui, uiController, messageController, socketManager, session_, this);
@@ -178,7 +179,7 @@ AppController::AppController(
     notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
-    // A linked server's person's files go to their server by its fingerprint (17g-3).
+    // A linked server's person's files go to their server by its fingerprint.
     attachmentTransfer_->setFingerprintOf([socketManager](const QString& peer) { return socketManager->fingerprintOfPeer(peer); });
     synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
     synapsys::utils::AttachmentFiles::instance().setTransfer(attachmentTransfer_);
@@ -198,8 +199,7 @@ AppController::AppController(
     composerController_->setNotes(notesController_);
 
     // The open thread, beside its channel, with a composer of its own.
-    threadController_ = new ThreadController(uiController->chatPage(), uiController, messageController, socketManager,
-                                             session_, channelSources_, channelController_, prompts, this);
+    threadController_ = new ThreadController(feature_, this);
 
     ComposerController::Target threadComposer;
     threadComposer.input = uiController->chatPage()->threadPanel()->input();
@@ -400,7 +400,7 @@ void AppController::connectSignals() {
         network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::FirstContactStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        // Blocks of addresses nobody was found at: this device's alone, kept sealed with the rest (17g-7).
+        // Blocks of addresses nobody was found at: this device's alone, kept sealed with the rest.
         network::BlockedUsers::instance().openLocal(session_->dmAccountId(), session_->dmMasterKey());
         network::KeyLogStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::PlexusPeersStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
@@ -544,7 +544,7 @@ void AppController::connectSignals() {
             dmSessionController_, &DmSessionController::onDmSessionEndedByOwnDevice);
     dmSessionController_->setEndMarkerSender([this](const QString& peer) { return dmMessageController_->sendEndMarker(peer); });
 
-    // --- Linked devices (17d) ------------------------------------------------
+    // --- Linked devices ------------------------------------------------
     // Messages wait for the sessions with every device, which the session controller sets up.
     dmMessageController_->setSessionHooks(
         [this](const QString& user) { return dmSessionController_->sessionsReady(user); },
@@ -640,7 +640,7 @@ void AppController::connectSignals() {
         showLinkNewDevice();
         if (removed) prompts_->warn(text("messageBox.deviceRemoved.title"), text("messageBox.deviceRemoved.body"));
 
-        // A recovery begun on the login page with a backup code goes on here (17d-3).
+        // A recovery begun on the login page with a backup code goes on here.
         codeRecoveryController_->onDeviceUnlinked();
     }, Qt::QueuedConnection);
 
@@ -764,9 +764,8 @@ void AppController::connectSignals() {
     presenceController_->connectSignals();
 
     // A channel's pins, a page at a time from the server (HomePinSource).
-    channelSources_->setHomePins(messageController, uiController->getMessageModel());
-    pinController_ = new PinController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                       channelSources_, channelController_, dmMessageController_, dmConversationController_, prompts_, this);
+    channelSources_->setHomePins(feature_);
+    pinController_ = new PinController(feature_, dmMessageController_, dmConversationController_, this);
     pinController_->connectSignals();
 
     searchController_ = new SearchController(uiController->chatPage(), uiController, messageController, socketManager,
@@ -776,8 +775,7 @@ void AppController::connectSignals() {
                                            channelController_, notificationController_, this);
     inboxController_->connectSignals();
 
-    reactionController_ = new ReactionController(mainWindow, uiController, messageController, socketManager, session_,
-                                                 dmMessageController_, prompts_, this);
+    reactionController_ = new ReactionController(feature_, mainWindow, dmMessageController_, this);
     reactionController_->connectSignals();
 
     blockController_ = new BlockController(uiController, messageController, socketManager, prompts_, this);
@@ -799,9 +797,7 @@ void AppController::connectSignals() {
         return { server.id, server.name.isEmpty() ? server.host : server.name, server.iconBase64 };
     });
 
-    forwardController_ = new ForwardController(uiController->chatPage(), uiController, channelController_, threadController_,
-                                               dmMessageController_, dmConversationController_, socketManager,
-                                               attachmentTransfer_, session_, prompts_, this);
+    forwardController_ = new ForwardController(feature_, threadController_, dmMessageController_, dmConversationController_, attachmentTransfer_, this);
     forwardController_->connectSignals();
 
     channelViewersController_ = new ChannelViewersController(ui, messageController, socketManager, session_,
@@ -819,15 +815,12 @@ void AppController::connectSignals() {
     composerController_->setCardStarter(startCard);
     threadComposer_->setCardStarter(startCard);
 
-    announcementController_ = new AnnouncementController(uiController->chatPage(), uiController, messageController, socketManager,
-                                                         session_, channelSources_, channelController_, threadController_, composerController_,
-                                                         attachmentTransfer_, prompts_, this);
+    announcementController_ = new AnnouncementController(feature_, threadController_, composerController_, attachmentTransfer_, this);
     announcementController_->connectSignals();
     connect(announcementController_, &AnnouncementController::postReminded, notificationController_, &NotificationController::onPostReminder);
     connect(announcementController_, &AnnouncementController::postReminded, inboxController_, &InboxController::onPostReminded);
 
-    forumController_ = new ForumController(uiController->chatPage(), uiController, messageController, socketManager,
-                                           session_, threadController_, composerController_, attachmentTransfer_, prompts_, this);
+    forumController_ = new ForumController(feature_, threadController_, composerController_, attachmentTransfer_, this);
     forumController_->connectSignals();
     connect(channelController_, &ChannelController::forumPostRequested, forumController_, &ForumController::openPost);
 
@@ -837,8 +830,7 @@ void AppController::connectSignals() {
         return t.followers.contains(static_cast<quint64>(session_->user().userId())) ? t.name : QString();
     });
 
-    docsController_ = new DocsController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                         attachmentTransfer_, prompts_, this);
+    docsController_ = new DocsController(feature_, attachmentTransfer_, this);
     docsController_->connectSignals();
     connect(messageController, &MessageController::attachmentLimitReceived, docsController_, &DocsController::setMaxFileBytes);
 
@@ -868,7 +860,7 @@ void AppController::connectSignals() {
                                                uiController, prompts_, mainWindow, this);
     ServerSwitchController::Hooks hooks;
     hooks.leave = [this] {
-        // Friends this account shares its status with hear offline while the login still holds (17h), then, as
+        // Friends this account shares its status with hear offline while the login still holds, then, as
         // Disconnect does, a login not remembered ends its chain of tokens on the server.
         if (friendsController_) friendsController_->close();
         if (!authController_->isRememberedSession()) socketManager->sendLogout();
@@ -936,14 +928,14 @@ void AppController::connectSignals() {
     dmCallController_->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::voiceSettingsRequested, this, openVoiceSettings);
 
-    // Calls with linked servers' people (17g-4): what this server offers for them, from the login.
+    // Calls with linked servers' people: what this server offers for them, from the login.
     connect(messageController, &MessageController::ownCallFlagsReceived, dmCallController_, [this](bool host, bool relay) {
         dmCallController_->setOwnCallFlags({ host, relay });
     });
     connect(messageController, &MessageController::imagesStored, dmCallController_,
             &synapsys::controller::DmCallController::picturesChanged);
 
-    // First contact (17b): contact links, the unverified banner, held requests; the words compared in a call.
+    // First contact: contact links, the unverified banner, held requests; the words compared in a call.
     firstContactController_ = new synapsys::controller::FirstContactController(
         session_, dmSessionController_, dmMessageController_, dmConversationController_, socketManager,
         uiController->getUsersTreeModel(), uiController->chatPage(), prompts_, this);
@@ -962,13 +954,13 @@ void AppController::connectSignals() {
     firstContactController_->connectSignals();
     connect(uiController, &UiController::shareContactRequested, firstContactController_,
             &synapsys::controller::FirstContactController::openShare);
-    // The key log (17b-2): heads followed and checked for consistency, swapped in verified conversations, the alarm.
+    // The key log: heads followed and checked for consistency, swapped in verified conversations, the alarm.
     keyLogController_ = new synapsys::controller::KeyLogController(session_, socketManager, messageController, dmMessageController_,
                                                                    dmConversationController_, uiController->getUsersTreeModel(),
                                                                    uiController->chatPage(), this);
     keyLogController_->connectSignals();
 
-    // --- Plexus DMs (17g-2) ---------------------------------------------------
+    // --- Plexus DMs ---------------------------------------------------
     // Frames about people on linked servers: held for the servers' keys, their proofs checked by the key log.
     messageController->setPlexusHooks(
         [this] { return socketManager->holdMailboxFrame(); },
@@ -999,7 +991,7 @@ void AppController::connectSignals() {
     connect(ui->dmConversationsView, &DmConversationsView::heldRequestAccepted,
             dmSessionController_, &DmSessionController::acceptRemoteHeld);
 
-    // A request this account sent, canceled here or on another own device (17g-3b): its sends are no longer followed.
+    // A request this account sent, canceled here or on another own device: its sends are no longer followed.
     connect(dmSessionController_, &DmSessionController::requestCanceled, dmMessageController_, &DmMessageController::forgetSendsTo);
     connect(dmMessageController_, &DmMessageController::requestCanceledElsewhere, dmSessionController_,
             &DmSessionController::takeCanceledElsewhere);
@@ -1010,7 +1002,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::dmSendRefused, dmMessageController_, &DmMessageController::onSendRefused);
     connect(messageController, &MessageController::plexusRefused, dmMessageController_, &DmMessageController::onPlexusRefused);
 
-    // A linked server took a new key: each old conversation with its people says so, once (17g-2).
+    // A linked server took a new key: each old conversation with its people says so, once.
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serverKeyChanged, this,
             [this](const QString& oldTag, const QString& alias) {
         const QString own = QString::number(session_->user().userId());
@@ -1018,19 +1010,19 @@ void AppController::connectSignals() {
             if (network::peer::tagOf(peer) == oldTag) {
                 dmMessageController_->recordServerKeyChanged(peer, alias);
 
-                // Verified by a contact link for the old key (17g-3b): said so, as the link vouched for that key only.
+                // Verified by a contact link for the old key: said so, as the link vouched for that key only.
                 const auto identity = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
                 if (identity.verified && identity.verifiedBy == QLatin1String("link") && !identity.linkServerFp.isEmpty())
                     dmMessageController_->recordLinkKeyOld(peer);
             }
     });
 
-    // The boards' screens for it (17g-2b): New message, Requests, a linked server's person's header, panel and lines.
+    // The boards' screens for it: New message, Requests, a linked server's person's header, panel and lines.
     plexusUiController_ = new synapsys::controller::PlexusUiController(session_, dmSessionController_, dmMessageController_,
                                                                        dmConversationController_, firstContactController_, uiController,
                                                                        uiController->getUsersTreeModel(), this);
     // This server's name as its saved entry has it (the server profile's name, kept current): the boards' "<home>",
-    // and the label of one's own contact link (17g-3b).
+    // and the label of one's own contact link.
     const auto homeName = [this] {
         model::SavedServer server;
         if (!serverListController_->serverManager().find(socketManager->connectedServerId(), server)) return QString();
@@ -1041,7 +1033,7 @@ void AppController::connectSignals() {
     blockController_->setHomeName(homeName);
     plexusUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
 
-    // The profile panel's note says who relays a call when one can be made (17g-4b), as the call button has it.
+    // The profile panel's note says who relays a call when one can be made, as the call button has it.
     plexusUiController_->setCallWay([calls = QPointer<synapsys::controller::DmCallController>(dmCallController_)](const QString& peer) {
         return calls && calls->hostFor(peer) != synapsys::voice::callpeers::Host::None;
     });
@@ -1051,7 +1043,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::imagesStored, plexusUiController_,
             &synapsys::controller::PlexusUiController::picturesStored);
 
-    // --- Plexus Hub (17g-5): the hubs, their channels and posts, and Settings › Plexus › Hubs ---------------
+    // --- Plexus Hub: the hubs, their channels and posts, and Settings › Plexus › Hubs ---------------
     hubController_->setSender([this](quint32 magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
     synapsys::controller::HubController::Identity hubIdentity;
     hubIdentity.serverKey = [this] { return socketManager->currentServerIdentityKey(); };
@@ -1063,7 +1055,7 @@ void AppController::connectSignals() {
     hubIdentity.accountId = [this] { return session_->dmAccountId(); };
     hubIdentity.masterKey = [this] { return session_->dmMasterKey(); };
     hubIdentity.homeName = homeName;
-    // This server's own icon in its hubs, as its header shows it (17h-fix): its still picture, kept by its hash; hashed
+    // This server's own icon in its hubs, as its header shows it: its still picture, kept by its hash; hashed
     // again only when the picture changes.
     hubIdentity.homeIcon = [ui = QPointer<UiController>(uiController), last = std::make_shared<QPair<QString, QString>>()] {
         const QString still = ui ? ui->serverStill() : QString();
@@ -1105,14 +1097,14 @@ void AppController::connectSignals() {
     hubUiController_->setChannelSources(channelSources_);
     channelSources_->setHubPins(hubUiController_->pinSource());
     searchController_->setHubSource(hubUiController_->searchSource());
-    // This server's members in a hub as the home members list shows them (17h-fix): presence, status line, role color.
+    // This server's members in a hub as the home members list shows them: presence, status line, role color.
     hubUiController_->setRoster(uiController->getUsersTreeModel());
     // The members column lists the open place's members: the roster, or the open hub's.
     memberListController_ = new MemberListController(uiController->chatPage()->membersPanel(), session_, this);
     memberListController_->connectSignals();
     memberListController_->setSources(uiController->homeMembers(), hubUiController_->memberSource());
     hubUiController_->setHomeName(homeName);
-    // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does (17g-6a, C6).
+    // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does.
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
     // An operator's block of a hub member of a server not linked here goes as Settings' does (17g-6a E2E).
     hubUiController_->setPlexusSender([this](quint32 magic, const QJsonObject& body) {
@@ -1126,11 +1118,11 @@ void AppController::connectSignals() {
     hubUiController_->setReactionPicker([this](const QRect& anchor, std::function<void(const QString&)> chosen) {
         reactionController_->pick(anchor, std::move(chosen));
     });
-    // Hub files (17g-6b): the composer's uploads and the posts' files go through the same transfer, within this
+    // Hub files: the composer's uploads and the posts' files go through the same transfer, within this
     // server's limit as it says it at login.
     hubUiController_->setTransfer(attachmentTransfer_);
 
-    // 17h-fix: the composers' emoji picker and GIFs as the channel's, people's cards, conversations and blocks, links.
+    // the composers' emoji picker and GIFs as the channel's, people's cards, conversations and blocks, links.
     hubUiController_->setGifService(gifService_);
     synapsys::controller::HubUiController::PeopleActions hubPeople;
     hubPeople.localCard = [this](quint64 userId, const QRect& anchor, bool leftOf) { return uiController->showMemberCardAt(userId, anchor, leftOf); };
@@ -1139,7 +1131,7 @@ void AppController::connectSignals() {
     hubPeople.openLink = [this](const QString& href, const QString& words) { uiController->openMessageLink(href, words); };
     hubUiController_->setPeopleActions(hubPeople);
 
-    // Hub calls (17g-6c): the call is VoiceController's; who is who and the sealed key come from the hub side.
+    // Hub calls: the call is VoiceController's; who is who and the sealed key come from the hub side.
     synapsys::controller::HubCallSide hubCalls;
     hubCalls.number = [this](const QString& hubKey, const QString& fp, const QString& userId) {
         namespace hw = synapsys::controller::hubwire;
@@ -1169,11 +1161,11 @@ void AppController::connectSignals() {
     };
     voiceController_->setHubSide(hubCalls);
     hubUiController_->setVoice(voiceController_);
-    // A hub streaming call's windows, theatre and Start streaming are the channel page's controller's (17h-fix).
+    // A hub streaming call's windows, theatre and Start streaming are the channel page's controller's.
     if (auto* calls = hubUiController_->callUi()) calls->setStreamView(streamViewController_);
     connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
             &synapsys::controller::HubUiController::setHomeMaxBytes);
-    // Its channels show on the channel page's own list and composer (P10d).
+    // Its channels show on the channel page's own list and composer.
     hubUiController_->setMessageLists(uiController);
     composerController_->setHandover(hubUiController_);
     threadComposer_->setHandover(hubUiController_);
@@ -1187,7 +1179,7 @@ void AppController::connectSignals() {
         calls->setErrorText([this](const QString& error) { return messageController->getErrorMessage(error); });
     }
 
-    // --- Files, profiles, blocks and endings with linked servers' people (17g-3a) -----
+    // --- Files, profiles, blocks and endings with linked servers' people -----
     // Profiles: asked for after every PEERS answer and for each new remote conversation, once per connection.
     plexusPeopleController_ = new synapsys::controller::PlexusPeopleController(socketManager, messageController,
                                                                                dmConversationController_->model(), this);
@@ -1263,7 +1255,7 @@ void AppController::connectSignals() {
     // Requests from other servers: the login profile's word, until a change is taken.
     connect(messageController, &MessageController::plexusRequestsReceived, this, [this](const QString& mode) { plexusRequests_ = mode; });
 
-    // --- Friends (17h) --------------------------------------------------------
+    // --- Friends --------------------------------------------------------
     // The list sealed on the devices (sync log friends:list); requests and answers as sealed DM markers; friends skip
     // the gate, "Only friends" drops the rest from linked servers; presence for friends on other servers who share it.
     friendsController_ = new synapsys::controller::DmFriendsController(session_, dmSessionController_, dmMessageController_,
@@ -1364,8 +1356,7 @@ void AppController::connectSignals() {
         });
     });
 
-    calendarController_ = new CalendarController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                                 notificationController_, prompts_, this);
+    calendarController_ = new CalendarController(feature_, notificationController_, this);
     calendarController_->connectSignals();
     calendarController_->setVoice(voiceController_);
     calendarController_->setThreads(threadController_);
@@ -1467,7 +1458,7 @@ void AppController::connectSignals() {
     authController_->tryAutoLogin();
 }
 
-// --- Sync log (17d-2) ---
+// --- Sync log ---
 
 void AppController::wireSyncLog() {
     using synapsys::controller::SyncLogController;
@@ -1544,7 +1535,7 @@ void AppController::wireSyncLog() {
                                                     value.isNull() ? 0 : static_cast<qint64>(v.value("at").toDouble()),
                                                     v.value("by").toString());
     }, false));
-    // The friends record (17h): one item, merged per person; the controller exists by the time the log runs.
+    // The friends record: one item, merged per person; the controller exists by the time the log runs.
     adapters.push_back(std::make_unique<FunctionAdapter>(QStringLiteral("friends:"), [this](const QString& within) {
         QMap<QString, QJsonValue> out;
         const QString key = synapsys::network::SyncKeys::friends();
@@ -1660,7 +1651,7 @@ void AppController::disconnectFromServer() {
 }
 
 void AppController::leaveServer(bool toSignIn) {
-    // Friends this account shares its status with hear it went offline, while the connection is up (17h).
+    // Friends this account shares its status with hear it went offline, while the connection is up.
     if (friendsController_) friendsController_->close();
 
     // Written out while the key that seals it is still held.
@@ -1694,7 +1685,7 @@ void AppController::leaveServer(bool toSignIn) {
     devicesController_->resetPending();
     linkController_->resetPending();
     // Not signed in yet: this is the reset a sign-in starts with, and a recovery made on the login
-    // page (17d-3, flow A) goes on with that sign-in.
+    // page goes on with that sign-in.
     codeRecoveryController_->resetPending(!session_->isAuthenticated());
     authController_->forgetPendingLogin();
 
@@ -1752,7 +1743,7 @@ QString AppController::callPlace() const {
     if (voiceController_->phase() == VoiceController::Phase::Out) return {};
     if (voiceController_->dmPeer() != 0) return text("label.switchCallPlaceDm");
 
-    // A hub call (17g-6c): "Workbench · Open Workshop".
+    // A hub call: "Workbench · Open Workshop".
     if (voiceController_->inHubCall() && hubUiController_ && hubUiController_->callUi()) {
         const QString where = hubUiController_->callUi()->callWhere();
         if (!where.isEmpty()) return where;
@@ -1865,7 +1856,7 @@ synapsys::controller::FriendsController* AppController::friendsController() cons
 }
 
 void AppController::signOut() {
-    // Offline to friends first, while the login holds (17h); a remembered session's token is the one the next start
+    // Offline to friends first, while the login holds; a remembered session's token is the one the next start
     // logs in with.
     if (friendsController_) friendsController_->close();
     if (!authController_->isRememberedSession()) socketManager->sendLogout();
@@ -1909,15 +1900,15 @@ void AppController::onChangeProfileTriggered() {
     connect(page, &UserSettingsPage::disconnectRequested,
             this, &AppController::signOut);
 
-    // First contact (17b): one's contact link, and whether requests from people not verified wait.
+    // First contact: one's contact link, and whether requests from people not verified wait.
     page->setVerifiedOnly(network::FirstContactStore::instance().verifiedOnly());
     connect(page, &UserSettingsPage::shareContactRequested, firstContactController_,
             &synapsys::controller::FirstContactController::openShare);
     connect(page, &UserSettingsPage::verifiedOnlyChanged, this, [](bool on) { network::FirstContactStore::instance().setVerifiedOnly(on); });
     connect(&network::FirstContactStore::instance(), &network::FirstContactStore::verifiedOnlyChanged, page, &UserSettingsPage::setVerifiedOnly);
 
-    // Requests from other servers (17g-2): sent as chosen; shown as the server took it, or back as it was.
-    // "Only friends" (17h) is the client's: the server keeps "linked" (friend requests still arrive) and this client
+    // Requests from other servers: sent as chosen; shown as the server took it, or back as it was.
+    // "Only friends" is the client's: the server keeps "linked" (friend requests still arrive) and this client
     // drops the rest; the page shows "friends" while it holds.
     const auto shownRequests = [this] {
         return friendsController_ && friendsController_->onlyFriends() && plexusRequests_ == QLatin1String("linked")
@@ -2130,7 +2121,7 @@ void AppController::showForcedPasswordChange(const User& user) {
 void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic) {
     const QString accountId = session_->dmAccountId();
 
-    // Their wraps of the code key went with them, or follow once this device holds it (17d-3).
+    // Their wraps of the code key went with them, or follow once this device holds it.
     if (socketManager->lastCodesCarriedWraps()) {
         codeWraps_ = true;
         refreshCodeWrapsLine();
@@ -2150,7 +2141,7 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
                                                               accountId, backupCodes, mnemonic))
         : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
 
-    // After a recovery with a backup code (17d-3): the code used is spent, and these are the new ones.
+    // After a recovery with a backup code: the code used is spent, and these are the new ones.
     if (afterCode && !ownerWelcomeDue_)
         static_cast<RecoveryDetailsPage*>(details)->setLeadLine(QCoreApplication::translate("EventController",
                                                                                             "label.codesAfterCodeRecovery"));
@@ -2505,7 +2496,7 @@ void AppController::openQuickSwitcher() {
         t.id = item->data(DmConversationsModel::PeerUserIdRole).toString();
         t.name = item->data(DmConversationsModel::PeerUsernameRole).toString();
         if (t.id.isEmpty() || t.name.isEmpty()) continue;
-        // A request held until verified is not a conversation to go to (17b).
+        // A request held until verified is not a conversation to go to.
         if (item->data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) continue;
         t.mentions = item->data(DmConversationsModel::UnreadCountRole).toInt();
         t.unread = t.mentions > 0;
@@ -2563,7 +2554,7 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
 }
 
 void AppController::fetchPlexusPeers() {
-    // The linked servers' keys and aliases: every remote person's checks are made under them (17g-2).
+    // The linked servers' keys and aliases: every remote person's checks are made under them.
     socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
 }
 

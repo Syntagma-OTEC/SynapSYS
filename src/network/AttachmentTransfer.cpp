@@ -153,7 +153,7 @@ void AttachmentTransfer::startUploads() {
             continue;
         }
 
-        // A linked server's person (17g-3): their userId and their server's fingerprint (toServer); the home server
+        // A linked server's person: their userId and their server's fingerprint (toServer); the home server
         // keeps it for the send that pushes it. An address nobody was found at, or a server not known, gets nothing.
         if (peer::isRemote(u.toUserId)) {
             const QString fingerprint = fingerprintOf_ ? fingerprintOf_(u.toUserId) : QString();

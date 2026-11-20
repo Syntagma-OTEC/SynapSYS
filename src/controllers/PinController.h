@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Message.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
@@ -55,10 +57,7 @@ namespace synapsys::controller {
          * @param prompts How the user is told something did not work.
          * @param parent Qt parent object.
          */
-        PinController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                      network::SocketManager* socketManager, session::ClientSession* session, const ChannelSources* sources,
-                      ChannelController* channelController, DmMessageController* dmMessages,
-                      DmConversationController* dmConversations, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        PinController(const ControllerContext& context, DmMessageController* dmMessages, DmConversationController* dmConversations, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -78,6 +77,9 @@ namespace synapsys::controller {
         void closePanel();
 
     private:
+
+        const ControllerContext context_;
+
         /** @brief Fills the panel with a conversation's pins, which are all on this device, or those of them with the words typed. */
         void showConversationPins();
 
@@ -86,17 +88,8 @@ namespace synapsys::controller {
 
         /** @brief The panel shows what @p source gives (nullptr: nothing more). */
         void listen(PinSource* source);
-
-        ChatPage*                 page_;
-        UiController*             uiController_;
-        MessageController*        messageController_;
-        network::SocketManager*   socketManager_;
-        session::ClientSession*   session_;
-        const ChannelSources*     sources_;
-        ChannelController*        channelController_;
         DmMessageController*      dmMessages_;
         DmConversationController* dmConversations_;
-        ui::IUserPrompts*         prompts_;
 
         /** @brief The page's pinned messages. */
         PinsPanel* panel_;

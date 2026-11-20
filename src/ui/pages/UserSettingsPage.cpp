@@ -257,7 +257,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     fitPasswordRules();
 
     // Whether direct messages wait for you while you are away belongs with who can reach you; then who on
-    // other servers may (17g-2), under it.
+    // other servers may, under it.
     privacy_->insertCard(plexusCard_);
     privacy_->insertCard(dmCard_);
 
@@ -1407,7 +1407,7 @@ void UserSettingsPage::addFormCards() {
         button->setMinimumSize(0, 0);
 
     // Direct messages while offline: a switch on the Privacy page, standing in for the form's checkbox.
-    // Before it, first contact (17b, board VerifiedOnly): one's contact link, and who may reach one.
+    // Before it, first contact: one's contact link, and who may reach one.
     dmCard_ = new SettingsCard(this);
     shareContactButton_ = synapsys::ui::settingsButton("secondary", dmCard_);
     shareContactRow_ = dmCard_->addRow(shareContactButton_);
@@ -1422,7 +1422,7 @@ void UserSettingsPage::addFormCards() {
     connect(dmSwitch_, &QAbstractButton::toggled, ui->dmMailboxCheckBox, &QCheckBox::setChecked);
     connect(ui->dmMailboxCheckBox, &QCheckBox::toggled, dmSwitch_, &QAbstractButton::setChecked);
 
-    // Requests from other servers (17g-2, board PlexusRequest): linked by default; "Only friends" since 17h (applied by
+    // Requests from other servers: linked by default; "Only friends" (applied by
     // the client: friend requests and friends come through, nothing else does).
     plexusCard_ = new SettingsCard(this);
     plexusLinked_ = new QRadioButton(plexusCard_);
@@ -1433,7 +1433,7 @@ void UserSettingsPage::addFormCards() {
     plexusFriendsRow_ = plexusCard_->addRow(plexusFriends_);
     plexusOffRow_ = plexusCard_->addRow(plexusOff_);
 
-    // BLOCKED ADDRESSES (17g-3b, board PlexusRequest): linked servers' people this account blocked, each with Unblock.
+    // BLOCKED ADDRESSES: linked servers' people this account blocked, each with Unblock.
     plexusBlocked_ = new QWidget(plexusCard_);
     plexusBlocked_->setObjectName(QStringLiteral("plexusBlocked"));
     auto* blockedColumn = new QVBoxLayout(plexusBlocked_);

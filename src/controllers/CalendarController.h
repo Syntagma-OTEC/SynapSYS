@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/model/Events.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
 #include "src/ui/components/elements/Calendar/EventDialog.h"
@@ -56,9 +58,7 @@ namespace synapsys::controller {
     class CalendarController : public QObject {
         Q_OBJECT
     public:
-        CalendarController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                           network::SocketManager* socketManager, session::ClientSession* session,
-                           NotificationController* notifications, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        CalendarController(const ControllerContext& context, NotificationController* notifications, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -80,6 +80,9 @@ namespace synapsys::controller {
         void openEvent(const QString& channelId, const QString& eventId, qint64 occurrence);
 
     private:
+
+        const ControllerContext context_;
+
         /** @brief An event as this client knows it: what the server says, its title opened. */
         struct Event {
             model::events::EventInfo info;
@@ -248,14 +251,7 @@ namespace synapsys::controller {
 
         /** @brief The line over the calendar: the nearest occurrence in a call this account is going to, or none. */
         void refreshSoon(const QVector<CalendarView::Occurrence>& items);
-
-        QPointer<ChatPage>      page_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
         NotificationController* notifications_;
-        ui::IUserPrompts*       prompts_;
 
         EventPanel* panel_ = nullptr;
         VoiceController* voice_ = nullptr;

@@ -34,10 +34,7 @@ public:
     /** @return The roster as the open channel shows it: what the view shows until setRowsModel() says otherwise. */
     QAbstractItemModel* rosterRows() const;
 
-    /**
-     * @brief Shows other rows, in UsersTreeModel's roles: a place's members (MemberSource::model()).
-     * @param rows The rows; rosterRows() again for this server's roster.
-     */
+    /** Shows other rows, in UsersTreeModel's roles: a place's members (MemberSource::model()). */
     void setRowsModel(QAbstractItemModel* rows);
 
     /**
@@ -63,11 +60,7 @@ signals:
      */
     void memberClicked(const QModelIndex& index, const QRect& rowRect);
 
-    /**
-     * @brief A member row was right-clicked.
-     * @param index The row, in the model shown.
-     * @param globalPos Where its menu opens.
-     */
+    /** A member row was right-clicked. */
     void memberMenuRequested(const QModelIndex& index, const QPoint& globalPos);
 
 protected:

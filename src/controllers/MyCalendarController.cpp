@@ -263,17 +263,7 @@ void MyCalendarController::open(const QString& eventId, qint64 occurrence) {
     ChatPage* page = uiController_->chatPage();
 
     // Neither a channel, a conversation nor a notebook is the open one: their lists show none chosen.
-    {
-        const QSignalBlocker hold(ui_->channelTree->selectionModel());
-        ui_->channelTree->selectionModel()->clearCurrentIndex();
-    }
-    ui_->channelTree->clearSelection();
-    ui_->channelTree->viewport()->update();
-    {
-        const QSignalBlocker hold(ui_->dmConversationsView->selectionModel());
-        ui_->dmConversationsView->selectionModel()->clearCurrentIndex();
-    }
-    ui_->dmConversationsView->clearSelection();
+    page->clearChosenRows();
 
     session_->setCurrentChannelId(0);
     session_->setCurrentDmPeerId(QString());

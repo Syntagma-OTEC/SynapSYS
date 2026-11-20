@@ -371,7 +371,7 @@ void PlexusSection::buildTable(QVBoxLayout* column) {
 
 void PlexusSection::buildPanels(QVBoxLayout* column) {
     // Two panels side by side on the board: the blocked servers' on the left, the blocked remote users' on the right
-    // (17g-3b); one under the other when narrow (see fitToWidth()).
+    //; one under the other when narrow (see fitToWidth()).
     panels_ = new QGridLayout;
     panels_->setHorizontalSpacing(12);
     panels_->setVerticalSpacing(12);
@@ -393,11 +393,11 @@ void PlexusSection::buildPanels(QVBoxLayout* column) {
     blockedNote_->setWordWrap(true);
     v->addWidget(blockedNote_);
 
-    // Any server by its fingerprint, linked or not (17h-fix, /plexus block-server).
+    // Any server by its fingerprint, linked or not.
     serverBlock_ = rowButton(QString(), "plexusPanelAction", blockedPanel_);
     connect(serverBlock_, &QPushButton::clicked, this, [this] { openServerBlock(); });
     v->addWidget(serverBlock_, 0, Qt::AlignLeft);
-    v->addStretch(1);   // Beside a taller panel (17g-3b): its lines stay at the top.
+    v->addStretch(1);   // Beside a taller panel: its lines stay at the top.
 
     panels_->addWidget(blockedPanel_, 0, 0);
 
@@ -820,7 +820,7 @@ void PlexusSection::onList(const QJsonObject& obj) {
             blocked_.append(server);
         }
 
-        // The remote users this server's operator blocked (17g-3b): every text the server's, cleaned.
+        // The remote users this server's operator blocked: every text the server's, cleaned.
         blockedUsers_.clear();
         const QJsonArray users = obj.value("blockedUsers").toArray();
         for (const QJsonValue& value : users) {
@@ -870,7 +870,7 @@ void PlexusSection::onAdded(const QJsonObject& obj) {
 }
 
 void PlexusSection::onActionAnswered(quint32 magic, const QJsonObject& obj) {
-    // A remote user blocked from the pop-up, or unblocked from a row (17g-3b).
+    // A remote user blocked from the pop-up, or unblocked from a row.
     if (magic == MAGIC_PLEXUS_USER_BLOCK_RESPONSE) {
         const bool ok = obj.value("status").toString().toLower() == QLatin1String("success");
         const QString code = obj.value("error").toString(QStringLiteral("SERVER_ERROR"));
@@ -1175,7 +1175,7 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
         buttons->addWidget(pause);
     }
 
-    // Block, or Unblock while blocked (17h-fix): the link stays, carrying nothing, until unblocked.
+    // Block, or Unblock while blocked: the link stays, carrying nothing, until unblocked.
     const QString wire = plexus::fingerprintWire(link.fingerprint);
     if (!wire.isEmpty()) {
         const bool blocked = link.state == State::Blocked;
@@ -1265,7 +1265,7 @@ void PlexusSection::refresh() {
         blockedList_->addWidget(line);
     }
 
-    // The blocked remote users, each with Unblock; "None" while there are none (17g-3b).
+    // The blocked remote users, each with Unblock; "None" while there are none.
     while (QLayoutItem* item = usersList_->takeAt(0)) {
         if (QWidget* w = item->widget()) {
             w->hide();

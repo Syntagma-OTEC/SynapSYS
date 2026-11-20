@@ -783,7 +783,7 @@ QByteArray LocalVault::newDeviceKey() {
     return key;
 }
 
-// --- Backup-code wraps (17c, gone since 17d-3) ---
+// --- Backup-code wraps ---
 
 int LocalVault::dropBackupCodeWraps(const QString& accountId) {
     if (!isAccountId(accountId)) return 0;
@@ -986,7 +986,7 @@ int LocalVault::setAside(const QString& accountId) {
 
     if (!isAccountId(accountId)) return 0;
 
-    // The vault kept aside keeps no wraps of its master key by a backup code (17c): a code no longer
+    // The vault kept aside keeps no wraps of its master key by a backup code: a code no longer
     // opens anything on this device, and must not open what was set aside either. Called with the
     // vault files' lock held (unlock()).
     dropBackupCodeWrapsLocked(vaultPathFor(accountId));
@@ -1473,15 +1473,15 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("dm_session_%1_*.json").arg(accountId),
         QStringLiteral("dm_history_%1_*.json").arg(accountId),
 
-        // Linked devices (17d): this device's id and name, the account's
+        // Linked devices: this device's id and name, the account's
         // sync and code keys, and each conversation's history agreement.
         QStringLiteral("dm_device_%1.json").arg(accountId),
         QStringLiteral("dm_device_names_%1.json").arg(accountId),
         QStringLiteral("dm_account_keys_%1.json").arg(accountId),
         QStringLiteral("dm_conv_%1_*.json").arg(accountId),
-        QStringLiteral("dm_first_%1_*.json").arg(accountId),   // requests waiting for a first message (17g-2)
+        QStringLiteral("dm_first_%1_*.json").arg(accountId),   // requests waiting for a first message
 
-        // The sync log (17d-2): how far this device has read and written, and
+        // The sync log: how far this device has read and written, and
         // the entries it can hand a sibling. Never in a link transfer: a new
         // device starts reading from the start.
         QStringLiteral("sync_state_%1.json").arg(accountId),
@@ -1494,22 +1494,22 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
         QStringLiteral("favourite_channels_%1.json").arg(accountId),
         QStringLiteral("notify_settings_%1.json").arg(accountId),
 
-        // First contact (17b): banners dismissed, the verified-only setting, requests held.
+        // First contact: banners dismissed, the verified-only setting, requests held.
         QStringLiteral("first_contact_%1.json").arg(accountId),
 
-        // The key log (17b-2): the latest head verified, contradictions found, heads told.
+        // The key log: the latest head verified, contradictions found, heads told.
         QStringLiteral("key_log_%1.json").arg(accountId),
 
-        // Plexus (17g-2): the linked servers' keys and aliases, and the names of people on them.
+        // Plexus: the linked servers' keys and aliases, and the names of people on them.
         QStringLiteral("plexus_peers_%1.json").arg(accountId),
 
-        // Where each send to a linked server's person stands (17g-2b), for conversations that keep history.
+        // Where each send to a linked server's person stands, for conversations that keep history.
         QStringLiteral("dm_sends_%1.json").arg(accountId),
 
-        // Plexus Hubs (17g-5): the last post read per hub channel and the acts waiting to send.
+        // Plexus Hubs: the last post read per hub channel and the acts waiting to send.
         QStringLiteral("hub_%1.json").arg(accountId),
 
-        // Friends (17h): the friends record, as the sync log carries it.
+        // Friends: the friends record, as the sync log carries it.
         QStringLiteral("friends_%1.json").arg(accountId),
     };
 

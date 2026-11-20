@@ -105,7 +105,7 @@ namespace {
         return DateTimeFormat::instance().formatTime(QDateTime::fromMSecsSinceEpoch(ms).time());
     }
 
-    /** @brief Opens a menu at @p at, inside the window it belongs to: above the point when there is no room under it (17h-fix). */
+    /** @brief Opens a menu at @p at, inside the window it belongs to: above the point when there is no room under it. */
     void popUpInWindow(QMenu* menu, const QPoint& at) {
         const QRect area = synapsys::ui::popupArea(menu, at);
         const QSize size = menu->sizeHint();
@@ -148,11 +148,7 @@ namespace {
 
 // --- A post's and a reply's right-click menu ----------------------------------------------------------------------
 
-/**
- * @class HubMenuRules
- * @brief A hub's rules for its rows' menu (UiController lays it out): react, its thread, pin, edit, copy, the author's card
- *        and Add friend, delete one's own or a moderator's Remove, as the hub's ranks allow.
- */
+/** A hub's rules for its rows' menu (UiController lays it out): react, its thread, pin, edit, copy, the author's card and Add friend, delete one's own or a moderator's Remove, as the hub's ranks allow. */
 class HubMenuRules : public MessageMenuRules {
 public:
     explicit HubMenuRules(HubUiController* hub) : hub_(hub) {}
@@ -260,11 +256,7 @@ struct HubMemberGroup {
     QVector<HubMemberRow> people;
 };
 
-/**
- * @class HubMembersModel
- * @brief A hub's members by server in the members list's roles. This server's members show as its roster does
- *        (presence, own status line, role color), read from it when drawn; a picture once it is held.
- */
+/** A hub's members by server in the members list's roles. */
 class HubMembersModel : public QStandardItemModel {
 public:
     enum Role { PictureRole = UsersTreeModel::PeerUserRole + 1, MenuRole };
@@ -376,11 +368,7 @@ private:
     QPointer<const UsersTreeModel> roster_;
 };
 
-/**
- * @class HubMemberSource
- * @brief The open hub's members for the members column: by server, with how many, where the hub is stored and Leave
- *        hub; while the host is offline, what still works. A member's card and menu as HubUiController's.
- */
+/** The open hub's members for the members column: by server, with how many, where the hub is stored and Leave hub; while the host is offline, what still works. */
 class HubMemberSource : public MemberSource {
 public:
     explicit HubMemberSource(HubUiController* hub) : MemberSource(hub), hub_(hub), rows_(new HubMembersModel(this)) {}
@@ -423,12 +411,7 @@ private:
 
 // --- The search, in the channel page's Search panel -------------------------------------------------------------
 
-/**
- * @class HubSearchSource
- * @brief The open hub's search for SearchController (17g-6b, F6/F7): the host runs it over the hub's posts and replies;
- *        every result is checked here as a post is, in the channel it is in, and results by people this account blocked
- *        are left out (E5). The host takes one author, one channel, one kind and a time.
- */
+/** The open hub's search for SearchController: the host runs it over the hub's posts and replies; every result is checked here as a post is, in the channel it is in, and results by people this account blocked are left out (E5). */
 class HubSearchSource : public SearchSource {
 public:
     explicit HubSearchSource(HubUiController* hub) : SearchSource(hub), hub_(hub), hubs_(hub->hubs_) {
@@ -584,7 +567,7 @@ private:
             const QString address = hub_->addressOf(key, f.post.authorFp, f.post.authorId);
             const Card* card = check == Check::Valid ? hubs_->card(key, f.post.authorFp, f.post.authorId) : nullptr;
             const QString author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : address;
-            // Only verified words, mentions as names (17h-fix); one that fails says so, as its row does.
+            // Only verified words, mentions as names; one that fails says so, as its row does.
             const QString found = check == Check::Valid ? utils::MessageMarkup::body(hubs_->plainMentions(key, f.post.shownText())).left(kSearchExcerpt)
                                                         : text("label.hubQuietRow").arg(address);
             results.append({ f.post.postId, f.channel, where, author,
@@ -618,11 +601,7 @@ private:
 
 // --- The pins, in the channel page's Pinned list ------------------------------------------------------------------
 
-/**
- * @class HubPinSource
- * @brief A hub channel's pins for PinController: asked from the host while the list is open, newest first, those of
- *        blocked people left out, Unpin for moderators and up; a hub's pins have no search.
- */
+/** A hub channel's pins for PinController: asked from the host while the list is open, newest first, those of blocked people left out, Unpin for moderators and up; a hub's pins have no search. */
 class HubPinSource : public PinSource {
 public:
     explicit HubPinSource(HubUiController* hub) : PinSource(hub), hub_(hub) {
@@ -705,28 +684,28 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
         postsTimer_->setInterval(int(std::clamp<qint64>(took.elapsed(), kPostsPauseMs, 1000)));
     });
 
-    // The members in the members column (MemberListController), by server (P12).
+    // The members in the members column (MemberListController), by server.
     members_ = new HubMemberSource(this);
 
-    // 17g-6a: the Pinned and Threads pages and the open thread, the local panels' look in the same column.
-    // The pins in the channel page's own Pinned list (PinController), from the hub (P11).
+    // the Pinned and Threads pages and the open thread, the local panels' look in the same column.
+    // The pins in the channel page's own Pinned list (PinController), from the hub.
     pinSource_ = new HubPinSource(this);
     threadList_ = new ThreadListPanel(page_);
     threadList_->setHubMode(true);
     page_->addSidePanel(threadList_);
-    // The open thread in the channel page's own thread panel (P10e): its replies as a model of that list's.
+    // The open thread in the channel page's own thread panel: its replies as a model of that list's.
     threadPanel_ = page_->threadPanel();
     threadModel_ = new UiMessageModel(this);
 
-    // 17h-fix: a send shows as waiting only once it is old enough (SendWaitGate): the rows again then.
+    // a send shows as waiting only once it is old enough (SendWaitGate): the rows again then.
     waitGate_ = new SendWaitGate(this);
     connect(waitGate_, &SendWaitGate::due, this, [this] {
         refreshPosts();
         refreshThread();
     });
 
-    // 17g-6b: the hub's Search page, the local search panel's look in the same column.
-    // The search in the channel page's own Search panel (SearchController), asked of the host (P13).
+    // the hub's Search page, the local search panel's look in the same column.
+    // The search in the channel page's own Search panel (SearchController), asked of the host.
     searchSource_ = new HubSearchSource(this);
 }
 
@@ -741,7 +720,7 @@ void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
     // Two trays: the channel's composer and the open thread's (review 13), each bound to where its uploads go.
     main_.files = new ComposerAttachments(composer(), transfer_, prompts_, this);
     reply_.files = new ComposerAttachments(threadPanel_->input(), transfer_, prompts_, this);
-    // A picked GIF goes up on its own, in no tray, and is posted alone once it is (17h-fix), as a channel's GIF.
+    // A picked GIF goes up on its own, in no tray, and is posted alone once it is, as a channel's GIF.
     gif_.files = new ComposerAttachments(nullptr, transfer_, prompts_, this);
     connect(gif_.files, &ComposerAttachments::allUploaded, this, &HubUiController::sendGifWhenUp);
     connect(gif_.files, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
@@ -1101,7 +1080,7 @@ void HubUiController::connectSignals() {
         if (key == hubs_->openHub()) mentionsStale_ = true;
         // Ranks of any hub may change who keeps its channels (the Hubs list's Edit channels…).
         refreshList();
-        // The hub's servers came: the Move pop-up's list (17g-6d).
+        // The hub's servers came: the Move pop-up's list.
         if (moveDialog_ && key == moveHub_) moveDialog_->setTargets(moveTargets(key));
         if (key != hubs_->openHub()) return;
         refreshPostsSoon(true);
@@ -1127,7 +1106,7 @@ void HubUiController::connectSignals() {
             channelsDialog_->showError(errorText(error));
             return;
         }
-        // The owner's move (17g-6d): what the target's or the switch's refusals mean, not a join's or a post's.
+        // The owner's move: what the target's or the switch's refusals mean, not a join's or a post's.
         QString why = errorText(error);
         if (op == QLatin1String("move") && error == QLatin1String("NOT_LINKED")) why = text("error.hubMoveNotLinked");
         else if (op == QLatin1String("move") && error == QLatin1String("PEER_UNREACHABLE")) why = text("error.hubMoveUnreachable");
@@ -1150,10 +1129,10 @@ void HubUiController::connectSignals() {
 
     connect(page_->hubsPage(), &HubsPage::channelClicked, this, [this](const QString& key, const QString& channelId) {
         openChannel(key, channelId);
-        // A voice channel's row joins its call too (17g-6c).
+        // A voice channel's row joins its call too.
         if (calls_) calls_->activate(key, channelId);
     });
-    // Hub calls (17g-6c): who is in each, under its row; the call panel opens its channel.
+    // Hub calls: who is in each, under its row; the call panel opens its channel.
     if (calls_) {
         calls_->connectSignals();
         connect(calls_, &HubCallUi::peopleChanged, page_->hubsPage(), [this, list = QPointer<HubsPage>(page_->hubsPage())](const QString& key,
@@ -1165,7 +1144,7 @@ void HubUiController::connectSignals() {
     connect(page_->hubsPage(), &HubsPage::joinClicked, this, &HubUiController::openJoin);
     connect(page_->hubsPage(), &HubsPage::leaveRequested, this, &HubUiController::confirmLeave);
     connect(page_->hubsPage(), &HubsPage::editChannelsRequested, this, &HubUiController::openChannels);
-    // Its owner's move (17g-6d): the pop-up, or the cancel's yes; the move's end re-keys everything held for the hub.
+    // Its owner's move: the pop-up, or the cancel's yes; the move's end re-keys everything held for the hub.
     connect(page_->hubsPage(), &HubsPage::moveRequested, this, &HubUiController::openMove);
     connect(page_->hubsPage(), &HubsPage::cancelMoveRequested, this, &HubUiController::confirmCancelMove);
     connect(hubs_, &HubController::hubMoved, this, &HubUiController::onHubMoved);
@@ -1174,9 +1153,9 @@ void HubUiController::connectSignals() {
     // A hub's ranks asked for when its menu opens and they are not known yet (it was never opened here).
     connect(page_->hubsPage(), &HubsPage::headerMenuOpened, hubs_, &HubController::fetchRanks);
 
-    // The Search page (17g-6b): a result opens its channel, its thread, the post.
+    // The Search page: a result opens its channel, its thread, the post.
 
-    // Files (17g-6b): the composer's "+", drops and pastes within the hub's cap; Retry of a post with files uploads
+    // Files: the composer's "+", drops and pastes within the hub's cap; Retry of a post with files uploads
     // them again; a host back lets what failed meanwhile load again.
     // Another place opened: the trays bound to the one left go.
     // Bound to the page's composer: at teardown HubController may still speak after the widgets went.
@@ -1230,7 +1209,7 @@ void HubUiController::connectSignals() {
         dropTray(gif_);
         gifsToSend_.clear();
         if (card_) card_->hide();
-        // The streaming channel's header buttons go with the hub (17h-fix); the right column's buttons as the place left
+        // The streaming channel's header buttons go with the hub; the right column's buttons as the place left
         // has them (nothing open: no pins or threads to list).
         if (calls_) calls_->showOpen();
         if (session_->currentChannelId() == 0 && session_->currentDmPeerId().isEmpty())
@@ -1341,7 +1320,7 @@ void HubUiController::wireRows(UiMessageDelegate* delegate, bool inThread) {
     connect(delegate, &UiMessageDelegate::deleteRequested, this, &HubUiController::deleteRow);
     connect(delegate, &UiMessageDelegate::editRequested, this, [this, inThread](const QModelIndex& index) { beginEdit(index, inThread); });
 
-    // A name, a picture or a mention opens the person's card (17h-fix); a channel's mention opens it, a link as a channel's do.
+    // A name, a picture or a mention opens the person's card; a channel's mention opens it, a link as a channel's do.
     connect(delegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {
         const auto it = persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
         if (it != persons_.constEnd()) showCard(it->fp, it->userId, anchor);
@@ -1405,7 +1384,7 @@ void HubUiController::beginEdit(const QModelIndex& index, bool inThread) {
     DynQTextEdit* composer = inThread ? threadPanel_->input() : this->composer();
     (inThread ? threadEditing_ : editing_) = id;
     (inThread ? reply_ : main_).sendWhenReady = false;
-    // Its mentions as they are typed (17h-fix): sent again as the hub's tokens.
+    // Its mentions as they are typed: sent again as the hub's tokens.
     composer->setTextQuietly(typedAgain(index.data(UiMessageModel::BodyRole).toString()));
     composer->setEditingIndicatorVisible(true);
     composer->setFocus();
@@ -1563,9 +1542,9 @@ void HubUiController::reupload(const QString& opId) {
 }
 
 void HubUiController::send(const QString& typedWords) {
-    // Its @ and # mentions as the hub's tokens (17h-fix).
+    // Its @ and # mentions as the hub's tokens.
     const QString typed = encodeTyped(typedWords);
-    // A new post with files attached goes once they are up (17g-6b).
+    // A new post with files attached goes once they are up.
     if (editing_.isEmpty() && main_.files && !main_.files->isEmpty()) {
         sendWithFiles(typed);
         return;
@@ -1638,7 +1617,7 @@ void HubUiController::setVoice(VoiceController* voice) {
     calls_->setHomeName([this] { return homeName(); });
 }
 
-// --- Moves (17g-6d) -----------------------------------------------------------------------------------------
+// --- Moves -----------------------------------------------------------------------------------------
 
 QVector<HubMoveDialog::Target> HubUiController::moveTargets(const QString& key) const {
     // The hub's taking-part servers as the host reports them (M1): never the host, this server by its own name.
@@ -1754,7 +1733,7 @@ void HubUiController::refreshList() {
         row.joining = h.joining;
         row.mayJoin = h.mayJoin;
         row.mayEditChannels = h.joined && !h.moving && (hubs_->mayEditChannels(h.key()) || isHostOperator(h.key()));
-        // Its owner moves it, or cancels the move until the switch (17g-6d).
+        // Its owner moves it, or cancels the move until the switch.
         row.mayMove = h.joined && !h.moving && hubs_->isOwner(h.key());
         row.mayCancelMove = h.joined && h.moving && h.moving->state != QLatin1String("switching") && hubs_->isOwner(h.key());
         if (h.joined) {
@@ -1814,25 +1793,9 @@ void HubUiController::confirmLeave(const QString& hubKey) {
 // --- Opening -------------------------------------------------------------------------------------------------
 
 void HubUiController::openChannel(const QString& hubKey, const QString& channelId) {
-    auto* form = page_->form();
-
     // Neither a channel nor a conversation is the open one: their lists show none chosen.
-    {
-        const QSignalBlocker hold(form->channelTree->selectionModel());
-        form->channelTree->selectionModel()->clearCurrentIndex();
-    }
-    form->channelTree->clearSelection();
-    form->channelTree->viewport()->update();
-    {
-        const QSignalBlocker hold(form->dmConversationsView->selectionModel());
-        form->dmConversationsView->selectionModel()->clearCurrentIndex();
-    }
-    form->dmConversationsView->clearSelection();
-
-    session_->setCurrentChannelId(0);
-    session_->setCurrentDmPeerId(QString());
-    session_->setCurrentNotebookId(QString());
-    session_->setMyCalendarOpen(false);
+    page_->clearChosenRows();
+    session_->clearPlace();
     if (leavePlace_) leavePlace_();
 
     if (!hubs_->open(hubKey, channelId)) return;
@@ -1912,7 +1875,7 @@ void HubUiController::refreshOpen() {
     applyBar();
     bar->setOffline(!h->up, host, h->name, h->since);
 
-    // A move (17g-6d): its banner while it runs, posting paused; once it moved, the notice until it is closed.
+    // A move: its banner while it runs, posting paused; once it moved, the notice until it is closed.
     const bool moving = h->moving.has_value();
     if (moving) {
         const QString to = hubs_->moveTargetName(*h);
@@ -1947,7 +1910,7 @@ void HubUiController::refreshOpen() {
     const qint64 cap = !moving && hubs_->mayPost(h->key(), c->id) ? fileCap() : 0;
     const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
     composer()->setAttachmentsEnabled(cap > 0 && transfer_);
-    // GIFs as a channel's composer has them: uploaded to the hub, so only while it takes files (17h-fix).
+    // GIFs as a channel's composer has them: uploaded to the hub, so only while it takes files.
     composer()->setGifEnabled(cap > 0 && transfer_ && gifs_);
     if (main_.files && cap > 0) main_.files->setMaxFileBytes(cap);
 
@@ -1991,7 +1954,7 @@ quint64 HubUiController::authorOf(const QString& key, const QString& fp, const Q
     else if (rank == Rank::Moderator) a.tag = text("label.hubModerator");
     authors_.insert(n, a);
 
-    // Whom this account blocked (E5): this server's people by id, others by their server's remote key (17g-3a).
+    // Whom this account blocked (E5): this server's people by id, others by their server's remote key.
     blockKeys_.insert(n, fp.isEmpty() ? userId : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(key, fp)), userId));
     // The model's username: one's own as it is (edit and delete are offered on it); another server's person's with
     // their server, so no name there passes for one here.
@@ -2022,7 +1985,7 @@ model::Message HubUiController::messageFor(const QString& key, const Post& p, Ch
     // Nothing else in it resolves against this server (review E-L1): a sticker, an emoji, a mention, a channel or role, a
     // forward's source name another server's catalog and people as often as not, so they become words, for any author.
     registerFiles(key, p.shownFiles());
-    // Its mentions of hub members and channels (17h-fix) are the hub's own tokens: named from verified cards, after the rest.
+    // Its mentions of hub members and channels are the hub's own tokens: named from verified cards, after the rest.
     const QString words = showMentions(key, plexuspeople::neutralizeRemote(p.shownText(), DmMessageController::neutralWords()));
     model::Message m(QString(), viewText(key, words, p.shownFiles()), when);
     m.setId(p.postId);
@@ -2208,7 +2171,7 @@ void HubUiController::refreshPost(qint64 seq, bool added) {
     bool newAuthor = false;
     if (check == Check::Valid) authorOf(key, post.authorFp, post.authorId, &newAuthor);
     const model::Message m = messageFor(key, post, check);
-    // Someone (or a channel) its words mention named for the first time: the names before the row (17h-fix).
+    // Someone (or a channel) its words mention named for the first time: the names before the row.
     if (std::exchange(namesGrew_, false) || newAuthor) {
         model->setUserNames(names_, shown_);
         model->setChannelNames(channelNames_);
@@ -2290,7 +2253,7 @@ void HubUiController::refreshSide() {
     QWidget* shown = nullptr;
     switch (side_) {
         case Side::None:    shown = nullptr; break;
-        // A streaming channel's People and Chat, as a channel's (17h-fix); the members column otherwise.
+        // A streaming channel's People and Chat, as a channel's; the members column otherwise.
         case Side::Members: {
             const Channel* open = hubs_->channel(key, hubs_->openChannel());
             shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : nullptr;
@@ -2355,7 +2318,7 @@ void HubUiController::refreshSide() {
                         : rank == Rank::Moderator ? text("label.hubAddressModerator").arg(address) : address;
             p.fp = c.fp;
             p.userId = c.userId;
-            // Everyone else's menu has their card at least (17h-fix); what the viewer's rank allows after it.
+            // Everyone else's menu has their card at least; what the viewer's rank allows after it.
             p.menu = !you;
             if (you) g.people.prepend(p);
             else g.people.append(p);
@@ -2363,7 +2326,7 @@ void HubUiController::refreshSide() {
         }
         groups.append(g);
     }
-    // One call: numbers as the language writes them; the servers taking part, one or n (17h-fix).
+    // One call: numbers as the language writes them; the servers taking part, one or n.
     members_->rows()->show(groups);
     members_->setFrame({ text("label.hubMembers"),
                          m.servers.size() == 1 ? text("label.hubMembersCountOneServer").arg(locale.toString(m.total))
@@ -2371,7 +2334,7 @@ void HubUiController::refreshSide() {
                          text("label.hubStoresNote").arg(host), text("button.hubLeave"), {} });
 }
 
-// --- Pins, threads and the open thread (17g-6a) --------------------------------------------------------------
+// --- Pins, threads and the open thread --------------------------------------------------------------
 
 bool HubUiController::isBlocked(const QString& key, const QString& fp, const QString& userId) const {
     const auto& blocks = network::BlockedUsers::instance();
@@ -2385,7 +2348,7 @@ QString HubUiController::excerptOf(const QString& key, const Post& post, Check c
     // Only verified words, on one line; a post that fails its check says so, as its row does.
     if (check != Check::Valid) return text("label.hubQuietRow").arg(addressOf(key, post.authorFp, post.authorId));
     // The words alone: never a file token (it holds the file's key).
-    // Mentions by name (17h-fix); another server's tokens as words.
+    // Mentions by name; another server's tokens as words.
     QString words = hubs_->plainMentions(key, plexuspeople::neutralizeRemote(utils::MessageMarkup::body(post.shownText()),
                                                                       DmMessageController::neutralWords())).left(400);
     words.replace(QLatin1Char('\n'), QLatin1Char(' '));
@@ -2465,7 +2428,7 @@ void HubUiController::refreshThread() {
     const QString replies = root->replies == 1 ? text("label.hubOneReply") : text("label.hubReplies").arg(QLocale().toString(root->replies));
     // One call: a name holding "%2" stays a name.
     threadPanel_->setHubThread(text("label.hubThread"), text("label.hubThreadLine").arg(c->name, replies));
-    // Replies pause too while the hub moves (17g-6d).
+    // Replies pause too while the hub moves.
     threadPanel_->input()->setPlaceholderText(h->moving ? text("placeholder.hubMoving").arg(h->name) : text("placeholder.hubReplyInThread"));
     threadPanel_->input()->setEnabled(!h->moving);
     // Files in replies too (review 13), with the channel's cap line.
@@ -2520,7 +2483,7 @@ void HubUiController::refreshThread() {
     threadFollowing_ = false;
 }
 
-// --- The members' menu, bans and channels (17g-6a) -----------------------------------------------------------
+// --- The members' menu, bans and channels -----------------------------------------------------------
 
 QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId, const QPoint& globalPos) {
     const QString key = hubs_->openHub();
@@ -2533,7 +2496,7 @@ QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId,
     auto* menu = new synapsys::ui::Menu(page_);
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
-    // Their card and a conversation first, as the members list's menu has them (17h-fix).
+    // Their card and a conversation first, as the members list's menu has them.
     const auto home = [](const char* key) { return QCoreApplication::translate("UiController", key); };
     connect(menu->addAction(menuIcon(u"user"), home("contextAction.profile.text")), &QAction::triggered, this,
             [this, fp, userId, globalPos] { showCard(fp, userId, QRect(globalPos, QSize(1, 1)), true); });
@@ -2559,7 +2522,7 @@ QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId,
         connect(menu->addAction(menuIcon(u"roles"), text("action.hubRemoveRole")), &QAction::triggered, this,
                 [this, key, fp, userId] { warnAct(hubs_->setRank(key, fp, userId, Rank::Member)); });
 
-    // Add friend (17h): a member here, or one of a server linked here; hidden for friends and servers without friend requests.
+    // Add friend: a member here, or one of a server linked here; hidden for friends and servers without friend requests.
     if (const Card* c = hubs_->card(key, fp, userId)) {
         const bool here = fp.isEmpty() || fp == hubs_->ownFingerprint();
         const auto server = here ? std::nullopt : synapsys::network::PlexusPeersStore::instance().byFingerprint(fp);
@@ -2688,7 +2651,7 @@ void HubUiController::openChannels(const QString& key) {
     ui::Overlay::open(dialog, page_->window(), options);
 }
 
-// --- Mentions, the emoji picker and GIFs (17h-fix) -------------------------------------------------------------
+// --- Mentions, the emoji picker and GIFs -------------------------------------------------------------
 
 void HubUiController::buildMentionNames() const {
     if (!mentionsStale_) return;
@@ -2826,7 +2789,7 @@ void HubUiController::sendGifWhenUp() {
     gif_.warnedAt = 0;
 }
 
-// --- A member's card and a post's menu (17h-fix) -----------------------------------------------------------------
+// --- A member's card and a post's menu -----------------------------------------------------------------
 
 MemberCard* HubUiController::remoteCard() const {
     return card_.data();
@@ -2881,7 +2844,7 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
     card_->showFor(info, anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
 }
 
-// --- The right column's controls and waiting sends (17h-fix) ----------------------------------------------------
+// --- The right column's controls and waiting sends ----------------------------------------------------
 
 void HubUiController::applyControls() {
     if (!page_ || !page_->isHubShown()) return;
@@ -2908,7 +2871,7 @@ bool HubUiController::waitShown(const WaitingOp& op, qint64 nowMs) {
 
 QList<model::Message> HubUiController::waitingRows(const QString& key, const QVector<WaitingOp>& waiting, qint64 nowMs) {
     // "Waiting to send · n" once any send is old enough to show as waiting, then each send where its post will be. A
-    // younger one is a plain row with no line and no state (17h-fix): one confirmed sooner shows no waiting at all.
+    // younger one is a plain row with no line and no state: one confirmed sooner shows no waiting at all.
     QList<model::Message> rows;
     if (waiting.isEmpty()) return rows;
     const qsizetype due = std::count_if(waiting.cbegin(), waiting.cend(), [nowMs](const WaitingOp& w) { return waitShown(w, nowMs); });

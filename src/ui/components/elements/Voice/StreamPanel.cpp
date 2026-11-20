@@ -392,8 +392,3 @@ void StreamPanel::refreshControls() {
     popOut_->setToolTip(something ? t("tooltip.streamPopOut") : t("tooltip.streamPopOutNone"));
     fullScreen_->setToolTip(something ? t("tooltip.streamFullScreen") : t("tooltip.streamFullScreenNone"));
 }
-
-void StreamPanel::setWindowButtonsShown(bool shown) {
-    for (QToolButton* b : { popOut_, theatre_, fullScreen_ })
-        if (b) b->setVisible(shown);
-}

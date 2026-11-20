@@ -16,10 +16,7 @@ namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
-    /**
-     * @class HomeChannelSource
-     * @brief One channel of this server. can() asks the session for the permission of the same name.
-     */
+    /** One channel of this server. */
     class HomeChannelSource : public ChannelSource {
         Q_OBJECT
     public:
@@ -28,7 +25,7 @@ namespace synapsys::controller {
                           ChannelController* channels = nullptr, QObject* parent = nullptr);
 
         /** @brief Its pins, a page at a time from the server, when the channel holds messages (PinController lists them). */
-        void setPinWiring(const HomePinSource::Wiring& wiring);
+        void setPinWiring(const ControllerContext& wiring);
 
         quint64 channelId() const { return channelId_; }
 

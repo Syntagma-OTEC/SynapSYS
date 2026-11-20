@@ -115,9 +115,6 @@ public:
     /** @return Every tile shown now, with its size; empty outside the call or while hidden. */
     QVector<TileSize> tileSizes() const;
 
-    /** @brief Whether pop out, theatre and full screen sit beside the round controls (a hub's streaming page has none). */
-    void setWindowButtonsShown(bool shown);
-
     /** @brief Where Watch together plays, in place of the tiles while a session runs; the round controls stay. */
     void setWatchView(QWidget* view);
     void showWatch(bool on);

@@ -79,12 +79,12 @@ QList<PlexusPeersStore::Server> PlexusPeersStore::parsePeers(const QJsonArray& s
         s.friends = s.dm && o.value("friends").toBool(false);
         s.logForked = o.value("logForked").toBool(false);
 
-        // What it says of itself (17g-3): a name to show cleaned, its icon by hash, the largest file it takes.
+        // What it says of itself: a name to show cleaned, its icon by hash, the largest file it takes.
         s.name = text::serverName(o.value("name").toString().left(4 * text::kServerNameMax));
         s.iconHash = pictureHash(o.value("iconHash").toString());
         s.maxFileMb = std::clamp(o.value("maxFileMb").toInt(0), 0, 100000);
 
-        // What a call with its people can use (17g-4): absent is nothing, as from a server before protocol 63.
+        // What a call with its people can use: absent is nothing, as from a server before protocol 63.
         const QJsonObject calls = o.value("calls").toObject();
         s.callHost = calls.value("host").toBool(false);
         s.callRelay = calls.value("relay").toBool(false);
@@ -215,7 +215,7 @@ void PlexusPeersStore::applyPeers(const QList<Server>& linked) {
         while (superseded_.size() > kMaxServers) superseded_.removeFirst();
     }
 
-    // A link that is down says maxFileMb 0; the last cap it said while up stays (17g-3): its home server still takes
+    // A link that is down says maxFileMb 0; the last cap it said while up stays: its home server still takes
     // uploads for it then (with the stored peer limit) and queues them with the send.
     QHash<QString, int> lastCap;
     for (const Server& old : std::as_const(servers_))

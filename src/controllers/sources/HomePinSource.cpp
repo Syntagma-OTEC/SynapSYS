@@ -6,6 +6,8 @@
 
 #include "HomePinSource.h"
 
+#include "src/controllers/UiController.h"
+
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/sources/ChannelSource.h"
@@ -44,7 +46,7 @@ namespace {
     }
 }
 
-HomePinSource::HomePinSource(const Wiring& wiring, const ChannelSource* owner, quint64 channelId, QObject* parent)
+HomePinSource::HomePinSource(const ControllerContext& wiring, const ChannelSource* owner, quint64 channelId, QObject* parent)
     : PinSource(parent), w_(wiring), owner_(owner), channel_(QString::number(channelId)) {
     searchRetry_ = new QTimer(this);
     searchRetry_->setSingleShot(true);
@@ -64,7 +66,7 @@ HomePinSource::HomePinSource(const Wiring& wiring, const ChannelSource* owner, q
 
         // A cursor that cannot be sent back ends the paging rather than asking for the same page again.
         const bool canContinue = more && nextAt_.isValid() && !nextId_.isEmpty();
-        const Page page{ entriesFor(messages, w_.names), total, canContinue, mayPin() };
+        const Page page{ entriesFor(messages, w_.ui->getMessageModel()), total, canContinue, mayPin() };
         if (first) emit firstPage(page);
         else emit nextPage(page);
     });
@@ -179,8 +181,8 @@ void HomePinSource::onSearchAnswer(const QJsonObject& answer) {
 
     const bool more = answer.value("more").toBool() && !found.isEmpty();
     // A first page replaces the list; a later one, asked from its end, follows it.
-    if (searchAppends_) emit nextPage(Page{ entriesFor(found, w_.names), -1, more, mayPin() });
-    else emit firstPage(Page{ entriesFor(found, w_.names), static_cast<int>(answer.value("total").toDouble(found.size())), more, mayPin() });
+    if (searchAppends_) emit nextPage(Page{ entriesFor(found, w_.ui->getMessageModel()), -1, more, mayPin() });
+    else emit firstPage(Page{ entriesFor(found, w_.ui->getMessageModel()), static_cast<int>(answer.value("total").toDouble(found.size())), more, mayPin() });
 }
 
 QVector<PinsPanel::Entry> HomePinSource::entriesFor(const QList<model::Message>& messages, UiMessageModel* names) {

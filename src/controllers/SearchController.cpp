@@ -114,11 +114,6 @@ void SearchController::close() {
     page_->show(ChatPage::RightPanel::Search, false);
 }
 
-void SearchController::runNow() {
-    debounce_->stop();
-    run(true);
-}
-
 QVector<SearchPanel::Hint> SearchController::hintsFor(const utils::TypedFilter& typed) const {
     QVector<SearchPanel::Hint> hints;
     const SearchSource::Offer offer = shown_->offer();

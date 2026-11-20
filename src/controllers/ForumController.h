@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/model/Forum.h"
 #include "src/model/Message.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
@@ -56,10 +58,7 @@ namespace synapsys::controller {
     class ForumController : public QObject {
         Q_OBJECT
     public:
-        ForumController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                        network::SocketManager* socketManager, session::ClientSession* session,
-                        ThreadController* threadController, ComposerController* composer,
-                        network::AttachmentTransfer* transfer, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        ForumController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -75,6 +74,9 @@ namespace synapsys::controller {
         void openPost(const QString& postId);
 
     private:
+
+        const ControllerContext context_;
+
         /** @return Whether a forum is what is open. */
         bool forumOpen() const;
 
@@ -140,15 +142,8 @@ namespace synapsys::controller {
 
         /** @brief A request, sent if connected. */
         void send(quint32 magic, const QJsonObject& request);
-
-        ChatPage*               page_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
         ThreadController*       threadController_;
         ComposerController*     composer_;
-        ui::IUserPrompts*       prompts_;
 
         SidePanel* panel_ = nullptr;
         QTimer*    refresh_ = nullptr;

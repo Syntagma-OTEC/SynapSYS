@@ -60,13 +60,6 @@ namespace synapsys::controller {
         );
 
         /**
-         * @brief The cached profile picture for a user.
-         * @param username The user to look up.
-         * @return Their avatar as base64, or empty if none is cached.
-         */
-        QString getProfilePicture(const QString& username) const;
-
-        /**
          * @brief Everyone in the roster, as of the last roster and every change since.
          * @return The members, by user id; empty before this connection's first roster.
          */
@@ -228,7 +221,7 @@ namespace synapsys::controller {
         void requestPictures(const QStringList& hashes);
 
         /**
-         * @brief What frames from linked servers need (17g-2), set by whoever owns the socket and the key log.
+         * @brief What frames from linked servers need, set by whoever owns the socket and the key log.
          * @param hold Holds the mailbox frame being handled (SocketManager::holdMailboxFrame), for one that waits.
          * @param release Lets it go (SocketManager::releaseMailboxFrame).
          * @param askPeers Asks for the linked servers (MAGIC_PLEXUS_PEERS_FETCH).
@@ -800,18 +793,18 @@ namespace synapsys::controller {
 
         /**
          * @brief A backup-code recovery was accepted (said before recoverySuccessful()), with what its code opened.
-         * @param answer The answer: {codeWrap {salt, blob, slot}, keyring {version, blob}, admit} when the code had a wrap (17d-3).
+         * @param answer The answer: {codeWrap {salt, blob, slot}, keyring {version, blob}, admit} when the code had a wrap.
          */
         void backupRecoveryAnswered(const QJsonObject& answer);
 
         /**
-         * @brief The answer to BACKUP_CODE_OPEN (17d-3).
+         * @brief The answer to BACKUP_CODE_OPEN.
          * @param answer {codeWrap, keyring, admit}, or {error: INVALID_CODE | NO_WRAP | RATE_LIMITED | ...}.
          */
         void backupCodeOpened(const QJsonObject& answer);
 
         /**
-         * @brief The answer to CODE_WRAPS_SET or KEYRING_SET (17d-3).
+         * @brief The answer to CODE_WRAPS_SET or KEYRING_SET.
          * @param magic Which response.
          * @param answer {status} or {error}.
          */
@@ -986,7 +979,7 @@ namespace synapsys::controller {
          * @param signPublicKey Their Ed25519 identity key.
          * @param timestampMs When the server assembled the response.
          * @param serverSignature The server's signature over it.
-         * @param log Its proof in the server's key log (17b-2), unchecked; empty when the server sent none.
+         * @param log Its proof in the server's key log, unchecked; empty when the server sent none.
          */
         void dmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, qint64 timestampMs,
@@ -1061,7 +1054,7 @@ namespace synapsys::controller {
         void dmSessionEnded(const QString& fromUserId, const QString& toUserId);
 
         /**
-         * @brief The home server closed a conversation with a linked server's person (17g-3): their account is gone
+         * @brief The home server closed a conversation with a linked server's person: their account is gone
          *        there (END forgotten) or this server's operator blocked them (END by "server").
          * @param peerUserId Their store key.
          * @param forgotten Gone there; else blocked by this server.
@@ -1087,7 +1080,7 @@ namespace synapsys::controller {
          */
         void keyLogFrame(quint32 magic, const QJsonObject& obj);
 
-        /** @brief A linked server's KEYLOG_CONSISTENCY answer (with `server`), under that server's key (17g-2b). */
+        /** @brief A linked server's KEYLOG_CONSISTENCY answer (with `server`), under that server's key. */
         void remoteKeyLogAnswer(const QByteArray& serverKey, const QJsonObject& obj);
 
         /**
@@ -1104,7 +1097,7 @@ namespace synapsys::controller {
         void linkFrame(quint32 magic, const QJsonObject& obj);
 
         /**
-         * @brief A sync log frame (17d-2): the answers to MAGIC_SYNC_APPEND, _READ, _COMPACT_BEGIN,
+         * @brief A sync log frame: the answers to MAGIC_SYNC_APPEND, _READ, _COMPACT_BEGIN,
          *        _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
          *        and the relayed _PEER_MSG and _PEER_END.
          * @param magic Which.
@@ -1113,7 +1106,7 @@ namespace synapsys::controller {
         void syncFrame(quint32 magic, const QJsonObject& obj);
 
         /**
-         * @brief A Plexus frame for Server Settings › Plexus (17g-1): the answers to MAGIC_PLEXUS_LINKS_FETCH,
+         * @brief A Plexus frame for Server Settings › Plexus: the answers to MAGIC_PLEXUS_LINKS_FETCH,
          *        _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
@@ -1128,7 +1121,7 @@ namespace synapsys::controller {
          */
         void hubFrame(quint32 magic, const QJsonObject& obj);
 
-        /** @brief The linked servers were fetched and PlexusPeersStore holds them (17g-2). */
+        /** @brief The linked servers were fetched and PlexusPeersStore holds them. */
         void plexusPeersAnswered();
 
         /** @brief The linked servers changed (MAGIC_PLEXUS_PEERS_CHANGED): fetch them again. */
@@ -1141,7 +1134,7 @@ namespace synapsys::controller {
          */
         void plexusProfilesTaken(const QStringList& peers);
 
-        /** @brief A PROFILES_FETCH to the server tagged @p tag was refused (17g-3): {server, error}. */
+        /** @brief A PROFILES_FETCH to the server tagged @p tag was refused: {server, error}. */
         void plexusProfilesRefused(const QString& tag, const QString& error);
 
         /**
@@ -1159,7 +1152,7 @@ namespace synapsys::controller {
         /** @brief The login profile's "Requests from other servers": "linked" or "off". */
         void plexusRequestsReceived(const QString& mode);
 
-        /** @brief The login profile's calls: whether this server can host a call with a linked server's person, and relay one (17g-4). */
+        /** @brief The login profile's calls: whether this server can host a call with a linked server's person, and relay one. */
         void ownCallFlagsReceived(bool host, bool relay);
 
         /** @brief An accept of @p peerKey's request found no request left (MAGIC_ERROR NO_REQUEST, protocol 62). */
@@ -1225,12 +1218,12 @@ namespace synapsys::controller {
         /** @brief MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: into PlexusPeersStore, then what waited is read again. */
         void handlePlexusPeers(const QJsonObject& obj);
 
-        /** @brief PROFILES_FETCH_RESPONSE and PROFILE_CHANGED (17g-3): into PlexusPeersStore; their pictures asked for. */
+        /** @brief PROFILES_FETCH_RESPONSE and PROFILE_CHANGED: into PlexusPeersStore; their pictures asked for. */
         void handlePlexusProfiles(quint32 magic, const QJsonObject& obj);
 
     public:
         /**
-         * @brief Which profiles are taken (17g-3): @p pushed for PROFILE_CHANGED (only people with a conversation row),
+         * @brief Which profiles are taken: @p pushed for PROFILE_CHANGED (only people with a conversation row),
          *        else a fetch's answer (only people asked about or with a row). Without it none is taken.
          */
         void setPlexusProfileFilter(std::function<bool(const QString& peer, bool pushed)> wanted) { profileWanted_ = std::move(wanted); }

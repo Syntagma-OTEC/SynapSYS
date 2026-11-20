@@ -163,7 +163,7 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 
     if (isDmContext_) return false;   // E2E DMs: only the sender can ever remove their own message
 
-    // A hub: another's post goes only as its rules say, by the ranks the host keeps (17g-6a).
+    // A hub: another's post goes only as its rules say, by the ranks the host keeps.
     if (hubContext_) return hubRules_ && hubRules_(index).remove;
 
     // The same rule the server applies: other people's messages go only
@@ -172,7 +172,7 @@ bool UiMessageDelegate::canDelete(const QModelIndex& index) const {
 }
 
 bool UiMessageDelegate::canReply(const QModelIndex& index) const {
-    // A note is nobody's to answer; a hub post has no replies yet (17g-6).
+    // A note is nobody's to answer; a hub post has no replies yet.
     if (isNotesContext_ || hubContext_ || index.data(UiMessageModel::DeletedRole).toBool()) return false;
     // A post is answered in its comments.
     if (isPost(index)) return false;
@@ -188,7 +188,7 @@ bool UiMessageDelegate::canReact(const QModelIndex& index) const {
 }
 
 bool UiMessageDelegate::canThread(const QModelIndex& index) const {
-    // A hub's main posts, as their rules say (17g-6a).
+    // A hub's main posts, as their rules say.
     if (hubContext_) return hubRules_ && !index.data(UiMessageModel::DeletedRole).toBool() && hubRules_(index).thread;
 
     // Not in a conversation, nor in a thread: threads do not branch.
@@ -315,7 +315,7 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
     if (index.data(UiMessageModel::DividerRole).toBool() || isPostCard(index) || continues(index)) return {};
     if (index.data(UiMessageModel::UserIdRole).toString().toULongLong() == 0) return {};
 
-    // A linked server's person has no member card here (17g-2b): their profile is the conversation's panel.
+    // A linked server's person has no member card here: their profile is the conversation's panel.
     if (synapsys::network::peer::isRemoteNumber(index.data(UiMessageModel::UserIdRole).toString().toULongLong())) return {};
 
     // A reflex has no card to open: its name is only a name.
@@ -1206,7 +1206,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             return true;
         }
     }
-    // Why a message to a linked server's person was not sent, on its line (17g-2b).
+    // Why a message to a linked server's person was not sent, on its line.
     if (event->type() == QEvent::ToolTip && sendLineOf(index).kind == SendLineKind::NotSent) {
         const int band = sendLineHeight(index);
         if (QRect(row.rect.left(), row.rect.bottom() + 1 - band, row.rect.width(), band).contains(event->pos())) {
@@ -1226,10 +1226,10 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
     if (blocked == static_cast<int>(UiMessageModel::Blocked::Gone) || blocked == static_cast<int>(UiMessageModel::Blocked::Folded))
         return false;
 
-    // A picture from a linked server's person (17g-3b): its size and which server pushed it, as a file card says.
+    // A picture from a linked server's person: its size and which server pushed it, as a file card says.
     if (event->type() == QEvent::ToolTip && remoteAuthor_) {
         const std::optional<RemoteAuthor> pusher = remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong());
-        // A hub's files are its host's, not pushed by the author's server (17g-6b): no such line there.
+        // A hub's files are its host's, not pushed by the author's server: no such line there.
         const int image = pusher && !pusher->hub && !pusher->server.isEmpty() ? imageAt(rowOption.rect, index, event->pos()) : -1;
         const auto images = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
         if (image >= 0 && image < images.size()) {
@@ -1306,7 +1306,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
             QStringList names;
             for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>()) {
                 if (r.key != chip.key) continue;
-                // A hub's count says how many, not who (17g-5).
+                // A hub's count says how many, not who.
                 if (r.count > 0) {
                     QToolTip::showText(event->globalPos(), synapsys::ui::plainToolTip(tr("tooltip.reactedCount").arg(QString::number(r.count), with)),
                                        view);
@@ -1935,7 +1935,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
     QFont small = option.font;
     small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
 
-    // From a linked server's person (17g-3b, board PlexusDM): which server pushed it, after its size.
+    // From a linked server's person: which server pushed it, after its size.
     const std::optional<RemoteAuthor> pusher = remoteAuthor_ ? remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong())
                                                              : std::nullopt;
 
@@ -1965,7 +1965,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
         if (st.saving) status = tr("label.fileSaving");
         else if (st.state == AttachmentFiles::State::Loading && st.total > 0)
             status = tr("label.fileDownloading").arg(int(100 * st.received / st.total));
-        // In a hub, also a file whose blob failed its post's hash, or one its host cannot give now (17g-6b).
+        // In a hub, also a file whose blob failed its post's hash, or one its host cannot give now.
         else if (st.state == AttachmentFiles::State::Failed)
             status = !hubContext_ ? tr("label.fileUnavailable")
                    : AttachmentFiles::instance().waitsForHost(f) ? tr("label.hubFileWaitingFor").arg(hubHost_) : tr("label.hubFileUnavailable");
@@ -2356,7 +2356,7 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& row
         paintForumHead(painter, QRect(band.rect.left(), band.rect.top(), band.rect.width(),
                                       forumHeadHeight(index, option.font, option.rect.width())), index, option.font);
 
-    // Waiting for a linked server that is down (17g-2b): the message drawn fainter, its line under it.
+    // Waiting for a linked server that is down: the message drawn fainter, its line under it.
     const int sendBand = sendLineHeight(index);
     const bool waiting = sendBand > 0 && sendLineOf(index).kind == SendLineKind::Waiting;
     if (waiting) {
@@ -2467,7 +2467,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
     if (index.data(UiMessageModel::DividerRole).toBool()) {
         const QString label = index.data(UiMessageModel::ContentRole).toString();
 
-        // A hub's "Waiting to send · n" reads as the day's line does (17g-5); any other event in italics.
+        // A hub's "Waiting to send · n" reads as the day's line does; any other event in italics.
         const bool waitingLine = index.data(UiMessageModel::MessageIdRole).toString() == QLatin1String("divider-hubwaiting");
         QFont dividerFont = option.font;
         dividerFont.setItalic(!waitingLine);
@@ -2612,7 +2612,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     if (bulkModeActive_) paintBulkMark(painter, option, index);
 
-    // A linked server's person (17g-2b): their own name on the picture and the header, whatever the roster says.
+    // A linked server's person: their own name on the picture and the header, whatever the roster says.
     const std::optional<RemoteAuthor> remote = remoteAuthor_ ? remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong())
                                                              : std::nullopt;
 
@@ -2678,7 +2678,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         }
         painter->setFont(boldFont);
 
-        // The author's highest coloured role colours the name. A linked server's person (17g-2b): their name, then
+        // The author's highest coloured role colours the name. A linked server's person: their name, then
         // their server's badge and name@alias, as the board draws it.
         const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
         const QString drawnName = remote ? remote->name : shownName;
@@ -2702,7 +2702,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             painter->setFont(boldFont);
         }
 
-        // A hub's word after the name (17g-5, board HubChannel: "hub admin"), in the informational color.
+        // A hub's word after the name, in the informational color.
         if (remote && !remote->tag.isEmpty()) {
             const QFont tagFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, smallFont);
             painter->setFont(tagFont);
@@ -3591,7 +3591,7 @@ int UiMessageDelegate::bandsBelowHeight(const QModelIndex& index) const {
     return (isForumOpening(index) ? FORUM_REPLIES : 0) + sendLineHeight(index);
 }
 
-// --- A hub post's quiet row (17g-5) ---
+// --- A hub post's quiet row ---
 
 bool UiMessageDelegate::isHubQuietRow(const QModelIndex& index) {
     return index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("divider-hubquiet-"));
@@ -3644,7 +3644,7 @@ void UiMessageDelegate::paintHubQuietRow(QPainter* painter, const QStyleOptionVi
     painter->drawText(why, Qt::AlignCenter, tr("action.quietWhy"));
 }
 
-// --- A send's state line (17g-2b) ---
+// --- A send's state line ---
 
 UiMessageDelegate::SendLineView UiMessageDelegate::sendLineOf(const QModelIndex& index) const {
     if (!sendLine_ || index.data(UiMessageModel::SendStateRole).toInt() == 0) return {};
@@ -5275,13 +5275,13 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 return true;
             }
 
-            // Why? on a hub post's quiet row (17g-5).
+            // Why? on a hub post's quiet row.
             if (isHubQuietRow(index) && hubQuietWhyRect(option.rect, option.font).contains(me->pos())) {
                 emit quietWhyRequested(index.data(UiMessageModel::MessageIdRole).toString());
                 return true;
             }
 
-            // Retry under a message to a linked server's person that was not sent (17g-2b).
+            // Retry under a message to a linked server's person that was not sent.
             if (sendLineRetryRect(rowOption.rect, index).contains(me->pos())) {
                 emit retryRequested(index.data(UiMessageModel::MessageIdRole).toString());
                 return true;

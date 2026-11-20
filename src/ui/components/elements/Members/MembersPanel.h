@@ -20,10 +20,7 @@ class QScrollArea;
 class QVBoxLayout;
 class UsersTreeView;
 
-/**
- * @class MembersPanel
- * @brief The users tree alone, as this server's channels show it, or framed with a head and a foot.
- */
+/** The users tree alone, as this server's channels show it, or framed with a head and a foot. */
 class MembersPanel : public QFrame {
     Q_OBJECT
 public:
@@ -57,18 +54,6 @@ public:
 
     /** @brief Shows @p frame around the rows. */
     void setFrame(const Frame& frame);
-
-    /** @return Whether the facts show in the rows' place. */
-    bool showsFacts() const;
-
-    /** @return The foot's action, for the UI harness. */
-    QPushButton* actionButton() const { return action_; }
-
-    /** @return The row whose member is @p userId of the server @p server (empty for this one); invalid when not listed. */
-    QModelIndex rowOf(const QString& server, const QString& userId) const;
-
-    /** @return The words shown, for the UI harness: the head, then each group and "name / detail", then the foot. */
-    QStringList texts() const;
 
 signals:
     /** @brief The foot's action was pressed. */

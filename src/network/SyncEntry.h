@@ -29,10 +29,10 @@
  *   devname:<deviceId>        device name          msg:<peer>:<msgId>  kept message (once)
  *   edit:<peer>:<msgId>       its latest edit      del:<peer>:<msgId>  its deletion (once)
  *   sys:history               the history switch, as the device that turned it said it, with its heads
- *   ident:dm                  the DM identity's private keys (17d-3), for a device that recovers the account
- *   hint:<userId>             the unverified banner dismissed (17b)
- *   pref:verifiedOnly         "Only accept direct messages from verified contacts" (17b)
- *   friends:list              the friends record (17h): the whole list, merged per person (FriendsStore.h)
+ *   ident:dm                  the DM identity's private keys, for a device that recovers the account
+ *   hint:<userId>             the unverified banner dismissed
+ *   pref:verifiedOnly         "Only accept direct messages from verified contacts"
+ *   friends:list              the friends record: the whole list, merged per person (FriendsStore.h)
  * Account keys never go to the log ("ackeys:" is refused). Every part but the
  * last holds no ':'; ids of people are decimal; no part is empty.
  */
@@ -266,7 +266,7 @@ namespace synapsys::network {
         QString ident();                                               ///< "ident:dm".
         QString hint(const QString& userId);                           ///< "hint:<userId>".
         QString pref(const QString& name);                             ///< "verifiedOnly" only.
-        QString friends();                                             ///< "friends:list" (17h).
+        QString friends();                                             ///< "friends:list".
     }
 
 }

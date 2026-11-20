@@ -204,7 +204,7 @@ QStringList safetyWords(const QString& safetyNumber) {
     return words;
 }
 
-// --- Which server a link names (17g-3b) ------------------------------------------------
+// --- Which server a link names ------------------------------------------------
 
 QString labelFor(const QString& serverName) {
     // Letters and digits (ASCII, lower case) kept; any run of anything else one '-'.

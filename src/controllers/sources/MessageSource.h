@@ -11,22 +11,13 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class MessageSource
-     * @brief Sends, edits and takes down a channel's messages, and loads older ones (ChannelSource::messages()).
-     *
-     * The channel argument is the open channel or a thread in it, as the composer that calls names it. What the
-     * composer writes arrives already put together (mentions, a reply, pictures); the source only delivers it.
-     */
+    /** Sends, edits and takes down a channel's messages, and loads older ones (ChannelSource::messages()). */
     class MessageSource : public QObject {
         Q_OBJECT
     public:
         using QObject::QObject;
 
-        /**
-         * @struct Outcome
-         * @brief How a send, an edit or a take-down went: done, or why not, as a warning to show.
-         */
+        /** How a send, an edit or a take-down went: done, or why not, as a warning to show. */
         struct Outcome {
             bool done = true;
             QString title;   ///< The warning's title; empty for nothing to show.

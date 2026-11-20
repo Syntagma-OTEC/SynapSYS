@@ -1,6 +1,6 @@
 /**
  * @file HubWire.h
- * @brief Plexus Hub (17g-5, protocol 64; 17g-6a, protocol 65; 17g-6b, protocol 66; 17g-6c, protocol 67; 17g-6d, protocol 68):
+ * @brief Plexus Hub:
  *        the frames as the client reads them, the signed acts it makes and checks, hub ranks and what each may do, files on
  *        posts and searches, voice and streaming calls (who is in them, the sealed call key), a hub's moves to other hosts
  *        (the former hosts' chain its old posts and cards verify through), and the small decisions behind the screens, kept
@@ -99,10 +99,7 @@ namespace synapsys::controller::hubwire {
     /** @return The word of a hub channel's type, as frames and the channel act carry it. */
     QString kindWord(model::ChannelType type);
 
-    /**
-     * @return A hub channel's type from its word: text, announcement, voice or streaming (protocol 67 adds the
-     *         calls); nullopt for anything else, so no other type reaches a hub.
-     */
+    /** @return A hub channel's type from its word: text, announcement, voice or streaming (protocol 67 adds the calls); nullopt for anything else, so no other type reaches a hub. */
     std::optional<model::ChannelType> kindOf(const QString& word);
 
     /** @brief One channel of a hub. */
@@ -144,7 +141,7 @@ namespace synapsys::controller::hubwire {
             QString state;           ///< asked, copying or switching.
             qint64 done = 0;         ///< Items copied (files counted by chunks); 0 while not said.
             qint64 total = 0;        ///< Of how many; 0 while not known.
-            bool leaving = false;    ///< This server has no link to the new host: its members leave at the switch (17g-6d).
+            bool leaving = false;    ///< This server has no link to the new host: its members leave at the switch.
         };
         std::optional<Moving> moving;
 
@@ -446,7 +443,7 @@ namespace synapsys::controller::hubwire {
      */
     QString viewText(const QString& hubKey, const QString& text, const QVector<FileRef>& files);
 
-    // --- Mentions in posts (17h-fix) ----------------------------------------------------------------
+    // --- Mentions in posts ----------------------------------------------------------------
 
     /**
      * @return A mention of a hub member as a post carries it: "<@hub:<fp>/<userId>>", their home server's fingerprint as the

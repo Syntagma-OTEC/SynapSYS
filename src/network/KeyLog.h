@@ -1,6 +1,6 @@
 /**
  * @file KeyLog.h
- * @brief The server's key log as the client checks it (17b-2): signed heads, inclusion, gossip.
+ * @brief The server's key log as the client checks it: signed heads, inclusion, gossip.
  * @author SashexSRB
  *
  * Every DM identity and device list the server hands out comes with a proof
@@ -548,7 +548,7 @@ namespace synapsys::network::keylog {
         return PeerHeard::Ignore;
     }
 
-    // --- Heads at once around a verification (17g-2b) -----------------------------------------
+    // --- Heads at once around a verification -----------------------------------------
 
     /**
      * @return Whether a conversation is told this device's heads at once, beside the daily gossip: when it has just

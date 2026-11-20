@@ -1,6 +1,6 @@
 /**
  * @file PlexusPeople.h
- * @brief The decisions behind files, profiles, blocks and endings with people on linked servers (17g-3a), kept
+ * @brief The decisions behind files, profiles, blocks and endings with people on linked servers, kept
  *        apart from the controllers so they can be tested.
  *
  * Which files a composer may take for a conversation and how large, which files a send names for its server to push,
@@ -67,7 +67,7 @@ namespace synapsys::controller::plexuspeople {
     }
 
     /**
-     * @brief The composer's line for a linked server's person (17g-3b, board PlexusDM): "Files up to N MB".
+     * @brief The composer's line for a linked server's person: "Files up to N MB".
      * @param capBytes fileCapBytes() for them now.
      * @param remote Whether the open conversation is with a linked server's person.
      * @return N, whole MB (at least 1); 0 for no line (someone here, or no files possible).
@@ -90,7 +90,7 @@ namespace synapsys::controller::plexuspeople {
     }
 
     /**
-     * @brief Whether a forward may go to a conversation (17g-3): never to one the home server closed; to a linked
+     * @brief Whether a forward may go to a conversation: never to one the home server closed; to a linked
      *        server's person with files only while they take files and every one fits their cap (fileCapBytes()).
      * @param closed The home server closed it.
      * @param remote It is a linked server's person.
@@ -138,7 +138,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @struct NeutralWords
-     * @brief What a linked server's person's tokens that would name something of this server become (17g-3).
+     * @brief What a linked server's person's tokens that would name something of this server become.
      */
     struct NeutralWords {
         QString sticker;   ///< For <sticker:id:name>: "[sticker]".
@@ -186,7 +186,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief What a linked server's person sent, as this side keeps it: its attachment ids parked, its tokens
-     *        neutral; an Edit marker's new text the same way (17g-3). Every other marker is left as it is (none
+     *        neutral; an Edit marker's new text the same way. Every other marker is left as it is (none
      *        carries a message's text).
      */
     inline QString takeIncoming(const QString& body, const QString& fingerprint, const NeutralWords& words) {

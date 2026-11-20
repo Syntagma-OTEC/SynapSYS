@@ -24,10 +24,7 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class HomeSearchSource
-     * @brief Asks the server a page at a time; a result in a thread opens the thread at it.
-     */
+    /** Asks the server a page at a time; a result in a thread opens the thread at it. */
     class HomeSearchSource : public SearchSource {
         Q_OBJECT
     public:

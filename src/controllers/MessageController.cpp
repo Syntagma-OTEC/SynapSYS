@@ -110,10 +110,6 @@ MessageController::MessageController(
     });
 }
 
-QString MessageController::getProfilePicture(const QString& username) const {
-    return profilePictureCache.value(username, "");
-}
-
 void MessageController::cacheProfilePicture(const QString& username, const QString& profilePicture) {
     if (username.isEmpty() || profilePicture.isEmpty()) return;
 
@@ -575,11 +571,11 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // Before the login itself too, so nothing shows the wrong presence first.
                 emit presenceChoiceReceived(obj["presence"].toString());
 
-                // Calls with linked servers' people (17g-4): what this server offers for them; absent means nothing.
+                // Calls with linked servers' people: what this server offers for them; absent means nothing.
                 const QJsonObject calls = obj.contains("calls") ? obj["calls"].toObject() : userObj["calls"].toObject();
                 emit ownCallFlagsReceived(calls["host"].toBool(false), calls["relay"].toBool(false));
 
-                // Requests from other servers (17g-2): linked unless the profile says off.
+                // Requests from other servers: linked unless the profile says off.
                 const QString plexus = obj.contains("plexusRequests") ? obj["plexusRequests"].toString()
                                                                       : userObj["plexusRequests"].toString();
                 emit plexusRequestsReceived(plexus == QLatin1String("off") ? QStringLiteral("off") : QStringLiteral("linked"));
@@ -1209,7 +1205,7 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
         return;
     }
 
-    // A refusal of a frame to someone on a linked server (17g-2): about that frame, never an ending.
+    // A refusal of a frame to someone on a linked server: about that frame, never an ending.
     if (dmwire::serverMarkOf(obj).remote || network::peer::isRemote(obj["toUserId"].toString())) {
         qInfo() << "Plexus: a frame to a linked server was refused:" << code;
         if (dmwire::isSendId(obj["sendId"].toString())) emit dmSendRefused(obj["sendId"].toString(), code);
@@ -1223,7 +1219,7 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
         return;
     }
 
-    // The list that left this device out carries its proof in the key log (17b-2): its head counts like any other.
+    // The list that left this device out carries its proof in the key log: its head counts like any other.
     if (code == QLatin1String("DEVICE_REMOVED")) {
         const QJsonObject head = obj["list"].toObject()["log"].toObject()["sth"].toObject();
         if (!head.isEmpty()) emit keyLogHeadSeen(head);
@@ -1300,14 +1296,14 @@ void MessageController::handleDmMessageSendResponse(const QJsonObject& obj) {
     if (isSuccessStatus(obj)) {
         emit dmSendAnswered(obj["toUserId"].toString(), QString());
 
-        // A remote send (17g-2): taken and queued for the link; its result comes as PLEXUS_DM_STATUS.
+        // A remote send: taken and queued for the link; its result comes as PLEXUS_DM_STATUS.
         if (obj["queued"].toBool(false) && dmwire::isSendId(obj["sendId"].toString())) emit dmSendQueued(obj["sendId"].toString());
         return;
     }
     if (obj["error"].toString() == QLatin1String("BLOCKED"))
         synapsys::network::BlockedUsers::instance().noteBlockedBy(obj["toUserId"].toString());
 
-    // A remote send refused at home (17g-2): its state, by its send id.
+    // A remote send refused at home: its state, by its send id.
     if (dmwire::isSendId(obj["sendId"].toString()))
         emit dmSendRefused(obj["sendId"].toString(), obj["error"].toString(QStringLiteral("SERVER_ERROR")));
     emit dmSendAnswered(obj["toUserId"].toString(), obj["error"].toString("Message could not be delivered"));
@@ -1341,7 +1337,7 @@ void MessageController::handleDmSessionEnd(const QJsonObject& obj) {
     const QString fromUserId = obj["fromUserId"].toString();
     if (!dmwire::isPeer(fromUserId)) return;
 
-    // A linked server's person whose account is gone there, or whom this server's operator blocked (17g-3): no word
+    // A linked server's person whose account is gone there, or whom this server's operator blocked: no word
     // of theirs will close it, so the server's does.
     const plexuspeople::EndKind kind = plexuspeople::endKindOf(obj);
     if (kind != plexuspeople::EndKind::Person) {
@@ -1397,11 +1393,11 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     QJsonObject obj = doc.object();
     noteForHistoryCache(magic, obj);
 
-    // A frame about someone on a linked server (17g-2): its ids become store keys, its proofs are checked, or it
+    // A frame about someone on a linked server: its ids become store keys, its proofs are checked, or it
     // waits for the linked servers' keys; anything off is dropped here, before any handler reads it.
     if (!takePlexusForm(rawData, magic, obj)) return;
 
-    // The key log's head that comes with a key or a list: whatever the answer is for, the head counts (17b-2).
+    // The key log's head that comes with a key or a list: whatever the answer is for, the head counts.
     // Never a linked server's head: that one is checked in takePlexusForm() against what is held for it.
     if ((magic == MAGIC_DM_IDENTITY_RESPONSE || magic == MAGIC_PREKEY_BUNDLE_RESPONSE || magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE
          || magic == MAGIC_DEVICE_HELLO_RESPONSE) && isSuccessStatus(obj) && !dmwire::serverMarkOf(obj).remote) {
@@ -1996,13 +1992,13 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_HUB_CLOSE_RESPONSE:
     case MAGIC_HUB_MAY_JOIN_RESPONSE:
     case MAGIC_HUB_CHANNEL_RESPONSE:
-    case MAGIC_HUB_PINS_RESPONSE:          // protocol 65 (17g-6a)
+    case MAGIC_HUB_PINS_RESPONSE:          // protocol 65
     case MAGIC_HUB_THREADS_RESPONSE:
     case MAGIC_HUB_ROLES_RESPONSE:
     case MAGIC_HUB_OUT:
     case MAGIC_HUB_ADMIN_ROLE_RESPONSE:
-    case MAGIC_HUB_SEARCH_RESPONSE:        // protocol 66 (17g-6b)
-    case MAGIC_HUB_CALL_TICKET_RESPONSE:   // protocol 67 (17g-6c): VoiceController's
+    case MAGIC_HUB_SEARCH_RESPONSE:        // protocol 66
+    case MAGIC_HUB_CALL_TICKET_RESPONSE:   // protocol 67: VoiceController's
     case MAGIC_HUB_CALL_JOINED_RESPONSE:
     case MAGIC_HUB_CALL_LEAVE_RESPONSE:
     case MAGIC_HUB_CALL_SET_RESPONSE:
@@ -2011,7 +2007,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_HUB_CALL_UPDATE:
     case MAGIC_HUB_CALL_KEY:
     case MAGIC_HUB_CALL_ENDED:
-    case MAGIC_HUB_MOVED:                  // protocol 68 (17g-6d)
+    case MAGIC_HUB_MOVED:                  // protocol 68
     case MAGIC_HUB_ADMIN_MOVE_RESPONSE:
     case MAGIC_HUB_ADMIN_MOVE_ANSWER_RESPONSE:
                                            emit hubFrame(magic, obj); break;
@@ -2099,7 +2095,7 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
 
     // The lookup and the status are about a linked server whatever they carry; a local frame keeps plain ids.
     if (!mark.remote) {
-        // Profiles are only ever a linked server's people's (17g-3): one that names no server is nobody's.
+        // Profiles are only ever a linked server's people's: one that names no server is nobody's.
         if (magic == MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE || magic == MAGIC_PLEXUS_PROFILE_CHANGED) return false;
         if (magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE || magic == MAGIC_PLEXUS_DM_STATUS) {
             // A lookup refused before any server was named (NOT_LINKED for an alias it does not know) passes on.
@@ -2221,7 +2217,7 @@ void MessageController::handlePlexusPeers(const QJsonObject& obj) {
     }
     network::PlexusPeersStore::instance().applyPeers(network::PlexusPeersStore::parsePeers(obj["servers"].toArray()));
 
-    // Their icons, fetched like avatars, for the badges (17g-3).
+    // Their icons, fetched like avatars, for the badges.
     QStringList icons;
     for (const network::PlexusPeersStore::Server& s : network::PlexusPeersStore::instance().linked())
         if (!s.iconHash.isEmpty()) icons << s.iconHash;

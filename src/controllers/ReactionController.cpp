@@ -27,48 +27,45 @@ namespace synapsys::controller {
 
 namespace ex = synapsys::model::expressions;
 
-ReactionController::ReactionController(QWidget* window, UiController* uiController, MessageController* messageController,
-                                       network::SocketManager* socketManager, session::ClientSession* session,
-                                       DmMessageController* dmMessages, ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), window_(window), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), dmMessages_(dmMessages), prompts_(prompts) {}
+ReactionController::ReactionController(const ControllerContext& context, QWidget* window, DmMessageController* dmMessages, QObject* parent)
+    : QObject(parent), context_(context), window_(window), dmMessages_(dmMessages) {}
 
 void ReactionController::connectSignals() {
-    auto* delegate = uiController_->chatPage()->form()->listMessages->ownDelegate();
+    auto* delegate = context_.ui->chatPage()->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::reactionToggled, this, &ReactionController::toggle);
     connect(delegate, &UiMessageDelegate::reactionPickerRequested, this, &ReactionController::openPicker);
-    connect(uiController_, &UiController::reactionPickerRequested, this, &ReactionController::openPicker);
-    connect(uiController_, &UiController::reactionClearRequested, this, &ReactionController::clearForEveryone);
+    connect(context_.ui, &UiController::reactionPickerRequested, this, &ReactionController::openPicker);
+    connect(context_.ui, &UiController::reactionClearRequested, this, &ReactionController::clearForEveryone);
 
     // What the server says changed, in the channel that is open.
-    connect(messageController_, &MessageController::reactionChanged, this,
+    connect(context_.messages, &MessageController::reactionChanged, this,
             [this](const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on) {
-        if (!session_->isOpenChannel(channelId)) return;
-        uiController_->getMessageModel()->setReaction(messageId, key, userId, on);
+        if (!context_.session->isOpenChannel(channelId)) return;
+        context_.ui->getMessageModel()->setReaction(messageId, key, userId, on);
     });
-    connect(messageController_, &MessageController::reactionCleared, this,
+    connect(context_.messages, &MessageController::reactionCleared, this,
             [this](const QString& channelId, const QString& messageId, const QString& key) {
-        if (!session_->isOpenChannel(channelId)) return;
-        uiController_->getMessageModel()->clearReaction(messageId, key);
+        if (!context_.session->isOpenChannel(channelId)) return;
+        context_.ui->getMessageModel()->clearReaction(messageId, key);
     });
-    connect(messageController_, &MessageController::reactionRefused, this, [this](const QString& error, int max) {
+    connect(context_.messages, &MessageController::reactionRefused, this, [this](const QString& error, int max) {
         QString body;
         if (error == QLatin1String("REACTION_LIMIT"))
             body = QCoreApplication::translate("ReactionController", "messageBox.reactionLimit.body").arg(max);
         else if (error == QLatin1String("TOO_MANY_OWN_REACTIONS"))
             body = QCoreApplication::translate("ReactionController", "messageBox.tooManyOwnReactions.body").arg(max > 0 ? max : 10);
         else if (error == QLatin1String("TIMED_OUT") || error == QLatin1String("CHANNEL_LOCKED"))
-            body = messageController_->getErrorMessage(error);
+            body = context_.messages->getErrorMessage(error);
         else
             body = QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.body");
-        prompts_->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"), body);
+        context_.prompts->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"), body);
     });
 }
 
 void ReactionController::toggle(const QModelIndex& index, const QString& key) {
     if (!index.isValid() || !ex::isReactionKey(key)) return;
 
-    const quint64 me = uiController_->getMessageModel()->ownUserId();
+    const quint64 me = context_.ui->getMessageModel()->ownUserId();
     bool mine = false;
     for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>())
         if (r.key == key) mine = r.users.contains(me);
@@ -79,9 +76,9 @@ void ReactionController::toggle(const QModelIndex& index, const QString& key) {
 void ReactionController::send(const QString& messageId, const QString& key, bool on) {
     if (messageId.isEmpty()) return;
 
-    const QString peer = session_->currentDmPeerId();
+    const QString peer = context_.session->currentDmPeerId();
     if (!peer.isEmpty()) {
-        const auto* model = uiController_->getMessageModel();
+        const auto* model = context_.ui->getMessageModel();
         const int row = model->rowForMessageId(messageId);
 
         // Here first: one kind too many is never sent.
@@ -89,7 +86,7 @@ void ReactionController::send(const QString& messageId, const QString& key, bool
             const auto reactions = model->index(row).data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>();
             const bool known = std::any_of(reactions.cbegin(), reactions.cend(), [&key](const auto& r) { return r.key == key; });
             if (!known && reactions.size() >= ex::kMaxReactionsPerMessage) {
-                prompts_->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"),
+                context_.prompts->warn(QCoreApplication::translate("ReactionController", "messageBox.reactionFailed.title"),
                                QCoreApplication::translate("ReactionController", "messageBox.reactionLimit.body")
                                    .arg(ex::kMaxReactionsPerMessage));
                 return;
@@ -100,10 +97,10 @@ void ReactionController::send(const QString& messageId, const QString& key, bool
         return;
     }
 
-    if (!socketManager_->isConnected()) return;
+    if (!context_.socket->isConnected()) return;
 
     // Shown once the server says so, to everyone at once, this account too.
-    socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
 }
 
@@ -118,16 +115,16 @@ void ReactionController::openPicker(const QModelIndex& index, const QRect& ancho
 }
 
 void ReactionController::sendToChannel(const QString& messageId, const QString& key, bool on) {
-    if (messageId.isEmpty() || !ex::isReactionKey(key) || !socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+    if (messageId.isEmpty() || !ex::isReactionKey(key) || !context_.socket->isConnected()) return;
+    context_.socket->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
 }
 
 void ReactionController::clearForEveryone(const QString& messageId, const QString& key) {
-    if (messageId.isEmpty() || !ex::isReactionKey(key) || !socketManager_->isConnected()) return;
+    if (messageId.isEmpty() || !ex::isReactionKey(key) || !context_.socket->isConnected()) return;
 
     // Shown gone once the server says so, to everyone at once.
-    socketManager_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", false}, {"all", true} }).toJson(QJsonDocument::Compact));
 }
 
@@ -135,7 +132,7 @@ void ReactionController::pick(const QRect& anchor, std::function<void(const QStr
     if (!picker_) {
         picker_ = new EmojiPicker(window_);
         picker_->setWindowFlags(Qt::Popup);
-        uiController_->followServerIdentity(picker_);
+        context_.ui->followServerIdentity(picker_);
         auto picked = [this](const QString& key) {
             picker_->hide();
             // Taken first: what it calls may open the picker again.

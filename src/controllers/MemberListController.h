@@ -16,10 +16,7 @@ namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
-    /**
-     * @class MemberListController
-     * @brief Shows the open place's MemberSource in the members column and hands it what is done there.
-     */
+    /** Shows the open place's MemberSource in the members column and hands it what is done there. */
     class MemberListController : public QObject {
         Q_OBJECT
     public:

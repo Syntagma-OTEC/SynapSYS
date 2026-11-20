@@ -7,10 +7,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @brief One thing to do in the open channel. Each source decides what it takes: a home channel asks for the
-     *        permission of the same name, a hub channel will ask for a rank.
-     */
+    /** One thing to do in the open channel. */
     enum class ChannelAction {
         Post,                  ///< Write messages.
         Attach,                ///< Attach files to them.

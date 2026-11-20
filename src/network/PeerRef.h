@@ -157,7 +157,7 @@ namespace synapsys::network {
         inline bool isRemoteNumber(quint64 id) { return (id >> 63) != 0; }
 
         /**
-         * @brief The id a file a linked server's person sent is parked under on this server (17g-3, protocol 61).
+         * @brief The id a file a linked server's person sent is parked under on this server.
          *
          * hex(BLAKE2b-128("SynapSYS/plexus/file/v1" || senderServerFingerprint (32 raw bytes) || fileId (16 raw
          * bytes))), as the shared header says. Their server's file id means nothing here: the ids in a message from
@@ -172,7 +172,7 @@ namespace synapsys::network {
         QString parkedFileId(const QString& fingerprint, const QString& fileId);
 
         /**
-         * @brief The store key of an address no lookup found anyone at (17g-2b).
+         * @brief The store key of an address no lookup found anyone at.
          *
          * The conversation opens as a found one does and its first message stays on this device, so the client never
          * shows whether a name exists (17g-2a decision 12). Its userId is 2^63 or more (63 bits of BLAKE2b over the

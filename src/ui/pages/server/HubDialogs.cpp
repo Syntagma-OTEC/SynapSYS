@@ -165,7 +165,7 @@ HubCloseDialog::HubCloseDialog(const QString& hub, int servers, int members, QWi
     connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
 }
 
-// --- Move hub (17g-6d) --------------------------------------------------------------------------------------
+// --- Move hub --------------------------------------------------------------------------------------
 
 HubMoveDialog::HubMoveDialog(const QString& hub, const QVector<Target>& targets, QWidget* parent) : QDialog(parent), hub_(hub) {
     setObjectName(QStringLiteral("hubMoveDialog"));
@@ -402,7 +402,7 @@ void HubChannelsDialog::rebuild() {
             emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "move" }, { "channel", c.id }, { "position", i + 1 } });
         });
         connect(remove, &QPushButton::clicked, this, [this, c] {
-            // Its posts and files go on every server (17h-fix): asked first, as the console's remove is a typed act.
+            // Its posts and files go on every server: asked first, as the console's remove is a typed act.
             // One call: a name holding "%2" stays a name.
             auto* confirm = new PlexusConfirmDialog(QStringLiteral("hubChannelRemoveDialog"), tr("label.hubChannelRemoveTitle").arg(c.name),
                                                     tr("label.hubChannelRemoveText"), tr("button.hubChannelRemoveConfirm"));
@@ -440,7 +440,7 @@ void HubChannelsDialog::rebuild() {
     add_->setEnabled(channels_.size() < hubwire::kChannelsMax);
 }
 
-// --- Ban (17g-6a) --------------------------------------------------------------------------------------------
+// --- Ban --------------------------------------------------------------------------------------------
 
 HubBanDialog::HubBanDialog(const QString& address, const QString& hub, QWidget* parent) : QDialog(parent) {
     setObjectName(QStringLiteral("hubBanDialog"));
@@ -486,7 +486,7 @@ HubBlockDialog::HubBlockDialog(const QString& address, const QString& server, co
     connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
 }
 
-// --- Hub roles (17g-6a) --------------------------------------------------------------------------------------
+// --- Hub roles --------------------------------------------------------------------------------------
 
 namespace {
     QString rolesError(const QString& word) {
@@ -565,7 +565,7 @@ HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWi
     adding->addWidget(add_);
     v->addLayout(adding);
 
-    // The picked member out of the hub, or banned from it (17h-fix): the console's kick and ban, each asked first.
+    // The picked member out of the hub, or banned from it: the console's kick and ban, each asked first.
     auto* acting = new QHBoxLayout;
     acting->setSpacing(8);
     acting->addStretch(1);
@@ -751,7 +751,7 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
                 error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
                 error_->show();
             }
-            // Out of the hub (17h-fix): no longer one to pick.
+            // Out of the hub: no longer one to pick.
             const QString op = obj.value(QLatin1String("op")).toString();
             if (success && (op == QLatin1String("kick") || op == QLatin1String("ban"))) {
                 const QString gone = hubwire::memberKey(obj.value(QLatin1String("fp")).toString().toLower(), obj.value(QLatin1String("userId")).toString());

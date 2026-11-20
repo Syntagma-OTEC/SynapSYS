@@ -194,7 +194,7 @@ void DmConversationController::connectSignals() {
         this, &DmConversationController::onExportRequested);
     connect(uiController_->getUsersTreeModel(), &UsersTreeModel::treeRebuilt,
         this, &DmConversationController::onUsersRosterChanged);
-    // People on linked servers are named by their servers (fromName, lookups) and the aliases here (17g-2).
+    // People on linked servers are named by their servers (fromName, lookups) and the aliases here.
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::namesChanged,
         this, &DmConversationController::onUsersRosterChanged);
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged,
@@ -225,14 +225,14 @@ void DmConversationController::connectSignals() {
 }
 
 QString DmConversationController::usernameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    // Someone on a linked server: "name@alias" as their server last told it.
     if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
     return name.isEmpty() ? userId : name;
 }
 
 QString DmConversationController::shownNameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    // Someone on a linked server: "name@alias" as their server last told it.
     if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     // For what is only shown: lists, the bar above a conversation, its events.
     // Questions about who someone is name them by username, which nobody else can wear.
@@ -346,12 +346,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     // Nor as the tree's current row: clicked again, the channel open before must count as a change and open.
     // Quietly, since a change of row is what opens a channel and ends a conversation.
-    {
-        const QSignalBlocker hold(ui_->channelTree->selectionModel());
-        ui_->channelTree->selectionModel()->clearCurrentIndex();
-    }
-    ui_->channelTree->clearSelection();
-    ui_->channelTree->viewport()->update();
+    uiController_->chatPage()->clearChosenRows(false);
 
     session_->setCurrentChannelId(0);
     session_->setCurrentDmPeerId(peerUserId);
@@ -486,15 +481,15 @@ void DmConversationController::refreshDmComposerState() {
     ChatPage* page = uiController_->chatPage();
 
     // Files to someone on a linked server only while their server takes them and the conversation is open both ways
-    // (17g-3, ComposerController's rule); else the "+" is hidden.
-    // "Files up to N MB" on the composer's right for them while files are possible (17g-3b, board PlexusDM).
+    //; else the "+" is hidden.
+    // "Files up to N MB" on the composer's right for them while files are possible.
     if (auto* edit = qobject_cast<DynQTextEdit*>(ui_->inputMessage)) {
         edit->setAttachmentsEnabled(!network::peer::isRemote(peer) || (attachmentsAllowed_ && attachmentsAllowed_(peer)));
         const int mb = plexuspeople::capLineMb(fileCap_ ? fileCap_(peer) : 0, network::peer::isRemote(peer) && !closed_.contains(peer));
         edit->setCapLine(mb > 0 ? QCoreApplication::translate("DmConversationController", "label.filesUpTo").arg(mb) : QString());
     }
 
-    // Closed by the home server (17g-3): the line in the conversation says why and what to do.
+    // Closed by the home server: the line in the conversation says why and what to do.
     if (closed_.contains(peer)) {
         page->clearComposerNotice();
         ui_->inputMessage->setEnabled(false);
@@ -521,7 +516,7 @@ void DmConversationController::refreshDmComposerState() {
                                         QString::number(session_->user().userId()));
 
     // A request to a linked server's person whose first message went (or, for an address nobody was found at, was
-    // kept here): nothing more until they accept, the same either way (17g-2b).
+    // kept here): nothing more until they accept, the same either way.
     const bool remote = network::peer::isRemote(peer);
     if (remote && requestOutstanding_ && requestOutstanding_(peer)) sessionExists = false;
     if (!sessionExists) {
@@ -541,7 +536,7 @@ void DmConversationController::refreshDmComposerState() {
     }
 
     ui_->inputMessage->setEnabled(true);
-    // To a linked server's person: "Message name@alias" (17g-2b, board PlexusDM). One call: a name holding "%2" stays one.
+    // To a linked server's person: "Message name@alias". One call: a name holding "%2" stays one.
     ui_->inputMessage->setPlaceholderText(remote
         ? QCoreApplication::translate("DmConversationController", "placeholder.messageRemote").arg(shownNameForUserId(peer))
         : QCoreApplication::translate("AppController", "placeholder.messageInput.text"));
@@ -553,7 +548,7 @@ void DmConversationController::wireBlockNotice() {
 
     // Unblock, from the notice: for whoever the open conversation is with when it is clicked.
     connect(uiController_->chatPage()->composerNotice(), &synapsys::ui::ComposerNotice::actionClicked, this, [this] {
-        // A linked server's person too (17g-3): by their store key.
+        // A linked server's person too: by their store key.
         const QString peer = session_->currentDmPeerId();
         if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().contains(peer))
             uiController_->requestBlockChangeKey(peer, false);

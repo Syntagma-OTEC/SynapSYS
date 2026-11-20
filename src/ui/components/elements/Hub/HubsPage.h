@@ -1,9 +1,9 @@
 /**
  * @file HubsPage.h
- * @brief The Hubs tab's page of the left column (17g-5, board HubSidebar): the hubs this member joined with their
+ * @brief The Hubs tab's page of the left column: the hubs this member joined with their
  *        channels in a channel tree (each hub a category, the host's badge at its right), the ones on this server not
  *        joined yet with Join hub, and a note on where hubs are stored; voice and streaming channels with who is in
- *        their calls (17g-6c).
+ *        their calls.
  * @author SashexSRB
  */
 
@@ -26,10 +26,7 @@ class QStandardItem;
 class QStandardItemModel;
 class QVBoxLayout;
 
-/**
- * @class HubsPage
- * @brief Lists hubs and their channels; says which is chosen; asks to open a channel or to join.
- */
+/** Lists hubs and their channels; says which is chosen; asks to open a channel or to join. */
 class HubsPage : public QFrame {
     Q_OBJECT
 public:
@@ -68,19 +65,14 @@ public:
         bool joining = false;     ///< Not joined: a join is on its way.
         bool mayJoin = true;      ///< Not joined: this server lets its members join.
         bool mayEditChannels = false; ///< Joined: the viewer keeps its channels (hub admins and up, or the host's operator; 17g-6a).
-        bool mayMove = false;     ///< Joined: the viewer owns it and no move runs (17g-6d): "Move hub…".
+        bool mayMove = false;     ///< Joined: the viewer owns it and no move runs: "Move hub…".
         bool mayCancelMove = false; ///< Joined: the viewer owns it and a move runs: "Cancel move".
         QVector<Channel> channels;
     };
 
     explicit HubsPage(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows the hubs.
-     * @param serverName This server's name ("ON <SERVER> · NOT JOINED", the note).
-     * @param joined Joined hubs, in order.
-     * @param others Hubs on this server not joined.
-     */
+    /** Shows the hubs. */
     void setHubs(const QString& serverName, const QVector<Hub>& joined, const QVector<Hub>& others);
 
     /** @brief Marks the open channel; empty for none. */
@@ -95,21 +87,6 @@ public:
     /** @brief Opens a joined hub's menu at @p at (global), as a right click on its row does: Edit channels…, Leave hub. */
     void openHeaderMenu(const QString& hubKey, const QPoint& at);
 
-    /** @return The joined hubs' tree. */
-    ChannelTreeView* tree() const { return tree_; }
-
-    /** @return A joined channel's row; invalid when it is not listed. */
-    QModelIndex rowOf(const QString& hubKey, const QString& channelId) const;
-
-    /** @return The first joined channel's row named @p name; invalid when none is. */
-    QModelIndex rowNamed(const QString& name) const;
-
-    /** @brief Clicks @p row as the pointer does, brought into sight first; for the UI harness. */
-    void clickRow(const QModelIndex& row);
-
-    /** @return The words of every row, card and note, then who is in each call, for the UI harness. */
-    QStringList texts() const;
-
 signals:
     void channelClicked(const QString& hubKey, const QString& channelId);
     void joinClicked(const QString& hubKey);
@@ -117,16 +94,16 @@ signals:
     /** @brief "Leave hub" from a joined hub's menu (finding 11). */
     void leaveRequested(const QString& hubKey);
 
-    /** @brief "Edit channels…" from a joined hub's menu (17g-6a, C6). */
+    /** @brief "Edit channels…" from a joined hub's menu. */
     void editChannelsRequested(const QString& hubKey);
 
-    /** @brief "Move hub…" from a joined hub's menu (17g-6d: its owner). */
+    /** @brief "Move hub…" from a joined hub's menu. */
     void moveRequested(const QString& hubKey);
 
-    /** @brief "Cancel move" from a joined hub's menu while it moves (17g-6d: its owner). */
+    /** @brief "Cancel move" from a joined hub's menu while it moves. */
     void cancelMoveRequested(const QString& hubKey);
 
-    /** @brief A joined hub's menu opens: its ranks may be wanted (17g-6a). */
+    /** @brief A joined hub's menu opens: its ranks may be wanted. */
     void headerMenuOpened(const QString& hubKey);
 
 protected:

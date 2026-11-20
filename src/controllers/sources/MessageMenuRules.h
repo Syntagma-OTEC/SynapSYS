@@ -17,11 +17,7 @@ class QMenu;
 
 namespace synapsys::controller {
 
-    /**
-     * @class MessageMenuRules
-     * @brief One list's menu rules. The entries only this server has (reply, forward, save, lists, cards, mark unread)
-     *        are offered by its rules alone and handled by UiController.
-     */
+    /** One list's menu rules. */
     class MessageMenuRules {
     public:
         virtual ~MessageMenuRules() = default;

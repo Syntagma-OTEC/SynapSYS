@@ -22,8 +22,8 @@ void ChannelSources::setHome(network::SocketManager* socket, ChannelController* 
     home_.reset();
 }
 
-void ChannelSources::setHomePins(MessageController* messages, UiMessageModel* names) {
-    pinWiring_ = { session_, socket_, messages, channels_, names };
+void ChannelSources::setHomePins(const ControllerContext& wiring) {
+    pinWiring_ = wiring;
     home_.reset();
 }
 

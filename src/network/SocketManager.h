@@ -440,7 +440,7 @@ namespace synapsys::network {
         void sendInviteList();
 
         /**
-         * @brief Sends a request of Server Settings › Plexus (17g-1).
+         * @brief Sends a request of Server Settings › Plexus.
          * @param magic MAGIC_PLEXUS_LINKS_FETCH, _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE or
          *        _SERVER_BLOCK; anything else is not sent.
          * @param body Its payload, as the server reads it.
@@ -458,15 +458,15 @@ namespace synapsys::network {
         bool sendHubRequest(quint32 magic, const QJsonObject& body);
 
         /**
-         * @brief Sends one of a member's own Plexus DM frames (17g-2).
-         * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP, _REQUESTS_SET or _PROFILES_FETCH (17g-3); anything else is not sent.
+         * @brief Sends one of a member's own Plexus DM frames.
+         * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP, _REQUESTS_SET or _PROFILES_FETCH; anything else is not sent.
          * @param body Its payload.
          * @return Whether it went: false without a signed-in connection.
          */
         bool sendPlexusDmFrame(quint32 magic, const QJsonObject& body);
 
         /**
-         * @brief The identity key every signature and proof about a DM peer is checked under (17g-2).
+         * @brief The identity key every signature and proof about a DM peer is checked under.
          * @param peerKey The peer's store key (PeerRef.h).
          * @return This server's pinned key for someone here; for someone on a linked server, the key their server
          *         was pinned by (PlexusPeersStore); empty when none is known.
@@ -583,7 +583,7 @@ namespace synapsys::network {
          * @brief Publishes the account's signed device list.
          * @param list {version, devices, signature}, as DeviceList::toJson() makes it.
          * @param removed The devices it drops, as the server requires them named.
-         * @param admit A backup code's admit token (17d-3): the list on file plus this device, from an unlinked one.
+         * @param admit A backup code's admit token: the list on file plus this device, from an unlinked one.
          */
         void sendDeviceListPublish(const QJsonObject& list, const QStringList& removed = {},
                                    const QByteArray& admit = {});
@@ -619,7 +619,7 @@ namespace synapsys::network {
         void sendLinkEnd(const QString& reason = QString());
 
         /**
-         * @brief A sync log frame (17d-2): MAGIC_SYNC_APPEND, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*.
+         * @brief A sync log frame: MAGIC_SYNC_APPEND, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*.
          * @param magic Which; anything outside the sync range is not sent.
          * @param obj Its payload (SyncWire builds them).
          * @return Whether it went: false without a signed-in connection.
@@ -627,7 +627,7 @@ namespace synapsys::network {
         bool sendSyncFrame(quint32 magic, const QJsonObject& obj);
 
         /**
-         * @brief A key log frame (17b-2): MAGIC_KEYLOG_HEAD or MAGIC_KEYLOG_CONSISTENCY.
+         * @brief A key log frame: MAGIC_KEYLOG_HEAD or MAGIC_KEYLOG_CONSISTENCY.
          * @param magic Which; anything else is not sent.
          * @param obj Its payload: {} or {from, to}.
          * @return Whether it went: false without a signed-in connection.
@@ -705,7 +705,7 @@ namespace synapsys::network {
          * @param hasOpk Whether a one-time prekey was used.
          * @param opkKeyId The one-time prekey used, if any.
          * @param ephemeral true if the conversation should keep no history.
-         * @param first For a person's request to someone on a linked server (17g-2): the first message
+         * @param first For a person's request to someone on a linked server: the first message
          *        (dmwire::firstMessage()); ignored for anyone else.
          * @return Whether it went: false without a connection, or for a linked server not known.
          * @param replaces For a device session: this device held a session with that device when
@@ -742,7 +742,7 @@ namespace synapsys::network {
          *
          * Answered with MAGIC_BLOCK_SET_RESPONSE; the change itself arrives as
          * MAGIC_BLOCKS_CHANGED, on this device and every other one signed in.
-         * @param userId Who: a userId here, or a linked server's person's store key (17g-3).
+         * @param userId Who: a userId here, or a linked server's person's store key.
          * @param blocked Whether to block them.
          */
         void sendBlockSet(const QString& userId, bool blocked);
@@ -767,7 +767,7 @@ namespace synapsys::network {
                                       std::optional<CodeWraps::Material> material = std::nullopt);
 
         /**
-         * @brief Where a fresh set of codes takes the code key and keyring it wraps (17d-3).
+         * @brief Where a fresh set of codes takes the code key and keyring it wraps.
          * @param source Called on this thread when a set is made; nothing while there is none.
          */
         void setCodeMaterialSource(std::function<std::optional<CodeWraps::Material>()> source) {
@@ -789,7 +789,7 @@ namespace synapsys::network {
         void sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId);
 
         /**
-         * @brief Spends a backup code to open its wrap of the code key: BACKUP_CODE_OPEN (17d-3).
+         * @brief Spends a backup code to open its wrap of the code key: BACKUP_CODE_OPEN.
          *
          * The verifier is derived on a worker; the code is never sent. A code
          * that is not one is answered here, as the server would: INVALID_CODE.

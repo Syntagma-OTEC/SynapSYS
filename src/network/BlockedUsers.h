@@ -43,7 +43,7 @@ namespace synapsys::network {
         /**
          * @brief Takes the list a login carried, replacing whatever was there.
          *
-         * A linked server's person comes as {server, userId, at} (17g-3, protocol 61) and is kept by their store
+         * A linked server's person comes as {server, userId, at} and is kept by their store
          * key; one whose server this device does not know yet waits (at most kMaxEntries) until resolvePending().
          *
          * @param blocks [{userId, at}] or [{server, userId, at}] as the server sends it; anything else in it is skipped.
@@ -66,7 +66,7 @@ namespace synapsys::network {
         void clear();
 
         /**
-         * @brief Opens the blocks only this device holds (17g-7, limits 3a.12): an address nobody was found at
+         * @brief Opens the blocks only this device holds: an address nobody was found at
          *        (peer::isUnanswered()) never leaves the device, so its block is kept here, sealed under @p masterKey,
          *        and taken into the list again at every sign-in and after every login's reset().
          */

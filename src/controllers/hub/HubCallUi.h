@@ -1,6 +1,6 @@
 /**
  * @file HubCallUi.h
- * @brief The screens of hub calls (17g-6c, protocol 67): who is in each voice and streaming channel's call under its row
+ * @brief The screens of hub calls: who is in each voice and streaming channel's call under its row
  *        in the Hubs list, the hub voice page (the local voice channel's rooms panel with the lobby alone, and a shared
  *        screen while one watches it), the hub streaming page (the local streaming panel), the call panel at the foot of
  *        the left column, the moderator's menu on a participant, and what a refused or ended call says; 17h-fix: a
@@ -64,7 +64,7 @@ namespace synapsys::controller {
         void onConnected() { listed_.clear(); }
 
         /**
-         * @brief The channel page's streaming controller (17h-fix): it draws a hub streaming call's windows, theatre and
+         * @brief The channel page's streaming controller: it draws a hub streaming call's windows, theatre and
          *        Start streaming's menu from this controller as its HubSource. Call before connectSignals().
          */
         void setStreamView(StreamViewController* streamView);
@@ -100,7 +100,7 @@ namespace synapsys::controller {
         HubCallPlace placeOf(const QString& hubKey, const QString& channelId) const;
 
         /**
-         * @brief A streaming channel's header (17h-fix), as a channel's: Join voice while only watching or outside, Start
+         * @brief A streaming channel's header, as a channel's: Join voice while only watching or outside, Start
          *        streaming, Grid/Focus tabs in the call; taken off when anything else is open. Call after the bar is set.
          */
         void refreshBar();
@@ -156,7 +156,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The picker for a stream (a streaming channel) or a screen (a voice channel); from outside a streaming
-         *        channel's call (17h-fix) it joins to watch and goes live once in, as a channel's Start streaming does.
+         *        channel's call it joins to watch and goes live once in, as a channel's Start streaming does.
          */
         void openGoLive(bool camera);
 

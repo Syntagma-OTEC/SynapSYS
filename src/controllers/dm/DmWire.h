@@ -167,8 +167,8 @@ namespace synapsys::controller::dmwire {
      * @param listVersion The recipient's list version the keys were made for.
      * @param ownListVersion One's own list version.
      * @param messageId For an edit, the message it changes; empty for a send.
-     * @param sendId For someone on a linked server (17g-2): the send's id the status names; empty otherwise.
-     * @param files For someone on a linked server (17g-3): the attachment ids its server pushes before it; only with a
+     * @param sendId For someone on a linked server: the send's id the status names; empty otherwise.
+     * @param files For someone on a linked server: the attachment ids its server pushes before it; only with a
      *        send id, never more than 10, left out when empty.
      */
     inline QJsonObject envelope(const QString& toUserId, qint64 timestampMs, const crypto::DmMessageCrypto::Encrypted& body,
@@ -207,7 +207,7 @@ namespace synapsys::controller::dmwire {
         bool hasOpk = false;
         qint64 opkKeyId = 0;
         bool ephemeral = false;
-        QJsonObject first;            ///< The first message (17g-2: a linked server's; 17h: a friend request here), read by firstOf().
+        QJsonObject first;            ///< The first message, read by firstOf().
     };
 
     /** @return The request, or nothing when a field is off. */
@@ -223,7 +223,7 @@ namespace synapsys::controller::dmwire {
         r.hasOpk = obj.contains("opkKeyId");
         const auto opk = r.hasOpk ? numberOf(obj.value("opkKeyId")) : std::optional<quint64>(0);
         r.ephemeral = obj.value("ephemeral").toBool(false);
-        // From a linked server, or from someone here with a friend request (17h); a device session never carries one.
+        // From a linked server, or from someone here with a friend request; a device session never carries one.
         r.first = r.device ? QJsonObject() : obj.value("first").toObject();
         if (!isPeer(r.fromUserId) || !model::ids::isDeviceId(r.fromDeviceId) || !model::ids::isDeviceId(r.toDeviceId)
             || r.ephemeralPublicKey.size() != int(crypto_scalarmult_BYTES) || !spk || *spk == 0 || !opk)
@@ -247,7 +247,7 @@ namespace synapsys::controller::dmwire {
         QList<network::DmDeviceBundle> devices;
         qint64 timestampMs = 0;
         QByteArray serverSignature;
-        QJsonObject identityLog;   ///< The identity's proof in the key log (17b-2), unchecked: bundleLogged() checks it.
+        QJsonObject identityLog;   ///< The identity's proof in the key log, unchecked: bundleLogged() checks it.
         QJsonObject listLog;       ///< The list's, likewise.
     };
 
@@ -305,7 +305,7 @@ namespace synapsys::controller::dmwire {
         qint64 timestampMs = 0;
         QByteArray serverSignature;
         QHash<QString, qint64> lastActive;  ///< For one's own list only: device id -> ms since the epoch.
-        QJsonObject log;                    ///< The list's proof in the key log (17b-2), unchecked: listAnswerSigned() checks it.
+        QJsonObject log;                    ///< The list's proof in the key log, unchecked: listAnswerSigned() checks it.
     };
 
     /** @return The device -> last active map of a frame (strings of milliseconds), bad entries skipped. */
@@ -336,7 +336,7 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief Whether a list answer is the server's: its signature verifies under @p serverKey, and its
-     *        `log` proves the list in the key log under a head signed by the same key (17b-2).
+     *        `log` proves the list in the key log under a head signed by the same key.
      *
      * One without the proof, or with a bad one, is refused as one with a bad signature is.
      */
@@ -357,7 +357,7 @@ namespace synapsys::controller::dmwire {
     }
 
     /**
-     * @brief Whether both proofs of a bundle hold: its identity and its list in the key log, under heads of @p serverKey (17b-2).
+     * @brief Whether both proofs of a bundle hold: its identity and its list in the key log, under heads of @p serverKey.
      *
      * Missing or bad, the bundle is refused as one with a bad signature is.
      */
@@ -368,7 +368,7 @@ namespace synapsys::controller::dmwire {
     }
 
     /**
-     * @brief Whether a DEVICE_HELLO answer's own list (listVersion, devices, signature) is in the key log (17b-2).
+     * @brief Whether a DEVICE_HELLO answer's own list (listVersion, devices, signature) is in the key log.
      * @param hello The answer.
      * @param userId One's own account.
      * @param list The list read from it.
@@ -455,7 +455,7 @@ namespace synapsys::controller::dmwire {
             if (!model::ids::isUserId(id)) return false;
 
             // 2^63 and up is this client's own range for addresses nobody was found at (peer::unansweredKey()):
-            // no server gives such an id, so a frame naming one is refused (17g-2b).
+            // no server gives such an id, so a frame naming one is refused.
             if (id.toULongLong() >= (quint64(1) << 63)) return false;
             if (tag.isEmpty() || name != userField) continue;
 
@@ -663,7 +663,7 @@ namespace synapsys::controller::dmwire {
         return l;
     }
 
-    /** @brief Where a send to someone on a linked server stands (17g-2). */
+    /** @brief Where a send to someone on a linked server stands. */
     enum class SendState {
         None,       ///< Not a remote send, or not known.
         Queued,     ///< The home server took it and queued it for the link.
@@ -774,7 +774,7 @@ namespace synapsys::controller::dmwire {
         }
 
         /**
-         * @return The sends to keep across a restart (17g-2b): those carrying a message, to a person for whom
+         * @return The sends to keep across a restart: those carrying a message, to a person for whom
          *         @p kept says yes, as JSON: [{id, peer, message, state, error?, edit?, unnamed?, at}].
          */
         QJsonArray toJson(const std::function<bool(const QString&)>& kept) const {
@@ -916,7 +916,7 @@ namespace synapsys::controller::dmwire {
         }
 
     public:
-        /** @brief Forgets every send to @p peer (17g-3b: a request canceled; nothing of it is followed any more). */
+        /** @brief Forgets every send to @p peer. */
         void forgetPeer(const QString& peer) {
             for (auto it = entries_.begin(); it != entries_.end();) {
                 if (it->peer == peer) {

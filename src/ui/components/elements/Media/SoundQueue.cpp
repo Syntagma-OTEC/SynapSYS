@@ -299,12 +299,12 @@ void SoundQueue::startSound() {
     if (!entry || started_) return;
     const AttachmentFiles::Status st = AttachmentFiles::instance().statusFor(entry->file, entry->dm);
     if (st.state == AttachmentFiles::State::Failed) {
-        setStatus(QCoreApplication::translate("VideoPlayer", "label.fileUnavailable"));
+        setStatus(QCoreApplication::translate("VideoPlayerDialog", "label.fileUnavailable"));
         return;
     }
     if (st.state != AttachmentFiles::State::Ready) {
         const int percent = st.total > 0 ? int(100 * st.received / st.total) : 0;
-        setStatus(QCoreApplication::translate("VideoPlayer", "label.fileDownloading").arg(percent));
+        setStatus(QCoreApplication::translate("VideoPlayerDialog", "label.fileDownloading").arg(percent));
         return;
     }
 

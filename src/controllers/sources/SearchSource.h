@@ -18,10 +18,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class SearchSource
-     * @brief One place's search: what may be typed there, what it refuses, the results a page at a time.
-     */
+    /** One place's search: what may be typed there, what it refuses, the results a page at a time. */
     class SearchSource : public QObject {
         Q_OBJECT
     public:

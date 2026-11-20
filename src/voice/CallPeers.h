@@ -1,6 +1,6 @@
 /**
  * @file CallPeers.h
- * @brief Who is who in a DM call with someone on a linked server (17g-4, protocol 63), and where such a call can live.
+ * @brief Who is who in a DM call with someone on a linked server, and where such a call can live.
  * @author SashexSRB
  *
  * A call lives on one server's LiveKit. People there are "u<id>" (a channel's call) or "u<id>.<device>" (a DM call,
@@ -53,7 +53,7 @@ namespace synapsys::voice {
          * @param identity "u<id>", "u<id>.<device>" or "r<tag>-<id>.<slot>".
          * @param hostTag The hosting server's tag when it is the peer's (its "u" people are remote then); empty when
          *        this server hosts, or in any call that is not across servers.
-         * @param ownTag This server's tag as the host names it, in a hub call hosted elsewhere (17g-6c): this server's
+         * @param ownTag This server's tag as the host names it, in a hub call hosted elsewhere: this server's
          *        own people come as "r<ownTag>-<id>.<slot>" there and are this server's ids here; empty otherwise.
          * @return Their store key; empty for anything else (a remote identity without its slot is nobody too).
          */
@@ -137,7 +137,7 @@ namespace synapsys::voice {
         }
 
         /**
-         * @brief Whether a ring from a linked server's person can be answered here, by this server's own flags (17g-4b).
+         * @brief Whether a ring from a linked server's person can be answered here, by this server's own flags.
          * @param host Whose server hosts it, from this side (hostOfRing(word, false)).
          * @param own What this server offers (login profile).
          * @return Hosted here: only with voice here. Hosted there: only with a relay here. Never for None.
@@ -151,7 +151,7 @@ namespace synapsys::voice {
             return false;
         }
 
-        /** @brief How a refused ticket for a call across servers shows (17g-4b), as the local path shows its own. */
+        /** @brief How a refused ticket for a call across servers shows, as the local path shows its own. */
         enum class Refusal {
             NoAnswer,     ///< Their side cannot be reached for it: looks like nobody answered.
             Unavailable,  ///< No call with that server's people: "Calls with people on %1 aren't available."

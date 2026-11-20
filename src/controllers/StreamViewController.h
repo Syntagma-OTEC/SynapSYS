@@ -56,7 +56,7 @@ namespace synapsys::controller {
 
         /**
          * @struct HubSource
-         * @brief A Plexus Hub streaming call as this page's data (17h-fix, HubCallUi): the page, its windows, theatre and
+         * @brief A Plexus Hub streaming call as this page's data: the page, its windows, theatre and
          *        Start streaming's menu are this controller's for a hub call too; who is live and how one goes live come
          *        from here.
          */
@@ -101,7 +101,7 @@ namespace synapsys::controller {
         void watchWindowRequested(bool fullScreen);
 
     private:
-        /** @return Whether a Plexus Hub channel is the page: the call panels are HubCallUi's then (17h-fix). */
+        /** @return Whether a Plexus Hub channel is the page: the call panels are HubCallUi's then. */
         bool hubPage() const;
 
         /** @return Whether a hub streaming channel is the page and this device is in its call. */

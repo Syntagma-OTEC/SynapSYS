@@ -130,7 +130,7 @@ friends::Look FriendsUi::lookOf(const QString& fp, const QString& userId, bool p
         return look;
     }
 
-    // A linked server's person: what their server said of them (17g-3), their picture kept under its hash.
+    // A linked server's person: what their server said of them, their picture kept under its hash.
     const auto& peers = synapsys::network::PlexusPeersStore::instance();
     const auto server = peers.byFingerprint(fp);
     if (!server) return look;
@@ -235,27 +235,10 @@ void FriendsUi::connectSignals() {
 
 void FriendsUi::open(int tab) {
     ChatPage* page = ui_->chatPage();
-    auto* form = page->form();
 
     // Neither a channel nor a conversation is the open one: their lists show none chosen (as the Requests view does).
-    {
-        const QSignalBlocker hold(form->channelTree->selectionModel());
-        form->channelTree->selectionModel()->clearCurrentIndex();
-    }
-    form->channelTree->clearSelection();
-    form->channelTree->viewport()->update();
-    {
-        const QSignalBlocker hold(form->dmConversationsView->selectionModel());
-        form->dmConversationsView->selectionModel()->clearCurrentIndex();
-    }
-    form->dmConversationsView->clearSelection();
-
-    if (session_) {
-        session_->setCurrentChannelId(0);
-        session_->setCurrentDmPeerId(QString());
-        session_->setCurrentNotebookId(QString());
-        session_->setMyCalendarOpen(false);
-    }
+    page->clearChosenRows();
+    if (session_) session_->clearPlace();
     if (leavePlace_) leavePlace_();
     if (tab >= 0) page->friendsView()->setTab(static_cast<FriendsView::Tab>(std::clamp(tab, 0, 2)));
     page->showFriends();

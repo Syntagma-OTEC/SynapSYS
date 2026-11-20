@@ -68,25 +68,19 @@ namespace {
     };
 }
 
-ForwardController::ForwardController(ChatPage* page, UiController* uiController, ChannelController* channelController,
-                                     ThreadController* threadController, DmMessageController* dmMessages,
-                                     DmConversationController* dmConversations, network::SocketManager* socketManager,
-                                     network::AttachmentTransfer* transfer, session::ClientSession* session,
-                                     ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), uiController_(uiController), channelController_(channelController),
-      threadController_(threadController), dmMessages_(dmMessages), dmConversations_(dmConversations),
-      socketManager_(socketManager), transfer_(transfer), session_(session), prompts_(prompts) {
-    Q_ASSERT(page_ && uiController_ && channelController_ && threadController_ && dmMessages_ && dmConversations_
-             && socketManager_ && transfer_ && session_ && prompts_);
+ForwardController::ForwardController(const ControllerContext& context, ThreadController* threadController, DmMessageController* dmMessages, DmConversationController* dmConversations, network::AttachmentTransfer* transfer, QObject* parent)
+    : QObject(parent), context_(context), threadController_(threadController), dmMessages_(dmMessages), dmConversations_(dmConversations), transfer_(transfer) {
+    Q_ASSERT(context_.page && context_.ui && context_.channels && threadController_ && dmMessages_ && dmConversations_
+             && context_.socket && transfer_ && context_.session && context_.prompts);
 }
 
 void ForwardController::connectSignals() {
-    uiController_->setForwardTest([this](const QModelIndex& index) { return mayForward(index); });
-    connect(uiController_, &UiController::forwardMessageRequested, this, &ForwardController::open);
+    context_.ui->setForwardTest([this](const QModelIndex& index) { return mayForward(index); });
+    connect(context_.ui, &UiController::forwardMessageRequested, this, &ForwardController::open);
 
     // The boxes of forwards, in the channel's list and the thread's: where from, and the way there.
     const auto describer = [this](const QVariantMap& source) { return describe(source); };
-    for (UiMessageView* view : { page_->form()->listMessages, page_->threadPanel()->view() }) {
+    for (UiMessageView* view : { context_.page->form()->listMessages, context_.page->threadPanel()->view() }) {
         auto* delegate = static_cast<UiMessageDelegate*>(view->itemDelegate());
         delegate->setForwardDescriber(describer);
         connect(delegate, &UiMessageDelegate::forwardSourceClicked, this, &ForwardController::goToSource);
@@ -105,7 +99,7 @@ void ForwardController::connectSignals() {
     connect(&AttachmentFiles::instance(), &AttachmentFiles::changed, this, recheck);
 
     // Logged out: whatever was on its way stops, quietly, its files sealed again thrown away.
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         for (const Job& job : std::as_const(jobs_))
             for (const Upload& u : job.uploads)
                 if (!u.sealedPath.isEmpty()) QFile::remove(u.sealedPath);
@@ -116,7 +110,7 @@ void ForwardController::connectSignals() {
 }
 
 bool ForwardController::mayForward(const QModelIndex& index) const {
-    if (!index.isValid() || session_->user().userId() == 0) return false;
+    if (!index.isValid() || context_.session->user().userId() == 0) return false;
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
     if (!model || index.row() >= model->messages().size()) return false;
 
@@ -128,12 +122,12 @@ bool ForwardController::mayForward(const QModelIndex& index) const {
     if (m.content().trimmed().isEmpty() || m.id().isEmpty()) return false;
 
     // A personal note: to anywhere on the server this is signed in to.
-    if (model == uiController_->getMessageModel() && !session_->currentNotebookId().isEmpty()) return true;
+    if (model == context_.ui->getMessageModel() && !context_.session->currentNotebookId().isEmpty()) return true;
 
     // Not out of a conversation that keeps nothing: that is what it was for.
-    const bool dm = model == uiController_->getMessageModel() && !session_->currentDmPeerId().isEmpty();
-    if (dm) return dmMessages_->isEphemeral(session_->currentDmPeerId()) == false;
-    return model != uiController_->getMessageModel() || session_->currentChannelId() != 0;
+    const bool dm = model == context_.ui->getMessageModel() && !context_.session->currentDmPeerId().isEmpty();
+    if (dm) return dmMessages_->isEphemeral(context_.session->currentDmPeerId()) == false;
+    return model != context_.ui->getMessageModel() || context_.session->currentChannelId() != 0;
 }
 
 bool ForwardController::sourceOf(const QModelIndex& index, Source* out) const {
@@ -148,17 +142,17 @@ bool ForwardController::sourceOf(const QModelIndex& index, Source* out) const {
     s.sentMs = m.timestamp().toMSecsSinceEpoch();
     s.name = index.data(UiMessageModel::ShownNameRole).toString();
 
-    if (model == uiController_->getMessageModel() && !session_->currentNotebookId().isEmpty()) {
-        const network::PersonalNotes::Notebook* notebook = network::PersonalNotes::instance().notebook(session_->currentNotebookId());
+    if (model == context_.ui->getMessageModel() && !context_.session->currentNotebookId().isEmpty()) {
+        const network::PersonalNotes::Notebook* notebook = network::PersonalNotes::instance().notebook(context_.session->currentNotebookId());
         if (!notebook) return false;
         s.note = true;
         s.where = notebook->name;
-    } else if (model == uiController_->getMessageModel() && !session_->currentDmPeerId().isEmpty()) {
+    } else if (model == context_.ui->getMessageModel() && !context_.session->currentDmPeerId().isEmpty()) {
         s.dm = true;
-        s.placeId = session_->currentDmPeerId();
+        s.placeId = context_.session->currentDmPeerId();
         s.where = text("label.aDirectMessage");
     } else {
-        const quint64 place = model == threadController_->model() ? threadController_->openThreadId() : session_->currentChannelId();
+        const quint64 place = model == threadController_->model() ? threadController_->openThreadId() : context_.session->currentChannelId();
         if (place == 0) return false;
         s.placeId = QString::number(place);
         s.where = describe({ { QStringLiteral("dm"), false }, { QStringLiteral("channelId"), s.placeId } }).place;
@@ -169,8 +163,8 @@ bool ForwardController::sourceOf(const QModelIndex& index, Source* out) const {
 }
 
 bool ForwardController::isSlow(quint64 channelId) const {
-    return session_->moderation(channelId).slowSeconds > 0 && !session_->canIn(channelId, model::ManageMessages)
-        && !session_->canIn(channelId, model::ManageChannels);
+    return context_.session->moderation(channelId).slowSeconds > 0 && !context_.session->canIn(channelId, model::ManageMessages)
+        && !context_.session->canIn(channelId, model::ManageChannels);
 }
 
 QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& source) const {
@@ -179,7 +173,7 @@ QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& sourc
                     || !utils::MessageMarkup::files(source.content).isEmpty();
 
     // Channels this account may write in, with files if it carries any, whose turn is free under a slow mode.
-    QStandardItemModel* channels = uiController_->getChannelModel();
+    QStandardItemModel* channels = context_.ui->getChannelModel();
     for (int cat = 0; cat < channels->rowCount(); ++cat) {
         QStandardItem* category = channels->item(cat);
         for (int row = 0; row < category->rowCount(); ++row) {
@@ -187,9 +181,9 @@ QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& sourc
             const QString id = item->data(PersistentIdRole).toString();
             const quint64 channel = id.toULongLong();
             if (channel == 0 || id.startsWith(QStringLiteral("temp-"))) continue;
-            if (!model::takesChat(session_->channelType(channel)) || !session_->canIn(channel, model::SendMessages)) continue;
-            if (files && !session_->canIn(channel, model::AttachFiles)) continue;
-            if (!channelController_->canEncryptFor(id) || channelController_->slowModeWait(channel) > 0) continue;
+            if (!model::takesChat(context_.session->channelType(channel)) || !context_.session->canIn(channel, model::SendMessages)) continue;
+            if (files && !context_.session->canIn(channel, model::AttachFiles)) continue;
+            if (!context_.channels->canEncryptFor(id) || context_.channels->slowModeWait(channel) > 0) continue;
 
             ForwardDialog::Target t;
             t.id = id;
@@ -199,7 +193,7 @@ QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& sourc
         }
     }
 
-    // What the files weigh, for a linked server's person's cap (17g-3).
+    // What the files weigh, for a linked server's person's cap.
     QVector<qint64> sizes;
     for (const auto& a : utils::MessageMarkup::attachments(source.content)) sizes << a.bytes;
     for (const auto& f : utils::MessageMarkup::files(source.content)) sizes << f.bytes;
@@ -256,7 +250,7 @@ void ForwardController::open(const QModelIndex& index) {
         forwards_.insert(id, f);
         gather(id);
     });
-    ui::Overlay::open(dialog, page_);
+    ui::Overlay::open(dialog, context_.page);
 }
 
 void ForwardController::gather(int forward) {
@@ -444,7 +438,7 @@ void ForwardController::finish(int jobId) {
         else from = QJsonObject{ {"dm", true} };
     }
 
-    const QString me = session_->user().username();
+    const QString me = context_.session->user().username();
     const bool dm = job.target.dm;
     const bool persist = !dm || !dmMessages_->isEphemeral(job.target.id);
     if (dm) {
@@ -454,9 +448,9 @@ void ForwardController::finish(int jobId) {
         // In a slow channel one message goes through at a time: the copy, without its note.
         const quint64 channel = job.target.id.toULongLong();
         if (!f.note.isEmpty() && !isSlow(channel))
-            socketManager_->sendMessage(model::Message(me, f.note, job.target.id));
-        socketManager_->sendMessage(model::Message(me, copy, job.target.id), ids, from);
-        channelController_->noteSent(channel);
+            context_.socket->sendMessage(model::Message(me, f.note, job.target.id));
+        context_.socket->sendMessage(model::Message(me, copy, job.target.id), ids, from);
+        context_.channels->noteSent(channel);
     }
 
     // Its files are this client's own now: never fetched back.
@@ -504,19 +498,19 @@ void ForwardController::fail(int forward, const QString& why) {
     }
     forwards_.erase(it);
 
-    prompts_->warn(text("messageBox.forwardFailed.title"), why);
+    context_.prompts->warn(text("messageBox.forwardFailed.title"), why);
 }
 
 UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& source) const {
     UiMessageDelegate::ForwardSource out;
-    const UiMessageModel* names = uiController_->getMessageModel();
+    const UiMessageModel* names = context_.ui->getMessageModel();
 
     // A personal note saved from a message: as it was named then; the way back only on that server, to what is seen there.
     if (source.value(QStringLiteral("saved")).toBool()) {
         out.place = source.value(QStringLiteral("place")).toString();
         out.author = source.value(QStringLiteral("name")).toString();
         const QString server = source.value(QStringLiteral("serverId")).toString();
-        if (server.isEmpty() || !socketManager_->isConnected() || socketManager_->connectedServerId() != server) return out;
+        if (server.isEmpty() || !context_.socket->isConnected() || context_.socket->connectedServerId() != server) return out;
 
         const QString place = source.value(QStringLiteral("placeId")).toString();
         if (source.value(QStringLiteral("dm")).toBool()) {
@@ -525,9 +519,9 @@ UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& 
                 out.opens = conversations->index(r, 0).data(DmConversationsModel::PeerUserIdRole).toString() == place;
             return out;
         }
-        const quint64 parent = session_->threadParent(place.toULongLong());
+        const quint64 parent = context_.session->threadParent(place.toULongLong());
         const quint64 channel = parent != 0 ? parent : place.toULongLong();
-        out.opens = session_->channelIds().contains(channel) && session_->canIn(channel, model::ViewChannel);
+        out.opens = context_.session->channelIds().contains(channel) && context_.session->canIn(channel, model::ViewChannel);
         return out;
     }
     if (source.value(QStringLiteral("dm")).toBool()) {
@@ -537,10 +531,10 @@ UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& 
 
     // A thread in its channel, or a channel; one this account cannot see is just "a channel".
     const quint64 place = source.value(QStringLiteral("channelId")).toString().toULongLong();
-    const quint64 parent = session_->threadParent(place);
+    const quint64 parent = context_.session->threadParent(place);
     const quint64 channel = parent != 0 ? parent : place;
     const QString channelName = names->nameForChannelId(channel);
-    const bool seen = session_->channelIds().contains(channel) && session_->canIn(channel, model::ViewChannel);
+    const bool seen = context_.session->channelIds().contains(channel) && context_.session->canIn(channel, model::ViewChannel);
     if (seen && !channelName.isEmpty()) {
         const model::Thread thread = threadController_->knownThread(place);
         out.place = parent != 0 && !thread.name.isEmpty() ? text("label.inThread").arg(channelName, thread.name)
@@ -565,7 +559,7 @@ void ForwardController::goToSource(const QVariantMap& source) {
         const QString message = source.value(QStringLiteral("messageId")).toString();
         if (source.value(QStringLiteral("dm")).toBool()) {
             dmConversations_->switchToDmConversation(source.value(QStringLiteral("placeId")).toString());
-            QTimer::singleShot(0, channelController_, [this, message] { channelController_->jumpToMessage(message); });
+            QTimer::singleShot(0, context_.channels, [this, message] { context_.channels->jumpToMessage(message); });
             return;
         }
     }
@@ -573,14 +567,14 @@ void ForwardController::goToSource(const QVariantMap& source) {
 
     const QString place = source.value(QStringLiteral("channelId")).toString();
     const QString message = source.value(QStringLiteral("messageId")).toString();
-    const quint64 parent = session_->threadParent(place.toULongLong());
+    const quint64 parent = context_.session->threadParent(place.toULongLong());
     if (parent != 0) {
         const model::Thread thread = threadController_->knownThread(place.toULongLong());
         if (thread.id != 0) threadController_->openAt(thread, message);
-        else channelController_->openMessage(QString::number(parent), message);
+        else context_.channels->openMessage(QString::number(parent), message);
         return;
     }
-    channelController_->openMessage(place, message);
+    context_.channels->openMessage(place, message);
 }
 
 }

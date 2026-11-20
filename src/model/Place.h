@@ -35,10 +35,7 @@ namespace synapsys::model {
         return Confidentiality::DeviceOnly;
     }
 
-    /**
-     * @struct Place
-     * @brief One place. A default one is no place (isValid() is false).
-     */
+    /** One place. */
     struct Place {
         PlaceKind kind = PlaceKind::Channel;
         QString id;      ///< The channel id, the peer's store key, or the notebook id.

@@ -75,21 +75,16 @@ namespace {
     }
 }
 
-ForumController::ForumController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                                 network::SocketManager* socketManager, session::ClientSession* session,
-                                 ThreadController* threadController, ComposerController* composer,
-                                 network::AttachmentTransfer* transfer, ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), threadController_(threadController), composer_(composer),
-      prompts_(prompts) {
-    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && threadController_ && composer_
-             && transfer && prompts_);
+ForumController::ForumController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent)
+    : QObject(parent), context_(context), threadController_(threadController), composer_(composer) {
+    Q_ASSERT(context_.page && context_.ui && context_.messages && context_.socket && context_.session && threadController_ && composer_
+             && transfer && context_.prompts);
 
-    panel_ = new SidePanel(page_);
-    page_->addSidePanel(panel_);
+    panel_ = new SidePanel(context_.page);
+    context_.page->addSidePanel(panel_);
 
     // No tray: the files are listed in the post's dialog, and the post goes the moment they are up.
-    files_ = new ComposerAttachments(nullptr, transfer, prompts_, this);
+    files_ = new ComposerAttachments(nullptr, transfer, context_.prompts, this);
 
     // Changes come in bursts, a post and its thread together: the list asked for again once they settle.
     refresh_ = new QTimer(this);
@@ -99,33 +94,33 @@ ForumController::ForumController(ChatPage* page, UiController* uiController, Mes
 }
 
 bool ForumController::forumOpen() const {
-    const quint64 channel = session_->currentChannelId();
-    return session_->currentDmPeerId().isEmpty() && channel != 0 && session_->threadParent(channel) == 0
-        && session_->channelType(channel) == model::ChannelType::Forum;
+    const quint64 channel = context_.session->currentChannelId();
+    return context_.session->currentDmPeerId().isEmpty() && channel != 0 && context_.session->threadParent(channel) == 0
+        && context_.session->channelType(channel) == model::ChannelType::Forum;
 }
 
 void ForumController::connectSignals() {
-    ForumView* view = page_->forumView();
+    ForumView* view = context_.page->forumView();
 
     // After the channel is open and its bar says so.
     auto later = [this] { QMetaObject::invokeMethod(this, &ForumController::placeChanged, Qt::QueuedConnection); };
-    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
-    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(session_, &session::ClientSession::permissionsChanged, this, later);
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    connect(context_.session, &session::ClientSession::currentChannelChanged, this, later);
+    connect(context_.session, &session::ClientSession::currentDmPeerChanged, this, later);
+    connect(context_.session, &session::ClientSession::permissionsChanged, this, later);
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         pending_ = false;
         files_->clear();
         channel_.clear();
         shown_.clear();
         openAsks_.clear();
         settingsKnown_ = false;
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
     });
 
-    connect(page_->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (page_->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) newPost();
+    connect(context_.page->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
+        if (context_.page->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) newPost();
     });
-    connect(page_->channelBar(), &ChannelBar::backRequested, this, [this] {
+    connect(context_.page->channelBar(), &ChannelBar::backRequested, this, [this] {
         if (threadController_->forumOpen()) threadController_->close();
     });
 
@@ -136,32 +131,32 @@ void ForumController::connectSignals() {
     connect(view, &ForumView::postMenuRequested, this, &ForumController::showPostMenu);
 
     // What the server says.
-    connect(messageController_, &MessageController::forumListReceived, this, [this](const QJsonObject& page) {
+    connect(context_.messages, &MessageController::forumListReceived, this, [this](const QJsonObject& page) {
         // The picker's pages come back marked as its own; the list never takes them.
         if (page["for"].toString() == QLatin1String("pick")) pickerPage(page);
         else showList(page);
     });
-    connect(messageController_, &MessageController::forumListFailed, this, [this, view](const QString& channelId, const QString& error) {
+    connect(context_.messages, &MessageController::forumListFailed, this, [this, view](const QString& channelId, const QString& error) {
         if (channelId == channel_) view->setProblem(error);
     });
-    connect(messageController_, &MessageController::forumSettingsReceived, this, &ForumController::showSettings);
-    connect(messageController_, &MessageController::forumSettingsChanged, this, [this](const QString& channelId) {
+    connect(context_.messages, &MessageController::forumSettingsReceived, this, &ForumController::showSettings);
+    connect(context_.messages, &MessageController::forumSettingsChanged, this, [this](const QString& channelId) {
         if (channelId == channel_ && forumOpen()) requestSettings();
     });
-    connect(messageController_, &MessageController::forumSettingsSaved, this, [this](bool ok, const QString& error) {
-        if (!ok) prompts_->warn(text("messageBox.forumFailed.title"), error);
+    connect(context_.messages, &MessageController::forumSettingsSaved, this, [this](bool ok, const QString& error) {
+        if (!ok) context_.prompts->warn(text("messageBox.forumFailed.title"), error);
     });
-    connect(messageController_, &MessageController::forumPostReceived, this, &ForumController::showPost);
-    connect(messageController_, &MessageController::forumPostFailed, this, [this](const QString&, const QString& error) {
-        if (forumOpen()) prompts_->warn(text("messageBox.forumFailed.title"), error);
+    connect(context_.messages, &MessageController::forumPostReceived, this, &ForumController::showPost);
+    connect(context_.messages, &MessageController::forumPostFailed, this, [this](const QString&, const QString& error) {
+        if (forumOpen()) context_.prompts->warn(text("messageBox.forumFailed.title"), error);
     });
-    connect(messageController_, &MessageController::forumSolveAnswered, this, [this](bool ok, const QString& error) {
-        if (!ok) prompts_->warn(text("messageBox.forumFailed.title"), error);
+    connect(context_.messages, &MessageController::forumSolveAnswered, this, [this](bool ok, const QString& error) {
+        if (!ok) context_.prompts->warn(text("messageBox.forumFailed.title"), error);
     });
-    connect(messageController_, &MessageController::forumTagsAnswered, this, [this](bool ok, const QString& error) {
-        if (!ok) prompts_->warn(text("messageBox.forumFailed.title"), error);
+    connect(context_.messages, &MessageController::forumTagsAnswered, this, [this](bool ok, const QString& error) {
+        if (!ok) context_.prompts->warn(text("messageBox.forumFailed.title"), error);
     });
-    connect(messageController_, &MessageController::forumPostChanged, this,
+    connect(context_.messages, &MessageController::forumPostChanged, this,
             [this](const QString& channelId, const QString& postId, const QJsonObject& state) {
         if (channelId != channel_) return;
 
@@ -171,7 +166,7 @@ void ForumController::connectSignals() {
             const bool wasSolved = forum::PostState::fromJson(listed->card()).solutionId != 0;
             listed->setCard(state);
             if (const bool solved = forum::PostState::fromJson(state).solutionId != 0; solved != wasSolved) solved_ += solved ? 1 : -1;
-            page_->forumView()->updateRow(rowOf(*listed));
+            context_.page->forumView()->updateRow(rowOf(*listed));
             if (!threadController_->forumOpen()) fillPanel();
         }
 
@@ -185,19 +180,19 @@ void ForumController::connectSignals() {
         }
 
         // A post the list does not show may belong on its first page now; only a list still on its first page can use that.
-        if (listed == shown_.end() && page_->forumView()->shownCount() <= forum::kPageSize) refresh_->start();
+        if (listed == shown_.end() && context_.page->forumView()->shownCount() <= forum::kPageSize) refresh_->start();
     });
 
     // A post made, or deleted, here: the list again.
-    connect(messageController_, &MessageController::channelMessageArrived, this, [this](const Message& m) {
+    connect(context_.messages, &MessageController::channelMessageArrived, this, [this](const Message& m) {
         if (m.channelId() == channel_ && m.kind() == forum::kForum) refresh_->start();
     });
-    connect(messageController_, &MessageController::messageDeleted, this, [this](const QString& messageId, const QString& channelId, bool) {
+    connect(context_.messages, &MessageController::messageDeleted, this, [this](const QString& messageId, const QString& channelId, bool) {
         if (channelId == channel_ && shown_.contains(messageId)) refresh_->start();
     });
 
     // Followers and replies of the post open, for its panel.
-    connect(messageController_, &MessageController::threadChanged, this, [this](const synapsys::model::Thread& t, const QString&) {
+    connect(context_.messages, &MessageController::threadChanged, this, [this](const synapsys::model::Thread& t, const QString&) {
         if (threadController_->forumOpen() && t.id == threadController_->openThreadId()) {
             fillPanel();
 
@@ -212,13 +207,13 @@ void ForumController::connectSignals() {
         if (!forumOpen()) return;
 
         // "New post" over the list, not over a post.
-        QPushButton* action = page_->channelBar()->actionButton();
+        QPushButton* action = context_.page->channelBar()->actionButton();
         if (action->property("owner").toString() == QLatin1String(kOwner))
-            action->setVisible(!threadController_->forumOpen() && session_->canIn(session_->currentChannelId(), model::CreateForumPosts));
+            action->setVisible(!threadController_->forumOpen() && context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts));
 
         const Message& open = threadController_->forumPost();
-        page_->channelBar()->setTrail(threadController_->forumOpen()
-            ? (open.id().isEmpty() ? QString() : synapsys::utils::cards::postOf(messageController_->decryptForDisplay(open)).title)
+        context_.page->channelBar()->setTrail(threadController_->forumOpen()
+            ? (open.id().isEmpty() ? QString() : synapsys::utils::cards::postOf(context_.messages->decryptForDisplay(open)).title)
             : QString());
 
         if (!threadController_->forumOpen()) participants_.clear();
@@ -231,7 +226,7 @@ void ForumController::connectSignals() {
     });
 
     // In a post's replies: its tags by name, and marking the one that solved it.
-    UiMessageView* replies = page_->threadPanel()->view();
+    UiMessageView* replies = context_.page->threadPanel()->view();
     auto* rows = static_cast<UiMessageDelegate*>(replies->itemDelegate());
     rows->setForumTagNames([this](const QString& id) { return tagName(id); });
 
@@ -241,24 +236,24 @@ void ForumController::connectSignals() {
         if (threadController_->forumOpen()) postMenu(threadController_->forumPost(), at.bottomLeft() + QPoint(0, 4), false);
     });
     connect(rows, &UiMessageDelegate::answerOrderRequested, this, &ForumController::chooseAnswerOrder);
-    connect(messageController_, &MessageController::forumVoteAnswered, this,
+    connect(context_.messages, &MessageController::forumVoteAnswered, this,
             [this](const QString& replyId, bool ok, int votes, bool voted, const QString& error) {
         if (!ok) {
-            prompts_->warn(text("messageBox.forumFailed.title"), error);
+            context_.prompts->warn(text("messageBox.forumFailed.title"), error);
             return;
         }
         threadController_->setAnswerVotes(replyId, votes, voted);
     });
-    connect(messageController_, &MessageController::forumVotesChanged, this,
+    connect(context_.messages, &MessageController::forumVotesChanged, this,
             [this](const QString& channelId, const QString& postId, const QString& replyId, int votes) {
         if (channelId != channel_ || !threadController_->forumOpen() || threadController_->forumPost().id() != postId) return;
         threadController_->setAnswerVotes(replyId, votes, std::nullopt);
     });
-    connect(messageController_, &MessageController::forumModerationAnswered, this,
+    connect(context_.messages, &MessageController::forumModerationAnswered, this,
             [this](quint32 magic, const QString&, bool ok, const QString& error) {
         if (!ok) {
             mergeInto_.clear();
-            prompts_->warn(text("messageBox.forumFailed.title"), error);
+            context_.prompts->warn(text("messageBox.forumFailed.title"), error);
             return;
         }
 
@@ -269,9 +264,9 @@ void ForumController::connectSignals() {
             openPost(into);
         }
     });
-    connect(messageController_, &MessageController::forumSimilarReceived, this, &ForumController::showSimilar);
-    uiController_->setMessageMenuExtension(replies, [this](QMenu& menu, const QModelIndex& index) { extendReplyMenu(menu, index); });
-    connect(uiController_, &UiController::postEditRequested, this, &ForumController::editPost);
+    connect(context_.messages, &MessageController::forumSimilarReceived, this, &ForumController::showSimilar);
+    context_.ui->setMessageMenuExtension(replies, [this](QMenu& menu, const QModelIndex& index) { extendReplyMenu(menu, index); });
+    connect(context_.ui, &UiController::postEditRequested, this, &ForumController::editPost);
 
     connect(files_, &ComposerAttachments::allUploaded, this, [this] {
         if (!pending_) return;
@@ -282,14 +277,14 @@ void ForumController::connectSignals() {
     connect(files_, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
         pending_ = false;
         files_->clear();
-        prompts_->warn(text("messageBox.forumFailed.title"), error);
+        context_.prompts->warn(text("messageBox.forumFailed.title"), error);
     });
 }
 
 // --- Where the reader is ---------------------------------------------------------
 
 void ForumController::placeChanged() {
-    QPushButton* action = page_->channelBar()->actionButton();
+    QPushButton* action = context_.page->channelBar()->actionButton();
     const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!forumOpen()) {
@@ -297,7 +292,7 @@ void ForumController::placeChanged() {
             action->hide();
             action->setProperty("owner", QVariant());
         }
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         channel_.clear();
         qa_ = false;
         threadController_->setForumAnswers(false);
@@ -306,10 +301,10 @@ void ForumController::placeChanged() {
 
     action->setProperty("owner", QString::fromLatin1(kOwner));
     action->setText(qa_ ? text("button.newQuestion") : text("button.newForumPost"));
-    action->setVisible(session_->canIn(session_->currentChannelId(), model::CreateForumPosts));
-    page_->setSidePanel(panel_);
+    action->setVisible(context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts));
+    context_.page->setSidePanel(panel_);
 
-    const QString channel = QString::number(session_->currentChannelId());
+    const QString channel = QString::number(context_.session->currentChannelId());
     if (channel == channel_) {
         // Only what may be done here changed.
         refreshPostMenu();
@@ -332,7 +327,7 @@ void ForumController::placeChanged() {
     threadController_->setForumAnswers(false);
     action->setText(text("button.newForumPost"));
 
-    ForumView* view = page_->forumView();
+    ForumView* view = context_.page->forumView();
     view->setAnswers(false);
     view->resetFilters();
     view->setTags({});
@@ -353,7 +348,7 @@ void ForumController::placeChanged() {
 void ForumController::requestList(int offset) {
     if (!forumOpen() || channel_.isEmpty()) return;
 
-    ForumView* view = page_->forumView();
+    ForumView* view = context_.page->forumView();
     QJsonObject request{ {"channelId", channel_}, {"sort", forum::sortKey(view->sort())}, {"offset", offset} };
     if (!view->tag().isEmpty()) request["tag"] = view->tag();
     if (!view->query().isEmpty()) request["query"] = view->query();
@@ -366,9 +361,9 @@ void ForumController::requestSettings() {
 }
 
 ForumView::Row ForumController::rowOf(const Message& sealed) const {
-    UiMessageModel* names = uiController_->getMessageModel();
+    UiMessageModel* names = context_.ui->getMessageModel();
 
-    const Message plain = messageController_->decryptForDisplay(sealed);
+    const Message plain = context_.messages->decryptForDisplay(sealed);
     const posts::PostText words = synapsys::utils::cards::postOf(plain);
     const forum::PostState state = forum::PostState::fromJson(sealed.card());
 
@@ -395,7 +390,7 @@ ForumView::Row ForumController::rowOf(const Message& sealed) const {
 }
 
 void ForumController::showList(const QJsonObject& page) {
-    ForumView* view = page_->forumView();
+    ForumView* view = context_.page->forumView();
 
     // Only the answer to what is asked now: not another forum's, nor an older filter's.
     if (page["channelId"].toString() != channel_ || page["sort"].toString() != forum::sortKey(view->sort())
@@ -431,9 +426,9 @@ void ForumController::showSettings(const QJsonObject& settings) {
 
     settings_ = forum::SettingsText{};
     const QString sealed = settings["content"].toString();
-    if (!sealed.isEmpty() && messageController_->hasChannelKey(channel_)) {
+    if (!sealed.isEmpty() && context_.messages->hasChannelKey(channel_)) {
         try {
-            const QString plain = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
+            const QString plain = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
             settings_ = forum::SettingsText::fromJson(QJsonDocument::fromJson(plain.toUtf8()).object());
         } catch (const std::exception&) {
             settings_ = forum::SettingsText{};
@@ -452,20 +447,20 @@ void ForumController::showSettings(const QJsonObject& settings) {
 
     // Its mode: its list's rows, a post's answers, and what its button makes.
     qa_ = settings["qa"].toBool();
-    page_->forumView()->setAnswers(qa_);
+    context_.page->forumView()->setAnswers(qa_);
     threadController_->setForumAnswers(qa_);
-    QPushButton* action = page_->channelBar()->actionButton();
+    QPushButton* action = context_.page->channelBar()->actionButton();
     if (action->property("owner").toString() == QLatin1String(kOwner))
         action->setText(qa_ ? text("button.newQuestion") : text("button.newForumPost"));
 
     QVector<QPair<QString, QString>> tags;
     for (const auto& t : std::as_const(settings_.tags)) tags.append({ t.id, t.name });
-    page_->forumView()->setTags(tags);
+    context_.page->forumView()->setTags(tags);
     fillPanel();
 
     // The rows say their tags by name: again, with these.
     if (!shown_.isEmpty()) requestList();
-    page_->threadPanel()->view()->viewport()->update();
+    context_.page->threadPanel()->view()->viewport()->update();
 }
 
 QString ForumController::tagName(const QString& id) const {
@@ -479,13 +474,13 @@ void ForumController::fillPanel() {
 
     panel_->clear();
     panel_->setTitle(threadController_->forumOpen() ? text("label.panelPostTitle") : text("label.panelForumTitle"));
-    const quint64 channel = session_->currentChannelId();
+    const quint64 channel = context_.session->currentChannelId();
 
     if (threadController_->forumOpen()) {
         // A post open: whether it is solved, who follows it, who wrote in it.
         const Message& post = threadController_->forumPost();
         const forum::PostState state = forum::PostState::fromJson(post.card());
-        UiMessageModel* names = uiController_->getMessageModel();
+        UiMessageModel* names = context_.ui->getMessageModel();
 
         // Where it stands, and who is in it: a tab each.
         const int statusTab = panel_->addTab(text("tab.postStatus"));
@@ -523,7 +518,7 @@ void ForumController::fillPanel() {
         }
 
         const synapsys::model::Thread thread = threadController_->knownThread(threadController_->openThreadId());
-        const quint64 me = static_cast<quint64>(session_->user().userId());
+        const quint64 me = static_cast<quint64>(context_.session->user().userId());
         const bool following = thread.followers.contains(me);
 
         QVBoxLayout* follow = panel_->addSection(text("label.followingCount").arg(thread.followers.size()), peopleTab);
@@ -563,7 +558,7 @@ void ForumController::fillPanel() {
         if (!names.isEmpty()) tags->addWidget(plainLabel(text("label.tagsHint"), "sidePanelMuted", panel_));
 
         // Beside the title, as the inbox has Mark all read.
-        if (session_->canIn(channel, model::ManageChannels)) {
+        if (context_.session->canIn(channel, model::ManageChannels)) {
             QPushButton* edit = panel_->addAction(text("button.panelEdit"));
             edit->setToolTip(text("button.editForumSettings"));
             connect(edit, &QPushButton::clicked, this, [this] {
@@ -571,13 +566,13 @@ void ForumController::fillPanel() {
                 auto* dialog = new ForumSettingsDialog(settings_, qa_);
 
                 connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
-                    if (channel != channel_ || !messageController_->hasChannelKey(channel)) return;
+                    if (channel != channel_ || !context_.messages->hasChannelKey(channel)) return;
 
                     const forum::SettingsText next = dialog->settings();
                     const QString plain = QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact));
-                    const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel)).msgEncrypt(plain.toStdString()));
+                    const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel)).msgEncrypt(plain.toStdString()));
                     if (sealed.size() > forum::kMaxSettingsContentChars) {
-                        prompts_->warn(text("messageBox.forumFailed.title"), text("messageBox.forumSettingsTooLong.body"));
+                        context_.prompts->warn(text("messageBox.forumFailed.title"), text("messageBox.forumSettingsTooLong.body"));
                         return;
                     }
 
@@ -587,7 +582,7 @@ void ForumController::fillPanel() {
                                                                  {"qa", dialog->qa()} });
                 });
 
-                synapsys::ui::Overlay::open(dialog, page_->window());
+                synapsys::ui::Overlay::open(dialog, context_.page->window());
             });
         }
     }
@@ -598,8 +593,8 @@ void ForumController::fillPanel() {
 
 bool ForumController::mayManagePost(const Message& post) const {
     if (post.id().isEmpty()) return false;
-    return post.userId() == static_cast<quint64>(session_->user().userId())
-        || session_->canIn(session_->currentChannelId(), model::ManageForumPosts);
+    return post.userId() == static_cast<quint64>(context_.session->user().userId())
+        || context_.session->canIn(context_.session->currentChannelId(), model::ManageForumPosts);
 }
 
 // --- Opening a post ---------------------------------------------------------------
@@ -643,7 +638,7 @@ void ForumController::showPost(const QJsonObject& answer) {
 // --- Writing ------------------------------------------------------------------------
 
 void ForumController::newPost() {
-    if (!forumOpen() || !session_->canIn(session_->currentChannelId(), model::CreateForumPosts) || pending_) return;
+    if (!forumOpen() || !context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts) || pending_) return;
 
     const QString channel = channel_;
     QVector<QPair<QString, QString>> tags;
@@ -685,20 +680,20 @@ void ForumController::newPost() {
         send(channel, dialog->title(), dialog->body(), dialog->tags());
     });
 
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void ForumController::send(const QString& channelId, const QString& title, const QString& body, const QStringList& tags) {
-    if (!socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
+    if (!context_.socket->isConnected() || !context_.messages->hasChannelKey(channelId)) return;
 
     const QString encoded = composer_->encodeOutgoing(body);
     const QString markup = MessageMarkup::withAttachments(files_->attachments(), MessageMarkup::withFiles(files_->files(), encoded));
     const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ title, markup }.toJson()).toJson(QJsonDocument::Compact));
-    const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+    const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 
     if (sealed.size() > kMaxSealedContent) {
         files_->clear();
-        prompts_->warn(text("messageBox.forumFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
+        context_.prompts->warn(text("messageBox.forumFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
         return;
     }
 
@@ -723,11 +718,11 @@ void ForumController::editPost(const QModelIndex& index) {
     const int row = model->rowForMessageId(index.data(UiMessageModel::MessageIdRole).toString());
     if (row < 0) return;
     const Message message = model->messages().at(row);
-    if (message.kind() != forum::kForum || message.userId() != static_cast<quint64>(session_->user().userId())) return;
+    if (message.kind() != forum::kForum || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
 
     const posts::PostText words = synapsys::utils::cards::postOf(message);
     const forum::PostState state = forum::PostState::fromJson(message.card());
-    UiMessageModel* names = uiController_->getMessageModel();
+    UiMessageModel* names = context_.ui->getMessageModel();
 
     // As it would have been typed: names for the tokens.
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(words.body)),
@@ -746,14 +741,14 @@ void ForumController::editPost(const QModelIndex& index) {
     const QStringList oldTags = state.tags;
 
     connect(dialog, &QDialog::accepted, this, [this, dialog, messageId, channelId, thread, pictures, files, oldTitle, oldTags] {
-        if (!socketManager_->isConnected() || !messageController_->hasChannelKey(channelId)) return;
+        if (!context_.socket->isConnected() || !context_.messages->hasChannelKey(channelId)) return;
 
         // What it carries stays: its words and title change.
         const QString markup = MessageMarkup::withAttachments(pictures, MessageMarkup::withFiles(files, composer_->encodeOutgoing(dialog->body())));
         const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ dialog->title(), markup }.toJson()).toJson(QJsonDocument::Compact));
-        const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+        const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
         if (sealed.size() > kMaxSealedContent) {
-            prompts_->warn(text("messageBox.forumFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
+            context_.prompts->warn(text("messageBox.forumFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
             return;
         }
 
@@ -765,11 +760,11 @@ void ForumController::editPost(const QModelIndex& index) {
         if (dialog->title() != oldTitle && !thread.isEmpty()) {
             send(MAGIC_THREAD_RENAME, QJsonObject{ {"threadId", thread}, {"name", dialog->title().simplified().left(synapsys::model::kThreadNameMax)} });
             if (threadController_->forumOpen() && QString::number(threadController_->openThreadId()) == thread)
-                page_->channelBar()->setTrail(dialog->title());
+                context_.page->channelBar()->setTrail(dialog->title());
         }
     });
 
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 // --- Menus ------------------------------------------------------------------------
@@ -781,31 +776,31 @@ void ForumController::showPostMenu(const QString& postId, const QPoint& globalPo
 }
 
 void ForumController::refreshPostMenu() {
-    auto* rows = page_->threadPanel()->view()->ownDelegate();
+    auto* rows = context_.page->threadPanel()->view()->ownDelegate();
     const Message& post = threadController_->forumPost();
-    const quint64 channel = session_->currentChannelId();
+    const quint64 channel = context_.session->currentChannelId();
     const bool shown = forumOpen() && threadController_->forumOpen() && !post.id().isEmpty()
-        && (post.userId() == static_cast<quint64>(session_->user().userId()) || session_->canIn(channel, model::PinMessages)
-            || session_->canIn(channel, model::ManageForumPosts));
+        && (post.userId() == static_cast<quint64>(context_.session->user().userId()) || context_.session->canIn(channel, model::PinMessages)
+            || context_.session->canIn(channel, model::ManageForumPosts));
 
     // The post's head is as tall as its row of chips, the button in it.
     rows->setForumMenu(shown);
-    page_->threadPanel()->view()->doItemsLayout();
+    context_.page->threadPanel()->view()->doItemsLayout();
 }
 
 void ForumController::postMenu(const Message& post, const QPoint& globalPos, bool open) {
     if (!forumOpen() || post.id().isEmpty()) return;
 
     const QString postId = post.id();
-    const quint64 channel = session_->currentChannelId();
-    const bool own = post.userId() == static_cast<quint64>(session_->user().userId());
+    const quint64 channel = context_.session->currentChannelId();
+    const bool own = post.userId() == static_cast<quint64>(context_.session->user().userId());
     const forum::PostState state = forum::PostState::fromJson(post.card());
     const bool pinned = state.pinned;
-    const bool moderates = session_->canIn(channel, model::ManageForumPosts);
+    const bool moderates = context_.session->canIn(channel, model::ManageForumPosts);
 
-    synapsys::ui::Menu menu(page_);
+    synapsys::ui::Menu menu(context_.page);
     if (open) menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.openPost"), this, [this, postId] { openPost(postId); });
-    if (session_->canIn(channel, model::PinMessages))
+    if (context_.session->canIn(channel, model::PinMessages))
         menu.addAction(synapsys::ui::menuIcon(u"pin"), pinned ? text("menu.unpinPost") : text("menu.pinPost"), this, [this, postId, pinned] {
             send(MAGIC_PIN_SET, QJsonObject{ {"messageId", postId}, {"pinned", !pinned} });
         });
@@ -830,8 +825,8 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
     if (own || moderates) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deletePost"), this, [this, postId, title = synapsys::utils::cards::postOf(
-                                                              messageController_->decryptForDisplay(post)).title] {
-            synapsys::ui::askToConfirm(page_, text("label.deletePostTitle"), text("label.deletePostBody").arg(title), [this, postId] {
+                                                              context_.messages->decryptForDisplay(post)).title] {
+            synapsys::ui::askToConfirm(context_.page, text("label.deletePostTitle"), text("label.deletePostBody").arg(title), [this, postId] {
                 send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", postId}, {"channelId", channel_} });
             });
         }), u"del");
@@ -845,7 +840,7 @@ void ForumController::pickPost(const Message& post, quint32 magic) {
     if (!forumOpen() || post.id().isEmpty()) return;
     if (picker_) picker_->reject();
 
-    const QString title = synapsys::utils::cards::postOf(messageController_->decryptForDisplay(post)).title;
+    const QString title = synapsys::utils::cards::postOf(context_.messages->decryptForDisplay(post)).title;
     const int replies = forum::PostState::fromJson(post.card()).replies;
     const bool duplicate = magic == MAGIC_FORUM_DUPLICATE;
     auto* dialog = duplicate
@@ -874,7 +869,7 @@ void ForumController::pickPost(const Message& post, quint32 magic) {
         }
     });
 
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
     ask(QString());
 }
 
@@ -894,7 +889,7 @@ void ForumController::pickerPage(const QJsonObject& page) {
 
         ForumPostPickDialog::Choice c;
         c.id = sealed.id();
-        c.title = synapsys::utils::cards::postOf(messageController_->decryptForDisplay(sealed)).title;
+        c.title = synapsys::utils::cards::postOf(context_.messages->decryptForDisplay(sealed)).title;
         c.solved = state.solutionId != 0;
         c.replies = state.replies;
         choices.append(c);
@@ -915,7 +910,7 @@ void ForumController::showSimilar(const QJsonObject& answer) {
         const forum::PostState state = forum::PostState::fromJson(sealed.card());
         ForumPostDialog::Similar p;
         p.id = sealed.id();
-        p.title = synapsys::utils::cards::postOf(messageController_->decryptForDisplay(sealed)).title;
+        p.title = synapsys::utils::cards::postOf(context_.messages->decryptForDisplay(sealed)).title;
         p.solved = state.solutionId != 0;
         p.replies = state.replies;
         if (!p.title.isEmpty()) posts.append(p);
@@ -933,7 +928,7 @@ void ForumController::vote(const QModelIndex& index) {
 void ForumController::chooseAnswerOrder(const QRect& globalRect) {
     if (!threadController_->forumOpen()) return;
 
-    synapsys::ui::Menu menu(page_);
+    synapsys::ui::Menu menu(context_.page);
     QAction* votes = menu.addAction(text("menu.answersByVotes"), this, [this] {
         threadController_->setAnswerOrder(ThreadController::AnswerOrder::Votes);
     });
@@ -970,8 +965,8 @@ void ForumController::extendReplyMenu(QMenu& menu, const QModelIndex& index) {
 }
 
 void ForumController::send(quint32 magic, const QJsonObject& request) {
-    if (!socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+    if (!context_.socket->isConnected()) return;
+    context_.socket->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }
 
 }

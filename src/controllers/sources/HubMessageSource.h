@@ -10,14 +10,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class HubMessageSource
-     * @brief Posts, edits and takes down posts in the open hub channel, and loads older ones.
-     *
-     * What it is given to send is already in the hub's words (its mention tokens). An edit keeps the post's file
-     * tokens and files; a take-down is the author's delete, a moderator's removal of another's post, or the unsending
-     * of a post still waiting ("hubwait-<opId>").
-     */
+    /** Posts, edits and takes down posts in the open hub channel, and loads older ones. */
     class HubMessageSource : public MessageSource {
         Q_OBJECT
     public:

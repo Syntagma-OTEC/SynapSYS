@@ -131,6 +131,14 @@ void ClientSession::setMyCalendarOpen(bool open) {
     emit myCalendarOpenChanged(open);
 }
 
+void ClientSession::clearPlace() {
+    const PlaceTurn turn(this);
+    setCurrentChannelId(0);
+    setCurrentDmPeerId(QString());
+    setCurrentNotebookId(QString());
+    setMyCalendarOpen(false);
+}
+
 void ClientSession::setCurrentDmPeerId(const QString& peerUserId) {
     const PlaceTurn turn(this);
     if (!peerUserId.isEmpty()) {

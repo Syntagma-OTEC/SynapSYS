@@ -63,7 +63,7 @@ namespace {
     /** @return The words of another view's own context: the local call views say the same things. */
     QString wordsOf(const char* context, const char* key) { return QCoreApplication::translate(context, key); }
 
-    /** @brief Whose the header's Join voice and Start streaming are while a hub streaming channel is open (17h-fix). */
+    /** @brief Whose the header's Join voice and Start streaming are while a hub streaming channel is open. */
     constexpr const char* kBarOwner = "hubstream";
 
     /** @brief How long after a call ended "left" the hub list is looked at: a hub left or an out comes with it. */
@@ -183,7 +183,7 @@ void HubCallUi::connectSignals() {
         refreshPage();
     });
 
-    // The channel page's own call panels (17h-fix): shared with the home channels' controllers, so each click is taken
+    // The channel page's own call panels: shared with the home channels' controllers, so each click is taken
     // here only while a hub channel is the page (StreamViewController and VoiceViewController leave them alone then).
     const auto mine = [this] { return page_ && page_->isHubShown(); };
 
@@ -281,7 +281,7 @@ void HubCallUi::connectSignals() {
         emit openChannelRequested(place.hubKey(), place.channel);
     });
 
-    // A streaming channel's header buttons (17h-fix), only while they are this controller's: Join voice, Start streaming.
+    // A streaming channel's header buttons, only while they are this controller's: Join voice, Start streaming.
     ChannelBar* bar = page_->channelBar();
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
         if (bar->secondaryButton()->property("owner").toString() != QLatin1String(kBarOwner)) return;
@@ -488,7 +488,7 @@ void HubCallUi::showOpen() {
         return;
     }
 
-    // The channel page's own call panels (17h-fix), as a channel's: the rooms over the posts, or the streams with the
+    // The channel page's own call panels, as a channel's: the rooms over the posts, or the streams with the
     // posts in the right column's Chat tab (HubUiController shows that column's People and Chat).
     banners->setCallNote(blockedWhy(place.hubKey()));
     page_->streamPanel()->setVisible(place.streaming);
@@ -771,7 +771,7 @@ void HubCallUi::applyStreamSound() {
 
 void HubCallUi::openGoLive(bool camera) {
     if (!page_) return;
-    // In the call; or, for the open streaming channel, from outside it: joined to watch once the picker says what (17h-fix).
+    // In the call; or, for the open streaming channel, from outside it: joined to watch once the picker says what.
     const HubCallPlace open = placeOf(hubs_->openHub(), hubs_->openChannel());
     const bool outside = !open.isEmpty() && open.streaming && !inCall(open) && page_->isHubShown();
     if (!outside && (!voice_->inHubCall() || voice_->phase() != VoiceController::Phase::In)) return;

@@ -16,14 +16,11 @@ class QTimer;
 
 namespace synapsys::controller {
 
-    /**
-     * @class SendWaitGate
-     * @brief Holds back "waiting" for young sends, and says when to look again.
-     */
+    /** Holds back "waiting" for young sends, and says when to look again. */
     class SendWaitGate : public QObject {
         Q_OBJECT
     public:
-        /** @brief How old a send is before it shows as waiting (17h-fix). */
+        /** @brief How old a send is before it shows as waiting. */
         static constexpr qint64 kShownAfterMs = 5000;
 
         explicit SendWaitGate(QObject* parent = nullptr);

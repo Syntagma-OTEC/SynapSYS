@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/ForwardDialog.h"
 #include "src/utils/MessageMarkup.h"
@@ -52,17 +54,13 @@ namespace synapsys::controller {
         Q_OBJECT
 
     public:
-        ForwardController(ChatPage* page, UiController* uiController, ChannelController* channelController,
-                          ThreadController* threadController, DmMessageController* dmMessages,
-                          DmConversationController* dmConversations, network::SocketManager* socketManager,
-                          network::AttachmentTransfer* transfer, session::ClientSession* session, ui::IUserPrompts* prompts,
-                          QObject* parent = nullptr);
+        ForwardController(const ControllerContext& context, ThreadController* threadController, DmMessageController* dmMessages, DmConversationController* dmConversations, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
         /**
-         * @brief Whether a conversation may take this forward (17g-3): never one the home server closed; a linked
+         * @brief Whether a conversation may take this forward: never one the home server closed; a linked
          *        server's person only while files go to them and each file fits their cap.
          * @param check Given the person's store key and the sizes of the files the forward carries (none for words).
          */
@@ -77,6 +75,9 @@ namespace synapsys::controller {
         UiMessageDelegate::ForwardSource describe(const QVariantMap& source) const;
 
     private:
+
+        const ControllerContext context_;
+
         std::function<bool(const QString&, const QVector<qint64>&)> dmTargetCheck_;
         /** @brief The message being forwarded. */
         struct Source {
@@ -146,17 +147,10 @@ namespace synapsys::controller {
 
         /** @return Whether the channel holds back a second message for a while: slow mode, and not one who manages it. */
         bool isSlow(quint64 channelId) const;
-
-        ChatPage*                    page_;
-        UiController*                uiController_;
-        ChannelController*           channelController_;
         ThreadController*            threadController_;
         DmMessageController*         dmMessages_;
         DmConversationController*    dmConversations_;
-        network::SocketManager*      socketManager_;
         network::AttachmentTransfer* transfer_;
-        session::ClientSession*      session_;
-        ui::IUserPrompts*            prompts_;
 
         int nextId_ = 0;
         QHash<int, Forward> forwards_;

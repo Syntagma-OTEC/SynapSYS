@@ -198,7 +198,7 @@ bool SavedAdapter::apply(const Context&, const QString& key, const QJsonValue& v
     return true;
 }
 
-// --- First contact (17b) -----------------------------------------------------------------
+// --- First contact -----------------------------------------------------------------
 
 QMap<QString, QJsonValue> HintAdapter::items(const Context& ctx, const QString& within) const {
     QMap<QString, QJsonValue> out;
@@ -239,7 +239,7 @@ bool PrefAdapter::apply(const Context&, const QString& key, const QJsonValue& va
     return true;
 }
 
-// --- The DM identity (17d-3) -------------------------------------------------------------
+// --- The DM identity -------------------------------------------------------------
 
 QMap<QString, QJsonValue> IdentityAdapter::items(const Context& ctx, const QString& within) const {
     QMap<QString, QJsonValue> out;

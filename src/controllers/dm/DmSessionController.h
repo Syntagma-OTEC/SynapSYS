@@ -57,8 +57,8 @@ class DmSessionController : public QObject {
 public:
     /**
      * @brief The policy gates (DmGates.h): closed conversations keep a linked server's person's device sessions until a
-     *        new accept reopens them (17g-3); friends are accepted unasked, "Only friends" drops strangers from linked
-     *        servers, and friend requests show under Friends (17h).
+     *        new accept reopens them; friends are accepted unasked, "Only friends" drops strangers from linked
+     *        servers, and friend requests show under Friends.
      */
     void setGates(DmGates gates) { Q_ASSERT(gates.wired()); gates_ = std::move(gates); }
 
@@ -105,7 +105,7 @@ public:
         QHash<QString, Part> parts; ///< One per device of the person that was asked, by device id.
         bool ephemeral = false;     ///< Whether we asked for no history.
 
-        /** @brief What a request to a device on a linked server sends with the first message (17g-2). */
+        /** @brief What a request to a device on a linked server sends with the first message. */
         struct RemotePart {
             QByteArray ephemeralPublicKey;
             qint64 spkKeyId = 0;
@@ -116,7 +116,7 @@ public:
         bool remote = false;                    ///< To someone on a linked server: the ratchets are stored at once.
         bool firstSent = false;                 ///< Its requests went, with the first message.
         QHash<QString, RemotePart> remoteParts; ///< By device id, until the first message goes.
-        bool quiet = false;                     ///< A friend request's (17h): no row while it waits.
+        bool quiet = false;                     ///< A friend request's: no row while it waits.
     };
 
     /**
@@ -141,10 +141,10 @@ public:
         QObject*                parent = nullptr
     );
 
-    // --- Friends (17h) ----------------------------------------------------------------------------------------
+    // --- Friends ----------------------------------------------------------------------------------------
 
     /**
-     * @brief A friend request to someone on this server with no conversation (17h): their bundle is fetched, a session per
+     * @brief A friend request to someone on this server with no conversation: their bundle is fetched, a session per
      *        device of theirs made at once (no one-time prekeys, so their devices can read it before accepting), and
      *        friendFirstReady() says the friend request may go as the request's first message. No row, nothing opened.
      * @param linkFp A contact link's identity fingerprint: keys that are not its are refused before anything is pinned
@@ -153,7 +153,7 @@ public:
     void startFriendRequest(const QString& userId, const QByteArray& linkFp = QByteArray());
 
     /**
-     * @brief A friend request to a linked server's person (17h): looked up quietly; friendLookupDone() says how it went.
+     * @brief A friend request to a linked server's person: looked up quietly; friendLookupDone() says how it went.
      * @param linkFp As for startFriendRequest(): keys that are not the link's end it with kFriendKeyMismatch, nothing pinned.
      */
     void lookupRemoteForFriend(const QString& name, const QString& alias, const QByteArray& linkFp = QByteArray());
@@ -167,7 +167,7 @@ public:
      */
     bool conversationAgreed(const QString& peer);
 
-    /** @return Whether the request out to @p peer is a friend request's, waiting without a row (17h). */
+    /** @return Whether the request out to @p peer is a friend request's, waiting without a row. */
     bool quietRequestTo(const QString& peer);
 
     /** @brief Drops the request held from @p userId without a word to them (Ignore); one's other devices drop theirs. */
@@ -225,7 +225,7 @@ public:
      */
     void resetDeviceSession(const QString& userId, const QString& deviceId);
 
-    // --- First contact (17b-1) ---
+    // --- First contact ---
 
     /** @return The safety number of the conversation with a pinned peer; empty when none is pinned. */
     QString safetyNumberFor(const QString& userId) const;
@@ -263,11 +263,11 @@ public:
     /** @brief Declines the request held from a person, and says so to them and to one's other devices. */
     void declineHeld(const QString& userId);
 
-    /** @brief Opens the safety words of a conversation (17b): the header, the banner, the list's menu. */
+    /** @brief Opens the safety words of a conversation: the header, the banner, the list's menu. */
     void openSafetyWords(const QString& userId) { showSafetyNumber(userId); }
 
     /**
-     * @brief Looks someone up on a linked server (17g-2): "name@alias" typed in the quick switcher.
+     * @brief Looks someone up on a linked server: "name@alias" typed in the quick switcher.
      *
      * Found, the conversation opens and waits for its first message, which goes with the request. Not
      * found, nothing is sent and the request is shown as sent (remoteLookupDone NotFound): the client never
@@ -276,7 +276,7 @@ public:
     void lookupRemote(const QString& name, const QString& alias);
 
     /**
-     * @brief Looks up a contact link's person on a linked server (17g-3b): nothing is set up, pinned or sent; the
+     * @brief Looks up a contact link's person on a linked server: nothing is set up, pinned or sent; the
      *        answer is checked under that server's key against the link's identity fingerprint and said with
      *        remoteLinkChecked(). A Match keeps the keys for openFromLink().
      * @param name The link's username.
@@ -302,7 +302,7 @@ public:
     bool requestOutstanding(const QString& peer);
 
     /**
-     * @brief Keeps the first message to an address nobody was found at (17g-2b): it never leaves this device, and
+     * @brief Keeps the first message to an address nobody was found at: it never leaves this device, and
      *        the conversation shows "Request sent" as a found one does.
      * @return Whether one was waiting for it.
      */
@@ -310,20 +310,20 @@ public:
 
     /**
      * @brief Makes a request whose first message was not sent (refused or expired) wait for it again, with the
-     *        same device requests (17g-2b, Retry).
+     *        same device requests.
      * @return Whether it does now (false: none went, it was answered, or its sessions are gone).
      */
     bool reopenFirst(const QString& peer);
 
     /**
      * @brief Another device of one's own sent a request to a linked server's person (@p pending), or it ended there
-     *        (17g-2b): this device shows the same outstanding request, "Request sent", until the accept that reaches
+     *: this device shows the same outstanding request, "Request sent", until the accept that reaches
      *        every own device (found) — or for good (an address nobody was found at).
      */
     void takeRemotePendingElsewhere(const QString& peer, bool pending);
 
     /**
-     * @brief Sends the requests to someone on a linked server, carrying their first message (17g-2).
+     * @brief Sends the requests to someone on a linked server, carrying their first message.
      * @param peer Their store key.
      * @param first dmwire::firstMessage() of it, their devices' keys only.
      * @return Whether the requests went (false: none waited for it).
@@ -361,7 +361,7 @@ public slots:
     void endDmSession(const QString& peerUserId);
 
     /**
-     * @brief Cancels a request this account sent (17g-3b), once the user says so ("Cancel request?").
+     * @brief Cancels a request this account sent, once the user says so ("Cancel request?").
      *
      * The server is told when anything reached it (cancelSendsEnd()); the pending request, its kept keys and first
      * message, the conversation's stores and the sends followed to them go; the row goes; one's other devices are told
@@ -441,7 +441,7 @@ public slots:
     void onDmSessionEndNoticed(const QString& fromUserId);
 
     /**
-     * @brief The home server closed the conversation with a linked server's person (17g-3): their account is gone
+     * @brief The home server closed the conversation with a linked server's person: their account is gone
      *        there, or this server's operator blocked them. No word of theirs will come, so this one ends it here:
      *        the device sessions and the agreement go, a held request from them goes without a word, a request out
      *        to them is dropped. The row stays until the next start, its history with the line that closes it
@@ -455,14 +455,14 @@ public slots:
 
 signals:
     /**
-     * @brief A lookup on a linked server is answered, or could not be asked (17g-2).
+     * @brief A lookup on a linked server is answered, or could not be asked.
      * @param address "name@alias" as typed.
      * @param status How it went; Found opens the conversation besides.
      */
     void remoteLookupDone(const QString& address, synapsys::controller::dmwire::Lookup::Status status);
 
     /**
-     * @brief A contact link's lookup on a linked server came back (17g-3b).
+     * @brief A contact link's lookup on a linked server came back.
      * @param name The username asked for.
      * @param alias The server's alias here.
      * @param outcome A network::contact::RemoteLinkOutcome.
@@ -473,19 +473,19 @@ signals:
     void remoteLinkChecked(const QString& name, const QString& alias, int outcome, const QString& peer,
                            const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
 
-    /** @brief A request this account sent was canceled here or on another own device (17g-3b): its sends are forgotten. */
+    /** @brief A request this account sent was canceled here or on another own device: its sends are forgotten. */
     void requestCanceled(const QString& peerUserId);
 
-    /** @brief A request to a linked server's person went with its first message, or ended (17g-2b): one's other devices are told. */
+    /** @brief A request to a linked server's person went with its first message, or ended: one's other devices are told. */
     void remotePendingChanged(const QString& peer, bool pending);
 
-    /** @brief A lookup opened a conversation with @p peer, named @p name (17g-2b): one's other devices are told the name. */
+    /** @brief A lookup opened a conversation with @p peer, named @p name: one's other devices are told the name. */
     void remoteNameLearned(const QString& peer, const QString& name);
 
     /** @brief A held request from a linked server was accepted: its first message is read now, through the new session. */
     void firstMessageAccepted(const synapsys::controller::dmwire::Incoming& message);
 
-    /** @brief A held request's first message was opened for its preview (17g-2). */
+    /** @brief A held request's first message was opened for its preview. */
     void heldPreviewChanged(const QString& userId, const QString& preview);
 
     /**
@@ -495,7 +495,7 @@ signals:
      */
     void conversationVerifiedChanged(const QString& peerUserId, bool verified);
 
-    /** @brief The identity asked for by fetchIdentity() came, signed by the server (17b). */
+    /** @brief The identity asked for by fetchIdentity() came, signed by the server. */
     void identityFetched(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
 
     /** @brief The identity asked for by fetchIdentity() did not come, or was not signed by the server. */
@@ -550,7 +550,7 @@ signals:
     void dmSessionEstablished(const QString& peerUserId, bool ephemeral);
 
     /**
-     * @brief A request this account sent was accepted, and a session with each device asked is kept (17d-3, E2).
+     * @brief A request this account sent was accepted, and a session with each device asked is kept.
      *
      * The other side holds no chain to send on until something comes from
      * here: an empty control goes to each of those devices at once.
@@ -593,22 +593,22 @@ signals:
      */
     void peerDevicesChanged(const QString& userId, bool added, bool removed);
 
-    /** @brief startFriendRequest() / lookupRemoteForFriend() set up the sessions: the friend request may go first (17h). */
+    /** @brief startFriendRequest() / lookupRemoteForFriend() set up the sessions: the friend request may go first. */
     void friendFirstReady(const QString& peer);
 
-    /** @brief startFriendRequest() could not set anything up: @p error is the server's word or a client one (17h). */
+    /** @brief startFriendRequest() could not set anything up: @p error is the server's word or a client one. */
     void friendFirstFailed(const QString& peer, const QString& error);
 
     /**
-     * @brief A lookupRemoteForFriend() ended (17h). @p peer is their store key when found (friendFirstReady() follows), or
+     * @brief A lookupRemoteForFriend() ended. @p peer is their store key when found (friendFirstReady() follows), or
      *        an address nobody was found at kept by nobody; @p status a dmwire::Lookup::Status.
      */
     void friendLookupDone(const QString& name, const QString& alias, const QString& peer, int status);
 
-    /** @brief A held request's first message is a friend request (17h): it belongs under Friends › Pending. */
+    /** @brief A held request's first message is a friend request: it belongs under Friends › Pending. */
     void friendRequestHeld(const QString& peer, qint64 atMs);
 
-    /** @brief A request held here went without an answer (its sender canceled it, or it was dropped) (17h). */
+    /** @brief A request held here went without an answer (its sender canceled it, or it was dropped). */
     void heldRequestGone(const QString& peer);
 
 private slots:
@@ -638,7 +638,7 @@ private slots:
      * @param signPublicKey Their Ed25519 identity key.
      * @param timestampMs When the server assembled the response.
      * @param serverSignature The server's signature over it.
-     * @param log Its proof in the key log (17b-2); missing or bad, refused as a bad signature is.
+     * @param log Its proof in the key log; missing or bad, refused as a bad signature is.
      */
     void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
@@ -799,23 +799,23 @@ private:
     /** @brief See setGates(). */
     DmGates gates_;
 
-    /** @brief People on this server a friend request is being set up for: their bundle is for that (17h). */
+    /** @brief People on this server a friend request is being set up for: their bundle is for that. */
     QSet<QString> friendFirst_;
 
-    /** @brief Remote lookups (tag/name) asked for a friend request: answered by friendLookupDone(), never a row (17h). */
+    /** @brief Remote lookups (tag/name) asked for a friend request: answered by friendLookupDone(), never a row. */
     QSet<QString> friendLookups_;
 
     /** @brief A contact link's identity fingerprint per friend request being set up (by user id, or tag/name): checked
-     *         against the keys found before anything is pinned (17h). */
+     *         against the keys found before anything is pinned. */
     QHash<QString, QByteArray> friendPins_;
 
-    /** @brief When this device canceled a request, by peer: an accept crossing the cancel is not taken (17h). */
+    /** @brief When this device canceled a request, by peer: an accept crossing the cancel is not taken. */
     QHash<QString, qint64> canceledAt_;
 
     /** @brief Held requests not shown yet: their preview says whether they are friend requests (17h, settleHidden()). */
     QSet<QString> hiddenHeld_;
 
-    /** @brief Sessions for a friend request to someone on this server, made from a verified bundle (17h). */
+    /** @brief Sessions for a friend request to someone on this server, made from a verified bundle. */
     void setUpLocalFirst(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified);
 
     /** @brief Whether @p userId is a friend, and a request of theirs is accepted unasked. */
@@ -892,7 +892,7 @@ private:
      */
     void showSafetyNumber(const QString& userId);
 
-    /** @brief Holds a pending request for verification, in place of asking (17b); its frame is let go. */
+    /** @brief Holds a pending request for verification, in place of asking; its frame is let go. */
     void holdRequest(const QString& fromUserId);
 
     /** @brief Identities asked for by fetchIdentity(), not answered yet. */
@@ -920,20 +920,20 @@ private:
     /** @brief Opens a held request's first message with this device's signed prekey alone, for its preview. */
     void previewHeld(const QString& userId, const QByteArray& dhPublicKey);
 
-    /** @brief After a preview (17h): a friend request goes under Friends; anything else held hidden is shown, or dropped. */
+    /** @brief After a preview: a friend request goes under Friends; anything else held hidden is shown, or dropped. */
     void settleHidden(const QString& userId, bool friendRequest);
 
     /** @brief Reads back requests made ready for a first message before a restart; whether any wait. */
     bool restorePendingFirst(const QString& peer);
 
-    /** @brief Drops a request this account sent, on this device only: keys zeroed, stores, row (17g-3b). */
+    /** @brief Drops a request this account sent, on this device only: keys zeroed, stores, row. */
     void dropOutgoingRequest(const QString& peerUserId);
 
     /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
     void setUpRemote(const dmwire::Bundle& bundle, bool quiet = false);
 
     /**
-     * @brief A lookup found nobody at @p name on the server aliased @p alias (17g-2b): the same pending conversation
+     * @brief A lookup found nobody at @p name on the server aliased @p alias: the same pending conversation
      *        a found one opens, under peer::unansweredKey(); its first message stays here.
      */
     void setUpUnanswered(const QString& name, const QString& alias);
@@ -942,7 +942,7 @@ private:
     struct RemoteLookup {
         QString name;
         QString alias;
-        QByteArray linkIdentityFp;   ///< A contact link's lookup (17g-3b): what it pins; empty for a typed name.
+        QByteArray linkIdentityFp;   ///< A contact link's lookup: what it pins; empty for a typed name.
         QByteArray linkServerFp;     ///< A contact link's lookup: its server part (16 bytes).
         QString tag;                 ///< The server asked (its tag).
         quint64 seq = 0;             ///< When it was asked: the server answers in order, the oldest of a name first.
@@ -951,7 +951,7 @@ private:
     /** @brief Asks a linked server for a person; @p linkIdentityFp non-empty for a contact link's lookup. */
     void askRemote(const QString& name, const QString& alias, const QByteArray& linkIdentityFp, const QByteArray& linkServerFp);
 
-    /** @brief Contact links' lookups (17g-3b), apart from typed ones: the same name on the same server never mixes them. */
+    /** @brief Contact links' lookups, apart from typed ones: the same name on the same server never mixes them. */
     QHash<QString, RemoteLookup> linkLookups_;
 
     /** @brief Accepts this device sent, by person, with when (protocol 62: a NO_REQUEST answer acts only on these). */

@@ -307,7 +307,7 @@ void DmCallController::call(const QString& peer, bool video) {
         return;
     }
 
-    // Across servers: on whose LiveKit the call lives, or none at all (17g-4).
+    // Across servers: on whose LiveKit the call lives, or none at all.
     const bool remote = peers::isRemote(peer);
     const Host host = remote ? hostFor(peer) : Host::Mine;
     if (host == Host::None) {
@@ -438,7 +438,7 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
             return;
         }
 
-        // Across servers the ring says whose server hosts the call; one that does not is missed (17g-4).
+        // Across servers the ring says whose server hosts the call; one that does not is missed.
         const Host host = peers::isRemote(peer) ? voice::callpeers::hostOfRing(signal["host"].toString(), false) : Host::Mine;
         if (host == Host::None) {
             if (!handled_.contains(id)) {
@@ -449,7 +449,7 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
             return;
         }
 
-        // Hosted here it needs this server's voice, hosted there its relay (17g-4b): without it nothing rings, and the
+        // Hosted here it needs this server's voice, hosted there its relay: without it nothing rings, and the
         // conversation says why it was missed.
         // Not while this side rings them too: that is glare, which onRing settles.
         const bool glare = call_.peer == peer && call_.outgoing;
@@ -475,7 +475,7 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
         call_.since.start();
         ringTimer_->stop();
 
-        // The ticket was refused while it rang (17g-4): asked again now that they are in.
+        // The ticket was refused while it rang: asked again now that they are in.
         if (call_.joinLater) {
             call_.joinLater = false;
             switching_ = true;
@@ -770,7 +770,7 @@ VoiceFace DmCallController::faceOf(const QString& key) const {
         f.username = members_->usernameOf(userId);
         f.avatar = members_->avatarOf(userId);
     } else if (const QString hash = network::PlexusPeersStore::instance().profileOf(key).avatarHash; !hash.isEmpty()) {
-        // A linked server's person: their picture as their server last gave it (17g-3a), drawn under name@alias once it
+        // A linked server's person: their picture as their server last gave it, drawn under name@alias once it
         // is held and decoded (AvatarCache::avatarReady draws it again); their initial until then.
         f.avatar = utils::AvatarStore::instance().get(hash);
     }
@@ -846,8 +846,8 @@ void DmCallController::refreshBar() {
     const bool conversation = session_->isInDmConversation() && peers::isKey(open) && !peers::isUnanswered(open);
     const bool busyWithThem = !call_.peer.isEmpty() && call_.peer == open;
 
-    // With someone on a linked server only when one of the two servers can host it and the other relay (17g-4); else
-    // shown off, saying why (17g-4b).
+    // With someone on a linked server only when one of the two servers can host it and the other relay; else
+    // shown off, saying why.
     const QString unavailable = conversation && peers::isRemote(open) && hostFor(open) == Host::None
                               ? text("label.callRemoteUnavailable").arg(serverOf(open)) : QString();
     page_->channelBar()->setCallButtons(conversation && voice_->available(), !busyWithThem, unavailable);

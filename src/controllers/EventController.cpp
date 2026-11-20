@@ -253,7 +253,7 @@ void EventController::onRegisterSuccessful(
 void EventController::onBackupCodesRegenerated(const QStringList& backupCodes) {
     auto* page = new RecoveryDetailsPage(RecoveryDetailsPage::Occasion::NewBackupCodes, QString(), backupCodes, QStringList());
 
-    // A device that made room for this one, or Start over (17d-3); made anew for a device's removal: the
+    // A device that made room for this one, or Start over; made anew for a device's removal: the
     // removed device knew the old codes' key.
     if (const QString line = leadLine_ ? leadLine_() : QString(); !line.isEmpty())
         page->setLeadLine(line);

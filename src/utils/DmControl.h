@@ -44,24 +44,24 @@ namespace synapsys::utils::DmControl {
         React,         ///< The sender reacts to a message, either side's; parseReaction() says which and with what.
         Unreact,       ///< The sender takes a reaction back; parseReaction() says which and with what.
         Call,          ///< A call's ring, answer or end; parseCall() says which.
-        VerifyCall,    ///< The sender opened "Compare safety words" in the conversation's call (17b); parseVerifyCall().
-        LogHead,       ///< The sender's latest head of the server's key log, in a verified conversation (17b-2); parseLogHead().
-        PeerHead,      ///< A named server's head as the sender holds it, in a verified conversation with a linked server's person (17g-2b); parsePeerHead().
-        Friend,        ///< A friend request or its answer (17h); parseFriend(). Never shown, never unread.
-        Presence,      ///< The sender's online, away or offline, for a friend it shares it with (17h); parsePresence().
+        VerifyCall,    ///< The sender opened "Compare safety words" in the conversation's call; parseVerifyCall().
+        LogHead,       ///< The sender's latest head of the server's key log, in a verified conversation; parseLogHead().
+        PeerHead,      ///< A named server's head as the sender holds it, in a verified conversation with a linked server's person; parsePeerHead().
+        Friend,        ///< A friend request or its answer; parseFriend(). Never shown, never unread.
+        Presence,      ///< The sender's online, away or offline, for a friend it shares it with; parsePresence().
 
         // Between one's own devices only (linked devices, 17d), over the self-session:
 
         RequestAnswered, ///< Another own device answered a person's request; parseRequestAnswered().
-        PeerName,        ///< Another own device learned a linked server's person's username (17g-2b); parsePeerName().
-        PeerPending,     ///< Another own device's request to a linked server's person went, or ended (17g-2b); parsePeerPending().
-        RequestCanceled, ///< Another own device canceled a request it sent (17g-3b); parseRequestCanceled().
+        PeerName,        ///< Another own device learned a linked server's person's username; parsePeerName().
+        PeerPending,     ///< Another own device's request to a linked server's person went, or ended; parsePeerPending().
+        RequestCanceled, ///< Another own device canceled a request it sent; parseRequestCanceled().
         DeviceName,      ///< Another own device was named or renamed; parseDeviceName().
         AccountKeys,     ///< The account keys were replaced; parseAccountKeys().
         AccountKeysAck,  ///< Another own device holds the account keys of a version; parseAccountKeysAck().
-        SyncHead,        ///< Another own device's head in the sync log (17d-2); parseSyncHead().
-        KeysNeed,        ///< Another own device meets log entries under an SK it lacks (17d-3); parseKeysNeed().
-        KeysNone         ///< Another own device holds no SK of a version asked for either (17d-3); parseKeysNone().
+        SyncHead,        ///< Another own device's head in the sync log; parseSyncHead().
+        KeysNeed,        ///< Another own device meets log entries under an SK it lacks; parseKeysNeed().
+        KeysNone         ///< Another own device holds no SK of a version asked for either; parseKeysNone().
     };
 
     /** @brief Starts every marker, and nothing typed. */
@@ -203,7 +203,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    // --- Comparing safety words in a call (17b) ------------------------------------------
+    // --- Comparing safety words in a call ------------------------------------------
 
     /** @brief Starts "Compare safety words": the other side's call view opens the same panel. */
     inline QString verifyCallPrefix() { return QString(kLead) + QLatin1String("verify-call:"); }
@@ -227,7 +227,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    // --- Key log heads swapped in verified conversations (17b-2) ---------------------------
+    // --- Key log heads swapped in verified conversations ---------------------------
 
     /** @brief Starts a key log head: the sender's latest, which the receiver checks against its own. */
     inline QString logHeadPrefix() { return QString(kLead) + QLatin1String("log-head:"); }
@@ -257,7 +257,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    // --- A linked server's head, in a conversation with its person (17g-2b) ------------
+    // --- A linked server's head, in a conversation with its person ------------
 
     /** @brief Starts a peer head: a named server's head as the sender holds it, which the receiver checks against its own. */
     inline QString peerHeadPrefix() { return QString(kLead) + QLatin1String("peer-head:"); }
@@ -287,7 +287,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    // --- Friends (17h) ------------------------------------------------------------------
+    // --- Friends ------------------------------------------------------------------
 
     /** @brief Starts a friend marker: "friend:" and compact JSON {"kind":"friend/request"|"friend/accept"}. */
     inline QString friendPrefix() { return QString(kLead) + QLatin1String("friend:"); }
@@ -363,7 +363,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    // --- The empty control (17d) -----------------------------------------------------
+    // --- The empty control -----------------------------------------------------
 
     /**
      * @brief A marker that says nothing: sent once over sessions just set up.
@@ -377,7 +377,7 @@ namespace synapsys::utils::DmControl {
     /** @return Whether @p plaintext is the empty control. */
     inline bool isEmptyControl(const QString& plaintext) { return plaintext == encodeEmpty(); }
 
-    // --- Own-device markers (17d) ---------------------------------------------------
+    // --- Own-device markers ---------------------------------------------------
 
     /** @brief Starts a request-answered marker: "request-answered:<peerUserId>:accept|reject". */
     inline QString requestAnsweredPrefix() { return QString(kLead) + QLatin1String("request-answered:"); }
@@ -401,7 +401,7 @@ namespace synapsys::utils::DmControl {
     /** @brief The longest own-device marker read; account keys are about 150 characters. */
     inline constexpr int kMaxOwnMarker = 1024;
 
-    /** @brief Starts a peer-name marker: "peer-name:<remote store key>:<username>" (17g-2b). */
+    /** @brief Starts a peer-name marker: "peer-name:<remote store key>:<username>". */
     inline QString peerNamePrefix() { return QString(kLead) + QLatin1String("peer-name:"); }
 
     /** @brief Tells one's other devices a linked server's person's username, as a lookup gave it here. */
@@ -423,7 +423,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    /** @brief Starts a request-canceled marker: "request-canceled:<store key>" (17g-3b). */
+    /** @brief Starts a request-canceled marker: "request-canceled:<store key>". */
     inline QString requestCanceledPrefix() { return QString(kLead) + QLatin1String("request-canceled:"); }
 
     /** @brief Tells one's other devices that a request this account sent to @p peerKey was canceled here. */
@@ -440,7 +440,7 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    /** @brief Starts a peer-pending marker: "peer-pending:<remote store key>:on|off" (17g-2b). */
+    /** @brief Starts a peer-pending marker: "peer-pending:<remote store key>:on|off". */
     inline QString peerPendingPrefix() { return QString(kLead) + QLatin1String("peer-pending:"); }
 
     /** @brief Tells one's other devices that a request to a linked server's person went (on) or is over (off). */
@@ -608,7 +608,7 @@ namespace synapsys::utils::DmControl {
     }
 
     /**
-     * @brief Asks one's other devices for the sync key of @p version, which this one lacks (17d-3).
+     * @brief Asks one's other devices for the sync key of @p version, which this one lacks.
      *
      * A sibling holding it answers with the account-keys marker, its ring
      * carrying that version (AccountKeys::toJson(keys, true)).
@@ -627,7 +627,7 @@ namespace synapsys::utils::DmControl {
     }
 
     /**
-     * @brief Answers a keys-need marker this device cannot answer with keys (17d-3).
+     * @brief Answers a keys-need marker this device cannot answer with keys.
      *
      * Sent only by a device whose newest SK is at least @p version: a gap in
      * its own ring, not keys it has yet to receive. The asker may then fold

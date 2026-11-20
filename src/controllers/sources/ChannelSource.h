@@ -21,10 +21,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class ChannelSource
-     * @brief Where a channel's views get what they show and ask what they may do.
-     */
+    /** Where a channel's views get what they show and ask what they may do. */
     class ChannelSource : public QObject {
         Q_OBJECT
     public:

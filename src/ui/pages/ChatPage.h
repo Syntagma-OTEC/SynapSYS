@@ -111,28 +111,31 @@ public:
     /** @return The Personal tab's list of notebooks. */
     PersonalList* personalList() const { return personalList_; }
 
-    /** @return The Messages tab's card: New message, Requests and the conversations (17g-2b). */
+    /** @return The Messages tab's card: New message, Requests and the conversations. */
     MessagesList* messagesList() const { return messagesList_; }
 
-    /** @return The Requests view (17g-2b), a middle page. */
+    /** @return The Requests view, a middle page. */
     RequestsView* requestsView() const { return requestsView_; }
 
-    /** @return The Friends page (17h), a middle page. */
+    /** @return The Friends page, a middle page. */
     FriendsView* friendsView() const { return friendsView_; }
 
-    /** @brief Shows the Friends page in the middle (17h). */
+    /** @brief Shows the Friends page in the middle. */
     void showFriends();
 
-    /** @return Whether the Friends page is the middle page (17h). */
+    /** @brief No row chosen in the channel list and, with @p conversations, the conversation list; quietly. */
+    void clearChosenRows(bool conversations = true);
+
+    /** @return Whether the Friends page is the middle page. */
     bool isFriendsShown() const;
 
     /** @return The members column: the users tree, framed by what a place says of its members. */
     MembersPanel* membersPanel() const { return membersPanel_; }
 
-    /** @return The Hubs tab's page of the left column (17g-5). */
+    /** @return The Hubs tab's page of the left column. */
     HubsPage* hubsPage() const { return hubsPage_; }
 
-    /** @return What an open hub channel says over the channel's list (17g-5). */
+    /** @return What an open hub channel says over the channel's list. */
     HubBanners* hubBanners() const { return hubBanners_; }
 
     /** @brief Shows the open hub channel in the middle: the channel's list and composer, its banners over them. */
@@ -141,16 +144,13 @@ public:
     /** @brief The hub channel is no longer the place open (another place opened over the same list). */
     void leaveHub();
 
-    /**
-     * @brief Moves the chat (the messages, the typing line, the composer and what takes its place) onto the
-     *        streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it.
-     */
+    /** Moves the chat (the messages, the typing line, the composer and what takes its place) onto the streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it. */
     void setChatBeside(bool beside);
 
     /** @return Whether a hub channel is shown in the middle. */
     bool isHubShown() const;
 
-    /** @brief Shows the Requests view in the middle (17g-2b). */
+    /** @brief Shows the Requests view in the middle. */
     void showRequests();
 
     /** @return Whether the Requests view is the middle page. */
@@ -191,7 +191,7 @@ public:
     NoticeBar* noticeBar() const { return noticeBar_; }
 
     /**
-     * @brief Shows or hides the gap banner over a kept conversation (17d-2): entries of another
+     * @brief Shows or hides the gap banner over a kept conversation: entries of another
      *        device of the account the server has not handed over yet. Never closes the composer.
      */
     void setSyncGapShown(bool shown);
@@ -200,7 +200,7 @@ public:
     QFrame* syncGapBanner() const { return syncGapBanner_; }
 
     /**
-     * @brief Shows or hides the quiet "Not verified yet" banner over a conversation (17b, board UnverifiedBanner).
+     * @brief Shows or hides the quiet "Not verified yet" banner over a conversation.
      * @param peerName Who it is with: shown as text.
      */
     void setFirstContactShown(bool shown, const QString& peerName = QString(), bool remote = false);
@@ -208,7 +208,7 @@ public:
     /** @return The unverified banner, for the UI harness. */
     QFrame* firstContactBanner() const { return firstContactBanner_; }
 
-    /** @brief What the key log banner over a conversation says (17b-2). */
+    /** @brief What the key log banner over a conversation says. */
     enum class KeyLogBanner {
         Hidden,
         Alarm,          ///< Red, board KeyLogAlarm: the log contradicts itself.
@@ -219,7 +219,7 @@ public:
      * @brief Shows the key log banner over a conversation, or hides it: never dismissible.
      * @param peerName For the alarm, the conversation whose head disagreed, shown as text; empty when this device
      *        found it itself.
-     * @param serverName For the alarm about a linked server's log (17g-2): its alias here; empty for this server's.
+     * @param serverName For the alarm about a linked server's log: its alias here; empty for this server's.
      */
     void setKeyLogBanner(KeyLogBanner banner, const QString& peerName = QString(), const QString& serverName = QString());
 
@@ -338,19 +338,10 @@ public:
     /** @return The panel in the members list's place; nullptr while it is the list. */
     QWidget* sidePanel() const { return sidePanel_; }
 
-    /**
-     * @brief What the right column shows: the members list, or one of the panels that take its place. The search,
-     *        the pins, the inbox and the threads each have a button over the column; a thread opens from a message.
-     */
+    /** What the right column shows: the members list, or one of the panels that take its place. */
     enum class RightPanel { Members, Search, Pins, Inbox, Threads, Thread };
 
-    /**
-     * @brief Shows @p panel in the members list's place, or puts it away again (what was under it comes back).
-     *
-     * A thread can also sit in the middle instead (setThreadInMiddle()). The search, the pins, the inbox and the
-     * threads go over an open thread, and closing them comes back to it. Members shows the list (or the side
-     * panel in its place) with nothing over it; putting it away does nothing.
-     */
+    /** Shows @p panel in the members list's place, or puts it away again (what was under it comes back). */
     void show(RightPanel panel, bool shown = true);
 
     /** @return Whether @p panel is up: for a thread, whether one is open, shown or under one of the lists. */
@@ -404,13 +395,13 @@ signals:
     /** @brief The key log alarm's Details. */
     void keyLogAlarmDetailsClicked();
 
-    /** @brief The Requests view became the middle page, or stopped being it (17g-2b). */
+    /** @brief The Requests view became the middle page, or stopped being it. */
     void requestsShownChanged(bool shown);
 
-    /** @brief A hub channel became the middle page, or stopped being it (17g-5). */
+    /** @brief A hub channel became the middle page, or stopped being it. */
     void hubShownChanged(bool shown);
 
-    /** @brief The Friends page became the middle page, or stopped being it (17h). */
+    /** @brief The Friends page became the middle page, or stopped being it. */
     void friendsShownChanged(bool shown);
 
 protected:
@@ -476,12 +467,12 @@ private:
     SidebarSwitch*  sidebarSwitch_ = nullptr;
     QStackedWidget* sidebarPages_  = nullptr;
     PersonalList*   personalList_  = nullptr;   ///< The Personal tab's page of sidebarPages_.
-    MessagesList*   messagesList_  = nullptr;   ///< The Messages tab's page of sidebarPages_ (17g-2b).
-    RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page (17g-2b).
-    FriendsView*    friendsView_   = nullptr;   ///< The Friends page (17h).
-    HubsPage*       hubsPage_      = nullptr;   ///< The Hubs tab's page of sidebarPages_ (17g-5).
+    MessagesList*   messagesList_  = nullptr;   ///< The Messages tab's page of sidebarPages_.
+    RequestsView*   requestsView_  = nullptr;   ///< The Requests view's middle page.
+    FriendsView*    friendsView_   = nullptr;   ///< The Friends page.
+    HubsPage*       hubsPage_      = nullptr;   ///< The Hubs tab's page of sidebarPages_.
     MembersPanel*   membersPanel_  = nullptr;   ///< The members list's page of the right column.
-    HubBanners*     hubBanners_    = nullptr;   ///< Over the list while a hub channel is open (17g-5).
+    HubBanners*     hubBanners_    = nullptr;   ///< Over the list while a hub channel is open.
     bool            hubOpen_       = false;     ///< showHub() until leaveHub().
     bool            hubShownSaid_  = false;     ///< What hubShownChanged() last said.
 
@@ -540,10 +531,10 @@ private:
     QLabel* keyLogAlarmText_ = nullptr;
     QPushButton* keyLogAlarmDetails_ = nullptr;
     QString keyLogAlarmPeer_;
-    QString keyLogAlarmServer_;   ///< The linked server the alarm is about (17g-2); empty for this one.
+    QString keyLogAlarmServer_;   ///< The linked server the alarm is about; empty for this one.
     KeyLogBanner keyLogBanner_ = KeyLogBanner::Hidden;
     QFrame* firstContactBanner_ = nullptr;
-    QPushButton* firstContactDismiss_ = nullptr;   ///< The banner's cross; hidden for a linked server's person (17g-2b).
+    QPushButton* firstContactDismiss_ = nullptr;   ///< The banner's cross; hidden for a linked server's person.
     bool firstContactRemote_ = false;              ///< The banner shows the stronger nudge for a linked server's person.
     QLabel* firstContactIcon_ = nullptr;
     QLabel* firstContactText_ = nullptr;

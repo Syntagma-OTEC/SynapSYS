@@ -139,7 +139,7 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
         if (started_ || !session_.mayView || session_.itemId.isEmpty()) return;
 
         accepted_ = session_.itemId;
-        showMessage(QCoreApplication::translate("VideoPlayer", "label.fileDownloading").arg(0), true);
+        showMessage(QCoreApplication::translate("VideoPlayerDialog", "label.fileDownloading").arg(0), true);
         AttachmentFiles::instance().fetch(session_.video, false);
         refreshFile();
     });
@@ -165,7 +165,7 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
     volume_ = new QSlider(Qt::Horizontal, this);
     volume_->setRange(0, 100);
     volume_->setFixedWidth(80);
-    volume_->setToolTip(QCoreApplication::translate("VideoPlayer", "tooltip.volume"));
+    volume_->setToolTip(QCoreApplication::translate("VideoPlayerDialog", "tooltip.volume"));
     everyoneLabel_ = new QLabel(text("label.watchEveryonePause"), this);
     everyoneLabel_->setObjectName(QStringLiteral("watchLine"));
     everyone_ = new ToggleSwitch(this);
@@ -214,7 +214,7 @@ WatchView::WatchView(QWidget* parent) : QFrame(parent) {
     connect(player_, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error e, const QString&) {
         if (e == QMediaPlayer::NoError) return;
         release();
-        showMessage(QCoreApplication::translate("VideoPlayer", "label.videoCannotPlay"), false);
+        showMessage(QCoreApplication::translate("VideoPlayerDialog", "label.videoCannotPlay"), false);
         report(QStringLiteral("failed"), 0);
     });
     connect(&AttachmentFiles::instance(), &AttachmentFiles::changed, this, [this](const QString& id) {
@@ -362,21 +362,21 @@ void WatchView::refreshFile() {
         return;
     }
     if (st.state == AttachmentFiles::State::Failed) {
-        showMessage(QCoreApplication::translate("VideoPlayer", "label.fileUnavailable"), false);
+        showMessage(QCoreApplication::translate("VideoPlayerDialog", "label.fileUnavailable"), false);
         report(QStringLiteral("failed"), 0);
         return;
     }
 
     const int percent = st.total > 0 ? int(100 * st.received / st.total) : 0;
     progress_->setValue(percent);
-    showMessage(QCoreApplication::translate("VideoPlayer", "label.fileDownloading").arg(percent), true);
+    showMessage(QCoreApplication::translate("VideoPlayerDialog", "label.fileDownloading").arg(percent), true);
     report(QStringLiteral("loading"), percent);
 }
 
 void WatchView::start() {
     reader_ = AttachmentFiles::instance().openReader(session_.video, false, this);
     if (!reader_) {
-        showMessage(QCoreApplication::translate("VideoPlayer", "label.videoCannotPlay"), false);
+        showMessage(QCoreApplication::translate("VideoPlayerDialog", "label.videoCannotPlay"), false);
         report(QStringLiteral("failed"), 0);
         return;
     }
@@ -386,7 +386,7 @@ void WatchView::start() {
     const Sniff::Container container = Sniff::container(reader_->read(Sniff::kHeadBytes));
     if (container == Sniff::Container::Unknown || !reader_->seek(0)) {
         release();
-        showMessage(QCoreApplication::translate("VideoPlayer", "label.videoNotAVideo"), false);
+        showMessage(QCoreApplication::translate("VideoPlayerDialog", "label.videoNotAVideo"), false);
         report(QStringLiteral("failed"), 0);
         return;
     }

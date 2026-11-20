@@ -261,17 +261,7 @@ void NotesController::open(const QString& notebookId) {
     page->showMessages();
 
     // Neither a channel nor a conversation is the open one: their lists show none chosen.
-    {
-        const QSignalBlocker hold(ui_->channelTree->selectionModel());
-        ui_->channelTree->selectionModel()->clearCurrentIndex();
-    }
-    ui_->channelTree->clearSelection();
-    ui_->channelTree->viewport()->update();
-    {
-        const QSignalBlocker hold(ui_->dmConversationsView->selectionModel());
-        ui_->dmConversationsView->selectionModel()->clearCurrentIndex();
-    }
-    ui_->dmConversationsView->clearSelection();
+    page->clearChosenRows();
 
     session_->setCurrentChannelId(0);
     session_->setCurrentDmPeerId(QString());

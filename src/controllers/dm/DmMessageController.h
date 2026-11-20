@@ -255,13 +255,13 @@ public slots:
      * @brief Writes a call's line into the conversation: kept with its history when both sides keep it.
      * @param peerUserId The other participant.
      * @param outcome "ended:<seconds>", "missed", "declined", "noanswer", or "unavailable:<alias>": a ring from a linked
-     *        server's person this server cannot take (17g-4b), with their server's alias here (empty: "their server").
+     *        server's person this server cannot take, with their server's alias here (empty: "their server").
      * @param byMe Whether this side did it (declined) or started the call.
      */
     void recordCall(const QString& peerUserId, const QString& outcome, bool byMe);
 
     /**
-     * @brief Asks the other side's call view to open "Compare safety words" too (17b).
+     * @brief Asks the other side's call view to open "Compare safety words" too.
      * @param peerUserId The other participant.
      * @param nonce 32 lower-case hex digits, fresh for each opening.
      * @return false if it could not be sealed or sent.
@@ -277,13 +277,13 @@ public slots:
     bool sendFriendMarker(const QString& peerUserId, const QString& marker);
 
     /**
-     * @return How many DMs other than presence this device sent in the last @p windowMs before @p nowMs (17h): presence
+     * @return How many DMs other than presence this device sent in the last @p windowMs before @p nowMs: presence
      *         waits behind them, as the account's DM budget is shared (CHAT_RATE_LIMIT).
      */
     int sentWithin(qint64 nowMs, qint64 windowMs) const;
 
     /**
-     * @brief Tells a verified conversation this device's latest key log head (17b-2), nothing shown.
+     * @brief Tells a verified conversation this device's latest key log head, nothing shown.
      * @param peerUserId The other side.
      * @param payload The head, as keylog::gossipPayload() writes it.
      * @return false if it is not a well-formed marker, or could not be sealed or sent.
@@ -292,7 +292,7 @@ public slots:
 
     /**
      * @brief Tells a verified conversation with a linked server's person a server's head as this device holds it
-     *        (17g-2b, "peer-head:"), nothing shown.
+     *, nothing shown.
      * @param peerUserId The other side (a remote store key).
      * @param payload The server and head, as keylog::peerHeadPayload() writes them.
      * @return false if it is not a well-formed marker, not such a conversation, or could not be sealed or sent.
@@ -300,20 +300,20 @@ public slots:
     bool sendPeerHead(const QString& peerUserId, const QString& payload);
 
     /**
-     * @brief Writes "Verified with robin's contact link" into the conversation (17b).
+     * @brief Writes "Verified with robin's contact link" into the conversation.
      * @param peerUserId The person whose link was opened.
      */
     void recordVerifiedByLink(const QString& peerUserId);
 
     /**
      * @brief Writes "<alias>'s key changed. This conversation was with its old key." into a conversation with a
-     *        person on a linked server whose key was replaced (17g-2); once per conversation (PlexusPeersStore).
+     *        person on a linked server whose key was replaced; once per conversation (PlexusPeersStore).
      */
     void recordServerKeyChanged(const QString& peerUserId, const QString& alias);
 
     /**
      * @brief After recordServerKeyChanged(): the person was verified with a contact link for their server's old key
-     *        (17g-3b), so the verification says nothing about whoever answers under the new one.
+     *, so the verification says nothing about whoever answers under the new one.
      */
     void recordLinkKeyOld(const QString& peerUserId);
 
@@ -321,7 +321,7 @@ public slots:
     void forgetSendsTo(const QString& peerUserId);
 
     /**
-     * @brief Writes the line that closes a conversation with a linked server's person (17g-3): "<name@alias> can no
+     * @brief Writes the line that closes a conversation with a linked server's person: "<name@alias> can no
      *        longer be reached here; write again to start a new request." or "Your server blocked <name@alias>."
      * @param peerUserId Their store key.
      * @param forgotten Their account is gone there (END forgotten), else this server's operator blocked them.
@@ -358,7 +358,7 @@ public slots:
     void onSessionsStarted(const QString& userId);
 
     /**
-     * @brief A request sent from here was accepted (17d-3, E2): an empty control to each of the peer's
+     * @brief A request sent from here was accepted: an empty control to each of the peer's
      *        devices at once, so the accepting side has a chain and can write first.
      * @param userId Who accepted.
      */
@@ -388,11 +388,11 @@ public:
     /** @return Whether the gates say @p peerUserId's conversation is closed (DmGates::closedFor()). */
     bool isClosed(const QString& peerUserId) const { return gates_.closedFor(peerUserId); }
 
-    /** @return What a linked server's person's stickers, mentions, channels and roles become here (17g-3), translated. */
+    /** @return What a linked server's person's stickers, mentions, channels and roles become here, translated. */
     static plexuspeople::NeutralWords neutralWords();
 
     /**
-     * @brief How a request to someone on a linked server takes its first message (17g-2): DmSessionController's.
+     * @brief How a request to someone on a linked server takes its first message: DmSessionController's.
      * @param awaiting Whether a request to the peer waits for its first message.
      * @param sendFirst Sends the requests with it (dmwire::firstMessage()); false when none waited.
      */
@@ -400,14 +400,14 @@ public:
                              std::function<bool(const QString&, const QJsonObject&)> sendFirst);
 
     /**
-     * @brief The rest of a request's first message (17g-2b): DmSessionController's.
+     * @brief The rest of a request's first message: DmSessionController's.
      * @param keepHere Keeps the first message to an address nobody was found at (it never leaves); false when none waited.
      * @param reopen Makes a request whose first message was not sent wait for it again (Retry); false when it cannot.
      */
     void setFirstMessageHooks(std::function<bool(const QString&)> keepHere, std::function<bool(const QString&)> reopen);
 
     /**
-     * @brief Retry under a message to a linked server's person that was refused or expired (17g-2b): sealed again
+     * @brief Retry under a message to a linked server's person that was refused or expired: sealed again
      *        with the same message id and a new send id (17g-2a decision 8); a first message goes with its requests again.
      * @return Whether it went on its way.
      */
@@ -416,7 +416,7 @@ public:
     /** @brief Puts what is known of the sends to @p peerUserId into the open conversation's rows (opened again, 17g-2b). */
     void showSendStates(const QString& peerUserId);
 
-    /** @brief Reads the account's kept send states back (17g-2b), once its vault is open. */
+    /** @brief Reads the account's kept send states back, once its vault is open. */
     void loadSendStates();
 
     /** @brief Writes what is pending and forgets every send state (sign-out). */
@@ -431,10 +431,10 @@ public:
     /** @return The file the account's send states are kept in. */
     static QString sendStatesPath(const QString& accountId);
 
-    /** @brief A held request's first message, now that its session is made: read like any message (17g-2). */
+    /** @brief A held request's first message, now that its session is made: read like any message. */
     void takeFirstMessage(const synapsys::controller::dmwire::Incoming& message) { onDmMessageReceived(message); }
 
-    /** @brief Where each send to someone on a linked server stands, by its send id (17g-2). */
+    /** @brief Where each send to someone on a linked server stands, by its send id. */
     const dmwire::SendStates& sendStates() const { return sendStates_; }
 
     /** @brief The home server queued a remote send (SEND_RESPONSE {queued, sendId}). */
@@ -452,7 +452,7 @@ public:
     /** @brief MAGIC_PLEXUS_DM_STATUS: a remote send was delivered, expired or refused. */
     void onPlexusStatus(const synapsys::controller::dmwire::Status& status);
 
-    /** @brief A message another device of the account kept, read from the sync log or a sibling (17d-2). */
+    /** @brief A message another device of the account kept, read from the sync log or a sibling. */
     struct SyncedMessage {
         QString id;
         bool own = false;         ///< Written by this account (else by the peer).
@@ -482,7 +482,7 @@ public:
 
 signals:
     /**
-     * @brief A send to someone on a linked server changed state (17g-2): the state lines of 17g-2b read it.
+     * @brief A send to someone on a linked server changed state: the state lines read it.
      * @param peerUserId The conversation.
      * @param messageId The message it carries; empty for a control.
      * @param state An int of dmwire::SendState.
@@ -510,36 +510,36 @@ signals:
     void callSignalReceived(const QString& peerUserId, const QJsonObject& signal, qint64 sentAtMs);
 
     /**
-     * @brief The other side opened "Compare safety words" in the conversation's call (17b).
+     * @brief The other side opened "Compare safety words" in the conversation's call.
      * @param peerUserId Who sent it.
      * @param nonce What tells this opening from the next.
      */
     void verifyCallReceived(const QString& peerUserId, const QString& nonce);
 
     /**
-     * @brief The other side of a conversation told its latest key log head (17b-2); copies from one's own devices never come here.
+     * @brief The other side of a conversation told its latest key log head; copies from one's own devices never come here.
      * @param peerUserId Who sent it.
      * @param payload What the marker carries; KeyLogController reads and checks it.
      */
     void logHeadReceived(const QString& peerUserId, const QString& payload);
 
-    /** @brief A friend request (@p accept false) or its answer came from @p peerUserId (17h); FriendsController's. */
+    /** @brief A friend request (@p accept false) or its answer came from @p peerUserId; FriendsController's. */
     void friendMarkerReceived(const QString& peerUserId, bool accept, qint64 sentAtMs);
 
-    /** @brief A friend's presence came from one of their devices (17h): online, away or offline until @p untilMs. */
+    /** @brief A friend's presence came from one of their devices: online, away or offline until @p untilMs. */
     void presenceReceived(const QString& peerUserId, const QString& deviceId, const QString& state, qint64 untilMs,
                           qint64 sentAtMs);
 
     /** @brief Another device of one's own sent its presence to a friend (its copy, 17h): which of them refreshes it. */
     void ownPresenceSeen(const QString& deviceId, const QString& state, qint64 untilMs);
 
-    /** @brief Another device of one's own says a request to a linked server's person went (or ended) (17g-2b). */
+    /** @brief Another device of one's own says a request to a linked server's person went (or ended). */
     void remotePendingElsewhere(const QString& peerUserId, bool pending);
 
-    /** @brief Another own device canceled the request it sent to @p peerUserId (17g-3b, "request-canceled:"). */
+    /** @brief Another own device canceled the request it sent to @p peerUserId. */
     void requestCanceledElsewhere(const QString& peerUserId);
 
-    /** @brief A linked server's person told a server's head as they hold it (17g-2b); KeyLogController checks it. */
+    /** @brief A linked server's person told a server's head as they hold it; KeyLogController checks it. */
     void peerHeadReceived(const QString& peerUserId, const QString& payload);
 
     /**
@@ -575,7 +575,7 @@ signals:
     /**
      * @brief Another device of one's own sent the account keys (after a device was removed).
      * @param stored Whether they were taken (not older, not conflicting).
-     * @param ringGrew Whether an SK came that this device did not hold, even with an older pair (17d-3).
+     * @param ringGrew Whether an SK came that this device did not hold, even with an older pair.
      */
     void accountKeysReceived(bool stored, bool ringGrew);
 
@@ -691,8 +691,8 @@ private:
         quint64 seq = 0;       ///< Its number on the wire, for matching the server's answer; 0 before it went.
         qint64 sinceMs = 0;    ///< When it started waiting, or was sent.
         qint64 firstMs = 0;    ///< When it was first handed over to be sent.
-        QString sendId;        ///< To a linked server's person (17g-2): this send's id; a new one each time it goes.
-        QStringList files;     ///< To a linked server's person (17g-3): the attachment ids its home server pushes first.
+        QString sendId;        ///< To a linked server's person: this send's id; a new one each time it goes.
+        QStringList files;     ///< To a linked server's person: the attachment ids its home server pushes first.
     };
 
     /** @brief Records a remote send's state and tells the message model and whoever listens. */
@@ -718,7 +718,7 @@ private:
     /** @brief Writes the send states now (sealed under the master key; only conversations that keep history). */
     void saveSendStates();
 
-    /** @brief Kept here instead of sent, for an address nobody was found at (17g-2b): edits, deletes, reactions, later messages. */
+    /** @brief Kept here instead of sent, for an address nobody was found at: edits, deletes, reactions, later messages. */
     void keepUnansweredHere(const Outgoing& out);
     std::function<bool(const QString&)> reopenFirst_;
 

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "src/controllers/ControllerContext.h"
+
 #include "src/model/Docs.h"
 #include "src/utils/DocsText.h"
 
@@ -56,9 +58,7 @@ namespace synapsys::controller {
     class DocsController : public QObject {
         Q_OBJECT
     public:
-        DocsController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                       network::SocketManager* socketManager, session::ClientSession* session,
-                       network::AttachmentTransfer* transfer, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        DocsController(const ControllerContext& context, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -68,6 +68,9 @@ namespace synapsys::controller {
         void setMaxFileBytes(qint64 bytes);
 
     private:
+
+        const ControllerContext context_;
+
         /** @brief A page as this client knows it: what the server says, and its title opened. */
         struct Page {
             model::docs::PageInfo info;
@@ -223,13 +226,7 @@ namespace synapsys::controller {
         void send(quint32 magic, const QJsonObject& request);
 
         /** @brief Held weakly: the window may go before the session's and the server's last signals reach this. */
-        QPointer<ChatPage>      page_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
         network::AttachmentTransfer* transfer_;
-        ui::IUserPrompts*       prompts_;
 
         SidePanel* panel_ = nullptr;
         QTimer*    renew_ = nullptr;

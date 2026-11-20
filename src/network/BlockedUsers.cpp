@@ -48,7 +48,7 @@ void BlockedUsers::reset(const QJsonArray& blocks) {
         const QString id = o.value("userId").toString();
         const qint64 at = qMax<qint64>(0, o.value("at").toString().toLongLong());
 
-        // A linked server's person (17g-3): by their server's fingerprint, never read as someone here.
+        // A linked server's person: by their server's fingerprint, never read as someone here.
         if (o.contains("server")) {
             const Pending p{ peer::normalFingerprint(o.value("server").toString()), id, at };
             if (p.fingerprint.isEmpty() || !model::ids::isUserId(id) || id.toULongLong() >= (quint64(1) << 63)) continue;
@@ -58,7 +58,7 @@ void BlockedUsers::reset(const QJsonArray& blocks) {
         if (model::ids::isUserId(id)) blocks_.insert(id, at);
     }
 
-    // What only this device holds is no server's to say (17g-7): kept through every login's list.
+    // What only this device holds is no server's to say: kept through every login's list.
     for (auto it = local_.constBegin(); it != local_.constEnd(); ++it)
         if (blocks_.size() < kMaxEntries) blocks_.insert(it.key(), it.value());
 

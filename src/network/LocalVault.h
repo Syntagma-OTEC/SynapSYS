@@ -390,7 +390,7 @@ namespace synapsys::network {
          */
         static QString boundServer(const QString& accountId);
 
-        // --- Backup-code wraps (17c, gone since 17d-3) -------------------------------
+        // --- Backup-code wraps -------------------------------
 
         /**
          * @brief Removes the backup-code wraps a vault from before 17d-3 holds.

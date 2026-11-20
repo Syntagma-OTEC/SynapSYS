@@ -171,47 +171,6 @@ void MembersPanel::showFacts(const QVector<Fact>& facts) {
     factsLayout_->addStretch(1);
 }
 
-bool MembersPanel::showsFacts() const {
-    return !factsScroll_->isHidden();
-}
-
-QModelIndex MembersPanel::rowOf(const QString& server, const QString& userId) const {
-    const QAbstractItemModel* rows = list_->model();
-    if (!rows) return {};
-    for (int g = 0; g < rows->rowCount(); ++g) {
-        const QModelIndex group = rows->index(g, 0);
-        for (int r = 0; r < rows->rowCount(group); ++r) {
-            const QModelIndex row = rows->index(r, 0, group);
-            if (row.data(UsersTreeModel::PeerServerRole).toString() == server && row.data(UsersTreeModel::PeerUserRole).toString() == userId)
-                return row;
-        }
-    }
-    return {};
-}
-
-QStringList MembersPanel::texts() const {
-    QStringList out{ frame_.title };
-    if (showsFacts()) {
-        for (const Fact& fact : frame_.facts) out << fact.text;
-        return out;
-    }
-
-    out << frame_.count;
-    if (const QAbstractItemModel* rows = list_->model()) {
-        for (int g = 0; g < rows->rowCount(); ++g) {
-            const QModelIndex group = rows->index(g, 0);
-            out << group.data(Qt::DisplayRole).toString();
-            for (int r = 0; r < rows->rowCount(group); ++r) {
-                const QModelIndex row = rows->index(r, 0, group);
-                out << row.data(UsersTreeModel::ShownNameRole).toString() + QStringLiteral(" / ")
-                           + row.data(UsersTreeModel::DetailRole).toString();
-            }
-        }
-    }
-    out << frame_.note;
-    return out;
-}
-
 void MembersPanel::changeEvent(QEvent* event) {
     noteIcon_->setPixmap(synapsys::ui::iconPixmap(u"info", 16, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
                                                   devicePixelRatioF()));

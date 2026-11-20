@@ -19,10 +19,7 @@ namespace synapsys::controller {
     class ChannelController;
     class UiController;
 
-    /**
-     * @class ConversationSearchSource
-     * @brief Finds in the conversation's messages, each split into words once; shows a page at a time.
-     */
+    /** Finds in the conversation's messages, each split into words once; shows a page at a time. */
     class ConversationSearchSource : public SearchSource {
         Q_OBJECT
     public:

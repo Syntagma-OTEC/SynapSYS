@@ -35,7 +35,7 @@ namespace {
     }
 
     /**
-     * @brief The account-keys control, with as many older SKs as fit an own-device marker (17d-2).
+     * @brief The account-keys control, with as many older SKs as fit an own-device marker.
      *
      * The ring lets a device open entries sealed before the keys were last
      * replaced; the newest ones first, the rest stay behind.
@@ -83,7 +83,7 @@ void DevicesController::connectSignals() {
         }
 
         // The server's codes wrap the new pair now. Not kept here: they are made again over the pair
-        // this device holds, so no wraps stay on a pair no device has (17d-3).
+        // this device holds, so no wraps stay on a pair no device has.
         installNext();
         if (next_.isValid() && !nextInstalled_) {
             AccountKeys::Keys held = AccountKeys::load(session_->dmAccountId(), session_->dmMasterKey());
@@ -228,7 +228,7 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
                                                             {"devices", obj.value("devices")},
                                                             {"signature", obj.value("signature")} });
         // Kept through the one store of own lists: an older or conflicting one is not shown.
-        // Signed by the account's key and proven in the server's key log (17b-2).
+        // Signed by the account's key and proven in the server's key log.
         if (list && list->verify(session_->dmIdentity().signPublicKey, socketManager_->currentServerIdentityKey(), own)
             && dmwire::helloListLogged(obj, own, *list, socketManager_->currentServerIdentityKey())
             && DeviceList::remember(account, own, session_->dmMasterKey(), *list).accepted()) {
@@ -246,7 +246,7 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
     if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE) {
         if (obj.value("userId").toString() != own) return;
 
-        // Asked for by a recovery on this device, not linked yet (17d-3): not this device's identity's list yet.
+        // Asked for by a recovery on this device, not linked yet: not this device's identity's list yet.
         if (!fetching_ && !session_->isDmDeviceLinked()) return;
         const bool asked = fetching_;
         fetching_ = false;
@@ -355,7 +355,7 @@ bool DevicesController::remove(const QString& deviceId, const QString& credentia
     if (!list_->contains(deviceId)) return refuse(QStringLiteral("NOT_LISTED"));
     if (credential.isEmpty()) return refuse(QStringLiteral("NO_CREDENTIAL"));
 
-    // The pair that replaces the account's, made now: the new codes wrap its code key (17d-3).
+    // The pair that replaces the account's, made now: the new codes wrap its code key.
     AccountKeys::Keys held = AccountKeys::load(session_->dmAccountId(), session_->dmMasterKey());
     const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
     next_.wipe();
@@ -548,7 +548,7 @@ bool DevicesController::answerKeysNeed(const QString& deviceId, quint32 version)
     if (!keys.isValid()) return false;
 
     // Not held here either, though this device is past that version: a gap in the ring, which the
-    // asker may then fold over after a week (17d-3). A version this device has yet to get: no answer.
+    // asker may then fold over after a week. A version this device has yet to get: no answer.
     if (keys.sksFor(version).isEmpty()) {
         if (keys.version >= version) {
             keysAnswered_.insert(version);

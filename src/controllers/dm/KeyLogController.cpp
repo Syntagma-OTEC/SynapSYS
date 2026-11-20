@@ -135,7 +135,7 @@ void KeyLogController::connectSignals() {
     connect(&KeyLogStore::instance(), &KeyLogStore::unprovenChanged, this, later);
 
     // A conversation verified (its row changes): it may be due a head.
-    // Just verified: told at once (17g-2b); rows as they come only noted.
+    // Just verified: told at once; rows as they come only noted.
     connect(conversations_->model(), &QAbstractItemModel::dataChanged, this,
             [this](const QModelIndex& from, const QModelIndex& to, const QList<int>& roles) {
                 if (!roles.contains(DmConversationsModel::VerifiedRole)) return;
@@ -199,7 +199,7 @@ QString KeyLogController::serverLabel(const QByteArray& key) const {
 }
 
 QString KeyLogController::shownName(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it (17g-2).
+    // Someone on a linked server: "name@alias" as their server last told it.
     if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
     const QString shown = members_ ? members_->shownNameOf(userId.toULongLong()) : QString();
     return shown.isEmpty() ? userId : shown;
@@ -298,7 +298,7 @@ bool KeyLogController::admitHead(const keylog::SignedHead& head, const QByteArra
 
     if (serverKey.isEmpty()) return true;
 
-    // A linked server's (17g-2): taken only under the head takeRemote() just checked and holds for it.
+    // A linked server's: taken only under the head takeRemote() just checked and holds for it.
     if (serverKey != this->serverKey()) {
         if (!KeyLogStore::instance().isOpen()) return false;
         const QList<keylog::SignedHead> held = KeyLogStore::instance().remoteHeads(serverKey);
@@ -355,7 +355,7 @@ bool KeyLogController::takeRemote(const QByteArray& serverKey, const QJsonObject
 }
 
 void KeyLogController::onHeard(const QString& peerUserId, const QString& payload) {
-    // A linked server's person tells of their own server's log, not this one's (17g-2b).
+    // A linked server's person tells of their own server's log, not this one's.
     if (!ready() || peerUserId.isEmpty() || network::peer::isRemote(peerUserId)) return;
 
     // Two heads a minute per conversation at most (the head held, one not proven yet): a peer cannot keep the
@@ -440,7 +440,7 @@ bool KeyLogController::mayHear(const QString& peerUserId) {
     return true;
 }
 
-// --- Peer heads (17g-2b) ----------------------------------------------------------------------
+// --- Peer heads ----------------------------------------------------------------------
 
 void KeyLogController::onPeerHeard(const QString& peerUserId, const QString& payload) {
     // Only a linked server's person tells of servers by name; never about an address nobody was found at.
@@ -880,7 +880,7 @@ void KeyLogController::refresh() {
     // amber notice while a head has waited too long for its proof.
     const bool open = session_->isAuthenticated() && !session_->currentDmPeerId().isEmpty();
 
-    // A conversation with a linked server's person (17g-2): that server's own contradictions, named after it.
+    // A conversation with a linked server's person: that server's own contradictions, named after it.
     const QByteArray linked = open ? linkedKeyOfOpen() : QByteArray();
     if (!linked.isEmpty() && KeyLogStore::instance().isOpen()) {
         const QList<KeyLogStore::Contradiction> theirs = KeyLogStore::instance().standing(linked);
@@ -907,7 +907,7 @@ void KeyLogController::showDetails() {
     ui::OverlayOptions options;
     options.heading = false;
 
-    // Over a linked server's person's conversation, its server's contradiction (17g-2): which server, by alias
+    // Over a linked server's person's conversation, its server's contradiction: which server, by alias
     // and fingerprint, both heads, Mark as resolved.
     const QByteArray linked = linkedKeyOfOpen();
     const QList<KeyLogStore::Contradiction> theirs = linked.isEmpty() ? QList<KeyLogStore::Contradiction>() : store.standing(linked);
@@ -948,7 +948,7 @@ void KeyLogController::resolveByUser(const QString& id) {
     KeyLogStore& store = KeyLogStore::instance();
     const QByteArray key = serverKey();
 
-    // A linked server's (17g-2): only these two heads, on this device. One against the head held here (not the
+    // A linked server's: only these two heads, on this device. One against the head held here (not the
     // home server's view) follows that server's log from the head it showed, as for this server's own.
     for (const KeyLogStore::Contradiction& c : store.contradictions()) {
         if (c.id != id || c.serverKey == key) continue;

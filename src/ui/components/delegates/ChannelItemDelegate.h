@@ -66,7 +66,7 @@ public:
      */
     static QPixmap threadGlyph(int size, const QColor& colour, qreal ratio);
 
-    /** @brief How far a channel's row (its fill, its hover, the chosen mark) stays in from the list's sides (17h-fix). */
+    /** @brief How far a channel's row (its fill, its hover, the chosen mark) stays in from the list's sides. */
     static constexpr int kRowInset = 4;
 
     /** @brief A channel's row, at 100 % text. */
@@ -90,13 +90,7 @@ public:
     /** @brief Who is in a voice or streaming channel's call, by its row, each with their 20 px face drawn; empty for nobody. */
     using CallFaces = std::function<QVector<VoiceFace>(const QModelIndex& channel)>;
 
-    /**
-     * @brief Where the faces under a voice or streaming channel come from (board Sidebar: a stack and
-     *        "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row).
-     *
-     * A channel with people in its call is that much taller; the view is told
-     * to lay out again when the calls change.
-     */
+    /** Where the faces under a voice or streaming channel come from (board Sidebar: a stack and "9 in voice"; under a streaming one those live and "3 live · 9 here", with LIVE on its row). */
     void setCallFaces(CallFaces faces) { callFaces_ = std::move(faces); }
 
     /** @brief How many are in a voice channel's call, by its row: all a row's height needs, so no face is drawn for it. */

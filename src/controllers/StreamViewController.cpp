@@ -85,7 +85,7 @@ void StreamViewController::connectSignals() {
     // A screen shared in one's voice room, as one large tile in the rooms' place (board VSWatch).
     RoomSharePanel* roomShare = page_->roomShare();
     roomShare->setFrames(&voice_->engine()->frames());
-    // The page's call panels serve a Plexus Hub's call channel too (17h-fix, HubCallUi): their clicks are not this
+    // The page's call panels serve a Plexus Hub's call channel too: their clicks are not this
     // controller's while a hub channel is the page.
     StreamGrid* roomGrid = roomShare->grid();
     connect(roomGrid, &StreamGrid::resized, this, [this] { if (!hubPage()) updateWatched(); });
@@ -343,7 +343,7 @@ void StreamViewController::placeChanged() {
 }
 
 void StreamViewController::updateWatched() {
-    // A hub call's pictures are HubCallUi's (17g-6c): one owner per kind of call.
+    // A hub call's pictures are HubCallUi's: one owner per kind of call.
     if (voice_->phase() != VoiceController::Phase::In || voice_->inHubCall()) return;
 
     // Each tile's picture at its size, or as fixed in its menu; a camera in a screen's corner is small.
@@ -385,7 +385,7 @@ void StreamViewController::updateWatched() {
 void StreamViewController::showStartMenu() {
     using synapsys::ui::Menu;
     using synapsys::ui::menuIcon;
-    // A hub streaming channel (17h-fix): every member may show something there, through the hub's Go live pop-up, and
+    // A hub streaming channel: every member may show something there, through the hub's Go live pop-up, and
     // there is no Watch together; showing something only counts in its call.
     const bool hub = hubPage();
     const bool here = hub ? (hub_.inCall && hub_.inCall()) : inThisCall();
@@ -693,7 +693,7 @@ void StreamViewController::refreshWindows() {
     if (popped_.isEmpty() && !fullScreen_) return;
 
     // Each window shows its stream as a tile would; a stream that ended takes its window with it.
-    // A hub call's tiles from the hub (17h-fix), a channel call's from here.
+    // A hub call's tiles from the hub, a channel call's from here.
     const bool in = voice_->phase() == VoiceController::Phase::In;
     const QVector<StreamView> live = !in ? QVector<StreamView>() : voice_->inHubCall() ? (hub_.live ? hub_.live() : QVector<StreamView>()) : liveIn(call_);
     const QString name = voice_->inHubCall() && hub_.name ? hub_.name() : callName_;
@@ -765,7 +765,7 @@ void StreamViewController::openWindow(bool fullScreen, quint64 userId) {
 
 void StreamViewController::connectWindow(StreamWindow* window) {
     StreamGrid* grid = window->grid();
-    // A hub call's window asks the hub for its menu and its page again (17h-fix); a channel call's is this controller's.
+    // A hub call's window asks the hub for its menu and its page again; a channel call's is this controller's.
     const auto again = [this] {
         if (voice_->inHubCall() && hub_.changed) hub_.changed();
         refresh();
@@ -828,7 +828,7 @@ void StreamViewController::openFromBar(bool fullScreen, QWidget* anchor) {
     }
 
     // The focused stream, or the only other one there is; with several, a menu to pick from.
-    // A hub streaming channel's tiles from the hub (17h-fix), a channel's from here; the focused one as the page shows it.
+    // A hub streaming channel's tiles from the hub, a channel's from here; the focused one as the page shows it.
     const bool hub = inHubStreaming();
     const QVector<StreamView> live = hub ? (hub_.live ? hub_.live() : QVector<StreamView>()) : liveIn(session_->currentChannelId());
     QVector<StreamView> others;

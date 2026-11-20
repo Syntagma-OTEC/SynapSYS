@@ -36,7 +36,7 @@ QString HubMessageSource::keepTokens(const QString& oldText, const QString& body
 }
 
 MessageSource::Outcome HubMessageSource::send(const QString& channelId, const QString& content, const QStringList& attachmentIds) {
-    // Posts go to the open channel; a post with files goes once they are up, through its own path (17g-6b).
+    // Posts go to the open channel; a post with files goes once they are up, through its own path.
     if (channelId != hubs_->openChannel() || !attachmentIds.isEmpty()) return outcomeOf(HubController::ActError::NotAllowed);
     return outcomeOf(hubs_->post(content));
 }

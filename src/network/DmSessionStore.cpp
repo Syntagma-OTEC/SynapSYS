@@ -427,7 +427,7 @@ void DmSessionStore::removeAll(const QString& ownAccountId, const QString& peerU
     removePendingFirst(ownAccountId, peerUserId);
 }
 
-// --- Requests waiting for a first message (17g-2) ---
+// --- Requests waiting for a first message ---
 
 namespace {
     QString pendingFirstPath(const QString& ownAccountId, const QString& peerUserId) {
