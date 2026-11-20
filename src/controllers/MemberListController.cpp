@@ -44,13 +44,12 @@ void MemberListController::follow() {
     if (!panel_) return;  // the window closing
     const bool hub = hub_ && session_->currentChannelId() == 0 && session_->currentPlace().kind == model::PlaceKind::HubChannel;
     MemberSource* source = hub ? hub_ : home_;
-    if (!source || source == shown_) return;
+    if (!source || source == shown_.get()) return;
 
-    disconnect(frameWatch_);
-    shown_ = source;
+    shown_.set(source);
     panel_->list()->setRowsModel(source->model());
     panel_->setFrame(source->frame());
-    frameWatch_ = connect(source, &MemberSource::frameChanged, this, [this] {
+    connect(source, &MemberSource::frameChanged, shown_.context(), [this] {
         if (panel_ && shown_) panel_->setFrame(shown_->frame());
     });
 }

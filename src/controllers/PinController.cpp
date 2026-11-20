@@ -107,20 +107,19 @@ PinSource* PinController::pins() const {
 }
 
 void PinController::listen(PinSource* source) {
-    if (source == listened_) return;
-    for (const QMetaObject::Connection& c : std::as_const(listening_)) disconnect(c);
-    listening_.clear();
+    if (source == listened_.get()) return;
     if (listened_) listened_->close();
-    listened_ = source;
+    listened_.set(source);
     if (!source) return;
 
-    listening_ << connect(source, &PinSource::loading, panel_, &PinsPanel::setLoading)
-               << connect(source, &PinSource::firstPage, panel_, [this](const PinSource::Page& page) {
-                      if (context_.page->isShown(ChatPage::RightPanel::Pins)) panel_->setPins(page.pins, page.total, page.more, page.mayUnpin);
-                  })
-               << connect(source, &PinSource::nextPage, panel_, [this](const PinSource::Page& page) {
-                      if (context_.page->isShown(ChatPage::RightPanel::Pins)) panel_->appendPins(page.pins, page.more);
-                  });
+    QObject* bound = listened_.context();
+    connect(source, &PinSource::loading, bound, [this] { panel_->setLoading(); });
+    connect(source, &PinSource::firstPage, bound, [this](const PinSource::Page& page) {
+        if (context_.page->isShown(ChatPage::RightPanel::Pins)) panel_->setPins(page.pins, page.total, page.more, page.mayUnpin);
+    });
+    connect(source, &PinSource::nextPage, bound, [this](const PinSource::Page& page) {
+        if (context_.page->isShown(ChatPage::RightPanel::Pins)) panel_->appendPins(page.pins, page.more);
+    });
 }
 
 void PinController::setPinned(const QString& messageId, bool pin) {

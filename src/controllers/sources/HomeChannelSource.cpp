@@ -40,11 +40,15 @@ HomeChannelSource::HomeChannelSource(session::ClientSession* session, quint64 ch
     connect(session_, &session::ClientSession::permissionsChanged, this, &ChannelSource::rightsChanged);
 }
 
-void HomeChannelSource::setPinWiring(const ControllerContext& wiring) {
-    // Pins are messages: a channel of a kind without them has none.
+void HomeChannelSource::setWiring(const ControllerContext& wiring) {
+    // Pins and threads are messages: a channel of a kind without them has none.
     if (!wiring.socket || !wiring.messages || !wiring.channels || !wiring.ui) return;
-    if (!model::holdsMessages(session_->channelType(channelId_))) return;
+    const model::ChannelType type = session_->channelType(channelId_);
+    if (!model::holdsMessages(type)) return;
     pins_ = std::make_unique<HomePinSource>(wiring, this, channelId_);
+    // A forum's posts and a media channel's items keep their threads with them, not in a list.
+    if (type != model::ChannelType::Forum && type != model::ChannelType::Media)
+        threads_ = std::make_unique<HomeThreadSource>(wiring, this, channelId_);
 }
 
 bool HomeChannelSource::can(ChannelAction action) const {

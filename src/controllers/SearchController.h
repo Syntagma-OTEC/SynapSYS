@@ -11,12 +11,12 @@
 #pragma once
 
 #include "src/controllers/sources/SearchSource.h"
+#include "src/controllers/sources/SourceBinding.h"
 #include "src/model/Thread.h"
 
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
-#include <QPointer>
 #include <QString>
 
 class ChatPage;
@@ -88,8 +88,7 @@ namespace synapsys::controller {
         HomeSearchSource*       home_ = nullptr;
         ConversationSearchSource* conversation_ = nullptr;
         SearchSource*           hub_ = nullptr;
-        QPointer<SearchSource>  shown_;
-        QList<QMetaObject::Connection> listening_;
+        SourceBinding<SearchSource> shown_;
         QTimer* debounce_ = nullptr;
 
         /** @brief The query shown, with where it was run, so the same one is not run twice. */

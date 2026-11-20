@@ -86,6 +86,7 @@
 #include "src/controllers/sources/HubCallSource.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/hub/HubUiController.h"
+#include "src/controllers/sources/HubMessageSource.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/server/HubSection.h"
 #include "src/ui/pages/ServerSettingsPage.h"
@@ -765,7 +766,7 @@ void AppController::connectSignals() {
     presenceController_->connectSignals();
 
     // A channel's pins, a page at a time from the server (HomePinSource).
-    channelSources_->setHomePins(feature_);
+    channelSources_->setHomeWiring(feature_);
     pinController_ = new PinController(feature_, dmMessageController_, dmConversationController_, this);
     pinController_->connectSignals();
 
@@ -1101,7 +1102,10 @@ void AppController::connectSignals() {
 
     hubUiController_ = new synapsys::controller::HubUiController(hubController_, uiController->chatPage(), session_, prompts_, this);
     hubUiController_->setChannelSources(channelSources_);
-    channelSources_->setHubPins(hubUiController_->pinSource());
+    // Hub posts and replies, sent and drawn through one source; files through the same transfer as this server's.
+    auto* hubMessages = new synapsys::controller::HubMessageSource(hubController_, prompts_, this);
+    hubMessages->setTransfer(attachmentTransfer_);
+    channelSources_->setHubLists(hubUiController_->pinSource(), hubMessages);
     searchController_->setHubSource(hubUiController_->searchSource());
     // This server's members in a hub as the home members list shows them: presence, status line, role color.
     hubUiController_->setRoster(uiController->getUsersTreeModel());
@@ -1121,11 +1125,7 @@ void AppController::connectSignals() {
         if (magic == MAGIC_PLEXUS_USER_BLOCK_RESPONSE) hubUiController_->onUserBlockAnswered(obj);
     });
     hubUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
-    hubUiController_->setReactionPicker([this](const QRect& anchor, std::function<void(const QString&)> chosen) {
-        reactionController_->pick(anchor, std::move(chosen));
-    });
-    // Hub files: the composer's uploads and the posts' files go through the same transfer, within this
-    // server's limit as it says it at login.
+    // A failed hub post's files go up again through the same transfer.
     hubUiController_->setTransfer(attachmentTransfer_);
 
     // the composers' emoji picker and GIFs as the channel's, people's cards, conversations and blocks, links.
@@ -1173,10 +1173,8 @@ void AppController::connectSignals() {
             &synapsys::controller::StreamViewController::refresh);
     connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
             &synapsys::controller::HubUiController::setHomeMaxBytes);
-    // Its channels show on the channel page's own list and composer.
-    hubUiController_->setMessageLists(uiController);
-    composerController_->setHandover(hubUiController_);
-    threadComposer_->setHandover(hubUiController_);
+    // Its channels show on the channel page's own lists and composers.
+    hubUiController_->setMessageLists(uiController, hubMessages);
     hubUiController_->connectSignals();
     if (auto* calls = hubUiController_->calls()) {
         connect(messageController, &MessageController::ownCallFlagsReceived, calls, [calls](bool host, bool relay) {

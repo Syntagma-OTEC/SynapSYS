@@ -37,11 +37,11 @@ namespace synapsys::controller {
         /** @brief What a channel of this server sends and pages through; until then its source keeps no messages. */
         void setHome(network::SocketManager* socket, ChannelController* channels);
 
-        /** @brief What a channel of this server lists its pins through (HomePinSource). */
-        void setHomePins(const ControllerContext& wiring);
+        /** @brief What a channel of this server lists its pins and threads through. */
+        void setHomeWiring(const ControllerContext& wiring);
 
-        /** @brief A hub channel's pins (HubUiController's). */
-        void setHubPins(PinSource* pins);
+        /** @brief A hub channel's pins and posts. */
+        void setHubLists(PinSource* pins, MessageSource* messages);
 
         /** @return The source of the channel the channel views show; nullptr while none is open. */
         ChannelSource* current() const;
@@ -69,8 +69,9 @@ namespace synapsys::controller {
         ChannelController* channels_ = nullptr;
         mutable std::unique_ptr<HomeChannelSource> home_;
         mutable std::unique_ptr<HubChannelSource> hub_;
-        ControllerContext pinWiring_;   ///< See setHomePins().
-        PinSource* hubPins_ = nullptr;      ///< See setHubPins().
+        ControllerContext wiring_;   ///< See setHomeWiring().
+        PinSource* hubPins_ = nullptr;      ///< See setHubLists().
+        MessageSource* hubMessages_ = nullptr;
         QPointer<CallSource> homeCalls_;
         QPointer<CallSource> hubCalls_;
         VoiceController* voice_ = nullptr;

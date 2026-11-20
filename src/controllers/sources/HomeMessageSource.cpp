@@ -6,11 +6,15 @@
 #include "HomeMessageSource.h"
 
 #include "src/controllers/ChannelController.h"
+#include "src/controllers/ComposerAttachments.h"
 #include "src/model/Message.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
+#include "src/shared/SecureProtocol.h"
 
 #include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 namespace synapsys::controller {
 
@@ -18,13 +22,24 @@ HomeMessageSource::HomeMessageSource(session::ClientSession* session, network::S
                                      QObject* parent)
     : MessageSource(parent), session_(session), socket_(socket), channels_(channels) {}
 
-MessageSource::Outcome HomeMessageSource::send(const QString& channelId, const QString& content, const QStringList& attachmentIds) {
+MessageSource::Outcome HomeMessageSource::send(const QString& channelId, const QString& content, const QList<ComposerAttachments*>& trays) {
     if (!channels_->canEncryptFor(channelId)) {
         return Outcome::failed(QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.title"),
                                QCoreApplication::translate("AppController", "messageBox.channelKeyMissing.body"));
     }
-    socket_->sendMessage(model::Message(session_->user().username(), content, channelId), attachmentIds);
+    QStringList ids;
+    for (const ComposerAttachments* tray : trays) ids += tray->attachmentIds();
+    socket_->sendMessage(model::Message(session_->user().username(), content, channelId), ids);
     channels_->noteSent(channelId.toULongLong());
+    for (ComposerAttachments* tray : trays) tray->commitSent(false, true);
+    return {};
+}
+
+MessageSource::Outcome HomeMessageSource::react(const QString& messageId, const QString& key, bool on) {
+    // Shown once the server says so, to everyone at once, this account too.
+    if (socket_->isConnected())
+        socket_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{ {"messageId", messageId}, {"key", key}, {"on", on} })
+                                                           .toJson(QJsonDocument::Compact));
     return {};
 }
 

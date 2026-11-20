@@ -468,7 +468,7 @@ namespace synapsys::controller {
          * @brief The user asked to delete a message.
          * @param index The message to delete.
          */
-        void deleteMessageRequested(const QModelIndex& index);
+        void deleteMessageRequested(const QModelIndex& index, bool confirm = true);
 
         /**
          * @brief The user asked to pin or unpin a message.
@@ -503,6 +503,9 @@ namespace synapsys::controller {
          * @param anchor Where the menu was opened, in global coordinates.
          */
         void reactionPickerRequested(const QModelIndex& index, const QRect& anchor);
+
+        /** @brief A reaction chip of another place's list clicked: on or off. */
+        void reactionToggleRequested(const QModelIndex& index, const QString& key);
 
         /**
          * @brief A reaction is to be taken off a message for everyone, from its chip's context menu.
@@ -832,6 +835,9 @@ namespace synapsys::controller {
 
         /** @return The list whose view or model @p viewOrModel is; null for none. */
         const MessageList* listFor(const QObject* viewOrModel) const;
+
+        /** @brief The row's thread opened, or one started from it. */
+        void openThreadOf(const QModelIndex& index);
 
         /** @brief Every list of messages bound, the channel's first. */
         QVector<MessageList> lists_;

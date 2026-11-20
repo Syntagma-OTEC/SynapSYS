@@ -14,13 +14,13 @@
 #include "src/controllers/ControllerContext.h"
 
 #include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/SourceBinding.h"
 #include "src/model/Message.h"
 #include "src/ui/components/elements/Pins/PinsPanel.h"
 
 #include <QDateTime>
 #include <QJsonObject>
 #include <QObject>
-#include <QPointer>
 #include <QString>
 
 namespace synapsys::session { class ClientSession; }
@@ -95,8 +95,7 @@ namespace synapsys::controller {
         PinsPanel* panel_;
 
         /** @brief The source the panel shows; null for a conversation's pins. */
-        QPointer<PinSource> listened_;
-        QList<QMetaObject::Connection> listening_;
+        SourceBinding<PinSource> listened_;
     };
 
 }

@@ -44,6 +44,18 @@ namespace synapsys::controller {
         /** @brief Forgets every verdict worked out, as when cards, servers or keys may have changed. */
         void forget();
 
+        /** @return "name@server" of a hub member, from their card when it is held. */
+        QString addressOf(const QString& hubKey, const QString& fp, const QString& userId) const;
+
+        /** @return Whether this account blocked the author. */
+        bool blocked(const QString& hubKey, const QString& fp, const QString& userId) const;
+
+        /** @return The line a post that failed its check shows in place of its words. */
+        QString quietLine(const QString& hubKey, const QString& fp, const QString& userId) const;
+
+        /** @return A post's verified words on one line, never a file token; the quiet line when it failed its check. */
+        QString excerpt(const QString& hubKey, const hubwire::Post& post, hubwire::Check check) const;
+
     private:
         const HubController& hubs_;
 

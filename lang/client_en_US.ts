@@ -24904,10 +24904,6 @@ Reached at %2</translation>
             <translation>hub admin</translation>
         </message>
         <message>
-            <source>label.hubQuietRow</source>
-            <translation>A post from %1 failed its signature check and is not shown.</translation>
-        </message>
-        <message>
             <source>label.hubWhyNoCard</source>
             <translation>Every hub post is signed by its author, and their server vouches for that key with a member card. %2 sent no card for %1, so this post cannot be checked and is not shown.</translation>
         </message>
@@ -25062,18 +25058,6 @@ Reached at %2</translation>
         <message>
             <source>error.hubNotMember</source>
             <translation>That member is no longer in the hub.</translation>
-        </message>
-        <message>
-            <source>label.hubOneReply</source>
-            <translation>1 reply</translation>
-        </message>
-        <message>
-            <source>label.hubReplies</source>
-            <translation>%1 replies</translation>
-        </message>
-        <message>
-            <source>label.hubThreadSummary</source>
-            <translation>%1 · %2</translation>
         </message>
         <message>
             <source>label.hubThread</source>
@@ -26421,6 +26405,28 @@ Reached at %2</translation>
         <message>
             <source>error.plexusServerBlockRefused</source>
             <translation>That is this server, or a server blocked already.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubTrust</name>
+        <message>
+            <source>label.hubQuietRow</source>
+            <translation>A post from %1 failed its signature check and is not shown.</translation>
+        </message>
+    </context>
+    <context>
+        <name>HubThreadSource</name>
+        <message>
+            <source>label.hubOneReply</source>
+            <translation>1 reply</translation>
+        </message>
+        <message>
+            <source>label.hubReplies</source>
+            <translation>%1 replies</translation>
+        </message>
+        <message>
+            <source>label.hubThreadSummary</source>
+            <translation>%1 · %2</translation>
         </message>
     </context>
 </TS>

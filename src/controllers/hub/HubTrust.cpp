@@ -5,8 +5,15 @@
  */
 #include "HubTrust.h"
 
+#include "src/controllers/dm/DmMessageController.h"
+#include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/hub/HubController.h"
+#include "src/network/BlockedUsers.h"
+#include "src/network/PeerRef.h"
 #include "src/network/PlexusPeersStore.h"
+#include "src/utils/MessageMarkup.h"
+
+#include <QCoreApplication>
 
 #include <algorithm>
 
@@ -19,6 +26,33 @@ HubTrust::HubTrust(const HubController& hubs) : hubs_(hubs) {}
 void HubTrust::forget() {
     cardOk_.clear();
     verdicts_.clear();
+}
+
+QString HubTrust::addressOf(const QString& key, const QString& fp, const QString& userId) const {
+    const Card* c = hubs_.card(key, fp, userId);
+    const QString name = c ? c->username : QLatin1Char('#') + userId;
+    return name + QLatin1Char('@') + hubs_.serverName(key, fp);
+}
+
+bool HubTrust::blocked(const QString& key, const QString& fp, const QString& userId) const {
+    const auto& blocks = network::BlockedUsers::instance();
+    if (blocks.isEmpty() || hubs_.isSelf(fp, userId)) return false;
+    const QString blockKey = fp.isEmpty() ? userId
+                           : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_.serverKeyOf(key, fp)), userId);
+    return blocks.contains(blockKey);
+}
+
+QString HubTrust::quietLine(const QString& key, const QString& fp, const QString& userId) const {
+    return QCoreApplication::translate("HubTrust", "label.hubQuietRow").arg(addressOf(key, fp, userId));
+}
+
+QString HubTrust::excerpt(const QString& key, const Post& post, Check check) const {
+    if (check != Check::Valid) return quietLine(key, post.authorFp, post.authorId);
+    // Mentions by name; another server's tokens as words.
+    QString words = hubs_.plainMentions(key, plexuspeople::neutralizeRemote(utils::MessageMarkup::body(post.shownText()),
+                                                                     DmMessageController::neutralWords())).left(400);
+    words.replace(QLatin1Char('\n'), QLatin1Char(' '));
+    return words.simplified();
 }
 
 ServerKey HubTrust::authorKey(const QString& key, const QString& fp) const {

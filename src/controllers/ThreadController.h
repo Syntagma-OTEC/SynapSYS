@@ -19,6 +19,8 @@
 #include "src/controllers/ControllerContext.h"
 
 #include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/SourceBinding.h"
+#include "src/controllers/sources/ThreadSource.h"
 #include "src/model/Message.h"
 #include "src/model/RosterMember.h"
 #include "src/model/Thread.h"
@@ -328,10 +330,18 @@ namespace synapsys::controller {
         /** @brief Private threads this account is not in, known only to be there: id to channel. */
         QHash<quint64, quint64> hidden_;
 
-        /** @brief The threads list, and the channel it lists. */
+        /** @brief The threads list, and the source it shows. */
         ThreadListPanel* list_ = nullptr;
-        QString listChannel_;
-        bool    listPageAsked_ = false;
+        SourceBinding<ThreadSource> listened_;
+
+        /** @return The open channel's threads list; nullptr where there is none. */
+        ThreadSource* threads() const;
+
+        /** @brief The list follows @p source's pages; the one it followed is closed. */
+        void listen(ThreadSource* source);
+
+        /** @brief Puts the threads list away. */
+        void closeList();
 
         /** @brief Ends the highlight on a message jumped to; takes threads gone quiet off the tree. */
         QTimer* flashTimer_ = nullptr;

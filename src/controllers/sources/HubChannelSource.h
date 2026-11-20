@@ -11,7 +11,7 @@
 
 #include <memory>
 
-#include "src/controllers/sources/HubMessageSource.h"
+#include "src/controllers/sources/HubThreadSource.h"
 
 namespace synapsys::controller {
 
@@ -21,21 +21,23 @@ namespace synapsys::controller {
     class HubChannelSource : public ChannelSource {
         Q_OBJECT
     public:
-        /** @param pins The hub's pins (HubUiController's), shown for a channel with posts; nullptr for none. */
+        /** @param pins The hub's pins and @p messages its posts, shown for a channel with posts; nullptr for none. */
         HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId, PinSource* pins = nullptr,
-                         QObject* parent = nullptr);
+                         MessageSource* messages = nullptr, QObject* parent = nullptr);
 
         model::Place place() const override { return model::Place::hubChannel(hubKey_, channelId_); }
         bool can(ChannelAction action) const override;
-        MessageSource* messages() const override { return messages_.get(); }
+        MessageSource* messages() const override { return messages_; }
         PinSource* pins() const override { return pins_; }
+        ThreadSource* threads() const override { return threads_.get(); }
 
     private:
         HubController* hubs_;
         QString hubKey_;
         QString channelId_;
-        std::unique_ptr<HubMessageSource> messages_;
+        MessageSource* messages_ = nullptr;
         PinSource* pins_ = nullptr;
+        std::unique_ptr<HubThreadSource> threads_;
     };
 
 }

@@ -8,6 +8,7 @@
 #include "src/controllers/sources/ChannelSource.h"
 #include "src/controllers/sources/HomeMessageSource.h"
 #include "src/controllers/sources/HomePinSource.h"
+#include "src/controllers/sources/HomeThreadSource.h"
 #include "src/model/ChannelType.h"
 
 #include <memory>
@@ -25,8 +26,8 @@ namespace synapsys::controller {
         HomeChannelSource(session::ClientSession* session, quint64 channelId, network::SocketManager* socket = nullptr,
                           ChannelController* channels = nullptr, QObject* parent = nullptr);
 
-        /** @brief Its pins, a page at a time from the server, when the channel holds messages (PinController lists them). */
-        void setPinWiring(const ControllerContext& wiring);
+        /** @brief Its pins and threads, a page at a time from the server, when the channel holds messages. */
+        void setWiring(const ControllerContext& wiring);
 
         quint64 channelId() const { return channelId_; }
 
@@ -37,12 +38,14 @@ namespace synapsys::controller {
         static quint64 permissionFor(ChannelAction action, model::ChannelType type);
         MessageSource* messages() const override { return messages_.get(); }
         PinSource* pins() const override { return pins_.get(); }
+        ThreadSource* threads() const override { return threads_.get(); }
 
     private:
         session::ClientSession* session_;
         quint64 channelId_;
         std::unique_ptr<HomeMessageSource> messages_;
         std::unique_ptr<HomePinSource> pins_;
+        std::unique_ptr<HomeThreadSource> threads_;
     };
 
 }

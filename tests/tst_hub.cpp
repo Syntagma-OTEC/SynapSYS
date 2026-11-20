@@ -844,9 +844,8 @@ private slots:
             { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, announce } } } } } });
         QVERIFY(hubs.open(hubKey(QString(), kHub), kChannel));
 
-        synapsys::controller::HubMessageSource messages(&hubs);
+        synapsys::controller::HubMessageSource messages(&hubs, nullptr);
         QVERIFY(!messages.send(news, QStringLiteral("elsewhere"), {}).done);
-        QVERIFY(!messages.send(kChannel, QStringLiteral("with a file"), { QStringLiteral("f1") }).done);
         sent.clear();
         QVERIFY(messages.send(kChannel, QStringLiteral("from the source"), {}).done);
         QCOMPARE(sent.size(), 1);

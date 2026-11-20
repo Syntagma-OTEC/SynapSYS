@@ -5,6 +5,7 @@
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
+#include "src/controllers/sources/ChannelSource.h"
 #include "src/model/ChannelType.h"
 #include "src/model/ThreadFromServer.h"
 #include "src/model/Forum.h"
@@ -149,8 +150,8 @@ void ThreadController::connectSignals() {
             refreshHeader();
             applyPermissions();
         }
-        if (context_.page->isShown(ChatPage::RightPanel::Threads) && listChannel_ == QString::number(t.channelId) && op == QLatin1String("created"))
-            showList();
+        if (op == QLatin1String("created") && t.channelId == context_.session->currentChannelId()
+            && context_.page->isShown(ChatPage::RightPanel::Threads)) showList();
     });
     // Mentions in a private thread of people not in it: nobody was told, so the sender is.
     connect(context_.messages, &MessageController::threadMentionsUnreached, this,
@@ -196,19 +197,15 @@ void ThreadController::connectSignals() {
         for (const synapsys::model::Message& m : channel->messages())
             if (m.threadId() == threadId) channel->setThreadOf(m.id(), QString());
     });
-    // Asked too often for the moment: the open list and the chips ask again once they may.
+    // Asked too often for the moment: the chips ask again once they may (the list's source asks for its own page).
     connect(context_.messages, &MessageController::requestRefusedForNow, this,
-            [this](quint32 responseMagic, const QString& channelId, int retryAfterSeconds) {
+            [this](quint32 responseMagic, const QString&, int retryAfterSeconds) {
         if (responseMagic != MAGIC_THREAD_LIST_RESPONSE) return;
 
-        QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this, channelId] {
+        QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this] {
             // Ids asked about and never answered are asked about again; known ones stay known.
             askedById_.clear();
             lookUpUnknownThreads();
-
-            if (!context_.page->isShown(ChatPage::RightPanel::Threads) || channelId != listChannel_) return;
-            if (listPageAsked_) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
-            else if (list_->shownCount() == 0) send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
         });
     });
 
@@ -227,40 +224,23 @@ void ThreadController::connectSignals() {
     });
 
     connect(context_.messages, &MessageController::threadsListed, this,
-            [this](const QString& channelId, int offset, const QVector<Thread>& threads, bool more) {
-        QVector<ThreadListPanel::Entry> entries;
-        const quint64 me = static_cast<quint64>(context_.session->user().userId());
+            [this](const QString& channelId, int offset, const QVector<Thread>& threads, bool) {
         for (const Thread& t : threads) {
             if (QString::number(t.channelId) != channelId) continue;
             if (t.hidden) {
                 hide(t);
                 continue;
             }
-            if (!remember(t)) continue;
-            entries.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me), t.locked, t.archived,
-                             t.isPrivate });
+            remember(t);
         }
+        if (offset >= 0) return;
 
-        if (offset < 0) {
-            // Asked for by id: the chips can say what they are now, and one waiting opens.
-            context_.ui->getMessageModel()->refreshThreadChips();
-            if (pendingOpen_ != 0 && threads_.contains(pendingOpen_)) {
-                const quint64 id = std::exchange(pendingOpen_, 0);
-                open(QString::number(id));
-            }
-            return;
+        // Asked for by id: the chips can say what they are now, and one waiting opens.
+        context_.ui->getMessageModel()->refreshThreadChips();
+        if (pendingOpen_ != 0 && threads_.contains(pendingOpen_)) {
+            const quint64 id = std::exchange(pendingOpen_, 0);
+            open(QString::number(id));
         }
-
-        if (!context_.page->isShown(ChatPage::RightPanel::Threads) || channelId != listChannel_) return;
-
-        if (offset == 0) {
-            list_->setThreads(entries, more, context_.session->canIn(channelId.toULongLong(), model::SendMessages)
-                                             && model::takesChat(context_.session->channelType(channelId.toULongLong())));
-        } else if (listPageAsked_) {
-            list_->appendThreads(entries, more);
-        }
-
-        listPageAsked_ = false;
     });
     connect(context_.messages, &MessageController::threadMovedToForum, this,
             [this](const QString&, const QString& forumId, const QString& postId) { emit messageWanted(forumId, postId); });
@@ -430,20 +410,17 @@ void ThreadController::connectSignals() {
     });
 
     connect(context_.page->button(ChatPage::RightPanel::Threads), &QToolButton::clicked, this, [this] {
-        // A hub channel's threads are its own (HubUiController, 17h-fix).
-        if (context_.page->isHubShown()) return;
-        if (context_.page->isShown(ChatPage::RightPanel::Threads)) context_.page->show(ChatPage::RightPanel::Threads, false);
+        if (context_.page->isShown(ChatPage::RightPanel::Threads)) closeList();
         else showList();
     });
-    connect(list_, &ThreadListPanel::closeRequested, this, [this] { context_.page->show(ChatPage::RightPanel::Threads, false); });
-    connect(list_, &ThreadListPanel::openRequested, this, &ThreadController::open);
-    connect(list_, &ThreadListPanel::startRequested, this, &ThreadController::startNew);
-    connect(list_, &ThreadListPanel::moreWanted, this, [this] {
-        if (listPageAsked_ || listChannel_.isEmpty()) return;
-
-        listPageAsked_ = true;
-        send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", list_->shownCount()} });
+    connect(list_, &ThreadListPanel::closeRequested, this, &ThreadController::closeList);
+    connect(list_, &ThreadListPanel::openRequested, this, [this](const QString& threadId) {
+        QPointer<ThreadSource> source = listened_.get();
+        closeList();
+        if (!source || !source->openThread(threadId)) open(threadId);
     });
+    connect(list_, &ThreadListPanel::startRequested, this, &ThreadController::startNew);
+    connect(list_, &ThreadListPanel::moreWanted, this, [this] { if (listened_) listened_->loadMore(list_->shownCount()); });
     connect(panel_, &ThreadPanel::closeRequested, this, &ThreadController::close);
     connect(panel_, &ThreadPanel::menuRequested, this, &ThreadController::showMenu);
 
@@ -488,18 +465,15 @@ void ThreadController::connectSignals() {
         const quint64 channel = context_.session->currentChannelId();
         const bool inChannel = context_.session->currentDmPeerId().isEmpty() && channel != 0;
 
-        // A forum's posts and a media channel's items keep their threads with them, not in a list.
-        const model::ChannelType type = context_.session->channelType(channel);
-        context_.page->button(ChatPage::RightPanel::Threads)->setEnabled(inChannel && model::holdsMessages(type) && type != model::ChannelType::Forum
-                                           && type != model::ChannelType::Media);
-
-        context_.page->show(ChatPage::RightPanel::Threads, false);
+        context_.page->button(ChatPage::RightPanel::Threads)->setEnabled(threads() != nullptr);
+        closeList();
 
         // A thread stays open only beside its own channel.
         if (open_ != 0 && (!inChannel || channel != openParentId())) close();
     };
     connect(context_.session, &session::ClientSession::currentChannelChanged, this, placeChanged);
     connect(context_.session, &session::ClientSession::currentDmPeerChanged, this, placeChanged);
+    connect(context_.session, &session::ClientSession::placeChanged, this, placeChanged);
     connect(context_.session, &session::ClientSession::cleared, this, [this, placeChanged] {
         close();
         threads_.clear();
@@ -664,6 +638,11 @@ void ThreadController::removeTreeRow(quint64 threadId) {
 // --- Opening and closing ------------------------------------------------------
 
 void ThreadController::open(const QString& threadId) {
+    if (ThreadSource* source = threads(); source && source->openThread(threadId)) {
+        // Its composer starts afresh for that thread, as for one of this server's.
+        if (composer_) composer_->placeChanged();
+        return;
+    }
     const quint64 id = threadId.toULongLong();
     if (id == 0) return;
 
@@ -901,8 +880,8 @@ void ThreadController::refreshHeader() {
 void ThreadController::applyPermissions() {
     const quint64 channel = openParentId();
     if (open_ == 0 || channel == 0) {
-        // A hub's thread in the panel writes there itself (ComposerHandover).
-        if (!composer_ || !composer_->handedOver()) panel_->input()->setEnabled(false);
+        // Another server's place (a hub) sets its thread's composer itself.
+        if (context_.session->currentChannelId() != 0) panel_->input()->setEnabled(false);
         delegate_->setCanManageMessages(false);
         delegate_->setCanManageItems(false);
         return;
@@ -1002,6 +981,11 @@ void ThreadController::continueJump() {
 // --- Starting, keeping and listing -------------------------------------------
 
 void ThreadController::startFromMessage(const QModelIndex& index) {
+    // A source that keeps its threads under their first post opens it at once (a hub's Reply in thread).
+    if (ThreadSource* source = threads(); source && index.isValid() && source->openThread(index.data(UiMessageModel::MessageIdRole).toString())) {
+        if (composer_) composer_->placeChanged();
+        return;
+    }
     if (!index.isValid() || index.model() != context_.ui->getMessageModel()) return;
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
     if (messageId.isEmpty() || !index.data(UiMessageModel::ThreadIdRole).toString().isEmpty()) return;
@@ -1239,22 +1223,46 @@ void ThreadController::hide(const Thread& thread) {
     if (thread.starterMessageId != 0)
         context_.ui->getMessageModel()->setThreadOf(QString::number(thread.starterMessageId), QString::number(id));
     context_.ui->getMessageModel()->refreshThreadChips();
-    if (context_.page->isShown(ChatPage::RightPanel::Threads) && listChannel_ == QString::number(thread.channelId)) showList();
+    if (thread.channelId == context_.session->currentChannelId() && context_.page->isShown(ChatPage::RightPanel::Threads)) showList();
 }
 
 void ThreadController::showList() {
-    const quint64 channel = context_.session->currentChannelId();
-    if (channel == 0 || !context_.session->currentDmPeerId().isEmpty() || !model::holdsMessages(context_.session->channelType(channel))) return;
-
-    listChannel_ = QString::number(channel);
-    listPageAsked_ = false;
+    ThreadSource* source = threads();
+    if (!source) return;
+    listen(source);
 
     if (!context_.page->isShown(ChatPage::RightPanel::Threads)) {
         list_->setLoading();
         context_.page->show(ChatPage::RightPanel::Threads, true);
     }
+    source->open();
+}
 
-    send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", listChannel_}, {"offset", 0} });
+void ThreadController::closeList() {
+    context_.page->show(ChatPage::RightPanel::Threads, false);
+    listen(nullptr);
+}
+
+ThreadSource* ThreadController::threads() const {
+    if (!context_.session->currentDmPeerId().isEmpty()) return nullptr;
+    const ChannelSource* source = context_.sources->current();
+    return source ? source->threads() : nullptr;
+}
+
+void ThreadController::listen(ThreadSource* source) {
+    if (source == listened_.get()) return;
+    if (listened_) listened_->close();
+    listened_.set(source);
+    if (!source) return;
+
+    list_->setEmptyHint(source->emptyHint());
+    connect(source, &ThreadSource::loading, listened_.context(), [this] { list_->setLoading(); });
+    connect(source, &ThreadSource::firstPage, listened_.context(), [this](const ThreadSource::Page& page) {
+        if (context_.page->isShown(ChatPage::RightPanel::Threads)) list_->setThreads(page.threads, page.more, page.mayStart);
+    });
+    connect(source, &ThreadSource::nextPage, listened_.context(), [this](const ThreadSource::Page& page) {
+        if (context_.page->isShown(ChatPage::RightPanel::Threads)) list_->appendThreads(page.threads, page.more);
+    });
 }
 
 void ThreadController::collectUnknownThreads(int first, int last) {

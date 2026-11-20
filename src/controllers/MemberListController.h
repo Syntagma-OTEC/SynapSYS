@@ -7,6 +7,7 @@
 #pragma once
 
 #include "src/controllers/sources/MemberSource.h"
+#include "src/controllers/sources/SourceBinding.h"
 
 #include <QMetaObject>
 #include <QObject>
@@ -28,7 +29,7 @@ namespace synapsys::controller {
         void connectSignals();
 
         /** @return The members shown. */
-        MemberSource* shown() const { return shown_; }
+        MemberSource* shown() const { return shown_.get(); }
 
     private:
         /** @brief The open place's members, shown. */
@@ -38,7 +39,6 @@ namespace synapsys::controller {
         session::ClientSession* session_;
         MemberSource* home_ = nullptr;
         MemberSource* hub_ = nullptr;
-        QPointer<MemberSource> shown_;
-        QMetaObject::Connection frameWatch_;
+        SourceBinding<MemberSource> shown_;
     };
 }

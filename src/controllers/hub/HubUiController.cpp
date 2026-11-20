@@ -7,7 +7,6 @@
 #include "HubUiController.h"
 
 #include "src/controllers/sources/ChannelSource.h"
-#include "src/controllers/ComposerAttachments.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/sources/HubCallSource.h"
@@ -40,7 +39,6 @@
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"
-#include "src/ui/components/elements/GifPicker/GifPicker.h"
 #include "src/ui/components/elements/Hub/HubBanners.h"
 #include "src/controllers/UiController.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -48,7 +46,7 @@
 #include "src/ui/components/elements/Pins/PinsPanel.h"
 #include "src/ui/components/elements/Hub/HubsPage.h"
 #include "src/ui/components/elements/Sidebar/SidebarSwitch.h"
-#include "src/ui/components/elements/Threads/ThreadListPanel.h"
+#include "src/controllers/sources/HubThreadSource.h"
 #include "src/ui/components/elements/Threads/ThreadPanel.h"
 #include "src/ui/components/elements/Voice/StreamSide.h"
 #include "src/ui/components/models/UiMessageModel.h"
@@ -74,7 +72,6 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QElapsedTimer>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QLineEdit>
@@ -97,12 +94,8 @@ using namespace hubwire;
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("HubUiController", key); }
 
-    /** @brief The least pause before the open channel's rows are drawn again (refreshPostsSoon()). */
+    /** @brief The least pause before the open hub's header and side panel are drawn again. */
     constexpr int kPostsPauseMs = 30;
-
-    QString timeOf(qint64 ms) {
-        return DateTimeFormat::instance().formatTime(QDateTime::fromMSecsSinceEpoch(ms).time());
-    }
 
     /** @brief Opens a menu at @p at, inside the window it belongs to: above the point when there is no room under it. */
     void popUpInWindow(QMenu* menu, const QPoint& at) {
@@ -114,124 +107,7 @@ namespace {
         menu->popup(pos);
     }
 
-    /** @return An error word as words, for a pop-up or a tooltip. */
-    QString errorText(const QString& word) {
-        if (word == QLatin1String("JOINS_STOPPED")) return text("error.hubJoinsStopped");
-        if (word == QLatin1String("HUB_FULL")) return text("error.hubFull");
-        if (word == QLatin1String("NOT_FOUND") || word == QLatin1String("CLOSED")) return text("error.hubGone");
-        if (word == QLatin1String("HOST_OFFLINE") || word == QLatin1String("PEER_UNREACHABLE")) return text("error.hubHostOffline");
-        if (word == QLatin1String("RATE_LIMITED")) return text("error.hubRateLimited");
-        if (word == QLatin1String("NOT_ALLOWED")) return text("error.hubNotAllowed");
-        if (word == QLatin1String("TOO_LONG")) return text("error.hubTooLong");
-        if (word == QLatin1String("EXPIRED")) return text("error.hubExpired");
-        if (word == QLatin1String("BANNED")) return text("error.hubBanned");
-        if (word == QLatin1String("NOT_MEMBER")) return text("error.hubNotMember");
-        // Files (protocol 66).
-        if (word == QLatin1String("FILE_TOO_LARGE")) return text("error.hubFileTooLarge");
-        if (word == QLatin1String("HUB_STORAGE_FULL")) return text("error.hubStorageFull");
-        // Moves (protocol 68).
-        if (word == QLatin1String("MOVING")) return text("error.hubMoving");
-        if (word == QLatin1String("MOVED")) return text("error.hubMoved");
-        if (word == QLatin1String("MOVE_PENDING")) return text("error.hubMovePending");
-        if (word == QLatin1String("TOO_LARGE") || word == QLatin1String("MOVE_FAILED_LIMITS")) return text("error.hubMoveTooLarge");
-        if (word == QLatin1String("MOVE_FAILED_REFUSED")) return text("error.hubMoveRefused");
-        if (word == QLatin1String("MOVE_FAILED_CANCELLED")) return text("error.hubMoveCancelled");
-        if (word == QLatin1String("MOVE_FAILED_STALLED")) return text("error.hubMoveStalled");
-        if (word == QLatin1String("MOVE_FAILED_INVALID")) return text("error.hubMoveInvalid");
-        if (word == QLatin1String("MOVE_FAILED_COLLISION")) return text("error.hubMoveCollision");
-        if (word.startsWith(QLatin1String("MOVE_FAILED"))) return text("error.hubMoveFailed");
-        // One call: a word holding "%2" stays a word.
-        return text("error.hubOther").arg(word.isEmpty() ? QStringLiteral("SERVER_ERROR") : word);
-    }
 }
-
-// --- A post's and a reply's right-click menu ----------------------------------------------------------------------
-
-/** A hub's rules for its rows' menu (UiController lays it out): react, its thread, pin, edit, copy, the author's card and Add friend, delete one's own or a moderator's Remove, as the hub's ranks allow. */
-class HubMenuRules : public MessageMenuRules {
-public:
-    explicit HubMenuRules(HubUiController* hub) : hub_(hub) {}
-
-    bool hasMenu(const QModelIndex& index) const override {
-        if (!index.isValid() || !hub_->hubs_->isOpen() || !hub_->page_) return false;
-        const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-        if (id.isEmpty() || id.startsWith(QLatin1String("divider-"))) return false;
-        if (waiting(index)) return true;
-        const auto post = hub_->hubs_->findPost(id);
-        return post && !post->deleted && !post->removed;
-    }
-
-    Offers offers(const QModelIndex& index) const override {
-        Offers o;
-        const bool wait = waiting(index);
-        const auto post = wait ? std::nullopt : hub_->hubs_->findPost(index.data(UiMessageModel::MessageIdRole).toString());
-        const UiMessageDelegate::HubRules rules = post ? hub_->rulesFor(index, inThread(index)) : UiMessageDelegate::HubRules{};
-        const bool own = wait || (post && hub_->hubs_->isSelf(post->authorFp, post->authorId));
-        if (post) {
-            o.react = true;
-            if (rules.thread) o.thread = post->replies > 0 ? Thread::Open : Thread::Reply;
-            o.pin = rules.pin;
-            o.pinned = post->pinned;
-            o.edit = own;
-        }
-
-        // Its words as they read (mentions by name), and its author: their card and Add friend.
-        const QString words = hub_->typedAgain(index.data(UiMessageModel::BodyRole).toString());
-        const bool author = !own && hub_->persons_.contains(index.data(UiMessageModel::UserIdRole).toULongLong());
-        if (!words.trimmed().isEmpty()) o.copyText = words;
-        o.profile = author;
-        o.lineBeforeCopy = !o.copyText.isEmpty() || author;
-
-        // One's own (or a waiting send) is deleted; another's taken down by a moderator.
-        o.removal = own ? Removal::Delete : rules.remove ? Removal::Remove : Removal::None;
-        return o;
-    }
-
-    void react(const QModelIndex& index, const QPoint& at) override {
-        if (!hub_->pick_) return;
-        const QPersistentModelIndex held(index);
-        hub_->pick_(QRect(at, QSize(1, 1)), [hub = hub_, held](const QString& key) { if (held.isValid()) hub->reactFrom(held, key); });
-    }
-
-    void openThread(const QModelIndex& index) override {
-        hub_->openThread(index.data(UiMessageModel::MessageIdRole).toString());
-    }
-
-    void pin(const QModelIndex& index, bool pin) override {
-        hub_->warnAct(hub_->hubs_->setPinned(index.data(UiMessageModel::MessageIdRole).toString(), pin));
-    }
-
-    void edit(const QModelIndex& index) override { hub_->beginEdit(index, inThread(index)); }
-
-    void remove(const QModelIndex& index) override { hub_->deleteRow(index, true); }
-
-    void profile(const QModelIndex& index, const QPoint& at) override {
-        const auto who = hub_->persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
-        if (who != hub_->persons_.constEnd()) hub_->showCard(who->fp, who->userId, QRect(at, QSize(1, 1)));
-    }
-
-    void addFriendEntry(QMenu& menu, const QModelIndex& index) const override {
-        if (waiting(index)) return;
-        const auto post = hub_->hubs_->findPost(index.data(UiMessageModel::MessageIdRole).toString());
-        if (!post || hub_->hubs_->isSelf(post->authorFp, post->authorId)) return;
-        const auto who = hub_->persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
-        if (who == hub_->persons_.constEnd()) return;
-        const Card* c = hub_->hubs_->card(hub_->hubs_->openHub(), who->fp, who->userId);
-        if (!c) return;
-        const bool here = who->fp.isEmpty() || who->fp == hub_->hubs_->ownFingerprint();
-        const auto server = here ? std::nullopt : network::PlexusPeersStore::instance().byFingerprint(who->fp);
-        if (here || server) synapsys::ui::friends::addEntry(menu, here ? QString() : who->fp, who->userId, c->username, here ? QString() : server->alias);
-    }
-
-private:
-    static bool waiting(const QModelIndex& index) {
-        return index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("hubwait-"));
-    }
-
-    bool inThread(const QModelIndex& index) const { return index.model() == hub_->threadModel_; }
-
-    HubUiController* hub_;
-};
 
 // --- The members, in the members column --------------------------------------------------------------------------
 
@@ -554,7 +430,7 @@ private:
         for (int i = consumed_; i < state.found.size(); ++i) {
             const hubwire::Found& f = state.found[i];
             // Nothing someone blocked wrote (E5); the count says as much.
-            if (hub_->isBlocked(key, f.post.authorFp, f.post.authorId)) {
+            if (hubs_->trust().blocked(key, f.post.authorFp, f.post.authorId)) {
                 ++leftOut_;
                 continue;
             }
@@ -563,12 +439,12 @@ private:
             const QString channel = c ? c->name : QString();
             const QString where = f.post.isReply() ? searchText("label.searchInThread").arg(channel, text("label.hubThread")) : channel;
             const Check check = hubs_->searchCheckOf(f.post.postId);
-            const QString address = hub_->addressOf(key, f.post.authorFp, f.post.authorId);
+            const QString address = hubs_->trust().addressOf(key, f.post.authorFp, f.post.authorId);
             const Card* card = check == Check::Valid ? hubs_->card(key, f.post.authorFp, f.post.authorId) : nullptr;
             const QString author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : address;
             // Only verified words, mentions as names; one that fails says so, as its row does.
             const QString found = check == Check::Valid ? utils::MessageMarkup::body(hubs_->plainMentions(key, f.post.shownText())).left(kSearchExcerpt)
-                                                        : text("label.hubQuietRow").arg(address);
+                                                        : hubs_->trust().quietLine(key, f.post.authorFp, f.post.authorId);
             results.append({ f.post.postId, f.channel, where, author,
                              QDateTime::fromMSecsSinceEpoch(f.post.stored > 0 ? f.post.stored : f.post.time).toUTC(), found });
             listed_.append(f.post.postId);
@@ -643,14 +519,14 @@ private:
         Page page;
         for (const Post& p : pins.posts) {
             // What someone blocked wrote is not listed here either (as the channel's pins).
-            if (hub_->isBlocked(key, p.authorFp, p.authorId)) continue;
+            if (hubs->trust().blocked(key, p.authorFp, p.authorId)) continue;
             const Check check = pins.checks.value(p.postId, Check::NoCard);
             const Card* card = check == Check::Valid ? hubs->card(key, p.authorFp, p.authorId) : nullptr;
             PinsPanel::Entry e;
             e.messageId = p.postId;
-            e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : hub_->addressOf(key, p.authorFp, p.authorId);
+            e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : hubs->trust().addressOf(key, p.authorFp, p.authorId);
             e.sent = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
-            e.excerpt = hub_->excerptOf(key, p, check);
+            e.excerpt = hubs->trust().excerpt(key, p, check);
             page.pins.append(e);
         }
         page.more = pins.more;
@@ -668,19 +544,14 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     // The page and its widgets go before the connection and the controllers when the window closes (quit while connected).
     connect(page, &QObject::destroyed, this, &HubUiController::pageGone);
 
-    // Rows drawn again once for a burst of changes; under a flood at most about half the time goes to drawing them.
+    // The header and side panel drawn again once for a burst of member changes.
     postsTimer_ = new QTimer(this);
     postsTimer_->setSingleShot(true);
     postsTimer_->setInterval(kPostsPauseMs);
     connect(postsTimer_, &QTimer::timeout, this, [this] {
-        QElapsedTimer took;
-        took.start();
-        if (std::exchange(membersDue_, false) && page_) {
-            refreshOpen();
-            refreshSide();
-        }
-        refreshPosts();
-        postsTimer_->setInterval(int(std::clamp<qint64>(took.elapsed(), kPostsPauseMs, 1000)));
+        if (!page_) return;
+        refreshOpen();
+        refreshSide();
     });
 
     // The members in the members column (MemberListController), by server.
@@ -689,55 +560,17 @@ HubUiController::HubUiController(HubController* hubs, ChatPage* page, session::C
     // the Pinned and Threads pages and the open thread, the local panels' look in the same column.
     // The pins in the channel page's own Pinned list (PinController), from the hub.
     pinSource_ = new HubPinSource(this);
-    threadList_ = new ThreadListPanel(page_);
-    threadList_->setHubMode(true);
-    page_->addSidePanel(threadList_);
     // The open thread in the channel page's own thread panel: its replies as a model of that list's.
     threadPanel_ = page_->threadPanel();
-    threadModel_ = new UiMessageModel(this);
-
-    // a send shows as waiting only once it is old enough (SendWaitGate): the rows again then.
-    waitGate_ = new SendWaitGate(this);
-    connect(waitGate_, &SendWaitGate::due, this, [this] {
-        refreshPosts();
-        refreshThread();
-    });
 
     // the hub's Search page, the local search panel's look in the same column.
     // The search in the channel page's own Search panel (SearchController), asked of the host.
     searchSource_ = new HubSearchSource(this);
 }
 
-void HubUiController::setHomeMaxBytes(qint64 bytes) {
-    homeMaxBytes_ = bytes > 0 ? bytes : ComposerAttachments::kDefaultMaxFileBytes;
-    refreshOpen();
-}
-
 void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
     if (transfer_ || !transfer) return;
     transfer_ = transfer;
-    // Two trays: the channel's composer and the open thread's (review 13), each bound to where its uploads go.
-    main_.files = new ComposerAttachments(composer(), transfer_, prompts_, this);
-    reply_.files = new ComposerAttachments(threadPanel_->input(), transfer_, prompts_, this);
-    // A picked GIF goes up on its own, in no tray, and is posted alone once it is, as a channel's GIF.
-    gif_.files = new ComposerAttachments(nullptr, transfer_, prompts_, this);
-    connect(gif_.files, &ComposerAttachments::allUploaded, this, &HubUiController::sendGifWhenUp);
-    connect(gif_.files, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
-        dropTray(gif_);
-        if (prompts_) prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.title"), error);
-    });
-
-    // Return pressed while files were still going up: sent the moment the last is in, only where it was pressed.
-    connect(main_.files, &ComposerAttachments::allUploaded, this, [this] {
-        if (main_.sendWhenReady && editing_.isEmpty() && trayHere(main_, false)) send(composer()->typedText());
-    });
-    connect(reply_.files, &ComposerAttachments::allUploaded, this, [this] {
-        if (reply_.sendWhenReady && threadEditing_.isEmpty() && trayHere(reply_, true)) sendReply(threadPanel_->input()->typedText());
-    });
-    // The words with every file's token must fit a post: said as files are added, not only once they are up (review 11).
-    connect(main_.files, &ComposerAttachments::trayChanged, this, [this] { checkTraySize(main_, composer()); });
-    connect(reply_.files, &ComposerAttachments::trayChanged, this, [this] { checkTraySize(reply_, threadPanel_->input()); });
-
     // A failed post's files going up again (Retry): the new ids into its words, then sent again (review 10: an entry is
     // taken out of reuploads_ before anything that may call back into here).
     connect(transfer_, &network::AttachmentTransfer::uploadHashed, this, [this](const QString& ref, const QString& hash) {
@@ -785,7 +618,7 @@ void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
         abandon(r);
         // Lost with the connection, or the post gone: nothing to say; Retry again does it all again.
         if (error != QLatin1String("DISCONNECTED") && hubs_->waitingOp(opId) && prompts_)
-            prompts_->warn(text("messageBox.hubActFailed.title"), errorText(error));
+            prompts_->warn(text("messageBox.hubActFailed.title"), HubMessageSource::errorText(error));
     });
 }
 
@@ -795,122 +628,12 @@ void HubUiController::abandon(const Reupload& r) {
     for (const QString& id : r.done) transfer_->release(id);
 }
 
-qint64 HubUiController::fileCap() const {
-    const Hub* h = hubs_->hub(hubs_->openHub());
-    if (!h) return 0;
-    constexpr qint64 kMiB = 1024LL * 1024;
-    // The hub list's word on this member's posts there (min of both servers' and the link's caps), else this server's,
-    // held to the host's cap as PEERS says it.
-    if (h->maxFileMb == 0) return 0;
-    if (h->maxFileMb > 0) return std::min<qint64>(homeMaxBytes_, qint64(h->maxFileMb) * kMiB);
-    if (h->hostFp.isEmpty()) return homeMaxBytes_;
-    const auto peer = network::PlexusPeersStore::instance().byFingerprint(h->hostFp);
-    if (peer && peer->maxFileMb > 0) return std::min<qint64>(homeMaxBytes_, qint64(peer->maxFileMb) * kMiB);
-    return homeMaxBytes_;
-}
-
-bool HubUiController::trayHere(const Tray& t, bool reply) const {
-    const QString thread = reply ? hubs_->openThreadRoot() : QString();
-    return hubs_->isOpen() && t.hub == hubs_->openHub() && t.channel == hubs_->openChannel() && t.thread == thread && (!reply || !thread.isEmpty());
-}
-
-void HubUiController::dropTray(Tray& t) {
-    if (t.files) t.files->clear();
-    t.sendWhenReady = false;
-    t.hub.clear();
-    t.channel.clear();
-    t.thread.clear();
-    t.warnedAt = 0;
-}
-
-void HubUiController::syncTrays() {
-    // A tray holds files for one place: another hub, channel or thread opened, they go (and what the server holds of
-    // them), as a channel's do (review 1).
-    for (const bool reply : { false, true }) {
-        Tray& t = reply ? reply_ : main_;
-        if (t.files && !t.files->isEmpty() && !trayHere(t, reply)) dropTray(t);
-        else if (!trayHere(t, reply)) t.sendWhenReady = false;
-    }
-    // A GIF going up for a place left goes with it.
-    if (gif_.files && !gif_.files->isEmpty() && !trayHere(gif_, !gif_.thread.isEmpty())) {
-        dropTray(gif_);
-        gifsToSend_.clear();
-    }
-}
-
-bool HubUiController::prepareTray(Tray& t, bool reply) {
-    const QString key = hubs_->openHub();
-    const Hub* h = hubs_->hub(key);
-    const qint64 cap = fileCap();
-    if (!t.files || !h || cap <= 0) return false;
-    // The channel's composer where one may post, not while editing; the thread's while a thread is open (every member
-    // replies, E6), not while editing a reply.
-    if (reply ? (hubs_->openThreadRoot().isEmpty() || !threadEditing_.isEmpty())
-              : (!hubs_->mayPost(key, hubs_->openChannel()) || !editing_.isEmpty()))
-        return false;
-    if (!trayHere(t, reply)) {
-        dropTray(t);
-        t.hub = key;
-        t.channel = hubs_->openChannel();
-        t.thread = reply ? hubs_->openThreadRoot() : QString();
-    }
-    t.files->setMaxFileBytes(cap);
-    return true;
-}
-
-void HubUiController::offerFiles(Tray& t, bool reply, const QStringList& paths, const QByteArray& bytes, const QString& name) {
-    if (!prepareTray(t, reply)) return;
-    const Hub* h = hubs_->hub(t.hub);
-    if (!h) return;
-    const QString target = network::AttachmentTransfer::hubTarget(h->hostFp, h->hub);
-    if (!paths.isEmpty()) t.files->addFiles(paths, target);
-    else if (!bytes.isEmpty()) t.files->addData(bytes, name, target);
-}
-
-void HubUiController::pickFiles(Tray& t, bool reply, DynQTextEdit* composer) {
-    if (!prepareTray(t, reply)) return;
-    QSettings settings;
-    const QString start = settings.value(QStringLiteral("composer/attachDir"),
-                                         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
-    const QStringList paths = QFileDialog::getOpenFileNames(page_->window(),
-        QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.title"), start,
-        QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterAll") + QStringLiteral(" (*)"));
-    if (paths.isEmpty()) return;
-    settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
-    offerFiles(t, reply, paths);
-    composer->setFocus();
-}
-
-void HubUiController::checkTraySize(Tray& t, DynQTextEdit* composer) {
-    if (!t.files || t.files->isEmpty()) {
-        t.warnedAt = 0;
-        return;
-    }
-    // Tokens of what is up as they will be; for what is still going up, about as long as a token is.
-    constexpr int kTokenGuess = 220;
-    namespace markup = utils::MessageMarkup;
-    int pending = 0;
-    for (const AttachmentTray::Item& item : t.files->trayItems())
-        if (item.state != AttachmentTray::State::Ready) ++pending;
-    const QString composed = markup::withAttachments(t.files->attachments(), markup::withFiles(t.files->files(), composer->toPlainText().trimmed()));
-    const int count = t.files->shownCount();
-    if (composed.size() + pending * kTokenGuess <= kTextMax || count <= t.warnedAt) return;
-    t.warnedAt = count;
-    if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), text("error.hubTooLongWithFiles"));
-}
-
 HubJoinDialog* HubUiController::joinDialog() const {
     return joinDialog_.data();
 }
 
 QString HubUiController::homeName() const {
     return homeName_ ? homeName_() : QString();
-}
-
-QString HubUiController::addressOf(const QString& hubKey, const QString& fp, const QString& userId) const {
-    const Card* c = hubs_->card(hubKey, fp, userId);
-    const QString name = c ? c->username : QLatin1Char('#') + userId;
-    return name + QLatin1Char('@') + hubs_->serverName(hubKey, fp);
 }
 
 UiMessageView* HubUiController::list() const {
@@ -925,20 +648,28 @@ HubBanners* HubUiController::banners() const {
     return page_->hubBanners();
 }
 
-void HubUiController::setMessageLists(UiController* lists) {
+void HubUiController::setMessageLists(UiController* lists, HubMessageSource* messages) {
     if (lists_ || !lists) return;
     lists_ = lists;
-    model_ = new UiMessageModel(this);
-    // Drawn, hovered and its files handled as the channel's list; the menu is the hub's.
-    // A post's and a reply's right-click menu: the channel's, with what a hub allows.
-    menuRules_ = std::make_shared<HubMenuRules>(this);
-    rows_ = lists_->addListModel(list(), model_, menuRules_);
-    threadDelegate_ = lists_->addListModel(threadPanel_->view(), threadModel_, menuRules_);
+    messages_ = messages;
+    // Drawn as the channel's lists, with the hub's look and menu; a card or a channel it names opens here.
+    messages_->bindRows(lists_->addListModel(list(), messages_->rows(), messages_->menuRules()), false);
+    messages_->bindRows(lists_->addListModel(threadPanel_->view(), messages_->threadRows(), messages_->menuRules()), true);
+    connect(messages_, &HubMessageSource::cardWanted, this, [this](const QString& fp, const QString& userId, const QRect& anchor) {
+        showCard(fp, userId, anchor);
+    });
+    connect(messages_, &HubMessageSource::channelWanted, this, [this](const QString& channelId) {
+        if (hubs_->isOpen()) openChannel(hubs_->openHub(), channelId);
+    });
+    connect(messages_, &HubMessageSource::linkWanted, this, [this](const QString& href, const QString& words) {
+        if (people_.openLink) people_.openLink(href, words);
+    });
+    connect(messages_, &HubMessageSource::rowsShown, this, &HubUiController::onRowsShown);
 }
 
 void HubUiController::showRows(bool hub) {
     if (!lists_ || !page_) return;
-    lists_->showListModel(list(), hub ? model_ : lists_->getMessageModel());
+    lists_->showListModel(list(), hub ? messages_->rows() : lists_->getMessageModel());
 }
 
 void HubUiController::setComposer(const QString& placeholder, const QString& right, bool warn, bool enabled) {
@@ -948,105 +679,8 @@ void HubUiController::setComposer(const QString& placeholder, const QString& rig
     edit->setEnabled(enabled);
 }
 
-// --- The channel page's composer, handed over while a hub channel is open -------------------------------------
-
-bool HubUiController::isReplyComposer(const DynQTextEdit* edit) const {
-    return page_ && edit == threadPanel_->input();
-}
-
-bool HubUiController::takes(const DynQTextEdit* edit) const {
-    if (!page_ || !session_->currentPlace().isValid() || session_->currentPlace().kind != model::PlaceKind::HubChannel) return false;
-    if (edit == composer()) return true;
-    return isReplyComposer(edit) && side_ == Side::Thread && !hubs_->openThreadRoot().isEmpty();
-}
-
-void HubUiController::send(DynQTextEdit* edit) {
-    const bool reply = isReplyComposer(edit);
-    const Tray& t = reply ? reply_ : main_;
-    const QString typed = edit->typedText();
-    if (typed.trimmed().isEmpty() && (!t.files || t.files->isEmpty())) return;
-    if (reply) sendReply(typed);
-    else send(typed);
-}
-
-bool HubUiController::escape(DynQTextEdit* edit) {
-    QString& editing = isReplyComposer(edit) ? threadEditing_ : editing_;
-    if (editing.isEmpty()) return false;
-    editing.clear();
-    edit->setEditingIndicatorVisible(false);
-    edit->clear();
-    return true;
-}
-
-void HubUiController::attach(DynQTextEdit* edit) {
-    const bool reply = isReplyComposer(edit);
-    pickFiles(reply ? reply_ : main_, reply, edit);
-}
-
-void HubUiController::offerFiles(DynQTextEdit* edit, const QStringList& paths, const QByteArray& bytes, const QString& name) {
-    const bool reply = isReplyComposer(edit);
-    offerFiles(reply ? reply_ : main_, reply, paths, bytes, name);
-}
-
-void HubUiController::openGifs(DynQTextEdit* edit, QWidget* anchor) {
-    openGifPicker(isReplyComposer(edit), anchor);
-}
-
-void HubUiController::editLast(DynQTextEdit* edit) {
-    // One's last post, or one's last reply (never the thread's root, a post of the channel).
-    const bool reply = isReplyComposer(edit);
-    const Tray& t = reply ? reply_ : main_;
-    if (!(reply ? threadEditing_ : editing_).isEmpty() || (t.files && !t.files->isEmpty())) return;
-    UiMessageModel* rows = reply ? threadModel_ : model_;
-    UiMessageView* shown = reply ? threadPanel_->view() : list();
-    const quint64 self = standInNumber(QString(), QString::number(session_->user().userId()));
-    for (int row = rows->rowCount() - 1; row >= (reply ? 1 : 0); --row) {
-        const QModelIndex index = rows->index(row);
-        const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-        if (id.isEmpty() || id.startsWith(QLatin1String("hubwait-")) || id.startsWith(QLatin1String("divider-"))) continue;
-        if (index.data(UiMessageModel::UserIdRole).toULongLong() != self) continue;
-        shown->scrollTo(index, QAbstractItemView::EnsureVisible);
-        beginEdit(index, reply);
-        return;
-    }
-}
-
-QStringList HubUiController::mentionCandidates() const {
-    buildMentionNames();
-    return mentionNames_;
-}
-
-QString HubUiController::mentionLabel(const QString& name) const {
-    buildMentionNames();
-    return mentionLabels_.value(name);
-}
-
-QPixmap HubUiController::mentionPicture(const QString& name) const {
-    buildMentionNames();
-    const QString hash = mentionPictures_.value(name);
-    const QString picture = hash.isEmpty() ? QString() : utils::AvatarStore::instance().get(hash);
-    const int at = name.indexOf(QLatin1Char('@'));
-    return ui::avatar::of(at > 0 ? name.left(at) : name, picture, 20, false, picture.isEmpty() ? QString() : ui::plexus::pictureKey(hash));
-}
-
-QStringList HubUiController::channelCandidates() const {
-    buildMentionNames();
-    QStringList names;
-    for (const auto& [name, token] : std::as_const(channelTokens_)) names << name;
-    return names;
-}
-
-QString HubUiController::draftKey(const DynQTextEdit* edit) const {
-    const model::Place place = session_->currentPlace();
-    const QString key = QStringLiteral("h") + place.hubId + QLatin1Char('/') + place.id;
-    return isReplyComposer(edit) ? key + QStringLiteral("/t") + hubs_->openThreadRoot() : key;
-}
-
 void HubUiController::connectSignals() {
-    UiMessageDelegate* delegate = rows_;
-
     connect(hubs_, &HubController::hubsChanged, this, [this] {
-        mentionsStale_ = true;
         refreshList();
         refreshTab();
         refreshOpen();
@@ -1058,27 +692,19 @@ void HubUiController::connectSignals() {
         refreshList();
         refreshTab();
     });
-    connect(hubs_, &HubController::postsChanged, this, [this] { refreshPostsSoon(); });
-    connect(hubs_, &HubController::postChanged, this, &HubUiController::refreshPost);
-    connect(hubs_, &HubController::waitingChanged, this, [this] {
-        refreshPosts();
-        refreshThread();
-    });
     connect(hubs_, &HubController::membersChanged, this, [this](const QString& key) {
-        if (key == hubs_->openHub()) mentionsStale_ = true;
         // Ranks of any hub may change who keeps its channels (the Hubs list's Edit channels…).
         refreshList();
         // The hub's servers came: the Move pop-up's list.
         if (moveDialog_ && key == moveHub_) moveDialog_->setTargets(moveTargets(key));
-        if (key != hubs_->openHub()) return;
-        refreshPostsSoon(true);
+        if (key == hubs_->openHub() && !postsTimer_->isActive()) postsTimer_->start();
     });
-    connect(hubs_, &HubController::threadsChanged, this, &HubUiController::refreshThreads);
     connect(hubs_, &HubController::threadChanged, this, [this] {
-        if (hubs_->openThreadRoot().isEmpty() && side_ == Side::Thread) setSide(threadFrom_);
+        const QString root = hubs_->openThreadRoot();
+        if (root.isEmpty()) { if (side_ == Side::Thread) setSide(Side::Members); }
+        else if (side_ != Side::Thread) openThread(root);  // opened from the Threads list
         else refreshThread();
     });
-    connect(hubs_, &HubController::replyChanged, this, &HubUiController::refreshReply);
     connect(hubs_, &HubController::pictureStored, this, [this] {
         if (page_->isHubShown()) list()->viewport()->update();
         threadPanel_->view()->viewport()->update();
@@ -1086,16 +712,16 @@ void HubUiController::connectSignals() {
     });
     connect(hubs_, &HubController::joinFailed, this, [this](const QString&, const QString& error) {
         if (prompts_) prompts_->warn(text("messageBox.hubJoinFailed.title"),
-                                     error == QLatin1String("NOT_ALLOWED") ? text("error.hubNotAllowedJoin") : errorText(error));
+                                     error == QLatin1String("NOT_ALLOWED") ? text("error.hubNotAllowedJoin") : HubMessageSource::errorText(error));
     });
     connect(hubs_, &HubController::actFailed, this, [this](const QString& op, const QString& error) {
         // A channel act the Channels pop-up sent: said there, where it was asked.
         if (op == QLatin1String("channel") && channelsDialog_) {
-            channelsDialog_->showError(errorText(error));
+            channelsDialog_->showError(HubMessageSource::errorText(error));
             return;
         }
         // The owner's move: what the target's or the switch's refusals mean, not a join's or a post's.
-        QString why = errorText(error);
+        QString why = HubMessageSource::errorText(error);
         if (op == QLatin1String("move") && error == QLatin1String("NOT_LINKED")) why = text("error.hubMoveNotLinked");
         else if (op == QLatin1String("move") && error == QLatin1String("PEER_UNREACHABLE")) why = text("error.hubMoveUnreachable");
         else if (op == QLatin1String("move") && error == QLatin1String("NOT_SUPPORTED")) why = text("error.hubMoveNotSupported");
@@ -1104,7 +730,7 @@ void HubUiController::connectSignals() {
         if (prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), why);
     });
     connect(hubs_, &HubController::channelAnswered, this, [this](const QString& error) {
-        if (channelsDialog_) channelsDialog_->showError(error.isEmpty() ? QString() : errorText(error));
+        if (channelsDialog_) channelsDialog_->showError(error.isEmpty() ? QString() : HubMessageSource::errorText(error));
     });
     // Taken out of a hub (E4): said in an in-app notice; the list follows on its own.
     connect(hubs_, &HubController::outOfHub, this, [this](const QString& hubName, const QString& reason) {
@@ -1139,12 +765,7 @@ void HubUiController::connectSignals() {
 
     // The Search page: a result opens its channel, its thread, the post.
 
-    // Files: the composer's "+", drops and pastes within the hub's cap; Retry of a post with files uploads
-    // them again; a host back lets what failed meanwhile load again.
-    // Another place opened: the trays bound to the one left go.
-    // Bound to the page's composer: at teardown HubController may still speak after the widgets went.
-    connect(hubs_, &HubController::postsChanged, banners(), [this] { syncTrays(); });
-    connect(hubs_, &HubController::threadChanged, banners(), [this] { syncTrays(); });
+    // Retry of a post with files uploads them again; a host back lets what failed meanwhile load again.
     connect(hubs_, &HubController::reuploadWanted, this, &HubUiController::reupload);
     connect(hubs_, &HubController::hostBack, this, [] {
         utils::AttachmentImages::instance().retryTransient();
@@ -1158,14 +779,11 @@ void HubUiController::connectSignals() {
         prompts_->warn(text("messageBox.hubSaveWaits.title"), text("label.hubSaveWaits").arg(h ? hubs_->hostName(*h) : QString()));
     });
 
-    // The Threads page and the open thread.
-    connect(threadList_, &ThreadListPanel::closeRequested, this, [this] { setSide(Side::Members); });
-    connect(threadList_, &ThreadListPanel::moreWanted, hubs_, &HubController::loadMoreThreads);
-    connect(threadList_, &ThreadListPanel::openRequested, this, &HubUiController::openThread);
+    // The open thread.
     connect(threadPanel_, &ThreadPanel::closeRequested, this, [this] {
         if (side_ != Side::Thread) return;
         hubs_->closeThread();
-        setSide(threadFrom_);
+        setSide(Side::Members);
     });
     connect(threadPanel_->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
         if (value < 60 && hubs_->hasOlderReplies() && !hubs_->repliesLoading() && side_ == Side::Thread) hubs_->loadOlderReplies();
@@ -1181,222 +799,19 @@ void HubUiController::connectSignals() {
         if (shown) return;
         hubs_->close();
         session_->setCurrentHubChannel(QString(), QString());
-        if (!editing_.isEmpty()) composer()->setEditingIndicatorVisible(false);
-        editing_.clear();
-        threadEditing_.clear();
-        threadPanel_->input()->setEditingIndicatorVisible(false);
         if (side_ == Side::Thread) releaseThreadPanel();
-        if (side_ == Side::Thread || side_ == Side::Threads) side_ = Side::Members;
-        // Files attached for the hub left go (and what the server holds of them), as a channel's do.
-        dropTray(main_);
-        dropTray(reply_);
-        dropTray(gif_);
-        gifsToSend_.clear();
+        if (side_ == Side::Thread) side_ = Side::Members;
         if (card_) card_->hide();
-        // The right column's buttons as the place left has them (nothing open: no pins or threads to list).
-        if (session_->currentChannelId() == 0 && session_->currentDmPeerId().isEmpty())
-            page_->button(ChatPage::RightPanel::Threads)->setEnabled(false);
         jumpPost_.clear();
         jumpRoot_.clear();
-        for (QWidget* w : { static_cast<QWidget*>(threadList_),
-                            static_cast<QWidget*>(threadPanel_),
+        for (QWidget* w : { static_cast<QWidget*>(threadPanel_),
                             static_cast<QWidget*>(page_->streamSide()) })
             if (page_->sidePanel() == w) page_->setSidePanel(nullptr);
         page_->hubsPage()->setChosen(QString(), QString());
     });
 
-    // Blocks changed (E5): the lists hide or show again; the message rows follow on their own.
-    connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, &HubUiController::refreshThreads);
-
-    // The lists: the app's message rows, with what a hub allows.
-    wireRows(delegate, false);
-    wireRows(threadDelegate_, true);
-    for (UiMessageModel* model : { model_, threadModel_ })
-        model->setBlockedTest([this](quint64 number) {
-            const auto it = blockKeys_.constFind(number);
-            return it != blockKeys_.constEnd() && network::BlockedUsers::instance().contains(*it);
-        });
-
-    // The channel's posts: Reply in thread, the "n replies" line, Pin or Unpin.
-    connect(delegate, &UiMessageDelegate::threadRequested, this, [this](const QModelIndex& index) {
-        openThread(index.data(UiMessageModel::MessageIdRole).toString());
-    });
-    connect(delegate, &UiMessageDelegate::threadChipClicked, this, &HubUiController::openThread);
-    connect(delegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
-        warnAct(hubs_->setPinned(index.data(UiMessageModel::MessageIdRole).toString(), !index.data(UiMessageModel::PinnedRole).toBool()));
-    });
-    delegate->setThreadInfoProvider([this](const QString& postId) {
-        UiMessageDelegate::ThreadInfo info;
-        const auto p = hubs_->findPost(postId);
-        if (!p || p->replies <= 0) return info;
-        info.messages = p->replies;
-        info.name = p->replies == 1 ? text("label.hubOneReply") : text("label.hubReplies").arg(QLocale().toString(p->replies));
-        info.lastActivity = QDateTime::fromMSecsSinceEpoch(p->repliesLast);
-        info.note = p->repliesLast > 0 ? DateTimeFormat::instance().messageTimestamp(info.lastActivity.toLocalTime()) : QString();
-        return info;
-    });
-    if (gifs_) {
-        connect(gifs_, &network::GifService::fullReady, this, [this](const QString& id, const QByteArray& file) {
-            const auto it = gifsToSend_.constFind(id);
-            if (it == gifsToSend_.constEnd()) return;
-            const QString name = it.value();
-            gifsToSend_.remove(id);
-            offerFiles(gif_, !gif_.thread.isEmpty(), {}, file, name);
-        });
-        connect(gifs_, &network::GifService::fullFailed, this, [this](const QString& id, const QString&) {
-            if (!gifsToSend_.remove(id) || !prompts_) return;
-            prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.title"),
-                           QCoreApplication::translate("ComposerAttachments", "messageBox.gifNotSent.body"));
-        });
-    }
-
-
-    // The right column's Search and Threads are the hub's while a hub channel is open (the home controllers leave them
-    // alone then), each toggling its page beside the channel; the members page is where they come back to. Pinned is
-    // PinController's, over the hub's PinSource.
-    connect(page_->button(ChatPage::RightPanel::Threads), &QToolButton::clicked, this, [this] {
-        if (page_->isHubShown()) setSide(side_ == Side::Threads || side_ == Side::Thread ? Side::Members : Side::Threads);
-    });
-    // The home controllers set the buttons for the place they see (none): the hub's states again after them.
-    connect(session_, &session::ClientSession::currentChannelChanged, this, [this] {
-        QTimer::singleShot(0, this, [this] { applyControls(); });
-    });
-
     refreshList();
     refreshTab();
-}
-
-void HubUiController::wireRows(UiMessageDelegate* delegate, bool inThread) {
-    delegate->setHubContext(true);
-    delegate->setCanManageMessages(false);
-    delegate->setCanPinMessages(false);
-    delegate->setCanStartThreads(false);
-    delegate->setHubRules([this, inThread](const QModelIndex& index) { return rulesFor(index, inThread); });
-    delegate->setRemoteAuthor([this](quint64 id) -> std::optional<UiMessageDelegate::RemoteAuthor> {
-        const auto it = authors_.constFind(id);
-        if (it == authors_.constEnd()) return std::nullopt;
-        return *it;
-    });
-    delegate->setSendLine([this](const QModelIndex& index) {
-        UiMessageDelegate::SendLineView line;
-        const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-        if (!id.startsWith(QLatin1String("hubwait-"))) return line;
-        const WaitingOp* op = hubs_->waitingOp(id.mid(8));
-        const Hub* h = hubs_->hub(hubs_->openHub());
-        if (!op || !h) return line;
-        if (op->state == WaitingOp::State::Sending || op->state == WaitingOp::State::Queued) {
-            line.kind = UiMessageDelegate::SendLineKind::Waiting;
-            // One call: a name holding "%2" stays a name.
-            line.text = text("label.hubWaitingFor").arg(hubs_->hostName(*h), timeOf(op->timeMs));
-        } else {
-            line.kind = UiMessageDelegate::SendLineKind::NotSent;
-            line.text = op->state == WaitingOp::State::Expired ? text("label.hubNotSentWaited") : text("label.hubNotSent");
-            line.error = op->state == WaitingOp::State::Expired ? errorText(QStringLiteral("EXPIRED")) : errorText(op->error);
-        }
-        return line;
-    });
-    connect(delegate, &UiMessageDelegate::retryRequested, this, [this](const QString& id) {
-        if (id.startsWith(QLatin1String("hubwait-"))) hubs_->retry(id.mid(8));
-    });
-    connect(delegate, &UiMessageDelegate::quietWhyRequested, this, &HubUiController::showWhy);
-    connect(delegate, &UiMessageDelegate::deleteRequested, this, &HubUiController::deleteRow);
-    connect(delegate, &UiMessageDelegate::editRequested, this, [this, inThread](const QModelIndex& index) { beginEdit(index, inThread); });
-
-    // A name, a picture or a mention opens the person's card; a channel's mention opens it, a link as a channel's do.
-    connect(delegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {
-        const auto it = persons_.constFind(index.data(UiMessageModel::UserIdRole).toULongLong());
-        if (it != persons_.constEnd()) showCard(it->fp, it->userId, anchor);
-    });
-    connect(delegate, &UiMessageDelegate::userMentionClicked, this, [this](quint64 number, const QRect& anchor) {
-        const auto it = persons_.constFind(number);
-        if (it != persons_.constEnd()) showCard(it->fp, it->userId, anchor);
-    });
-    connect(delegate, &UiMessageDelegate::linkActivated, this, [this](const QString& href, const QString& words) {
-        const QLatin1String channelScheme(MessageDocument::kChannelLinkScheme);
-        if (href.startsWith(channelScheme)) {
-            const QString channel = channelOf_.value(href.mid(channelScheme.size()).toULongLong());
-            if (!channel.isEmpty() && hubs_->isOpen()) openChannel(hubs_->openHub(), channel);
-            return;
-        }
-        if (href.startsWith(QLatin1String(MessageDocument::kUserLinkScheme))) return;
-        if (people_.openLink) people_.openLink(href, words);
-    });
-    connect(delegate, &UiMessageDelegate::reactionToggled, this, &HubUiController::reactFrom);
-    connect(delegate, &UiMessageDelegate::reactionPickerRequested, this, [this](const QModelIndex& index, const QRect& anchor) {
-        if (!pick_) return;
-        const QPersistentModelIndex held(index);
-        pick_(anchor, [this, held](const QString& key) {
-            if (held.isValid()) reactFrom(held, key);
-        });
-    });
-}
-
-void HubUiController::deleteRow(const QModelIndex& index, bool confirm) {
-    // Read now: the questions run their own loops, and the list may change under them.
-    const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-    MessageSource* target = messages();
-    if (!target) return;
-    if (id.startsWith(QLatin1String("hubwait-"))) {
-        target->remove(id, hubs_->openChannel());
-        return;
-    }
-    const Hub* h = hubs_->hub(hubs_->openHub());
-    const auto post = hubs_->findPost(id);
-    if (!h || !post) return;
-
-    // Another's post: a moderator takes it down for everyone (E2); one's own is deleted as in 17g-5.
-    if (!hubs_->isSelf(post->authorFp, post->authorId)) {
-        // One call: names holding "%2" stay names.
-        if (prompts_ && !prompts_->confirm(text("messageBox.hubRemovePost.title"),
-                                           text("messageBox.hubRemovePost.body").arg(addressOf(h->key(), post->authorFp, post->authorId), h->name)))
-            return;
-        warn(target->remove(id, hubs_->openChannel()));
-        return;
-    }
-    // One call: a name holding "%2" stays a name.
-    if (confirm && prompts_ && !prompts_->confirm(text("messageBox.hubDeletePost.title"), text("messageBox.hubDeletePost.body").arg(hubs_->hostName(*h))))
-        return;
-    warn(target->remove(id, hubs_->openChannel()));
-}
-
-void HubUiController::beginEdit(const QModelIndex& index, bool inThread) {
-    const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-    if (id.startsWith(QLatin1String("hubwait-")) || id.startsWith(QLatin1String("divider-"))) return;
-    // A reply is edited in the thread's composer, a post in the channel's; a send waiting for files there is off.
-    DynQTextEdit* composer = inThread ? threadPanel_->input() : this->composer();
-    (inThread ? threadEditing_ : editing_) = id;
-    (inThread ? reply_ : main_).sendWhenReady = false;
-    // Its mentions as they are typed: sent again as the hub's tokens.
-    composer->setTextQuietly(typedAgain(index.data(UiMessageModel::BodyRole).toString()));
-    composer->setEditingIndicatorVisible(true);
-    composer->setFocus();
-}
-
-UiMessageDelegate::HubRules HubUiController::rulesFor(const QModelIndex& index, bool inThread) const {
-    UiMessageDelegate::HubRules rules;
-    const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-    if (!hubs_->isOpen() || id.isEmpty() || id.startsWith(QLatin1String("hubwait-")) || id.startsWith(QLatin1String("divider-"))) return rules;
-    const auto post = hubs_->findPost(id);
-    if (!post || post->deleted || post->removed) return rules;
-    const QString key = hubs_->openHub();
-    const Rank me = hubs_->myRank(key);
-
-    // Main posts start threads and take pins (E6, E7); in the open thread its root and replies do neither.
-    rules.thread = !inThread && !post->isReply();
-    rules.pin = !inThread && !post->isReply() && mayPin(me);
-    rules.remove = !hubs_->isSelf(post->authorFp, post->authorId) && mayRemovePost(me, hubs_->rankOf(key, post->authorFp, post->authorId));
-    return rules;
-}
-
-void HubUiController::reactFrom(const QModelIndex& index, const QString& key) {
-    const QString id = index.data(UiMessageModel::MessageIdRole).toString();
-    if (id.startsWith(QLatin1String("hubwait-")) || id.startsWith(QLatin1String("divider-"))) return;
-    bool mine = false;
-    if (const auto p = hubs_->findPost(id))
-        for (const Reaction& r : p->reactions)
-            if (r.emoji == key) mine = r.mine;
-    const auto result = hubs_->react(id, key, !mine);
-    if (result == HubController::ActError::Full && prompts_) prompts_->warn(text("messageBox.hubActFailed.title"), text("error.hubReactionsFull"));
 }
 
 void HubUiController::warnAct(HubController::ActError result) {
@@ -1405,91 +820,6 @@ void HubUiController::warnAct(HubController::ActError result) {
 
 void HubUiController::warn(const MessageSource::Outcome& outcome) {
     if (!outcome.done && !outcome.title.isEmpty() && prompts_) prompts_->warn(outcome.title, outcome.text);
-}
-
-MessageSource* HubUiController::messages() const {
-    const ChannelSource* source = sources_ ? sources_->current() : nullptr;
-    return source && source->place().kind == model::PlaceKind::HubChannel ? source->messages() : nullptr;
-}
-
-void HubUiController::registerFiles(const QString& key, const QVector<FileRef>& files) {
-    const Hub* h = hubs_->hub(key);
-    if (!transfer_ || !h) return;
-    for (const FileRef& f : files)
-        transfer_->setHubFile(localFileId(key, f.id, f.hash),
-                              network::AttachmentTransfer::HubFile{ h->hostFp, h->hub, f.id, QByteArray::fromHex(f.hash.toLatin1()), f.size });
-}
-
-bool HubUiController::trayReady(Tray& t) {
-    // Held back while files are still going up, sent the moment the last is in; a failed one has to be taken off.
-    t.sendWhenReady = false;
-    if (t.files->allReady()) return true;
-    if (t.files->anyFailed()) {
-        if (prompts_)
-            prompts_->warn(QCoreApplication::translate("ComposerAttachments", "messageBox.attachmentFailed.title"),
-                           QCoreApplication::translate("ComposerAttachments", "messageBox.attachmentFailed.body"));
-        return false;
-    }
-    t.sendWhenReady = true;
-    t.files->setWaitingText(QCoreApplication::translate("ComposerAttachments", "label.sendingWhenUploaded"));
-    return false;
-}
-
-std::optional<HubUiController::Composed> HubUiController::composeTray(const Tray& t, const QString& typed) {
-    const Hub* h = hubs_->hub(t.hub);
-    if (!h) return std::nullopt;
-
-    // Each file by the id the host keeps it under (the derived one for a host elsewhere) and its blob's hash (F1, F3).
-    Composed out;
-    const QHash<QString, QString> hashes = t.files->blobHashes();
-    const QString homeFp = hubs_->ownFingerprint();
-    QHash<QString, QString> hostIds;
-    for (const QString& raw : t.files->attachmentIds()) {
-        const QString id = hostFileId(h->hostFp, homeFp, raw);
-        const QString hash = hashes.value(raw);
-        if (id.isEmpty() || !isBlobHash(hash)) {
-            warnAct(HubController::ActError::NoKey);
-            return std::nullopt;
-        }
-        hostIds.insert(raw, id);
-        out.keepAs.insert(raw, localFileId(t.hub, id, hash));
-        out.files.append({ id, hash, 0 });
-    }
-    namespace markup = utils::MessageMarkup;
-    const QString composed = markup::withAttachments(t.files->attachments(), markup::withFiles(t.files->files(), typed.trimmed()));
-    out.words = markup::rewriteAttachmentIds(composed, [&](const QString& raw) { return hostIds.value(raw); });
-    return out;
-}
-
-void HubUiController::sendWithFiles(const QString& typed) {
-    // Only where the files were attached for (review 1): another hub or channel opened meanwhile dropped them.
-    if (!main_.files || !trayHere(main_, false) || !editing_.isEmpty() || !trayReady(main_)) return;
-    const auto composed = composeTray(main_, typed);
-    if (!composed) return;
-    const auto result = hubs_->post(composed->words, composed->files);
-    if (result != HubController::ActError::None) {
-        warnAct(result);
-        return;
-    }
-    // This client's copies kept under the ids its view names, so they show without being fetched back.
-    main_.files->commitSent(false, true, [&](const QString& raw) { return composed->keepAs.value(raw); });
-    main_.warnedAt = 0;
-    composer()->clear();
-}
-
-void HubUiController::sendReplyWithFiles(const QString& typed) {
-    if (!reply_.files || !trayHere(reply_, true) || !threadEditing_.isEmpty() || !trayReady(reply_)) return;
-    const auto composed = composeTray(reply_, typed);
-    if (!composed) return;
-    const auto result = hubs_->reply(composed->words, composed->files);
-    if (result != HubController::ActError::None) {
-        warnAct(result);
-        return;
-    }
-    reply_.files->commitSent(false, true, [&](const QString& raw) { return composed->keepAs.value(raw); });
-    reply_.warnedAt = 0;
-    threadPanel_->input()->clear();
-    threadFollowing_ = true;
 }
 
 void HubUiController::reupload(const QString& opId) {
@@ -1523,74 +853,14 @@ void HubUiController::reupload(const QString& opId) {
     reuploads_.insert(opId, r);
 }
 
-void HubUiController::send(const QString& typedWords) {
-    // Its @ and # mentions as the hub's tokens.
-    const QString typed = encodeTyped(typedWords);
-    // A new post with files attached goes once they are up.
-    if (editing_.isEmpty() && main_.files && !main_.files->isEmpty()) {
-        sendWithFiles(typed);
-        return;
-    }
-    if (typed.trimmed().isEmpty()) return;
-
-    // Through the open hub channel's messages (an edit keeps the post's file tokens and files, F3).
-    MessageSource* target = messages();
-    if (!target) return;
-    const MessageSource::Outcome outcome = editing_.isEmpty() ? target->send(hubs_->openChannel(), typed, {})
-                                                              : target->edit(editing_, hubs_->openChannel(), typed);
-    if (outcome.done) {
-        composer()->clear();
-        if (!editing_.isEmpty()) {
-            editing_.clear();
-            composer()->setEditingIndicatorVisible(false);
-        }
-        return;
-    }
-    warn(outcome);
-}
-
-void HubUiController::sendReply(const QString& typedWords) {
-    const QString typed = encodeTyped(typedWords);
-    if (threadEditing_.isEmpty() && reply_.files && !reply_.files->isEmpty()) {
-        sendReplyWithFiles(typed);
-        return;
-    }
-    if (typed.trimmed().isEmpty()) return;
-    HubController::ActError result;
-    if (threadEditing_.isEmpty()) {
-        result = hubs_->reply(typed);
-    } else {
-        // A reply's edit keeps its files, as a post's does: the thread's copy (review 12).
-        auto held = hubs_->heldPost(threadEditing_);
-        if (!held) held = hubs_->findPost(threadEditing_);
-        result = held ? hubs_->edit(threadEditing_, HubMessageSource::keepTokens(held->shownText(), typed.trimmed()), held->shownFiles())
-                      : HubController::ActError::NotAllowed;
-    }
-    if (result == HubController::ActError::None || result == HubController::ActError::Empty) {
-        threadPanel_->input()->clear();
-        if (!threadEditing_.isEmpty()) {
-            threadEditing_.clear();
-            threadPanel_->input()->setEditingIndicatorVisible(false);
-        }
-        threadFollowing_ = true;
-        return;
-    }
-    warnAct(result);
-}
-
 void HubUiController::pageGone() {
-    // Every longer-lived sender into this controller (and into its file trays, whose composers go with the page). The
-    // session is the window's and may be gone already: its connections went with it.
-    const QList<const QObject*> senders{ hubs_, transfer_, calls_, main_.files, reply_.files, gif_.files, gifs_,
+    // Every longer-lived sender into this controller. The session is the window's and may be gone already: its
+    // connections went with it.
+    const QList<const QObject*> senders{ hubs_, transfer_, calls_, messages_, gifs_,
                                          &utils::AttachmentFiles::instance(), &utils::AttachmentImages::instance(),
                                          &network::BlockedUsers::instance(), &theme::DisplayPrefs::instance(), &AvatarCache::instance() };
     for (const QObject* sender : senders)
         if (sender) QObject::disconnect(sender, nullptr, this, nullptr);
-    if (transfer_) {
-        if (main_.files) QObject::disconnect(transfer_, nullptr, main_.files, nullptr);
-        if (reply_.files) QObject::disconnect(transfer_, nullptr, reply_.files, nullptr);
-        if (gif_.files) QObject::disconnect(transfer_, nullptr, gif_.files, nullptr);
-    }
 }
 
 void HubUiController::setVoice(VoiceController* voice) {
@@ -1782,11 +1052,7 @@ void HubUiController::openChannel(const QString& hubKey, const QString& channelI
 
     if (!hubs_->open(hubKey, channelId)) return;
     session_->setCurrentHubChannel(hubKey, channelId);
-    mentionsStale_ = true;
-    editing_.clear();
     page_->showHub();
-    composer()->setEditingIndicatorVisible(false);
-    composer()->clear();
     showRows(true);
     page_->sidebarSwitch()->setPage(SidebarSwitch::Page::Hubs);
     page_->hubsPage()->setChosen(hubKey, channelId);
@@ -1794,7 +1060,6 @@ void HubUiController::openChannel(const QString& hubKey, const QString& channelI
     if (const Channel* c = hubs_->channel(hubKey, channelId); c && c->isCall()) page_->showChannelView(c->kind);
     if (calls_) calls_->listCalls(hubKey);
     refreshOpen();
-    refreshPosts();
 
     // After whatever the channel's leaving set in the header on its way out.
     QTimer::singleShot(0, this, [this] {
@@ -1844,7 +1109,6 @@ void HubUiController::applyBar() {
         page_->channelBar()->setHubCall(c->kind == model::ChannelType::Voice ? model::ChannelType::Voice : model::ChannelType::Streaming);
     // A streaming channel's buttons and tabs after the bar was set (setHub() clears its tabs).
     emit barApplied();
-    applySideButtons();
 }
 
 void HubUiController::refreshOpen() {
@@ -1886,18 +1150,14 @@ void HubUiController::refreshOpen() {
     // The servers that leave are forgotten once a move seen running ends (moved, failed or cancelled).
     if (moving) movingSeen_.insert(h->key());
     else if (movingSeen_.remove(h->key())) moveLeaving_.remove(h->key());
-    // A file waiting for the host says whom it waits for.
-    rows_->setHubHost(host);
-    threadDelegate_->setHubHost(host);
     list()->setChannelName(QString());
 
     // Files while the hub's cap allows them (F7): "Files up to N MB" with the host's name, as a remote DM says its cap.
-    const qint64 cap = !moving && hubs_->mayPost(h->key(), c->id) ? fileCap() : 0;
+    const qint64 cap = hubs_->mayPost(h->key(), c->id) ? messages_->maxFileBytes(homeMaxBytes_) : 0;
     const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
     composer()->setAttachmentsEnabled(cap > 0 && transfer_);
     // GIFs as a channel's composer has them: uploaded to the hub, so only while it takes files.
     composer()->setGifEnabled(cap > 0 && transfer_ && gifs_);
-    if (main_.files && cap > 0) main_.files->setMaxFileBytes(cap);
 
     // One call each: names holding "%2" stay names.
     if (moving)
@@ -1915,173 +1175,13 @@ void HubUiController::refreshOpen() {
 
 // --- The posts -----------------------------------------------------------------------------------------------
 
-quint64 HubUiController::authorOf(const QString& key, const QString& fp, const QString& userId, bool* added) {
-    const quint64 n = standInNumber(fp, userId);
-    if (authors_.contains(n)) return n;
-    if (added) *added = true;
-    persons_.insert(n, { fp, userId });
-
-    // Only what a verified card says (finding 2); a post without one is a quiet row and never gets here.
-    const Card* card = hubs_->card(key, fp, userId);
-    const QString username = card ? card->username : QLatin1Char('#') + userId;
-    UiMessageDelegate::RemoteAuthor a;
-    a.hub = true;
-    a.name = card && !card->displayName.isEmpty() ? card->displayName : username;
-    a.pictureHash = card ? card->avatarHash : QString();
-    if (!fp.isEmpty()) {
-        a.server = hubs_->serverName(key, fp);
-        a.address = username + QLatin1Char('@') + a.server;
-        a.serverKey = hubs_->serverKeyOf(key, fp);
-        a.iconHash = hubs_->serverIconOf(key, fp);
-    }
-    const Rank rank = hubs_->rankOf(key, fp, userId);
-    if (rank >= Rank::Admin) a.tag = text("label.hubAdmin");
-    else if (rank == Rank::Moderator) a.tag = text("label.hubModerator");
-    authors_.insert(n, a);
-
-    // Whom this account blocked (E5): this server's people by id, others by their server's remote key.
-    blockKeys_.insert(n, fp.isEmpty() ? userId : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(key, fp)), userId));
-    // The model's username: one's own as it is (edit and delete are offered on it); another server's person's with
-    // their server, so no name there passes for one here.
-    names_.insert(n, fp.isEmpty() ? username : a.address);
-    shown_.insert(n, a.name);
-    if (card) hubs_->wantPicture(key, *card);
-    return n;
-}
-
-model::Message HubUiController::messageFor(const QString& key, const Post& p, Check check) {
-    const Hub* h = hubs_->hub(key);
-    const QString host = h ? hubs_->hostName(*h) : QString();
-    const QDateTime when = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
-    if (check != Check::Valid) {
-        const QString who = addressOf(key, p.authorFp, p.authorId);
-        model::Message quiet(QString(), text("label.hubQuietRow").arg(who), when);
-        // A reply's seq is its thread's own: its quiet row is told apart from a post's.
-        const QString id = QStringLiteral("divider-hubquiet-") + (p.isReply() ? QStringLiteral("r") : QString()) + QString::number(p.seq);
-        quiet.setId(id);
-        const QString server = hubs_->serverName(key, p.authorFp);
-        quietWhy_.insert(id, check == Check::NoCard ? text("label.hubWhyNoCard").arg(who, host)
-                           : check == Check::NoKey ? text("label.hubWhyNoKey").arg(server, homeName())
-                           : check == Check::BadCard ? text("label.hubWhyBadCard").arg(who, server)
-                                                     : text("label.hubWhyBadSignature").arg(who, host));
-        return quiet;
-    }
-    // Its files by the ids this client keeps them under, fetched from the host and checked against their hashes (F3).
-    // Nothing else in it resolves against this server (review E-L1): a sticker, an emoji, a mention, a channel or role, a
-    // forward's source name another server's catalog and people as often as not, so they become words, for any author.
-    registerFiles(key, p.shownFiles());
-    // Its mentions of hub members and channels are the hub's own tokens: named from verified cards, after the rest.
-    const QString words = showMentions(key, plexuspeople::neutralizeRemote(p.shownText(), DmMessageController::neutralWords()));
-    model::Message m(QString(), viewText(key, words, p.shownFiles()), when);
-    m.setId(p.postId);
-    m.setUserId(authorOf(key, p.authorFp, p.authorId));
-    m.setUsername(names_.value(m.userId()));
-    m.setEdited(p.edited);
-    if (p.edited) m.setEditedAt(QDateTime::fromMSecsSinceEpoch(p.editTime).toUTC());
-
-    // Pinned (E7), and a root's "n replies" line under it that opens its thread (E6).
-    if (p.pinned) m.setPinned(when, 0);
-    if (!p.isReply() && p.replies > 0) m.setThreadId(p.postId);
-
-    // The host's counts as they are (D6, finding 1): this account named when it reacted, the number carried apart.
-    const quint64 self = standInNumber(QString(), QString::number(session_->user().userId()));
-    QVector<model::Reaction> reactions;
-    for (const Reaction& r : p.reactions) {
-        model::Reaction shown;
-        shown.key = r.emoji;
-        shown.users.append(r.mine ? self : quint64(0x2000000000000001ULL));
-        shown.count = r.count;
-        reactions.append(shown);
-    }
-    m.setReactions(reactions);
-    return m;
-}
-
-void HubUiController::refreshPosts() {
+void HubUiController::onRowsShown() {
     if (!page_) return;  // the window closing (pageGone())
-    UiMessageModel* model = model_;
-    if (!hubs_->isOpen()) {
-        authors_.clear();
-        names_.clear();
-        shown_.clear();
-        blockKeys_.clear();
-        persons_.clear();
-        typed_.clear();
-        channelOf_.clear();
-        model->clear();
-        threadModel_->clear();
-        return;
-    }
-    const QString key = hubs_->openHub();
-    const Hub* h = hubs_->hub(key);
+    const Hub* h = hubs_->hub(hubs_->openHub());
     if (!h) return;
-    const HubController::MembersState& members = hubs_->members(key);
-    const QString ownId = QString::number(session_->user().userId());
-    const quint64 self = standInNumber(QString(), ownId);
-    const QString host = hubs_->hostName(*h);
-
-    // Where the reader is: kept when older posts come in above.
-    // The list shows them only while the hub channel is open.
-    UiMessageView* list = page_->isHubShown() ? this->list() : nullptr;
-    const bool following = !list || list->followsNewest() || model->rowCount() == 0;
-    QString anchorId;
-    int anchorOffset = 0;
-    if (!following && list) {
-        const QModelIndex top = list->indexAt(QPoint(4, 4));
-        if (top.isValid()) {
-            anchorId = top.data(UiMessageModel::MessageIdRole).toString();
-            anchorOffset = list->visualRect(top).top();
-        }
-    }
-
-    QList<model::Message> rows;
-    authors_.clear();
-    names_.clear();
-    shown_.clear();
-    blockKeys_.clear();
-    quietWhy_.clear();
-    persons_.clear();
-    typed_.clear();
-    channelOf_.clear();
-    for (const Post& p : hubs_->posts()) {
-        if (p.deleted) continue;
-        const Check check = hubs_->checkOf(p.seq);
-        // Not checked yet while no card came and the members are still coming: shown once they are in.
-        if (check == Check::NoCard && !members.complete && !members.failed) continue;
-        rows.append(messageFor(key, p, check));
-    }
-
-    // What waits to send, under the posts (D12).
-    const QVector<WaitingOp> waiting = hubs_->waitingPosts(key, hubs_->openChannel());
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    waitingShown_ = !waiting.isEmpty();
-    rows.append(waitingRows(key, waiting, now));
-    if (!names_.contains(self)) authorOf(key, QString(), ownId);
-
-    rows_->setCurrentUsername(names_.value(self));
-    model->setOwnUserId(self);
-    model->setUserNames(names_, shown_);
-    model->setChannelNames(channelNames_);
-    namesGrew_ = false;
-    model->setMessages(rows);
-    for (const WaitingOp& w : waiting) model->setSendState(QStringLiteral("hubwait-") + w.opId, waitShown(w, now) ? 1 : 0);
 
     // History missing while the host is away: "History is on <host>" over what waits.
-    banners()->setHistoryMissing(hubs_->historyMissing() || (!h->up && hubs_->posts().isEmpty()), host, homeName());
-
-    if (!list) {
-    } else if (following) {
-        list->scrollToBottom();
-    } else if (!anchorId.isEmpty()) {
-        const int row = model->rowForMessageId(anchorId);
-        if (row >= 0) {
-            list->scrollTo(model->index(row), QAbstractItemView::PositionAtTop);
-            list->verticalScrollBar()->setValue(list->verticalScrollBar()->value() - anchorOffset);
-        }
-    }
-
-    // The open thread's authors were dropped with the rest: its rows again.
-    refreshThread();
+    banners()->setHistoryMissing(hubs_->historyMissing() || (!h->up && hubs_->posts().isEmpty()), hubs_->hostName(*h), homeName());
 
     // A post the Search page asked for, once its channel's newest page is in (older ones are not looked for).
     if (!jumpPost_.isEmpty() && !hubs_->historyLoading()) {
@@ -2115,68 +1215,17 @@ bool HubUiController::jumpTo(const QString& postId, const QString& threadRoot) {
         openThread(threadRoot);
         return true;
     }
-    const int row = model_->rowForMessageId(postId);
+    const int row = messages_->rows()->rowForMessageId(postId);
     if (row < 0 || !page_->isHubShown()) return false;
-    list()->scrollTo(model_->index(row), QAbstractItemView::PositionAtCenter);
-    rows_->setFlashedMessageId(postId);
+    list()->scrollTo(messages_->rows()->index(row), QAbstractItemView::PositionAtCenter);
+    auto* rows = static_cast<UiMessageDelegate*>(list()->itemDelegate());
+    rows->setFlashedMessageId(postId);
     list()->viewport()->update();
-    QTimer::singleShot(1600, this, [this] {
-        rows_->setFlashedMessageId(QString());
+    QTimer::singleShot(1600, rows, [this, rows] {
+        rows->setFlashedMessageId(QString());
         if (page_ && page_->isHubShown()) list()->viewport()->update();
     });
     return true;
-}
-
-void HubUiController::refreshPostsSoon(bool members) {
-    membersDue_ = membersDue_ || members;
-    if (!postsTimer_->isActive()) postsTimer_->start();
-}
-
-void HubUiController::refreshPost(qint64 seq, bool added) {
-    if (!page_) return;  // the window closing (pageGone())
-    // All of them are drawn again in a moment: that draws this one too.
-    if (postsTimer_->isActive()) return;
-    // One post of an event (finding 7): its row alone, unless the shape of the list changes.
-    UiMessageModel* model = model_;
-    const QString key = hubs_->openHub();
-    Post post;
-    bool held = false;
-    for (const Post& p : hubs_->posts())
-        if (p.seq == seq) {
-            post = p;
-            held = true;
-        }
-    const Check check = hubs_->checkOf(seq);
-    const QString quietId = QStringLiteral("divider-hubquiet-") + QString::number(seq);
-    if (!held || post.deleted) {
-        refreshPosts();
-        return;
-    }
-
-    bool newAuthor = false;
-    if (check == Check::Valid) authorOf(key, post.authorFp, post.authorId, &newAuthor);
-    const model::Message m = messageFor(key, post, check);
-    // Someone (or a channel) its words mention named for the first time: the names before the row.
-    if (std::exchange(namesGrew_, false) || newAuthor) {
-        model->setUserNames(names_, shown_);
-        model->setChannelNames(channelNames_);
-        threadModel_->setUserNames(names_, shown_);
-        threadModel_->setChannelNames(channelNames_);
-    }
-    const bool following = page_->isHubShown() && list()->followsNewest();
-    if (added) {
-        // New at the end: appended, unless waiting rows are below the posts.
-        if (waitingShown_ || (check == Check::NoCard && !hubs_->members(key).complete)) {
-            refreshPosts();
-            return;
-        }
-        model->addMessage(m);
-        if (following) list()->scrollToBottom();
-        return;
-    }
-    // Changed in place (an edit or a reaction); a row that turned quiet or verified changes its id: all again.
-    const bool quietNow = check != Check::Valid;
-    if (model->rowForMessageId(quietNow ? quietId : post.postId) < 0 || !model->replaceMessage(m)) refreshPosts();
 }
 
 // --- The side panel ------------------------------------------------------------------------------------------
@@ -2190,25 +1239,16 @@ void HubUiController::setSide(Side side) {
     const Side before = side_;
     side_ = side;
 
-    // The Threads page asks afresh each time it opens, and drops what it held when it closes.
-    if (side == Side::Threads && before != Side::Threads) threadList_->setLoading();
-    hubs_->setThreadsShown(side == Side::Threads);
     hubs_->setMembersShown(side == Side::Members);
     if (side != Side::Thread && !hubs_->openThreadRoot().isEmpty() && before == Side::Thread) hubs_->closeThread();
     if (side == Side::Thread && before != Side::Thread) {
         page_->setThreadInMiddle(false);
-        lists_->showListModel(threadPanel_->view(), threadModel_);
+        lists_->showListModel(threadPanel_->view(), messages_->threadRows());
     } else if (side != Side::Thread && before == Side::Thread) {
         releaseThreadPanel();
     }
-    applySideButtons();
     refreshSide();
     if (side == Side::Thread) refreshThread();
-}
-
-void HubUiController::applySideButtons() {
-    if (!page_) return;  // the window closing (pageGone())
-    applyControls();
 }
 
 SearchSource* HubUiController::searchSource() const {
@@ -2234,7 +1274,7 @@ void HubUiController::refreshSide() {
     if (!h) return;
     const QString host = hubs_->hostName(*h);
 
-    // Which page: the members (or, the host away, what still works), the pins, the threads, the open thread.
+    // Which page: the members (or, the host away, what still works), or the open thread.
     QWidget* shown = nullptr;
     switch (side_) {
         case Side::None:    shown = nullptr; break;
@@ -2244,13 +1284,14 @@ void HubUiController::refreshSide() {
             shown = open && open->kind == model::ChannelType::Streaming ? static_cast<QWidget*>(page_->streamSide()) : nullptr;
             break;
         }
-        case Side::Threads: shown = h->up ? static_cast<QWidget*>(threadList_) : nullptr; break;
         case Side::Thread:  shown = threadPanel_; break;
     }
-    // A page of the hub's own over the Pinned list, which goes (it comes back from the button).
-    if (side_ == Side::Threads || side_ == Side::Thread) page_->show(ChatPage::RightPanel::Pins, false);
+    // The open thread over the Pinned and Threads lists, which go (they come back from their buttons).
+    if (side_ == Side::Thread) {
+        page_->show(ChatPage::RightPanel::Pins, false);
+        page_->show(ChatPage::RightPanel::Threads, false);
+    }
     page_->setSidePanel(shown);
-    applyControls();
 
     // While the host is away: what still works (board HubOffline).
     if (!h->up) {
@@ -2321,56 +1362,10 @@ void HubUiController::refreshSide() {
 
 // --- Pins, threads and the open thread --------------------------------------------------------------
 
-bool HubUiController::isBlocked(const QString& key, const QString& fp, const QString& userId) const {
-    const auto& blocks = network::BlockedUsers::instance();
-    if (blocks.isEmpty() || hubs_->isSelf(fp, userId)) return false;
-    const QString blockKey = fp.isEmpty() ? userId
-                           : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(key, fp)), userId);
-    return blocks.contains(blockKey);
-}
-
-QString HubUiController::excerptOf(const QString& key, const Post& post, Check check) const {
-    // Only verified words, on one line; a post that fails its check says so, as its row does.
-    if (check != Check::Valid) return text("label.hubQuietRow").arg(addressOf(key, post.authorFp, post.authorId));
-    // The words alone: never a file token (it holds the file's key).
-    // Mentions by name; another server's tokens as words.
-    QString words = hubs_->plainMentions(key, plexuspeople::neutralizeRemote(utils::MessageMarkup::body(post.shownText()),
-                                                                      DmMessageController::neutralWords())).left(400);
-    words.replace(QLatin1Char('\n'), QLatin1Char(' '));
-    return words.simplified();
-}
-
-void HubUiController::refreshThreads() {
-    if (!page_) return;  // the window closing (pageGone())
-    if (!hubs_->isOpen()) return;
-    const HubController::ListState& threads = hubs_->threads();
-    if (!threads.loaded) {
-        threadList_->setLoading();
-        return;
-    }
-    const QString key = hubs_->openHub();
-    QVector<ThreadListPanel::Entry> entries;
-    for (const Post& p : threads.posts) {
-        if (isBlocked(key, p.authorFp, p.authorId)) continue;
-        ThreadListPanel::Entry e;
-        e.threadId = p.postId;
-        e.name = excerptOf(key, p, threads.checks.value(p.postId, Check::NoCard));
-        e.messages = p.replies;
-        e.lastActivity = QDateTime::fromMSecsSinceEpoch(p.repliesLast).toUTC();
-        const QString replies = p.replies == 1 ? text("label.hubOneReply") : text("label.hubReplies").arg(QLocale().toString(p.replies));
-        // One call: the words around the count and the time as the language puts them.
-        e.summary = text("label.hubThreadSummary").arg(replies, DateTimeFormat::instance().messageTimestamp(e.lastActivity.toLocalTime()));
-        entries.append(e);
-    }
-    threadList_->setThreads(entries, threads.more, false);
-}
-
 void HubUiController::releaseThreadPanel() {
     // The channel's own thread rows again, and its composer as a channel's thread has it.
     lists_->showListModel(threadPanel_->view(), nullptr);
     DynQTextEdit* input = threadPanel_->input();
-    if (!threadEditing_.isEmpty()) input->setEditingIndicatorVisible(false);
-    threadEditing_.clear();
     input->clear();
     input->setCapLine(QString());
     input->setGifEnabled(true);
@@ -2378,94 +1373,34 @@ void HubUiController::releaseThreadPanel() {
 
 void HubUiController::openThread(const QString& rootPostId) {
     if (!hubs_->openThread(rootPostId)) return;
-    if (side_ != Side::Thread)
-        threadFrom_ = side_ == Side::Threads || side_ == Side::None ? side_ : Side::Members;
-    threadEditing_.clear();
-    threadPanel_->input()->setEditingIndicatorVisible(false);
-    threadPanel_->input()->clear();
-    threadFollowing_ = true;
     setSide(Side::Thread);
     // Once the panel is laid out beside the channel: a hidden widget takes no focus.
     QTimer::singleShot(0, this, [this] { if (page_ && side_ == Side::Thread) threadPanel_->input()->setFocus(); });
 }
 
-void HubUiController::refreshReply(qint64 seq, bool added) {
-    if (!page_) return;  // the window closing (pageGone())
-    Q_UNUSED(seq);
-    // A thread holds few rows: all again, held to the bottom when it was there.
-    if (added) threadFollowing_ = threadPanel_->view()->followsNewest();
-    refreshThread();
-}
-
 void HubUiController::refreshThread() {
     if (!page_) return;  // the window closing (pageGone())
     const auto root = hubs_->threadRootPost();
-    if (!hubs_->isOpen() || !root) {
-        threadModel_->clear();
-        return;
-    }
+    if (!hubs_->isOpen() || !root) return;
     const QString key = hubs_->openHub();
     const Hub* h = hubs_->hub(key);
     const Channel* c = hubs_->channel(key, hubs_->openChannel());
     if (!h || !c) return;
 
     // The header: "Thread" over "#lobby · 3 replies".
-    const QString replies = root->replies == 1 ? text("label.hubOneReply") : text("label.hubReplies").arg(QLocale().toString(root->replies));
+    const QString replies = HubThreadSource::repliesText(root->replies);
     // One call: a name holding "%2" stays a name.
     threadPanel_->setHubThread(text("label.hubThread"), text("label.hubThreadLine").arg(c->name, replies));
     // Replies pause too while the hub moves.
     threadPanel_->input()->setPlaceholderText(h->moving ? text("placeholder.hubMoving").arg(h->name) : text("placeholder.hubReplyInThread"));
     threadPanel_->input()->setEnabled(!h->moving);
     // Files in replies too (review 13), with the channel's cap line.
-    const qint64 cap = h->moving ? 0 : fileCap();
+    const qint64 cap = messages_->maxFileBytes(homeMaxBytes_);
     const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
     threadPanel_->input()->setAttachmentsEnabled(cap > 0 && transfer_);
     threadPanel_->input()->setGifEnabled(cap > 0 && transfer_ && gifs_);
-    if (reply_.files && cap > 0) reply_.files->setMaxFileBytes(cap);
     threadPanel_->input()->setCapLine(h->up ? (mb > 0 ? text("label.hubFilesStoredOn").arg(QString::number(mb), hubs_->hostName(*h)) : QString())
                                             : (mb > 0 ? text("label.hubFilesHostOffline").arg(mb) : text("label.hubHostOfflineShort")));
-
-    UiMessageView* list = threadPanel_->view();
-    const bool following = threadFollowing_ || list->followsNewest() || threadModel_->rowCount() == 0;
-    const int scrolled = list->verticalScrollBar()->value();
-    const int range = list->verticalScrollBar()->maximum();
-
-    // The root on top, a line, the replies, then what waits to send.
-    QList<model::Message> rows;
-    Post shownRoot = *root;
-    shownRoot.replies = 0;   // no "n replies" line under it here: the thread is what is open
-    rows.append(messageFor(key, shownRoot, hubs_->threadRootCheck()));
-    model::Message line(QString(), replies, QDateTime::fromMSecsSinceEpoch(root->stored > 0 ? root->stored : root->time).toUTC());
-    line.setId(QStringLiteral("divider-hubreplies"));
-    rows.append(line);
-    for (const Post& p : hubs_->replies()) {
-        if (p.deleted) continue;
-        const Check check = hubs_->replyCheckOf(p.seq);
-        if (check == Check::NoCard && !hubs_->members(key).complete && !hubs_->members(key).failed) continue;
-        rows.append(messageFor(key, p, check));
-    }
-    const QString ownId = QString::number(session_->user().userId());
-    // What waits to send, under the replies, as under the channel's posts.
-    const QVector<WaitingOp> waiting = hubs_->waitingReplies();
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    rows.append(waitingRows(key, waiting, now));
-    const quint64 self = standInNumber(QString(), ownId);
-    if (!names_.contains(self)) authorOf(key, QString(), ownId);
-    threadDelegate_->setCurrentUsername(names_.value(self));
-    threadModel_->setOwnUserId(self);
-    threadModel_->setUserNames(names_, shown_);
-    threadModel_->setChannelNames(channelNames_);
-    if (std::exchange(namesGrew_, false)) model_->setUserNames(names_, shown_);
-    threadModel_->setMessages(rows);
-    for (const WaitingOp& w : waiting) threadModel_->setSendState(QStringLiteral("hubwait-") + w.opId, waitShown(w, now) ? 1 : 0);
-
-    if (following) {
-        list->scrollToBottom();
-    } else {
-        // Older replies came in above: where the reader was stays put.
-        list->verticalScrollBar()->setValue(scrolled + std::max(0, list->verticalScrollBar()->maximum() - range));
-    }
-    threadFollowing_ = false;
 }
 
 // --- The members' menu, bans and channels -----------------------------------------------------------
@@ -2551,7 +1486,7 @@ void HubUiController::confirmBan(const QString& fp, const QString& userId) {
     const QString key = hubs_->openHub();
     const Hub* h = hubs_->hub(key);
     if (!h) return;
-    auto* dialog = new HubBanDialog(addressOf(key, fp, userId), h->name);
+    auto* dialog = new HubBanDialog(hubs_->trust().addressOf(key, fp, userId), h->name);
     connect(dialog, &QDialog::accepted, this, [this, dialog, key, fp, userId] {
         warnAct(hubs_->ban(key, fp, userId, dialog->removePosts()));
     });
@@ -2564,7 +1499,7 @@ void HubUiController::confirmBlock(const QString& fp, const QString& userId) {
     const QString key = hubs_->openHub();
     const Hub* h = hubs_->hub(key);
     if (!h || fp.isEmpty() || !plexusSend_ || !isOperator_ || !isOperator_()) return;
-    auto* dialog = new HubBlockDialog(addressOf(key, fp, userId), homeName(), h->name, h->hostFp.isEmpty());
+    auto* dialog = new HubBlockDialog(hubs_->trust().addressOf(key, fp, userId), homeName(), h->name, h->hostFp.isEmpty());
     connect(dialog, &QDialog::accepted, this, [this, fp, userId] {
         // The fingerprint as the wire writes it; this server's own people are never offered.
         const QString wire = hubs_->wireFingerprint(fp);
@@ -2628,150 +1563,12 @@ void HubUiController::openChannels(const QString& key) {
             channelsDialog_->showError(result == HubController::ActError::None ? QString()
                                        : result == HubController::ActError::NotAllowed ? text("error.hubNotAllowed")
                                        : result == HubController::ActError::NoKey ? text("error.hubNoKey")
-                                       : result == HubController::ActError::Full ? text("error.hubWaitingFull") : errorText(QString()));
+                                       : result == HubController::ActError::Full ? text("error.hubWaitingFull") : HubMessageSource::errorText(QString()));
         }
     });
     ui::OverlayOptions options;
     options.heading = false;
     ui::Overlay::open(dialog, page_->window(), options);
-}
-
-// --- Mentions, the emoji picker and GIFs -------------------------------------------------------------
-
-void HubUiController::buildMentionNames() const {
-    if (!mentionsStale_) return;
-    mentionsStale_ = false;
-    mentionNames_.clear();
-    mentionLabels_.clear();
-    mentionPictures_.clear();
-    mentionTokens_.clear();
-    channelTokens_.clear();
-    const QString key = hubs_->openHub();
-    const Hub* h = hubs_->hub(key);
-    if (!hubs_->isOpen() || !h) return;
-
-    // The members whose card verifies, by their username: this server's alone, another server's as name@alias (the alias
-    // makes two servers' "ada" two people).
-    const HubController::MembersState& m = hubs_->members(key);
-    QSet<QString> seen;
-    for (const QString& member : m.order) {
-        const int slash = member.indexOf(QLatin1Char('/'));
-        const QString fp = member.left(slash), userId = member.mid(slash + 1);
-        const Card* c = hubs_->card(key, fp, userId);
-        if (!c || c->username.isEmpty() || hubs_->isSelf(fp, userId)) continue;
-        const QString token = personToken(hubs_->wireFingerprint(fp), userId);
-        const QString name = fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + hubs_->serverName(key, fp);
-        if (token.isEmpty() || seen.contains(name.toLower())) continue;
-        seen.insert(name.toLower());
-        mentionNames_ << name;
-        if (!c->displayName.isEmpty()) mentionLabels_.insert(name, c->displayName);
-        if (!c->avatarHash.isEmpty()) mentionPictures_.insert(name, c->avatarHash);
-        mentionTokens_.append({ name, token });
-    }
-    for (const Channel& c : h->channels) {
-        const QString token = channelToken(c.id);
-        if (!token.isEmpty() && !c.name.isEmpty()) channelTokens_.append({ c.name, token });
-    }
-}
-
-QString HubUiController::encodeTyped(const QString& typed) const {
-    if (!typed.contains(QLatin1Char('@')) && !typed.contains(QLatin1Char('#'))) return typed;
-    buildMentionNames();
-    return encodeMentions(typed, mentionTokens_, channelTokens_);
-}
-
-QString HubUiController::showMentions(const QString& key, const QString& words) {
-    const QString own = hubs_->ownFingerprint();
-    const auto neutral = DmMessageController::neutralWords();
-    return mapMentions(words, [&](const QString& wireFp, const QString& userId) -> QString {
-        const QString fp = wireFp == own ? QString() : wireFp;
-        // Only someone whose card verifies is named; anyone else is "@someone", as a linked server's token is.
-        const Card* c = hubs_->card(key, fp, userId);
-        if (!c || c->username.isEmpty()) return neutral.someone;
-        quint64 n = 0;
-        if (fp.isEmpty()) {
-            // This server's people as its own mentions are: their shown name, their username behind it.
-            bool added = false;
-            n = authorOf(key, fp, userId, &added);
-            namesGrew_ = namesGrew_ || added;
-            typed_.insert(n, QLatin1Char('@') + c->username);
-        } else {
-            // Another server's person as name@alias, never a name alone: a number of its own, not their author entry's.
-            n = standInNumber(fp, userId, "mention");
-            const QString address = c->username + QLatin1Char('@') + hubs_->serverName(key, fp);
-            if (names_.value(n) != address) {
-                names_.insert(n, address);
-                shown_.insert(n, address);
-                namesGrew_ = true;
-            }
-            typed_.insert(n, QLatin1Char('@') + address);
-        }
-        persons_.insert(n, { fp, userId });
-        return QStringLiteral("<@") + QString::number(n) + QLatin1Char('>');
-    }, [&](const QString& channelId) -> QString {
-        const Channel* ch = hubs_->channel(key, channelId);
-        if (!ch) return neutral.channel;
-        const quint64 n = standInNumber(QString(), channelId, "channel");
-        const QString number = QString::number(n);
-        channelOf_.insert(n, channelId);
-        typed_.insert(n, QLatin1Char('#') + ch->name);
-        if (channelNames_.value(number) != ch->name) {
-            channelNames_.insert(number, ch->name);
-            namesGrew_ = true;
-        }
-        return QStringLiteral("<#") + number + QLatin1Char('>');
-    });
-}
-
-QString HubUiController::typedAgain(const QString& body) const {
-    static const QRegularExpression token(QStringLiteral("<([@#])([0-9]{1,20})>"));
-    QString out;
-    int last = 0;
-    for (auto it = token.globalMatch(body); it.hasNext();) {
-        const QRegularExpressionMatch m = it.next();
-        const auto typed = typed_.constFind(m.captured(2).toULongLong());
-        if (typed == typed_.constEnd() || typed->at(0) != m.captured(1).at(0)) continue;
-        out += body.mid(last, m.capturedStart(0) - last) + *typed;
-        last = m.capturedEnd(0);
-    }
-    return out + body.mid(last);
-}
-
-void HubUiController::openGifPicker(bool reply, QWidget* anchor) {
-    // Uploaded to the hub as a picture, within its cap, and posted alone, as a channel's GIF is.
-    if (!gifs_ || !gif_.files || !prepareTray(gif_, reply)) return;
-    if (!gifPicker_) {
-        gifPicker_ = new GifPicker(gifs_, page_->window());
-        connect(gifPicker_, &GifPicker::chosen, this, [this](const GifPicker::Choice& choice) {
-            if (!trayHere(gif_, !gif_.thread.isEmpty())) return;
-            if (choice.favorite) {
-                const QByteArray file = network::GifFavorites::instance().file(choice.key);
-                if (!file.isEmpty()) offerFiles(gif_, !gif_.thread.isEmpty(), {}, file, choice.name);
-                return;
-            }
-            if (gifsToSend_.size() < 8) gifsToSend_.insert(choice.key, choice.name);
-            gifs_->fetchFull(choice.key);
-        });
-    }
-    gifPicker_->popUp(anchor);
-}
-
-void HubUiController::sendGifWhenUp() {
-    const bool reply = !gif_.thread.isEmpty();
-    if (!gif_.files || gif_.files->isEmpty() || !trayHere(gif_, reply) || !gif_.files->allReady()) return;
-    const auto composed = composeTray(gif_, QString());
-    if (!composed) {
-        dropTray(gif_);
-        return;
-    }
-    const auto result = reply ? hubs_->reply(composed->words, composed->files) : hubs_->post(composed->words, composed->files);
-    if (result != HubController::ActError::None) {
-        warnAct(result);
-        dropTray(gif_);
-        return;
-    }
-    gif_.files->commitSent(false, true, [&](const QString& raw) { return composed->keepAs.value(raw); });
-    gif_.warnedAt = 0;
 }
 
 // --- A member's card and a post's menu -----------------------------------------------------------------
@@ -2827,73 +1624,6 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
     info.remote = remote;
     if (!c->avatarHash.isEmpty() && info.avatarBase64.isEmpty()) hubs_->wantPicture(key, *c);
     card_->showFor(info, anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
-}
-
-// --- The right column's controls and waiting sends ----------------------------------------------------
-
-void HubUiController::applyControls() {
-    if (!page_ || !page_->isHubShown()) return;
-    const Hub* h = hubs_->hub(hubs_->openHub());
-    const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
-    // As a channel has them: Threads for the posts (none for a call), lit while their page is up.
-    const bool posts = h && c && !c->isCall();
-    const std::pair<QToolButton*, bool> lit[] = { { page_->button(ChatPage::RightPanel::Threads), side_ == Side::Threads || side_ == Side::Thread } };
-    for (const auto& [button, open] : lit) {
-        if (!button) continue;
-        button->setEnabled(posts);
-        const bool shown = open && !page_->isShown(ChatPage::RightPanel::Inbox);
-        if (button->property("open").toBool() == shown) continue;
-        button->setProperty("open", shown);
-        button->style()->unpolish(button);
-        button->style()->polish(button);
-    }
-}
-
-bool HubUiController::waitShown(const WaitingOp& op, qint64 nowMs) {
-    if (op.state == WaitingOp::State::Expired || op.state == WaitingOp::State::Refused) return true;
-    return SendWaitGate::shown(op.timeMs, nowMs);
-}
-
-QList<model::Message> HubUiController::waitingRows(const QString& key, const QVector<WaitingOp>& waiting, qint64 nowMs) {
-    // "Waiting to send · n" once any send is old enough to show as waiting, then each send where its post will be. A
-    // younger one is a plain row with no line and no state: one confirmed sooner shows no waiting at all.
-    QList<model::Message> rows;
-    if (waiting.isEmpty()) return rows;
-    const qsizetype due = std::count_if(waiting.cbegin(), waiting.cend(), [nowMs](const WaitingOp& w) { return waitShown(w, nowMs); });
-    if (due > 0) {
-        model::Message line(QString(), text("label.hubWaitingToSend").arg(due), QDateTime::fromMSecsSinceEpoch(waiting.last().timeMs).toUTC());
-        line.setId(QStringLiteral("divider-hubwaiting"));
-        rows.append(line);
-    }
-
-    const quint64 me = authorOf(key, QString(), QString::number(session_->user().userId()));
-    for (const WaitingOp& w : waiting) {
-        registerFiles(key, w.files);
-        model::Message m(QString(), viewText(key, showMentions(key, w.text), w.files), QDateTime::fromMSecsSinceEpoch(w.timeMs).toUTC());
-        m.setId(QStringLiteral("hubwait-") + w.opId);
-        m.setUserId(me);
-        m.setUsername(names_.value(me));
-        rows.append(m);
-    }
-    scheduleWaitShown(waiting, nowMs);
-    return rows;
-}
-
-void HubUiController::scheduleWaitShown(const QVector<WaitingOp>& waiting, qint64 nowMs) {
-    // The rows again once the youngest send turns old enough (a confirmation sooner takes it away, and nothing shows).
-    for (const WaitingOp& w : waiting)
-        if (!waitShown(w, nowMs)) waitGate_->wakeFor(w.timeMs, nowMs);
-}
-
-// --- Why? ----------------------------------------------------------------------------------------------------
-
-QString HubUiController::whyText(const QString& rowId) const {
-    return quietWhy_.value(rowId);
-}
-
-void HubUiController::showWhy(const QString& rowId) {
-    if (!prompts_ || !quietWhy_.contains(rowId)) return;
-    prompts_->info(text("messageBox.hubWhy.title"), quietWhy_.value(rowId));
 }
 
 }

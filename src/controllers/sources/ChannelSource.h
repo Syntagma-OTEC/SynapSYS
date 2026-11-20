@@ -17,6 +17,7 @@
 #include "src/controllers/sources/ChannelAction.h"
 #include "src/controllers/sources/MessageSource.h"
 #include "src/controllers/sources/PinSource.h"
+#include "src/controllers/sources/ThreadSource.h"
 #include "src/model/Place.h"
 
 namespace synapsys::controller {
@@ -38,6 +39,9 @@ namespace synapsys::controller {
 
         /** @return Its pinned messages; nullptr for a channel that has none (a call, a page of its own). */
         virtual PinSource* pins() const { return nullptr; }
+
+        /** @return Its threads list; nullptr for a channel that lists none. */
+        virtual ThreadSource* threads() const { return nullptr; }
 
     signals:
         /** @brief What can() answers may have changed. */

@@ -59,11 +59,8 @@ public:
     /** @brief Adds the next page under the ones shown; one already shown is left out. */
     void appendThreads(const QVector<Entry>& threads, bool more);
 
-    /**
-     * @brief A Plexus Hub channel's threads (17g-6a): no button starting one (a post's Reply in thread does), the
-     *        rows' own summaries, and the hub's words when there are none.
-     */
-    void setHubMode(bool hub);
+    /** @brief What the empty list says, a translation key of the ThreadListPanel context. */
+    void setEmptyHint(const char* key) { emptyHintKey_ = key; }
 
     /** @return How many are shown: where the next page starts. */
     int shownCount() const {
@@ -97,7 +94,7 @@ private:
     QVector<Entry> threads_;
     bool more_ = false;
     bool loadingMore_ = false;
-    bool hubMode_ = false;
+    const char* emptyHintKey_ = "label.noThreadsHint";
 
     friend class ThreadRowDelegate;
 };

@@ -1,5 +1,8 @@
 #include "ReactionController.h"
 
+#include "src/controllers/sources/ChannelSource.h"
+#include "src/controllers/sources/ChannelSources.h"
+
 #include "src/ui/PopupArea.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
@@ -35,6 +38,7 @@ void ReactionController::connectSignals() {
     connect(delegate, &UiMessageDelegate::reactionToggled, this, &ReactionController::toggle);
     connect(delegate, &UiMessageDelegate::reactionPickerRequested, this, &ReactionController::openPicker);
     connect(context_.ui, &UiController::reactionPickerRequested, this, &ReactionController::openPicker);
+    connect(context_.ui, &UiController::reactionToggleRequested, this, &ReactionController::toggle);
     connect(context_.ui, &UiController::reactionClearRequested, this, &ReactionController::clearForEveryone);
 
     // What the server says changed, in the channel that is open.
@@ -65,7 +69,8 @@ void ReactionController::connectSignals() {
 void ReactionController::toggle(const QModelIndex& index, const QString& key) {
     if (!index.isValid() || !ex::isReactionKey(key)) return;
 
-    const quint64 me = context_.ui->getMessageModel()->ownUserId();
+    const auto* rows = qobject_cast<const UiMessageModel*>(index.model());
+    const quint64 me = rows ? rows->ownUserId() : 0;
     bool mine = false;
     for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>())
         if (r.key == key) mine = r.users.contains(me);
@@ -97,11 +102,11 @@ void ReactionController::send(const QString& messageId, const QString& key, bool
         return;
     }
 
-    if (!context_.socket->isConnected()) return;
-
-    // Shown once the server says so, to everyone at once, this account too.
-    context_.socket->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
-        {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
+    const ChannelSource* source = context_.sources->current();
+    MessageSource* messages = source ? source->messages() : nullptr;
+    if (!messages) return;
+    const MessageSource::Outcome outcome = messages->react(messageId, key, on);
+    if (!outcome.done && !outcome.title.isEmpty()) context_.prompts->warn(outcome.title, outcome.text);
 }
 
 void ReactionController::openPicker(const QModelIndex& index, const QRect& anchor) {

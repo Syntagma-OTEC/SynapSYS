@@ -62,21 +62,6 @@ namespace synapsys::controller {
         /** @return What the row's menu offers. */
         virtual Offers offers(const QModelIndex& index) const = 0;
 
-        /** @brief Add reaction: the picker beside @p at. */
-        virtual void react(const QModelIndex& index, const QPoint& at) = 0;
-
-        /** @brief The thread entry chosen. */
-        virtual void openThread(const QModelIndex& index) = 0;
-
-        /** @brief Pin or Unpin chosen. */
-        virtual void pin(const QModelIndex& index, bool pin) = 0;
-
-        /** @brief Edit chosen. */
-        virtual void edit(const QModelIndex& index) = 0;
-
-        /** @brief Delete or Remove chosen. */
-        virtual void remove(const QModelIndex& index) = 0;
-
         /** @brief Profile chosen: the author's card at @p at. */
         virtual void profile(const QModelIndex&, const QPoint&) {}
 

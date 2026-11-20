@@ -67,6 +67,7 @@
 #include <QMouseEvent>
 #include <QSet>
 
+#include <QScrollBar>
 #include <QTimer>
 
 #include "src/ui/components/views/UsersTreeView.h"
@@ -109,11 +110,6 @@ namespace synapsys::controller {
         HomeMenuRules(UiController* ui, DynQTextEdit* composer, std::function<quint64()> channel, bool main);
 
         Offers offers(const QModelIndex& index) const override;
-        void react(const QModelIndex& index, const QPoint& at) override;
-        void openThread(const QModelIndex& index) override;
-        void pin(const QModelIndex& index, bool pin) override;
-        void edit(const QModelIndex& index) override;
-        void remove(const QModelIndex& index) override;
         void addFriendEntry(QMenu& menu, const QModelIndex& index) const override;
 
     private:
@@ -283,6 +279,33 @@ UiMessageDelegate* UiController::addListModel(UiMessageView* view, UiMessageMode
     UiMessageDelegate* rows = wireRows(view, model, false, false);
     lists_.last().delegate = rows;
 
+    // Its rows come whole and anew: the reader stays where they were, or with the newest.
+    struct Place { bool following = true; QString anchor; int offset = 0; };
+    auto place = std::make_shared<Place>();
+    connect(model, &QAbstractItemModel::modelAboutToBeReset, view, [view, model, place] {
+        if (view->model() != model) return;
+        place->following = view->followsNewest() || model->rowCount() == 0;
+        const QModelIndex top = place->following ? QModelIndex() : view->indexAt(QPoint(4, 4));
+        place->anchor = top.data(UiMessageModel::MessageIdRole).toString();
+        place->offset = top.isValid() ? view->visualRect(top).top() : 0;
+    });
+    connect(model, &QAbstractItemModel::modelReset, view, [view, model, place] {
+        if (view->model() != model) return;
+        const int row = place->anchor.isEmpty() ? -1 : model->rowForMessageId(place->anchor);
+        if (place->following || row < 0) {
+            view->scrollToBottom();
+            return;
+        }
+        view->scrollTo(model->index(row), QAbstractItemView::PositionAtTop);
+        view->verticalScrollBar()->setValue(view->verticalScrollBar()->value() - place->offset);
+    });
+    connect(model, &QAbstractItemModel::rowsAboutToBeInserted, view, [view, model, place] {
+        if (view->model() == model) place->following = view->followsNewest();
+    });
+    connect(model, &QAbstractItemModel::rowsInserted, view, [view, model, place] {
+        if (view->model() == model && place->following) view->scrollToBottom();
+    });
+
     // A list of its own (a hub thread's replies): shown at once, behaving as every list.
     if (first) {
         view->setModel(model);
@@ -377,8 +400,21 @@ UiMessageDelegate* UiController::wireRows(UiMessageView* view, UiMessageModel* m
     });
     connect(msgDelegate, &UiMessageDelegate::playRequested, this, &UiController::playFileAttachment);
 
-    // A model of another place (a hub channel's) has its own cards, threads, pins and links.
-    if (!homeActions) return msgDelegate;
+    // The hover bar's thread button and Pin, as its menu has them.
+    connect(msgDelegate, &UiMessageDelegate::threadRequested, this, &UiController::openThreadOf);
+    connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
+        emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), !index.data(UiMessageModel::PinnedRole).toBool());
+    });
+
+    // Another place's rows (a hub's): edits, deletes, reactions and threads as this list's requests; its people and links are its source's.
+    if (!homeActions) {
+        connect(msgDelegate, &UiMessageDelegate::threadChipClicked, this, &UiController::threadOpenRequested);
+        connect(msgDelegate, &UiMessageDelegate::editRequested, this, &UiController::editMessageRequested);
+        connect(msgDelegate, &UiMessageDelegate::deleteRequested, this, &UiController::deleteMessageRequested);
+        connect(msgDelegate, &UiMessageDelegate::reactionToggled, this, &UiController::reactionToggleRequested);
+        connect(msgDelegate, &UiMessageDelegate::reactionPickerRequested, this, &UiController::reactionPickerRequested);
+        return msgDelegate;
+    }
 
     // An author's name or picture opens their card beside it, and so does a mention of someone.
     connect(msgDelegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {
@@ -389,13 +425,6 @@ UiMessageDelegate* UiController::wireRows(UiMessageView* view, UiMessageModel* m
     // Choosing messages to delete or move together is the channel's list's alone.
     if (main) connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &UiController::onBulkCheckToggled);
 
-    // The hover bar's thread button: the message's thread, or one started from it, as its menu has them.
-    connect(msgDelegate, &UiMessageDelegate::threadRequested, this, [this](const QModelIndex& index) {
-        const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
-        if (!thread.isEmpty()) emit threadOpenRequested(thread);
-        else emit threadCreateRequested(index);
-    });
-
     connect(msgDelegate, &UiMessageDelegate::linkActivated, this, &UiController::openMessageLink);
 
     // A note's hover bar: Forward, and Add to calendar.
@@ -403,11 +432,13 @@ UiMessageDelegate* UiController::wireRows(UiMessageView* view, UiMessageModel* m
     connect(msgDelegate, &UiMessageDelegate::calendarRequested, this, [this](const QModelIndex& index) {
         if (session_) emit noteToCalendarRequested(session_->currentNotebookId(), index.data(UiMessageModel::MessageIdRole).toString());
     });
-    connect(msgDelegate, &UiMessageDelegate::pinRequested, this, [this](const QModelIndex& index) {
-        emit pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(),
-                                 !index.data(UiMessageModel::PinnedRole).toBool());
-    });
     return msgDelegate;
+}
+
+void UiController::openThreadOf(const QModelIndex& index) {
+    const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
+    if (!thread.isEmpty()) emit threadOpenRequested(thread);
+    else emit threadCreateRequested(index);
 }
 
 const UiController::MessageList* UiController::listFor(const QObject* viewOrModel) const {
@@ -1292,14 +1323,14 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
         if (o.reply)
             menu.addAction(menuIcon(u"reply"), words("contextAction.replyMessage.text"), [=]{ emit replyMessageRequested(QModelIndex(held)); });
         if (o.react)
-            menu.addAction(menuIcon(u"react"), words("contextAction.addReaction.text"), [=]{ if (held.isValid()) rules->react(held, at); });
+            menu.addAction(menuIcon(u"react"), words("contextAction.addReaction.text"), [=]{ if (held.isValid()) emit reactionPickerRequested(held, QRect(at, QSize(1, 1))); });
 
         using Thread = MessageMenuRules::Thread;
         if (o.thread != Thread::None) {
             const QString label = o.thread == Thread::Open  ? words("contextAction.openThread.text")
                                 : o.thread == Thread::Start ? words("contextAction.createThread.text")
                                                             : QCoreApplication::translate("UiMessageDelegate", "tooltip.hubReplyInThread");
-            menu.addAction(menuIcon(u"thread"), label, [=]{ if (held.isValid()) rules->openThread(held); });
+            menu.addAction(menuIcon(u"thread"), label, [=]{ if (held.isValid()) openThreadOf(held); });
         }
 
         // Passed on somewhere else, or kept to read again; a pin's notice is neither.
@@ -1336,11 +1367,11 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
         if (o.pin) {
             const bool pinned = o.pinned;
             menu.addAction(menuIcon(u"pin"), words(pinned ? "contextAction.unpinMessage.text" : "contextAction.pinMessage.text"),
-                           [=]{ if (held.isValid()) rules->pin(held, !pinned); });
+                           [=]{ if (held.isValid()) emit pinMessageRequested(held.data(UiMessageModel::MessageIdRole).toString(), !pinned); });
         }
 
         if (o.edit)
-            menu.addAction(menuIcon(u"edit"), words("contextAction.editMessage.text"), [=]{ if (held.isValid()) rules->edit(held); });
+            menu.addAction(menuIcon(u"edit"), words("contextAction.editMessage.text"), [=]{ if (held.isValid()) emit editMessageRequested(held); });
 
         // A post is changed in the dialog it was written in.
         if (o.editPost)
@@ -1422,7 +1453,7 @@ void UiController::onMessageContextMenu(UiMessageView* view, const QPoint& pos, 
             dangerous << synapsys::ui::Menu::markDanger(menu.addAction(
                 o.removal == Removal::Delete ? words("contextAction.deleteMessage.text")
                                              : QCoreApplication::translate("UiMessageDelegate", "tooltip.hubRemovePost"),
-                [=]{ if (held.isValid()) rules->remove(held); }), u"del");
+                [=]{ if (held.isValid()) emit deleteMessageRequested(held); }), u"del");
     }
 
     // Choosing several messages is a channel's (a hub's list has no channel here).
@@ -1794,28 +1825,6 @@ MessageMenuRules::Offers HomeMenuRules::offers(const QModelIndex& index) const {
     o.extend = shown;
     if (!deleted && !event && (isOwn || manages)) o.removal = Removal::Delete;
     return o;
-}
-
-void HomeMenuRules::react(const QModelIndex& index, const QPoint& at) {
-    emit ui_->reactionPickerRequested(index, QRect(at, QSize(1, 1)));
-}
-
-void HomeMenuRules::openThread(const QModelIndex& index) {
-    const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
-    if (!thread.isEmpty()) emit ui_->threadOpenRequested(thread);
-    else emit ui_->threadCreateRequested(index);
-}
-
-void HomeMenuRules::pin(const QModelIndex& index, bool pin) {
-    emit ui_->pinMessageRequested(index.data(UiMessageModel::MessageIdRole).toString(), pin);
-}
-
-void HomeMenuRules::edit(const QModelIndex& index) {
-    emit ui_->editMessageRequested(index);
-}
-
-void HomeMenuRules::remove(const QModelIndex& index) {
-    emit ui_->deleteMessageRequested(index);
 }
 
 void HomeMenuRules::addFriendEntry(QMenu& menu, const QModelIndex& index) const {

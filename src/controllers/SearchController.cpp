@@ -78,21 +78,20 @@ SearchSource* SearchController::current() const {
 
 void SearchController::follow() {
     SearchSource* source = current();
-    if (source == shown_) return;
-    for (const QMetaObject::Connection& c : std::as_const(listening_)) disconnect(c);
-    listening_.clear();
+    if (source == shown_.get()) return;
     if (shown_) shown_->stop();
-    shown_ = source;
+    shown_.set(source);
 
-    listening_ << connect(source, &SearchSource::searching, panel_, &SearchPanel::setSearching)
-               << connect(source, &SearchSource::message, panel_, &SearchPanel::setMessage)
-               << connect(source, &SearchSource::note, panel_, &SearchPanel::setNote)
-               << connect(source, &SearchSource::found, panel_, [this](const QVector<SearchPanel::Result>& results, qint64 total, bool more, bool append) {
-                      panel_->setResults(results, total, more, append, search::terms(query_.text));
-                  })
-               << connect(source, &SearchSource::runAgain, this, [this] {
-                      if (page_->isShown(ChatPage::RightPanel::Search) && !shownKey_.isEmpty()) run(true);
-                  });
+    QObject* bound = shown_.context();
+    connect(source, &SearchSource::searching, bound, [this] { panel_->setSearching(); });
+    connect(source, &SearchSource::message, bound, [this](const QString& text) { panel_->setMessage(text); });
+    connect(source, &SearchSource::note, bound, [this](const QString& text) { panel_->setNote(text); });
+    connect(source, &SearchSource::found, bound, [this](const QVector<SearchPanel::Result>& results, qint64 total, bool more, bool append) {
+        panel_->setResults(results, total, more, append, search::terms(query_.text));
+    });
+    connect(source, &SearchSource::runAgain, bound, [this] {
+        if (page_->isShown(ChatPage::RightPanel::Search) && !shownKey_.isEmpty()) run(true);
+    });
 }
 
 void SearchController::open() {
