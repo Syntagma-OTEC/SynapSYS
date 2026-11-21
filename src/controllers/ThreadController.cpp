@@ -364,7 +364,9 @@ void ThreadController::connectSignals() {
         if (lead || (open_ != 0 && channelId == QString::number(open_))) model_->clearReaction(messageId, key);
     });
     connect(panel_->view()->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (value == panel_->view()->verticalScrollBar()->minimum()) requestHistory(true);
+        if (value != panel_->view()->verticalScrollBar()->minimum()) return;
+        if (!openedShown_) requestHistory(true);
+        else if (opened_) opened_->loadOlderReplies();
     });
 
     // --- Where a thread is opened and started from --------------------------
@@ -457,6 +459,7 @@ void ThreadController::connectSignals() {
 
         context_.page->button(ChatPage::RightPanel::Threads)->setEnabled(threads() != nullptr);
         closeList();
+        follow(threads());
 
         // A thread stays open only beside its own channel.
         if (open_ != 0 && (!inChannel || channel != openParentId())) close();
@@ -628,11 +631,7 @@ void ThreadController::removeTreeRow(quint64 threadId) {
 // --- Opening and closing ------------------------------------------------------
 
 void ThreadController::open(const QString& threadId) {
-    if (ThreadSource* source = threads(); source && source->openThread(threadId)) {
-        // Its composer starts afresh for that thread, as for one of this server's.
-        if (composer_) composer_->placeChanged();
-        return;
-    }
+    if (ThreadSource* source = threads(); source && source->openThread(threadId)) return;
     const quint64 id = threadId.toULongLong();
     if (id == 0) return;
 
@@ -834,6 +833,10 @@ void ThreadController::openAt(const Thread& thread, const QString& messageId) {
 }
 
 void ThreadController::close() {
+    if (openedShown_) {
+        if (opened_) opened_->closeThread();
+        hideOpened();
+    }
     if (open_ == 0) return;
 
     const Thread was = threads_.value(open_);
@@ -856,6 +859,36 @@ void ThreadController::close() {
     // Open, it was shown whatever its age: now as the tree shows it to everyone.
     if (was.id != 0) syncTreeRow(was);
     emit openChanged();
+}
+
+void ThreadController::follow(ThreadSource* source) {
+    if (source == opened_.get()) return;
+    hideOpened();
+    opened_.set(source);
+    if (source) connect(source, &ThreadSource::threadChanged, opened_.context(), [this] { showOpened(); });
+    showOpened();
+}
+
+void ThreadController::showOpened() {
+    const ThreadSource::Shown thread = opened_ ? opened_->shown() : ThreadSource::Shown{};
+    if (!thread.replies) return hideOpened();
+    panel_->setHubThread(thread.title, thread.line);
+    if (std::exchange(openedShown_, true)) return;
+
+    // Beside the channel as a thread of ours, its composer starting afresh for it.
+    context_.page->setThreadInMiddle(false);
+    context_.ui->showListModel(panel_->view(), thread.replies);
+    if (composer_) composer_->placeChanged();
+    context_.page->show(ChatPage::RightPanel::Thread, true);
+    panel_->input()->setFocus();
+}
+
+void ThreadController::hideOpened() {
+    if (!std::exchange(openedShown_, false)) return;
+    context_.ui->showListModel(panel_->view(), nullptr);
+    panel_->input()->clear();
+    if (composer_) composer_->placeChanged();
+    context_.page->show(ChatPage::RightPanel::Thread, false);
 }
 
 void ThreadController::refreshHeader() {

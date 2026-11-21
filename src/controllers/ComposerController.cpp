@@ -386,10 +386,7 @@ void ComposerController::connectSignals() {
         connect(session_, &session::ClientSession::currentDmPeerChanged, this, &ComposerController::swapDraft);
         connect(session_, &session::ClientSession::currentNotebookChanged, this, &ComposerController::swapDraft);
         // A hub channel's composer is its own: what this server's place had in it (an edit, files, a reply) is left behind.
-        connect(session_, &session::ClientSession::placeChanged, this, [this] {
-            resetComposerMode();
-            swapDraft();
-        });
+        connect(session_, &session::ClientSession::placeChanged, this, &ComposerController::placeChanged);
 
         // A notebook keeps its pictures and files here; what was picked for elsewhere is not carried in or out.
         connect(session_, &session::ClientSession::currentNotebookChanged, this, [this](const QString& notebookId) {
@@ -461,6 +458,32 @@ QString ComposerController::dmPeer() const {
 void ComposerController::placeChanged() {
     resetComposerMode();
     swapDraft();
+    applyPrompt();
+}
+
+void ComposerController::applyPrompt() {
+    MessageSource* source = dmPeer().isEmpty() ? messages() : nullptr;
+    if (source != prompting_.get()) {
+        prompting_.set(source);
+        if (source) connect(source, &MessageSource::promptChanged, prompting_.context(), [this] { applyPrompt(); });
+    }
+
+    const std::optional<MessageSource::Prompt> prompt = source ? source->prompt(!main_, homeMaxBytes_) : std::nullopt;
+    if (!prompt) {
+        // A thread's composer as a thread of ours has it; the channel's is set by the place opened.
+        if (std::exchange(prompted_, false) && !main_) {
+            input_->setCapLine(QString());
+            input_->setGifEnabled(true);
+        }
+        return;
+    }
+    prompted_ = true;
+    input_->setPlaceholderText(prompt->placeholder);
+    input_->setCapLine(prompt->capLine, prompt->warn);
+    input_->setEnabled(prompt->enabled);
+    input_->setAttachmentsEnabled(prompt->fileCap > 0);
+    // GIFs go up as files, so only while it takes them.
+    input_->setGifEnabled(prompt->fileCap > 0 && gifs_);
 }
 
 void ComposerController::swapDraft() {

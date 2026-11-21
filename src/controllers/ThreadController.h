@@ -343,6 +343,13 @@ namespace synapsys::controller {
         /** @brief Puts the threads list away. */
         void closeList();
 
+        /** @brief The place's threads, for a thread the source opens itself (a hub's): shown in the panel as one of ours. */
+        void follow(ThreadSource* source);
+        void showOpened();
+        void hideOpened();
+        SourceBinding<ThreadSource> opened_;
+        bool openedShown_ = false;
+
         /** @brief Ends the highlight on a message jumped to; takes threads gone quiet off the tree. */
         QTimer* quietTimer_ = nullptr;
     };

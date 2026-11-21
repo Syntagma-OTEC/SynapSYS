@@ -158,7 +158,8 @@ void FriendsUi::connectSignals() {
 
     // The Messages list's row opens the page; it is marked while the page is open.
     connect(page->messagesList(), &MessagesList::friendsClicked, this, [this] { open(); });
-    connect(page, &ChatPage::friendsShownChanged, this, [this, page](bool shown) {
+    connect(page, &ChatPage::middleChanged, this, [this, page] {
+        const bool shown = page->isFriendsShown();
         page->messagesList()->setFriendsChosen(shown);
         if (!shown && panel_ && page->sidePanel() == panel_) page->setSidePanel(nullptr);
         if (shown) refresh();

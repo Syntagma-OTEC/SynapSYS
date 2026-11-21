@@ -1129,8 +1129,6 @@ void AppController::connectSignals() {
     // A failed hub post's files go up again through the same transfer.
     hubUiController_->setTransfer(attachmentTransfer_);
 
-    hubUiController_->setGifService(gifService_);
-
     // Hub calls: the call is VoiceController's; who is who and the sealed key come from the hub side.
     synapsys::controller::HubCallSide hubCalls;
     hubCalls.number = [this](const QString& hubKey, const QString& fp, const QString& userId) {
@@ -1165,8 +1163,6 @@ void AppController::connectSignals() {
     if (auto* calls = hubUiController_->calls()) channelSources_->setHubCalls(calls);
     connect(hubUiController_, &synapsys::controller::HubUiController::barApplied, streamViewController_,
             &synapsys::controller::StreamViewController::refresh);
-    connect(messageController, &MessageController::attachmentLimitReceived, hubUiController_,
-            &synapsys::controller::HubUiController::setHomeMaxBytes);
     // Its channels show on the channel page's own lists and composers.
     hubUiController_->setMessageLists(uiController, hubMessages);
     hubUiController_->connectSignals();

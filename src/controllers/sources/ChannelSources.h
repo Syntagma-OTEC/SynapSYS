@@ -25,6 +25,7 @@ namespace synapsys::controller {
     class HomeChannelSource;
     class HubChannelSource;
     class HubController;
+    class HubMessageSource;
     class VoiceController;
 
     /** Hands the channel views the source of the channel they show. */
@@ -41,7 +42,7 @@ namespace synapsys::controller {
         void setHomeWiring(const ControllerContext& wiring);
 
         /** @brief A hub channel's pins and posts. */
-        void setHubLists(PinSource* pins, MessageSource* messages);
+        void setHubLists(PinSource* pins, HubMessageSource* messages);
 
         /** @return The source of the channel the channel views show; nullptr while none is open. */
         ChannelSource* current() const;
@@ -71,7 +72,7 @@ namespace synapsys::controller {
         mutable std::unique_ptr<HubChannelSource> hub_;
         ControllerContext wiring_;   ///< See setHomeWiring().
         PinSource* hubPins_ = nullptr;      ///< See setHubLists().
-        MessageSource* hubMessages_ = nullptr;
+        HubMessageSource* hubMessages_ = nullptr;
         QPointer<CallSource> homeCalls_;
         QPointer<CallSource> hubCalls_;
         VoiceController* voice_ = nullptr;

@@ -29,7 +29,7 @@ void ChannelSources::setHomeWiring(const ControllerContext& wiring) {
     home_.reset();
 }
 
-void ChannelSources::setHubLists(PinSource* pins, MessageSource* messages) {
+void ChannelSources::setHubLists(PinSource* pins, HubMessageSource* messages) {
     hubPins_ = pins;
     hubMessages_ = messages;
     hub_.reset();

@@ -6,17 +6,18 @@
 #include "HubChannelSource.h"
 
 #include "src/controllers/hub/HubController.h"
+#include "src/controllers/sources/HubMessageSource.h"
 
 namespace synapsys::controller {
 
 HubChannelSource::HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId, PinSource* pins,
-                                   MessageSource* messages, QObject* parent)
+                                   HubMessageSource* messages, QObject* parent)
     : ChannelSource(parent), hubs_(hubs), hubKey_(hubKey), channelId_(channelId), messages_(messages) {
     // A call channel has no posts to pin or reply to.
     const hubwire::Channel* channel = hubs_->channel(hubKey_, channelId_);
     if (channel && !model::holdsCalls(channel->kind)) {
         pins_ = pins;
-        threads_ = std::make_unique<HubThreadSource>(hubs_, hubKey_, channelId_);
+        threads_ = std::make_unique<HubThreadSource>(hubs_, hubKey_, channelId_, messages ? messages->threadRows() : nullptr);
     }
     // Ranks come with the members list and its events; a channel's type or an announcement flag with the hub.
     connect(hubs_, &HubController::membersChanged, this, [this](const QString& hubKey) {

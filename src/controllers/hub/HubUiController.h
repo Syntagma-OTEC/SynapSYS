@@ -30,17 +30,15 @@
 class ChatPage;
 class HubBanners;
 
-class DynQTextEdit;
 class HubChannelsDialog;
 class SearchPanel;
 class HubJoinDialog;
 class QMenu;
 class QTimer;
-class ThreadPanel;
 class UiMessageModel;
 class UiMessageView;
 
-namespace synapsys::network { class AttachmentTransfer; class GifService; }
+namespace synapsys::network { class AttachmentTransfer; }
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class IUserPrompts; }
 
@@ -88,17 +86,8 @@ namespace synapsys::controller {
         /** @return The Join pop-up while it is open, for the UI harness. */
         HubJoinDialog* joinDialog() const;
 
-        /** @return Whether the open hub thread is in the thread panel. */
-        bool threadShown() const;
-
         /** @return An open hub channel's pins, which PinController lists (ChannelSources::setHubPins()). */
         HubPinSource* pinSource() const { return pinSource_; }
-
-        /** @return The open thread's panel, for the UI harness. */
-        ThreadPanel* threadPanel() const { return threadPanel_; }
-
-        /** @brief Opens a root's thread beside the channel (a post's Reply in thread, its "n replies", a Threads row). */
-        void openThread(const QString& rootPostId);
 
         /**
          * @brief Opens the members panel's menu of a member at @p globalPos (C2): what the viewer's rank allows on theirs.
@@ -130,9 +119,6 @@ namespace synapsys::controller {
         /** @brief Where a failed post's files go up again. Call before connectSignals(). */
         void setTransfer(network::AttachmentTransfer* transfer);
 
-        /** @brief The largest file this server takes, as it said at login. */
-        void setHomeMaxBytes(qint64 bytes) { homeMaxBytes_ = bytes; }
-
         /** @return The open hub's search, which SearchController runs in the channel page's Search panel. */
         SearchSource* searchSource() const;
 
@@ -154,9 +140,6 @@ namespace synapsys::controller {
         /** @brief Asks for a yes, then cancels a hub's move (its owner, until the switch). */
         void confirmCancelMove(const QString& hubKey);
 
-        /** @brief Where GIFs are found (the channel composer's service). Call before connectSignals(). */
-        void setGifService(network::GifService* gifs) { gifs_ = gifs; }
-
         /**
          * @brief Opens a hub member's card beside @p anchor (global): this server's own card for its people, else the card
          *        with name@alias, Message (their server linked here) and Block.
@@ -168,20 +151,16 @@ namespace synapsys::controller {
         void barApplied();
 
     private:
-        /** @return The channel page's list and composer, and what the hub says over them. */
+        /** @return The channel page's list, and what the hub says over it. */
         UiMessageView* list() const;
-        DynQTextEdit* composer() const;
         HubBanners* banners() const;
 
-        /** @brief What the composer says while the hub channel is open (its placeholder, the words at its right end). */
-        void setComposer(const QString& placeholder, const QString& right, bool warn, bool enabled);
+        /** @return Whether a hub channel is the place open; leave() closes it: the hub, its rows, banners and choice. */
+        bool shown() const;
+        void leave();
 
         /** @brief The posts shown in the channel page's list, or its own rows again. */
         void showRows(bool hub);
-
-        /** @brief The channel page's thread panel given back: its own rows, its composer cleared. */
-        void releaseThreadPanel();
-        void showThread(bool shown);
 
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
@@ -207,9 +186,6 @@ namespace synapsys::controller {
 
         /** @brief Asks for an in-app yes, then leaves the hub (finding 11). */
         void confirmLeave(const QString& hubKey);
-
-        /** @brief The open thread's rows from what HubController holds. */
-        void refreshThread();
 
         /** @brief Says why an act could not be made, in an in-app notice. */
         void warnAct(HubController::ActError result);
@@ -239,7 +215,6 @@ namespace synapsys::controller {
         std::function<void()> leavePlace_;
         HubMemberSource* members_ = nullptr;
         HubPinSource* pinSource_ = nullptr;
-        ThreadPanel* threadPanel_ = nullptr;
         QPointer<HubJoinDialog> joinDialog_;
         QPointer<HubChannelsDialog> channelsDialog_;
         QString channelsHub_;                ///< The hub the Channels pop-up keeps.
@@ -247,7 +222,6 @@ namespace synapsys::controller {
         std::function<bool(quint32, const QJsonObject&)> plexusSend_;
         QString blockPending_;               ///< "<fp>/<userId>" of a block sent from the members' menu; empty for none.
         QTimer* postsTimer_ = nullptr;       ///< Draws the header and side panel again after member changes.
-        qint64 homeMaxBytes_ = 25LL * 1024 * 1024;   ///< This server's file cap, for the hub composer's cap line.
         QString listShape_;                  ///< What the Hubs list was last built from, but unread counts.
 
         network::AttachmentTransfer* transfer_ = nullptr;
@@ -274,7 +248,6 @@ namespace synapsys::controller {
         QHash<QString, QStringList> moveLeaving_;   ///< Hub key -> servers that leave it at the switch (the owner's move answer).
         QSet<QString> movingSeen_;           ///< Open hubs shown moving: their leaving servers go when the move ends.
 
-        network::GifService* gifs_ = nullptr;
         const ChannelSources* sources_ = nullptr;   ///< See setChannelSources().
 
         UiController* lists_ = nullptr;      ///< See setMessageLists().

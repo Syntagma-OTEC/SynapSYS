@@ -4,6 +4,8 @@
 
 #include <QObject>
 
+class UiMessageModel;
+
 namespace synapsys::controller {
 
     /** One channel's threads as the Threads list shows them, a page at a time. */
@@ -28,7 +30,21 @@ namespace synapsys::controller {
         /** @return Whether it opened the thread itself; otherwise ThreadController opens it. */
         virtual bool openThread(const QString&) { return false; }
 
+        /** A thread it opened itself, as the thread panel shows it; no replies while none is open. */
+        struct Shown {
+            QString title;
+            QString line;
+            UiMessageModel* replies = nullptr;
+        };
+
+        virtual Shown shown() const { return {}; }
+        virtual void closeThread() {}
+        virtual void loadOlderReplies() {}
+
     signals:
+        /** @brief A thread it opened itself opened, closed or changed its header. */
+        void threadChanged();
+
         void loading();
         void firstPage(const synapsys::controller::ThreadSource::Page& page);
         void nextPage(const synapsys::controller::ThreadSource::Page& page);

@@ -12,6 +12,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 namespace synapsys::controller {
 
     class ComposerAttachments;
@@ -78,6 +80,21 @@ namespace synapsys::controller {
 
         /** @return Its own @ and # directory; nullptr where this server's people and channels are the directory. */
         virtual MentionCodec* mentions() { return nullptr; }
+
+        /** What a composer says and takes here: its placeholder, the words at its right end, the largest file. */
+        struct Prompt {
+            QString placeholder;
+            QString capLine;
+            bool warn = false;
+            bool enabled = true;
+            qint64 fileCap = 0;
+        };
+
+        /** @return The channel's composer's or (@p thread) the open thread's; nothing where the place's controller sets them. */
+        virtual std::optional<Prompt> prompt(bool, qint64) const { return std::nullopt; }
+
+    signals:
+        void promptChanged();
     };
 
 }

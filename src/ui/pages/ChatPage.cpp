@@ -250,16 +250,7 @@ void ChatPage::buildMiddle() {
         { ChannelType::List, listView_ },         { ChannelType::Calendar, calendarView_ },
         { ChannelType::Scheduling, schedulingView_ },
     };
-    connect(middlePages_, &QStackedWidget::currentChanged, this, [this] {
-        emit requestsShownChanged(isRequestsShown());
-        // Another page closes an open hub channel; the channel's page comes back without it.
-        if (middlePages_->currentWidget() != messagesPage_ && hubOpen_) {
-            hubOpen_ = false;
-            hubBanners_->clear();
-        }
-        sayHubShown();
-        emit friendsShownChanged(isFriendsShown());
-    });
+    connect(middlePages_, &QStackedWidget::currentChanged, this, &ChatPage::middleChanged);
     switchingPanel_ = new SwitchingPanel(this);
     middlePages_->addWidget(switchingPanel_);
 
@@ -331,16 +322,18 @@ void ChatPage::refreshComposer() {
     composerNotice_->setVisible(composerWanted_ && noticeWanted_);
 }
 
-void ChatPage::showMyCalendar() {
+void ChatPage::showInMiddle(QWidget* page) {
     if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
     setChatBeside(false);
-    middlePages_->setCurrentWidget(myCalendarView_);
+    middlePages_->setCurrentWidget(page);
+}
+
+void ChatPage::showMyCalendar() {
+    showInMiddle(myCalendarView_);
 }
 
 void ChatPage::showRequests() {
-    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
-    setChatBeside(false);
-    middlePages_->setCurrentWidget(requestsView_);
+    showInMiddle(requestsView_);
 }
 
 bool ChatPage::isRequestsShown() const {
@@ -361,47 +354,16 @@ void ChatPage::clearChosenRows(bool conversations) {
 }
 
 void ChatPage::showFriends() {
-    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
-    setChatBeside(false);
-    middlePages_->setCurrentWidget(friendsView_);
+    showInMiddle(friendsView_);
 }
 
 bool ChatPage::isFriendsShown() const {
     return middlePages_->currentWidget() == friendsView_;
 }
 
-void ChatPage::showHub() {
-    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
-    setChatBeside(false);
-    hubOpen_ = true;
-    // The channel's page with its composer; a call channel's panels as HubCallUi shows them.
-    showMessagesPage();
-    sayHubShown();
-}
-
-void ChatPage::leaveHub() {
-    if (!hubOpen_) return;
-    hubOpen_ = false;
-    hubBanners_->clear();
-    sayHubShown();
-}
-
-bool ChatPage::isHubShown() const {
-    return hubOpen_ && middlePages_->currentWidget() == messagesPage_;
-}
-
-void ChatPage::sayHubShown() {
-    const bool shown = isHubShown();
-    if (shown == hubShownSaid_) return;
-    hubShownSaid_ = shown;
-    emit hubShownChanged(shown);
-}
-
 void ChatPage::showSwitching(const QString& title, const QString& line, const QString& back) {
-    if (columns_ && columns_->isOpen(synapsys::ui::ChatColumns::Side::Left)) columns_->close();
-    setChatBeside(false);
     switchingPanel_->setStep(title, line, back);
-    middlePages_->setCurrentWidget(switchingPanel_);
+    showInMiddle(switchingPanel_);
     channelBar_->clear();
 
     // Nothing to write in until a channel of the other server is open.

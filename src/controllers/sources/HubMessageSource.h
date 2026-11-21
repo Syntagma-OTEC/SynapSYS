@@ -62,6 +62,7 @@ namespace synapsys::controller {
         quint64 selfNumber(quint64) const override { return self(); }
         bool editable(const QModelIndex& row) const override;
         MentionCodec* mentions() override { return this; }
+        std::optional<Prompt> prompt(bool thread, qint64 home) const override;
 
         QStringList candidates() const override;
         QString label(const QString& name) const override;

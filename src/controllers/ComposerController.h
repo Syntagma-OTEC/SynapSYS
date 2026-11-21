@@ -18,6 +18,7 @@
 #include "src/controllers/sources/MessageSource.h"
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/MentionCodec.h"
+#include "src/controllers/sources/SourceBinding.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/components/elements/GifPicker/GifPicker.h"
@@ -319,6 +320,11 @@ private:
 
     /** @brief Keeps what is written for the place being left and brings back what was left in the new one. */
     void swapDraft();
+
+    /** @brief The source's words and file cap on the composer while it gives them (a hub's); then the defaults again. */
+    void applyPrompt();
+    SourceBinding<MessageSource> prompting_;
+    bool prompted_ = false;
 
     /** @brief Set when Return was pressed before the images finished uploading. */
     bool sendWhenReady_ = false;

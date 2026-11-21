@@ -138,17 +138,8 @@ public:
     /** @return What an open hub channel says over the channel's list. */
     HubBanners* hubBanners() const { return hubBanners_; }
 
-    /** @brief Shows the open hub channel in the middle: the channel's list and composer, its banners over them. */
-    void showHub();
-
-    /** @brief The hub channel is no longer the place open (another place opened over the same list). */
-    void leaveHub();
-
     /** Moves the chat (the messages, the typing line, the composer and what takes its place) onto the streaming column's Chat tab, or back under what the middle shows; the column comes and goes with it. */
     void setChatBeside(bool beside);
-
-    /** @return Whether a hub channel is shown in the middle. */
-    bool isHubShown() const;
 
     /** @brief Shows the Requests view in the middle. */
     void showRequests();
@@ -395,14 +386,8 @@ signals:
     /** @brief The key log alarm's Details. */
     void keyLogAlarmDetailsClicked();
 
-    /** @brief The Requests view became the middle page, or stopped being it. */
-    void requestsShownChanged(bool shown);
-
-    /** @brief A hub channel became the middle page, or stopped being it. */
-    void hubShownChanged(bool shown);
-
-    /** @brief The Friends page became the middle page, or stopped being it. */
-    void friendsShownChanged(bool shown);
+    /** @brief Another page is in the middle (the messages, Friends, Requests, a channel type's page). */
+    void middleChanged();
 
 protected:
     /** @brief Re-reads the form's text after a language switch. */
@@ -473,11 +458,9 @@ private:
     HubsPage*       hubsPage_      = nullptr;   ///< The Hubs tab's page of sidebarPages_.
     MembersPanel*   membersPanel_  = nullptr;   ///< The members list's page of the right column.
     HubBanners*     hubBanners_    = nullptr;   ///< Over the list while a hub channel is open.
-    bool            hubOpen_       = false;     ///< showHub() until leaveHub().
-    bool            hubShownSaid_  = false;     ///< What hubShownChanged() last said.
 
-    /** @brief hubShownChanged() when isHubShown() changed. */
-    void sayHubShown();
+    /** @brief @p page in the middle, the folded channels closed and the chat back under it. */
+    void showInMiddle(QWidget* page);
 
     /** @brief The favourites above the channel list, one page of sidebarPages_ with it. */
     QFrame* channelsPage_ = nullptr;

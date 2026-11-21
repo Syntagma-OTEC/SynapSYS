@@ -78,7 +78,7 @@ void PlexusUiController::connectSignals() {
     connect(page->sidebarSwitch(), &SidebarSwitch::pageChanged, this, showNew);
     showNew();
     connect(list, &MessagesList::requestsClicked, this, &PlexusUiController::openRequests);
-    connect(page, &ChatPage::requestsShownChanged, list, &MessagesList::setRequestsChosen);
+    connect(page, &ChatPage::middleChanged, list, [page, list] { list->setRequestsChosen(page->isRequestsShown()); });
 
     // The Requests view: its cards follow the held requests, their previews and names.
     connect(conversationsView, &DmConversationsView::heldCountChanged, this, &PlexusUiController::refreshRequests);

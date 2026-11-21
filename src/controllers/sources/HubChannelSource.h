@@ -16,6 +16,7 @@
 namespace synapsys::controller {
 
     class HubController;
+    class HubMessageSource;
 
     /** One channel of a joined hub. */
     class HubChannelSource : public ChannelSource {
@@ -23,7 +24,7 @@ namespace synapsys::controller {
     public:
         /** @param pins The hub's pins and @p messages its posts, shown for a channel with posts; nullptr for none. */
         HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId, PinSource* pins = nullptr,
-                         MessageSource* messages = nullptr, QObject* parent = nullptr);
+                         HubMessageSource* messages = nullptr, QObject* parent = nullptr);
 
         model::Place place() const override { return model::Place::hubChannel(hubKey_, channelId_); }
         bool can(ChannelAction action) const override;
