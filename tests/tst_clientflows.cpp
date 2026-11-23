@@ -15,7 +15,7 @@
 #include <QSettings>
 #include <QTcpServer>
 
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/store/KnownAccounts.h"
 #include "src/vault/LocalVault.h"

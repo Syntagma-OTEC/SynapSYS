@@ -8,7 +8,7 @@
 #include <QStandardItemModel>
 #include <sodium.h>
 
-#include "src/controllers/FavouritesController.h"
+#include "src/controllers/personal/FavouritesController.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/vault/LocalVault.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"

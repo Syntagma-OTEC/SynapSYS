@@ -9,7 +9,7 @@
 #include <QFile>
 #include <sodium.h>
 
-#include "src/controllers/dm/DeviceRemoval.h"
+#include "src/controllers/devices/DeviceRemoval.h"
 #include "src/vault/LocalVault.h"
 
 namespace devremoval = synapsys::controller::devremoval;

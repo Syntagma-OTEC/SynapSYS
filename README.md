@@ -116,8 +116,9 @@ keys and local history — there is no server-side copy to restore from.
 
 ```
 src/
-  controllers/     Application logic. AppController is the composition root;
-                   dm/ holds the four DM controllers.
+  controllers/     Application logic, by feature: core/ (AppController, the composition root),
+                   chat/, channels/, personal/, voice/, devices/, session/, dm/, plexus/,
+                   friends/, hub/, reflex/, servers/, and sources/ (what the chat views read).
   content/         Text readers, writers and sanitizers: markup, ICS, transcripts, templates.
   crypto/          Ratchet, handshake, device identity, key log checks and wipe helpers.
   media/           Pictures, sound and video: probes, encoders, the avatar cache, inline video.

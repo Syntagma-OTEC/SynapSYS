@@ -2,7 +2,7 @@
 
 #include <QButtonGroup>
 #include <QRadioButton>
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 #include "src/store/BlockedUsers.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/ui/Avatars.h"

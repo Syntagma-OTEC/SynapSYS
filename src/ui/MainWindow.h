@@ -6,10 +6,10 @@
 
 #pragma once
 
-#include "src/controllers/AppController.h"
-#include "src/controllers/EventController.h"
-#include "src/controllers/UiController.h"
-#include "src/controllers/MessageController.h"
+#include "src/controllers/core/AppController.h"
+#include "src/controllers/core/EventController.h"
+#include "src/controllers/core/UiController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/QtUserPrompts.h"

@@ -6,7 +6,7 @@
 
 #include "FriendsWords.h"
 
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 
 #include <QCoreApplication>
 

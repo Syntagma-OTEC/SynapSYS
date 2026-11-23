@@ -7,7 +7,7 @@
 #include "FriendAddDialog.h"
 
 #include "FriendsWords.h"
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/dialogs/DevicePopupParts.h"

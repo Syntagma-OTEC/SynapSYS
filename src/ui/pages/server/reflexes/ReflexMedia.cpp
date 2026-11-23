@@ -3,7 +3,7 @@
 #include "ReflexUi.h"
 
 #include "src/network/ComposerAttachments.h"
-#include "src/controllers/ReflexController.h"
+#include "src/controllers/reflex/ReflexController.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
 #include "src/ui/prompts/IUserPrompts.h"

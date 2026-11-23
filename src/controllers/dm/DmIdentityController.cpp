@@ -25,13 +25,13 @@
 #include "src/crypto/DeviceList.h"
 #include "src/store/dm/DmConversationState.h"
 #include "src/store/dm/DmSessionStore.h"
-#include "src/controllers/dm/DeviceRemoval.h"
+#include "src/controllers/devices/DeviceRemoval.h"
 #include "src/network/wire/DmWire.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 
 using synapsys::network::DmIdentityService;
 using synapsys::network::PrekeyService;

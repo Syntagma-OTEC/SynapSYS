@@ -2,7 +2,7 @@
 // harness compiles with private access), so the shipped widgets carry nothing for it.
 #pragma once
 
-#include "src/controllers/SearchController.h"
+#include "src/controllers/chat/SearchController.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/ui/components/elements/Hub/HubBanners.h"
 #include "src/ui/components/elements/Hub/HubsPage.h"

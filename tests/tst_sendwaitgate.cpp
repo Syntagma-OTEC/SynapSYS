@@ -7,7 +7,7 @@
 #include <QDateTime>
 #include <QSignalSpy>
 
-#include "src/controllers/SendWaitGate.h"
+#include "src/controllers/chat/SendWaitGate.h"
 
 using synapsys::controller::SendWaitGate;
 

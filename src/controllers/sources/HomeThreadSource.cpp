@@ -1,6 +1,6 @@
 #include "HomeThreadSource.h"
 
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/controllers/sources/ChannelSource.h"
 #include "src/model/ChannelType.h"
 #include "src/network/SocketManager.h"

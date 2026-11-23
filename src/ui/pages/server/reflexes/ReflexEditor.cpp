@@ -4,7 +4,7 @@
 
 #include "EventPicker.h"
 #include "ReflexMedia.h"
-#include "src/controllers/ReflexController.h"
+#include "src/controllers/reflex/ReflexController.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexPersonaDialog.h"

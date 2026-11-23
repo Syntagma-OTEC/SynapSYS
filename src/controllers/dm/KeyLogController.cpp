@@ -6,7 +6,7 @@
 
 #include "KeyLogController.h"
 
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/store/dm/DmConversations.h"
 #include "src/controllers/dm/DmMessageController.h"

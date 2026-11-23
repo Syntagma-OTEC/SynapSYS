@@ -6,9 +6,9 @@
 #include "HubMessageSource.h"
 
 #include "src/network/ComposerAttachments.h"
-#include "src/controllers/SendWaitGate.h"
+#include "src/controllers/chat/SendWaitGate.h"
 #include "src/controllers/dm/DmMessageController.h"
-#include "src/controllers/dm/PlexusPeople.h"
+#include "src/controllers/plexus/PlexusPeople.h"
 #include "src/controllers/sources/HubThreadSource.h"
 #include "src/controllers/sources/MessageMenuRules.h"
 #include "src/network/AttachmentTransfer.h"

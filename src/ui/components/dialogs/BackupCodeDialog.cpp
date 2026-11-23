@@ -1,6 +1,6 @@
 #include "BackupCodeDialog.h"
 
-#include "src/controllers/CodeRecoveryController.h"
+#include "src/controllers/devices/CodeRecoveryController.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/shared/LoginCredential.h"

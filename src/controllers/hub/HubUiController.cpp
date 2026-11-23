@@ -8,7 +8,7 @@
 
 #include "src/controllers/sources/ChannelSource.h"
 #include "src/controllers/dm/DmMessageController.h"
-#include "src/controllers/dm/PlexusPeople.h"
+#include "src/controllers/plexus/PlexusPeople.h"
 #include "src/controllers/sources/HubCallSource.h"
 #include "src/controllers/sources/HubMemberSource.h"
 #include "src/controllers/sources/HubPinSource.h"
@@ -33,7 +33,7 @@
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/ui/components/elements/Hub/HubBanners.h"
-#include "src/controllers/UiController.h"
+#include "src/controllers/core/UiController.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/elements/MemberCard/MemberCard.h"
 #include "src/ui/components/elements/Hub/HubsPage.h"

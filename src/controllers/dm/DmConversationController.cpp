@@ -1,5 +1,5 @@
 #include "DmConversationController.h"
-#include "src/controllers/dm/PlexusPeople.h"
+#include "src/controllers/plexus/PlexusPeople.h"
 
 #include <QGuiApplication>
 #include <QScrollBar>
@@ -16,10 +16,10 @@
 #include <QStandardItem>
 
 #include "src/session/ClientSession.h"
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/pages/ChatPage.h"
-#include "src/controllers/UiController.h"
+#include "src/controllers/core/UiController.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversations.h"
 #include "src/store/dm/DmHistoryStore.h"

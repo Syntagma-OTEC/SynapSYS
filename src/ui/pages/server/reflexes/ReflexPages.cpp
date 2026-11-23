@@ -1,7 +1,7 @@
 #include "ReflexPages.h"
 #include "ValueEntryDelegate.h"
 
-#include "src/controllers/ReflexController.h"
+#include "src/controllers/reflex/ReflexController.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/pages/Overlay.h"

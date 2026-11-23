@@ -1,6 +1,6 @@
 #include "RemoveDeviceDialog.h"
 
-#include "src/controllers/DevicesController.h"
+#include "src/controllers/devices/DevicesController.h"
 #include "src/network/SocketManager.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/dialogs/DevicePopupParts.h"

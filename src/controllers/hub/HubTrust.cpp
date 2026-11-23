@@ -6,7 +6,7 @@
 #include "HubTrust.h"
 
 #include "src/controllers/dm/DmMessageController.h"
-#include "src/controllers/dm/PlexusPeople.h"
+#include "src/controllers/plexus/PlexusPeople.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/store/BlockedUsers.h"
 #include "src/model/PeerRef.h"

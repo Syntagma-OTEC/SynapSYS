@@ -1,6 +1,6 @@
 #include "PlexusDialogs.h"
 
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 #include "src/theme/Typography.h"
 #include "src/ui/PlainText.h"
 #include "src/network/wire/PlexusFormat.h"

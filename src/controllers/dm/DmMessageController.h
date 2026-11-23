@@ -46,7 +46,7 @@
 #include "src/store/dm/DmConversationState.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/network/wire/DmWire.h"
-#include "src/controllers/dm/PlexusPeople.h"
+#include "src/controllers/plexus/PlexusPeople.h"
 #include "src/model/Message.h"
 
 class QTimer;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/controllers/VoiceController.h"
+#include "src/controllers/voice/VoiceController.h"
 #include "src/controllers/sources/CallFace.h"
 #include "src/controllers/sources/ChannelAction.h"
 #include "src/model/Place.h"

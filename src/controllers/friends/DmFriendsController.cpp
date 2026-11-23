@@ -10,7 +10,7 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/network/wire/DmWire.h"
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 #include "src/store/BlockedUsers.h"
 #include "src/crypto/ContactLink.h"
 #include "src/store/dm/DmPeerIdentityStore.h"

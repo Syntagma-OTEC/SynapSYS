@@ -1,7 +1,7 @@
 #include "DevicesCard.h"
 
-#include "src/controllers/DevicesController.h"
-#include "src/controllers/LinkController.h"
+#include "src/controllers/devices/DevicesController.h"
+#include "src/controllers/devices/LinkController.h"
 #include "src/sync/SyncLogController.h"
 #include "src/crypto/DeviceIdentity.h"
 #include "src/network/SocketManager.h"

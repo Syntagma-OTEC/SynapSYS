@@ -1,7 +1,7 @@
 #include "LinkNewDevicePage.h"
 
-#include "src/controllers/CodeRecoveryController.h"
-#include "src/controllers/LinkController.h"
+#include "src/controllers/devices/CodeRecoveryController.h"
+#include "src/controllers/devices/LinkController.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"

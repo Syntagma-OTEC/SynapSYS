@@ -5,7 +5,7 @@
  */
 #include "HomeMessageSource.h"
 
-#include "src/controllers/ChannelController.h"
+#include "src/controllers/chat/ChannelController.h"
 #include "src/network/ComposerAttachments.h"
 #include "src/model/Message.h"
 #include "src/network/SocketManager.h"

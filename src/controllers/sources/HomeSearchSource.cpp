@@ -6,9 +6,9 @@
 
 #include "HomeSearchSource.h"
 
-#include "src/controllers/ChannelController.h"
-#include "src/controllers/MessageController.h"
-#include "src/controllers/UiController.h"
+#include "src/controllers/chat/ChannelController.h"
+#include "src/controllers/chat/MessageController.h"
+#include "src/controllers/core/UiController.h"
 #include "src/model/SearchText.h"
 #include "src/model/ThreadFromServer.h"
 #include "src/store/BlockedUsers.h"

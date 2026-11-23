@@ -2,7 +2,7 @@
 
 #include <sodium.h>
 
-#include "src/controllers/dm/PlexusPeople.h"
+#include "src/controllers/plexus/PlexusPeople.h"
 #include "src/store/BlockedUsers.h"
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"

@@ -6,8 +6,8 @@
 
 #include "ConversationSearchSource.h"
 
-#include "src/controllers/ChannelController.h"
-#include "src/controllers/UiController.h"
+#include "src/controllers/chat/ChannelController.h"
+#include "src/controllers/core/UiController.h"
 #include "src/model/SearchText.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"

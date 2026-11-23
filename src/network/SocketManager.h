@@ -23,7 +23,7 @@
 
 #include "src/crypto/PrekeyService.h"
 #include "src/vault/CodeWraps.h"
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/shared/SecureLayer.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/EndpointResolver.h"

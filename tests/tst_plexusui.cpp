@@ -9,7 +9,7 @@
 #include <QtTest>
 
 #include "src/network/wire/DmWire.h"
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 #include "src/crypto/KeyLog.h"
 #include "src/model/PeerRef.h"
 #include "src/network/wire/DmControl.h"

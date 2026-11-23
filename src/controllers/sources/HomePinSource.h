@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/controllers/ControllerContext.h"
+#include "src/controllers/channels/ControllerContext.h"
 
 #include "src/controllers/sources/PinSource.h"
 #include "src/model/Message.h"

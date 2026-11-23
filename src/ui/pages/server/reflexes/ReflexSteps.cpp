@@ -7,7 +7,7 @@
 #include "ReflexParts.h"
 #include "FieldGrid.h"
 #include "ReflexValueEdit.h"
-#include "src/controllers/ReflexController.h"
+#include "src/controllers/reflex/ReflexController.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Card.h"
 #include "src/content/TextSanitize.h"

@@ -1,6 +1,6 @@
 #include "LinkDeviceDialog.h"
 
-#include "src/controllers/LinkController.h"
+#include "src/controllers/devices/LinkController.h"
 #include "src/crypto/DeviceIdentity.h"
 #include "src/theme/Typography.h"
 #include "src/ui/DeviceLabels.h"

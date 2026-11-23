@@ -2,7 +2,7 @@
 #include "src/ui/BoldSafe.h"
 
 #include "NewReflexDialog.h"
-#include "src/controllers/ReflexController.h"
+#include "src/controllers/reflex/ReflexController.h"
 #include "src/prefs/DateTimeFormat.h"
 #include "ReflexEditor.h"
 #include "src/model/ChannelType.h"

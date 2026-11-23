@@ -11,7 +11,7 @@
 
 #include <algorithm>
 
-#include "src/controllers/MessageController.h"
+#include "src/controllers/chat/MessageController.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"

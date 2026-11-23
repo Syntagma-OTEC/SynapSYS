@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/controllers/dm/PlexusUi.h"
+#include "src/controllers/plexus/PlexusUi.h"
 
 #include <QFrame>
 #include <QList>
