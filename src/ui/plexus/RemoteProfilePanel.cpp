@@ -6,7 +6,7 @@
 
 #include "RemoteProfilePanel.h"
 
-#include "RequestsView.h"
+#include "PersonPicture.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/PlainText.h"
 

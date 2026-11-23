@@ -6,8 +6,7 @@
 
 #include "RequestsView.h"
 
-#include "PlexusBadge.h"
-#include "src/media/AvatarCache.h"
+#include "PersonPicture.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
@@ -18,7 +17,6 @@
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
@@ -36,39 +34,6 @@ namespace {
     QString text(const char* key) {
         return QCoreApplication::translate("RequestsView", key);
     }
-}
-
-// --- PersonPicture ------------------------------------------------------------------------------
-
-PersonPicture::PersonPicture(int side, int badge, const QString& ringRole, QWidget* parent)
-    : QWidget(parent), side_(side), badge_(badge), ringRole_(ringRole) {
-    setFixedSize(sizeHint());
-    setAttribute(Qt::WA_TranslucentBackground, true);
-
-    // A picture is decoded off the paint, then drawn again (17g-3).
-    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] {
-        if (!pictureHash_.isEmpty()) update();
-    });
-}
-
-void PersonPicture::setPerson(const QString& name, const QString& server, const QString& pictureHash) {
-    name_ = name;
-    server_ = server;
-    pictureHash_ = pictureHash;
-    update();
-}
-
-QSize PersonPicture::sizeHint() const {
-    // Room for the badge where it reaches past the picture.
-    const int out = std::max(2, (badge_ + 2) / 5);
-    return QSize(side_ + out, side_ + out);
-}
-
-void PersonPicture::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    synapsys::ui::plexus::paintPersonWithBadge(&p, QRect(0, 0, side_, side_), name_, server_, badge_,
-                                               synapsys::theme::ThemeColors::instance().color(ringRole_), pictureHash_);
 }
 
 // --- RequestsView -------------------------------------------------------------------------------

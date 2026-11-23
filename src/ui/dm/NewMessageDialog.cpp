@@ -11,7 +11,7 @@
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/plexus/PlexusBadge.h"
-#include "src/ui/plexus/RequestsView.h"
+#include "src/ui/plexus/PersonPicture.h"
 
 #include <QHBoxLayout>
 #include <QLabel>

@@ -17,40 +17,6 @@ class QScrollArea;
 class QVBoxLayout;
 
 /**
- * @class PersonPicture
- * @brief A person's round picture with their server's badge at its bottom right (no badge for someone here).
- */
-class PersonPicture : public QWidget {
-    Q_OBJECT
-public:
-    /**
-     * @param side The picture's side (44 on a request's card, 64 in the profile).
-     * @param badge The badge's side (18 on a card, 22 in the profile).
-     * @param ringRole The palette role of what it sits on, for the badge's border.
-     */
-    PersonPicture(int side, int badge, const QString& ringRole, QWidget* parent = nullptr);
-
-    /**
-     * @brief Whose picture, and their server's alias (empty for someone here).
-     * @param pictureHash Their picture's hash (17g-3): drawn once it is held and decoded; empty for their initial.
-     */
-    void setPerson(const QString& name, const QString& server, const QString& pictureHash = QString());
-
-    QSize sizeHint() const override;
-
-protected:
-    void paintEvent(QPaintEvent* event) override;
-
-private:
-    int side_;
-    int badge_;
-    QString ringRole_;
-    QString name_;
-    QString server_;
-    QString pictureHash_;
-};
-
-/**
  * @class RequestsView
  * @brief The middle page behind the Messages list's Requests row.
  *
