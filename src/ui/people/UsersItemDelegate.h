@@ -15,7 +15,7 @@
 #include <QHash>
 #include <QPixmap>
 #include "UsersTreeModel.h"
-#include "PresenceAvatar.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 
 /**
  * @class UsersItemDelegate

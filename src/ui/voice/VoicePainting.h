@@ -3,7 +3,7 @@
 #include "VoiceRoomsPanel.h"
 
 #include "src/theme/ThemeColors.h"
-#include "src/ui/people/MemberItemDelegate.h"
+#include "src/ui/base/Avatars.h"
 #include "src/media/AvatarCache.h"
 
 #include <QCoreApplication>
@@ -43,7 +43,7 @@ namespace voicepaint {
                 return it->pixmap;
             }
 
-            const QPixmap made = MemberItemDelegate::avatarFor(who, avatar, size, QColor(), QColor());
+            const QPixmap made = synapsys::ui::avatar::of(who, avatar, size);
             if (it == faces_.end() && faces_.size() >= kMaxFaces) evict();
             faces_.insert(key, { avatar, made, ++clock_ });
             return made;

@@ -12,7 +12,6 @@
 #include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
-#include "PlexusBadge.h"
 
 #include <QGridLayout>
 #include <QHBoxLayout>

@@ -4,10 +4,9 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
-#include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/rows/ServerIcon.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/media/AvatarCache.h"
 
 #include <QContextMenuEvent>
@@ -42,20 +41,11 @@ namespace {
     constexpr int kButtonPad = 12;
     constexpr int kButtonsApart = 6;
 
-    /** @brief The presence dot (11 px with a 2 px ring) and the server's badge (15 px, 2 px ring) on a row's picture. */
-    constexpr int kDot = 11;
+    /** @brief The server's square on a row's picture (15 px, 2 px ring). */
     constexpr int kBadge = 15;
 
     const synapsys::theme::ThemeColors& colors() {
         return synapsys::theme::ThemeColors::instance();
-    }
-
-    QColor presenceColor(Presence presence) {
-        switch (presence) {
-            case Presence::Online: return colors().color(QStringLiteral("status-online"));
-            case Presence::Away:   return colors().color(QStringLiteral("status-idle"));
-            default:               return colors().color(QStringLiteral("status-offline"));
-        }
     }
 }
 
@@ -223,28 +213,6 @@ QStringList FriendsList::rowTexts(int row) const {
     return out;
 }
 
-void FriendsList::paintPicture(QPainter& p, const QRect& box, const QString& name, const QString& alias, const Look& look, bool dot,
-                               Presence presence) const {
-    p.drawPixmap(box, synapsys::ui::avatar::of(name, look.picture, box.width(), false, look.pictureKey));
-    const QColor ring = colors().color(QStringLiteral("bg-panel"));
-
-    // A linked server's person: their server's badge out past the corner (the board's -3 px).
-    if (!alias.isEmpty()) {
-        const QRectF badge(box.right() + 1 + 3 - kBadge, box.bottom() + 1 + 3 - kBadge, kBadge, kBadge);
-        synapsys::ui::servericon::paint(&p, badge, synapsys::ui::servericon::linked(alias), 4, ring, 2);
-        return;
-    }
-    if (!dot) return;
-
-    // Someone here: their presence, 11 px with a 2 px ring of the panel (the board's -2 px).
-    const QRectF mark(box.right() + 1 + 2 - kDot, box.bottom() + 1 + 2 - kDot, kDot, kDot);
-    p.setPen(Qt::NoPen);
-    p.setBrush(ring);
-    p.drawEllipse(mark);
-    p.setBrush(presenceColor(presence));
-    p.drawEllipse(mark.adjusted(2, 2, -2, -2));
-}
-
 void FriendsList::paintEvent(QPaintEvent*) {
     QPainter p(viewport());
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -308,8 +276,8 @@ void FriendsList::paintEvent(QPaintEvent*) {
 
         // The picture, then the words, then the buttons.
         QString name, addr, sub, alias;
-        bool verified = false, dot = false;
-        Presence presence = Presence::Unknown;
+        bool verified = false;
+        PresenceAvatar::Mark presence = PresenceAvatar::Mark::None;
         Look look;
         if (row.kind == Row::Kind::Friend) {
             const Friend& f = friends_[row.index];
@@ -319,8 +287,7 @@ void FriendsList::paintEvent(QPaintEvent*) {
             sub = synapsys::ui::friends::subLine(f);
             alias = synapsys::ui::friends::isLocal(f) ? QString() : (f.alias.isEmpty() ? QStringLiteral("?") : f.alias);
             verified = f.verified;
-            dot = synapsys::ui::friends::isLocal(f);
-            presence = f.presence == Presence::Unknown ? Presence::Offline : f.presence;
+            presence = synapsys::ui::friends::markOf(f);
         } else {
             const Pending& pend = pending_[row.index];
             look = lookOf_ ? lookOf_(pend.fp, pend.userId) : Look{};
@@ -331,7 +298,8 @@ void FriendsList::paintEvent(QPaintEvent*) {
             addr.clear();
         }
         const QRect picture(r.left() + kRowInset, r.center().y() - kPicture / 2 + 1, kPicture, kPicture);
-        paintPicture(p, picture, name.isEmpty() ? addr : name, alias, look, dot, presence);
+        const synapsys::ui::PersonFace face{ name.isEmpty() ? addr : name, look.picture, look.pictureKey, synapsys::ui::servericon::linked(alias), presence };
+        synapsys::ui::personpicture::paint(&p, picture, face, kBadge, colors().color(QStringLiteral("bg-panel")));
 
         const QVector<Button> buttons = buttonsOf(row, r);
         const int textLeft = picture.right() + 1 + kRowGap;

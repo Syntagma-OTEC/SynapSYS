@@ -6,6 +6,7 @@
 
 #include "FriendsUi.h"
 
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/people/friends/FriendAddDialog.h"
 #include "src/ui/people/friends/FriendMenu.h"
 #include "src/ui/people/friends/FriendPanel.h"
@@ -20,7 +21,6 @@
 #include "src/ui/base/PlainText.h"
 #include "src/ui/dm/ContactLinkDialog.h"
 #include "src/ui/chat/ChannelBar.h"
-#include "src/ui/plexus/PlexusBadge.h"
 #include "src/ui/sidebar/MessagesList.h"
 #include "src/ui/people/UsersTreeModel.h"
 #include "src/ui/dm/DmConversationsView.h"
@@ -138,7 +138,7 @@ friends::Look FriendsUi::lookOf(const QString& fp, const QString& userId, bool p
     look.displayName = profile.displayName;
     if (picture && !profile.avatarHash.isEmpty()) {
         look.picture = synapsys::utils::AvatarStore::instance().get(profile.avatarHash);
-        if (!look.picture.isEmpty()) look.pictureKey = plexus::pictureKey(profile.avatarHash);
+        if (!look.picture.isEmpty()) look.pictureKey = ui::personpicture::linkedKey(profile.avatarHash);
     }
     return look;
 }

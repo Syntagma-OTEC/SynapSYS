@@ -12,6 +12,7 @@
 #include <QStyledItemDelegate>
 
 #include "src/model/Role.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 
 /**
  * @class MemberItemDelegate
@@ -50,18 +51,8 @@ public:
      */
     static QString roleName(const synapsys::model::RoleDef& role);
 
-    /**
-     * @brief A member's avatar, or their initial on a colour of their own if they have none.
-     * @param username The member.
-     * @param avatarBase64 Their avatar, or empty.
-     * @param size Edge length in logical pixels.
-     * @param presence The dot's colour; invalid for none.
-     * @param ringColour What the dot is ringed with, the background behind it.
-     * @param key What the decoded picture is cached under; empty for the name (a server's: serverKey()).
-     * @return The picture, circular.
-     */
-    static QPixmap avatarFor(const QString& username, const QString& avatarBase64, int size,
-                             const QColor& presence, const QColor& ringColour, const QString& key = QString());
+    /** @return A member's mark in the server's lists: banned, online, else the grey not-connected ring. */
+    static PresenceAvatar::Mark markOf(bool banned, bool online);
 
 private:
     /** @brief The acting account. */

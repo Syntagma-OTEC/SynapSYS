@@ -8,7 +8,7 @@
 
 #include <QFrame>
 
-class PersonPicture;
+namespace synapsys::ui { class PersonPicture; }
 class QLabel;
 class QPushButton;
 
@@ -97,7 +97,7 @@ private:
     bool verified_ = false;
     QString pictureHash_;
 
-    PersonPicture* picture_ = nullptr;
+    synapsys::ui::PersonPicture* picture_ = nullptr;
     QLabel* nameLabel_ = nullptr;
     QLabel* addressLabel_ = nullptr;
     QLabel* serverHead_ = nullptr;

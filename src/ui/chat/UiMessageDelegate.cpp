@@ -1,7 +1,6 @@
 #include "UiMessageDelegate.h"
 #include "src/model/PeerRef.h"
-#include "src/ui/base/rows/ServerIcon.h"
-#include "src/ui/plexus/PlexusBadge.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/store/AvatarStore.h"
 #include "src/ui/base/Avatars.h"
 #include "src/theme/Typography.h"
@@ -13,7 +12,6 @@
 #include "src/model/Expressions.h"
 #include "src/media/ExpressionCatalog.h"
 #include "src/content/EmojiFont.h"
-#include "src/media/AvatarCache.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
 #include "src/ui/chat/attachments/FileGlyph.h"
@@ -2629,7 +2627,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             ? synapsys::utils::AvatarStore::instance().get(remote->pictureHash) : QString();
         const QString b64 = remote ? remotePicture : profileB64;
         const QString key = !reflex.isEmpty() ? QStringLiteral("reflex:") + reflex
-                          : !remotePicture.isEmpty() ? synapsys::ui::plexus::pictureKey(remote->pictureHash) : QString();
+                          : !remotePicture.isEmpty() ? synapsys::ui::personpicture::linkedKey(remote->pictureHash) : QString();
         painter->drawPixmap(picture, synapsys::ui::avatar::of(remote ? remote->name : username, b64, avatarSize, false, key));
         if (!b64.isEmpty()) noteAvatar(picture, b64);
     }

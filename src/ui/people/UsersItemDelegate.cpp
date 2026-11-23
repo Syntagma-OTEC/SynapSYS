@@ -1,10 +1,10 @@
 #include "UsersItemDelegate.h"
 #include "src/theme/Typography.h"
 #include "UsersTreeView.h"
+#include "src/ui/base/Avatars.h"
 #include "src/ui/base/rows/ChosenRow.h"
 #include "src/theme/DisplayPrefs.h"
-#include "MemberItemDelegate.h"
-#include "PresenceAvatar.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 #include "src/media/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/rows/ServerIcon.h"
@@ -215,8 +215,7 @@ QPixmap UsersItemDelegate::avatarFor(const QModelIndex& index, int diameter,
 
     // Someone with no picture at all gets their initial, as on their card.
     if (pix.isNull() && key.isEmpty())
-        return MemberItemDelegate::avatarFor(index.data(UsersTreeModel::UsernameRole).toString(), QString(), diameter,
-                                             QColor(), QColor());
+        return synapsys::ui::avatar::of(index.data(UsersTreeModel::UsernameRole).toString(), QString(), diameter);
 
     if (pix.isNull()) {
         // Not cached: a placeholder stored under the real picture's hash would keep

@@ -6,12 +6,12 @@
 
 #include "RequestsView.h"
 
-#include "PersonPicture.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/rows/PersonPicture.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -203,8 +203,8 @@ QWidget* RequestsView::card(const RequestRow& row) {
     // Who: the picture with their server's badge, the name, where from and when.
     auto* head = new QHBoxLayout;
     head->setSpacing(12);
-    auto* picture = new PersonPicture(44, 18, QStringLiteral("bg-elevated"), card);
-    picture->setPerson(row.name, row.alias, row.pictureHash);
+    auto* picture = new synapsys::ui::PersonPicture(44, 18, QStringLiteral("bg-elevated"), card);
+    picture->setPerson(synapsys::ui::personpicture::linked(row.name, row.alias, row.pictureHash));
     head->addWidget(picture, 0, Qt::AlignVCenter);
     auto* who = new QVBoxLayout;
     who->setSpacing(2);

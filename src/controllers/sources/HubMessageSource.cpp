@@ -16,9 +16,9 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/ui/base/Avatars.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/people/friends/FriendMenu.h"
 #include "src/ui/chat/markdown/MessageDocument.h"
-#include "src/ui/plexus/PlexusBadge.h"
 #include "src/ui/chat/UiMessageModel.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/store/AvatarStore.h"
@@ -543,7 +543,7 @@ QPixmap HubMessageSource::picture(const QString& name) const {
     const QString hash = mentionPictures_.value(name);
     const QString picture = hash.isEmpty() ? QString() : utils::AvatarStore::instance().get(hash);
     const int at = name.indexOf(QLatin1Char('@'));
-    return ui::avatar::of(at > 0 ? name.left(at) : name, picture, 20, false, picture.isEmpty() ? QString() : ui::plexus::pictureKey(hash));
+    return ui::avatar::of(at > 0 ? name.left(at) : name, picture, 20, false, picture.isEmpty() ? QString() : ui::personpicture::linkedKey(hash));
 }
 
 QStringList HubMessageSource::channels() const {

@@ -10,9 +10,8 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/base/rows/ServerIcon.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/base/widgets/FlowLayout.h"
-#include "src/ui/plexus/PersonPicture.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -141,7 +140,7 @@ NewMessageDialog::NewMessageDialog(const QString& homeName, const QStringList& l
     auto* card = new QHBoxLayout(identity_);
     card->setContentsMargins(12, 12, 12, 12);
     card->setSpacing(12);
-    picture_ = new PersonPicture(40, 16, QStringLiteral("bg-elevated"), identity_);
+    picture_ = new synapsys::ui::PersonPicture(40, 16, QStringLiteral("bg-elevated"), identity_);
     card->addWidget(picture_, 0, Qt::AlignVCenter);
     auto* lines = new QVBoxLayout;
     lines->setSpacing(2);
@@ -216,7 +215,7 @@ void NewMessageDialog::refresh() {
     requestNote_->setVisible(remote);
     if (remote) {
         const QString address = synapsys::network::peer::shown(reading_.name, QString(), reading_.alias);
-        picture_->setPerson(reading_.name.toLower(), reading_.alias);
+        picture_->setPerson(synapsys::ui::personpicture::linked(reading_.name.toLower(), reading_.alias));
         address_->setText(address);
         identityNote_->setText(tr("label.identityNote").arg(reading_.alias, reading_.name));
         requestText_->setText(tr("label.requestNote").arg(reading_.name));

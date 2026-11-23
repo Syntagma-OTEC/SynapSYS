@@ -115,10 +115,6 @@ private:
     /** @return fp and userId of the person a row is about. */
     QPair<QString, QString> personOf(const Row& row) const;
 
-    /** @brief Paints one person's picture at @p box: badge for a linked server's, dot for presence here. */
-    void paintPicture(QPainter& p, const QRect& box, const QString& name, const QString& alias, const Look& look, bool dot,
-                      synapsys::ui::friends::Presence presence) const;
-
     /** @brief Selects the friend row @p step rows away from the selected one. */
     void step(int step);
 

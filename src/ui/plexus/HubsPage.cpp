@@ -12,10 +12,9 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/rows/ServerIcon.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
-#include "PlexusBadge.h"
 #include "src/ui/voice/VoiceRoomsPanel.h"
 #include "src/ui/sidebar/ChannelTreeRoles.h"
 #include "src/ui/sidebar/ChannelTreeView.h"
@@ -99,7 +98,7 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
             face.username = person.letter;
             const QString b64 = person.pictureHash.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(person.pictureHash);
             face.picture = synapsys::ui::avatar::of(person.letter, b64, 20, true,
-                                                    b64.isEmpty() ? QString() : synapsys::ui::plexus::pictureKey(person.pictureHash));
+                                                    b64.isEmpty() ? QString() : synapsys::ui::personpicture::linkedKey(person.pictureHash));
             faces.append(face);
         }
         return faces;

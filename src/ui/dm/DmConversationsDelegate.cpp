@@ -3,14 +3,12 @@
 #include "src/model/PeerRef.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
-#include "src/ui/people/MemberItemDelegate.h"
-#include "src/ui/people/PresenceAvatar.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "DmConversationsModel.h"
 #include "src/ui/people/UsersTreeModel.h"
 #include "src/ui/sidebar/UnreadBadge.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
-#include "src/ui/plexus/PlexusBadge.h"
 
 #include <QApplication>
 #include <QPainter>
@@ -84,18 +82,11 @@ void DmConversationsDelegate::paint(QPainter* painter, const QStyleOptionViewIte
     const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
 
     const QRect avatarRect(rect.left() + 10, rect.top() + (rect.height() - kAvatar) / 2, kAvatar, kAvatar);
-    if (remote) {
-        // No presence across servers (17h): their server's badge where the presence would be, ringed in the panel's color.
-        const QString server = serverOf_ ? serverOf_(peer) : QString();
-        synapsys::ui::plexus::paintPersonWithBadge(painter, avatarRect, name, server, kBadge,
-                                                   synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")),
-                                                   pictureOf_ ? pictureOf_(peer) : QString());
-    } else {
-        PresenceAvatar::paint(painter, avatarRect,
-                              MemberItemDelegate::avatarFor(name, index.data(DmConversationsModel::PeerAvatarRole).toString(),
-                                                            kAvatar, QColor(), QColor()),
-                              UsersTreeModel::markFor(presence), host ? host->devicePixelRatioF() : qApp->devicePixelRatio());
-    }
+    // No presence across servers: a linked person shows their server where the presence would be.
+    synapsys::ui::PersonFace face = remote ? synapsys::ui::personpicture::linked(name, serverOf_ ? serverOf_(peer) : QString(), pictureOf_ ? pictureOf_(peer) : QString())
+                                           : synapsys::ui::PersonFace{ name, index.data(DmConversationsModel::PeerAvatarRole).toString(), {}, {} };
+    if (!remote) face.presence = UsersTreeModel::markFor(presence);
+    synapsys::ui::personpicture::paint(painter, avatarRect, face, kBadge, synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")));
 
     QFont nameFont = option.font;
     nameFont.setWeight(unread > 0 ? QFont::Bold : QFont::Medium);

@@ -10,9 +10,7 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/Avatars.h"
-#include "src/ui/base/rows/ServerIcon.h"
-#include "src/media/AvatarCache.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/content/TextSanitize.h"
 
@@ -65,45 +63,6 @@ namespace {
     }
 }
 
-/**
- * @class FriendPicture
- * @brief A friend's picture, 64 px, with their server's badge (22 px, a 3 px ring of the panel, the board's -4 px).
- */
-class FriendPicture : public QWidget {
-public:
-    explicit FriendPicture(QWidget* parent) : QWidget(parent) {
-        setFixedSize(kSide + 4, kSide + 4);
-        setAttribute(Qt::WA_TranslucentBackground, true);
-        // A picture is decoded off the paint, then drawn again.
-        connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { update(); });
-    }
-
-    void setPerson(const QString& name, const QString& alias, const synapsys::ui::friends::Look& look) {
-        name_ = name;
-        alias_ = alias;
-        look_ = look;
-        update();
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        const QRect box(0, 0, kSide, kSide);
-        p.drawPixmap(box, synapsys::ui::avatar::of(name_, look_.picture, kSide, false, look_.pictureKey));
-        if (alias_.isEmpty()) return;
-        const QRectF badge(box.right() + 1 + 4 - kBadge, box.bottom() + 1 + 4 - kBadge, kBadge, kBadge);
-        synapsys::ui::servericon::paint(&p, badge, synapsys::ui::servericon::linked(alias_), 6, synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")), 3);
-    }
-
-private:
-    static constexpr int kSide = 64;
-    static constexpr int kBadge = 22;
-    QString name_;
-    QString alias_;
-    synapsys::ui::friends::Look look_;
-};
-
 FriendPanel::FriendPanel(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("friendPanel"));
     setAttribute(Qt::WA_StyledBackground, true);
@@ -129,7 +88,7 @@ FriendPanel::FriendPanel(QWidget* parent) : QFrame(parent) {
     v->setSpacing(12);
 
     // The picture, 64 px with their server's badge (22 px); the name; the address and since when.
-    picture_ = new FriendPicture(content);
+    picture_ = new synapsys::ui::PersonPicture(64, 22, QStringLiteral("bg-panel"), content);
     v->addWidget(picture_, 0, Qt::AlignLeft);
     auto* who = new QVBoxLayout;
     who->setSpacing(2);
@@ -245,8 +204,9 @@ void FriendPanel::refresh() {
     // The panel names them as they call themselves (the board's "Juno"); the nickname is in its field under it.
     const QString shown = look_.displayName.isEmpty() ? friend_.username : look_.displayName;
     // The name they are shown by; the address after it, and since when (one call: names stay names).
-    picture_->setPerson(friend_.username.isEmpty() ? addr : friend_.username,
-                        local ? QString() : (friend_.alias.isEmpty() ? QStringLiteral("?") : friend_.alias), look_);
+    picture_->setPerson({ friend_.username.isEmpty() ? addr : friend_.username, look_.picture, look_.pictureKey,
+                          synapsys::ui::servericon::linked(local ? QString() : (friend_.alias.isEmpty() ? QStringLiteral("?") : friend_.alias)),
+                          synapsys::ui::friends::markOf(friend_) });
     name_->setText(shown);
     const QString since = dayOf(friend_.since);
     address_->setText(since.isEmpty() ? addr : text("label.addressSince").arg(addr, since));

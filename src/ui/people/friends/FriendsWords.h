@@ -11,6 +11,7 @@
 #pragma once
 
 #include "src/controllers/friends/FriendsController.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 
 #include <QString>
 
@@ -42,6 +43,17 @@ namespace synapsys::ui::friends {
 
     /** @return Whether a friend is on this server. */
     inline bool isLocal(const Friend& f) { return f.fp.isEmpty(); }
+
+    /** @return A friend's presence mark: theirs when known (not connected as the grey ring); none for a linked one not sharing it. */
+    inline PresenceAvatar::Mark markOf(const Friend& f) {
+        switch (f.presence) {
+            case Presence::Online:  return PresenceAvatar::Mark::Online;
+            case Presence::Away:    return PresenceAvatar::Mark::Idle;
+            case Presence::Offline: return PresenceAvatar::Mark::Invisible;
+            case Presence::Unknown: break;
+        }
+        return isLocal(f) ? PresenceAvatar::Mark::Invisible : PresenceAvatar::Mark::None;
+    }
 
     /** @return Whether a friend shows online or away now. */
     inline bool isPresent(const Friend& f) { return f.presence == Presence::Online || f.presence == Presence::Away; }

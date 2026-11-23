@@ -1,4 +1,5 @@
 #include "MemberCardView.h"
+#include "src/ui/base/Avatars.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/TimeText.h"
 #include "src/ui/people/friends/FriendMenu.h"
@@ -9,7 +10,6 @@
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
-#include "MemberItemDelegate.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "RolePicker.h"
 #include "RolePill.h"
@@ -876,7 +876,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     p.drawEllipse(avatarRect.adjusted(-kRing, -kRing, kRing, kRing));
 
     if (avatarOverride_.isNull()) {
-        p.drawPixmap(avatarRect, MemberItemDelegate::avatarFor(info_.username, info_.avatarBase64, kAvatar, QColor(), cardColour));
+        p.drawPixmap(avatarRect, synapsys::ui::avatar::of(info_.username, info_.avatarBase64, kAvatar));
     } else {
         // A picture chosen but not yet uploaded: clipped round, like the real one will be.
         p.save();

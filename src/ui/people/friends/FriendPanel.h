@@ -12,12 +12,12 @@
 #include <QFrame>
 #include <QStringList>
 
-class FriendPicture;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 class ToggleSwitch;
+namespace synapsys::ui { class PersonPicture; }
 
 /**
  * @class FriendPanel
@@ -78,7 +78,7 @@ private:
     QStringList hubs_;
     QString key_;
 
-    FriendPicture* picture_ = nullptr;
+    synapsys::ui::PersonPicture* picture_ = nullptr;
     QLabel* name_ = nullptr;
     QLabel* address_ = nullptr;
     QLabel* reach_ = nullptr;

@@ -17,7 +17,7 @@
 #include <functional>
 
 #include "src/model/Presence.h"
-#include "src/ui/people/PresenceAvatar.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 
 class QWidget;
 

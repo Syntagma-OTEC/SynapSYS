@@ -30,7 +30,7 @@
 #include <optional>
 
 #include "src/model/Presence.h"
-#include "PresenceAvatar.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 
 namespace synapsys::session { class ClientSession; }
 

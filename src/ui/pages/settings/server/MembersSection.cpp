@@ -5,6 +5,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/TimeText.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/people/MemberItemDelegate.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/people/RolePicker.h"
@@ -314,8 +315,7 @@ QWidget* MembersSection::buildDetailPane() {
     headerCard_ = new synapsys::ui::SettingsCard(column);
     auto* who = new QHBoxLayout;
     who->setSpacing(14);
-    avatar_ = new QLabel;
-    avatar_->setFixedSize(kAvatarSize, kAvatarSize);
+    avatar_ = new synapsys::ui::PersonPicture(kAvatarSize, 0, QString());
     who->addWidget(avatar_);
 
     auto* nameColumn = new QVBoxLayout;
@@ -654,10 +654,7 @@ void MembersSection::refreshAvatar() {
     const AdminUserEntry* e = selectedEntry();
     if (!e) return;
 
-    // The dot is ringed with the card's own colour, as it sits on the card.
-    const QColor presence = e->banned ? QColor(0xe2, 0x4b, 0x4a) : e->online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
-    const QColor ring = headerCard_->palette().color(headerCard_->backgroundRole());
-    avatar_->setPixmap(MemberItemDelegate::avatarFor(e->username, model_->pictureOf(*e), kAvatarSize, presence, ring));
+    avatar_->setPerson({ e->username, model_->pictureOf(*e), {}, {}, MemberItemDelegate::markOf(e->banned, e->online) });
 }
 
 void MembersSection::refreshDetail() {

@@ -6,10 +6,10 @@
 
 #include "RemoteProfilePanel.h"
 
-#include "PersonPicture.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/rows/PersonPicture.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -69,7 +69,7 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     v->setContentsMargins(14, 16, 14, 16);
     v->setSpacing(12);
 
-    picture_ = new PersonPicture(64, 22, QStringLiteral("bg-panel"), this);
+    picture_ = new synapsys::ui::PersonPicture(64, 22, QStringLiteral("bg-panel"), this);
     v->addWidget(picture_, 0, Qt::AlignLeft);
 
     auto* who = new QVBoxLayout;
@@ -166,7 +166,7 @@ void RemoteProfilePanel::showCopied() {
 }
 
 void RemoteProfilePanel::refresh() {
-    picture_->setPerson(name_, alias_, pictureHash_);
+    picture_->setPerson(synapsys::ui::personpicture::linked(name_, alias_, pictureHash_));
     nameLabel_->setText(name_);
     addressLabel_->setText(address_);
 

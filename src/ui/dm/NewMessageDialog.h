@@ -17,7 +17,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QWidget;
-class PersonPicture;
+namespace synapsys::ui { class PersonPicture; }
 
 /**
  * @class NewMessageDialog
@@ -87,7 +87,7 @@ private:
     QLineEdit* to_ = nullptr;
     QList<QPushButton*> chips_;
     QWidget* identity_ = nullptr;
-    PersonPicture* picture_ = nullptr;
+    synapsys::ui::PersonPicture* picture_ = nullptr;
     QLabel* address_ = nullptr;
     QLabel* identityNote_ = nullptr;
     QWidget* requestNote_ = nullptr;

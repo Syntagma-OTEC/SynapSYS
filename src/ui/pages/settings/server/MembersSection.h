@@ -22,6 +22,7 @@
 
 namespace synapsys::session { class ClientSession; }
 
+namespace synapsys::ui { class PersonPicture; }
 class QButtonGroup;
 class QLabel;
 class QLineEdit;
@@ -116,7 +117,7 @@ private:
 
     /** @brief The card with the picture, the name and the line under it. */
     synapsys::ui::SettingsCard* headerCard_ = nullptr;
-    QLabel*      avatar_        = nullptr;
+    synapsys::ui::PersonPicture* avatar_ = nullptr;
     QLabel*      name_          = nullptr;
     QLabel*      status_        = nullptr;
 

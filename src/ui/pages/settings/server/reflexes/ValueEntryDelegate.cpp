@@ -3,9 +3,9 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexUi.h"
+#include "src/ui/base/Avatars.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/people/MemberItemDelegate.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -79,7 +79,7 @@ QPixmap ValueEntryDelegate::initialFor(const QString& name) const {
     const auto it = initials_.constFind(name);
     if (it != initials_.constEnd()) return *it;
     if (initials_.size() >= kMostInitials) initials_.clear();
-    return *initials_.insert(name, MemberItemDelegate::avatarFor(name, QString(), kInitial, QColor(), QColor()));
+    return *initials_.insert(name, synapsys::ui::avatar::of(name, QString(), kInitial));
 }
 
 void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {

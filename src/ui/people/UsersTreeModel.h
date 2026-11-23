@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "PresenceAvatar.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 #include <QColor>
 #include <QStandardItemModel>
 #include <QJsonObject>

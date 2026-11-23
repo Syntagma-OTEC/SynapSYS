@@ -3,8 +3,8 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/model/User.h"
-#include "src/ui/people/MemberItemDelegate.h"
-#include "src/ui/people/PresenceAvatar.h"
+#include "src/ui/base/rows/PersonPicture.h"
+#include "src/ui/base/rows/PresenceAvatar.h"
 #include "src/media/AvatarCache.h"
 #include "src/ui/base/widgets/PanelButton.h"
 #include "PresenceMenu.h"
@@ -130,8 +130,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     }
 
     const QRect avatarRect(kPad, (height() - kAvatar) / 2, kAvatar, kAvatar);
-    PresenceAvatar::paint(&p, avatarRect, MemberItemDelegate::avatarFor(name_, avatar_, kAvatar, QColor(), QColor()),
-                          PresenceMenu::markFor(presence_), devicePixelRatioF());
+    synapsys::ui::personpicture::paint(&p, avatarRect, { name_, avatar_, {}, {}, PresenceMenu::markFor(presence_) }, 0, QColor());
 
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);

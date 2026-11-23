@@ -1,9 +1,9 @@
 #include "MemberItemDelegate.h"
-#include "src/ui/base/Avatars.h"
 #include "src/theme/Typography.h"
 #include "RolePill.h"
 #include "src/theme/DisplayPrefs.h"
 
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/pages/settings/server/AdminUserModel.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/sidebar/ModerationGlyphs.h"
@@ -27,29 +27,8 @@ QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
     return role.name;
 }
 
-QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& avatarBase64, int size,
-                                      const QColor& presence, const QColor& ringColour, const QString& key)
-{
-    const qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
-    QPixmap out(QSize(size, size) * dpr);
-    out.setDevicePixelRatio(dpr);
-    out.fill(Qt::transparent);
-
-    QPainter p(&out);
-    p.setRenderHint(QPainter::Antialiasing, true);
-
-    // Their picture, or the one made for them: the same everywhere.
-    p.drawPixmap(QRect(0, 0, size, size), synapsys::ui::avatar::of(username, avatarBase64, size, false, key));
-
-    if (presence.isValid()) {
-        const qreal dot = std::max(8.0, size * 0.3);
-        const QRectF r(size - dot, size - dot, dot, dot);
-        p.setPen(QPen(ringColour, std::max(2.0, size / 20.0)));
-        p.setBrush(presence);
-        p.drawEllipse(r.adjusted(1, 1, -1, -1));
-    }
-
-    return out;
+PresenceAvatar::Mark MemberItemDelegate::markOf(bool banned, bool online) {
+    return banned ? PresenceAvatar::Mark::Banned : online ? PresenceAvatar::Mark::Online : PresenceAvatar::Mark::Invisible;
 }
 
 QSize MemberItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {
@@ -84,12 +63,10 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const bool self     = index.data(AdminUserModel::UserIdRole).toLongLong() == currentUserId_;
     const QColor roleColour = index.data(AdminUserModel::RoleColorRole).value<QColor>();
 
-    const QColor presence = banned ? QColor(0xe2, 0x4b, 0x4a) : online ? QColor(0x63, 0x99, 0x22) : QColor(0x88, 0x87, 0x80);
     const QString username = index.data(AdminUserModel::UsernameRole).toString();
-    const QPixmap avatar = avatarFor(username, index.data(AdminUserModel::AvatarRole).toString(), kAvatar,
-                                     presence, pal.base().color());
     const int ax = row.left() + 8;
-    painter->drawPixmap(QRect(ax, row.center().y() - kAvatar / 2, kAvatar, kAvatar), avatar);
+    synapsys::ui::personpicture::paint(painter, QRect(ax, row.center().y() - kAvatar / 2, kAvatar, kAvatar),
+                                       { username, index.data(AdminUserModel::AvatarRole).toString(), {}, {}, markOf(banned, online) }, 0, QColor());
 
     const int tx = ax + kAvatar + 10;
     const int room = row.right() - 10 - tx;
