@@ -577,17 +577,17 @@ private slots:
             QJsonObject{ { "server", fp }, { "userId", "0" } },
             QJsonObject{ { "userId", peer::remoteKey(tag, QStringLiteral("79")) } },     // a remote id with no server: never
         });
-        QVERIFY(blocks.contains(QStringLiteral("5")));
+        QVERIFY(blocks.isBlocked(QStringLiteral("5")));
         QCOMPARE(blocks.size(), 1);
         QCOMPARE(blocks.pendingCount(), 1);
-        QVERIFY(!blocks.contains(peer::remoteKey(tag, QStringLiteral("79"))));
+        QVERIFY(!blocks.isBlocked(peer::remoteKey(tag, QStringLiteral("79"))));
 
         // The server known (PEERS or the store): taken under its store key, with when.
         known = true;
         changed.clear();
         blocks.resolvePending();
         const QString juno = peer::remoteKey(tag, QStringLiteral("77"));
-        QVERIFY(blocks.contains(juno));
+        QVERIFY(blocks.isBlocked(juno));
         QCOMPARE(blocks.blockedAt(juno), qint64(200));
         QCOMPARE(blocks.pendingCount(), 0);
         QCOMPARE(changed.count(), 1);
@@ -596,11 +596,11 @@ private slots:
 
         // A server known at login: taken at once. BLOCKS_CHANGED (its id made a store key already) applies as any.
         blocks.reset(QJsonArray{ QJsonObject{ { "server", fp }, { "userId", "77" }, { "at", "1" } } });
-        QVERIFY(blocks.contains(juno));
+        QVERIFY(blocks.isBlocked(juno));
         blocks.apply(juno, false, 0);
-        QVERIFY(!blocks.contains(juno));
+        QVERIFY(!blocks.isBlocked(juno));
         blocks.apply(juno, true, 5);
-        QVERIFY(blocks.contains(juno));
+        QVERIFY(blocks.isBlocked(juno));
 
         // The shared cap counts what waits too; clear forgets both.
         known = false;

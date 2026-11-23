@@ -89,11 +89,11 @@ namespace synapsys::network {
          */
         void apply(const QString& userId, bool blocked, qint64 atMs);
 
-        /** @return Whether @p userId is blocked. Empty or unknown ids are not. */
-        bool contains(const QString& userId) const { return !userId.isEmpty() && blocks_.contains(userId); }
+        /** @return Whether the person with store key @p key (PeerRef.h) is blocked. Empty or unknown keys are not. */
+        bool isBlocked(const QString& key) const { return !key.isEmpty() && blocks_.contains(key); }
 
         /** @return Whether @p who is blocked. Someone on this server has an empty serverKey. */
-        bool isBlocked(const PeerRef& who) const { return contains(who.key({})); }
+        bool isBlocked(const PeerRef& who) const { return isBlocked(who.key({})); }
 
         /** @return Whether the member a home model numbers @p userId is blocked; a linked server's number never is. */
         bool isBlocked(quint64 userId) const { return isBlocked(PeerRef{ {}, QString::number(userId), {} }); }

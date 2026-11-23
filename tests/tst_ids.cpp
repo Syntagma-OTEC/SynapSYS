@@ -70,7 +70,7 @@ private slots:
             QVERIFY2(!utils::DmControl::parseRequestAnswered(answered, peerUserId, accepted), what);
 
             BlockedUsers::instance().apply(id, true, 1);
-            QVERIFY2(!BlockedUsers::instance().contains(id), what);
+            QVERIFY2(!BlockedUsers::instance().isBlocked(id), what);
         }
     }
 
@@ -97,7 +97,7 @@ private slots:
         QVERIFY(blocks.isBlocked(quint64(42)));
         QVERIFY(blocks.isBlocked(PeerRef{ {}, QStringLiteral("42"), {} }));
         QVERIFY(!blocks.isBlocked(PeerRef{ {}, QStringLiteral("042"), {} }));
-        QVERIFY(!blocks.contains(QStringLiteral("042")));
+        QVERIFY(!blocks.isBlocked(QStringLiteral("042")));
 
         blocks.apply(QStringLiteral("42"), false, 0);
         QVERIFY(!blocks.isBlocked(quint64(42)));

@@ -63,11 +63,11 @@ private slots:
 
         QCOMPARE(changed.count(), 1);
         QCOMPARE(changed.first().first().toString(), QString());
-        QVERIFY(blocks.contains(QStringLiteral("20")));
-        QVERIFY(blocks.contains(QStringLiteral("30")));
+        QVERIFY(blocks.isBlocked(QStringLiteral("20")));
+        QVERIFY(blocks.isBlocked(QStringLiteral("30")));
         QCOMPARE(blocks.blockedAt(QStringLiteral("20")), qint64(100));
-        QVERIFY(!blocks.contains(QString()));
-        QVERIFY(!blocks.contains(QStringLiteral("40")));
+        QVERIFY(!blocks.isBlocked(QString()));
+        QVERIFY(!blocks.isBlocked(QStringLiteral("40")));
     }
 
     void whatNoServerSendsIsLeftOut() {
@@ -76,7 +76,7 @@ private slots:
                                  QJsonValue(5), block("7", "-9") });
 
         QCOMPARE(blocks.size(), 1);
-        QVERIFY(blocks.contains(QStringLiteral("7")));
+        QVERIFY(blocks.isBlocked(QStringLiteral("7")));
         QCOMPARE(blocks.blockedAt(QStringLiteral("7")), qint64(0));
 
         // No more than a server keeps.
@@ -188,7 +188,7 @@ private slots:
         blocks.openLocal(kAccount, QByteArray(32, '\x05'));
         blocks.apply(nobody, true, 1234);
         blocks.apply(QStringLiteral("20"), true, 99);
-        QVERIFY(blocks.contains(nobody));
+        QVERIFY(blocks.isBlocked(nobody));
 
         // On disk, sealed: neither the key nor anything the server keeps.
         QFile file(BlockedUsers::localPathFor(kAccount));
@@ -199,27 +199,27 @@ private slots:
 
         // A login's list replaces what the server keeps, never this device's own.
         blocks.reset(QJsonArray{ block("30") });
-        QVERIFY(blocks.contains(nobody));
-        QVERIFY(!blocks.contains(QStringLiteral("20")));
+        QVERIFY(blocks.isBlocked(nobody));
+        QVERIFY(!blocks.isBlocked(QStringLiteral("20")));
         QCOMPARE(blocks.blockedAt(nobody), qint64(1234));
 
         // A restart: signed out, everything forgotten in memory; back at the next sign-in.
         blocks.clear();
         blocks.closeLocal();
-        QVERIFY(!blocks.contains(nobody));
+        QVERIFY(!blocks.isBlocked(nobody));
         blocks.openLocal(kAccount, QByteArray(32, '\x05'));
-        QVERIFY(blocks.contains(nobody));
-        QVERIFY(!blocks.contains(QStringLiteral("20")));
+        QVERIFY(blocks.isBlocked(nobody));
+        QVERIFY(!blocks.isBlocked(QStringLiteral("20")));
 
         // Unblocked: gone for good. Another key reads nothing.
         blocks.apply(nobody, false, 0);
         blocks.clear();
         blocks.openLocal(kAccount, QByteArray(32, '\x05'));
-        QVERIFY(!blocks.contains(nobody));
+        QVERIFY(!blocks.isBlocked(nobody));
         blocks.apply(nobody, true, 5);
         blocks.clear();
         blocks.openLocal(kAccount, QByteArray(32, '\x06'));
-        QVERIFY(!blocks.contains(nobody));
+        QVERIFY(!blocks.isBlocked(nobody));
     }
 
 private:

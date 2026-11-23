@@ -63,7 +63,7 @@ void BlockController::requestChangeKey(const QString& peerKey, bool block) {
         socketManager_->sendBlockSet(id, false);
         return;
     }
-    if (network::BlockedUsers::instance().contains(id)) return;
+    if (network::BlockedUsers::instance().isBlocked(id)) return;
 
     // Their name is anyone's text: shown as it is, never as markup.
     // A linked server's person: silent, as the board says (their server is not told; later messages are dropped here).

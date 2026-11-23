@@ -150,7 +150,7 @@ void DmFriendsController::connectSignals() {
                 return;
             }
             const QString key = w->fp + QLatin1Char('/') + w->userId;
-            if (network::BlockedUsers::instance().contains(peer)) {
+            if (network::BlockedUsers::instance().isBlocked(peer)) {
                 if (!who.isEmpty()) emit requestDone(who, QStringLiteral("blocked"));
                 return;
             }
@@ -209,7 +209,7 @@ void DmFriendsController::connectSignals() {
 
     // Block also ends the friendship (anywhere it was blocked from), and drops a request of theirs.
     connect(&network::BlockedUsers::instance(), &network::BlockedUsers::changed, this, [this](const QString& peer) {
-        if (!network::BlockedUsers::instance().contains(peer)) return;
+        if (!network::BlockedUsers::instance().isBlocked(peer)) return;
         const QString key = keyOfPeer(peer);
         const auto e = key.isEmpty() ? std::nullopt : store_.get(key);
         // Nothing more goes to them, not even an offline (17h review M2).
@@ -598,7 +598,7 @@ void DmFriendsController::addLocal(const QString& who, const QString& username, 
         emit requestDone(who, QStringLiteral("not-found"));
         return;
     }
-    if (network::BlockedUsers::instance().contains(id)) {
+    if (network::BlockedUsers::instance().isBlocked(id)) {
         emit requestDone(who, QStringLiteral("blocked"));
         return;
     }
@@ -823,7 +823,7 @@ void DmFriendsController::setShareMyStatus(const QString& fp, const QString& use
 
     // Told soon: the state now, or offline when sharing stops (it runs out by itself after that).
     const QString peer = peerOf(fp, userId);
-    if (peer.isEmpty() || network::BlockedUsers::instance().contains(peer)) return;
+    if (peer.isEmpty() || network::BlockedUsers::instance().isBlocked(peer)) return;
     if (share) pacer_.queue(peer, ownState());
     else stopSharingWith(peer);
     pumpPresence();
@@ -857,7 +857,7 @@ void DmFriendsController::noteGone(const QString& peerKey) {
 // --- What came ----------------------------------------------------------------------------------------------
 
 void DmFriendsController::onFriendMarker(const QString& peer, bool accept, qint64 sentAtMs) {
-    if (account_.isEmpty() || network::BlockedUsers::instance().contains(peer)) return;
+    if (account_.isEmpty() || network::BlockedUsers::instance().isBlocked(peer)) return;
     const std::optional<Who> w = whoOfPeer(peer);
     if (!w) return;
     const QString key = w->fp + QLatin1Char('/') + w->userId;
@@ -965,7 +965,7 @@ void DmFriendsController::onOwnPresence(bool force) {
     for (const Entry& e : store_.entries()) {
         if (e.state != State::Friend || !e.shareMyStatus || e.fp.isEmpty()) continue;
         const QString peer = peerOf(e.fp, e.userId);
-        if (peer.isEmpty() || network::BlockedUsers::instance().contains(peer)) continue;
+        if (peer.isEmpty() || network::BlockedUsers::instance().isBlocked(peer)) continue;
         const QString last = pacer_.queued(peer).value_or(sentState_.value(peer));
         if (!force && last == state) continue;
         if (force && state == QLatin1String("offline") && last == state) continue;
@@ -975,7 +975,7 @@ void DmFriendsController::onOwnPresence(bool force) {
 }
 
 void DmFriendsController::stopSharingWith(const QString& peer) {
-    if (peer.isEmpty() || network::BlockedUsers::instance().contains(peer)) {
+    if (peer.isEmpty() || network::BlockedUsers::instance().isBlocked(peer)) {
         pacer_.drop(peer);
         sentState_.remove(peer);
         return;
@@ -1029,7 +1029,7 @@ void DmFriendsController::reElect() {
 
 void DmFriendsController::sendPresenceTo(const QString& peer, const QString& state) {
     if (account_.isEmpty() || !messages_ || !sessions_ || !network::peer::isRemote(peer)) return;
-    if (network::BlockedUsers::instance().contains(peer)) return;
+    if (network::BlockedUsers::instance().isBlocked(peer)) return;
 
     // Only inside an agreed conversation: a friend has one, and presence never starts one nor rides a request.
     if (!sessions_->conversationAgreed(peer)) return;

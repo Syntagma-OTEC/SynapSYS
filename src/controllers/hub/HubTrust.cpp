@@ -39,7 +39,7 @@ bool HubTrust::blocked(const QString& key, const QString& fp, const QString& use
     if (blocks.isEmpty() || hubs_.isSelf(fp, userId)) return false;
     const QString blockKey = fp.isEmpty() ? userId
                            : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_.serverKeyOf(key, fp)), userId);
-    return blocks.contains(blockKey);
+    return blocks.isBlocked(blockKey);
 }
 
 QString HubTrust::quietLine(const QString& key, const QString& fp, const QString& userId) const {

@@ -498,7 +498,7 @@ void DmConversationController::refreshDmComposerState() {
         return;
     }
 
-    if (BlockedUsers::instance().contains(peer)) {
+    if (BlockedUsers::instance().isBlocked(peer)) {
         wireBlockNotice();
         page->setComposerNotice(ModerationTone::Blocking,
             QCoreApplication::translate("DmConversationController", "label.youBlockedPeer").arg(shownNameForUserId(peer)),
@@ -550,7 +550,7 @@ void DmConversationController::wireBlockNotice() {
     connect(uiController_->chatPage()->composerNotice(), &synapsys::ui::ComposerNotice::actionClicked, this, [this] {
         // A linked server's person too: by their store key.
         const QString peer = session_->currentDmPeerId();
-        if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().contains(peer))
+        if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().isBlocked(peer))
             uiController_->requestBlockChangeKey(peer, false);
     });
 }

@@ -590,7 +590,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             if (!context_.messages->hasChannelKey(channel)) break;
 
             // Nothing from someone blocked, here as everywhere else.
-            if (synapsys::network::BlockedUsers::instance().contains(obj["authorId"].toString())) break;
+            if (synapsys::network::BlockedUsers::instance().isBlocked(obj["authorId"].toString())) break;
             QString title;
             try {
                 const std::string plain = NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(obj["content"].toString().toStdString());

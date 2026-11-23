@@ -346,7 +346,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     });
     connect(edit_, &QPushButton::clicked, this, &MemberCardView::editProfileRequested);
     connect(block_, &QPushButton::clicked, this, [this] {
-        const bool blocked = synapsys::network::BlockedUsers::instance().contains(blockKey());
+        const bool blocked = synapsys::network::BlockedUsers::instance().isBlocked(blockKey());
         if (info_.remote) emit blockKeyRequested(blockKey(), !blocked);
         else emit blockRequested(info_.userId, !blocked);
     });
@@ -357,16 +357,8 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
 }
 
 QColor MemberCardView::roleColour() const {
-    const bool owner = info_.roles.contains(kOwnerRoleId);
-    int bestPosition = -1;
-    QColor best;
-
-    for (const RoleDef& r : session_->roles()) {
-        if (r.color == 0) continue;
-        if (!(info_.roles.contains(r.id) || (owner && r.isOwner()))) continue;
-        if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
-    }
-    return best;
+    const quint32 colour = topRoleColor(session_->roles(), info_.roles);
+    return colour ? QColor::fromRgb(colour) : QColor();
 }
 
 void MemberCardView::rebuildPills() {
@@ -940,7 +932,7 @@ void MemberCardView::saveNote() {
 
 void MemberCardView::refreshBlock() {
     // Blocking is a warning's red; unblocking is plain.
-    const bool blocked = synapsys::network::BlockedUsers::instance().contains(blockKey());
+    const bool blocked = synapsys::network::BlockedUsers::instance().isBlocked(blockKey());
     block_->setText(blocked ? tr("button.unblockMember") : tr("button.blockMember"));
 
     const char* style = blocked ? "secondary" : "destructive";

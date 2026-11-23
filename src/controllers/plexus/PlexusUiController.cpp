@@ -102,7 +102,7 @@ void PlexusUiController::connectSignals() {
         else
             for (const network::FirstContactStore::HeldRequest& h : network::FirstContactStore::instance().held()) senders << h.fromUserId;
         for (const QString& peer : std::as_const(senders))
-            if (plexusui::dropHeldOnBlock(network::peer::isRemote(peer), network::BlockedUsers::instance().contains(peer),
+            if (plexusui::dropHeldOnBlock(network::peer::isRemote(peer), network::BlockedUsers::instance().isBlocked(peer),
                                           network::FirstContactStore::instance().heldFrom(peer).has_value()))
                 sessions_->declineHeld(peer);
         refreshConversation();
@@ -358,7 +358,7 @@ void PlexusUiController::refreshConversation() {
                         network::PlexusPeersStore::instance().profileOf(peer).avatarHash);
     profile_->setCallsRelayed(callWay_ && callWay_(peer));
     profile_->setActions(plexusui::copyLinkOffered(true, network::peer::isUnanswered(peer), verified),
-                         plexusui::blockButton(true, network::BlockedUsers::instance().contains(peer)) == plexusui::BlockButton::Unblock,
+                         plexusui::blockButton(true, network::BlockedUsers::instance().isBlocked(peer)) == plexusui::BlockButton::Unblock,
                          sessions_->outgoingRequestHere(peer));
     page->channelBar()->infoButton()->setChecked(page->sidePanel() == profile_);
 }

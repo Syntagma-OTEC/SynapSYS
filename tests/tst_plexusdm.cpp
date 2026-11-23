@@ -380,9 +380,9 @@ private slots:
     void blockedAndSyncKeys() {
         const QString remote = peer::remoteKey(peer::tagOfServerKey(serverKey(8)), QStringLiteral("55"));
         BlockedUsers::instance().apply(remote, true, 1);
-        QVERIFY(BlockedUsers::instance().contains(remote));
+        QVERIFY(BlockedUsers::instance().isBlocked(remote));
         BlockedUsers::instance().apply(remote, false, 2);
-        QVERIFY(!BlockedUsers::instance().contains(remote));
+        QVERIFY(!BlockedUsers::instance().isBlocked(remote));
 
         // The sync log's per-peer families take a remote key; member notes stay on this server.
         for (const QString& key : { SyncKeys::msg(remote, QStringLiteral("m1")), SyncKeys::edit(remote, QStringLiteral("m1")),

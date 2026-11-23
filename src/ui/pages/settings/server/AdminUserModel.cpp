@@ -40,25 +40,13 @@ const AdminUserEntry* AdminUserModel::entryAt(int row) const {
     return (row >= 0 && row < entries_.size()) ? &entries_.at(row) : nullptr;
 }
 
-QColor AdminUserModel::colorFor(const QVector<quint64>& held) const {
-    const bool owner = held.contains(kOwnerRoleId);
-    int bestPosition = -1;
-    QColor best;
-
-    for (const RoleDef& r : roles_) {
-        if (r.color == 0) continue;
-        if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
-        if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
-    }
-    return best;
-}
-
 void AdminUserModel::decorate(AdminUserEntry& e) const {
     // Read on every compare and paint, so worked out once here instead.
     const bool owner = e.roles.contains(kOwnerRoleId);
     e.rank = topPosition(roles_, e.roles, owner);
     e.topRoleName = topRole(roles_, e.roles, owner).name;
-    e.colour = colorFor(e.roles);
+    const quint32 colour = topRoleColor(roles_, e.roles);
+    e.colour = colour ? QColor::fromRgb(colour) : QColor();
 }
 
 AdminUserEntry AdminUserModel::entryFrom(const RosterMember& m) const {

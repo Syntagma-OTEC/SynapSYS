@@ -163,13 +163,6 @@ public:
         return synapsys::model::topRole(roles_, held, held.contains(synapsys::model::kOwnerRoleId));
     }
 
-    /**
-     * @brief The colour of the highest coloured role among a set.
-     * @param held Role ids.
-     * @return The colour, invalid if none has one.
-     */
-    QColor colorFor(const QVector<quint64>& held) const;
-
 private:
     /** @brief Every account, in the order they joined the roster. */
     QVector<AdminUserEntry> entries_;

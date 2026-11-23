@@ -115,7 +115,7 @@ HubMessageSource::HubMessageSource(HubController* hubs, ui::IUserPrompts* prompt
     for (UiMessageModel* model : { rows_, threadRows_ })
         model->setBlockedTest([this](quint64 number) {
             const auto it = blockKeys_.constFind(number);
-            return it != blockKeys_.constEnd() && network::BlockedUsers::instance().contains(*it);
+            return it != blockKeys_.constEnd() && network::BlockedUsers::instance().isBlocked(*it);
         });
 
     soon_->setSingleShot(true);

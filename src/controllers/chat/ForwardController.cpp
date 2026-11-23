@@ -204,7 +204,7 @@ QVector<ForwardDialog::Target> ForwardController::targetsFor(const Source& sourc
     for (int r = 0; r < conversations->rowCount(); ++r) {
         const QModelIndex row = conversations->index(r, 0);
         const QString peer = row.data(DmConversationsModel::PeerUserIdRole).toString();
-        if (peer.isEmpty() || blocks.contains(peer) || blocks.blockedBy(peer)) continue;
+        if (peer.isEmpty() || blocks.isBlocked(peer) || blocks.blockedBy(peer)) continue;
         if (row.data(DmConversationsModel::SessionStateRole).toInt() != static_cast<int>(DmConversationsModel::SessionState::Active))
             continue;
         if (dmTargetCheck_ && !dmTargetCheck_(peer, sizes)) continue;

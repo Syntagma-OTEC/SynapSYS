@@ -153,13 +153,6 @@ public:
     const synapsys::model::Roster& members() const { return members_; }
 
     /**
-     * @brief The colour of a user's highest coloured role.
-     * @param held The roles they hold.
-     * @return The colour, invalid if none has one.
-     */
-    QColor colorFor(const QVector<quint64>& held) const;
-
-    /**
      * @brief Finds a member's row.
      * @param userId The member.
      * @return Their row, or an invalid index for someone not in the roster.

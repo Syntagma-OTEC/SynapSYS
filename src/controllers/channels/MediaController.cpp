@@ -645,7 +645,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     const auto& blocks = network::BlockedUsers::instance();
     for (model::Reaction r : sealed.reactions()) {
         r.users.erase(std::remove_if(r.users.begin(), r.users.end(),
-                                     [&blocks](quint64 id) { return blocks.contains(QString::number(id)); }),
+                                     [&blocks](quint64 id) { return blocks.isBlocked(id); }),
                       r.users.end());
         if (!r.users.isEmpty()) item.reactions.append(r);
     }

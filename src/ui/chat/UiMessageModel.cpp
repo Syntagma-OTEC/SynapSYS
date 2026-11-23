@@ -419,15 +419,8 @@ QColor UiMessageModel::authorColor(quint64 userId) const {
     const auto heldIt = rolesByUserId_.constFind(userId);
     const QVector<quint64> none;
     const QVector<quint64>& held = heldIt == rolesByUserId_.constEnd() ? none : *heldIt;
-    const bool owner = held.contains(synapsys::model::kOwnerRoleId);
-    int bestPosition = -1;
-    QColor best;
-
-    for (const synapsys::model::RoleDef& r : roles_) {
-        if (r.color == 0) continue;
-        if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
-        if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
-    }
+    const quint32 colour = synapsys::model::topRoleColor(roles_, held);
+    const QColor best = colour ? QColor::fromRgb(colour) : QColor();
 
     // One per author: held to the roster's size, which bounds the ids that have roles.
     if (authorColours_.size() > 4 * kMaxCachedAvatars) authorColours_.clear();
@@ -883,7 +876,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         QVector<synapsys::model::Reaction> shown;
         for (synapsys::model::Reaction r : msg.reactions()) {
             r.users.erase(std::remove_if(r.users.begin(), r.users.end(), [&](quint64 id) {
-                return id != ownUserId_ && blocks.contains(QString::number(id));
+                return id != ownUserId_ && blocks.isBlocked(id);
             }), r.users.end());
             if (!r.users.isEmpty()) shown.append(r);
         }

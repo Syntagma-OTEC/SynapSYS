@@ -192,7 +192,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
 }
 
 void NotificationController::onDirectMessageArrived(const QString& fromUserId, const QString& displayName) {
-    if (held() || synapsys::network::BlockedUsers::instance().contains(fromUserId)) return;
+    if (held() || synapsys::network::BlockedUsers::instance().isBlocked(fromUserId)) return;
     if (NotifySettings::instance().isMuted(NotifySettings::Kind::Dm, fromUserId)) return;
 
     // Only for a conversation not in view: the sound in front too, the notification only behind.

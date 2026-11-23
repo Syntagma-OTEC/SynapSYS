@@ -34,19 +34,6 @@ UsersTreeModel::UserStatus UsersTreeModel::statusOf(const RosterMember& m) {
     return UserStatus::Online;
 }
 
-QColor UsersTreeModel::colorFor(const QVector<quint64>& held) const {
-    const bool owner = held.contains(kOwnerRoleId);
-    int bestPosition = -1;
-    QColor best;
-
-    for (const RoleDef& r : roles_) {
-        if (r.color == 0) continue;
-        if (!(held.contains(r.id) || (owner && r.isOwner()))) continue;
-        if (r.position > bestPosition) { bestPosition = r.position; best = QColor::fromRgb(r.color); }
-    }
-    return best;
-}
-
 QStandardItem* UsersTreeModel::groupFor(const QVector<quint64>& held) const {
     // Highest hoisted role wins; roles_ is not trusted to be ordered.
     int bestPosition = -1;
@@ -110,7 +97,8 @@ void UsersTreeModel::fill(QStandardItem* item, const RosterMember& m) {
     item->setData(static_cast<int>(statusOf(m)), StatusRole);
     item->setData(static_cast<qlonglong>(m.userId), UserIdRole);
     item->setData(m.mailboxOn, MailboxEnabledRole);
-    item->setData(colorFor(m.roles), RoleColorRole);
+    const quint32 colour = topRoleColor(roles_, m.roles);
+    item->setData(colour ? QColor::fromRgb(colour) : QColor(), RoleColorRole);
     item->setData(QVariant::fromValue(m.roles), RoleIdsRole);
     item->setData(m.bio, BioRole);
     item->setData(m.customStatus, CustomStatusRole);
