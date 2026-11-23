@@ -5,7 +5,7 @@
 
 #include <QtTest>
 
-#include "src/voice/engine/TrackPermissions.h"
+#include "src/voice/call/TrackPermissions.h"
 
 using synapsys::voice::TrackPermission;
 using synapsys::voice::trackPermissions;

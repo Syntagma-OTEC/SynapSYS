@@ -104,7 +104,7 @@ qt_standard_project_setup()
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
 # The call engine is a library of its own: LiveKit's, or a stand-in that says
 # this build has no voice. Everything else reaches it through src/voice/VoiceEngine.h.
-list(FILTER SOURCES EXCLUDE REGEX "/src/voice/engine/")
+list(FILTER SOURCES EXCLUDE REGEX "/src/voice/(engine/|capture/x11/X11WindowGrabber\\.)")
 if(SYNAPSYS_VOICE)
     include(LiveKitSdk)
     file(GLOB VOICE_ENGINE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/livekit/*.cpp"
@@ -114,11 +114,11 @@ else()
 endif()
 list(APPEND VOICE_ENGINE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/VoiceEngine.h"
                                  "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/VideoFrames.h"
-                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/X11WindowGrabber.cpp"
-                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/engine/X11WindowGrabber.h")
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/capture/x11/X11WindowGrabber.cpp"
+                                 "${CMAKE_CURRENT_SOURCE_DIR}/src/voice/capture/x11/X11WindowGrabber.h")
 add_library(synapsys_voice_engine STATIC ${VOICE_ENGINE_SOURCES})
 
-# On X11, windows are listed from the window manager (src/voice/X11Windows.cpp: Qt's own list shows
+# On X11, windows are listed from the window manager (src/voice/capture/x11/X11Windows.cpp: Qt's own list shows
 # panels and desktops, and many windows without their titles) and read through Composite and shared
 # memory (X11WindowGrabber: Qt's capture reads the screen, so a covered window shows what covers it).
 if(UNIX AND NOT APPLE)
@@ -155,7 +155,7 @@ if(SYNAPSYS_VOICE)
     endif()
 endif()
 file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
-list(FILTER HEADERS EXCLUDE REGEX "/src/voice/engine/")
+list(FILTER HEADERS EXCLUDE REGEX "/src/voice/(engine/|capture/x11/X11WindowGrabber\\.)")
 file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui")
 # Named, not globbed: a recursive glob from the source root also took in
 # tests/math.qrc, embedding the math font twice, and would take in any .qrc
@@ -169,7 +169,7 @@ set(CMAKE_AUTOUIC_SEARCH_PATHS
 )
 
 # Everything but the entry point, built once: the application and the tests link it.
-list(FILTER SOURCES EXCLUDE REGEX "/src/main\\.cpp$")
+list(FILTER SOURCES EXCLUDE REGEX "/src/app/main\\.cpp$")
 add_library(synapsys_client_core STATIC ${SOURCES} ${HEADERS} ${FORMS})
 target_include_directories(synapsys_client_core PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -210,7 +210,7 @@ if(APPLE)
 endif()
 
 qt_add_executable(SynapSYS_Client
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/app/main.cpp
         ${RESOURCES}
 )
 

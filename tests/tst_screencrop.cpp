@@ -5,7 +5,7 @@
 
 #include <QtTest>
 
-#include "src/voice/engine/ScreenCrop.h"
+#include "src/voice/capture/x11/ScreenCrop.h"
 
 using synapsys::voice::screenCrop;
 

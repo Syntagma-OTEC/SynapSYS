@@ -1,7 +1,7 @@
 #include "VideoPublisher.h"
 
-#include "src/voice/engine/ScreenCrop.h"
-#include "src/voice/engine/X11WindowGrabber.h"
+#include "src/voice/capture/x11/ScreenCrop.h"
+#include "src/voice/capture/x11/X11WindowGrabber.h"
 
 #include <livekit/livekit.h>
 

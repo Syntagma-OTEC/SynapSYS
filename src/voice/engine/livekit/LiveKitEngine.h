@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/voice/engine/TrackPermissions.h"
+#include "src/voice/call/TrackPermissions.h"
 #include "src/voice/engine/VoiceEngine.h"
 #include "SoundCapture.h"
 

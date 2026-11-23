@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/voice/CallPeers.h"
+#include "src/voice/call/CallPeers.h"
 #include "src/voice/engine/VideoFrames.h"
 
 #include <QByteArray>

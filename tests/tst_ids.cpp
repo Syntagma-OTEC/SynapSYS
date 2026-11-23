@@ -16,7 +16,7 @@
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
 #include "src/network/wire/DmControl.h"
-#include "src/voice/CallPeers.h"
+#include "src/voice/call/CallPeers.h"
 
 using namespace synapsys;
 using namespace synapsys::network;

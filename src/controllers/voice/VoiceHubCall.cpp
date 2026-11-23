@@ -17,10 +17,10 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/voice/CallPeers.h"
+#include "src/voice/call/CallPeers.h"
 #include "src/crypto/KeyWipe.h"
 #include "src/prefs/VoiceSettings.h"
-#include "src/voice/VoiceTunnel.h"
+#include "src/voice/net/VoiceTunnel.h"
 
 #include <QDebug>
 #include <QJsonArray>

@@ -14,7 +14,7 @@
 #include <QSslSocket>
 #include <QTcpSocket>
 
-#include "src/voice/VoiceTunnel.h"
+#include "src/voice/net/VoiceTunnel.h"
 
 using synapsys::voice::VoiceTunnel;
 namespace voice = synapsys::voice;

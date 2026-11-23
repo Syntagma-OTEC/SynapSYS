@@ -6,8 +6,8 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
-#include "src/voice/X11Windows.h"
-#include "src/voice/engine/X11WindowGrabber.h"
+#include "src/voice/capture/x11/X11Windows.h"
+#include "src/voice/capture/x11/X11WindowGrabber.h"
 
 #include <QButtonGroup>
 #include <QCameraDevice>

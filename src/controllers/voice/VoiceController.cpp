@@ -10,7 +10,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/crypto/KeyWipe.h"
 #include "src/prefs/VoiceSettings.h"
-#include "src/voice/VoiceTunnel.h"
+#include "src/voice/net/VoiceTunnel.h"
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QApplication>

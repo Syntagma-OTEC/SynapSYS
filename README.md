@@ -116,6 +116,7 @@ keys and local history — there is no server-side copy to restore from.
 
 ```
 src/
+  app/             The entry point and the application object.
   controllers/     Application logic, by feature: core/ (AppController, the composition root),
                    chat/, channels/, personal/, voice/, devices/, session/, dm/, plexus/,
                    friends/, hub/, reflex/, servers/, and sources/ (what the chat views read).
@@ -131,6 +132,7 @@ src/
   sync/            The device sync log, its catch-up and compaction, and the link transfer.
   ui/              Widgets, models, delegates, dialogs.
   vault/           The master key, its wraps and their rotation.
+  voice/           Calls: the engine, call identity and policy, X11 capture, the signalling tunnel.
   model/           Shared data types (also mirrored in the server repo).
 tests/             Qt Test suite, run via ctest.
 docs/              Build guide, privacy notice, licence terms, user security page and protocol.

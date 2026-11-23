@@ -1,5 +1,5 @@
 #include "LiveKitEngine.h"
-#include "src/voice/engine/TrackPermissions.h"
+#include "src/voice/call/TrackPermissions.h"
 
 #include "AudioPath.h"
 #include "HardwareEncoder.h"

@@ -13,7 +13,7 @@
 #include "src/crypto/KeyLog.h"
 #include "src/model/PeerRef.h"
 #include "src/network/wire/DmControl.h"
-#include "src/voice/CallPeers.h"
+#include "src/voice/call/CallPeers.h"
 
 #include <sodium.h>
 
