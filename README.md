@@ -125,12 +125,12 @@ src/
   model/           Shared data types (also mirrored in the server repo).
   utils/           Crypto and helper code.
 tests/             Qt Test suite, run via ctest.
-docs/              Build guide, privacy notice, licence terms and the user security page.
+docs/              Build guide, privacy notice, licence terms, user security page and protocol.
 ```
 
 The files listed in `src/shared/SHA256SUMS` are kept **byte-identical** to
 their copies in the server repository: the wire and crypto headers, 17 model
-headers, the transcript test, CONTRIBUTING.md and docs/ADDITIONAL_TERMS.md. The
+headers, the transcript test, docs/PROTOCOL.md, CONTRIBUTING.md and docs/ADDITIONAL_TERMS.md. The
 `shared_manifest` test fails when one of them changes without the manifest, and
 CONTRIBUTING.md says how to change them. `tests/tst_transcripts.cpp` pins every
 signed transcript byte for byte and `tests/tst_role.cpp` the permission rules,

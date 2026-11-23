@@ -529,7 +529,7 @@ public:
      * this account had is kept then.
      *
      * @param messageId The card's message.
-     * @param state Its state; see SecureProtocol.h.
+     * @param state Its state; see docs/PROTOCOL.md.
      * @return Whether the card is in the model.
      */
     bool setCard(const QString& messageId, const QJsonObject& state);
