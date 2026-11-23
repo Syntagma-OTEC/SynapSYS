@@ -3,7 +3,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/people/MemberItemDelegate.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/media/AvatarCache.h"
 
 #include <QAbstractItemModel>
@@ -47,9 +47,7 @@ namespace {
             }
 
             const QRect r = option.rect.adjusted(10, 0, -10, 0);
-            p->drawPixmap(QRect(r.left(), r.top() + (r.height() - kBadge) / 2, kBadge, kBadge),
-                          MemberItemDelegate::avatarFor(entry->name, entry->iconBase64, kBadge, QColor(), QColor(),
-                                                        MemberItemDelegate::serverKey(entry->iconBase64)));
+            synapsys::ui::servericon::paint(p, QRectF(r.left(), r.top() + (r.height() - kBadge) / 2, kBadge, kBadge), { entry->name, {}, entry->iconBase64, {} }, kBadge / 2.0);
 
             // Drawn as text, never markup: the names are the servers' own.
             const QFont small = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);

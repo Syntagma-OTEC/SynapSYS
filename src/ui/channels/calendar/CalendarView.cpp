@@ -63,21 +63,8 @@ namespace {
      * @return How far its words move right for it.
      */
     int paintBadge(QPainter& p, const QRect& words, const CalendarView::Occurrence& o, int lineTop, int lineHeight) {
-        if (o.badge.isEmpty()) return 0;
-        const QRect square(words.left(), lineTop + (lineHeight - kBadge) / 2, kBadge, kBadge);
-        p.save();
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(Qt::NoPen);
-        p.setBrush(o.badgeColour.isValid() ? o.badgeColour : token("accent"));
-        p.drawRoundedRect(QRectF(square), 3, 3);
-        // A letter sized to its square, as an avatar's initial is to its circle.
-        QFont letter = p.font();
-        letter.setPixelSize(kBadge * 2 / 3);
-        letter.setWeight(QFont::Bold);
-        p.setFont(letter);
-        p.setPen(QColor(255, 255, 255));
-        p.drawText(square, Qt::AlignCenter, o.badge.left(1));
-        p.restore();
+        if (o.server.name.isEmpty()) return 0;
+        synapsys::ui::servericon::paint(&p, QRectF(words.left(), lineTop + (lineHeight - kBadge) / 2, kBadge, kBadge), o.server, 3);
         return kBadge + 4;
     }
 

@@ -22,6 +22,7 @@ class QLabel;
 class QPushButton;
 class QVBoxLayout;
 class EventPeople;
+namespace synapsys::ui { class ServerIcon; }
 
 /**
  * @class EventPanel
@@ -124,7 +125,7 @@ private:
     QPushButton* saveCopy_ = nullptr;
     bool         personal_ = false;
     QWidget*     savedBox_ = nullptr;
-    QLabel*      serverBadge_ = nullptr;
+    synapsys::ui::ServerIcon* serverBadge_ = nullptr;
     QLabel*      serverName_ = nullptr;
     QLabel*      serverWhere_ = nullptr;
     QPushButton* openOnServer_ = nullptr;

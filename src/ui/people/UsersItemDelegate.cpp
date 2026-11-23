@@ -7,8 +7,8 @@
 #include "PresenceAvatar.h"
 #include "src/media/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/sidebar/ModerationGlyphs.h"
-#include "src/ui/plexus/PlexusBadge.h"
 
 #include <QApplication>
 #include <QDateTime>
@@ -49,8 +49,8 @@ void UsersItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opt
             const QRect badge(r.left() + 8, r.top() + 10 + (words - 14) / 2, 14, 14);
             painter->save();
             painter->setRenderHint(QPainter::Antialiasing, true);
-            synapsys::ui::plexus::paintHubBadge(painter, QRectF(badge), server, index.data(UsersTreeModel::ServerKeyRole).toByteArray(),
-                                                index.data(UsersTreeModel::ServerIconRole).toString(), 3);
+            synapsys::ui::servericon::paint(painter, QRectF(badge), { server, index.data(UsersTreeModel::ServerKeyRole).toByteArray(), {},
+                                                           index.data(UsersTreeModel::ServerIconRole).toString() }, 3);
             painter->setFont(font);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")));
             const QRect text(badge.right() + 7, r.top() + 10, std::max(0, r.right() - badge.right() - 14), words);

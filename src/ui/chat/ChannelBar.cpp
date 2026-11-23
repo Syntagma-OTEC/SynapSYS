@@ -1,5 +1,6 @@
 #include "ChannelBar.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
@@ -9,7 +10,6 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "ModerationNotice.h"
-#include "src/ui/plexus/PlexusBadge.h"
 #include "src/ui/base/widgets/PanelButton.h"
 
 #include <QButtonGroup>
@@ -751,7 +751,7 @@ void ChannelBar::paintHubChip(QPainter& p, int x, int right) const {
                 if (x + ellipsisWidth <= right) drawWords(ellipsis);
                 return;
             }
-            synapsys::ui::plexus::paintHubBadge(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), hubHost_, hubHostKey_, hubHostIcon_, 4);
+            synapsys::ui::servericon::paint(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), { hubHost_, hubHostKey_, {}, hubHostIcon_ }, 4);
             x += kBadge + kGap;
             p.setFont(meta);
             p.setPen(colors.color(QStringLiteral("text-muted")));
@@ -843,7 +843,7 @@ void ChannelBar::paintCarriedBy(QPainter& p, int x, int right) const {
                 if (x + ellipsisWidth <= right) drawWords(ellipsis);
                 return;
             }
-            synapsys::ui::plexus::paintBadge(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), piece.server, 4);
+            synapsys::ui::servericon::paint(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), synapsys::ui::servericon::linked(piece.server), 4);
             x += kBadge + 4;
             p.setPen(colors.color(QStringLiteral("text-muted")));
         }

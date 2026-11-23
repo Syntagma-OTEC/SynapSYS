@@ -10,7 +10,6 @@
 #include "src/controllers/core/UiController.h"
 #include "src/model/Lists.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/base/Avatars.h"
 #include "src/ui/base/Menu.h"
 #include "src/store/PersonalNotes.h"
 #include "src/content/MessageMarkup.h"
@@ -358,9 +357,7 @@ CalendarView::Occurrence MyCalendarController::occurrenceOf(const PersonalCalend
 
     // A copy of a server's event: that server's square before it.
     if (e.source.value("kind").toString() == QLatin1String("server")) {
-        const QString server = e.source.value("server").toString();
-        o.badge = synapsys::ui::avatar::initialOf(server);
-        o.badgeColour = synapsys::ui::avatar::colorFor(server);
+        o.server = { e.source.value("server").toString(), {}, e.source.value("serverIcon").toString(), {} };
     }
     return o;
 }

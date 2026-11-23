@@ -2,33 +2,11 @@
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/rows/ChosenRow.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "ServerListModel.h"
-#include "src/media/AvatarCache.h"
 #include <QPainter>
-#include <QPainterPath>
-#include <QCryptographicHash>
 
 using synapsys::ui::ServerListModel;
-
-namespace {
-    // Deterministic per server id, with saturation and lightness clamped so a
-    // generated avatar never comes out neon or muddy.
-    QColor avatarColorForId(const QString& serverId) {
-        QByteArray hash = QCryptographicHash::hash(serverId.toUtf8(), QCryptographicHash::Sha256);
-        quint32 seed = 0;
-        memcpy(&seed, hash.constData(), sizeof(seed));
-
-        int hue = seed % 360;
-        return QColor::fromHsl(hue, 110, 90); // saturation ~43%, lightness ~35%, out of 255 scale
-    }
-
-    // First letter of the first word, uppercase. Falls back to "?" if empty.
-    QString initialForName(const QString& name) {
-        QString trimmed = name.trimmed();
-        if (trimmed.isEmpty()) return "?";
-        return trimmed.left(1).toUpper();
-    }
-}
 
 void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     // With reduce motion on, only the row under the pointer moves.
@@ -38,7 +16,6 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     const QString name     = index.data(ServerListModel::NameRole).toString();
-    const QString serverId = index.data(ServerListModel::IdRole).toString();
     const QString icon     = index.data(ServerListModel::IconRole).toString();
 
     constexpr int padding = 8;
@@ -62,38 +39,7 @@ void ServerCardDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     int iconY = r.top() + (r.height() - iconSize) / 2;
     QRect iconRect(iconX, iconY, iconSize, iconSize);
 
-    QPixmap pix = icon.isEmpty()
-        ? QPixmap()
-        : AvatarCache::instance().get(serverId, icon, iconSize);
-
-    if (!pix.isNull()) {
-        painter->drawPixmap(iconRect, pix);
-    } else {
-        // Generated fallback: colored circle + initial letter.
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(avatarColorForId(serverId));
-        painter->drawEllipse(iconRect);
-
-        QString initial = initialForName(name);
-
-        QFont initialFont = option.font;
-        initialFont.setBold(true);
-        initialFont.setPixelSize(static_cast<int>(iconSize * 0.5));
-
-        // The glyph outline is centred as a path rather than by font metrics, which
-        // vary across platforms and kept landing off-centre.
-        QPainterPath path;
-        path.addText(0, 0, initialFont, initial);
-        QRectF bounds = path.boundingRect();
-
-        qreal dx = iconRect.center().x() - bounds.center().x();
-        qreal dy = iconRect.center().y() - bounds.center().y();
-        path.translate(dx, dy);
-
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(Qt::white);
-        painter->drawPath(path);
-    }
+    synapsys::ui::servericon::paint(painter, QRectF(iconRect), { name, {}, icon, {} }, iconSize / 2.0);
 
     int textX = iconX + iconSize + iconSpacing;
     QRect textRect(textX, r.top(), r.width() - textX - padding, r.height());

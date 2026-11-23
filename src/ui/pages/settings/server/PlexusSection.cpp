@@ -2,9 +2,9 @@
 
 #include "src/shared/SecureProtocol.h"
 #include "src/theme/Typography.h"
-#include "src/ui/base/Avatars.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/TimeText.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
@@ -164,33 +164,6 @@ namespace {
             widget->setMaximumWidth(QWIDGETSIZE_MAX);
         }
     }
-
-    /**
-     * @class LetterBadge
-     * @brief A linked server's first letter on its color, as the board's 18 px rounded squares.
-     */
-    class LetterBadge : public QWidget {
-    public:
-        LetterBadge(const QString& name, QWidget* parent) : QWidget(parent), name_(name) {
-            setFixedSize(kBadge, kBadge);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter p(this);
-            p.setRenderHint(QPainter::Antialiasing);
-            p.setPen(Qt::NoPen);
-            p.setBrush(synapsys::ui::avatar::colorFor(name_));
-            p.drawRoundedRect(rect(), kBadgeRadius, kBadgeRadius);
-
-            p.setPen(Qt::white);
-            p.setFont(synapsys::theme::textFont(Text::Badge, font()));
-            p.drawText(rect(), Qt::AlignCenter, synapsys::ui::avatar::initialOf(name_));
-        }
-
-    private:
-        QString name_;
-    };
 }
 
 PlexusSection::PlexusSection(QWidget* parent) : QWidget(parent) {
@@ -1068,7 +1041,9 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
     auto* serverRow = new QHBoxLayout(row.server);
     serverRow->setContentsMargins(0, 0, 0, 0);
     serverRow->setSpacing(8);
-    serverRow->addWidget(new LetterBadge(link.alias, row.server), 0, Qt::AlignVCenter);
+    auto* badge = new synapsys::ui::ServerIcon(kBadge, kBadgeRadius, row.server);
+    badge->setServer(synapsys::ui::servericon::linked(link.alias));
+    serverRow->addWidget(badge, 0, Qt::AlignVCenter);
     auto* names = new QVBoxLayout;
     names->setContentsMargins(0, 0, 0, 0);
     names->setSpacing(0);

@@ -27,10 +27,6 @@ QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
     return role.name;
 }
 
-QString MemberItemDelegate::serverKey(const QString& iconBase64) {
-    return QStringLiteral("server:") + QString::number(qHash(iconBase64), 16) + QLatin1Char(':') + QString::number(iconBase64.size());
-}
-
 QPixmap MemberItemDelegate::avatarFor(const QString& username, const QString& avatarBase64, int size,
                                       const QColor& presence, const QColor& ringColour, const QString& key)
 {

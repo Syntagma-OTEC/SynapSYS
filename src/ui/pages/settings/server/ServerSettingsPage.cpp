@@ -4,10 +4,10 @@
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "AuditLogSection.h"
 #include "ChannelsSection.h"
-#include "src/ui/base/widgets/ServerBadge.h"
 #include "src/ui/base/PlainText.h"
 #include "ExpressionsSection.h"
 #include "InvitesSection.h"
@@ -194,7 +194,7 @@ void ServerSettingsPage::setCodesArmed(bool armed) {
 }
 
 void ServerSettingsPage::refreshBadge() {
-    badge_->setPixmap(synapsys::ui::serverBadge(serverName_, serverIcon_, badge_->width(), devicePixelRatioF()));
+    badge_->setPixmap(synapsys::ui::servericon::pixmap({ serverName_, {}, serverIcon_, {} }, badge_->width(), badge_->width() * 9.0 / 32, devicePixelRatioF()));
 }
 
 void ServerSettingsPage::showSection(Section section) {

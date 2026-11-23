@@ -7,7 +7,7 @@
 #include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/plexus/PlexusBadge.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/media/AvatarCache.h"
 
 #include <QContextMenuEvent>
@@ -231,7 +231,7 @@ void FriendsList::paintPicture(QPainter& p, const QRect& box, const QString& nam
     // A linked server's person: their server's badge out past the corner (the board's -3 px).
     if (!alias.isEmpty()) {
         const QRectF badge(box.right() + 1 + 3 - kBadge, box.bottom() + 1 + 3 - kBadge, kBadge, kBadge);
-        synapsys::ui::plexus::paintBadge(&p, badge, alias, 4, ring, 2);
+        synapsys::ui::servericon::paint(&p, badge, synapsys::ui::servericon::linked(alias), 4, ring, 2);
         return;
     }
     if (!dot) return;

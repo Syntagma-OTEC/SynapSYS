@@ -1,9 +1,9 @@
 #include "ServerHeader.h"
 #include "src/theme/Typography.h"
 
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/PanelButton.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/people/MemberItemDelegate.h"
 #include "src/media/AvatarCache.h"
 #include "src/theme/WallpaperSurface.h"
 
@@ -124,8 +124,8 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
     const int icon = tall ? kTallIcon : kIcon;
     const QRect iconRect(kPad, (height() - icon) / 2, icon, icon);
 
-    // The same round picture, or initial on a colour, as a member gets.
-    p.drawPixmap(iconRect, MemberItemDelegate::avatarFor(name_, icon_, icon, QColor(), QColor(), MemberItemDelegate::serverKey(icon_)));
+    // Round, as the server column draws it.
+    synapsys::ui::servericon::paint(&p, QRectF(iconRect), { name_, {}, icon_, {} }, icon / 2.0);
 
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);

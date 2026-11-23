@@ -63,12 +63,6 @@ public:
     static QPixmap avatarFor(const QString& username, const QString& avatarBase64, int size,
                              const QColor& presence, const QColor& ringColour, const QString& key = QString());
 
-    /**
-     * @return What a server's picture is cached under: its own content. A server's name is its own choice and
-     *         not unique; cached under it, two servers of one name would show each other's picture.
-     */
-    static QString serverKey(const QString& iconBase64);
-
 private:
     /** @brief The acting account. */
     qint64 currentUserId_;

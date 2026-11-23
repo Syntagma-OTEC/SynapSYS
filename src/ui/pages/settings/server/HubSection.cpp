@@ -13,8 +13,8 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/TimeText.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
-#include "src/ui/plexus/HubBadgeIcon.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/shell/Overlay.h"
 #include "HubDialogs.h"
@@ -69,11 +69,11 @@ namespace {
         return b;
     }
 
-    /** @return A server's key and icon for its badge: this server's, a linked one's from PEERS; empty otherwise. */
-    QPair<QByteArray, QString> badgeOf(const QString& fp, const QByteArray& ownKey) {
-        if (fp.isEmpty()) return { ownKey, QString() };
-        if (const auto s = synapsys::network::PlexusPeersStore::instance().byFingerprint(fp)) return { s->key, s->iconHash };
-        return {};
+    /** @return A server's face for its badge: this server's, a linked one's from PEERS, else its name alone. */
+    synapsys::ui::ServerFace faceOf(const QString& fp, const QString& name, const QByteArray& ownKey) {
+        if (fp.isEmpty()) return { name, ownKey, {}, {} };
+        if (const auto s = synapsys::network::PlexusPeersStore::instance().byFingerprint(fp)) return { name, s->key, {}, s->iconHash };
+        return { name, {}, {}, {} };
     }
 }
 
@@ -596,9 +596,8 @@ void HubSection::rebuild() {
             auto* h = new QHBoxLayout(row);
             h->setContentsMargins(14, 10, 14, 10);
             h->setSpacing(12);
-            auto* badge = new HubBadgeIcon(20, 5, row);
-            const auto b = badgeOf(t.hostFp, ownKey_);
-            badge->setServer(t.hostAlias, b.first, b.second);
+            auto* badge = new synapsys::ui::ServerIcon(20, 5, row);
+            badge->setServer(faceOf(t.hostFp, t.hostAlias, ownKey_));
             auto* lines = new QVBoxLayout;
             lines->setSpacing(2);
             lines->addWidget(elided(t.name, "hubRowName", row));
@@ -649,8 +648,8 @@ void HubSection::rebuild() {
         v->setSpacing(10);
         auto* top = new QHBoxLayout;
         top->setSpacing(12);
-        auto* badge = new HubBadgeIcon(20, 5, box);
-        badge->setServer(home_, ownKey_, QString());
+        auto* badge = new synapsys::ui::ServerIcon(20, 5, box);
+        badge->setServer(faceOf(QString(), home_, ownKey_));
         auto* lines = new QVBoxLayout;
         lines->setSpacing(2);
         lines->addWidget(elided(hub.name, "hubRowName", box));
@@ -691,9 +690,8 @@ void HubSection::rebuild() {
             h->setSpacing(10);
             const QString alias = s.fp.isEmpty() ? home_ : s.alias;
             inHub << alias;
-            auto* rowBadge = new HubBadgeIcon(16, 4, row);
-            const auto b = badgeOf(s.fp, ownKey_);
-            rowBadge->setServer(alias, b.first, b.second);
+            auto* rowBadge = new synapsys::ui::ServerIcon(16, 4, row);
+            rowBadge->setServer(faceOf(s.fp, alias, ownKey_));
             const QString shown = s.state == QLatin1String("host") ? tr("label.hubServerHost").arg(alias) : alias;
             auto* name = elided(shown, "hubServerName", row);
             name->setFixedWidth(140);

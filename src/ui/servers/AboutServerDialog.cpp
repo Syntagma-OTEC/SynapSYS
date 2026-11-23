@@ -1,7 +1,7 @@
 #include "AboutServerDialog.h"
 
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/widgets/ServerBadge.h"
+#include "src/ui/base/rows/ServerIcon.h"
 
 #include <QCoreApplication>
 #include <QFrame>
@@ -61,7 +61,7 @@ AboutServerDialog::AboutServerDialog(const Info& info, QWidget* parent) : QDialo
     top->setSpacing(14);
     auto* badge = new QLabel(this);
     badge->setFixedSize(52, 52);
-    badge->setPixmap(synapsys::ui::serverBadge(info.name, info.iconBase64, 52, devicePixelRatioF()));
+    badge->setPixmap(synapsys::ui::servericon::pixmap({ info.name, {}, info.iconBase64, {} }, 52, 52 * 9.0 / 32, devicePixelRatioF()));
     auto* names = new QVBoxLayout;
     names->setSpacing(3);
     // The server's own words: shown as text, never as markup.

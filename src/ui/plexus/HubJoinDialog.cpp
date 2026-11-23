@@ -9,9 +9,9 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
-#include "HubBadgeIcon.h"
 #include "PlexusBadge.h"
 
 #include <QGridLayout>
@@ -87,8 +87,8 @@ HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent) : QDialog(parent) 
     auto* hosted = new QHBoxLayout;
     hosted->setSpacing(6);
     auto* lead = words(tr("label.joinHubHostedOn"), "hubJoinHosted", this, false);
-    auto* badge = new HubBadgeIcon(16, 4, this);
-    badge->setServer(f.host, f.hostKey, f.hostIcon);
+    auto* badge = new synapsys::ui::ServerIcon(16, 4, this);
+    badge->setServer({ f.host, f.hostKey, {}, f.hostIcon });
     auto* host = new ElidedLabel(this);
     host->setObjectName(QStringLiteral("hubJoinHosted"));
     host->setFullText(f.host);
@@ -153,8 +153,8 @@ HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent) : QDialog(parent) 
         auto* c = new QHBoxLayout(chip);
         c->setContentsMargins(4, 0, 8, 0);
         c->setSpacing(6);
-        auto* round = new HubBadgeIcon(18, 9, chip);
-        round->setServer(s.name, s.key, s.icon);
+        auto* round = new synapsys::ui::ServerIcon(18, 9, chip);
+        round->setServer({ s.name, s.key, {}, s.icon });
         c->addWidget(round, 0, Qt::AlignVCenter);
         c->addWidget(words(s.label, "hubJoinChipText", chip, false), 0, Qt::AlignVCenter);
         flow->addWidget(chip);

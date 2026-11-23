@@ -10,8 +10,8 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/FlowLayout.h"
-#include "src/ui/plexus/PlexusBadge.h"
 #include "src/ui/plexus/PersonPicture.h"
 
 #include <QHBoxLayout>
@@ -33,7 +33,7 @@ namespace {
         pm.setDevicePixelRatio(ratio);
         pm.fill(Qt::transparent);
         QPainter p(&pm);
-        synapsys::ui::plexus::paintBadge(&p, QRectF(0, 0, 18, 18), alias, 9);
+        synapsys::ui::servericon::paint(&p, QRectF(0, 0, 18, 18), synapsys::ui::servericon::linked(alias), 9);
         return QIcon(pm);
     }
 

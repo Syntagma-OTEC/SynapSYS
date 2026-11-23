@@ -2,6 +2,7 @@
 #include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/theme/Typography.h"
 
@@ -125,8 +126,7 @@ EventPanel::EventPanel(QWidget* parent, bool personal) : SidePanel(parent), pers
         auto* savedRow = new QHBoxLayout(savedBox_);
         savedRow->setContentsMargins(10, 8, 10, 8);
         savedRow->setSpacing(10);
-        serverBadge_ = new QLabel(savedBox_);
-        serverBadge_->setFixedSize(28, 28);
+        serverBadge_ = new synapsys::ui::ServerIcon(28, 14, savedBox_);
         savedRow->addWidget(serverBadge_, 0, Qt::AlignTop);
         auto* savedColumn = new QVBoxLayout;
         savedColumn->setSpacing(2);
@@ -321,10 +321,7 @@ void EventPanel::setData(const Data& data) {
         serverName_->setText(data.server);
         serverWhere_->setText(data.serverWhere);
         openOnServer_->setVisible(data.opensOnServer);
-        QPixmap badge;
-        if (!data.serverIcon.isEmpty()) badge.loadFromData(QByteArray::fromBase64(data.serverIcon.toLatin1()), "PNG");
-        serverBadge_->setPixmap(badge.isNull() ? synapsys::ui::avatar::initials(data.server, 28, devicePixelRatioF())
-                                               : synapsys::ui::avatar::of(data.server, data.serverIcon, 28, true));
+        serverBadge_->setServer({ data.server, {}, data.serverIcon, {} });
         changedBox_->setVisible(data.fromServer && !data.changed.isEmpty());
         changed_->setText(data.changed);
         update_->setVisible(!data.gone);

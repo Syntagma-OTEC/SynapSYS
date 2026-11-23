@@ -20,6 +20,7 @@
 #include "src/session/ClientSession.h"
 #include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/dm/DmConversationsDelegate.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/dm/NewMessageDialog.h"
@@ -221,8 +222,8 @@ void PlexusUiController::connectSignals() {
     });
 
     // A linked server's icon on its badge where it has one; a picture decoded off the paint is drawn again.
-    ui::plexus::setIconSource([](const QString& serverName) {
-        const auto server = network::PlexusPeersStore::instance().byAlias(serverName);
+    ui::servericon::setLinkedSource([](const QString& alias) {
+        const auto server = network::PlexusPeersStore::instance().byAlias(alias);
         return server ? server->iconHash : QString();
     });
     waitGate_ = new SendWaitGate(this);

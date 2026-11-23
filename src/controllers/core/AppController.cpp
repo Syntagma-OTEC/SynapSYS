@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/pages/settings/user/NotificationsSection.h"
 #include "src/ui/pages/settings/user/PrivacySection.h"
 #include <QPointer>
@@ -291,6 +292,7 @@ void AppController::connectSignals() {
     // Which server this is, at the top of the left column: its name and icon
     // as the server list keeps them, the icon again whenever the server sends one.
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User&) {
+        synapsys::ui::servericon::setOwnKey(socketManager->currentServerIdentityKey());
         model::SavedServer server;
         if (serverListController_->serverManager().find(socketManager->connectedServerId(), server))
             uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, server.iconBase64);

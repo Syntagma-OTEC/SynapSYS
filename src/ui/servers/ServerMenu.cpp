@@ -5,7 +5,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/people/MemberItemDelegate.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/media/AvatarCache.h"
 
 #include <QCoreApplication>
@@ -58,9 +58,7 @@ namespace {
 
             const qreal ratio = devicePixelRatioF();
             // Round, as the header draws the server: its picture, or its initial on a colour.
-            p.drawPixmap(QRect(8, (height() - kBadge) / 2, kBadge, kBadge),
-                         MemberItemDelegate::avatarFor(entry_.name, entry_.iconBase64, kBadge, QColor(), QColor(),
-                                                       MemberItemDelegate::serverKey(entry_.iconBase64)));
+            synapsys::ui::servericon::paint(&p, QRectF(8, (height() - kBadge) / 2, kBadge, kBadge), { entry_.name, {}, entry_.iconBase64, {} }, kBadge / 2.0);
 
             // From the right: the keys, then the tick or the lock.
             int right = width() - 8;

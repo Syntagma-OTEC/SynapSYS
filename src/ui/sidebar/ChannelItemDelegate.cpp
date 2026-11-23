@@ -6,9 +6,9 @@
 #include "src/ui/base/Icons.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/voice/VoiceRoomsPanel.h"
 #include "ChannelTreeRoles.h"
-#include "src/ui/plexus/PlexusBadge.h"
 
 #include <QCoreApplication>
 #include <QPainter>
@@ -272,8 +272,8 @@ void ChannelItemDelegate::paintCategory(QPainter* painter, const QStyleOptionVie
     // A badge at the right end (a hub's host), the name kept 6 px clear of it.
     const QRect badge = categoryBadgeBox(header, index);
     if (!badge.isEmpty())
-        synapsys::ui::plexus::paintHubBadge(painter, QRectF(badge), index.data(CategoryBadgeRole).toString(),
-                                            index.data(CategoryBadgeKeyRole).toByteArray(), index.data(CategoryBadgeIconRole).toString(), 4);
+        synapsys::ui::servericon::paint(painter, QRectF(badge), { index.data(CategoryBadgeRole).toString(), index.data(CategoryBadgeKeyRole).toByteArray(), {},
+                                                         index.data(CategoryBadgeIconRole).toString() }, 4);
 
     const auto* tree = qobject_cast<const ChannelTreeView*>(view_);
     const int plus = tree && tree->offersCreate(index) ? ChannelTreeView::kCreateRoom : !badge.isEmpty() ? header.right() + 1 - badge.left() + 6 - 8 : 0;

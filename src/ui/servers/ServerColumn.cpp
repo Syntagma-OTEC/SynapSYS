@@ -2,10 +2,9 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
-#include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/people/MemberItemDelegate.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/media/AvatarCache.h"
 
 #include <QAbstractButton>
@@ -43,8 +42,7 @@ namespace {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing, true);
             p.setOpacity(entry_.current || underMouse() || hasFocus() ? 1.0 : 0.9);
-            p.drawPixmap(rect(), synapsys::ui::avatar::of(entry_.name, entry_.iconBase64, kBadge, false,
-                                                          MemberItemDelegate::serverKey(entry_.iconBase64)));
+            synapsys::ui::servericon::paint(&p, QRectF(rect()), { entry_.name, {}, entry_.iconBase64, {} }, kBadge / 2.0);
             if (hasFocus()) {
                 p.setOpacity(1.0);
                 p.setPen(QPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("accent")), 2));

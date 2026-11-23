@@ -12,9 +12,9 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
-#include "HubBadgeIcon.h"
 #include "PlexusBadge.h"
 #include "src/ui/voice/VoiceRoomsPanel.h"
 #include "src/ui/sidebar/ChannelTreeRoles.h"
@@ -247,8 +247,8 @@ void HubsPage::rebuild() {
             name->setFullText(hub.name);
             name->setObjectName(QStringLiteral("hubJoinCardName"));
             name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            auto* badge = new HubBadgeIcon(16, 4, card);
-            badge->setServer(hub.host, hub.hostKey, hub.hostIcon);
+            auto* badge = new synapsys::ui::ServerIcon(16, 4, card);
+            badge->setServer({ hub.host, hub.hostKey, {}, hub.hostIcon });
             badge->setToolTip(synapsys::ui::plainToolTip(wordsOf("tooltip.hubHostedOn").arg(hub.host)));
             top->addWidget(name, 1);
             top->addWidget(badge, 0, Qt::AlignVCenter);

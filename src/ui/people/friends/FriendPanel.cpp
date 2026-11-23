@@ -11,7 +11,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Avatars.h"
-#include "src/ui/plexus/PlexusBadge.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/media/AvatarCache.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/content/TextSanitize.h"
@@ -93,7 +93,7 @@ protected:
         p.drawPixmap(box, synapsys::ui::avatar::of(name_, look_.picture, kSide, false, look_.pictureKey));
         if (alias_.isEmpty()) return;
         const QRectF badge(box.right() + 1 + 4 - kBadge, box.bottom() + 1 + 4 - kBadge, kBadge, kBadge);
-        synapsys::ui::plexus::paintBadge(&p, badge, alias_, 6, synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")), 3);
+        synapsys::ui::servericon::paint(&p, badge, synapsys::ui::servericon::linked(alias_), 6, synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")), 3);
     }
 
 private:

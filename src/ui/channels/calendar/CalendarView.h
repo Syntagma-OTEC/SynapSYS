@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "src/ui/base/rows/ServerIcon.h"
+
 #include <QColor>
 #include <QDate>
 #include <QString>
@@ -54,8 +56,7 @@ public:
         bool    placeStreaming = false;
         bool    joinOpen = false; ///< Near enough to its start, and not over, to be joined.
         bool    mayJoin = false;  ///< This account may connect there.
-        QString badge;        ///< My calendar's copy of a server's event: the server's initial, in a square before it.
-        QColor  badgeColour;
+        synapsys::ui::ServerFace server; ///< My calendar's copy of a server's event: that server, in a square before it.
     };
 
     /** @brief An occurrence near enough to be joined, for the line over the calendar. */

@@ -1,5 +1,6 @@
 #include "UiMessageDelegate.h"
 #include "src/model/PeerRef.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/plexus/PlexusBadge.h"
 #include "src/store/AvatarStore.h"
 #include "src/ui/base/Avatars.h"
@@ -2662,11 +2663,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             constexpr int kBadge = 16;
             const int x = textX + boldMetrics.horizontalAdvance(drawnName) + 6;
             const int top = headerBaselineY - boldMetrics.ascent() + (boldMetrics.height() - kBadge) / 2;
-            if (remote->hub)
-                synapsys::ui::plexus::paintHubBadge(painter, QRectF(x, top, kBadge, kBadge), remote->server, remote->serverKey,
-                                                    remote->iconHash, 4);
-            else
-                synapsys::ui::plexus::paintBadge(painter, QRectF(x, top, kBadge, kBadge), remote->server, 4);
+            synapsys::ui::servericon::paint(painter, QRectF(x, top, kBadge, kBadge),
+                                            remote->hub ? synapsys::ui::ServerFace{ remote->server, remote->serverKey, {}, remote->iconHash }
+                                                        : synapsys::ui::servericon::linked(remote->server), 4);
             painter->setFont(smallFont);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
             painter->drawText(x + kBadge + 4, headerBaselineY, remote->address);
@@ -3010,7 +3009,6 @@ void UiMessageDelegate::paintSavedHead(QPainter* painter, const QStyleOptionView
     const auto& colors = synapsys::theme::ThemeColors::instance();
     const QFont small = smallFontFor(option.font);
     const QFontMetrics fm(small);
-    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
     const QColor muted = colors.color(QStringLiteral("text-muted"));
 
     // Its first line: the server's badge, where it was saved from, and the way back to it at the end.
@@ -3019,47 +3017,9 @@ void UiMessageDelegate::paintSavedHead(QPainter* painter, const QStyleOptionView
     const int right = box.right() - FWD_PAD_X;
     const QString server = source.value(QStringLiteral("server")).toString();
     int x = box.left() + FWD_PAD_X;
-    const QString serverIcon = source.value(QStringLiteral("serverIcon")).toString();
-    if (!serverIcon.isEmpty()) {
-        // Its own icon, kept small with the note.
-        static QCache<QString, QPixmap> icons(64);
-        const QString key = QString::number(qHash(serverIcon)) + QLatin1Char('@') + QString::number(ratio);
-        QPixmap* icon = icons.object(key);
-        if (!icon) {
-            QPixmap decoded;
-            decoded.loadFromData(QByteArray::fromBase64(serverIcon.toLatin1()), "PNG");
-            if (!decoded.isNull()) {
-                icon = new QPixmap(decoded.scaled(QSize(SAVED_BADGE, SAVED_BADGE) * ratio, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
-                icon->setDevicePixelRatio(ratio);
-                icons.insert(key, icon);
-            }
-        }
-        if (icon) {
-            const QRect badge(x, top + (lineHeight - SAVED_BADGE) / 2, SAVED_BADGE, SAVED_BADGE);
-            painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, true);
-            QPainterPath clip;
-            clip.addRoundedRect(QRectF(badge), 4, 4);
-            painter->setClipPath(clip);
-            painter->drawPixmap(badge, *icon);
-            painter->restore();
-            x = badge.right() + 1 + 6;
-        }
-    }
-    if (!server.isEmpty() && x == box.left() + FWD_PAD_X) {
+    if (!server.isEmpty() || source.contains(QStringLiteral("serverIcon"))) {
         const QRect badge(x, top + (lineHeight - SAVED_BADGE) / 2, SAVED_BADGE, SAVED_BADGE);
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(synapsys::ui::avatar::colorFor(server));
-        painter->drawRoundedRect(badge, 4, 4);
-        // A glyph sized to its badge, as an avatar's initial is to its circle.
-        QFont letter = small;
-        letter.setPixelSize(SAVED_BADGE * 9 / 16);
-        letter.setWeight(QFont::Bold);
-        painter->setFont(letter);
-        painter->setPen(QColor(255, 255, 255));
-        painter->drawText(badge, Qt::AlignCenter, synapsys::ui::avatar::initialOf(server));
-        painter->setRenderHint(QPainter::Antialiasing, false);
+        synapsys::ui::servericon::paint(painter, QRectF(badge), { server, {}, source.value(QStringLiteral("serverIcon")).toString(), {} }, 4);
         x = badge.right() + 1 + 6;
     }
 

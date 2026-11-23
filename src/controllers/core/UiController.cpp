@@ -1,4 +1,5 @@
 #include "src/model/PeerRef.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/people/friends/FriendMenu.h"
 #include "src/store/BlockedUsers.h"
 #include "UiController.h"
@@ -709,6 +710,7 @@ void UiController::showServerProfile() {
     // The animated picture where there is one, its still one until it has come.
     const QString shown = serverGif_.isEmpty() ? serverStill_ : serverGif_;
     serverHeader_->setServer(serverName_, shown);
+    synapsys::ui::servericon::setOwn(serverName_, serverStill_);
     if (serverSettings_) {
         serverSettings_->setServerName(serverName_);
         serverSettings_->setServerIcon(serverStill_);

@@ -1,8 +1,8 @@
 #include "EmojiPicker.h"
+#include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/content/EmojiFont.h"
 #include "EmojiRail.h"
-#include "src/ui/people/MemberItemDelegate.h"
 #include "EmojiModel.h"
 #include "src/media/ExpressionCatalog.h"
 
@@ -247,7 +247,7 @@ QString EmojiPicker::serverTitle() const {
 }
 
 QPixmap EmojiPicker::serverIcon(int edge) const {
-    return MemberItemDelegate::avatarFor(serverTitle(), serverIconBase64_, edge, QColor(), QColor());
+    return synapsys::ui::servericon::pixmap({ serverTitle(), {}, serverIconBase64_, {} }, edge, edge / 2.0, devicePixelRatioF());
 }
 
 QPixmap EmojiPicker::glyphPixmap(const QString &glyph, int edge) const {
