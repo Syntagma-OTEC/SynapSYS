@@ -289,6 +289,8 @@ synapsys_add_test(tst_themefile)
 target_link_libraries(tst_themefile PRIVATE Qt6::Widgets)
 set_tests_properties(tst_themefile PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_secureprotocol)   # header-only
+# Golden vectors for every signed transcript, byte-identical with the server repo.
+synapsys_add_test(tst_transcripts NO_CORE)
 synapsys_add_test(tst_logincredential)  # header-only
 synapsys_add_test(tst_role)             # header-only
 synapsys_add_test(tst_voicegate)        # header-only
