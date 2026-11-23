@@ -11,6 +11,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/chat/ChannelBar.h"
 #include "src/ui/base/panels/SidePanel.h"
 #include "src/ui/channels/lists/ListDialogs.h"
@@ -59,18 +60,6 @@ namespace {
         l->setTextFormat(Qt::PlainText);
         l->setWordWrap(true);
         return l;
-    }
-
-    /** @return When something happened, shortly: minutes, hours, days, or the day. */
-    QString agoText(qint64 ms) {
-        if (ms <= 0) return {};
-
-        const qint64 seconds = std::max<qint64>(0, QDateTime::fromMSecsSinceEpoch(ms).secsTo(QDateTime::currentDateTime()));
-        if (seconds < 60) return text("label.listJustNow");
-        if (seconds < 3600) return text("label.listMinutes").arg(seconds / 60);
-        if (seconds < 86400) return text("label.listHours").arg(seconds / 3600);
-        if (seconds < 14 * 86400) return text("label.listDays").arg(seconds / 86400);
-        return QLocale().toString(QDateTime::fromMSecsSinceEpoch(ms).date(), QStringLiteral("d MMM"));
     }
 
 }
@@ -683,7 +672,7 @@ void ListController::refreshPanel() {
 
         for (const lists::Activity& a : std::as_const(openActivity_)) {
             const QString who = nameOf(a.by);
-            const QString when = agoText(a.atMs);
+            const QString when = synapsys::ui::TimeText::ago(a.atMs);
             QString line;
             if (a.kind == QLatin1String("created"))        line = text("label.listActCreated").arg(who);
             else if (a.kind == QLatin1String("moved"))     line = text("label.listActMoved").arg(who, columnName(a.to));

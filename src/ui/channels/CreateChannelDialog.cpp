@@ -2,7 +2,7 @@
 #include "src/model/ChannelTypeInfo.h"
 #include "src/theme/Typography.h"
 
-#include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/pages/settings/server/PrivateAccessBox.h"
@@ -32,9 +32,7 @@ namespace {
     constexpr int kMaxName = 100; ///< As the server takes them.
     constexpr int kGlyph = 20;
 
-    QColor themed(const char* role) {
-        return synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-    }
+    using synapsys::ui::token;
 
     /** @return A section's label as the board has them: small capitals, spaced a little apart. */
     QLabel* sectionLabel(const QString& words, QWidget* parent) {
@@ -79,15 +77,15 @@ namespace {
             const QRectF frame = QRectF(rect()).adjusted(1, 1, -1, -1);
             QPainterPath path;
             path.addRoundedRect(frame, 8, 8);
-            QColor fill = on ? themed("accent") : themed("bg-elevated");
+            QColor fill = on ? token("accent") : token("bg-elevated");
             if (on) fill.setAlpha(60);
             p.fillPath(path, fill);
 
-            p.setPen(QPen(on ? themed("accent") : (underMouse() ? themed("border-hover") : themed("border")), on ? 2 : 1));
+            p.setPen(QPen(on ? token("accent") : (underMouse() ? token("border-hover") : token("border")), on ? 2 : 1));
             p.drawPath(path);
 
-            const QColor bright = themed("text-bright");
-            const QColor muted = themed("text-muted");
+            const QColor bright = token("text-bright");
+            const QColor muted = token("text-muted");
             p.drawPixmap(QRect(12, 12, kGlyph, kGlyph),
                          ChannelItemDelegate::typeGlyph(type_, kGlyph, on ? bright : muted, devicePixelRatioF()));
 

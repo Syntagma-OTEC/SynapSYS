@@ -1,8 +1,8 @@
 #include "SecuritySection.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/pages/settings/SettingsCard.h"
 
 #include <QLabel>
-#include <QStyle>
 #include <QVBoxLayout>
 
 using synapsys::ui::SettingsCard;
@@ -49,7 +49,5 @@ void SecuritySection::refreshStatus() {
     statusChip_->setText(armed_ ? tr("chip.armed") : tr("chip.off"));
 
     // A dynamic property: the chip's colors follow only once its style is applied again.
-    statusChip_->setProperty("kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
-    statusChip_->style()->unpolish(statusChip_);
-    statusChip_->style()->polish(statusChip_);
+    synapsys::ui::setStyleProperty(statusChip_, "kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
 }

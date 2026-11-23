@@ -1,4 +1,5 @@
 #include "ReflexesSection.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 
 #include "NewReflexDialog.h"
@@ -30,7 +31,6 @@
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QStandardItemModel>
-#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -452,9 +452,7 @@ void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int lim
     limit_ = limit > 0 ? std::min(limit, rx::kMaxRows) : 50;
 
     pauseAll_->setText(pausedAll_ ? rx::text("button.resumeAll") : rx::text("button.pauseAll"));
-    pauseAll_->setProperty("tone", pausedAll_ ? QStringLiteral("on") : QStringLiteral("off"));
-    pauseAll_->style()->unpolish(pauseAll_);
-    pauseAll_->style()->polish(pauseAll_);
+    synapsys::ui::setStyleProperty(pauseAll_, "tone", pausedAll_ ? QStringLiteral("on") : QStringLiteral("off"));
     pausedBanner_->setVisible(pausedAll_);
 
     // Counted by what sets them off, as the filters split them.

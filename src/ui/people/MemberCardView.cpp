@@ -1,4 +1,6 @@
 #include "MemberCardView.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/people/friends/FriendMenu.h"
 #include "src/theme/Typography.h"
 #include "src/ui/base/Menu.h"
@@ -618,11 +620,7 @@ void MemberCardView::refreshTimeout() {
         return;
     }
 
-    const qint64 minutes = std::max<qint64>(1, (left + 59999) / 60000);
-    const QString length = minutes < 60 ? tr("label.leftMinutes").arg(minutes)
-                         : minutes < 48 * 60 ? tr("label.leftHours").arg((minutes + 59) / 60)
-                         : tr("label.leftDays").arg((minutes + 1439) / 1440);
-    timeoutText_->setText(tr("label.cardTimedOut").arg(length));
+    timeoutText_->setText(tr("label.cardTimedOut").arg(synapsys::ui::TimeText::shortLength(left)));
 
     const QColor amber = synapsys::theme::ThemeColors::instance().color(QStringLiteral("status-idle"));
     timeoutIcon_->setPixmap(synapsys::ui::clockGlyph(15, amber, devicePixelRatioF()));
@@ -947,8 +945,6 @@ void MemberCardView::refreshBlock() {
 
     const char* style = blocked ? "secondary" : "destructive";
     if (block_->property("class").toString() != QLatin1String(style)) {
-        block_->setProperty("class", style);
-        block_->style()->unpolish(block_);
-        block_->style()->polish(block_);
+        synapsys::ui::setStyleProperty(block_, "class", style);
     }
 }

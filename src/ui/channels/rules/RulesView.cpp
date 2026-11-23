@@ -2,6 +2,7 @@
 #include "src/theme/WallpaperSurface.h"
 
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -10,7 +11,6 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QStyle>
 #include <QVBoxLayout>
 
 namespace {
@@ -160,8 +160,7 @@ void RulesView::setAgreement(Agreement agreement, int version) {
                                                      : text("label.rulesAgreed").arg(version));
 
     // The property picks the bar's colours.
-    bar_->style()->unpolish(bar_);
-    bar_->style()->polish(bar_);
+    synapsys::ui::repolish(bar_);
 }
 
 void RulesView::changeEvent(QEvent* event) {

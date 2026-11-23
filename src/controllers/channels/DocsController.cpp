@@ -10,6 +10,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/media/ImageViewerDialog.h"
 #include "src/ui/media/VideoPlayerDialog.h"
 #include "src/ui/chat/attachments/SaveAttachment.h"
@@ -86,26 +87,6 @@ namespace {
         b->setObjectName(QStringLiteral("sidePanelLink"));
         b->setCursor(Qt::PointingHandCursor);
         return b;
-    }
-
-    /** @return When something happened, as the docs say it: a while ago, or the day. */
-    QString agoText(qint64 ms) {
-        if (ms <= 0) return {};
-
-        const QDateTime when = QDateTime::fromMSecsSinceEpoch(ms).toUTC();
-        const QDateTime now = QDateTime::currentDateTimeUtc();
-        const qint64 seconds = std::max<qint64>(0, when.secsTo(now));
-        if (seconds < 60) return text("label.docsJustNow");
-        if (seconds < 3600) return text("label.docsMinutesAgo").arg(seconds / 60);
-
-        const QDate today = now.toLocalTime().date();
-        const QDate day = when.toLocalTime().date();
-        const qint64 days = day.daysTo(today);
-        if (days <= 0) return text("label.docsHoursAgo").arg(seconds / 3600);
-        if (days == 1) return text("label.docsYesterday");
-        if (days < 14) return text("label.docsDaysAgo").arg(days);
-        if (days < 56) return text("label.docsWeeksAgo").arg(days / 7);
-        return DateTimeFormat::instance().formatDate(day);
     }
 }
 
@@ -514,7 +495,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
             QVector<DocsHistoryDialog::Entry> entries;
             for (const QJsonValue& v : obj["versions"].toArray()) {
                 const docs::VersionInfo info = docs::VersionInfo::fromJson(v.toObject());
-                QString label = QStringLiteral("%1 · %2 · %3").arg(info.version).arg(nameOf(info.editedBy), agoText(info.editedAtMs));
+                QString label = QStringLiteral("%1 · %2 · %3").arg(QString::number(info.version), nameOf(info.editedBy), synapsys::ui::TimeText::ago(info.editedAtMs));
                 if (info.restoredFrom > 0) label += QStringLiteral(" · ") + text("label.docsRestoredFrom").arg(info.restoredFrom);
                 entries.append({ info.version, label });
             }
@@ -537,7 +518,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 QJsonDocument::fromJson(unseal(obj["content"].toString(), channel_).toUtf8()).object());
             DocsPageView::Content content;
             content.title = synapsys::text::displayName(unseal(obj["title"].toString(), channel_), docs::kMaxTitleChars);
-            content.meta = text("label.docsVersionMeta").arg(nameOf(info.editedBy), agoText(info.editedAtMs), QString::number(info.version));
+            content.meta = text("label.docsVersionMeta").arg(nameOf(info.editedBy), synapsys::ui::TimeText::ago(info.editedAtMs), QString::number(info.version));
             content.body = words.body;
             content.media = words.media;
             history_->setVersion(info.version, content);
@@ -941,7 +922,7 @@ void DocsController::fillPanel() {
     QVBoxLayout* versions = panel_->addSection(QString());
     for (int i = 0; i < versions_.size() && i < kPanelVersions; ++i) {
         const docs::VersionInfo& v = versions_[i];
-        QPushButton* go = linkButton(QStringLiteral("%1 · %2 · %3").arg(v.version).arg(nameOf(v.editedBy), agoText(v.editedAtMs)), panel_);
+        QPushButton* go = linkButton(QStringLiteral("%1 · %2 · %3").arg(QString::number(v.version), nameOf(v.editedBy), synapsys::ui::TimeText::ago(v.editedAtMs)), panel_);
         go->setProperty("current", i == 0);
         connect(go, &QPushButton::clicked, this, [this, version = v.version] { openHistory(version); });
         versions->addWidget(go, 0, Qt::AlignLeft);
@@ -952,7 +933,7 @@ void DocsController::fillPanel() {
 }
 
 QString DocsController::metaLine(const docs::PageInfo& info) const {
-    QString line = text("label.docsLastEdited").arg(nameOf(info.editedBy), agoText(info.editedAtMs), QString::number(info.version));
+    QString line = text("label.docsLastEdited").arg(nameOf(info.editedBy), synapsys::ui::TimeText::ago(info.editedAtMs), QString::number(info.version));
     if (info.lockedBy != 0 && info.lockedBy != static_cast<quint64>(context_.session->user().userId()))
         line += QStringLiteral(" · ") + text("label.docsLockedBy").arg(nameOf(info.lockedBy));
     return line;
@@ -1426,7 +1407,7 @@ void DocsController::fillComments(QVBoxLayout* into) {
         e.author = nameOf(t.info.authorId);
         const QString username = users->usernameOf(t.info.authorId);
         e.avatar = synapsys::ui::avatar::of(username.isEmpty() ? e.author : username, users->avatarOf(t.info.authorId), 22);
-        e.when = agoText(t.info.createdAtMs);
+        e.when = synapsys::ui::TimeText::ago(t.info.createdAtMs);
         e.text = t.words.text;
         e.deletable = t.info.authorId == me || moderator;
         return e;

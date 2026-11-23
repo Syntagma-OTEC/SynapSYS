@@ -395,15 +395,6 @@ public:
     static void paintReactionEmoji(QPainter* painter, const QRect& box, const QString& key, qreal ratio);
 
     /**
-     * @brief An SVG recoloured to @p colour, cached per size and colour.
-     * @param path Resource path of the SVG.
-     * @param size Edge length in logical pixels.
-     * @param colour Colour to paint it in.
-     * @return The recoloured pixmap.
-     */
-    static QPixmap tintedIcon(const QString& path, int size, const QColor& colour);
-
-    /**
      * @brief Briefly highlights one message, after a jump to it.
      * @param messageId The message to highlight, empty to stop.
      */

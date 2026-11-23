@@ -4,13 +4,13 @@
 #include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 namespace {
@@ -187,9 +187,7 @@ void ContactLinkDialog::setState(State state, const QString& avatarBase64) {
         avatar_->setPixmap(synapsys::ui::avatar::of(username_, avatarBase64, kAvatar));
         const bool match = state == State::Match;
         badge_->setText(match ? tr("label.keysMatchLink") : tr("label.keysChecking"));
-        badge_->setProperty("match", match);
-        badge_->style()->unpolish(badge_);
-        badge_->style()->polish(badge_);
+        synapsys::ui::setStyleProperty(badge_, "match", match);
         badgeIcon_->setPixmap(synapsys::ui::iconPixmap(match ? u"shield-check" : u"shield", 13,
                                                        colors.color(match ? QStringLiteral("success-text") : QStringLiteral("text-muted")), ratio));
     }
@@ -220,9 +218,7 @@ void ContactLinkDialog::markDanger() {
     for (QWidget* up = parentWidget(); up; up = up->parentWidget()) {
         if (up->objectName() != QLatin1String("overlayCard")) continue;
         if (up->property("danger").toBool() != danger) {
-            up->setProperty("danger", danger);
-            up->style()->unpolish(up);
-            up->style()->polish(up);
+            synapsys::ui::setStyleProperty(up, "danger", danger);
         }
         break;
     }

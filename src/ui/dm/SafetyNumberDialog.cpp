@@ -82,10 +82,7 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName, const QString& s
     number->setAlignment(Qt::AlignCenter);
     number->setWordWrap(true);
     number->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    QFont mono(QStringLiteral("monospace"));
-    mono.setStyleHint(QFont::Monospace);
-    mono.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::Label));
-    number->setFont(mono);
+    number->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Label));
     views_->addWidget(number);
     v->addWidget(views_);
 

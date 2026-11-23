@@ -2327,18 +2327,6 @@ Your backup codes keep working. Continue?</translation>
             <translation>Timed out · %1 left</translation>
         </message>
         <message>
-            <source>label.leftMinutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>label.leftHours</source>
-            <translation>%1 h</translation>
-        </message>
-        <message>
-            <source>label.leftDays</source>
-            <translation>%1 days</translation>
-        </message>
-        <message>
             <source>reason.adminNoTimeout</source>
             <translation>The owner and administrators can&apos;t be timed out.</translation>
         </message>
@@ -5606,18 +5594,6 @@ Open it in your mail app?</translation>
             <translation>Timed out · %1 left</translation>
         </message>
         <message>
-            <source>label.leftMinutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>label.leftHours</source>
-            <translation>%1 h</translation>
-        </message>
-        <message>
-            <source>label.leftDays</source>
-            <translation>%1 days</translation>
-        </message>
-        <message>
             <source>label.memberNote</source>
             <translation>NOTE · only you can see it</translation>
         </message>
@@ -6795,18 +6771,6 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.slowOff</source>
             <translation>off</translation>
-        </message>
-        <message>
-            <source>audit.detail.seconds</source>
-            <translation>%1 s</translation>
-        </message>
-        <message>
-            <source>audit.detail.minutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>audit.detail.hours</source>
-            <translation>%1 h</translation>
         </message>
         <message>
             <source>audit.detail.untilLifted</source>
@@ -9237,26 +9201,6 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <translation>pinned</translation>
         </message>
         <message>
-            <source>label.justNow</source>
-            <translation>just now</translation>
-        </message>
-        <message>
-            <source>label.minutesAgo</source>
-            <translation>%1 min ago</translation>
-        </message>
-        <message>
-            <source>label.hoursAgo</source>
-            <translation>%1 h ago</translation>
-        </message>
-        <message>
-            <source>label.yesterday</source>
-            <translation>yesterday</translation>
-        </message>
-        <message>
-            <source>label.daysAgo</source>
-            <translation>%1 days ago</translation>
-        </message>
-        <message>
             <source>label.noPostsYet</source>
             <translation>No posts yet. Start one with “New post”.</translation>
         </message>
@@ -9924,30 +9868,6 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>label.docsRestoredFrom</source>
             <translation>restored %1</translation>
-        </message>
-        <message>
-            <source>label.docsJustNow</source>
-            <translation>just now</translation>
-        </message>
-        <message>
-            <source>label.docsMinutesAgo</source>
-            <translation>%1 min ago</translation>
-        </message>
-        <message>
-            <source>label.docsHoursAgo</source>
-            <translation>%1 h ago</translation>
-        </message>
-        <message>
-            <source>label.docsYesterday</source>
-            <translation>yesterday</translation>
-        </message>
-        <message>
-            <source>label.docsDaysAgo</source>
-            <translation>%1 days ago</translation>
-        </message>
-        <message>
-            <source>label.docsWeeksAgo</source>
-            <translation>%1 weeks ago</translation>
         </message>
         <message>
             <source>label.docsSomeone</source>
@@ -10845,22 +10765,6 @@ What is being decided, and why now.
         <message>
             <source>label.listSomeone</source>
             <translation>someone</translation>
-        </message>
-        <message>
-            <source>label.listJustNow</source>
-            <translation>just now</translation>
-        </message>
-        <message>
-            <source>label.listMinutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>label.listHours</source>
-            <translation>%1 h</translation>
-        </message>
-        <message>
-            <source>label.listDays</source>
-            <translation>%1 d</translation>
         </message>
         <message>
             <source>label.listActCreated</source>
@@ -13112,22 +13016,6 @@ What is being decided, and why now.
     <context>
         <name>ChannelController</name>
         <message>
-            <source>label.lengthSeconds</source>
-            <translation>%1 s</translation>
-        </message>
-        <message>
-            <source>label.lengthMinutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>label.lengthHours</source>
-            <translation>%1 h</translation>
-        </message>
-        <message>
-            <source>label.lengthDays</source>
-            <translation>%1 days</translation>
-        </message>
-        <message>
             <source>label.slowModeChip</source>
             <translation>Slow mode %1</translation>
         </message>
@@ -13248,18 +13136,6 @@ What is being decided, and why now.
         <message>
             <source>label.slowOff</source>
             <translation>Off</translation>
-        </message>
-        <message>
-            <source>label.slowSeconds</source>
-            <translation>%1 s</translation>
-        </message>
-        <message>
-            <source>label.slowMinutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>label.slowHours</source>
-            <translation>%1 h</translation>
         </message>
         <message>
             <source>label.channelLocked</source>
@@ -13465,18 +13341,6 @@ What is being decided, and why now.
             <translation>Never</translation>
         </message>
         <message>
-            <source>label.justNow</source>
-            <translation>Just now</translation>
-        </message>
-        <message>
-            <source>label.minutesAgo</source>
-            <translation>%1 min ago</translation>
-        </message>
-        <message>
-            <source>label.hoursAgo</source>
-            <translation>%1 h ago</translation>
-        </message>
-        <message>
             <source>summary.whenJoins</source>
             <translation>When a member joins</translation>
         </message>
@@ -13559,30 +13423,6 @@ What is being decided, and why now.
         <message>
             <source>label.unknownRole</source>
             <translation>a role that is gone</translation>
-        </message>
-        <message>
-            <source>label.oneMinute</source>
-            <translation>1 minute</translation>
-        </message>
-        <message>
-            <source>label.minutes</source>
-            <translation>%1 minutes</translation>
-        </message>
-        <message>
-            <source>label.oneHour</source>
-            <translation>1 hour</translation>
-        </message>
-        <message>
-            <source>label.hours</source>
-            <translation>%1 hours</translation>
-        </message>
-        <message>
-            <source>label.oneDay</source>
-            <translation>1 day</translation>
-        </message>
-        <message>
-            <source>label.days</source>
-            <translation>%1 days</translation>
         </message>
         <message>
             <source>dialog.newReflex.title</source>
@@ -14571,14 +14411,6 @@ What is being decided, and why now.
         <message>
             <source>dialog.plural.label</source>
             <translation>The word for one and for more, with a slash between: hug/hugs</translation>
-        </message>
-        <message>
-            <source>label.oneSecond</source>
-            <translation>1 second</translation>
-        </message>
-        <message>
-            <source>label.seconds</source>
-            <translation>%1 seconds</translation>
         </message>
         <message>
             <source>filter.commands</source>
@@ -24136,26 +23968,6 @@ Reached at %2</translation>
             <translation>Queued: %1</translation>
         </message>
         <message>
-            <source>label.plexusAgeNow</source>
-            <translation>just now</translation>
-        </message>
-        <message>
-            <source>label.plexusAgeMinutes</source>
-            <translation>%1 min</translation>
-        </message>
-        <message>
-            <source>label.plexusAgeHours</source>
-            <translation>%1 h</translation>
-        </message>
-        <message>
-            <source>label.plexusAgeDay</source>
-            <translation>1 day</translation>
-        </message>
-        <message>
-            <source>label.plexusAgeDays</source>
-            <translation>%1 days</translation>
-        </message>
-        <message>
             <source>button.plexusPause</source>
             <translation>Pause</translation>
         </message>
@@ -25377,18 +25189,6 @@ Reached at %2</translation>
             <translation>The server said no (%1).</translation>
         </message>
         <message>
-            <source>label.hubAgoMinutes</source>
-            <translation>%1 min ago</translation>
-        </message>
-        <message>
-            <source>label.hubAgoHours</source>
-            <translation>%1 h ago</translation>
-        </message>
-        <message>
-            <source>label.hubAgoDays</source>
-            <translation>%1 d ago</translation>
-        </message>
-        <message>
             <source>label.hubInvites</source>
             <translation>INVITES · %1</translation>
         </message>
@@ -26427,6 +26227,77 @@ Reached at %2</translation>
         <message>
             <source>label.hubThreadSummary</source>
             <translation>%1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>TimeText</name>
+        <message>
+            <source>label.justNow</source>
+            <translation>just now</translation>
+        </message>
+        <message>
+            <source>label.minutesAgo</source>
+            <translation>%1 min ago</translation>
+        </message>
+        <message>
+            <source>label.hoursAgo</source>
+            <translation>%1 h ago</translation>
+        </message>
+        <message>
+            <source>label.yesterday</source>
+            <translation>yesterday</translation>
+        </message>
+        <message>
+            <source>label.daysAgo</source>
+            <translation>%1 days ago</translation>
+        </message>
+        <message>
+            <source>label.oneSecond</source>
+            <translation>1 second</translation>
+        </message>
+        <message>
+            <source>label.seconds</source>
+            <translation>%1 seconds</translation>
+        </message>
+        <message>
+            <source>label.oneMinute</source>
+            <translation>1 minute</translation>
+        </message>
+        <message>
+            <source>label.minutes</source>
+            <translation>%1 minutes</translation>
+        </message>
+        <message>
+            <source>label.oneHour</source>
+            <translation>1 hour</translation>
+        </message>
+        <message>
+            <source>label.hours</source>
+            <translation>%1 hours</translation>
+        </message>
+        <message>
+            <source>label.oneDay</source>
+            <translation>1 day</translation>
+        </message>
+        <message>
+            <source>label.days</source>
+            <translation>%1 days</translation>
+        </message>
+        <message>
+            <source>label.shortSeconds</source>
+            <translation>%1 s</translation>
+        </message>
+        <message>
+            <source>label.shortMinutes</source>
+            <translation>%1 min</translation>
+        </message>
+        <message>
+            <source>label.shortHours</source>
+            <translation>%1 h</translation>
+        </message>
+        <message>
+            <source>label.shortDays</source>
+            <translation>%1 days</translation>
         </message>
     </context>
 </TS>

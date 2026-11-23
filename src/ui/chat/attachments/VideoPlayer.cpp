@@ -15,6 +15,7 @@
 #include <QMediaPlayer>
 
 #include "src/media/MediaFocus.h"
+#include "src/ui/base/Style.h"
 #include <QPointer>
 #include <QProgressBar>
 #include <QResizeEvent>
@@ -232,8 +233,7 @@ void VideoPlayer::setCompact(bool compact) {
             b->setMinimumSize(0, 0);
             b->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
         }
-        b->style()->unpolish(b);
-        b->style()->polish(b);
+        synapsys::ui::repolish(b);
     }
 
     save_->setVisible(!compact);

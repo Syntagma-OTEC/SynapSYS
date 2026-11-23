@@ -36,10 +36,8 @@ namespace {
 
     /** @return The monospace face words and codes are shown in, at @p px pixels, medium. */
     QFont monoFont(int px) {
-        QFont mono(QStringLiteral("monospace"));
-        mono.setStyleHint(QFont::Monospace);
+        QFont mono = theme::monospaceFont(theme::Text::Body, QFont::Medium);
         mono.setPixelSize(std::max(8, px));
-        mono.setWeight(QFont::Medium);
         return mono;
     }
 }

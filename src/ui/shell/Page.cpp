@@ -2,6 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 
 #include <QAbstractButton>
 #include <QCoreApplication>
@@ -12,7 +13,6 @@
 #include <QLabel>
 #include <QPainter>
 #include <QSpacerItem>
-#include <QStyle>
 #include <QVBoxLayout>
 
 using synapsys::ui::Page;
@@ -225,9 +225,7 @@ void Page::setNavigation(QWidget* navigation) {
     static_cast<QVBoxLayout*>(side_->layout())->setAlignment(navigation, Qt::AlignRight);
 
     // The panel is drawn only once it holds something.
-    side_->setProperty("navigation", true);
-    side_->style()->unpolish(side_);
-    side_->style()->polish(side_);
+    synapsys::ui::setStyleProperty(side_, "navigation", true);
 }
 
 void Page::setTitleButton(QWidget* button) {

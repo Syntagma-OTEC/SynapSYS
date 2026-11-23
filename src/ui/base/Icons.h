@@ -44,6 +44,9 @@ namespace synapsys::ui {
      */
     QPixmap iconPixmap(QStringView name, int size, const QColor& colour, qreal ratio);
 
+    /** @brief The one SVG tint: @p resource in @p colour, cached; ratio 0 is the app's, bleed crops the file's margin. */
+    QPixmap tintedIcon(const QString& resource, int size, const QColor& colour, qreal ratio = 0, qreal bleed = 0);
+
     /**
      * @brief An icon that follows the theme: muted, the selected text colour under the pointer, dimmed when disabled.
      *

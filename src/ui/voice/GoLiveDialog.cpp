@@ -1,9 +1,9 @@
 #include "GoLiveDialog.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
-#include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/voice/capture/x11/X11Windows.h"
@@ -53,9 +53,7 @@ namespace {
     /** @brief The most windows shown; their pictures are taken as the tab opens. */
     constexpr int kMaxWindowCards = 40;
 
-    QColor token(const char* name) {
-        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
-    }
+    using synapsys::ui::token;
 
     QLabel* plain(const QString& words, const char* name, QWidget* parent) {
         auto* l = new QLabel(words, parent);

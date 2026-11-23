@@ -13,6 +13,7 @@
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/FlowRow.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/shell/Overlay.h"
@@ -438,7 +439,7 @@ QWidget* ReflexEditor::buildWhen() {
     top->addField(rx::text("field.cooldown"), cooldown_);
 
     cooldownLength_ = rx::picker(card);
-    for (int seconds : kCooldowns) cooldownLength_->addItem(rx::lengthText(seconds), seconds);
+    for (int seconds : kCooldowns) cooldownLength_->addItem(synapsys::ui::TimeText::length(seconds), seconds);
     top->addField(rx::text("field.cooldownLength"), cooldownLength_);
     v->addWidget(top);
 
@@ -661,7 +662,7 @@ QWidget* ReflexEditor::buildUse(QWidget* parent) {
     whereRow_ = grid->addField(rx::text("label.where"), where_);
 
     useCooldown_ = rx::picker(box);
-    for (int seconds : kUseCooldowns) useCooldown_->addItem(seconds == 0 ? rx::text("cooldown.none") : rx::lengthText(seconds), seconds);
+    for (int seconds : kUseCooldowns) useCooldown_->addItem(seconds == 0 ? rx::text("cooldown.none") : synapsys::ui::TimeText::length(seconds), seconds);
     grid->addField(rx::text("label.cooldownPerPerson"), useCooldown_);
     v->addWidget(grid);
 
@@ -807,7 +808,7 @@ QWidget* ReflexEditor::buildProtect(QWidget* parent) {
     box->addField(rx::text("protect.fieldScope"), protectScope_);
 
     protectAge_ = rx::picker(box);
-    for (int seconds : { 3600, 86400, 3 * 86400, 7 * 86400, 30 * 86400 }) protectAge_->addItem(rx::lengthText(seconds), seconds);
+    for (int seconds : { 3600, 86400, 3 * 86400, 7 * 86400, 30 * 86400 }) protectAge_->addItem(synapsys::ui::TimeText::length(seconds), seconds);
     choose(protectAge_, 86400);
     box->addField(rx::text("protect.fieldAge"), protectAge_);
 
@@ -827,7 +828,7 @@ QWidget* ReflexEditor::buildSoon(QWidget* parent) {
 
     auto* grid = new rx::FieldGrid(box);
     soonLead_ = rx::picker(box);
-    for (int minutes : { 5, 15, 30, 60, 120, 360, 1440 }) soonLead_->addItem(rx::lengthText(minutes * 60), minutes);
+    for (int minutes : { 5, 15, 30, 60, 120, 360, 1440 }) soonLead_->addItem(synapsys::ui::TimeText::length(minutes * 60), minutes);
     choose(soonLead_, 60);
     grid->addField(rx::text("label.beforeItStarts"), soonLead_);
 

@@ -5,7 +5,6 @@
 #include "PermissionNames.h"
 #include "PermissionParts.h"
 #include "PrivateAccessBox.h"
-#include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
 
 #include <QAbstractButton>
@@ -69,11 +68,11 @@ namespace {
 
                 // Lit in the colour of what it means; pointed at, a shade.
                 QColor fill = Qt::transparent;
-                if (on) fill = part == Deny ? colour("accent") : part == Allow ? allowColour() : colour("border");
-                else if (isEnabled() && part == hovered_) fill = colour("hover-surface");
+                if (on) fill = part == Deny ? token("accent") : part == Allow ? allowColour() : token("border");
+                else if (isEnabled() && part == hovered_) fill = token("hover-surface");
                 p.fillRect(cell, fill);
 
-                const QColor ink = on ? (part == Inherit ? colour("text-bright") : colour("selected-text")) : colour("text-muted");
+                const QColor ink = on ? (part == Inherit ? token("text-bright") : token("selected-text")) : token("text-muted");
                 const QRectF mark = QRectF(cell.center().x() - 6.5, cell.center().y() - 6.5, 13, 13);
                 if (part == Deny) paintGlyph(&p, mark.adjusted(0.5, 0.5, -0.5, -0.5), kCrossPath, ink, 3.0);
                 else if (part == Allow) paintGlyph(&p, mark, kTickPath, ink, 3.0);
@@ -88,9 +87,9 @@ namespace {
 
             p.setClipping(false);
             p.setBrush(Qt::NoBrush);
-            p.setPen(QPen(colour(hasFocus() ? "accent-hover" : "border-hover"), 1));
+            p.setPen(QPen(token(hasFocus() ? "accent-hover" : "border-hover"), 1));
             p.drawPath(outline);
-            p.setPen(QPen(colour("border-hover"), 1));
+            p.setPen(QPen(token("border-hover"), 1));
             for (int part = 1; part <= 2; ++part) {
                 const qreal x = 1 + part * kPart - 0.5;
                 p.drawLine(QPointF(x, 1), QPointF(x, height() - 1));
@@ -144,7 +143,7 @@ namespace {
 
         static QColor allowColour() {
             // The online green, deep enough for white on it.
-            return colour("status-online").darker(170);
+            return token("status-online").darker(170);
         }
 
         static int partAt(qreal x) { return std::clamp(int((x - 1) / kPart), 0, 2); }
@@ -180,13 +179,13 @@ namespace {
 
             if (isChecked() || underMouse() || hasFocus()) {
                 p.setPen(Qt::NoPen);
-                p.setBrush(colour(isChecked() ? "border" : "hover-surface"));
+                p.setBrush(token(isChecked() ? "border" : "hover-surface"));
                 p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
             }
 
             const QRectF dot(8, height() / 2.0 - 5, 10, 10);
             p.setPen(Qt::NoPen);
-            p.setBrush(subject_.colour.isValid() ? subject_.colour : colour("text-disabled"));
+            p.setBrush(subject_.colour.isValid() ? subject_.colour : token("text-disabled"));
             if (subject_.who.member) p.drawRoundedRect(dot, 2, 2);
             else p.drawEllipse(dot);
 
@@ -197,13 +196,13 @@ namespace {
                 const QFontMetrics fm(small);
                 const int w = fm.horizontalAdvance(kind_);
                 p.setFont(small);
-                p.setPen(colour("text-faint"));
+                p.setPen(token("text-faint"));
                 p.drawText(QRect(right - w, 0, w, height()), Qt::AlignRight | Qt::AlignVCenter, kind_);
                 right -= w + 8;
             }
 
             p.setFont(font());
-            p.setPen(colour("text-primary"));
+            p.setPen(token("text-primary"));
             const QRect text(26, 0, std::max(0, right - 26), height());
             p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, fontMetrics().elidedText(subject_.name, Qt::ElideRight, text.width()));
         }

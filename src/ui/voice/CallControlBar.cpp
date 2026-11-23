@@ -2,9 +2,9 @@
 
 #include "StreamPaint.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 
 #include <QHBoxLayout>
-#include <QStyle>
 #include <QToolButton>
 
 using namespace streampaint;
@@ -22,10 +22,7 @@ namespace {
         return b;
     }
 
-    void repolish(QToolButton* b) {
-        b->style()->unpolish(b);
-        b->style()->polish(b);
-    }
+    using synapsys::ui::repolish;
 }
 
 CallControlBar::CallControlBar(QWidget* parent) : QWidget(parent) {

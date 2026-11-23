@@ -9,6 +9,7 @@
 #include "src/theme/ThemeColors.h"
 
 #include <QFile>
+#include <QGuiApplication>
 #include <QHash>
 #include <QIconEngine>
 #include <QPainter>
@@ -91,18 +92,24 @@ bool hasIcon(QStringView name) {
 }
 
 QPixmap iconPixmap(QStringView name, int size, const QColor& colour, qreal ratio) {
+    return tintedIcon(hasIcon(name) ? iconPath(name) : QString(), size, colour, ratio);
+}
+
+QPixmap tintedIcon(const QString& resource, int size, const QColor& colour, qreal ratio, qreal bleed) {
+    if (ratio <= 0) ratio = qApp ? qApp->devicePixelRatio() : 1.0;
     const QSize device = QSize(size, size) * ratio;
-    const QString key = QStringLiteral("icon|%1|%2|%3").arg(name, colour.name(QColor::HexArgb)).arg(device.width());
+    const QString key = QStringLiteral("tint|%1|%2|%3|%4").arg(resource, colour.name(QColor::HexArgb)).arg(device.width()).arg(bleed);
 
     QPixmap pm;
     if (!QPixmapCache::find(key, &pm)) {
         pm = QPixmap(device);
         pm.fill(Qt::transparent);
-        if (hasIcon(name)) {
-            QSvgRenderer renderer(iconPath(name));
+        QSvgRenderer renderer;
+        if (!resource.isEmpty() && renderer.load(resource)) {
             QPainter p(&pm);
             p.setRenderHint(QPainter::Antialiasing);
-            renderer.render(&p, QRectF(QPointF(0, 0), QSizeF(device)));
+            const qreal over = device.width() * bleed;
+            renderer.render(&p, QRectF(-over, -over, device.width() + 2 * over, device.height() + 2 * over));
             // The files carry their shape in one grey; the colour is painted over it.
             p.setCompositionMode(QPainter::CompositionMode_SourceIn);
             p.fillRect(QRect(QPoint(0, 0), device), colour);

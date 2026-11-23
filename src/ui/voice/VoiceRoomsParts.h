@@ -3,6 +3,7 @@
 #pragma once
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
 
 #include <QColor>
 #include <QCoreApplication>
@@ -31,9 +32,7 @@ namespace {
     constexpr int kAudienceFaces = 7;
     constexpr int kStageBarHeight = 64;
 
-    QColor token(const char* name) {
-        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
-    }
+    using synapsys::ui::token;
 
     QColor surface(const char* name) {
         return synapsys::theme::ThemeColors::instance().surface(QString::fromLatin1(name));

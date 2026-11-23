@@ -10,6 +10,8 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/base/PlainText.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/people/RolePicker.h"
 #include "src/ui/people/RolePill.h"
@@ -26,7 +28,6 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
-#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -58,11 +59,7 @@ namespace synapsys::ui::reflexes {
             combo->setCurrentIndex(std::max(0, combo->findData(data)));
         }
 
-        /** @brief Restyles a widget whose dynamic property changed. */
-        void repolish(QWidget* w) {
-            w->style()->unpolish(w);
-            w->style()->polish(w);
-        }
+        using synapsys::ui::repolish;
 
         /** @brief A small text button in a sentence: "+ Add a condition". */
         QPushButton* link(const QString& text, QWidget* parent) {
@@ -574,7 +571,7 @@ namespace synapsys::ui::reflexes {
 
             if (verb_->currentData().toString().startsWith(QLatin1String("age_"))) {
                 age_ = picker(this);
-                for (int seconds : kAges) age_->addItem(lengthText(seconds), seconds);
+                for (int seconds : kAges) age_->addItem(TimeText::length(seconds), seconds);
                 choose(age_, condition.value("seconds").toInt(86400));
                 grid->addField(text("field.age"), age_);
             } else {
@@ -735,8 +732,7 @@ namespace synapsys::ui::reflexes {
         // Restyled only when it crosses the limit, not on every key.
         const bool over = longest > kMaxTextLength;
         if (counter_->property("over").toBool() != over) {
-            counter_->setProperty("over", over);
-            repolish(counter_);
+            synapsys::ui::setStyleProperty(counter_, "over", over);
         }
     }
 
@@ -1102,7 +1098,7 @@ namespace synapsys::ui::reflexes {
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
             grid_->addField(text("field.who"), target_);
             duration_ = picker(this);
-            for (int seconds : { 60, 300, 600, 3600, 2 * 3600, 86400, 7 * 86400, 28 * 86400 }) duration_->addItem(lengthText(seconds), seconds);
+            for (int seconds : { 60, 300, 600, 3600, 2 * 3600, 86400, 7 * 86400, 28 * 86400 }) duration_->addItem(TimeText::length(seconds), seconds);
             choose(duration_, step.value("seconds").toInt(3600));
             grid_->addField(text("field.for"), duration_);
         } else if (kind_ != QLatin1String("give_role") && kind_ != QLatin1String("take_role")) {
@@ -1121,7 +1117,7 @@ namespace synapsys::ui::reflexes {
             if (give) {
                 duration_ = picker(this);
                 for (int seconds : kRoleLengths)
-                    duration_->addItem(seconds == 0 ? text("duration.untilTaken") : text("duration.for").arg(lengthText(seconds)), seconds);
+                    duration_->addItem(seconds == 0 ? text("duration.untilTaken") : text("duration.for").arg(TimeText::length(seconds)), seconds);
                 choose(duration_, step.value("seconds").toInt());
                 grid_->addField(text("field.for"), duration_);
             }

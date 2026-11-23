@@ -3,8 +3,9 @@
 
 #include "src/media/SoundQueue.h"
 
-#include "src/theme/ThemeColors.h"
+#include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/chat/attachments/FileGlyph.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
@@ -39,10 +40,7 @@ namespace {
     /** @brief The least it asks for: cover, words, play, position, queue and stop at their least. */
     constexpr int kLeastWidth = 380;
 
-    QColor themed(const char* role) {
-        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-        return c.isValid() ? c : QColor(Qt::gray);
-    }
+    using synapsys::ui::token;
 
     QPushButton* iconButton(const char* icon, const QString& tip, int size, QWidget* parent) {
         auto* b = new QPushButton(parent);
@@ -50,7 +48,7 @@ namespace {
         b->setCursor(Qt::PointingHandCursor);
         b->setToolTip(tip);
         b->setFixedSize(size, size);
-        b->setIcon(QIcon(UiMessageDelegate::tintedIcon(QLatin1String(icon), 16, themed("text-primary"))));
+        b->setIcon(QIcon(synapsys::ui::tintedIcon(QLatin1String(icon), 16, token("text-primary"))));
         b->setIconSize(QSize(16, 16));
         return b;
     }
@@ -106,7 +104,7 @@ MediaDock::MediaDock(SoundQueue* queue, Spot place, QWidget* parent) : QFrame(pa
     position_->setMinimumWidth(60);
 
     volumeIcon_ = new QLabel(this);
-    volumeIcon_->setPixmap(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/sound.svg"), 16, themed("text-muted")));
+    volumeIcon_->setPixmap(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/sound.svg"), 16, token("text-muted")));
     volume_ = new QSlider(Qt::Horizontal, this);
     volume_->setRange(0, 100);
     volume_->setFixedWidth(70);
@@ -214,9 +212,9 @@ void MediaDock::showCurrent() {
     if (shown.isNull() && !e.video && !e.file.id.isEmpty())
         shown = synapsys::ui::cover::pixmap(e.file.id, QSize(cover, cover), devicePixelRatioF());
     if (shown.isNull())
-        shown = UiMessageDelegate::tintedIcon(e.video ? QStringLiteral(":/icons/assets/icons/media/play.svg")
+        shown = synapsys::ui::tintedIcon(e.video ? QStringLiteral(":/icons/assets/icons/media/play.svg")
                                                       : QStringLiteral(":/icons/assets/icons/media/wave.svg"),
-                                              cover / 2, themed("accent"));
+                                              cover / 2, token("accent"));
     cover_->setPixmap(shown);
 
     title_->setFullText(e.title);
@@ -227,9 +225,9 @@ void MediaDock::showCurrent() {
     by_->setFullText(line);
 
     const bool playing = queue_->isPlaying() && !queue_->inVideoWindow();
-    play_->setIcon(QIcon(UiMessageDelegate::tintedIcon(playing ? QStringLiteral(":/icons/assets/icons/pause.svg")
+    play_->setIcon(QIcon(synapsys::ui::tintedIcon(playing ? QStringLiteral(":/icons/assets/icons/pause.svg")
                                                                : QStringLiteral(":/icons/assets/icons/media/play.svg"),
-                                                       16, themed("bg-base"))));
+                                                       16, token("bg-base"))));
     play_->setToolTip(playing ? text("tooltip.dockPause") : text("tooltip.dockPlay"));
     previous_->setEnabled(entry);
     next_->setEnabled(entry && queue_->index() + 1 < queue_->queue().size());
@@ -237,15 +235,15 @@ void MediaDock::showCurrent() {
         const QSignalBlocker quiet(shuffle_);
         shuffle_->setChecked(queue_->shuffled());
     }
-    shuffle_->setIcon(QIcon(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/shuffle.svg"), 16,
-                                                          themed(queue_->shuffled() ? "accent" : "text-primary"))));
+    shuffle_->setIcon(QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/media/shuffle.svg"), 16,
+                                                          token(queue_->shuffled() ? "accent" : "text-primary"))));
     shuffle_->setToolTip(queue_->shuffled() ? text("tooltip.dockShuffleOff") : text("tooltip.dockShuffle"));
 
     // The loop as it is now, and what a click makes it.
     const SoundQueue::Loop loop = queue_->loop();
-    loop_->setIcon(QIcon(UiMessageDelegate::tintedIcon(loop == SoundQueue::Loop::One ? QStringLiteral(":/icons/assets/icons/media/loop-one.svg")
+    loop_->setIcon(QIcon(synapsys::ui::tintedIcon(loop == SoundQueue::Loop::One ? QStringLiteral(":/icons/assets/icons/media/loop-one.svg")
                                                                                      : QStringLiteral(":/icons/assets/icons/media/loop.svg"),
-                                                       16, themed(loop == SoundQueue::Loop::Off ? "text-primary" : "accent"))));
+                                                       16, token(loop == SoundQueue::Loop::Off ? "text-primary" : "accent"))));
     loop_->setToolTip(loop == SoundQueue::Loop::Off ? text("tooltip.dockLoopAll")
                       : loop == SoundQueue::Loop::All ? text("tooltip.dockLoopOne") : text("tooltip.dockLoopOff"));
     if (place_ == Spot::Side) words_->setCursor(entry && !e.channelId.isEmpty() ? Qt::PointingHandCursor : Qt::ArrowCursor);

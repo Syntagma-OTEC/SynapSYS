@@ -1,6 +1,7 @@
 #include "WatchView.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/chat/attachments/FileGlyph.h"
@@ -305,7 +306,7 @@ void WatchView::setSession(const Session& session) {
         everyone_->setChecked(session.everyonePause);
     }
     const QColor ink = synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-base"));
-    play_->setIcon(QIcon(UiMessageDelegate::tintedIcon(session.playing ? QStringLiteral(":/icons/assets/icons/pause.svg")
+    play_->setIcon(QIcon(synapsys::ui::tintedIcon(session.playing ? QStringLiteral(":/icons/assets/icons/pause.svg")
                                                                        : QStringLiteral(":/icons/assets/icons/media/play.svg"),
                                                        16, ink.isValid() ? ink : QColor(Qt::black))));
     play_->setToolTip(session.playing ? text("tooltip.watchPauseAll") : text("tooltip.watchPlayAll"));

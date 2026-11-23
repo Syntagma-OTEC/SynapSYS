@@ -1,4 +1,6 @@
 #include "DynQTextEdit.h"
+#include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "CommandPopup.h"
 #include <QStyle>
@@ -20,7 +22,6 @@
 #include <QRegularExpression>
 #include <QApplication>
 #include <QPainter>
-#include <QSvgRenderer>
 #include <QResizeEvent>
 #include <QKeyEvent>
 #include <QDebug>
@@ -698,9 +699,7 @@ QWidget* DynQTextEdit::attachButton() const {
 
 void DynQTextEdit::setCapLine(const QString& text, bool warn) {
     if (capLine_->property("warn").toBool() != warn) {
-        capLine_->setProperty("warn", warn);
-        capLine_->style()->unpolish(capLine_);
-        capLine_->style()->polish(capLine_);
+        synapsys::ui::setStyleProperty(capLine_, "warn", warn);
     }
     if (capLine_->text() == text && capLine_->isHidden() == text.isEmpty()) return;
     capLine_->setText(text);
@@ -727,23 +726,10 @@ void DynQTextEdit::setAttachmentsEnabled(bool enabled) {
 }
 
 QIcon DynQTextEdit::glyphIcon(const QString& resource) const {
-    const qreal ratio = devicePixelRatioF();
-    QPixmap pm(QSize(kGlyphSize, kGlyphSize) * ratio);
-    pm.fill(Qt::transparent);
-
-    {
-        QPainter painter(&pm);
-        QSvgRenderer renderer(resource);
-        renderer.render(&painter, QRectF(0, 0, pm.width(), pm.height()));
-
-        // The glyph in the text colour, softened, so it sits with the theme.
-        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        QColor tint = palette().text().color();
-        tint.setAlpha(170);
-        painter.fillRect(pm.rect(), tint);
-    }
-    pm.setDevicePixelRatio(ratio);
-    return QIcon(pm);
+    // The glyph in the text colour, softened, so it sits with the theme.
+    QColor tint = palette().text().color();
+    tint.setAlpha(170);
+    return QIcon(synapsys::ui::tintedIcon(resource, kGlyphSize, tint, devicePixelRatioF()));
 }
 
 void DynQTextEdit::applyGifIcon() {

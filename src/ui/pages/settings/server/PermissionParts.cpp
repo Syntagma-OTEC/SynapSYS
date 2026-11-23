@@ -1,6 +1,5 @@
 #include "PermissionParts.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
 
 #include <QFrame>
@@ -12,8 +11,6 @@
 namespace synapsys::ui::permissions {
 
 void paintsItself(QWidget* w) { w->setProperty("paintsItself", true); }
-
-QColor colour(const char* role) { return synapsys::theme::ThemeColors::instance().color(QLatin1String(role)); }
 
 void paintGlyph(QPainter* p, const QRectF& where, const char* path, const QColor& stroke, qreal width) {
     const qreal dpr = p->device() ? p->device()->devicePixelRatioF() : 1.0;
@@ -82,7 +79,7 @@ Glyph::Glyph(const char* path, const char* role, int size, QWidget* parent) : QW
 void Glyph::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    paintGlyph(&p, rect(), path_, colour(role_));
+    paintGlyph(&p, rect(), path_, token(role_));
 }
 
 RoundButton::RoundButton(const char* path, int size, bool outlined, QWidget* parent)
@@ -100,13 +97,13 @@ void RoundButton::paintEvent(QPaintEvent*) {
 
     const QRectF disc = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     const bool lit = underMouse() || hasFocus();
-    p.setPen(outlined_ ? QPen(colour(lit ? "accent" : "border-hover"), 1) : Qt::NoPen);
-    p.setBrush(outlined_ ? (lit ? colour("hover-surface") : QColor(Qt::transparent))
-                         : colour(lit ? "border-hover" : "border"));
+    p.setPen(outlined_ ? QPen(token(lit ? "accent" : "border-hover"), 1) : Qt::NoPen);
+    p.setBrush(outlined_ ? (lit ? token("hover-surface") : QColor(Qt::transparent))
+                         : token(lit ? "border-hover" : "border"));
     p.drawEllipse(disc);
 
     const qreal inset = width() * 0.27;
-    paintGlyph(&p, disc.adjusted(inset, inset, -inset, -inset), path_, colour("text-primary"), 3.0);
+    paintGlyph(&p, disc.adjusted(inset, inset, -inset, -inset), path_, token("text-primary"), 3.0);
 }
 
 }

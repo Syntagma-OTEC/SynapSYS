@@ -5,6 +5,7 @@
 #include "src/model/Role.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/pages/settings/server/PermissionNames.h"
 #include "src/media/AvatarCache.h"
 #include "src/prefs/DateTimeFormat.h"
@@ -125,28 +126,8 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("schedule")) return text("label.kindSchedule");
         return text("label.kindEvent");
     }
-
-    QString lengthText(int seconds) {
-        if (seconds < 60) return seconds == 1 ? text("label.oneSecond") : text("label.seconds").arg(seconds);
-        if (seconds % 86400 == 0) {
-            const int days = seconds / 86400;
-            return days == 1 ? text("label.oneDay") : text("label.days").arg(days);
-        }
-        if (seconds % 3600 == 0) {
-            const int hours = seconds / 3600;
-            return hours == 1 ? text("label.oneHour") : text("label.hours").arg(hours);
-        }
-        const int minutes = std::max(1, seconds / 60);
-        return minutes == 1 ? text("label.oneMinute") : text("label.minutes").arg(minutes);
-    }
-
     QString whenText(qint64 ms) {
-        if (ms <= 0) return text("label.never");
-        const qint64 ago = (QDateTime::currentMSecsSinceEpoch() - ms) / 1000;
-        if (ago < 60) return text("label.justNow");
-        if (ago < 3600) return text("label.minutesAgo").arg(ago / 60);
-        if (ago < 24 * 3600) return text("label.hoursAgo").arg(ago / 3600);
-        return DateTimeFormat::instance().formatDate(QDateTime::fromMSecsSinceEpoch(ms).toLocalTime().date());
+        return ms <= 0 ? text("label.never") : TimeText::ago(ms);
     }
 
     QString summaryLine(const QJsonObject& summary, const Names& names) {
@@ -174,10 +155,10 @@ namespace synapsys::ui::reflexes {
         else if (kind == QLatin1String("flood"))
             when = text("summary.whenFlood").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt());
         else if (kind == QLatin1String("mentions"))       when = text("summary.whenMentions").arg(trigger.value("count").toInt());
-        else if (kind == QLatin1String("new_links"))      when = text("summary.whenNewLinks").arg(lengthText(trigger.value("seconds").toInt()));
+        else if (kind == QLatin1String("new_links"))      when = text("summary.whenNewLinks").arg(TimeText::length(trigger.value("seconds").toInt()));
         else if (kind == QLatin1String("join_wave"))
             when = text("summary.whenJoinWave").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt());
-        else if (kind == QLatin1String("event_soon"))     when = text("summary.whenEventSoon").arg(lengthText(trigger.value("minutes").toInt() * 60));
+        else if (kind == QLatin1String("event_soon"))     when = text("summary.whenEventSoon").arg(TimeText::length(trigger.value("minutes").toInt() * 60));
         else if (kind == QLatin1String("post_published")) {
             const QJsonArray in = trigger.value("channels").toArray();
             when = text("summary.whenPostPublished").arg(in.size() == 1 && names.channel ? names.channel(in.first().toString().toULongLong())
@@ -205,7 +186,7 @@ namespace synapsys::ui::reflexes {
                                       : text("summary.post").arg(names.channel ? names.channel(channel) : QString()));
             } else if (step == QLatin1String("give_role")) {
                 const int seconds = s.value("seconds").toInt();
-                steps << (seconds > 0 ? text("summary.giveFor").arg(roleName, lengthText(seconds)) : text("summary.give").arg(roleName));
+                steps << (seconds > 0 ? text("summary.giveFor").arg(roleName, TimeText::length(seconds)) : text("summary.give").arg(roleName));
             } else if (step == QLatin1String("take_role")) {
                 steps << text("summary.take").arg(roleName);
             } else if (step == QLatin1String("reply")) {
@@ -214,7 +195,7 @@ namespace synapsys::ui::reflexes {
                 steps << text("summary.if");
             } else if (step == QLatin1String("wait")) {
                 const int seconds = s.value("seconds").toInt();
-                steps << (seconds > 0 ? text("summary.wait").arg(lengthText(seconds)) : text("summary.waitOption"));
+                steps << (seconds > 0 ? text("summary.wait").arg(TimeText::length(seconds)) : text("summary.waitOption"));
             } else if (step == QLatin1String("change_value")) {
                 steps << text("summary.changeValue").arg(s.value("value").toString());
             } else if (step == QLatin1String("add_line")) {
@@ -224,7 +205,7 @@ namespace synapsys::ui::reflexes {
             } else if (step == QLatin1String("ask_form")) {
                 steps << text("summary.askForm");
             } else if (step == QLatin1String("slow_mode")) {
-                steps << (s.value("seconds").toInt() > 0 ? text("summary.slowMode").arg(lengthText(s.value("seconds").toInt()))
+                steps << (s.value("seconds").toInt() > 0 ? text("summary.slowMode").arg(TimeText::length(s.value("seconds").toInt()))
                                                          : text("summary.slowModeOff"));
             } else if (step == QLatin1String("lock")) {
                 steps << (s.value("locked").toBool(true) ? text("summary.lock") : text("summary.unlock"));
@@ -736,16 +717,16 @@ namespace synapsys::ui::reflexes {
         if (what == QLatin1String("mark")) return text("test.mark");
         if (what == QLatin1String("slow_mode"))
             return args.value("seconds").toInt() > 0
-                ? text("test.slowMode").arg(lengthText(args.value("seconds").toInt()), lengthText(args.value("minutes").toInt() * 60))
+                ? text("test.slowMode").arg(TimeText::length(args.value("seconds").toInt()), TimeText::length(args.value("minutes").toInt() * 60))
                 : text("test.slowModeOff");
-        if (what == QLatin1String("lock")) return text("test.lock").arg(lengthText(args.value("minutes").toInt() * 60));
+        if (what == QLatin1String("lock")) return text("test.lock").arg(TimeText::length(args.value("minutes").toInt() * 60));
         if (what == QLatin1String("unlock")) return text("test.unlock");
         if (what == QLatin1String("lock_thread")) return text("test.lockThread");
         if (what == QLatin1String("unlock_thread")) return text("test.unlockThread");
         if (what == QLatin1String("archive_thread")) return text("test.archiveThread");
         if (what == QLatin1String("unarchive_thread")) return text("test.unarchiveThread");
         if (what == QLatin1String("pause_invites"))
-            return args.value("minutes").toInt() > 0 ? text("test.pauseInvites").arg(lengthText(args.value("minutes").toInt() * 60))
+            return args.value("minutes").toInt() > 0 ? text("test.pauseInvites").arg(TimeText::length(args.value("minutes").toInt() * 60))
                                                      : text("test.resumeInvites");
         if (what == QLatin1String("delete")) return text("test.delete").arg(args.value("count").toInt());
         if (what == QLatin1String("create_thread")) return text("test.createThread").arg(channelArg());
@@ -755,7 +736,7 @@ namespace synapsys::ui::reflexes {
         if (what == QLatin1String("move_list_item")) return text("test.moveListItem").arg(channelArg());
         if (what == QLatin1String("create_forum_post")) return text("test.createForumPost").arg(channelArg());
         if (what == QLatin1String("create_channel")) return text("test.createChannel").arg(args.value("category").toString());
-        if (what == QLatin1String("delete_channel")) return args.value("minutes").toInt() > 0 ? text("test.deleteChannelLater").arg(lengthText(args.value("minutes").toInt() * 60)) : text("test.deleteChannel");
+        if (what == QLatin1String("delete_channel")) return args.value("minutes").toInt() > 0 ? text("test.deleteChannelLater").arg(TimeText::length(args.value("minutes").toInt() * 60)) : text("test.deleteChannel");
         if (what == QLatin1String("refused")) return runReasonText(args.value("reason").toString(), args, names);
         if (what == QLatin1String("reply_user")) return text("test.replyUser");
         if (what == QLatin1String("reply_channel")) return text("test.replyChannel");
@@ -763,7 +744,7 @@ namespace synapsys::ui::reflexes {
             return text(what == QLatin1String("give_role") ? "test.give" : "test.take")
                 .arg(names.role ? names.role(args.value("role").toString().toULongLong()) : QString(), member("member"));
         if (what == QLatin1String("if")) return text(args.value("holds").toBool() ? "test.ifYes" : "test.ifNo");
-        if (what == QLatin1String("wait")) return text("test.wait").arg(lengthText(static_cast<int>(args.value("seconds").toDouble())));
+        if (what == QLatin1String("wait")) return text("test.wait").arg(TimeText::length(static_cast<int>(args.value("seconds").toDouble())));
         if (what == QLatin1String("change_value")) {
             const QString whose = args.value("member").toString() == QLatin1String("0") ? text("value.server") : member("member");
             // One call: a name holding "%3" stays as it is.
@@ -773,7 +754,7 @@ namespace synapsys::ui::reflexes {
         }
         if (what == QLatin1String("add_line")) return text("test.addLine").arg(args.value("value").toString());
         if (what == QLatin1String("timeout"))
-            return text("test.timeout").arg(member("member"), lengthText(args.value("seconds").toInt()));
+            return text("test.timeout").arg(member("member"), TimeText::length(args.value("seconds").toInt()));
         if (what == QLatin1String("fail")) return runReasonText(args.value("reason").toString(), args, names);
         return what;
     }

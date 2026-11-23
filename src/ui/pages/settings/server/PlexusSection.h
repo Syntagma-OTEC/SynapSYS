@@ -243,9 +243,6 @@ private:
     /** @return Whether a key other than the pinned one waits for a decision: cut off, or up through the pinned key reaching us. */
     static bool keyPending(const Link& link);
 
-    /** @return How long ago @p ms was, in its largest unit: "12 min", "3 h", "7 days". */
-    QString ageText(qint64 ms) const;
-
     // --- State ---
     bool allowed_ = false;
     bool loaded_ = false;          ///< The list came at least once.

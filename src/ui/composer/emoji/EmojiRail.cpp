@@ -1,12 +1,12 @@
 #include "EmojiRail.h"
+#include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
-#include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
 
 #include <QHelpEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
-#include <QSvgRenderer>
 #include <QToolTip>
 #include <QWheelEvent>
 
@@ -17,9 +17,7 @@ namespace {
     constexpr int kGap = 4;    ///< Between entries.
     constexpr int kIcon = 24;  ///< An icon's edge.
 
-    QColor themed(const char* role) {
-        return synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-    }
+    using synapsys::ui::token;
 }
 
 EmojiRail::EmojiRail(QWidget* parent) : QWidget(parent) {
@@ -80,14 +78,14 @@ void EmojiRail::paintEvent(QPaintEvent*) {
         if (i == current_ || i == hover_) {
             QPainterPath path;
             path.addRoundedRect(QRectF(r), 8, 8);
-            painter.fillPath(path, themed(i == current_ ? "hover-surface" : "bg-elevated"));
+            painter.fillPath(path, token(i == current_ ? "hover-surface" : "bg-elevated"));
         }
 
         const bool lit = i == current_ || i == hover_;
         const QRect icon(r.center().x() - kIcon / 2 + 1, r.center().y() - kIcon / 2 + 1, kIcon, kIcon);
         if (!entries_.at(i).svg.isEmpty()) {
             // Muted, but for the one being looked at, or pointed at.
-            painter.drawPixmap(icon, tinted(entries_.at(i).svg, kIcon, themed(lit ? "text-bright" : "text-muted")));
+            painter.drawPixmap(icon, synapsys::ui::tintedIcon(entries_.at(i).svg, kIcon, token(lit ? "text-bright" : "text-muted"), devicePixelRatioF()));
         } else {
             // A picture keeps its colours, and is dimmed instead.
             painter.setOpacity(lit ? 1.0 : 0.55);
@@ -95,29 +93,6 @@ void EmojiRail::paintEvent(QPaintEvent*) {
             painter.setOpacity(1.0);
         }
     }
-}
-
-QPixmap EmojiRail::tinted(const QString& svg, int edge, const QColor& colour) const {
-    const qreal ratio = devicePixelRatioF();
-    const QString key = svg + QLatin1Char('|') + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
-    if (const auto it = tinted_.constFind(key); it != tinted_.constEnd()) return *it;
-
-    QPixmap pm(QSize(edge, edge) * ratio);
-    pm.setDevicePixelRatio(ratio);
-    pm.fill(Qt::transparent);
-
-    QSvgRenderer renderer(svg);
-    if (renderer.isValid()) {
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        renderer.render(&p, QRectF(0, 0, edge, edge));
-        // The files ship their own grey; painted over so the icon follows the theme.
-        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        p.fillRect(QRectF(0, 0, edge, edge), colour);
-    }
-
-    tinted_.insert(key, pm);
-    return pm;
 }
 
 void EmojiRail::mouseMoveEvent(QMouseEvent* event) {

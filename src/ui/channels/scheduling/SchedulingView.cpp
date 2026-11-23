@@ -1,9 +1,9 @@
 #include "SchedulingView.h"
 #include "src/theme/Typography.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -25,10 +25,7 @@ namespace sc = synapsys::model::scheduling;
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("SchedulingView", key); }
 
-    QColor themed(const char* role, const QColor& fallback = QColor(Qt::gray)) {
-        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-        return c.isValid() ? c : fallback;
-    }
+    using synapsys::ui::token;
 
 
     /** @brief The board's measures: the column of times, the row of days, the gap between cells, a row at its least. */
@@ -39,7 +36,7 @@ namespace {
 
     /** @return A cell's colour for @p n free of @p of: faint for some, strong for all. */
     QColor heat(int n, int of) {
-        QColor c = themed("accent");
+        QColor c = token("accent");
         c.setAlphaF(0.18 + 0.77 * std::clamp(double(n) / std::max(1, of), 0.0, 1.0));
         return c;
     }
@@ -75,7 +72,7 @@ protected:
         // The days' names across the top.
         const QLocale locale;
         p.setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, font()));
-        p.setPen(themed("text-muted"));
+        p.setPen(token("text-muted"));
         for (int c = 0; c < columns; ++c) {
             const QDate day = view_->days_[c];
             const QString name = locale.dayName(day.dayOfWeek(), QLocale::ShortFormat) + QLatin1Char(' ') + QString::number(day.day());
@@ -90,7 +87,7 @@ protected:
             const QTime time = view_->times_[r];
             if (time.minute() == 0) {
                 p.setFont(small);
-                p.setPen(themed("text-muted"));
+                p.setPen(token("text-muted"));
                 p.drawText(QRect(0, row(r).top(), kTimeColumn - 6, row(r).height()), Qt::AlignLeft | Qt::AlignTop,
                            DateTimeFormat::instance().formatTime(time));
             }
@@ -107,36 +104,36 @@ protected:
                 if (everyone) {
                     const int n = view_->counts_.value(slot);
                     if (n == 0) {
-                        p.fillPath(shape, themed("bg-elevated"));
-                        p.setPen(QPen(themed("border"), 1));
+                        p.fillPath(shape, token("bg-elevated"));
+                        p.setPen(QPen(token("border"), 1));
                         p.drawPath(shape);
                     } else {
                         p.fillPath(shape, heat(n, view_->answered_));
                         p.setFont(count);
-                        p.setPen(n * 2 >= std::max(1, view_->answered_) ? QColor(Qt::white) : themed("text-primary"));
+                        p.setPen(n * 2 >= std::max(1, view_->answered_) ? QColor(Qt::white) : token("text-primary"));
                         if (cell.height() >= 14) p.drawText(cell, Qt::AlignCenter, QString::number(n));
                     }
 
                     // The best stretch, outlined.
                     const sc::Best& best = view_->best_;
                     if (best.length > 0 && slot >= best.first && slot < best.first + best.length) {
-                        p.setPen(QPen(themed("text-bright"), 1));
+                        p.setPen(QPen(token("text-bright"), 1));
                         p.setBrush(Qt::NoBrush);
                         p.drawPath(shape);
                     }
                 } else {
                     const bool free = sc::isSet(view_->mine_, slot);
-                    QColor fill = free ? themed("accent") : themed("bg-elevated");
+                    QColor fill = free ? token("accent") : token("bg-elevated");
                     if (free) fill.setAlphaF(0.85);
                     p.fillPath(shape, fill);
 
                     if (!free) {
-                        p.setPen(QPen(themed("border"), 1));
+                        p.setPen(QPen(token("border"), 1));
                         p.drawPath(shape);
                     }
 
                     if (slot == hovered_ && view_->editable_) {
-                        p.setPen(QPen(themed("text-bright"), 1));
+                        p.setPen(QPen(token("text-bright"), 1));
                         p.setBrush(Qt::NoBrush);
                         p.drawPath(shape);
                     }
@@ -258,12 +255,12 @@ protected:
         const QFont small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font());
         const QFontMetrics fm(small);
         p.setFont(small);
-        p.setPen(themed("text-muted"));
+        p.setPen(token("text-muted"));
         const int mid = height() / 2 + 2;
         int x = kTimeColumn;
 
         auto words = [&](const QString& s) {
-            p.setPen(themed("text-muted"));
+            p.setPen(token("text-muted"));
             p.drawText(QRect(x, 0, fm.horizontalAdvance(s) + 2, height()), Qt::AlignLeft | Qt::AlignVCenter, s);
             x += fm.horizontalAdvance(s) + 8;
         };
@@ -272,7 +269,7 @@ protected:
             shape.addRoundedRect(QRectF(x, mid - 7, 18, 12), 3, 3);
             p.fillPath(shape, fill);
             if (outlined) {
-                p.setPen(QPen(themed("border"), 1));
+                p.setPen(QPen(token("border"), 1));
                 p.drawPath(shape);
             }
             x += 18 + 6;
@@ -280,7 +277,7 @@ protected:
 
         if (view_->mode_ == SchedulingView::Mode::Everyone) {
             words(text("label.availabilityFree"));
-            swatch(themed("bg-elevated"), true);
+            swatch(token("bg-elevated"), true);
             words(QStringLiteral("0"));
             swatch(heat(1, 3), false);
             words(text("label.availabilitySome"));
@@ -292,7 +289,7 @@ protected:
 
         // Whose time: this device's.
         const QString zone = text("label.availabilityZone").arg(QTimeZone::systemTimeZone().abbreviation(QDateTime::currentDateTime()));
-        p.setPen(themed("text-muted"));
+        p.setPen(token("text-muted"));
         p.drawText(QRect(0, 0, width() - 2, height()), Qt::AlignRight | Qt::AlignVCenter, zone);
     }
 

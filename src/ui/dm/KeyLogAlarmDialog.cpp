@@ -4,6 +4,7 @@
 #include "src/theme/Typography.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/dialogs/DevicePopupParts.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/prefs/DateTimeFormat.h"
@@ -19,7 +20,6 @@
 #include <QLabel>
 #include <QPointer>
 #include <QPushButton>
-#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -257,9 +257,7 @@ QWidget* KeyLogAlarmDialog::headBox(const QString& title, const keylog::SignedHe
     v->addWidget(name);
 
     // Size, root, when, signature: the values in a monospace face, selectable, as they are signed.
-    QFont mono(QStringLiteral("monospace"));
-    mono.setStyleHint(QFont::Monospace);
-    mono.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::FinePrint));
+    const QFont mono = synapsys::theme::monospaceFont(synapsys::theme::Text::FinePrint);
     auto* grid = new QGridLayout;
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setHorizontalSpacing(12);
@@ -295,9 +293,7 @@ void KeyLogAlarmDialog::showEvent(QShowEvent* event) {
     for (QWidget* up = parentWidget(); up; up = up->parentWidget()) {
         if (up->objectName() != QLatin1String("overlayCard")) continue;
         if (!up->property("danger").toBool()) {
-            up->setProperty("danger", true);
-            up->style()->unpolish(up);
-            up->style()->polish(up);
+            synapsys::ui::setStyleProperty(up, "danger", true);
         }
         break;
     }

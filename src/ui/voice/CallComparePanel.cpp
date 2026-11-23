@@ -1,13 +1,13 @@
 #include "CallComparePanel.h"
 
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/dm/FirstContactParts.h"
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 CallComparePanel::CallComparePanel(QWidget* parent) : QFrame(parent) {
@@ -77,9 +77,7 @@ void CallComparePanel::showDiffer(bool differ) {
     // One call each: a name holding "%2" stays a name.
     title_->setText(askedByPeer_ ? tr("label.peerWantsToCompare").arg(peerName_) : tr("label.compareSafetyWords"));
     text_->setText(differ ? tr("label.compareDiffer") : tr("label.compareIntro").arg(peerName_));
-    text_->setProperty("warning", differ);
-    text_->style()->unpolish(text_);
-    text_->style()->polish(text_);
+    synapsys::ui::setStyleProperty(text_, "warning", differ);
 
     differ_->setText(differ ? tr("button.close") : tr("button.theyDiffer"));
     match_->setVisible(!differ);

@@ -2,6 +2,7 @@
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/people/RolePicker.h"
 #include "src/ui/people/RolePill.h"
@@ -57,10 +58,7 @@ ChannelModerationEditor::ChannelModerationEditor(synapsys::session::ClientSessio
     // Slow mode: one length for everyone, moderators aside.
     slow_ = new QComboBox(this);
     for (int seconds : kSlowChoices) {
-        QString text = seconds == 0 ? tr("label.slowOff")
-                     : seconds < 60 ? tr("label.slowSeconds").arg(seconds)
-                     : seconds < 3600 ? tr("label.slowMinutes").arg(seconds / 60)
-                     : tr("label.slowHours").arg(seconds / 3600);
+        const QString text = seconds == 0 ? tr("label.slowOff") : synapsys::ui::TimeText::shortLength(seconds * 1000);
         slow_->addItem(text, seconds);
     }
     addRow(slow_, tr("label.slowMode"), tr("label.slowModeNote"));
@@ -84,9 +82,7 @@ ChannelModerationEditor::ChannelModerationEditor(synapsys::session::ClientSessio
     auto* chipFlow = new FlowLayout(chips, 6);
     until_ = new QButtonGroup(this);
     for (int minutes : kLockChoices) {
-        const QString text = minutes == 0 ? tr("button.lockUntilUnlocked")
-                           : minutes < 60 ? tr("label.slowMinutes").arg(minutes)
-                           : tr("label.slowHours").arg(minutes / 60);
+        const QString text = minutes == 0 ? tr("button.lockUntilUnlocked") : synapsys::ui::TimeText::shortLength(minutes * 60000);
         auto* chip = new QPushButton(text, chips);
         chip->setProperty("class", "chip");
         chip->setCheckable(true);
@@ -311,14 +307,8 @@ void ChannelModerationEditor::refreshState() {
 QString ChannelModerationEditor::liftsAt(qint64 untilMs) {
     const QTime end = QDateTime::fromMSecsSinceEpoch(untilMs).toLocalTime().time();
 
-    // The same rounding as a time-out's time left in Members.
     const qint64 left = std::max<qint64>(0, untilMs - QDateTime::currentMSecsSinceEpoch());
-    const qint64 minutes = std::max<qint64>(1, (left + 59999) / 60000);
-    const QString length = minutes < 60 ? QCoreApplication::translate("MembersSection", "label.leftMinutes").arg(minutes)
-                         : minutes < 48 * 60 ? QCoreApplication::translate("MembersSection", "label.leftHours").arg((minutes + 59) / 60)
-                         : QCoreApplication::translate("MembersSection", "label.leftDays").arg((minutes + 1439) / 1440);
-
-    return tr("label.lockLiftsAt").arg(DateTimeFormat::instance().formatTime(end), length);
+    return tr("label.lockLiftsAt").arg(DateTimeFormat::instance().formatTime(end), synapsys::ui::TimeText::shortLength(left));
 }
 
 QByteArray ChannelModerationEditor::payload() const {

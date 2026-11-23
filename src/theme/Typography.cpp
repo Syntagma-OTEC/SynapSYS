@@ -3,6 +3,8 @@
 #include "DisplayPrefs.h"
 #include "ThemeColors.h"
 
+#include <QFontDatabase>
+
 namespace synapsys::theme {
 
 namespace {
@@ -28,6 +30,13 @@ QFont textFont(Text text, const QFont& base) {
     if (text != Text::Body) f.setPixelSize(DisplayPrefs::textPx(s.px));
     f.setBold(false);
     f.setWeight(s.weight);
+    return f;
+}
+
+QFont monospaceFont(Text text, QFont::Weight weight) {
+    QFont f = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    f.setPixelSize(textSize(text));
+    f.setWeight(weight);
     return f;
 }
 

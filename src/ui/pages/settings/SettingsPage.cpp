@@ -1,6 +1,7 @@
 #include "SettingsPage.h"
 
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/shell/PageShade.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/PanelButton.h"
@@ -18,7 +19,6 @@
 #include <QTextDocumentFragment>
 #include <QScrollArea>
 #include <QStackedWidget>
-#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -465,14 +465,10 @@ void SettingsPage::openFirstFound() {
 
             scroll->ensureWidgetVisible(part, 0, 40);
             QPointer<QWidget> lit = part;
-            lit->setProperty("searchFound", true);
-            lit->style()->unpolish(lit);
-            lit->style()->polish(lit);
+            synapsys::ui::setStyleProperty(lit, "searchFound", true);
             QTimer::singleShot(kFoundLitMs, this, [lit] {
                 if (!lit) return;
-                lit->setProperty("searchFound", false);
-                lit->style()->unpolish(lit);
-                lit->style()->polish(lit);
+                synapsys::ui::setStyleProperty(lit, "searchFound", false);
             });
             break;
         }

@@ -12,6 +12,7 @@
 #include "src/theme/Typography.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/ui/plexus/HubBadgeIcon.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
@@ -97,10 +98,7 @@ HubSection::HubSection(QWidget* parent) : QWidget(parent) {
     f->setSpacing(10);
     footerLead_ = words(QString(), "hubFooterText", footer);
     footerCommands_ = words(QString(), "hubFooterCommands", footer, true);
-    QFont mono(QStringLiteral("monospace"));
-    mono.setStyleHint(QFont::Monospace);
-    mono.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::Meta));
-    footerCommands_->setFont(mono);
+    footerCommands_->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Meta));
     footerCommands_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     f->addWidget(footerLead_, 0, Qt::AlignTop);
     f->addWidget(footerCommands_, 1);
@@ -219,14 +217,6 @@ QString HubSection::errorText(const QString& word) const {
     if (word.startsWith(QLatin1String("MOVE_FAILED"))) return tr("error.hubMoveFailed");
     // One call: a word holding "%2" stays a word.
     return tr("error.hubSettingsOther").arg(word.isEmpty() ? QStringLiteral("SERVER_ERROR") : word);
-}
-
-QString HubSection::agoText(qint64 ms) const {
-    if (ms <= 0) return {};
-    const qint64 minutes = std::max<qint64>(0, (QDateTime::currentMSecsSinceEpoch() - ms) / 60000);
-    if (minutes < 60) return tr("label.hubAgoMinutes").arg(std::max<qint64>(1, minutes));
-    if (minutes < 48 * 60) return tr("label.hubAgoHours").arg(minutes / 60);
-    return tr("label.hubAgoDays").arg(minutes / (24 * 60));
 }
 
 QString HubSection::sinceText(qint64 ms) const {
@@ -574,7 +564,7 @@ void HubSection::rebuild() {
             lines->setSpacing(2);
             lines->addWidget(elided(i.name, "hubRowName", row));
             // One call: a name holding "%2" stays a name.
-            lines->addWidget(words(tr("label.hubInviteLine").arg(i.hostAlias, locale.toString(i.servers), agoText(i.invitedAt)), "hubRowLine", row, true));
+            lines->addWidget(words(tr("label.hubInviteLine").arg(i.hostAlias, locale.toString(i.servers), synapsys::ui::TimeText::ago(i.invitedAt)), "hubRowLine", row, true));
             const QString key = hubwire::hubKey(i.hostFp, i.hub);
             auto* decline = button(tr("button.hubDecline"), "hubDecline", row);
             auto* accept = button(tr("button.hubAccept"), "hubAccept", row);

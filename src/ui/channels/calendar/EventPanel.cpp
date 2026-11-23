@@ -1,6 +1,7 @@
 #include "EventPanel.h"
 #include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/theme/Typography.h"
 
@@ -13,7 +14,6 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 namespace {
@@ -341,8 +341,7 @@ void EventPanel::setData(const Data& data) {
             button->setText(text(words.first).arg(words.second));
             button->setProperty("on", button->property("answer").toString() == data.mine);
             button->setEnabled(data.mayAnswer && !data.loading);
-            button->style()->unpolish(button);
-            button->style()->polish(button);
+            synapsys::ui::repolish(button);
         }
 
         // What it asks, as this account answered it, once it is coming.

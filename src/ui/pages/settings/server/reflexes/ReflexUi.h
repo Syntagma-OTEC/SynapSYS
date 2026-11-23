@@ -196,9 +196,6 @@ namespace synapsys::ui::reflexes {
     /** @return What a refused save means, in words. */
     QString saveErrorText(const QString& error, const QJsonObject& details, const Names& names);
 
-    /** @return A length of time in words: "10 minutes", "1 day". */
-    QString lengthText(int seconds);
-
     /** @return A moment relative to now, as the list says when one last ran. */
     QString whenText(qint64 ms);
 

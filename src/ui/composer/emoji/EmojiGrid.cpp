@@ -2,8 +2,8 @@
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/content/EmojiFont.h"
-#include "src/theme/ThemeColors.h"
 #include "src/media/ExpressionCatalog.h"
+#include "src/ui/base/Style.h"
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -19,9 +19,7 @@ namespace {
     constexpr int kSectionGap = 6; ///< Below a section's last row.
     constexpr int kIconEdge = 16;  ///< A heading's icon.
 
-    QColor themed(const char* role) {
-        return synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-    }
+    using synapsys::ui::token;
 }
 
 EmojiGrid::EmojiGrid(QWidget* parent) : QAbstractScrollArea(parent) {
@@ -148,7 +146,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
     const QRect visible = event->rect();
 
     if (sections_.isEmpty()) {
-        painter.setPen(themed("text-faint"));
+        painter.setPen(token("text-faint"));
         painter.drawText(viewport()->rect().adjusted(16, 16, -16, -16), Qt::AlignCenter | Qt::TextWordWrap, emptyText_);
         return;
     }
@@ -180,7 +178,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
         }
 
         painter.setFont(headingFont);
-        painter.setPen(themed("text-muted"));
+        painter.setPen(token("text-muted"));
         const QRect textRect(textLeft, heading.top(), heading.right() - textLeft, heading.height());
         painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
                          painter.fontMetrics().elidedText(section.title.toUpper(), Qt::ElideRight, textRect.width()));
@@ -194,7 +192,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
             if (hover_ == qMakePair(s, i)) {
                 QPainterPath path;
                 path.addRoundedRect(QRectF(cell).adjusted(1, 1, -1, -1), 6, 6);
-                painter.fillPath(path, themed("hover-surface"));
+                painter.fillPath(path, token("hover-surface"));
             }
 
             if (item.customId != 0) {
@@ -208,7 +206,7 @@ void EmojiGrid::paintEvent(QPaintEvent* event) {
                 }
             } else {
                 painter.setFont(glyphFont);
-                painter.setPen(themed("text-primary"));
+                painter.setPen(token("text-primary"));
                 painter.drawText(cell, Qt::AlignCenter, item.glyph);
             }
         }

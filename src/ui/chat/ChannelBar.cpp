@@ -1,4 +1,5 @@
 #include "ChannelBar.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
@@ -21,7 +22,6 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
-#include <QStyle>
 #include <QToolButton>
 
 #include <algorithm>
@@ -332,9 +332,7 @@ void ChannelBar::setVerification(Verification state) {
         verify_->setIcon(synapsys::ui::tintedIcon(verified ? u"shield-check" : u"shield",
                                                   verified ? QStringLiteral("success-text") : QStringLiteral("text-muted")));
         verify_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.safetyWords"));
-        verify_->setProperty("verified", verified);
-        verify_->style()->unpolish(verify_);
-        verify_->style()->polish(verify_);
+        synapsys::ui::setStyleProperty(verify_, "verified", verified);
         verify_->adjustSize();
     }
     verify_->setVisible(shown);

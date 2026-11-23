@@ -4,8 +4,10 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/TimeText.h"
 
 #include <QAbstractListModel>
 #include <QAction>
@@ -24,7 +26,6 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStyledItemDelegate>
-#include <QSvgRenderer>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -44,40 +45,6 @@ namespace {
     constexpr int kChipHeight = 20;
 
     enum Role { RowRole = Qt::UserRole + 1 };
-
-    /** @return An icon, in the theme's colour for @p role. */
-    QPixmap tinted(const QString& svg, int edge, const QColor& colour, qreal ratio) {
-        QPixmap pm(QSize(edge, edge) * ratio);
-        pm.fill(Qt::transparent);
-        {
-            QPainter p(&pm);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            QSvgRenderer(svg).render(&p, QRectF(0, 0, pm.width(), pm.height()));
-            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            p.fillRect(pm.rect(), colour);
-        }
-        pm.setDevicePixelRatio(ratio);
-        return pm;
-    }
-
-    /** @return When something last happened, as the list says it: a while ago, or the day. */
-    QString lastActivityText(const QDateTime& when) {
-        if (!when.isValid()) return {};
-
-        const QDateTime now = QDateTime::currentDateTimeUtc();
-        const qint64 seconds = std::max<qint64>(0, when.secsTo(now));
-
-        if (seconds < 60) return text("label.justNow");
-        if (seconds < 3600) return text("label.minutesAgo").arg(seconds / 60);
-
-        const QDate today = now.toLocalTime().date();
-        const QDate day = when.toLocalTime().date();
-
-        if (day == today) return text("label.hoursAgo").arg(seconds / 3600);
-        if (day == today.addDays(-1)) return text("label.yesterday");
-        if (day.daysTo(today) < 7) return text("label.daysAgo").arg(day.daysTo(today));
-        return DateTimeFormat::instance().formatDate(day);
-    }
 }
 
 /**
@@ -225,7 +192,7 @@ public:
         if (row.pinned) {
             constexpr int kPin = 14;
             painter->drawPixmap(QRect(x, y + (titleHeight - kPin) / 2, kPin, kPin),
-                                tinted(QStringLiteral(":/icons/assets/icons/pin.svg"), kPin, colors.color(QStringLiteral("accent")),
+                                synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/pin.svg"), kPin, colors.color(QStringLiteral("accent")),
                                        painter->device() ? painter->device()->devicePixelRatioF() : 1.0));
             x += kPin + 8;
         }
@@ -312,7 +279,7 @@ public:
 
         painter->setFont(small);
         painter->setPen(colors.color(QStringLiteral("text-muted")));
-        const QString when = row.pinned ? text("label.pinned") : lastActivityText(row.lastActivity);
+        const QString when = row.pinned ? text("label.pinned") : synapsys::ui::TimeText::ago(row.lastActivity.isValid() ? row.lastActivity.toMSecsSinceEpoch() : 0);
         painter->drawText(QRect(column.left(), column.center().y() + 3, column.width(), sm.height()),
                           Qt::AlignRight | Qt::AlignVCenter, when);
 
@@ -341,7 +308,7 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
     search_->setClearButtonEnabled(true);
     search_->setMaxLength(200);
     search_->setMinimumWidth(180);
-    search_->addAction(QIcon(tinted(QStringLiteral(":/icons/assets/icons/search.svg"), 15,
+    search_->addAction(QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/search.svg"), 15,
                                     synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
                                     devicePixelRatioF())), QLineEdit::LeadingPosition);
 

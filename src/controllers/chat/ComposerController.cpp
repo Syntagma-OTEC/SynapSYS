@@ -8,9 +8,6 @@
 #include <QGuiApplication>
 #include <QUrl>
 #include <QMenu>
-#include <QPainter>
-#include <QSvgRenderer>
-#include "src/theme/ThemeColors.h"
 #include <QTimer>
 #include "src/prefs/LinkPreviewPrefs.h"
 #include "src/network/LinkPreviewFetcher.h"
@@ -23,6 +20,8 @@
 #include "src/controllers/core/UiController.h"
 #include "ChannelController.h"
 #include "src/controllers/dm/DmMessageController.h"
+#include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/chat/UiMessageModel.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/people/UsersTreeModel.h"
@@ -138,22 +137,7 @@ void ComposerController::pickAttachments() {
 namespace {
     /** @return An icon of the client's, painted in the theme's muted text colour, as menus show them. */
     QIcon menuIcon(const QString& svg, qreal ratio) {
-        constexpr int kEdge = 20;
-        QPixmap pm(QSize(kEdge, kEdge) * ratio);
-        pm.fill(Qt::transparent);
-        {
-            QPainter p(&pm);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            QSvgRenderer renderer(svg);
-            renderer.render(&p, QRectF(0, 0, pm.width(), pm.height()));
-
-            // The files ship their own grey; painted over so the glyph follows the theme.
-            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            p.fillRect(pm.rect(), synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")));
-        }
-
-        pm.setDevicePixelRatio(ratio);
-        return QIcon(pm);
+        return QIcon(synapsys::ui::tintedIcon(svg, 20, synapsys::ui::token("text-muted"), ratio));
     }
 }
 

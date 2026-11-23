@@ -1,9 +1,9 @@
 #include "IncomingCallCard.h"
 
 #include "VoicePainting.h"
-#include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 
 #include <QEvent>
 #include <QHBoxLayout>
@@ -19,9 +19,7 @@ namespace {
     constexpr int kButton = 52;
     constexpr int kMargin = 24;
 
-    QColor token(const char* name) {
-        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
-    }
+    using synapsys::ui::token;
 }
 
 IncomingCallCard::IncomingCallCard(QWidget* window) : QFrame(window), window_(window) {

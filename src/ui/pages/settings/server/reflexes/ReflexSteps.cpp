@@ -12,6 +12,7 @@
 #include "src/model/Card.h"
 #include "src/content/TextSanitize.h"
 #include "src/model/Thread.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/channels/cards/CardDialogs.h"
 #include "src/ui/shell/Overlay.h"
 
@@ -100,7 +101,7 @@ namespace synapsys::ui::reflexes {
 
         const auto minutesPicker = [&](const QVector<int>& choices, int chosen) {
             QComboBox* c = picker(this);
-            for (int m : choices) c->addItem(lengthText(m * 60), m);
+            for (int m : choices) c->addItem(TimeText::length(m * 60), m);
             chooseData(c, chosen);
             connect(c, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
             return c;
@@ -189,7 +190,7 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("slow_mode")) {
             setHead(Glyph::Clock, text("title.slowMode"));
             QComboBox* seconds = picker(this);
-            for (int s : kSlowModes) seconds->addItem(s == 0 ? text("slow.off") : lengthText(s), s);
+            for (int s : kSlowModes) seconds->addItem(s == 0 ? text("slow.off") : TimeText::length(s), s);
             chooseData(seconds, step.value("seconds").toInt(30));
             grid->addField(text("field.slowMode"), seconds);
 
@@ -283,7 +284,7 @@ namespace synapsys::ui::reflexes {
             setHead(Glyph::Shield, text("title.pauseInvites"));
             QComboBox* minutes = picker(this);
             minutes->addItem(text("step.resumeInvites"), 0);
-            for (int m : kModerationMinutes) minutes->addItem(text("step.pauseInvitesFor").arg(lengthText(m * 60)), m);
+            for (int m : kModerationMinutes) minutes->addItem(text("step.pauseInvitesFor").arg(TimeText::length(m * 60)), m);
             chooseData(minutes, step.value("minutes").toInt(15));
             connect(minutes, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
             grid->addField(text("field.invites"), minutes);
@@ -386,7 +387,7 @@ namespace synapsys::ui::reflexes {
             grid->addField(text("field.in"), channel_);
 
             QComboBox* closes = picker(this);
-            for (int s : kPollCloses) closes->addItem(s == 0 ? text("look.never") : lengthText(s), s);
+            for (int s : kPollCloses) closes->addItem(s == 0 ? text("look.never") : TimeText::length(s), s);
             chooseData(closes, step.value("closesIn").toInt(86400));
             grid->addField(text("look.closes"), closes);
             connect(closes, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
@@ -437,7 +438,7 @@ namespace synapsys::ui::reflexes {
             grid->addField(text("field.in"), channel_);
 
             QComboBox* starts = picker(this);
-            for (int m : kEventStarts) starts->addItem(m == 0 ? text("look.rightAway") : text("look.inTime").arg(lengthText(m * 60)), m);
+            for (int m : kEventStarts) starts->addItem(m == 0 ? text("look.rightAway") : text("look.inTime").arg(TimeText::length(m * 60)), m);
             chooseData(starts, step.value("minutes").toInt(60));
             grid->addField(text("field.starts"), starts);
             QComboBox* lasts = minutesPicker(kEventLengths, step.value("duration").toInt(60));
@@ -594,7 +595,7 @@ namespace synapsys::ui::reflexes {
             chooseData(where, step.value("into").toString());
             grid->addField(text("field.channel"), where);
             QComboBox* delay = picker(this);
-            for (int m : kCloseDelays) delay->addItem(m == 0 ? text("step.rightAway") : lengthText(m * 60), m);
+            for (int m : kCloseDelays) delay->addItem(m == 0 ? text("step.rightAway") : TimeText::length(m * 60), m);
             chooseData(delay, step.value("minutes").toInt(0));
             grid->addField(text("field.after"), delay);
             auto* only = new QLabel(text("step.onlyItsOwn"), this);

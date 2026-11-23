@@ -3,6 +3,8 @@
 
 #include "src/controllers/reflex/ReflexController.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
@@ -26,7 +28,6 @@
 #include <QScrollArea>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
-#include <QStyle>
 #include <QTableView>
 #include <QVBoxLayout>
 
@@ -108,7 +109,7 @@ namespace synapsys::ui::reflexes {
             if (kind == QLatin1String("take_role")) return text("compare.take").arg(role());
             if (kind == QLatin1String("if")) return text("compare.if");
             if (kind == QLatin1String("wait"))
-                return s.contains("option") ? text("summary.waitOption") : text("summary.wait").arg(lengthText(s.value("seconds").toInt()));
+                return s.contains("option") ? text("summary.waitOption") : text("summary.wait").arg(TimeText::length(s.value("seconds").toInt()));
             if (kind == QLatin1String("change_value"))
                 return text(s.value("op").toString() == QLatin1String("set") ? "compare.set" : "compare.add")
                     .arg(s.value("value").toString(), QString::number(static_cast<qint64>(s.value("amount").toDouble())));
@@ -323,9 +324,7 @@ namespace synapsys::ui::reflexes {
                     [this](const QString& error, const QJsonObject& details) {
                 clear(results_);
                 summary_->setText(saveErrorText(error, details, names_));
-                summary_->setProperty("over", true);
-                summary_->style()->unpolish(summary_);
-                summary_->style()->polish(summary_);
+                synapsys::ui::setStyleProperty(summary_, "over", true);
             });
             connect(controller_, &synapsys::controller::ReflexController::historyReceived, this,
                     [this](const QString& id, const QJsonArray& runs) { if (id == id_ && !id_.isEmpty()) history_->setRuns(runs); });
@@ -432,7 +431,7 @@ namespace synapsys::ui::reflexes {
             if (!ok) ++problems;
             if (what == QLatin1String("wait") && waits.isEmpty())
                 waits = text("test.waitNote").arg(stepPlace(line.value("step").toArray()),
-                                                  lengthText(static_cast<int>(line.value("args").toObject().value("seconds").toDouble())));
+                                                  TimeText::length(static_cast<int>(line.value("args").toObject().value("seconds").toDouble())));
 
             // A mark, where it is, what it would do; a message as it would read.
             auto* row = new QFrame(this);
@@ -474,8 +473,7 @@ namespace synapsys::ui::reflexes {
         summary_->setProperty("over", problems > 0);
         summary_->setText(problems == 0 ? text("test.noProblems").arg(steps) + (waits.isEmpty() ? QString() : QLatin1Char(' ') + waits)
                                         : text("test.problems").arg(problems));
-        summary_->style()->unpolish(summary_);
-        summary_->style()->polish(summary_);
+        synapsys::ui::repolish(summary_);
     }
 
     // --- Notes and versions ---

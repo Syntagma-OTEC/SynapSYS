@@ -76,9 +76,6 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
-    /** @return How long is left, as the status line says it: minutes, hours or days, rounded up. */
-    static QString leftText(qint64 ms);
-
     /** @brief The accounts being listed. */
     AdminUserModel* model_;
 

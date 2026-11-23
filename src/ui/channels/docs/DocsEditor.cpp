@@ -3,6 +3,7 @@
 
 #include "DocsPageView.h"
 #include "src/model/Docs.h"
+#include "src/ui/base/Icons.h"
 #include "src/ui/base/widgets/FlowRow.h"
 #include "src/ui/chat/markdown/MarkdownHighlighter.h"
 #include "src/content/DocsText.h"
@@ -13,12 +14,10 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStackedWidget>
-#include <QSvgRenderer>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QVBoxLayout>
@@ -39,21 +38,7 @@ namespace {
 
     /** @return One of the tools' icons, in @p colour, sharp at @p ratio. */
     QIcon toolIcon(const QString& name, const QColor& colour, qreal ratio) {
-        QPixmap pm(QSize(kToolIcon, kToolIcon) * ratio);
-        pm.fill(Qt::transparent);
-        pm.setDevicePixelRatio(ratio);
-
-        QSvgRenderer renderer(QStringLiteral(":/icons/assets/icons/docs-tools/") + name + QStringLiteral(".svg"));
-        if (renderer.isValid()) {
-            QPainter p(&pm);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            renderer.render(&p, QRectF(0, 0, kToolIcon, kToolIcon));
-
-            // The files ship their own grey; painted over so the icon follows the theme.
-            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            p.fillRect(QRectF(0, 0, kToolIcon, kToolIcon), colour);
-        }
-        return QIcon(pm);
+        return QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/docs-tools/") + name + QStringLiteral(".svg"), kToolIcon, colour, ratio));
     }
 
     /** @brief A tool: its icon, its name in its tooltip; as small as the icon allows. */

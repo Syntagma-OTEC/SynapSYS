@@ -97,7 +97,7 @@ PrivateAccessBox::PrivateAccessBox(const Look& look, QWidget* parent) : QFrame(p
         r->setSpacing(10);
 
         // The dot as on the left: round for a role, square for a member.
-        r->addWidget(new Dot(s.colour.isValid() ? s.colour : colour("text-disabled"), s.who.member, row));
+        r->addWidget(new Dot(s.colour.isValid() ? s.colour : token("text-disabled"), s.who.member, row));
 
         auto* name = synapsys::ui::plainLabel(new QLabel(s.name, row));
         name->setObjectName(QStringLiteral("permissionName"));

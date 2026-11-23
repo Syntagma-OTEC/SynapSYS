@@ -3,6 +3,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/crypto/ApoptosisCode.h"
+#include "src/ui/base/Style.h"
 
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -11,7 +12,6 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 namespace {
@@ -141,9 +141,7 @@ void OwnCodeDialog::refresh() {
     for (int i = 0; i < RuleCount; ++i) {
         rules_[i].mark->setPixmap(met[i] ? synapsys::ui::tintedIcon(u"check", QStringLiteral("status-online")).pixmap(12, 12)
                                          : dot(devicePixelRatioF()));
-        rules_[i].text->setProperty("met", met[i]);
-        rules_[i].text->style()->unpolish(rules_[i].text);
-        rules_[i].text->style()->polish(rules_[i].text);
+        synapsys::ui::setStyleProperty(rules_[i].text, "met", met[i]);
     }
 
     save_->setEnabled(check.passes() && !password_->text().isEmpty());

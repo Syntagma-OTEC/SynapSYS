@@ -1,8 +1,8 @@
 #include "ReflexMenuPopup.h"
 #include "src/theme/Typography.h"
 
+#include "src/ui/base/Style.h"
 #include "src/ui/shell/PopupArea.h"
-#include "src/theme/ThemeColors.h"
 
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -28,11 +28,11 @@ namespace {
     constexpr int kButtonH = 28;
     constexpr int kRadius = 8;
 
-    QColor colour(const char* token) { return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(token)); }
+    using synapsys::ui::token;
 
     /** @return The accent lightened toward white, for the dot in a round mark that is on. */
     QColor softAccent() {
-        const QColor a = colour("accent"), w = colour("selected-text");
+        const QColor a = token("accent"), w = token("selected-text");
         return QColor::fromRgbF(a.redF() * 0.4 + w.redF() * 0.6, a.greenF() * 0.4 + w.greenF() * 0.6, a.blueF() * 0.4 + w.blueF() * 0.6);
     }
 }
@@ -139,8 +139,8 @@ void ReflexMenuPopup::paintEvent(QPaintEvent*) {
         p.setBrush(shade);
         p.drawRoundedRect(QRectF(box).adjusted(-i, -i + 4, i, i + 4), kRadius + i, kRadius + i);
     }
-    p.setPen(QPen(colour("border-hover"), 1));
-    p.setBrush(colour("bg-elevated"));
+    p.setPen(QPen(token("border-hover"), 1));
+    p.setBrush(token("bg-elevated"));
     p.drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
 
     // The rows: the one under the pointer or the keys lit, each a mark, the role's colour and its name.
@@ -157,13 +157,13 @@ void ReflexMenuPopup::paintEvent(QPaintEvent*) {
         const bool on = ticked_.contains(rows_[i].id);
         if (i == current_) {
             p.setPen(Qt::NoPen);
-            p.setBrush(colour("hover-surface"));
+            p.setBrush(token("hover-surface"));
             p.drawRoundedRect(QRectF(r), 6, 6);
         }
 
         const QRectF mark(r.left() + 10 + 1, r.center().y() - kMark / 2.0 + 1, kMark - 2, kMark - 2);
         if (!several_) {
-            p.setPen(QPen(on ? colour("accent") : colour("text-disabled"), 2));
+            p.setPen(QPen(on ? token("accent") : token("text-disabled"), 2));
             p.setBrush(Qt::NoBrush);
             p.drawEllipse(mark);
             if (on) {
@@ -172,15 +172,15 @@ void ReflexMenuPopup::paintEvent(QPaintEvent*) {
                 p.drawEllipse(QRectF(mark.center().x() - 3, mark.center().y() - 3, 6, 6));
             }
         } else {
-            p.setPen(QPen(on ? colour("accent") : colour("text-disabled"), 2));
-            p.setBrush(on ? colour("accent") : QColor(Qt::transparent));
+            p.setPen(QPen(on ? token("accent") : token("text-disabled"), 2));
+            p.setBrush(on ? token("accent") : QColor(Qt::transparent));
             p.drawRoundedRect(mark, 3, 3);
             if (on) {
                 QPainterPath tick;
                 tick.moveTo(mark.left() + 2.5, mark.center().y() + 0.2);
                 tick.lineTo(mark.left() + 5, mark.bottom() - 2.8);
                 tick.lineTo(mark.right() - 2.2, mark.top() + 2.8);
-                p.setPen(QPen(colour("selected-text"), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p.setPen(QPen(token("selected-text"), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
                 p.setBrush(Qt::NoBrush);
                 p.drawPath(tick);
             }
@@ -189,11 +189,11 @@ void ReflexMenuPopup::paintEvent(QPaintEvent*) {
         // A role without a colour of its own shows the one names have.
         const int dotLeft = r.left() + 10 + kMark + 10;
         p.setPen(Qt::NoPen);
-        p.setBrush(rows_[i].color ? QColor::fromRgb(rows_[i].color) : colour("text-muted"));
+        p.setBrush(rows_[i].color ? QColor::fromRgb(rows_[i].color) : token("text-muted"));
         p.drawEllipse(QRectF(dotLeft, r.center().y() - kDot / 2.0 + 0.5, kDot, kDot));
 
         const QRect text(dotLeft + kDot + 10, r.top(), r.right() - dotLeft - kDot - 20, r.height());
-        p.setPen(colour("text-bright"));
+        p.setPen(token("text-bright"));
         p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(rows_[i].name, Qt::ElideRight, text.width()));
     }
     p.restore();
@@ -204,19 +204,19 @@ void ReflexMenuPopup::paintEvent(QPaintEvent*) {
         small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
         const QRect cancel = cancelRect(), apply = applyRect();
         const bool overCancel = cancel.contains(pointer_), overApply = apply.contains(pointer_);
-        p.setPen(QPen(colour(overCancel ? "border-hover" : "border"), 1));
-        p.setBrush(overCancel ? colour("hover-surface") : QColor(Qt::transparent));
+        p.setPen(QPen(token(overCancel ? "border-hover" : "border"), 1));
+        p.setBrush(overCancel ? token("hover-surface") : QColor(Qt::transparent));
         p.drawRoundedRect(QRectF(cancel).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
         p.setFont(small);
-        p.setPen(colour("text-primary"));
+        p.setPen(token("text-primary"));
         p.drawText(cancel, Qt::AlignCenter, tr("button.cancel"));
 
         p.setPen(Qt::NoPen);
-        p.setBrush(colour(overApply ? "accent-hover" : "accent"));
+        p.setBrush(token(overApply ? "accent-hover" : "accent"));
         p.drawRoundedRect(QRectF(apply), 7, 7);
         small.setWeight(QFont::DemiBold);
         p.setFont(small);
-        p.setPen(colour("selected-text"));
+        p.setPen(token("selected-text"));
         p.drawText(apply, Qt::AlignCenter, tr("button.apply"));
     }
 }

@@ -9,6 +9,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/plexus/PlexusBadge.h"
 #include "src/ui/plexus/PersonPicture.h"
@@ -18,7 +19,6 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 using synapsys::controller::plexusui::To;
@@ -208,9 +208,7 @@ void NewMessageDialog::refresh() {
         const bool on = (remote || reading_.kind == To::Kind::NotLinked || reading_.kind == To::Kind::Empty)
                         && !reading_.alias.isEmpty() && chip->property("alias").toString() == reading_.alias;
         if (chip->property("on").toBool() == on) continue;
-        chip->setProperty("on", on);
-        chip->style()->unpolish(chip);
-        chip->style()->polish(chip);
+        synapsys::ui::setStyleProperty(chip, "on", on);
     }
 
     // One call each: names holding "%2" stay names.

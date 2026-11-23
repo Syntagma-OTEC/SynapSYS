@@ -4,6 +4,7 @@
 #include "src/theme/Typography.h"
 #include "src/ui/base/Avatars.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
@@ -133,14 +134,6 @@ namespace {
         return State::Connecting;
     }
 
-    /** @return The monospace face fingerprints are shown in, in @p role's size. */
-    QFont monospace(Text role) {
-        QFont mono(QStringLiteral("monospace"));
-        mono.setStyleHint(QFont::Monospace);
-        mono.setPixelSize(synapsys::theme::textSize(role));
-        return mono;
-    }
-
     /** @return A label of plain text with an object name for the style sheet. */
     QLabel* label(const QString& text, const char* objectName, QWidget* parent) {
         auto* l = synapsys::ui::plainLabel(new QLabel(text, parent));
@@ -250,7 +243,7 @@ void PlexusSection::buildAddCard(QVBoxLayout* column) {
     fingerprint_ = new QLineEdit(addCard_);
     fingerprint_->setObjectName("plexusField");
     fingerprint_->setProperty("mono", true);
-    fingerprint_->setFont(monospace(Text::FinePrint));
+    fingerprint_->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
 
     // Room for the whole fingerprint with colons between its groups, and a few spaces more.
     fingerprint_->setMaxLength(plexus::kFingerprintHexLength + 2 * 16);
@@ -319,7 +312,7 @@ void PlexusSection::buildOwnCard(QVBoxLayout* column) {
 
     // Two lines of eight groups, wrapped between groups where narrower: never cut short.
     ownFingerprintText_ = label(QString(), "plexusOwnFingerprint", ownCard_);
-    ownFingerprintText_->setFont(monospace(Text::Meta));
+    ownFingerprintText_->setFont(synapsys::theme::monospaceFont(Text::Meta));
     ownFingerprintText_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     ownFingerprintText_->setWordWrap(true);   // narrower than eight groups: more lines, never cut short
     v->addWidget(ownFingerprintText_);
@@ -436,7 +429,7 @@ void PlexusSection::buildFooter(QVBoxLayout* column) {
 
     footerLead_ = label(QString(), "plexusFooterText", footer_);
     footerCommands_ = label(QString(), "plexusFooterCommands", footer_);
-    footerCommands_->setFont(monospace(Text::FinePrint));
+    footerCommands_->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
     footerCommands_->setWordWrap(true);
     footerCommands_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     footerAudit_ = label(QString(), "plexusFooterText", footer_);
@@ -1058,15 +1051,6 @@ QString PlexusSection::stateText(const Link& link) const {
                                     : tr("label.plexusStateUnreachableSinceError").arg(since, link.lastError);
 }
 
-QString PlexusSection::ageText(qint64 ms) const {
-    const qint64 seconds = std::max<qint64>(0, (QDateTime::currentMSecsSinceEpoch() - ms) / 1000);
-    if (seconds < 60) return tr("label.plexusAgeNow");
-    if (seconds < 3600) return tr("label.plexusAgeMinutes").arg(seconds / 60);
-    if (seconds < 86400) return tr("label.plexusAgeHours").arg(seconds / 3600);
-    const qint64 days = seconds / 86400;
-    return days == 1 ? tr("label.plexusAgeDay") : tr("label.plexusAgeDays").arg(days);
-}
-
 PlexusSection::Row PlexusSection::makeRow(const Link& link) {
     Row row;
     row.widget = new QWidget(table_);
@@ -1106,7 +1090,7 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
         ? tr("label.plexusNewKey").arg(plexus::fingerprintShown(link.pendingFingerprint, kShortGroups - 1))
         : plexus::fingerprintShown(link.fingerprint, kShortGroups);
     row.fingerprint = label(shownFingerprint, "plexusFingerprint", row.widget);
-    row.fingerprint->setFont(monospace(Text::FinePrint));
+    row.fingerprint->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
     row.fingerprint->setProperty("keyChanged", keyChanged);
     row.fingerprint->setToolTip(synapsys::ui::plainToolTip(
         plexus::fingerprintShown(keyChanged ? link.pendingFingerprint : link.fingerprint)));
@@ -1143,7 +1127,7 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
     const bool held = link.state == State::KeyChanged || link.state == State::Paused || link.state == State::Blocked;
     if (link.queued == 0) row.queuedWide = QStringLiteral("0");
     else if (held) row.queuedWide = tr("label.plexusQueuedHeld").arg(link.queued);
-    else if (link.oldestQueuedMs > 0) row.queuedWide = tr("label.plexusQueuedAge").arg(QString::number(link.queued), ageText(link.oldestQueuedMs));
+    else if (link.oldestQueuedMs > 0) row.queuedWide = tr("label.plexusQueuedAge").arg(QString::number(link.queued), synapsys::ui::TimeText::ago(link.oldestQueuedMs));
     else row.queuedWide = QString::number(link.queued);
     row.queuedNarrow = tr("label.plexusQueuedNarrow").arg(row.queuedWide);
     row.queued = label(row.queuedWide, "plexusQueued", row.widget);
@@ -1248,7 +1232,7 @@ void PlexusSection::refresh() {
         h->addWidget(name, 1);
         if (!server.alias.isEmpty()) {
             QLabel* fp = label(plexus::fingerprintShown(server.fingerprint, kShortGroups), "plexusPanelFingerprint", line);
-            fp->setFont(monospace(Text::FinePrint));
+            fp->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
             h->addWidget(fp);
         }
 

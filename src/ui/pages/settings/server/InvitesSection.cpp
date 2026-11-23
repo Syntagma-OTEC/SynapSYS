@@ -3,6 +3,8 @@
 
 #include "src/prefs/DateTimeFormat.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/widgets/EmptyStateIcon.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/pages/settings/SettingsCard.h"
 #include "src/ui/base/PlainText.h"
@@ -14,7 +16,6 @@
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QDateTime>
-#include <QFontDatabase>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -23,7 +24,6 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QSpinBox>
-#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -39,43 +39,7 @@ namespace {
     /** @brief Most invites shown: as many as the server lets wait at once. */
     constexpr int kInvitesShown = 200;
 
-    /** @brief Edge of the empty state's icon. */
-    constexpr int kEmptyIcon = 28;
-
-    /** @return The system's fixed-width font, for what has to be copied letter for letter. */
-    QFont monospace() {
-        QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font = synapsys::theme::textFont(synapsys::theme::Text::Heading, font);
-        return font;
-    }
-
-    /** @brief Sets a property and lets the style sheet see it. */
-    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
-        if (widget->property(name) == value) return;
-        widget->setProperty(name, value);
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-    }
-
-    /**
-     * @class EmptyIcon
-     * @brief An icon in the theme's muted colour, looked up whenever it is painted, so a theme change reaches it.
-     */
-    class EmptyIcon : public QLabel {
-    public:
-        EmptyIcon(QStringView name, QWidget* parent) : QLabel(parent), icon_(synapsys::ui::themedIcon(name)) {
-            setFixedSize(kEmptyIcon, kEmptyIcon);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter painter(this);
-            icon_.paint(&painter, rect());
-        }
-
-    private:
-        QIcon icon_;
-    };
+    using synapsys::ui::setStyleProperty;
 
     /** @brief A card's chips on as many lines as the width needs, on one while there is room. */
     FlowRow* chipRow(const char* objectName, QWidget* parent) {
@@ -223,7 +187,7 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
     auto* emptyCreate = synapsys::ui::settingsButton("secondary", empty_);
     emptyCreate->setText(tr("dialog.invite.create.button"));
     connect(emptyCreate, &QPushButton::clicked, this, &InvitesSection::create);
-    emptyLayout->addWidget(new EmptyIcon(u"ticket", empty_), 0, Qt::AlignHCenter);
+    emptyLayout->addWidget(new synapsys::ui::EmptyStateIcon(u"ticket", empty_), 0, Qt::AlignHCenter);
     emptyLayout->addWidget(emptyText);
     emptyLayout->addWidget(emptyCreate, 0, Qt::AlignHCenter);
     listCard_->addBlock(empty_);
@@ -387,7 +351,7 @@ void InvitesSection::addInvite(const QString& code, const QDateTime& expires, co
     // The code is the server's text: shown as it is, never as markup.
     auto* codeLabel = synapsys::ui::plainLabel(new QLabel(code, row));
     codeLabel->setObjectName("inviteRowCode");
-    codeLabel->setFont(monospace());
+    codeLabel->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Heading, QFont::DemiBold));
     codeLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
     auto* info = synapsys::ui::plainLabel(new QLabel(row));

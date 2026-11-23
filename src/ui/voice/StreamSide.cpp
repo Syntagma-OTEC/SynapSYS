@@ -1,10 +1,10 @@
 #include "StreamSide.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "VoicePainting.h"
 #include "src/theme/DisplayPrefs.h"
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
 
@@ -28,9 +28,7 @@ namespace {
     constexpr int kHeading = 32;
     constexpr int kIcon = 16;
 
-    QColor token(const char* name) {
-        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
-    }
+    using synapsys::ui::token;
 
     QString t(const char* key) {
         return QCoreApplication::translate("StreamSide", key);

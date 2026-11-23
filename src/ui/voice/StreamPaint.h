@@ -4,8 +4,8 @@
 #include "src/theme/Typography.h"
 #include "VoicePainting.h"
 #include "src/theme/DisplayPrefs.h"
-#include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -27,9 +27,7 @@ namespace streampaint {
     inline constexpr int kControl = 46;
     inline constexpr int kControlIcon = 24;  ///< A round control's icon; larger than the board's 20, as asked.
 
-    inline QColor token(const char* name) {
-        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
-    }
+    using synapsys::ui::token;
 
     inline QString t(const char* key, int n = -1) {
         return QCoreApplication::translate("StreamPanel", key, nullptr, n);

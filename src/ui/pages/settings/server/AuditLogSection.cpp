@@ -4,6 +4,7 @@
 #include "src/model/Role.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/ui/base/widgets/FlowRow.h"
 #include "AdminUserModel.h"
@@ -666,10 +667,7 @@ QString AuditLogSection::moment(const QJsonValue& msText) {
 }
 
 QString AuditLogSection::slowLength(int seconds) {
-    if (seconds <= 0) return tr("audit.detail.slowOff");
-    if (seconds < 60) return tr("audit.detail.seconds").arg(seconds);
-    if (seconds < 3600) return tr("audit.detail.minutes").arg(seconds / 60);
-    return tr("audit.detail.hours").arg(seconds / 3600);
+    return seconds <= 0 ? tr("audit.detail.slowOff") : synapsys::ui::TimeText::shortLength(seconds * 1000LL);
 }
 
 QString AuditLogSection::summary(const QJsonObject& entry) {

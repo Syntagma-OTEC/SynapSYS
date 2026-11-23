@@ -2,15 +2,14 @@
 #include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 
 #include <QEvent>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QStyle>
 #include <QToolButton>
 
 using synapsys::theme::DisplayPrefs;
@@ -26,9 +25,7 @@ namespace {
     constexpr int kShareIcon = 18;
     constexpr int kGap = 4;  // Between Share screen and Leave: the column is narrow.
 
-    QColor token(const char* name) {
-        return synapsys::theme::ThemeColors::instance().color(QString::fromLatin1(name));
-    }
+    using synapsys::ui::token;
 }
 
 VoiceConnectedPanel::VoiceConnectedPanel(QWidget* parent) : QFrame(parent) {
@@ -89,9 +86,7 @@ void VoiceConnectedPanel::setShare(bool shown, bool sharing, bool enabled, const
     share_->setIcon(synapsys::ui::tintedIcon(sharing ? u"screen-stop" : u"screen-share",
                                              sharing ? QStringLiteral("bg-base") : QStringLiteral("text-primary")));
     if (share_->property("sharing").toBool() != sharing) {
-        share_->setProperty("sharing", sharing);
-        share_->style()->unpolish(share_);
-        share_->style()->polish(share_);
+        synapsys::ui::setStyleProperty(share_, "sharing", sharing);
     }
     share_->setEnabled(enabled);
     if (share_->isVisible() != shown) {

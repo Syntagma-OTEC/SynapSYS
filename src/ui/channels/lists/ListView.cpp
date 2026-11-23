@@ -2,11 +2,11 @@
 #include "src/ui/base/Avatars.h"
 #include "src/theme/Typography.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/media/AvatarCache.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QDropEvent>
@@ -38,10 +38,7 @@ namespace {
     constexpr int kCardGap = 8;
     constexpr int kAvatar = 22;
 
-    QColor themed(const char* role, const QColor& fallback) {
-        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-        return c.isValid() ? c : fallback;
-    }
+    using synapsys::ui::token;
 
     /** @brief The vote mark: a triangle drawn, not a glyph, so it sits on the text's middle in any font. */
     void paintVoteMark(QPainter* painter, const QRectF& box, const QColor& colour) {
@@ -83,7 +80,7 @@ namespace {
             const ListView::Card& c = *it;
 
             const QColor ink = option.palette.text().color();
-            const QColor muted = themed("text-muted", ink);
+            const QColor muted = token("text-muted");
             const bool open = c.id == *open_;
             const bool pointed = option.state & QStyle::State_MouseOver;
 
@@ -92,14 +89,14 @@ namespace {
 
             // The card, outlined in the accent while it is the one open.
             const QRectF card = QRectF(option.rect).adjusted(open ? 1 : 0.5, open ? 1 : 0.5, open ? -1 : -0.5, -kCardGap - (open ? 1 : 0.5));
-            painter->setPen(open ? QPen(themed("accent", ink), 2) : QPen(themed(pointed ? "border-hover" : "border", muted), 1));
-            painter->setBrush(themed("bg-elevated", option.palette.base().color()));
+            painter->setPen(open ? QPen(token("accent"), 2) : QPen(token(pointed ? "border-hover" : "border"), 1));
+            painter->setBrush(token("bg-elevated"));
             painter->drawRoundedRect(card, 8, 8);
 
             // Its title, as many lines as it takes.
             const QRect inner = option.rect.adjusted(kCardPadX, kCardPadY, -kCardPadX, -kCardGap - kCardPadY);
             painter->setFont(option.font);
-            painter->setPen(themed("text-bright", ink));
+            painter->setPen(token("text-bright"));
             const QRect titleBox = QFontMetrics(option.font).boundingRect(QRect(inner.left(), inner.top(), inner.width(), 10000),
                                                                            Qt::TextWordWrap, c.title);
             painter->drawText(QRect(inner.left(), inner.top(), inner.width(), titleBox.height()), Qt::TextWordWrap, c.title);
@@ -115,7 +112,7 @@ namespace {
             if (!c.label.isEmpty()) {
                 const QString name = sm.elidedText(c.label, Qt::ElideRight, inner.width() / 2);
                 const QRectF pill(x, mid - sm.height() / 2.0 - 1, sm.horizontalAdvance(name) + 16, sm.height() + 2);
-                painter->setPen(QPen(c.labelColour.isValid() ? c.labelColour : themed("border", muted), 1));
+                painter->setPen(QPen(c.labelColour.isValid() ? c.labelColour : token("border"), 1));
                 painter->setBrush(Qt::NoBrush);
                 painter->drawRoundedRect(pill.adjusted(0.5, 0.5, -0.5, -0.5), pill.height() / 2, pill.height() / 2);
                 painter->setPen(muted);
@@ -124,7 +121,7 @@ namespace {
             }
 
             // The votes: the mark as tall as the digits, centred on them.
-            const QColor voteColour = c.voted ? themed("accent", ink) : muted;
+            const QColor voteColour = c.voted ? token("accent") : muted;
             // The digits' middle, not the line's: half their height above the baseline the line centres.
             const QFontMetricsF smf(small);
             const qreal digitsMid = mid - smf.height() / 2.0 + smf.ascent() - smf.capHeight() / 2.0;

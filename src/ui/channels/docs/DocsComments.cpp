@@ -2,6 +2,7 @@
 
 #include "src/model/Docs.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/ui/base/PlainText.h"
 
@@ -13,7 +14,6 @@
 #include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -258,9 +258,7 @@ QWidget* DocsThreadCard::entryWidget(const Entry& entry, bool reply) {
 
 void DocsThreadCard::setCurrent(bool current) {
     if (property("current").toBool() == current) return;
-    setProperty("current", current);
-    style()->unpolish(this);
-    style()->polish(this);
+    synapsys::ui::setStyleProperty(this, "current", current);
 }
 
 void DocsThreadCard::mouseReleaseEvent(QMouseEvent* event) {

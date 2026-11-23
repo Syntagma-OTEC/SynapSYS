@@ -1,9 +1,10 @@
 #include "MediaView.h"
+#include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/widgets/CurrentPageStack.h"
 #include "CoverArt.h"
@@ -77,17 +78,14 @@ namespace {
     const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
     const QLatin1String kMoreIcon(":/icons/assets/icons/more.svg");
 
-    QColor themed(const char* role, const QColor& fallback = QColor(Qt::gray)) {
-        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-        return c.isValid() ? c : fallback;
-    }
+    using synapsys::ui::token;
 
     QPushButton* outlinedButton(const QString& words, const QString& icon, QWidget* parent) {
         auto* b = new QPushButton(words, parent);
         b->setObjectName(QStringLiteral("mediaOutlined"));
         b->setCursor(Qt::PointingHandCursor);
         if (!icon.isEmpty()) {
-            b->setIcon(QIcon(UiMessageDelegate::tintedIcon(icon, 15, themed("text-primary"))));
+            b->setIcon(QIcon(synapsys::ui::tintedIcon(icon, 15, token("text-primary"))));
             b->setIconSize(QSize(15, 15));
         }
         return b;
@@ -156,7 +154,7 @@ protected:
 
         QPainterPath ground;
         ground.addRoundedRect(QRectF(rect()), 8, 8);
-        p.fillPath(ground, themed("bg-base"));
+        p.fillPath(ground, token("bg-base"));
         p.setClipPath(ground);
 
         // The picture whole, in the middle; a glyph while it comes, or if it cannot.
@@ -190,7 +188,7 @@ protected:
             const int glyph = sound ? 64 : 40;
             const int lift = playMark_ ? 84 : 0;
             p.drawPixmap(QRect((width() - glyph) / 2, (height() - glyph) / 2 - lift, glyph, glyph),
-                         UiMessageDelegate::tintedIcon(glyph_, glyph, themed(sound && current_ ? "accent" : "text-faint")));
+                         synapsys::ui::tintedIcon(glyph_, glyph, token(sound && current_ ? "accent" : "text-faint")));
         }
 
         // A video's: the board's play mark, on a dark disc where there is a poster under it.
@@ -200,9 +198,9 @@ protected:
             const QRectF circle((width() - disc) / 2.0, (height() - disc) / 2.0, disc, disc);
             const bool pointed = underMouse();
             if (drawn || sound) {
-                QColor shade = themed(sound && !drawn ? (pointed ? "hover-surface" : "bg-elevated") : "bg-base");
+                QColor shade = token(sound && !drawn ? (pointed ? "hover-surface" : "bg-elevated") : "bg-base");
                 if (drawn) shade.setAlpha(170);
-                p.setPen(sound && !drawn ? QPen(themed(pointed ? "border-hover" : "border"), 1) : QPen(Qt::NoPen));
+                p.setPen(sound && !drawn ? QPen(token(pointed ? "border-hover" : "border"), 1) : QPen(Qt::NoPen));
                 p.setBrush(shade);
                 p.drawEllipse(circle);
             }
@@ -210,8 +208,8 @@ protected:
             const bool pause = sound && playing_;
             const int glyph = sound ? 40 : 56;
             p.drawPixmap(QRect((width() - glyph) / 2 + (pause ? 0 : glyph / 18), (height() - glyph) / 2, glyph, glyph),
-                         UiMessageDelegate::tintedIcon(pause ? kPauseIcon : kPlayIcon, glyph,
-                                                       themed(drawn || sound ? "text-bright" : "text-faint")));
+                         synapsys::ui::tintedIcon(pause ? kPauseIcon : kPlayIcon, glyph,
+                                                       token(drawn || sound ? "text-bright" : "text-faint")));
         }
     }
 
@@ -263,7 +261,7 @@ public:
 
         QPainterPath shape;
         shape.addRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-        painter->fillPath(shape, themed("bg-elevated"));
+        painter->fillPath(shape, token("bg-elevated"));
         painter->setClipPath(shape);
 
         // Its picture, filling the tile and cut to it; a sound without one, its gradient.
@@ -286,27 +284,27 @@ public:
         const QRect middle(tile.center().x() - glyph / 2, tile.center().y() - glyph / 2 - 8, glyph, glyph);
         if (item->kind == MediaView::Kind::Video) {
             if (drawn) {
-                QColor shade = themed("bg-base");
+                QColor shade = token("bg-base");
                 shade.setAlpha(170);
                 painter->setPen(Qt::NoPen);
                 painter->setBrush(shade);
                 painter->drawEllipse(QRectF(middle).adjusted(-9, -9, 9, 9));
             }
-            painter->drawPixmap(middle.translated(1, 0), UiMessageDelegate::tintedIcon(kPlayIcon, glyph, themed(drawn ? "text-bright" : "text-faint")));
+            painter->drawPixmap(middle.translated(1, 0), synapsys::ui::tintedIcon(kPlayIcon, glyph, token(drawn ? "text-bright" : "text-faint")));
         } else if (!drawn) {
-            painter->drawPixmap(middle, UiMessageDelegate::tintedIcon(item->kind == MediaView::Kind::Link ? kExternalIcon : kPictureIcon,
-                                                                     glyph, themed("text-faint")));
+            painter->drawPixmap(middle, synapsys::ui::tintedIcon(item->kind == MediaView::Kind::Link ? kExternalIcon : kPictureIcon,
+                                                                     glyph, token("text-faint")));
         }
 
         // A sound, on its cover or its gradient: its mark in a corner, so it is not taken for a picture.
         if (item->kind == MediaView::Kind::Audio && drawn) {
             const QRect badge(tile.left() + 6, tile.top() + 6, 20, 20);
-            QColor shade = themed("bg-base");
+            QColor shade = token("bg-base");
             shade.setAlpha(200);
             painter->setPen(Qt::NoPen);
             painter->setBrush(shade);
             painter->drawRoundedRect(badge, 4, 4);
-            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), UiMessageDelegate::tintedIcon(kWaveIcon, 14, themed("text-bright")));
+            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), synapsys::ui::tintedIcon(kWaveIcon, 14, token("text-bright")));
         }
 
         // A video's length, and a link's mark, in a corner.
@@ -320,23 +318,23 @@ public:
         if (lengthMs > 0) {
             const QString length = FileGlyph::durationText(lengthMs);
             const QRect badge(tile.right() - sm.horizontalAdvance(length) - 14, tile.top() + 6, sm.horizontalAdvance(length) + 8, sm.height() + 2);
-            QColor shade = themed("bg-base");
+            QColor shade = token("bg-base");
             shade.setAlpha(200);
             painter->setPen(Qt::NoPen);
             painter->setBrush(shade);
             painter->drawRoundedRect(badge, 4, 4);
-            painter->setPen(themed("text-bright"));
+            painter->setPen(token("text-bright"));
             painter->drawText(badge, Qt::AlignCenter, length);
         }
 
         if (item->kind == MediaView::Kind::Link && drawn) {
             const QRect badge(tile.right() - 26, tile.top() + 6, 20, 20);
-            QColor shade = themed("bg-base");
+            QColor shade = token("bg-base");
             shade.setAlpha(200);
             painter->setPen(Qt::NoPen);
             painter->setBrush(shade);
             painter->drawRoundedRect(badge, 4, 4);
-            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), UiMessageDelegate::tintedIcon(kExternalIcon, 14, themed("text-bright")));
+            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), synapsys::ui::tintedIcon(kExternalIcon, 14, token("text-bright")));
         }
 
         // Its title, along its foot, as large as a list's words.
@@ -346,10 +344,10 @@ public:
         painter->setFont(caption);
         const int bar = cm.height() + 10;
         const QRect foot(tile.left(), tile.bottom() - bar + 1, tile.width(), bar);
-        QColor shade = themed("bg-base");
+        QColor shade = token("bg-base");
         shade.setAlpha(205);
         painter->fillRect(foot, shade);
-        painter->setPen(themed("text-primary"));
+        painter->setPen(token("text-primary"));
         painter->drawText(foot.adjusted(8, 0, -8, 0), Qt::AlignLeft | Qt::AlignVCenter,
                           cm.elidedText(item->title, Qt::ElideRight, foot.width() - 16));
 
@@ -357,10 +355,10 @@ public:
         painter->setClipping(false);
         painter->setBrush(Qt::NoBrush);
         if (current) {
-            painter->setPen(QPen(themed("accent"), 2));
+            painter->setPen(QPen(token("accent"), 2));
             painter->drawRoundedRect(QRectF(tile).adjusted(1, 1, -1, -1), 6, 6);
         } else {
-            painter->setPen(QPen(themed(pointed ? "border-hover" : "border"), 1));
+            painter->setPen(QPen(token(pointed ? "border-hover" : "border"), 1));
             painter->drawRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
         }
         painter->restore();
@@ -483,20 +481,20 @@ protected:
             const bool over = chip.rect.contains(pointer_);
             const QRectF edge = QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5);
             if (chip.key.isEmpty()) {
-                p.setPen(QPen(themed(over ? "border-hover" : "border"), 1));
-                p.setBrush(themed("bg-elevated"));
+                p.setPen(QPen(token(over ? "border-hover" : "border"), 1));
+                p.setBrush(token("bg-elevated"));
                 p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
-                QColor tint = themed("text-primary");
+                QColor tint = token("text-primary");
                 tint.setAlpha(over ? 255 : 165);
                 const int icon = kChipEmoji - 2;
                 p.drawPixmap(QRect(chip.rect.center() - QPoint(icon / 2 - 1, icon / 2 - 1), QSize(icon, icon)),
-                             UiMessageDelegate::tintedIcon(kReactIcon, icon, tint));
+                             synapsys::ui::tintedIcon(kReactIcon, icon, tint));
                 continue;
             }
 
-            QColor fill = chip.mine ? themed("accent") : themed("bg-elevated");
+            QColor fill = chip.mine ? token("accent") : token("bg-elevated");
             if (chip.mine) fill.setAlpha(55);
-            p.setPen(QPen(chip.mine ? themed("accent") : themed(over ? "border-hover" : "border"), 1));
+            p.setPen(QPen(chip.mine ? token("accent") : token(over ? "border-hover" : "border"), 1));
             p.setBrush(fill);
             p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
 
@@ -505,7 +503,7 @@ protected:
                                                   chip.key, ratio);
 
             p.setFont(count);
-            p.setPen(themed(chip.mine ? "text-bright" : "text-primary"));
+            p.setPen(token(chip.mine ? "text-bright" : "text-primary"));
             p.drawText(QPointF(chip.rect.left() + 8 + kChipEmoji + 5, middle + QFontMetricsF(count).capHeight() / 2),
                        QString::number(chip.count));
         }
@@ -688,7 +686,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     menu_->setObjectName(QStringLiteral("mediaMenu"));
     menu_->setCursor(Qt::PointingHandCursor);
     menu_->setToolTip(text("tooltip.mediaMenu"));
-    menu_->setIcon(QIcon(UiMessageDelegate::tintedIcon(kMoreIcon, 16, themed("text-muted"))));
+    menu_->setIcon(QIcon(synapsys::ui::tintedIcon(kMoreIcon, 16, token("text-muted"))));
     menu_->setIconSize(QSize(16, 16));
 
     popOut_ = outlinedButton(text("button.mediaPopOut"), kExternalIcon, viewer_);
@@ -768,7 +766,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     for (QLabel* l : { linkTitle_, linkDescription_ }) l->setWordWrap(true);
     auto* openLink = new QPushButton(text("button.mediaOpenLink"), linkCard_);
     openLink->setCursor(Qt::PointingHandCursor);
-    openLink->setIcon(QIcon(UiMessageDelegate::tintedIcon(kExternalIcon, 15, Qt::white)));
+    openLink->setIcon(QIcon(synapsys::ui::tintedIcon(kExternalIcon, 15, Qt::white)));
 
     // Its picture taking the room; without one, its words in the middle.
     linkColumn->addStretch(1);

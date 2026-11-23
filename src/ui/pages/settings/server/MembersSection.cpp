@@ -3,6 +3,8 @@
 
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/people/MemberItemDelegate.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/people/RolePicker.h"
@@ -29,7 +31,6 @@
 #include <QListView>
 #include <QPushButton>
 #include <QStackedWidget>
-#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -126,9 +127,7 @@ namespace {
         for (QWidget* row : rows) {
             const bool first = !before && !row->isHidden();
             if (row->property("first").toBool() != first) {
-                row->setProperty("first", first);
-                row->style()->unpolish(row);
-                row->style()->polish(row);
+                synapsys::ui::setStyleProperty(row, "first", first);
             }
             before = before || !row->isHidden();
         }
@@ -505,13 +504,6 @@ const AdminUserEntry* MembersSection::selectedEntry() const {
     return selectedUserId_ == 0 ? nullptr : model_->entryFor(selectedUserId_);
 }
 
-QString MembersSection::leftText(qint64 ms) {
-    const qint64 minutes = std::max<qint64>(1, (ms + 59999) / 60000);
-    if (minutes < 60) return tr("label.leftMinutes").arg(minutes);
-    if (minutes < 48 * 60) return tr("label.leftHours").arg((minutes + 59) / 60);
-    return tr("label.leftDays").arg((minutes + 1439) / 1440);
-}
-
 void MembersSection::offer(QPushButton* button, bool allowed, const QString& reason) {
     button->setEnabled(allowed);
     button->setToolTip(allowed ? QString() : reason);
@@ -688,7 +680,7 @@ void MembersSection::refreshDetail() {
     // A time-out in force, and how long it has left.
     const qint64 timeoutLeft = e->timedOutUntil - QDateTime::currentMSecsSinceEpoch();
     const bool timedOut = !e->banned && timeoutLeft > 0;
-    if (timedOut) status += QStringLiteral(" · ") + tr("label.statusTimedOut").arg(leftText(timeoutLeft));
+    if (timedOut) status += QStringLiteral(" · ") + tr("label.statusTimedOut").arg(synapsys::ui::TimeText::shortLength(timeoutLeft));
 
     QStringList line = { QStringLiteral("@") + e->username, status };
     if (e->createdAt.isValid())

@@ -1,5 +1,6 @@
 #include "ChatPage.h"
 #include "ChatColumns.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/CurrentPageStack.h"
 #include "src/ui/composer/CommandForm.h"
 #include "ui_chatPage.h"
@@ -496,9 +497,7 @@ void ChatPage::showRight(QWidget* page) {
         if (!button) continue;
         const bool open = page == pageOf(list);
         if (button->property("open").toBool() == open) continue;
-        button->setProperty("open", open);
-        button->style()->unpolish(button);
-        button->style()->polish(button);
+        synapsys::ui::setStyleProperty(button, "open", open);
     }
 }
 
@@ -678,8 +677,7 @@ void ChatPage::setFirstContactShown(bool shown, const QString& peerName, bool re
         firstContactText_->setProperty("remote", remote);
         firstContactCompare_->setProperty("remote", remote);
         for (QWidget* w : std::initializer_list<QWidget*>{ firstContactBanner_, firstContactText_, firstContactCompare_ }) {
-            w->style()->unpolish(w);
-            w->style()->polish(w);
+            synapsys::ui::repolish(w);
         }
         firstContactBanner_->layout()->setContentsMargins(14, remote ? 10 : 8, remote ? 14 : 10, remote ? 10 : 8);
         firstContactIcon_->setFixedSize(remote ? 18 : 16, remote ? 18 : 16);
@@ -710,9 +708,7 @@ void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName, con
     keyLogAlarmServer_ = warning ? QString() : serverName;
     for (QWidget* part : std::initializer_list<QWidget*>{ keyLogAlarm_, keyLogAlarmTitle_, keyLogAlarmText_, keyLogAlarmDetails_ }) {
         if (part->property("warning").toBool() == warning) continue;
-        part->setProperty("warning", warning);
-        part->style()->unpolish(part);
-        part->style()->polish(part);
+        synapsys::ui::setStyleProperty(part, "warning", warning);
     }
     if (warning) {
         keyLogAlarmTitle_->setText(tr("label.keyLogUnprovenTitle"));

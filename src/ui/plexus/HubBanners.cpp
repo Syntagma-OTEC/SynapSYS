@@ -9,6 +9,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/chat/UiMessageView.h"
 #include "src/prefs/DateTimeFormat.h"
 
@@ -19,7 +20,6 @@
 #include <QLabel>
 #include <QProgressBar>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -35,11 +35,7 @@ namespace {
         return l;
     }
 
-    /** @brief Styles @p w again after a property its rules read changed. */
-    void repolish(QWidget* w) {
-        w->style()->unpolish(w);
-        w->style()->polish(w);
-    }
+    using synapsys::ui::repolish;
 }
 
 HubBanners::HubBanners(QWidget* parent) : QWidget(parent) {
@@ -186,8 +182,7 @@ void HubBanners::setOffline(bool offline, const QString& host, const QString& hu
 
 void HubBanners::setMoving(const QString& title, const QString& line, qint64 done, qint64 total) {
     if (move_->property("moved").toBool()) {
-        move_->setProperty("moved", false);
-        repolish(move_);
+        synapsys::ui::setStyleProperty(move_, "moved", false);
         changeEvent(nullptr);
     }
     moveTitle_->setText(title);
@@ -205,8 +200,7 @@ void HubBanners::setMoving(const QString& title, const QString& line, qint64 don
 
 void HubBanners::setMovedNotice(const QString& title) {
     if (!move_->property("moved").toBool()) {
-        move_->setProperty("moved", true);
-        repolish(move_);
+        synapsys::ui::setStyleProperty(move_, "moved", true);
         changeEvent(nullptr);
     }
     moveTitle_->setText(title);

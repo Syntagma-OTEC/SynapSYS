@@ -4,6 +4,7 @@
 #include "src/theme/Typography.h"
 #include "src/ui/base/PlainText.h"
 #include "src/network/wire/PlexusFormat.h"
+#include "src/ui/base/Style.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -13,7 +14,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 namespace {
@@ -28,14 +28,6 @@ namespace {
         const QStringList groups = synapsys::ui::plexus::fingerprintGroups(fingerprint);
         if (groups.isEmpty()) return { synapsys::ui::plexus::fingerprintShown(fingerprint) };
         return { groups.mid(0, kGroupsPerLine).join(QLatin1Char(' ')), groups.mid(kGroupsPerLine).join(QLatin1Char(' ')) };
-    }
-
-    /** @return The monospace face fingerprints are compared in, in the hint's size. */
-    QFont monospace() {
-        QFont mono(QStringLiteral("monospace"));
-        mono.setStyleHint(QFont::Monospace);
-        mono.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::Meta));
-        return mono;
     }
 
     /** @return A label of the pop-up's own words, wrapped. */
@@ -105,7 +97,7 @@ PlexusKeyDialog::PlexusKeyDialog(const QString& alias, const QString& pinned, co
             auto* value = synapsys::ui::plainLabel(new QLabel(line, box));
             value->setObjectName(QStringLiteral("plexusKeyValue"));
             value->setProperty("presented", row == 1);
-            value->setFont(monospace());
+            value->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Meta));
             value->setTextInteractionFlags(Qt::TextSelectableByMouse);
             grid->addWidget(value, at++, 0);
         }
@@ -132,9 +124,7 @@ void PlexusKeyDialog::showEvent(QShowEvent* event) {
     for (QWidget* up = parentWidget(); up; up = up->parentWidget()) {
         if (up->objectName() != QLatin1String("overlayCard")) continue;
         if (!up->property("danger").toBool()) {
-            up->setProperty("danger", true);
-            up->style()->unpolish(up);
-            up->style()->polish(up);
+            synapsys::ui::setStyleProperty(up, "danger", true);
         }
         break;
     }
@@ -294,7 +284,7 @@ PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QSt
         auto* name = words(QCoreApplication::translate("PlexusSection", "label.plexusFieldFingerprint"), "plexusKeyField", this);
         field_ = new QLineEdit(this);
         field_->setObjectName(QStringLiteral("plexusServerBlockFingerprint"));
-        field_->setFont(monospace());
+        field_->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Meta));
         field_->setMaxLength(synapsys::ui::plexus::kFingerprintHexLength + 2 * 16);
         field_->setFixedHeight(32);
         name->setBuddy(field_);
@@ -304,7 +294,7 @@ PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QSt
     } else {
         fixed_ = synapsys::ui::plexus::fingerprintWire(fingerprint);
         auto* shown = words(synapsys::ui::plexus::fingerprintShown(fingerprint), "plexusKeyHint", this);
-        shown->setFont(monospace());
+        shown->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Meta));
         shown->setTextInteractionFlags(Qt::TextSelectableByMouse);
         v->addWidget(shown);
     }

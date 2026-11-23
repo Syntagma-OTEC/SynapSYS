@@ -6,6 +6,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "MessageController.h"
 #include "src/controllers/core/UiController.h"
+#include "src/ui/base/TimeText.h"
 #include "src/ui/chat/UiMessageModel.h"
 #include "src/ui/sidebar/ChannelTreeRoles.h"
 #include "src/ui/chat/UiMessageDelegate.h"
@@ -344,15 +345,6 @@ void ChannelController::applyChannelPermissions() {
 }
 
 namespace {
-    /** @return A length as the composer says it: seconds, minutes, hours or days, rounded up. */
-    QString lengthText(qint64 ms) {
-        const qint64 seconds = std::max<qint64>(1, (ms + 999) / 1000);
-        if (seconds < 60) return QCoreApplication::translate("ChannelController", "label.lengthSeconds").arg(seconds);
-        if (seconds < 3600) return QCoreApplication::translate("ChannelController", "label.lengthMinutes").arg((seconds + 59) / 60);
-        if (seconds < 2 * 86400) return QCoreApplication::translate("ChannelController", "label.lengthHours").arg((seconds + 3599) / 3600);
-        return QCoreApplication::translate("ChannelController", "label.lengthDays").arg((seconds + 86399) / 86400);
-    }
-
     /** @return A moment as the reader writes it: the time today, else the date and the time. */
     QString momentText(qint64 ms) {
         const QDateTime at = QDateTime::fromMSecsSinceEpoch(ms).toLocalTime();
@@ -404,10 +396,10 @@ void ChannelController::refreshModeration() {
     // Slow mode, with this account's wait while it lasts.
     QString slow;
     if (m.slowSeconds > 0) {
-        slow = QCoreApplication::translate("ChannelController", "label.slowModeChip").arg(lengthText(qint64(m.slowSeconds) * 1000));
+        slow = QCoreApplication::translate("ChannelController", "label.slowModeChip").arg(synapsys::ui::TimeText::shortLength(qint64(m.slowSeconds) * 1000));
         if (const int wait = slowModeWait(channel); wait > 0 && send) {
             slow += QStringLiteral(" · ") + QCoreApplication::translate("ChannelController", "label.slowModeWait")
-                                                .arg(lengthText(qint64(wait) * 1000));
+                                                .arg(synapsys::ui::TimeText::shortLength(qint64(wait) * 1000));
             ticking = true;
         }
     }
@@ -428,7 +420,7 @@ void ChannelController::refreshModeration() {
     if (!send && !session_->mustAgreeToRules() && session_->timedOutUntil()) {
         const qint64 until = session_->timedOutUntil();
         page->setComposerNotice(ui::ModerationTone::TimedOut, QCoreApplication::translate("ChannelController", "notice.timedOut")
-            .arg(momentText(until), lengthText(until - now)));
+            .arg(momentText(until), synapsys::ui::TimeText::shortLength(until - now)));
         ticking = true;
     } else if (!send && !session_->mustAgreeToRules() && locked) {
         QString who = uiController_->getMessageModel()->nameForUserId(m.lockedBy);

@@ -1,8 +1,9 @@
 #include "MediaAlbums.h"
 
-#include "src/theme/ThemeColors.h"
 #include "CoverArt.h"
+#include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/chat/attachments/FileGlyph.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
@@ -20,7 +21,6 @@
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
-#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -46,10 +46,7 @@ namespace {
     /** @brief Under this height the other albums fold away, so its own items keep theirs: as the viewer's strip does. */
     constexpr int kOthersHeight = 520;
 
-    QColor themed(const char* role) {
-        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-        return c.isValid() ? c : QColor(Qt::gray);
-    }
+    using synapsys::ui::token;
 
     QString glyphOf(MediaView::Kind kind) {
         switch (kind) {
@@ -73,7 +70,7 @@ namespace {
      *        @p seed; the glyph for what it is while it cannot.
      */
     void paintPicture(QPainter& p, const QRect& box, const Attachment& picture, MediaView::Kind kind, int glyph, const QString& seed = {}) {
-        p.fillRect(box, themed("bg-elevated"));
+        p.fillRect(box, token("bg-elevated"));
         if (!picture.id.isEmpty()) {
             const QSize natural(std::max(1, picture.width), std::max(1, picture.height));
             const QSize cover = natural.scaled(box.size(), Qt::KeepAspectRatioByExpanding).expandedTo(QSize(1, 1));
@@ -90,9 +87,9 @@ namespace {
             synapsys::ui::cover::paint(p, QRectF(box), seed);
             return;
         }
-        const QColor ink = kind == MediaView::Kind::Audio ? themed("accent") : themed("text-faint");
+        const QColor ink = kind == MediaView::Kind::Audio ? token("accent") : token("text-faint");
         p.drawPixmap(QRect(box.center() - QPoint(glyph / 2, glyph / 2), QSize(glyph, glyph)),
-                     UiMessageDelegate::tintedIcon(glyphOf(kind), glyph, ink));
+                     synapsys::ui::tintedIcon(glyphOf(kind), glyph, ink));
     }
 
     /** @brief An item's small picture in its row, drawn again when its picture arrives. */
@@ -279,7 +276,7 @@ MediaAlbumPage::MediaAlbumPage(QWidget* parent) : QWidget(parent) {
     auto* back = new QPushButton(text("button.albums"), this);
     back->setObjectName(QStringLiteral("mediaOutlined"));
     back->setCursor(Qt::PointingHandCursor);
-    back->setIcon(QIcon(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/back.svg"), 15, themed("text-primary"))));
+    back->setIcon(QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/media/back.svg"), 15, token("text-primary"))));
     back->setIconSize(QSize(15, 15));
     outer->addWidget(back, 0, Qt::AlignLeft);
 
@@ -306,10 +303,10 @@ MediaAlbumPage::MediaAlbumPage(QWidget* parent) : QWidget(parent) {
     auto* flow = new FlowLayout(buttons, 8);
     flow->setContentsMargins(0, 6, 0, 0);
     playAll_ = new QPushButton(text("button.albumPlayAll"), buttons);
-    playAll_->setIcon(QIcon(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/play.svg"), 13, Qt::white)));
+    playAll_->setIcon(QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/media/play.svg"), 13, Qt::white)));
     shuffle_ = new QPushButton(text("button.albumShuffle"), buttons);
     shuffle_->setProperty("class", "secondary");
-    shuffle_->setIcon(QIcon(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/shuffle.svg"), 14, themed("text-primary"))));
+    shuffle_->setIcon(QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/media/shuffle.svg"), 14, token("text-primary"))));
     add_ = new QPushButton(text("button.albumAdd"), buttons);
     cover_ = new QPushButton(text("button.albumCover"), buttons);
     rename_ = new QPushButton(text("button.albumRename"), buttons);
@@ -421,13 +418,11 @@ void MediaAlbumPage::markRow(int n) {
     if (!row || !place) return;
 
     const bool now = items_.at(n).id == playing_;
-    row->setProperty("playing", now);
-    row->style()->unpolish(row);
-    row->style()->polish(row);
+    synapsys::ui::setStyleProperty(row, "playing", now);
 
     if (now) {
         place->setText(QString());
-        place->setPixmap(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/wave.svg"), 14, themed("accent")));
+        place->setPixmap(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/media/wave.svg"), 14, token("accent")));
     } else {
         place->setPixmap(QPixmap());
         place->setText(QString::number(n + 1));
@@ -460,7 +455,7 @@ void MediaAlbumPage::rebuildRows() {
         place->setObjectName(QStringLiteral("mediaMeta"));
         place->setFixedWidth(28);
         place->setAlignment(Qt::AlignCenter);
-        if (item.id == playing_) place->setPixmap(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/media/wave.svg"), 14, themed("accent")));
+        if (item.id == playing_) place->setPixmap(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/media/wave.svg"), 14, token("accent")));
         else place->setText(QString::number(n + 1));
 
         auto* title = new ElidedLabel(row);
@@ -480,7 +475,7 @@ void MediaAlbumPage::rebuildRows() {
         more->setObjectName(QStringLiteral("mediaMenu"));
         more->setCursor(Qt::PointingHandCursor);
         more->setToolTip(text("tooltip.albumItemMenu"));
-        more->setIcon(QIcon(UiMessageDelegate::tintedIcon(QStringLiteral(":/icons/assets/icons/more.svg"), 14, themed("text-muted"))));
+        more->setIcon(QIcon(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/more.svg"), 14, token("text-muted"))));
         more->setIconSize(QSize(14, 14));
         more->setVisible(mayEdit_);
 

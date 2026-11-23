@@ -1,9 +1,9 @@
 #include "CalendarView.h"
 #include "src/theme/Typography.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 
-#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/prefs/DateTimeFormat.h"
 
@@ -29,10 +29,7 @@
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("CalendarView", key); }
 
-    QColor themed(const char* role, const QColor& fallback = QColor(Qt::gray)) {
-        const QColor c = synapsys::theme::ThemeColors::instance().color(QLatin1String(role));
-        return c.isValid() ? c : fallback;
-    }
+    using synapsys::ui::token;
 
     /** @brief The board's measures: the gap between days, a pill's height and the space a day's label takes. */
     constexpr int kGap = 4;
@@ -71,7 +68,7 @@ namespace {
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
-        p.setBrush(o.badgeColour.isValid() ? o.badgeColour : themed("accent"));
+        p.setBrush(o.badgeColour.isValid() ? o.badgeColour : token("accent"));
         p.drawRoundedRect(QRectF(square), 3, 3);
         // A letter sized to its square, as an avatar's initial is to its circle.
         QFont letter = p.font();
@@ -88,7 +85,7 @@ namespace {
     void paintPill(QPainter& p, const QRect& r, const CalendarView::Occurrence& o, bool selected, const QFont& font) {
         QPainterPath shape;
         shape.addRoundedRect(QRectF(r), 4, 4);
-        QColor fill = selected ? themed("accent") : themed("hover-surface");
+        QColor fill = selected ? token("accent") : token("hover-surface");
         if (selected) fill.setAlpha(115);
         p.fillPath(shape, fill);
 
@@ -98,12 +95,12 @@ namespace {
         p.restore();
 
         p.setFont(font);
-        p.setPen(themed("text-bright"));
+        p.setPen(token("text-bright"));
         const QFontMetrics fm(font);
         QRect words = r.adjusted(9, 0, -6, 0);
         words.setLeft(words.left() + paintBadge(p, words, o, r.top(), r.height()));
         p.setFont(font);
-        p.setPen(themed("text-bright"));
+        p.setPen(token("text-bright"));
         p.drawText(words, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(pillText(o), Qt::ElideRight, std::max(0, words.width())));
     }
 
@@ -149,7 +146,7 @@ protected:
         // The weekdays, as the locale names them, shortened and in capitals.
         const QFont head = synapsys::theme::textFont(synapsys::theme::Text::Label, font());
         p.setFont(head);
-        p.setPen(themed("text-muted"));
+        p.setPen(token("text-muted"));
         for (int d = 0; d < 7; ++d) {
             const QString name = locale.dayName(first.addDays(d).dayOfWeek(), QLocale::ShortFormat).toUpper();
             p.drawText(QRect(d * (cellW + kGap) + 6, 0, cellW - 6, kHeader), Qt::AlignLeft | Qt::AlignVCenter, name);
@@ -166,11 +163,11 @@ protected:
 
                 // The day: raised inside the month, outlined in the accent today.
                 if (inside) {
-                    p.setPen(isToday ? QPen(themed("accent"), 1) : Qt::NoPen);
-                    p.setBrush(themed("bg-elevated"));
+                    p.setPen(isToday ? QPen(token("accent"), 1) : Qt::NoPen);
+                    p.setBrush(token("bg-elevated"));
                     p.drawRoundedRect(QRectF(cell).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
                 } else if (isToday) {
-                    p.setPen(QPen(themed("accent"), 1));
+                    p.setPen(QPen(token("accent"), 1));
                     p.setBrush(Qt::NoBrush);
                     p.drawRoundedRect(QRectF(cell).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
                 }
@@ -179,7 +176,7 @@ protected:
                 QFont f = label;
                 if (isToday) f.setWeight(QFont::Bold);
                 p.setFont(f);
-                p.setPen(!inside ? themed("text-faint") : isToday ? themed("text-bright") : themed("text-muted"));
+                p.setPen(!inside ? token("text-faint") : isToday ? token("text-bright") : token("text-muted"));
                 const QString number = day.day() == 1 ? locale.toString(day, QStringLiteral("d MMM")) : QString::number(day.day());
                 p.drawText(QRect(cell.left() + 6, cell.top() + 4, cell.width() - 12, kDayLabel - 4), Qt::AlignLeft | Qt::AlignVCenter,
                            number);
@@ -196,7 +193,7 @@ protected:
                     if (lastRoom && i < on.size() - 1) {
                         const QRect more(cell.left() + 6, y, cell.width() - 12, kPill);
                         p.setFont(pill);
-                        p.setPen(themed("text-muted"));
+                        p.setPen(token("text-muted"));
                         p.drawText(more, Qt::AlignLeft | Qt::AlignVCenter, text("label.calendarMore").arg(on.size() - i));
                         hits_.append({ more, QString(), 0, day });
                         break;
@@ -313,7 +310,7 @@ protected:
             const QDate day = first.addDays(d);
             const int x = kHourColumn + d * colW;
             p.setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, font()));
-            p.setPen(day == today ? themed("accent") : themed("text-muted"));
+            p.setPen(day == today ? token("accent") : token("text-muted"));
             p.drawText(QRect(x, 0, colW, kHeader), Qt::AlignCenter,
                        locale.dayName(day.dayOfWeek(), QLocale::ShortFormat) + QLatin1Char(' ') + QString::number(day.day()));
 
@@ -330,7 +327,7 @@ protected:
             }
         }
 
-        p.fillRect(QRect(0, height() - 1, width() - inset_, 1), themed("border"));
+        p.fillRect(QRect(0, height() - 1, width() - inset_, 1), token("border"));
     }
 
     void mouseMoveEvent(QMouseEvent* event) override {
@@ -410,20 +407,20 @@ protected:
         p.setFont(small);
         for (int d = 0; d < 7; ++d)
             if (first.addDays(d) == today) {
-                QColor shade = themed("hover-surface");
+                QColor shade = token("hover-surface");
                 shade.setAlpha(110);
                 p.fillRect(QRect(kHourColumn + d * colW, 0, colW, height()), shade);
             }
 
         for (int h = 0; h < 24; ++h) {
             const int y = 4 + h * kHour;
-            p.setPen(themed("text-muted"));
+            p.setPen(token("text-muted"));
             if (h > 0) p.drawText(QRect(0, y - 8, kHourColumn - 8, 16), Qt::AlignRight | Qt::AlignVCenter,
                                   DateTimeFormat::instance().formatTime(QTime(h, 0)));
-            p.fillRect(QRect(kHourColumn, y, colW * 7, 1), themed("border-subtle", themed("border")));
+            p.fillRect(QRect(kHourColumn, y, colW * 7, 1), token("border-subtle"));
         }
 
-        for (int d = 0; d <= 7; ++d) p.fillRect(QRect(kHourColumn + d * colW, 4, 1, 24 * kHour), themed("border-subtle", themed("border")));
+        for (int d = 0; d <= 7; ++d) p.fillRect(QRect(kHourColumn + d * colW, 4, 1, 24 * kHour), token("border-subtle"));
 
         for (int d = 0; d < 7; ++d) {
             const QDate day = first.addDays(d);
@@ -469,18 +466,18 @@ protected:
                 p.restore();
 
                 if (selected) {
-                    p.setPen(QPen(themed("accent"), 2));
+                    p.setPen(QPen(token("accent"), 2));
                     p.setBrush(Qt::NoBrush);
                     p.drawRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 4, 4);
                 }
 
                 p.setFont(small);
-                p.setPen(themed("text-bright"));
+                p.setPen(token("text-bright"));
                 const QFontMetrics fm(small);
                 QRect words = r.adjusted(7, 2, -4, -2);
                 words.setLeft(words.left() + paintBadge(p, words, o, words.top(), fm.height()));
                 p.setFont(small);
-                p.setPen(themed("text-bright"));
+                p.setPen(token("text-bright"));
                 p.drawText(words, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
                            fm.elidedText(pillText(o), Qt::ElideRight, words.width() * std::max(1, words.height() / fm.height())));
                 hits_.append({ r, o.eventId, o.start });
@@ -492,7 +489,7 @@ protected:
         const int todayColumn = int(first.daysTo(now.date()));
         if (todayColumn >= 0 && todayColumn < 7) {
             const int y = 4 + (now.time().hour() * 60 + now.time().minute()) * kHour / 60;
-            p.fillRect(QRect(kHourColumn + todayColumn * colW, y, colW, 2), themed("accent"));
+            p.fillRect(QRect(kHourColumn + todayColumn * colW, y, colW, 2), token("accent"));
         }
     }
 
@@ -592,7 +589,7 @@ protected:
         int y = 0;
         for (const auto& [day, rows] : days()) {
             p.setFont(head);
-            p.setPen(day == today ? themed("accent") : themed("text-muted"));
+            p.setPen(day == today ? token("accent") : token("text-muted"));
             p.drawText(QRect(4, y, width() - 8, kDayHead), Qt::AlignLeft | Qt::AlignVCenter,
                        locale.toString(day, QStringLiteral("dddd d MMMM")).toUpper());
             y += kDayHead;
@@ -603,8 +600,8 @@ protected:
 
                 QPainterPath shape;
                 shape.addRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
-                p.fillPath(shape, themed("bg-elevated"));
-                p.setPen(QPen(selected ? themed("accent") : themed("border"), selected ? 2 : 1));
+                p.fillPath(shape, token("bg-elevated"));
+                p.setPen(QPen(selected ? token("accent") : token("border"), selected ? 2 : 1));
                 p.setBrush(Qt::NoBrush);
                 p.drawPath(shape);
                 p.fillRect(QRect(r.left() + 10, r.top() + 10, 4, r.height() - 20), o->colour);
@@ -612,7 +609,7 @@ protected:
                 const QString span = o->allDay ? text("label.calendarAllDay")
                                                : timeText(o->start) + QStringLiteral("–") + timeText(o->end);
                 p.setFont(when);
-                p.setPen(themed("text-muted"));
+                p.setPen(token("text-muted"));
                 p.drawText(QRect(r.left() + 24, r.top(), spanW, r.height()), Qt::AlignLeft | Qt::AlignVCenter, span);
 
                 const QString going = o->going > 0 ? text("label.calendarGoingCount").arg(o->going) : QString();
@@ -629,9 +626,9 @@ protected:
                     join = QRect(r.right() - goingW - w, r.top() + (r.height() - kJoinH) / 2, w, kJoinH);
                     QPainterPath button;
                     button.addRoundedRect(QRectF(join), 8, 8);
-                    p.fillPath(button, o->mayJoin ? themed("success") : themed("hover-surface"));
+                    p.fillPath(button, o->mayJoin ? token("success") : token("hover-surface"));
                     p.setFont(label);
-                    p.setPen(o->mayJoin ? themed("selected-text") : themed("text-disabled"));
+                    p.setPen(o->mayJoin ? token("selected-text") : token("text-disabled"));
                     p.drawText(join, Qt::AlignCenter, words);
                     if (o->mayJoin) joins_.append({ join, o->eventId, o->start });
                 }
@@ -643,7 +640,7 @@ protected:
                 const int wordsRight = join.isNull() ? r.right() - goingW : join.left() - 12;
                 const QRect words(wordsLeft, r.top(), std::max(0, wordsRight - wordsLeft), r.height());
                 p.setFont(title);
-                p.setPen(themed("text-bright"));
+                p.setPen(token("text-bright"));
                 if (o->place.isEmpty()) {
                     p.drawText(words, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(title).elidedText(o->title, Qt::ElideRight, words.width()));
                 } else {
@@ -653,10 +650,10 @@ protected:
                                tm.elidedText(o->title, Qt::ElideRight, words.width()));
                     const int iconY = top + tm.height() + (wm.height() - 13) / 2;
                     p.drawPixmap(words.left(), iconY, synapsys::ui::iconPixmap(o->placeStreaming ? u"channel-types/streaming" : u"channel-types/voice",
-                                                                               13, themed("text-muted"), devicePixelRatioF()));
+                                                                               13, token("text-muted"), devicePixelRatioF()));
                     const int placeW = std::max(0, words.width() - 19);
                     p.setFont(when);
-                    p.setPen(themed("text-muted"));
+                    p.setPen(token("text-muted"));
                     p.drawText(QRect(words.left() + 19, top + tm.height(), placeW, wm.height()), Qt::AlignLeft | Qt::AlignVCenter,
                                wm.elidedText(o->place, Qt::ElideRight, placeW));
                 }
@@ -753,7 +750,7 @@ CalendarView::CalendarView(QWidget* parent) : QWidget(parent) {
     auto* bell = new QLabel(soon_);
     bell->setObjectName(QStringLiteral("calendarSoonIcon"));
     bell->setFixedSize(18, 18);
-    bell->setPixmap(synapsys::ui::iconPixmap(u"bell", 18, themed("success-text"), devicePixelRatioF()));
+    bell->setPixmap(synapsys::ui::iconPixmap(u"bell", 18, token("success-text"), devicePixelRatioF()));
     soonRow->addWidget(bell);
     auto* soonTitle = new ElidedLabel(soon_);
     soonTitle->setObjectName(QStringLiteral("calendarSoonTitle"));

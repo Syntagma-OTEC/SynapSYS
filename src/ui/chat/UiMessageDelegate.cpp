@@ -40,7 +40,6 @@
 #include <QPainterPath>
 #include <QEvent>
 #include <QMouseEvent>
-#include <QSvgRenderer>
 #include <algorithm>
 #include "src/content/EmojiTextUtils.h"
 #include <QTextLayout>
@@ -383,33 +382,6 @@ QRect UiMessageDelegate::hoverBarRect(const QRect& row, const QModelIndex& index
 void UiMessageDelegate::paintHoverBar(QPainter* painter, const QStyleOptionViewItem& row, const QModelIndex& index) const {
     if (hoverBarRect(row.rect, index).isEmpty()) return;
     paintActionBar(painter, bodyOption(answerOption(row, index), index), index);
-}
-
-QPixmap UiMessageDelegate::tintedIcon(const QString& path, int size, const QColor& colour) {
-    static QHash<QString, QPixmap> cache;
-    const QString key = path + QLatin1Char('|') + QString::number(size)
-                      + QLatin1Char('|') + colour.name(QColor::HexArgb);
-    if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
-
-    const qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
-    QPixmap pm(QSize(size, size) * dpr);
-    pm.setDevicePixelRatio(dpr);
-    pm.fill(Qt::transparent);
-
-    QSvgRenderer renderer(path);
-    if (renderer.isValid()) {
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing);
-        renderer.render(&p, QRectF(0, 0, size, size));
-        // The files ship their own grey; repaint it so the icon follows the theme.
-        p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        p.fillRect(QRectF(0, 0, size, size), colour);
-    } else {
-        qWarning() << "Failed to load icon" << path;
-    }
-
-    cache.insert(key, pm);
-    return pm;
 }
 
 int UiMessageDelegate::availableContentWidth(const QRect& rect, const QModelIndex& index) const {
@@ -2865,7 +2837,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
 
             const QPoint topLeft = r.center() - QPoint(iconSize / 2 - 1, iconSize / 2 - 1);
             painter->drawPixmap(QRect(topLeft, QSize(iconSize, iconSize)),
-                                tintedIcon(iconPath, iconSize, tint));
+                                synapsys::ui::tintedIcon(iconPath, iconSize, tint));
         };
 
         drawBtn(deleteButtonRect(rect, index), kTrashIcon,  true);
@@ -3330,7 +3302,7 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
             tint.setAlpha(over ? 255 : 165);
             const int icon = CHIP_EMOJI - 2;
             painter->drawPixmap(QRect(chip.rect.center() - QPoint(icon / 2 - 1, icon / 2 - 1), QSize(icon, icon)),
-                                tintedIcon(kReactIcon, icon, tint));
+                                synapsys::ui::tintedIcon(kReactIcon, icon, tint));
             continue;
         }
 
@@ -3405,7 +3377,7 @@ void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionVie
     const int icon = 16;
     QColor tint = colors.color(QStringLiteral("text-primary"));
     tint.setAlpha(over ? 255 : 180);
-    painter->drawPixmap(QRect(chip.left() + 10, chip.center().y() - icon / 2 + 1, icon, icon), tintedIcon(kThreadIcon, icon, tint));
+    painter->drawPixmap(QRect(chip.left() + 10, chip.center().y() - icon / 2 + 1, icon, icon), synapsys::ui::tintedIcon(kThreadIcon, icon, tint));
 
     int x = chip.left() + 10 + icon + 8;
     const int right = chip.right() - 12;

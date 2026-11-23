@@ -6,6 +6,7 @@
 
 #include "PrivacySection.h"
 #include "src/ui/base/Avatars.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/pages/settings/SettingsCard.h"
 #include "src/store/BlockedUsers.h"
 #include "src/model/PeerRef.h"
@@ -25,7 +26,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -290,9 +290,7 @@ void PrivacySection::refreshApoptosis() {
     apoptosisGroup_->setTitle(tr("label.groupApoptosis"), tr("label.groupApoptosisHint"));
 
     armedChip_->setText(armed_ ? tr("chip.armed") : tr("chip.notArmed"));
-    armedChip_->setProperty("kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
-    armedChip_->style()->unpolish(armedChip_);
-    armedChip_->style()->polish(armedChip_);
+    synapsys::ui::setStyleProperty(armedChip_, "kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
     armedRow_->setText(tr("label.apoptosisHere"),
                                                   armed_ ? tr("label.apoptosisArmedHint") : tr("label.apoptosisOffHint"));
 

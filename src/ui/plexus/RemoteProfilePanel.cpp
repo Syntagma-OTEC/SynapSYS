@@ -9,13 +9,13 @@
 #include "PersonPicture.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QEvent>
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QStyle>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -176,9 +176,7 @@ void RemoteProfilePanel::refresh() {
     serverNote_->setText(callsRelayed_ ? text("label.serverNoteCalls").arg(alias_, home_) : text("label.serverNote").arg(alias_));
     wordsHead_->setText(text("label.safetyWords"));
     wordsState_->setText(verified_ ? text("label.compared") : text("label.notCompared"));
-    wordsState_->setProperty("verified", verified_);
-    wordsState_->style()->unpolish(wordsState_);
-    wordsState_->style()->polish(wordsState_);
+    synapsys::ui::setStyleProperty(wordsState_, "verified", verified_);
     foot_->setText(text("label.serverSees").arg(alias_));
 
     // The foot's actions: names stay names (one call each).

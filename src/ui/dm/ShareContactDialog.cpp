@@ -88,10 +88,7 @@ ShareContactDialog::ShareContactDialog(const QString& link, QWidget* parent) : Q
     text_->setWordWrapMode(QTextOption::WrapAnywhere);
     text_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     text_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    QFont mono(QStringLiteral("monospace"));
-    mono.setStyleHint(QFont::Monospace);
-    mono.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::FinePrint));
-    text_->setFont(mono);
+    text_->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::FinePrint));
     name->setBuddy(text_);
     text_->installEventFilter(this);
     side->addWidget(text_);

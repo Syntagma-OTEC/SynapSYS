@@ -10,7 +10,6 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QEvent>
-#include <QFontDatabase>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -33,14 +32,6 @@ namespace {
 
     /** @brief From this width the account ID sits on its heading's line; below, under it, whole. */
     constexpr int kIdOnOneLine = 600;
-
-    /** @return The system's fixed-width font, for what has to be copied letter for letter: at reading size, heavier. */
-    QFont monospace() {
-        QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font.setPixelSize(synapsys::theme::textSize(synapsys::theme::Text::Body));
-        font.setWeight(QFont::DemiBold);
-        return font;
-    }
 
     /** @brief A labelled box of one kind of secret: its heading, what it is for, and its grid. */
     QFrame* secretBox(QLabel*& heading, QLabel*& info, QGridLayout*& grid, QWidget* parent) {
@@ -117,7 +108,7 @@ RecoveryStep::RecoveryStep(QWidget* parent) : QFrame(parent) {
     idHeading_->setObjectName("stepBoxHeading");
     id_ = synapsys::ui::plainLabel(new QLabel(idBox));
     id_->setObjectName("stepIdValue");
-    id_->setFont(monospace());
+    id_->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Body, QFont::DemiBold));
     id_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     id_->setWordWrap(true);
     copyId_ = new QPushButton(idBox);
@@ -185,7 +176,7 @@ void RecoveryStep::fillGrid(QGridLayout* grid, const QStringList& values, QWidge
         // The codes and the words were made on this device: shown as text, never as markup.
         auto* value = synapsys::ui::plainLabel(new QLabel(values[i], cell));
         value->setObjectName("stepCellValue");
-        value->setFont(monospace());
+        value->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Body, QFont::DemiBold));
         value->setTextInteractionFlags(Qt::TextSelectableByMouse);
         row->addWidget(number);
         row->addWidget(value, 1);

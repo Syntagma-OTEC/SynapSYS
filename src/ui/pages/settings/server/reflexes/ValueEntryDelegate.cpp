@@ -3,8 +3,8 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexUi.h"
-#include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/people/MemberItemDelegate.h"
 
 #include <QAbstractItemView>
@@ -28,9 +28,6 @@ namespace {
     constexpr int kIcon = 14;
     constexpr int kInitial = 28;
     constexpr int kMostInitials = 4096;
-
-    QColor colour(const char* token) { return synapsys::theme::ThemeColors::instance().color(QLatin1String(token)); }
-
     /** @brief A stroked 24-unit glyph, rendered once per colour and size, then drawn from the cache. */
     QPixmap glyphPixmap(const char* path, const QColor& stroke, int size, qreal dpr) {
         const QString key = QStringLiteral("reflexValueGlyph|%1|%2|%3|%4")
@@ -93,9 +90,9 @@ void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     // As the old rows: a line under each, the hover colour under the pointer; the
     // row picked for the keyboard keeps it, with the accent at its edge.
     const bool picked = option.state & QStyle::State_Selected;
-    if (picked || (option.state & QStyle::State_MouseOver)) painter->fillRect(row, colour("hover-surface"));
-    if (picked) painter->fillRect(QRect(row.left(), row.top(), 2, row.height()), colour("accent"));
-    painter->fillRect(QRect(row.left(), row.bottom(), row.width(), 1), colour("border-subtle"));
+    if (picked || (option.state & QStyle::State_MouseOver)) painter->fillRect(row, token("hover-surface"));
+    if (picked) painter->fillRect(QRect(row.left(), row.top(), 2, row.height()), token("accent"));
+    painter->fillRect(QRect(row.left(), row.bottom(), row.width(), 1), token("border-subtle"));
 
     // The columns, as the heading above lays them out.
     const QRect inner = row.adjusted(kPadding, 0, -kPadding, 0);
@@ -113,7 +110,7 @@ void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     font = synapsys::theme::textFont(synapsys::theme::Text::Meta, font);
     font.setWeight(QFont::Normal);
     painter->setFont(font);
-    painter->setPen(colour("text-bright"));
+    painter->setPen(token("text-bright"));
     painter->drawText(name, Qt::AlignLeft | Qt::AlignVCenter,
                       QFontMetrics(font).elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideRight, std::max(0, name.width())));
 
@@ -126,7 +123,7 @@ void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     font = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
     font.setWeight(QFont::Normal);
     painter->setFont(font);
-    painter->setPen(colour("text-muted"));
+    painter->setPen(token("text-muted"));
     painter->drawText(changed, Qt::AlignLeft | Qt::AlignVCenter,
                       QFontMetrics(font).elidedText(index.data(ChangedTextRole).toString(), Qt::ElideRight, changed.width()));
 
@@ -139,10 +136,10 @@ void ValueEntryDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
         const bool lit = hoveredButton_ == button && hoveredRow_ == index;
         if (lit) {
             painter->setPen(Qt::NoPen);
-            painter->setBrush(colour("border"));
+            painter->setBrush(token("border"));
             painter->drawRoundedRect(QRectF(at), 6, 6);
         }
-        const QPixmap glyph = glyphPixmap(button == Change ? kPencilPath : kResetPath, colour(lit ? "text-primary" : "text-muted"), kIcon, dpr);
+        const QPixmap glyph = glyphPixmap(button == Change ? kPencilPath : kResetPath, token(lit ? "text-primary" : "text-muted"), kIcon, dpr);
         painter->drawPixmap(QRect(at.center().x() - kIcon / 2 + 1, at.center().y() - kIcon / 2 + 1, kIcon, kIcon), glyph);
     }
 

@@ -1,6 +1,7 @@
 #include "SettingsCard.h"
 
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 
 #include <QAbstractButton>
 #include <QAbstractScrollArea>
@@ -8,7 +9,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 using synapsys::ui::SaveBar;
@@ -34,12 +34,7 @@ namespace {
     /** @brief Between the cards of a column. */
     constexpr int kCardGap = 12;
 
-    /** @brief Sets a property and lets the style sheet see it. */
-    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
-        widget->setProperty(name, value);
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-    }
+    using synapsys::ui::setStyleProperty;
 }
 
 SettingsRow::SettingsRow(QWidget* control, QWidget* parent)

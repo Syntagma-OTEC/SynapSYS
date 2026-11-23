@@ -6,6 +6,7 @@
 #include "DeviceLabels.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/dialogs/DevicePopupParts.h"
 #include "src/crypto/LinkWords.h"
 
@@ -18,7 +19,6 @@
 #include <QProgressBar>
 #include <QRegularExpression>
 #include <QPushButton>
-#include <QStyle>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -33,13 +33,7 @@ namespace {
     /** @brief Most characters a word field takes: a pasted phrase of six words is spread out from the first. */
     constexpr int kFieldMaxLength = 200;
 
-    /** @brief Sets a property and lets the style sheet see it. */
-    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
-        if (widget->property(name) == value) return;
-        widget->setProperty(name, value);
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-    }
+    using synapsys::ui::setStyleProperty;
 
     /** @brief A page of the steps, with the board's 14 px between its parts. */
     QVBoxLayout* stepLayout(QWidget* page) {

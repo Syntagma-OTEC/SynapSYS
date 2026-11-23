@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "src/ui/base/Style.h"
+
 #include <QAbstractButton>
 #include <QColor>
 #include <QRect>
@@ -36,8 +38,7 @@ namespace synapsys::ui::permissions {
      */
     void paintsItself(QWidget* w);
 
-    /** @return A colour of the theme by its role. */
-    QColor colour(const char* role);
+    using synapsys::ui::token;
 
     /**
      * @brief A 24-unit stroked glyph, painted into a rectangle.

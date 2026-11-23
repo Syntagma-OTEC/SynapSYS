@@ -11,7 +11,6 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QSaveFile>
-#include <QFontDatabase>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -25,13 +24,6 @@ namespace {
     /** @brief The body's width from which the two cards sit side by side, and the id beside its copy button. */
     constexpr int kCardsSideBySide = 640;
     constexpr int kIdBesideButton = 460;
-
-    /** @return The system's fixed-width font, for what has to be copied letter for letter. */
-    QFont monospace() {
-        QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-        font = synapsys::theme::textFont(synapsys::theme::Text::Heading, font);
-        return font;
-    }
 
     /**
      * @brief A card of one kind of secret: heading, what it is for, and the values in two columns.
@@ -68,7 +60,7 @@ namespace {
             // The codes come from the server: shown as text, never as markup.
             auto* value = synapsys::ui::plainLabel(new QLabel(numbered ? QStringLiteral("%1. %2").arg(i + 1, 2).arg(values[i]) : values[i], card));
             value->setObjectName("recoveryValue");
-            value->setFont(monospace());
+            value->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Heading, QFont::DemiBold));
             value->setTextInteractionFlags(Qt::TextSelectableByMouse);
             grid->addWidget(value, i % rows, i / rows);
         }
@@ -124,7 +116,7 @@ RecoveryDetailsPage::RecoveryDetailsPage(Occasion occasion, const QString& accou
         auto* row = new QHBoxLayout;
         auto* id = synapsys::ui::plainLabel(new QLabel(accountId_, content));
         id->setObjectName("recoveryAccountId");
-        id->setFont(monospace());
+        id->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Heading, QFont::DemiBold));
         id->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
         copyAccountId_ = new QPushButton(content);

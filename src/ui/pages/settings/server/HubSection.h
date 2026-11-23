@@ -126,7 +126,6 @@ private:
     /** @return Whether what the server says is wanted now: the page or its count is shown. */
     bool wanted() const { return isVisible() || countWanted_; }
     QString errorText(const QString& word) const;
-    QString agoText(qint64 ms) const;
     QString sinceText(qint64 ms) const;
 
     /** @brief Asks before a destructive act of the page (17h-fix): Leave hub, Remove a server; @p onYes on Confirm. */

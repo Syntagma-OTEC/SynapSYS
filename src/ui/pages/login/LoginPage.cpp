@@ -2,6 +2,7 @@
 #include "ui_loginPage.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/shell/PageShade.h"
 #include "src/ui/base/widgets/PasswordChecklist.h"
 #include "src/ui/base/widgets/PanelButton.h"
@@ -234,9 +235,7 @@ void LoginPage::refreshCodesNote() {
     if (!shown) return;
 
     const bool armed = codesState_ == 1;
-    codesNote_->setProperty("armed", armed);
-    codesNote_->style()->unpolish(codesNote_);
-    codesNote_->style()->polish(codesNote_);
+    synapsys::ui::setStyleProperty(codesNote_, "armed", armed);
     codesIcon_->setPixmap(synapsys::ui::tintedIcon(u"shield", armed ? QStringLiteral("danger") : QStringLiteral("text-muted"))
                               .pixmap(20, 20));
     codesText_->setText(armed ? tr("label.codesArmed") : tr("label.codesOff"));

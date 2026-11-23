@@ -2,6 +2,7 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/theme/DisplayPrefs.h"
 
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/PlainText.h"
 #include "src/content/TextSanitize.h"
@@ -15,7 +16,6 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
-#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -25,10 +25,7 @@ namespace {
     constexpr int kMostOptions = 10;   ///< As many as the server lets a command have.
     constexpr int kMostChoices = 25;   ///< As many as the server lets one option offer.
 
-    void repolish(QWidget* w) {
-        w->style()->unpolish(w);
-        w->style()->polish(w);
-    }
+    using synapsys::ui::repolish;
 }
 
 CommandForm::CommandForm(QWidget* parent) : QFrame(parent) {
@@ -213,8 +210,7 @@ void CommandForm::refresh() {
         // Restyled only when it fills or empties, not on every key typed into it.
         const QVariant was = f.chip->property("filled");
         if (!was.isValid() || was.toBool() != filled) {
-            f.chip->setProperty("filled", filled);
-            repolish(f.chip);
+            synapsys::ui::setStyleProperty(f.chip, "filled", filled);
         }
     }
     send_->setEnabled(ready && !name_.isEmpty() && !sending_);

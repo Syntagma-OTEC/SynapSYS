@@ -4,6 +4,8 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/widgets/EmptyStateIcon.h"
 #include "src/ui/base/widgets/FlowRow.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/pages/settings/SettingsCard.h"
@@ -24,7 +26,6 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QStyle>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
@@ -143,36 +144,7 @@ namespace {
     /** @brief The small menu button in a tile's corner. */
     constexpr int kMoreButton = 20;
 
-    /** @brief Edge of an empty state's icon. */
-    constexpr int kEmptyIcon = 28;
-
-    /** @brief Sets a property and lets the style sheet see it. */
-    void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) {
-        if (widget->property(name) == value) return;
-        widget->setProperty(name, value);
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-    }
-
-    /**
-     * @class EmptyIcon
-     * @brief An icon in the theme's muted colour, looked up whenever it is painted, so a theme change reaches it.
-     */
-    class EmptyIcon : public QLabel {
-    public:
-        EmptyIcon(QStringView name, QWidget* parent) : QLabel(parent), icon_(synapsys::ui::themedIcon(name)) {
-            setFixedSize(kEmptyIcon, kEmptyIcon);
-        }
-
-    protected:
-        void paintEvent(QPaintEvent*) override {
-            QPainter painter(this);
-            icon_.paint(&painter, rect());
-        }
-
-    private:
-        QIcon icon_;
-    };
+    using synapsys::ui::setStyleProperty;
 }
 
 ExpressionsSection::ExpressionsSection(synapsys::session::ClientSession* session, QWidget* parent)
@@ -228,7 +200,7 @@ ExpressionsSection::KindCard ExpressionsSection::buildCard(Kind kind, QWidget* p
     c.emptyUpload = synapsys::ui::settingsButton("secondary", c.empty);
     c.emptyUpload->setText(c.upload->text());
     connect(c.emptyUpload, &QPushButton::clicked, this, [this, kind] { upload(kind); });
-    empty->addWidget(new EmptyIcon(sticker ? u"image" : u"react", c.empty), 0, Qt::AlignHCenter);
+    empty->addWidget(new synapsys::ui::EmptyStateIcon(sticker ? u"image" : u"react", c.empty), 0, Qt::AlignHCenter);
     empty->addWidget(c.emptyText);
     empty->addWidget(c.emptyUpload, 0, Qt::AlignHCenter);
     c.card->addBlock(c.empty);

@@ -11,10 +11,8 @@
 #include "src/ui/plexus/PlexusBadge.h"
 
 #include <QCoreApplication>
-#include <QHash>
 #include <QPainter>
 #include <QPainterPath>
-#include <QSvgRenderer>
 #include <QTreeView>
 
 #include <cmath>
@@ -37,6 +35,7 @@ namespace {
     constexpr int kCategoryText = 13; ///< A category's name, in pixels at 100 % text.
     constexpr int kCategoryInset = 8; ///< From the row's left edge to a category's name.
     constexpr int kChannelGlyph = ChannelItemDelegate::kChannelGlyphSize; ///< A channel's kind.
+    constexpr qreal kBleed = 0.08;    ///< Kind glyphs past their file margin, as large as the drawn '#'.
     constexpr qreal kElbowRadius = 6; ///< The turn from a channel's line into one of its threads.
     constexpr int kElbowReach = 5;    ///< How far past the turn the line runs before the thread's name.
     constexpr qreal kThreadRowScale = 0.75; ///< A thread's row against its channel's.
@@ -72,42 +71,6 @@ namespace {
                                 panel.blueF() + (ink.blueF() - panel.blueF()) * kInk);
     }
 
-    /**
-     * @brief An SVG in one colour, cached.
-     * @param path The SVG.
-     * @param size Edge in logical pixels.
-     * @param colour Its colour.
-     * @param ratio Device pixel ratio to draw at.
-     * @return The glyph.
-     */
-    QPixmap svgGlyph(const QString& path, int size, const QColor& colour, qreal ratio) {
-        static QHash<QString, QPixmap> cache;
-        const QString key = path + QLatin1Char('|') + QString::number(size) + QLatin1Char('|')
-                          + colour.name(QColor::HexArgb) + QLatin1Char('|') + QString::number(ratio);
-        if (const auto it = cache.constFind(key); it != cache.constEnd()) return *it;
-
-        QPixmap pm(QSize(size, size) * ratio);
-        pm.fill(Qt::transparent);
-        pm.setDevicePixelRatio(ratio);
-
-        QSvgRenderer renderer(path);
-        if (renderer.isValid()) {
-            QPainter p(&pm);
-            p.setRenderHint(QPainter::Antialiasing, true);
-            // The icons keep a margin inside their 24-unit grid that the drawn '#'
-            // has none of; past it they stand as large as the '#' beside them.
-            const qreal over = size * 0.08;
-            renderer.render(&p, QRectF(-over, -over, size + 2 * over, size + 2 * over));
-
-            // The files ship their own grey; painted over so the glyph follows the theme.
-            p.setCompositionMode(QPainter::CompositionMode_SourceIn);
-            p.fillRect(QRectF(0, 0, size, size), colour);
-        }
-
-        cache.insert(key, pm);
-        return pm;
-    }
-
     QColor glyphColour(const QStyleOptionViewItem& option) {
         QColor c = option.palette.text().color();
         c.setAlpha(150);
@@ -133,12 +96,12 @@ QPixmap ChannelItemDelegate::hashGlyph(int size, const QColor& colour, qreal rat
 QPixmap ChannelItemDelegate::typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio) {
     using synapsys::model::ChannelType;
     if (type == ChannelType::Text) return hashGlyph(size, colour, ratio);
-    return svgGlyph(QStringLiteral(":/icons/assets/icons/channel-types/") + synapsys::model::channelTypeKey(type) + QStringLiteral(".svg"),
-                    size, colour, ratio);
+    return synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/channel-types/") + synapsys::model::channelTypeKey(type) + QStringLiteral(".svg"),
+                                    size, colour, ratio, kBleed);
 }
 
 QPixmap ChannelItemDelegate::threadGlyph(int size, const QColor& colour, qreal ratio) {
-    return svgGlyph(QStringLiteral(":/icons/assets/icons/thread.svg"), size, colour, ratio);
+    return synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/thread.svg"), size, colour, ratio, kBleed);
 }
 
 ChannelItemDelegate::Spine ChannelItemDelegate::spineOf(const QModelIndex& channel, const QStyleOptionViewItem& threadOption) const {
