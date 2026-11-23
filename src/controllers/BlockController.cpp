@@ -8,7 +8,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/store/BlockedUsers.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/network/SocketManager.h"
 #include "src/ui/PlainText.h"

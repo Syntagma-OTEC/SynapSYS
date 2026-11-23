@@ -42,7 +42,7 @@
 #include <optional>
 
 #include "src/crypto/DeviceList.h"
-#include "src/network/LinkTransfer.h"
+#include "src/sync/LinkTransfer.h"
 #include "src/crypto/CPace.h"
 
 namespace synapsys::session { class ClientSession; }

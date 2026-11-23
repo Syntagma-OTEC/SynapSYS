@@ -6,7 +6,7 @@
 #include <QtTest>
 #include <QSignalSpy>
 
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 #include "src/model/ChannelTypeInfo.h"
 #include "src/model/Place.h"
 #include "src/session/ClientSession.h"

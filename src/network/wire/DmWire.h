@@ -29,7 +29,7 @@
 
 #include "src/crypto/DeviceList.h"
 #include "src/crypto/KeyLog.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/crypto/DmRatchet.h"

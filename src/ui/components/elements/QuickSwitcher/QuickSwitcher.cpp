@@ -6,7 +6,7 @@
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/crypto/ContactLink.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/ui/Icons.h"
 
 #include <QApplication>

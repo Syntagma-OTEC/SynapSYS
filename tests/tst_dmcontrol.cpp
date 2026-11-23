@@ -1,7 +1,7 @@
 #include <QtTest>
 
-#include "src/utils/DmControl.h"
-#include "src/utils/DmEnvelope.h"
+#include "src/network/wire/DmControl.h"
+#include "src/network/wire/DmEnvelope.h"
 
 namespace DmControl = synapsys::utils::DmControl;
 using Kind = DmControl::Kind;

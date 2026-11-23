@@ -20,8 +20,8 @@
 #include <algorithm>
 #include <optional>
 
-#include "src/controllers/dm/DmWire.h"
-#include "src/network/SyncCrypto.h"
+#include "src/network/wire/DmWire.h"
+#include "SyncCrypto.h"
 
 namespace synapsys::controller::syncwire {
 

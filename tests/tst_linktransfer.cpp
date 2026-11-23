@@ -12,7 +12,7 @@
 #include <QtEndian>
 #include <sodium.h>
 
-#include "src/network/LinkTransfer.h"
+#include "src/sync/LinkTransfer.h"
 #include "src/vault/LocalVault.h"
 
 using synapsys::network::LinkTransfer;

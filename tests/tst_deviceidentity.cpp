@@ -11,7 +11,7 @@
 
 #include "src/vault/AccountKeys.h"
 #include "src/crypto/DeviceIdentity.h"
-#include "src/network/LinkTransfer.h"
+#include "src/sync/LinkTransfer.h"
 #include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
 

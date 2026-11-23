@@ -66,13 +66,13 @@
 #include <memory>
 #include <optional>
 
-#include "src/controllers/SyncWire.h"
+#include "SyncWire.h"
 #include "src/vault/AccountKeys.h"
-#include "src/network/SyncAdapters.h"
-#include "src/network/SyncChain.h"
-#include "src/network/SyncItems.h"
-#include "src/network/SyncPeer.h"
-#include "src/network/SyncSnapshot.h"
+#include "SyncAdapters.h"
+#include "SyncChain.h"
+#include "SyncItems.h"
+#include "SyncPeer.h"
+#include "SyncSnapshot.h"
 
 class QTimer;
 

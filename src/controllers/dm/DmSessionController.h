@@ -31,7 +31,7 @@
 #include "src/ui/components/models/DmConversationsModel.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/controllers/dm/DmGates.h"
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/crypto/DeviceList.h"
 #include "src/crypto/DmHandshakeService.h"
 

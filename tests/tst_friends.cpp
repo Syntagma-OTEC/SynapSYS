@@ -12,8 +12,8 @@
 
 #include "src/controllers/friends/FriendLinkCheck.h"
 #include "src/store/FriendsStore.h"
-#include "src/network/SyncEntry.h"
-#include "src/utils/DmControl.h"
+#include "src/sync/SyncEntry.h"
+#include "src/network/wire/DmControl.h"
 
 using namespace synapsys::controller::friends;
 namespace DmControl = synapsys::utils::DmControl;

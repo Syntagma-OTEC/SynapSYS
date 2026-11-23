@@ -6,7 +6,7 @@
 
 #include "PlexusBadge.h"
 
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Avatars.h"
 #include "src/utils/AvatarCache.h"

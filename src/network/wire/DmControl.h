@@ -21,7 +21,7 @@
 #include <QJsonObject>
 #include <QString>
 
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/shared/UsernamePolicy.h"
 
 namespace synapsys::utils::DmControl {

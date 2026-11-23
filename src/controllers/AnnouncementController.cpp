@@ -4,7 +4,7 @@
 #include "src/store/NotifySettings.h"
 
 #include "src/controllers/ChannelController.h"
-#include "src/controllers/ComposerAttachments.h"
+#include "src/network/ComposerAttachments.h"
 #include "src/controllers/ComposerController.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/ThreadController.h"

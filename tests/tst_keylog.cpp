@@ -16,7 +16,7 @@
 #include "src/store/KeyLogStore.h"
 #include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
-#include "src/utils/DmControl.h"
+#include "src/network/wire/DmControl.h"
 
 #include <sodium.h>
 

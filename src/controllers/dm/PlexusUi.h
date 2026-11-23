@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/store/FirstContactStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/shared/UsernamePolicy.h"
 
 #include <QJsonObject>

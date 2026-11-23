@@ -16,7 +16,7 @@
 #pragma once
 
 #include "src/controllers/hub/HubTrust.h"
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 
 #include <QHash>
 #include <QMap>

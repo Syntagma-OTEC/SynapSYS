@@ -119,10 +119,11 @@ src/
   controllers/     Application logic. AppController is the composition root;
                    dm/ holds the four DM controllers.
   crypto/          Ratchet, handshake, device identity, key log checks and wipe helpers.
-  network/         Sockets, the secure transport and device sync.
+  network/         Sockets, the secure transport and uploads; wire/ parses DM, hub and link data.
   shared/          Wire and crypto contract files, byte-identical with the server repo.
   session/         ClientSession - the single owner of per-login state.
   store/           Sealed local stores and files kept on disk; dm/ holds the DM ones.
+  sync/            The device sync log, its catch-up and compaction, and the link transfer.
   ui/              Widgets, models, delegates, dialogs.
   vault/           The master key, its wraps and their rotation.
   model/           Shared data types (also mirrored in the server repo).

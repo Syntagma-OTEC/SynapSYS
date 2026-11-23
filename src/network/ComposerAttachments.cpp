@@ -1,5 +1,5 @@
 #include "ComposerAttachments.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include "src/network/AttachmentTransfer.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"

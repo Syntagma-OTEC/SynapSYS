@@ -8,7 +8,7 @@
 
 #include "src/store/HubStore.h"
 #include "src/model/User.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/store/AvatarStore.h"

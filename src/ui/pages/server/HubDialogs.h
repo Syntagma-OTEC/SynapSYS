@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 
 #include <QDialog>
 #include <QHash>

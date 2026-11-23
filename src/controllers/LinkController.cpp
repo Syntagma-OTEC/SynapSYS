@@ -8,7 +8,7 @@
 #include <sodium.h>
 
 #include "src/controllers/MessageController.h"
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/crypto/DeviceIdentity.h"
 #include "src/crypto/DeviceList.h"
 #include "src/store/DeviceNames.h"
@@ -16,7 +16,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/utils/DmControl.h"
+#include "src/network/wire/DmControl.h"
 #include "src/crypto/LinkWords.h"
 
 using synapsys::crypto::CPace;

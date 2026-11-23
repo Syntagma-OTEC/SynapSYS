@@ -17,7 +17,7 @@
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/FirstContactStore.h"
 #include "src/vault/AccountKeys.h"
@@ -35,7 +35,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/models/UsersTreeModel.h"
-#include "src/utils/DmEnvelope.h"
+#include "src/network/wire/DmEnvelope.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/model/Message.h"
 #include "src/store/AttachmentFiles.h"

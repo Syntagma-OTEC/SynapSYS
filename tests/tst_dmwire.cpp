@@ -2,7 +2,7 @@
 
 #include <sodium.h>
 
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 
 namespace dmwire = synapsys::controller::dmwire;
 using synapsys::crypto::DmMessageCrypto;

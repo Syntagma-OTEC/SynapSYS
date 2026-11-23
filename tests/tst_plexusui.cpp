@@ -8,11 +8,11 @@
 
 #include <QtTest>
 
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/controllers/dm/PlexusUi.h"
 #include "src/crypto/KeyLog.h"
-#include "src/network/PeerRef.h"
-#include "src/utils/DmControl.h"
+#include "src/model/PeerRef.h"
+#include "src/network/wire/DmControl.h"
 #include "src/voice/CallPeers.h"
 
 #include <sodium.h>

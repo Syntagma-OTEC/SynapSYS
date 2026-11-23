@@ -7,7 +7,7 @@
 #include "HubWire.h"
 
 #include "src/model/Expressions.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/utils/TextSanitize.h"

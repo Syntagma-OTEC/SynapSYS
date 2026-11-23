@@ -7,7 +7,7 @@
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/store/NotifySettings.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"

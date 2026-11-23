@@ -17,7 +17,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/utils/DmControl.h"
+#include "src/network/wire/DmControl.h"
 #include "src/utils/MessageMarkup.h"
 
 using synapsys::network::AccountKeys;

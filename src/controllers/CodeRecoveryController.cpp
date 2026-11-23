@@ -11,9 +11,9 @@
 
 #include "src/controllers/DevicesController.h"
 #include "src/controllers/MessageController.h"
-#include "src/controllers/SyncLogController.h"
+#include "src/sync/SyncLogController.h"
 #include "src/controllers/dm/DmIdentityController.h"
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/vault/AccountKeys.h"
 #include "src/crypto/DeviceList.h"
 #include "src/crypto/DmIdentityService.h"

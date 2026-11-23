@@ -8,7 +8,7 @@
 
 #include "FriendsWords.h"
 #include "src/controllers/friends/FriendsController.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/ui/Menu.h"
 

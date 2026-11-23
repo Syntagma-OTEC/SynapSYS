@@ -1,7 +1,7 @@
 #include "DmConversationsView.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/store/FirstContactStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include "src/ui/Menu.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"

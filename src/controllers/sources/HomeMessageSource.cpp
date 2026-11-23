@@ -6,7 +6,7 @@
 #include "HomeMessageSource.h"
 
 #include "src/controllers/ChannelController.h"
-#include "src/controllers/ComposerAttachments.h"
+#include "src/network/ComposerAttachments.h"
 #include "src/model/Message.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"

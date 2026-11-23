@@ -7,8 +7,8 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/SyncChain.h"
-#include "src/network/SyncSnapshot.h"
+#include "src/sync/SyncChain.h"
+#include "src/sync/SyncSnapshot.h"
 
 using namespace synapsys::network;
 using State = SyncSnapshot::State;

@@ -5,7 +5,7 @@
  */
 #include "HubMessageSource.h"
 
-#include "src/controllers/ComposerAttachments.h"
+#include "src/network/ComposerAttachments.h"
 #include "src/controllers/SendWaitGate.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/PlexusPeople.h"
@@ -13,7 +13,7 @@
 #include "src/controllers/sources/MessageMenuRules.h"
 #include "src/network/AttachmentTransfer.h"
 #include "src/store/BlockedUsers.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/ui/Avatars.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"

@@ -9,7 +9,7 @@
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/hub/HubController.h"
 #include "src/store/BlockedUsers.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/utils/MessageMarkup.h"
 

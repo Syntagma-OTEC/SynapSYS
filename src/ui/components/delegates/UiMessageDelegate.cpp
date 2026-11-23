@@ -1,5 +1,5 @@
 #include "UiMessageDelegate.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"
 #include "src/store/AvatarStore.h"
 #include "src/ui/Avatars.h"

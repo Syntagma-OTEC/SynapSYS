@@ -10,7 +10,7 @@
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/MessageMenuRules.h"
 #include "src/controllers/sources/HubMessageSource.h"
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 #include "src/model/Message.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 

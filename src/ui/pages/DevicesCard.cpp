@@ -2,7 +2,7 @@
 
 #include "src/controllers/DevicesController.h"
 #include "src/controllers/LinkController.h"
-#include "src/controllers/SyncLogController.h"
+#include "src/sync/SyncLogController.h"
 #include "src/crypto/DeviceIdentity.h"
 #include "src/network/SocketManager.h"
 #include "src/theme/ThemeColors.h"

@@ -6,7 +6,7 @@
 
 #include "ContactLink.h"
 
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/network/ServerAddress.h"
 #include "Bip39.h"
 #include "src/shared/UsernamePolicy.h"

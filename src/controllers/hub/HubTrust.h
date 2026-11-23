@@ -15,7 +15,7 @@
 #include <QHash>
 #include <QString>
 
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 
 namespace synapsys::controller {
 

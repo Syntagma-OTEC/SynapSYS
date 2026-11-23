@@ -8,7 +8,7 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/pages/SettingsCard.h"
 #include "src/store/BlockedUsers.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PersonalNotes.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/utils/DateTimeFormat.h"

@@ -4,7 +4,7 @@
 #include "src/ui/Avatars.h"
 #include "src/model/Card.h"
 #include "src/utils/ExpressionCatalog.h"
-#include "ComposerAttachments.h"
+#include "src/network/ComposerAttachments.h"
 #include <QGuiApplication>
 #include <QUrl>
 #include <QMenu>
@@ -16,7 +16,7 @@
 #include "src/network/LinkPreviewFetcher.h"
 #include "src/store/GifFavorites.h"
 #include "src/network/GifService.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"

@@ -1,6 +1,6 @@
 #include "DmConversationsDelegate.h"
 #include "src/store/FirstContactStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"

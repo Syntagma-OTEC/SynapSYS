@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/controllers/hub/HubWire.h"
+#include "src/network/wire/HubWire.h"
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QHash>

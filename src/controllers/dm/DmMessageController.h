@@ -39,13 +39,13 @@
 
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/crypto/DmRatchet.h"
-#include "src/utils/DmControl.h"
+#include "src/network/wire/DmControl.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/utils/DmHistoryMode.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversationState.h"
 #include "src/controllers/dm/DmGates.h"
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/model/Message.h"
 

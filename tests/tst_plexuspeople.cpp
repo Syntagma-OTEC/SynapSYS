@@ -5,9 +5,9 @@
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/store/BlockedUsers.h"
 #include "src/vault/LocalVault.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
-#include "src/utils/DmControl.h"
+#include "src/network/wire/DmControl.h"
 #include "src/utils/MessageMarkup.h"
 
 namespace peer = synapsys::network::peer;

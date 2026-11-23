@@ -13,7 +13,7 @@
 #include "src/controllers/UiController.h"
 #include "src/controllers/friends/FriendsController.h"
 #include "src/crypto/ContactLink.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/Menu.h"

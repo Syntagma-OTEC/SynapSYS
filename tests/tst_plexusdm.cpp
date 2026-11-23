@@ -8,9 +8,9 @@
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/FirstContactStore.h"
 #include "src/vault/LocalVault.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
-#include "src/network/SyncEntry.h"
+#include "src/sync/SyncEntry.h"
 #include "src/crypto/DmRatchet.h"
 
 namespace peer = synapsys::network::peer;

@@ -1,4 +1,4 @@
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/ui/components/elements/Friends/FriendMenu.h"
 #include "src/store/BlockedUsers.h"
 #include "UiController.h"

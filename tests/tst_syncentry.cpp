@@ -8,7 +8,7 @@
 #include <QJsonDocument>
 #include <sodium.h>
 
-#include "src/network/SyncEntry.h"
+#include "src/sync/SyncEntry.h"
 
 using namespace synapsys::network;
 

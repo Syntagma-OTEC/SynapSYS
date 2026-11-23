@@ -21,9 +21,9 @@
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/store/KeyLogStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 #include "src/utils/TextSanitize.h"
 #include <QDebug>
 #include <memory>

@@ -8,8 +8,8 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/server/PlexusDialogs.h"
-#include "src/ui/pages/server/PlexusFormat.h"
-#include "src/network/PeerRef.h"
+#include "src/network/wire/PlexusFormat.h"
+#include "src/model/PeerRef.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/TextSanitize.h"
 

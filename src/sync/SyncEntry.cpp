@@ -1,5 +1,5 @@
 #include "SyncEntry.h"
-#include "PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include <QJsonDocument>
 #include <QStringList>

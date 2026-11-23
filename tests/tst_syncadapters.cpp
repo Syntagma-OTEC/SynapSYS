@@ -20,8 +20,8 @@
 #include "src/store/NotifySettings.h"
 #include "src/store/SavedMessages.h"
 #include "src/store/DmUnreadStore.h"
-#include "src/network/SyncAdapters.h"
-#include "src/network/SyncItems.h"
+#include "src/sync/SyncAdapters.h"
+#include "src/sync/SyncItems.h"
 
 using namespace synapsys::network;
 

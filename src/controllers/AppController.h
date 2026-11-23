@@ -28,7 +28,7 @@
 #include "src/controllers/CodeRecoveryController.h"
 #include "src/controllers/DevicesController.h"
 #include "src/controllers/LinkController.h"
-#include "src/controllers/SyncLogController.h"
+#include "src/sync/SyncLogController.h"
 #include "src/controllers/AuthController.h"
 #include "src/controllers/AppLockController.h"
 #include "src/controllers/ServerListController.h"

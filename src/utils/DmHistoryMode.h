@@ -29,7 +29,7 @@
 
 #pragma once
 
-#include "src/utils/DmControl.h"
+#include "src/network/wire/DmControl.h"
 
 #include <QString>
 #include <optional>

@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include <QJsonArray>
 #include <QJsonObject>

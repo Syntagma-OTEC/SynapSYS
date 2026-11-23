@@ -15,7 +15,7 @@
 #include "src/vault/LocalVault.h"
 #include "src/vault/MasterKeyHolders.h"
 #include "src/store/MemberNotes.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 
 using namespace synapsys::network;

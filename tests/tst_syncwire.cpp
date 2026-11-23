@@ -6,7 +6,7 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/controllers/SyncWire.h"
+#include "src/sync/SyncWire.h"
 
 using namespace synapsys::controller;
 using synapsys::network::SyncCrypto;

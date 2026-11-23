@@ -6,7 +6,7 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/SyncCrypto.h"
+#include "src/sync/SyncCrypto.h"
 
 using synapsys::network::SyncCrypto;
 using Kind = SyncCrypto::Kind;

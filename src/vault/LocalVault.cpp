@@ -1,5 +1,5 @@
 #include "LocalVault.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/utils/AppPaths.h"
 #include "src/shared/LoginCredential.h"
 

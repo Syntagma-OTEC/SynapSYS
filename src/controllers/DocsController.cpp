@@ -1,7 +1,7 @@
 #include "DocsController.h"
 #include "src/ui/Menu.h"
 
-#include "src/controllers/ComposerAttachments.h"
+#include "src/network/ComposerAttachments.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
 #include "src/model/ChannelType.h"

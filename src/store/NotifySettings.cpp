@@ -6,7 +6,7 @@
 
 #include "NotifySettings.h"
 #include "src/vault/LocalVault.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include <sodium.h>
 

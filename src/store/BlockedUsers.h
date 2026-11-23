@@ -19,7 +19,7 @@
 
 #include <functional>
 
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 namespace synapsys::network {
 

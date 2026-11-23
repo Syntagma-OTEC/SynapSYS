@@ -54,7 +54,7 @@
 #include "src/utils/AppPaths.h"
 #include "src/store/AvatarStore.h"
 #include "src/store/dm/DmHistoryStore.h"
-#include "src/network/SyncAdapters.h"
+#include "src/sync/SyncAdapters.h"
 #include "src/controllers/friends/DmFriendsController.h"
 // FriendsUi.h keeps QPointers to these: complete types where it is included.
 #include "src/ui/components/elements/Friends/FriendAddDialog.h"
@@ -62,7 +62,7 @@
 #include "src/ui/components/elements/Friends/FriendsUi.h"
 #include "src/store/dm/DmConversations.h"
 #include "src/store/GifFavorites.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/NotifySettings.h"

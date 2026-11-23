@@ -3,7 +3,7 @@
 #include "src/controllers/dm/PlexusUi.h"
 #include "src/theme/Typography.h"
 #include "src/ui/PlainText.h"
-#include "src/ui/pages/server/PlexusFormat.h"
+#include "src/network/wire/PlexusFormat.h"
 
 #include <QComboBox>
 #include <QCoreApplication>

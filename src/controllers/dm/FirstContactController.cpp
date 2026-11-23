@@ -11,7 +11,7 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/FirstContactStore.h"
 #include "src/network/ServerAddress.h"

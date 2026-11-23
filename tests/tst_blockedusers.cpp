@@ -18,7 +18,7 @@
 #include "src/store/BlockedUsers.h"
 #include "src/vault/LocalVault.h"
 #include "src/store/MemberNotes.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 using synapsys::network::BlockedUsers;
 using synapsys::network::LocalVault;

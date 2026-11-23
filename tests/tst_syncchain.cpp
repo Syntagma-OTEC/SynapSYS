@@ -7,7 +7,7 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/SyncChain.h"
+#include "src/sync/SyncChain.h"
 
 using namespace synapsys::network;
 using Result = SyncChain::Result;

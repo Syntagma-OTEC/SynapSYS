@@ -6,7 +6,7 @@
 #include "src/crypto/DmIdentityService.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/vault/LocalVault.h"
-#include "PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/FirstContactStore.h"
 #include "src/store/MemberNotes.h"

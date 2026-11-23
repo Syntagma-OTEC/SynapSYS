@@ -15,7 +15,7 @@
 #include "src/controllers/dm/PlexusUi.h"
 #include "src/store/BlockedUsers.h"
 #include "src/store/FirstContactStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/utils/AvatarCache.h"

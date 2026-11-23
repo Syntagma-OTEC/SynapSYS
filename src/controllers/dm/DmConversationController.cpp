@@ -5,7 +5,7 @@
 #include <QScrollBar>
 #include <QTimer>
 #include "src/store/DmUnreadStore.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/BlockedUsers.h"

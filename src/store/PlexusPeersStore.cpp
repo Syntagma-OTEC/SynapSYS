@@ -6,7 +6,7 @@
 
 #include "PlexusPeersStore.h"
 #include "src/vault/LocalVault.h"
-#include "src/network/PeerRef.h"
+#include "src/model/PeerRef.h"
 
 #include "src/utils/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"

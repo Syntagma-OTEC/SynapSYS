@@ -25,7 +25,7 @@
 #include <QSet>
 #include <QStringList>
 
-#include "src/controllers/dm/DmWire.h"
+#include "src/network/wire/DmWire.h"
 
 using synapsys::model::User;
 using synapsys::model::Message;

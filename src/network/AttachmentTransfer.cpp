@@ -1,6 +1,6 @@
 #include "AttachmentTransfer.h"
 
-#include "PeerRef.h"
+#include "src/model/PeerRef.h"
 #include "SocketManager.h"
 #include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"

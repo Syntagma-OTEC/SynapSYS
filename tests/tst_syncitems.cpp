@@ -6,8 +6,8 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/SyncChain.h"
-#include "src/network/SyncItems.h"
+#include "src/sync/SyncChain.h"
+#include "src/sync/SyncItems.h"
 
 using namespace synapsys::network;
 using Kind = SyncCrypto::Kind;
