@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "src/ui/components/elements/Members/MembersPanel.h"
+#include "src/ui/people/MembersPanel.h"
 
 #include <QAbstractItemModel>
 #include <QObject>

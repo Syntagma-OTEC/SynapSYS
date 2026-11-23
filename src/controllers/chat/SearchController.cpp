@@ -6,7 +6,7 @@
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/model/SearchText.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/pages/ChatPage.h"
+#include "src/ui/pages/chat/ChatPage.h"
 
 #include <QCoreApplication>
 #include <QDate>

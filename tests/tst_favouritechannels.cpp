@@ -11,9 +11,9 @@
 #include "src/controllers/personal/FavouritesController.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/vault/LocalVault.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/views/ChannelTreeView.h"
-#include "src/ui/components/views/UnreadBadge.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/sidebar/ChannelTreeView.h"
+#include "src/ui/sidebar/UnreadBadge.h"
 
 using synapsys::controller::FavouritesController;
 using synapsys::network::FavouriteChannels;

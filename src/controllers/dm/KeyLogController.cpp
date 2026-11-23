@@ -16,11 +16,11 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/dialogs/KeyLogAlarmDialog.h"
-#include "src/ui/components/models/DmConversationsModel.h"
-#include "src/ui/components/models/UsersTreeModel.h"
-#include "src/ui/pages/ChatPage.h"
-#include "src/ui/pages/Overlay.h"
+#include "src/ui/dm/KeyLogAlarmDialog.h"
+#include "src/ui/dm/DmConversationsModel.h"
+#include "src/ui/people/UsersTreeModel.h"
+#include "src/ui/pages/chat/ChatPage.h"
+#include "src/ui/shell/Overlay.h"
 
 #include <QDateTime>
 #include <QDebug>

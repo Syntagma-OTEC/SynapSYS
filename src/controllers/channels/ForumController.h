@@ -17,7 +17,7 @@
 
 #include "src/model/Forum.h"
 #include "src/model/Message.h"
-#include "src/ui/components/elements/Forum/ForumView.h"
+#include "src/ui/channels/forum/ForumView.h"
 
 #include <QHash>
 #include <QJsonArray>

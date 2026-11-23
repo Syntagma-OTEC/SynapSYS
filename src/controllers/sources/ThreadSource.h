@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/ui/components/elements/Threads/ThreadListPanel.h"
+#include "src/ui/panels/ThreadListPanel.h"
 
 #include <QObject>
 

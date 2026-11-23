@@ -18,7 +18,7 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/people/UsersTreeModel.h"
 #include "src/network/wire/DmControl.h"
 #include "src/shared/UsernamePolicy.h"
 

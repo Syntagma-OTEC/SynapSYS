@@ -8,9 +8,9 @@
 #include "src/model/ChannelType.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/components/views/UnreadBadge.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/chat/UiMessageModel.h"
+#include "src/ui/sidebar/UnreadBadge.h"
 #include "src/content/MessageMarkup.h"
 #include "ui_chatPage.h"
 

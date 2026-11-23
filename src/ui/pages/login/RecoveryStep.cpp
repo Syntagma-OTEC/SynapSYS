@@ -1,10 +1,10 @@
 #include "RecoveryStep.h"
 #include "src/theme/Typography.h"
 
-#include "src/ui/Icons.h"
-#include "src/ui/PlainText.h"
+#include "src/ui/base/Icons.h"
+#include "src/ui/base/PlainText.h"
 #include "src/crypto/SecretWipe.h"
-#include "src/ui/pages/RecoveryDetailsPage.h"
+#include "src/ui/pages/startup/RecoveryDetailsPage.h"
 
 #include <QApplication>
 #include <QCheckBox>

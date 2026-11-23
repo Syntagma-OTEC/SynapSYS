@@ -130,7 +130,10 @@ src/
   session/         ClientSession - the single owner of per-login state.
   store/           Sealed local stores and files kept on disk; dm/ holds the DM ones.
   sync/            The device sync log, its catch-up and compaction, and the link transfer.
-  ui/              Widgets, models, delegates, dialogs.
+  ui/              Widgets by feature: base/ (shared building blocks), shell/ (the window and
+                   page framework), chat/, composer/, channels/, panels/, people/, dm/,
+                   plexus/, sidebar/, servers/, voice/, media/, account/, notify/,
+                   personal/, prompts/, and pages/ (chat, login, startup, settings).
   vault/           The master key, its wraps and their rotation.
   voice/           Calls: the engine, call identity and policy, X11 capture, the signalling tunnel.
   model/           Shared data types (also mirrored in the server repo).

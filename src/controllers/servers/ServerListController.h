@@ -16,7 +16,7 @@
 #include "src/network/ServerAddress.h"
 #include "src/store/ServerManager.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/ui/components/models/ServerListModel.h"
+#include "src/ui/pages/login/ServerListModel.h"
 
 namespace synapsys::network { class SocketManager; }
 

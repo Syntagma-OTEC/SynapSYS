@@ -21,7 +21,7 @@
 #include "src/controllers/sources/SourceBinding.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/content/MessageMarkup.h"
-#include "src/ui/components/elements/GifPicker/GifPicker.h"
+#include "src/ui/composer/GifPicker.h"
 
 #include <QHash>
 #include <QSet>

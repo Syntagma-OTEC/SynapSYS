@@ -3,8 +3,8 @@
 #include "src/controllers/sources/HomeChannelSource.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/people/UsersTreeModel.h"
 
 #include <QCoreApplication>
 #include <QStandardItemModel>

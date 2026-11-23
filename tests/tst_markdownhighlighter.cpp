@@ -3,7 +3,7 @@
 #include <QTextDocument>
 #include <QTextLayout>
 
-#include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
+#include "src/ui/chat/markdown/MarkdownHighlighter.h"
 
 class TestMarkdownHighlighter : public QObject {
     Q_OBJECT

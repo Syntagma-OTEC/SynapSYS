@@ -2,8 +2,8 @@
 
 #include "src/theme/Typography.h"
 #include "src/prefs/DateTimeFormat.h"
-#include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/ui/components/elements/Markdown/MathFormula.h"
+#include "src/ui/chat/markdown/MessageDocument.h"
+#include "src/ui/chat/markdown/MathFormula.h"
 
 #include <QCoreApplication>
 #include <QHash>

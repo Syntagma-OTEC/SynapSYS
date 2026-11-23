@@ -13,7 +13,7 @@
 #pragma once
 
 #include "src/model/Scheduling.h"
-#include "src/ui/components/elements/Scheduling/SchedulingView.h"
+#include "src/ui/channels/scheduling/SchedulingView.h"
 
 #include <QByteArray>
 #include <QHash>

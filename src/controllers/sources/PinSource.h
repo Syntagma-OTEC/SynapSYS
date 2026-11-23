@@ -8,7 +8,7 @@
 #pragma once
 
 #include "src/controllers/sources/MessageSource.h"
-#include "src/ui/components/elements/Pins/PinsPanel.h"
+#include "src/ui/panels/PinsPanel.h"
 
 #include <QObject>
 #include <QString>

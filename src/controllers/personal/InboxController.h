@@ -13,7 +13,7 @@
 #pragma once
 
 #include "src/model/Thread.h"
-#include "src/ui/components/elements/Inbox/InboxPanel.h"
+#include "src/ui/panels/InboxPanel.h"
 
 #include <QHash>
 #include <QJsonObject>

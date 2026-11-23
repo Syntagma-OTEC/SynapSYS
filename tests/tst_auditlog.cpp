@@ -17,8 +17,8 @@
 #include <QTranslator>
 
 #include "src/model/Role.h"
-#include "src/ui/components/models/AdminUserModel.h"
-#include "src/ui/pages/server/AuditLogSection.h"
+#include "src/ui/pages/settings/server/AdminUserModel.h"
+#include "src/ui/pages/settings/server/AuditLogSection.h"
 
 using namespace synapsys::model;
 

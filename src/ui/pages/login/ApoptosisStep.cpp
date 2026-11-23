@@ -1,10 +1,10 @@
 #include "ApoptosisStep.h"
 #include "src/theme/Typography.h"
 
-#include "src/ui/Icons.h"
-#include "src/ui/PlainText.h"
+#include "src/ui/base/Icons.h"
+#include "src/ui/base/PlainText.h"
 #include "src/crypto/SecretWipe.h"
-#include "src/ui/components/dialogs/OwnCodeDialog.h"
+#include "src/ui/account/OwnCodeDialog.h"
 #include "src/crypto/ApoptosisCode.h"
 
 #include <QApplication>

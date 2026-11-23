@@ -10,7 +10,7 @@
 #include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 
-#include "src/ui/pages/server/reflexes/ReflexUi.h"
+#include "src/ui/pages/settings/server/reflexes/ReflexUi.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

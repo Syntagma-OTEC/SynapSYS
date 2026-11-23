@@ -10,7 +10,7 @@
 #include <QtTest>
 #include <QGuiApplication>
 
-#include "src/ui/components/elements/Markdown/MathFormula.h"
+#include "src/ui/chat/markdown/MathFormula.h"
 
 class TestMathFormula : public QObject {
     Q_OBJECT

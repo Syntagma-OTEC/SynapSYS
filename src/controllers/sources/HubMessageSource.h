@@ -9,7 +9,7 @@
 #include "src/controllers/sources/MentionCodec.h"
 #include "src/controllers/sources/MessageSource.h"
 #include "src/model/Message.h"
-#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/chat/UiMessageDelegate.h"
 
 #include <memory>
 

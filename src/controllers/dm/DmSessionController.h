@@ -28,7 +28,7 @@
 #include <QSet>
 
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/dm/DmConversationsModel.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/network/wire/DmWire.h"

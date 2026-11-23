@@ -12,9 +12,9 @@
 #include <QJsonObject>
 
 #include "src/model/Role.h"
-#include "src/ui/components/models/ChannelViewersProxy.h"
-#include "src/ui/components/models/UsersTreeModel.h"
-#include "src/ui/components/models/AdminUserModel.h"
+#include "src/ui/people/ChannelViewersProxy.h"
+#include "src/ui/people/UsersTreeModel.h"
+#include "src/ui/pages/settings/server/AdminUserModel.h"
 
 using namespace synapsys::model;
 using Filter = ChannelViewersProxy::Filter;

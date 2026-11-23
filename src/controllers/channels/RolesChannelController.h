@@ -5,7 +5,7 @@
  */
 #pragma once
 
-#include "src/ui/components/elements/Roles/RolesView.h"
+#include "src/ui/channels/roles/RolesView.h"
 
 #include <QJsonObject>
 #include <QObject>

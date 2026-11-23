@@ -16,7 +16,7 @@
 #include <QString>
 
 #include "src/store/DmUnreadStore.h"
-#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/dm/DmConversationsModel.h"
 #include "src/model/Message.h"
 #include <QHash>
 #include <QList>

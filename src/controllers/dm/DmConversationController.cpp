@@ -6,10 +6,10 @@
 #include <QTimer>
 #include "src/store/DmUnreadStore.h"
 #include "src/model/PeerRef.h"
-#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/composer/DynQTextEdit.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/BlockedUsers.h"
-#include "src/ui/components/elements/ModerationNotice/ModerationNotice.h"
+#include "src/ui/chat/ModerationNotice.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -17,23 +17,23 @@
 
 #include "src/session/ClientSession.h"
 #include "src/controllers/chat/MessageController.h"
-#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
-#include "src/ui/pages/ChatPage.h"
+#include "src/ui/chat/ChannelBar.h"
+#include "src/ui/pages/chat/ChatPage.h"
 #include "src/controllers/core/UiController.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversations.h"
 #include "src/store/dm/DmHistoryStore.h"
-#include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/components/models/UsersTreeModel.h"
-#include "src/ui/components/views/DmConversationsView.h"
-#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/chat/UiMessageModel.h"
+#include "src/ui/people/UsersTreeModel.h"
+#include "src/ui/dm/DmConversationsView.h"
+#include "src/ui/chat/UiMessageDelegate.h"
 #include "src/model/Message.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
 #include "src/content/DmTranscriptWriter.h"
 #include "src/content/MessageMarkup.h"
 #include "src/controllers/dm/DmMessageController.h"
-#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/shell/OverlayMessages.h"
 #include "ui_chatPage.h"
 
 #include <QFile>

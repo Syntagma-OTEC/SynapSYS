@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "src/ui/MainWindow.h"
+#include "src/ui/shell/MainWindow.h"
 
 #include <QApplication>
 #include <QFontDatabase>

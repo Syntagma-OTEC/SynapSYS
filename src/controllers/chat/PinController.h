@@ -16,7 +16,7 @@
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/SourceBinding.h"
 #include "src/model/Message.h"
-#include "src/ui/components/elements/Pins/PinsPanel.h"
+#include "src/ui/panels/PinsPanel.h"
 
 #include <QDateTime>
 #include <QJsonObject>

@@ -1,7 +1,7 @@
 #include "SoundQueue.h"
 
-#include "src/ui/components/dialogs/VideoPlayerDialog.h"
-#include "src/ui/components/elements/Attachments/VideoPlayer.h"
+#include "src/ui/media/VideoPlayerDialog.h"
+#include "src/ui/chat/attachments/VideoPlayer.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
 #include "AudioSource.h"

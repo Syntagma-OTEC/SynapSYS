@@ -7,8 +7,8 @@
 #include "FavouritesController.h"
 
 #include "src/store/FavouriteChannels.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/views/ChannelTreeView.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/sidebar/ChannelTreeView.h"
 
 #include <QCoreApplication>
 #include <QSet>

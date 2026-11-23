@@ -12,7 +12,7 @@
 #include "src/controllers/sources/HubMessageSource.h"
 #include "src/network/wire/HubWire.h"
 #include "src/model/Message.h"
-#include "src/ui/components/delegates/UiMessageDelegate.h"
+#include "src/ui/chat/UiMessageDelegate.h"
 
 #include <QHash>
 #include <QObject>
@@ -25,7 +25,7 @@
 #include <optional>
 
 #include "src/controllers/hub/HubController.h"
-#include "src/ui/pages/server/HubDialogs.h"
+#include "src/ui/pages/settings/server/HubDialogs.h"
 
 class ChatPage;
 class HubBanners;

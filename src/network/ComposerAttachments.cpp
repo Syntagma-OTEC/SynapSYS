@@ -2,9 +2,9 @@
 #include "src/model/PeerRef.h"
 
 #include "src/network/AttachmentTransfer.h"
-#include "src/ui/components/elements/Attachments/FileGlyph.h"
-#include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
-#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
+#include "src/ui/chat/attachments/FileGlyph.h"
+#include "src/ui/composer/AttachmentTray.h"
+#include "src/ui/composer/DynQTextEdit.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/crypto/AttachmentCrypto.h"
 #include "src/media/AudioProbe.h"

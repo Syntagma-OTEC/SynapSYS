@@ -10,8 +10,8 @@
 #include "src/controllers/core/UiController.h"
 #include "src/model/SearchText.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/chat/markdown/MessageDocument.h"
+#include "src/ui/chat/UiMessageModel.h"
 
 #include <QCoreApplication>
 

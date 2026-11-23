@@ -4,7 +4,7 @@
 #include "ThreadController.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/views/UsersTreeView.h"
+#include "src/ui/people/UsersTreeView.h"
 #include "ui_chatPage.h"
 
 #include <QTimer>

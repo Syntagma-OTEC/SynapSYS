@@ -1,9 +1,9 @@
 #include "RegisterForm.h"
 #include "LoginFields.h"
 
-#include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
-#include "src/ui/pages/OverlayMessages.h"
-#include "src/ui/PlainText.h"
+#include "src/ui/base/widgets/PasswordChecklist.h"
+#include "src/ui/shell/OverlayMessages.h"
+#include "src/ui/base/PlainText.h"
 
 #include <QEvent>
 #include <QLineEdit>

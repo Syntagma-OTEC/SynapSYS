@@ -12,7 +12,7 @@
 #include <QtTest>
 #include <QGuiApplication>
 #include <QJsonArray>
-#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/chat/UiMessageModel.h"
 #include "src/model/User.h"
 #include "src/model/Forward.h"
 #include "src/store/BlockedUsers.h"

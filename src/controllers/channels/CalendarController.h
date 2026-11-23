@@ -19,8 +19,8 @@
 #include "ControllerContext.h"
 
 #include "src/model/Events.h"
-#include "src/ui/components/elements/Calendar/CalendarView.h"
-#include "src/ui/components/elements/Calendar/EventDialog.h"
+#include "src/ui/channels/calendar/CalendarView.h"
+#include "src/ui/channels/calendar/EventDialog.h"
 #include "src/content/IcsImport.h"
 
 #include <QDate>

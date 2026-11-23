@@ -163,9 +163,10 @@ file(GLOB_RECURSE FORMS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui"
 set(RESOURCES ${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc)
 
 set(CMAKE_AUTOUIC_SEARCH_PATHS
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/components
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages/chat
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages/login
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages/settings/user
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/pages/settings/server
 )
 
 # Everything but the entry point, built once: the application and the tests link it.
@@ -173,7 +174,6 @@ list(FILTER SOURCES EXCLUDE REGEX "/src/app/main\\.cpp$")
 add_library(synapsys_client_core STATIC ${SOURCES} ${HEADERS} ${FORMS})
 target_include_directories(synapsys_client_core PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/components
         ${CMAKE_CURRENT_BINARY_DIR}
         ${CMAKE_CURRENT_BINARY_DIR}/synapsys_client_core_autogen/include
 )

@@ -19,8 +19,8 @@
 #include "src/crypto/DmHandshakeService.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/vault/LocalVault.h"
-#include "src/ui/components/dialogs/SafetyNumberDialog.h"
-#include "src/ui/pages/Overlay.h"
+#include "src/ui/dm/SafetyNumberDialog.h"
+#include "src/ui/shell/Overlay.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversationState.h"
@@ -38,8 +38,8 @@
 #include "src/controllers/chat/MessageController.h"
 #include "src/controllers/core/UiController.h"
 #include "src/controllers/dm/IDmKeyStore.h"
-#include "src/ui/components/views/DmConversationsView.h"
-#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/dm/DmConversationsView.h"
+#include "src/ui/people/UsersTreeModel.h"
 #include "ui_chatPage.h"
 
 using synapsys::network::DmHandshakeService;

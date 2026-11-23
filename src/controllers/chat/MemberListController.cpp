@@ -10,8 +10,8 @@
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/MemberSource.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/elements/Members/MembersPanel.h"
-#include "src/ui/components/views/UsersTreeView.h"
+#include "src/ui/people/MembersPanel.h"
+#include "src/ui/people/UsersTreeView.h"
 
 namespace synapsys::controller {
 

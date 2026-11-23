@@ -6,10 +6,10 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/elements/ChannelViews/ChannelBar.h"
-#include "src/ui/components/elements/Roles/RolesEditorDialog.h"
-#include "src/ui/pages/ChatPage.h"
-#include "src/ui/pages/Overlay.h"
+#include "src/ui/chat/ChannelBar.h"
+#include "src/ui/channels/roles/RolesEditorDialog.h"
+#include "src/ui/pages/chat/ChatPage.h"
+#include "src/ui/shell/Overlay.h"
 #include "src/ui/prompts/IUserPrompts.h"
 
 #include <QCoreApplication>

@@ -1,8 +1,8 @@
 #include "src/theme/Wallpaper.h"
 #include "App.h"
-#include "src/ui/AppStyle.h"
-#include "src/ui/DialogFitter.h"
-#include "src/ui/RoundedPopups.h"
+#include "src/ui/shell/AppStyle.h"
+#include "src/ui/shell/DialogFitter.h"
+#include "src/ui/shell/RoundedPopups.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/platform/AppPaths.h"

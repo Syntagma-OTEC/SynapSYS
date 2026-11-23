@@ -1,7 +1,7 @@
 #pragma once
 
 #include "src/controllers/sources/CallSource.h"
-#include "src/ui/components/elements/Hub/HubsPage.h"
+#include "src/ui/plexus/HubsPage.h"
 
 #include <QHash>
 #include <QSet>

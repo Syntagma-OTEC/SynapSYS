@@ -21,7 +21,7 @@
 #include "src/vault/LocalVault.h"
 #include "src/network/EndpointResolver.h"
 #include "src/network/SocketManager.h"
-#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/chat/UiMessageModel.h"
 #include "src/shared/LoginCredential.h"
 #include "support/ServerFixture.h"
 

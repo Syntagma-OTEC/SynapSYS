@@ -13,8 +13,8 @@
 #pragma once
 
 #include "src/store/PersonalCalendar.h"
-#include "src/ui/components/elements/Calendar/CalendarView.h"
-#include "src/ui/components/elements/Calendar/EventDialog.h"
+#include "src/ui/channels/calendar/CalendarView.h"
+#include "src/ui/channels/calendar/EventDialog.h"
 
 #include <QDate>
 #include <QHash>

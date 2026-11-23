@@ -5,7 +5,7 @@
 #include <QTextList>
 #include <QTextTable>
 
-#include "src/ui/components/elements/Markdown/MessageDocument.h"
+#include "src/ui/chat/markdown/MessageDocument.h"
 
 class TestMessageDocument : public QObject {
     Q_OBJECT

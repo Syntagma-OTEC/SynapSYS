@@ -15,9 +15,9 @@
 
 #include "src/model/Message.h"
 #include "src/model/Role.h"
-#include "src/ui/components/delegates/UiMessageDelegate.h"
-#include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/components/views/UiMessageView.h"
+#include "src/ui/chat/UiMessageDelegate.h"
+#include "src/ui/chat/UiMessageModel.h"
+#include "src/ui/chat/UiMessageView.h"
 
 using synapsys::model::Message;
 using synapsys::model::RoleDef;

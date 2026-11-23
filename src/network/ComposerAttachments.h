@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
+#include "src/ui/composer/AttachmentTray.h"
 #include "src/content/MessageMarkup.h"
 
 #include <QByteArray>

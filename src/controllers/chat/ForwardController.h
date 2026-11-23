@@ -16,8 +16,8 @@
 
 #include "src/controllers/channels/ControllerContext.h"
 
-#include "src/ui/components/delegates/UiMessageDelegate.h"
-#include "src/ui/components/dialogs/ForwardDialog.h"
+#include "src/ui/chat/UiMessageDelegate.h"
+#include "src/ui/chat/ForwardDialog.h"
 #include "src/content/MessageMarkup.h"
 
 #include <QByteArray>

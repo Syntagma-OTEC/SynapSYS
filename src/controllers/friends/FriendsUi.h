@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "src/ui/components/elements/Friends/FriendsWords.h"
+#include "src/ui/people/friends/FriendsWords.h"
 
 #include <QObject>
 #include <QPointer>

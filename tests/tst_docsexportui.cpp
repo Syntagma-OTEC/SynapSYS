@@ -1,7 +1,7 @@
 #include <QtTest>
 
 #include "src/content/ExportDocument.h"
-#include "src/ui/pages/server/reflexes/FieldGrid.h"
+#include "src/ui/pages/settings/server/reflexes/FieldGrid.h"
 
 #include <QCheckBox>
 #include <QComboBox>

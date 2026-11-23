@@ -2,8 +2,8 @@
 
 #include "src/controllers/hub/HubController.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/PlainText.h"
-#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/base/PlainText.h"
+#include "src/ui/people/UsersTreeModel.h"
 #include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>

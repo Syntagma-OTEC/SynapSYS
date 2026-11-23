@@ -1,9 +1,9 @@
 #include "QtUserPrompts.h"
-#include "src/ui/PlainText.h"
+#include "src/ui/base/PlainText.h"
 
-#include "src/ui/Icons.h"
-#include "src/ui/pages/Overlay.h"
-#include "src/ui/pages/OverlayMessages.h"
+#include "src/ui/base/Icons.h"
+#include "src/ui/shell/Overlay.h"
+#include "src/ui/shell/OverlayMessages.h"
 
 #include <QApplication>
 #include <QClipboard>

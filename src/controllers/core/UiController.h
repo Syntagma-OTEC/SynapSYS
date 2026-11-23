@@ -14,10 +14,10 @@
 
 #include "src/content/MessageMarkup.h"
 
-#include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
-#include "src/ui/pages/ServerSettingsPage.h"
+#include "src/ui/chat/UiMessageModel.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/composer/DynQTextEdit.h"
+#include "src/ui/pages/settings/server/ServerSettingsPage.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <functional>
@@ -27,9 +27,9 @@
 #include <QStandardItemModel>
 #include "src/model/Presence.h"
 #include "src/model/User.h"
-#include "src/ui/components/elements/MemberCard/MemberCard.h"
-#include "src/ui/components/models/AdminUserModel.h"
-#include "src/ui/components/models/UsersTreeModel.h"
+#include "src/ui/people/MemberCard.h"
+#include "src/ui/pages/settings/server/AdminUserModel.h"
+#include "src/ui/people/UsersTreeModel.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
 #include "src/controllers/sources/MessageMenuRules.h"

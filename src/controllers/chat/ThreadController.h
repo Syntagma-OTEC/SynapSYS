@@ -24,7 +24,7 @@
 #include "src/model/Message.h"
 #include "src/model/RosterMember.h"
 #include "src/model/Thread.h"
-#include "src/ui/components/elements/Threads/ThreadAudience.h"
+#include "src/ui/panels/ThreadAudience.h"
 
 #include <optional>
 #include <QHash>

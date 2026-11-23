@@ -3,14 +3,14 @@
 #pragma once
 
 #include "src/controllers/chat/SearchController.h"
-#include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
-#include "src/ui/components/elements/Hub/HubBanners.h"
-#include "src/ui/components/elements/Hub/HubsPage.h"
-#include "src/ui/components/elements/Members/MembersPanel.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/models/UsersTreeModel.h"
-#include "src/ui/components/views/ChannelTreeView.h"
-#include "src/ui/components/views/UsersTreeView.h"
+#include "src/ui/base/widgets/ElidedLabel.h"
+#include "src/ui/plexus/HubBanners.h"
+#include "src/ui/plexus/HubsPage.h"
+#include "src/ui/people/MembersPanel.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/people/UsersTreeModel.h"
+#include "src/ui/sidebar/ChannelTreeView.h"
+#include "src/ui/people/UsersTreeView.h"
 
 #include <QCoreApplication>
 #include <QLabel>

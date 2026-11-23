@@ -1,0 +1,209 @@
+/**
+ * @file RemoteProfilePanel.cpp
+ * @brief Implementation of RemoteProfilePanel.h.
+ * @author SashexSRB
+ */
+
+#include "RemoteProfilePanel.h"
+
+#include "RequestsView.h"
+#include "src/theme/WallpaperSurface.h"
+#include "src/ui/base/PlainText.h"
+
+#include <QCoreApplication>
+#include <QEvent>
+#include <QLabel>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QStyle>
+#include <QTimer>
+#include <QVBoxLayout>
+
+namespace {
+    QString text(const char* key) {
+        return QCoreApplication::translate("RemoteProfilePanel", key);
+    }
+
+    /** @return A wrapped plain label named @p name. */
+    QLabel* label(const char* name, QWidget* parent) {
+        auto* l = synapsys::ui::plainLabel(new QLabel(parent));
+        l->setObjectName(QLatin1String(name));
+        l->setWordWrap(true);
+        l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        return l;
+    }
+
+    /** @return A card of the board's: 10 px in, 6 px between its lines. */
+    QFrame* card(QWidget* parent, QVBoxLayout*& lines) {
+        auto* c = new QFrame(parent);
+        c->setObjectName(QStringLiteral("remoteProfileCard"));
+        c->setAttribute(Qt::WA_StyledBackground, true);
+        lines = new QVBoxLayout(c);
+        lines->setContentsMargins(10, 10, 10, 10);
+        lines->setSpacing(6);
+        return c;
+    }
+}
+
+RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
+    setObjectName(QStringLiteral("remoteProfile"));
+    setAttribute(Qt::WA_StyledBackground, true);
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
+
+    // Its parts scroll when the window is low (800x480 with the panel open), so they never hold the window taller.
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+    auto* scroll = new QScrollArea(this);
+    scroll->setObjectName(QStringLiteral("remoteProfileScroll"));
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* content = new QWidget(scroll);
+    content->setObjectName(QStringLiteral("remoteProfileContent"));
+    scroll->setWidget(content);
+    outer->addWidget(scroll);
+
+    // The board's panel: 16 px over and under, 14 px at the sides, 12 px between its parts.
+    auto* v = new QVBoxLayout(content);
+    v->setContentsMargins(14, 16, 14, 16);
+    v->setSpacing(12);
+
+    picture_ = new PersonPicture(64, 22, QStringLiteral("bg-panel"), this);
+    v->addWidget(picture_, 0, Qt::AlignLeft);
+
+    auto* who = new QVBoxLayout;
+    who->setSpacing(2);
+    nameLabel_ = label("remoteProfileName", this);
+    addressLabel_ = label("remoteProfileAddress", this);
+    who->addWidget(nameLabel_);
+    who->addWidget(addressLabel_);
+    v->addLayout(who);
+
+    // SERVER: who carries them, and what is not taken from there.
+    QVBoxLayout* lines = nullptr;
+    QFrame* server = card(this, lines);
+    serverHead_ = label("remoteProfileHeading", server);
+    serverLine_ = label("remoteProfileLine", server);
+    serverNote_ = label("remoteProfileNote", server);
+    lines->addWidget(serverHead_);
+    lines->addWidget(serverLine_);
+    lines->addWidget(serverNote_);
+    v->addWidget(server);
+
+    // SAFETY WORDS: compared or not.
+    QFrame* words = card(this, lines);
+    wordsHead_ = label("remoteProfileHeading", words);
+    wordsState_ = label("remoteProfileWords", words);
+    lines->addWidget(wordsHead_);
+    lines->addWidget(wordsState_);
+    v->addWidget(words);
+
+    v->addStretch(1);
+
+    // Their contact link, once verified; else what it takes. Then the block, in the danger style (17g-3b).
+    copyNote_ = label("remoteProfileNote", this);
+    v->addWidget(copyNote_);
+    copy_ = new QPushButton(this);
+    copy_->setObjectName(QStringLiteral("remoteProfileCopy"));
+    copy_->setProperty("class", "secondary");
+    copy_->setCursor(Qt::PointingHandCursor);
+    copy_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    v->addWidget(copy_);
+    cancel_ = new QPushButton(this);
+    cancel_->setObjectName(QStringLiteral("remoteProfileCancel"));
+    cancel_->setProperty("class", "secondary");
+    cancel_->setCursor(Qt::PointingHandCursor);
+    cancel_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    v->addWidget(cancel_);
+    connect(cancel_, &QPushButton::clicked, this, &RemoteProfilePanel::cancelRequestClicked);
+    block_ = new QPushButton(this);
+    block_->setObjectName(QStringLiteral("remoteProfileBlock"));
+    block_->setProperty("class", "destructive");
+    block_->setCursor(Qt::PointingHandCursor);
+    block_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    v->addWidget(block_);
+    connect(copy_, &QPushButton::clicked, this, &RemoteProfilePanel::copyLinkClicked);
+    connect(block_, &QPushButton::clicked, this, [this] { emit blockClicked(!blocked_); });
+
+    // What their server sees of the two of them.
+    foot_ = label("remoteProfileNote", this);
+    v->addWidget(foot_);
+}
+
+void RemoteProfilePanel::setPerson(const QString& name, const QString& address, const QString& alias, const QString& home,
+                                   bool verified, const QString& pictureHash) {
+    pictureHash_ = pictureHash;
+    name_ = name;
+    address_ = address;
+    alias_ = alias;
+    home_ = home;
+    verified_ = verified;
+    refresh();
+}
+
+void RemoteProfilePanel::setActions(bool copyOffered, bool blocked, bool cancelOffered) {
+    if (copyOffered_ == copyOffered && blocked_ == blocked && cancelOffered_ == cancelOffered) return;
+    copyOffered_ = copyOffered;
+    blocked_ = blocked;
+    cancelOffered_ = cancelOffered;
+    refresh();
+}
+
+void RemoteProfilePanel::setCallsRelayed(bool relayed) {
+    if (callsRelayed_ == relayed) return;
+    callsRelayed_ = relayed;
+    refresh();
+}
+
+void RemoteProfilePanel::showCopied() {
+    copied_ = true;
+    refresh();
+    QTimer::singleShot(1500, this, [this] {
+        copied_ = false;
+        refresh();
+    });
+}
+
+void RemoteProfilePanel::refresh() {
+    picture_->setPerson(name_, alias_, pictureHash_);
+    nameLabel_->setText(name_);
+    addressLabel_->setText(address_);
+
+    // One call each: a name holding "%2" stays a name.
+    serverHead_->setText(text("label.server"));
+    serverLine_->setText(text("label.linkedBy").arg(alias_, home_));
+    serverNote_->setText(callsRelayed_ ? text("label.serverNoteCalls").arg(alias_, home_) : text("label.serverNote").arg(alias_));
+    wordsHead_->setText(text("label.safetyWords"));
+    wordsState_->setText(verified_ ? text("label.compared") : text("label.notCompared"));
+    wordsState_->setProperty("verified", verified_);
+    wordsState_->style()->unpolish(wordsState_);
+    wordsState_->style()->polish(wordsState_);
+    foot_->setText(text("label.serverSees").arg(alias_));
+
+    // The foot's actions: names stay names (one call each).
+    copy_->setVisible(copyOffered_);
+    copyNote_->setVisible(!copyOffered_);
+    copy_->setText(copied_ ? text("button.copied") : text("button.copyContactLink"));
+    copyNote_->setText(text("label.copyLinkNote").arg(name_));
+    cancel_->setVisible(cancelOffered_);
+    cancel_->setText(text("button.cancelRequest"));
+    block_->setText(blocked_ ? text("button.unblockAddress").arg(address_) : text("button.blockAddress").arg(address_));
+    block_->setToolTip(synapsys::ui::plainToolTip(block_->text()));
+}
+
+QSize RemoteProfilePanel::sizeHint() const {
+    return QSize(QFrame::sizeHint().width(), minimumSizeHint().height());
+}
+
+QStringList RemoteProfilePanel::texts() const {
+    QStringList out{ nameLabel_->text(), addressLabel_->text(), serverHead_->text(), serverLine_->text(), serverNote_->text(),
+                     wordsHead_->text(), wordsState_->text() };
+    out << (copyOffered_ ? copy_->text() : copyNote_->text()) << block_->text() << foot_->text();
+    return out;
+}
+
+void RemoteProfilePanel::changeEvent(QEvent* event) {
+    if (event->type() == QEvent::LanguageChange) refresh();
+    QFrame::changeEvent(event);
+}

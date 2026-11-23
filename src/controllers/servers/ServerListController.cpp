@@ -1,12 +1,12 @@
 #include "ServerListController.h"
-#include "src/ui/Menu.h"
+#include "src/ui/base/Menu.h"
 #include "src/media/AvatarCache.h"
 #include "src/content/TextSanitize.h"
 
 #include "src/network/SocketManager.h"
-#include "src/ui/components/dialogs/AddServerDialog.h"
-#include "src/ui/components/delegates/ServerCardDelegate.h"
-#include "src/ui/pages/Overlay.h"
+#include "src/ui/pages/login/AddServerDialog.h"
+#include "src/ui/pages/login/ServerCardDelegate.h"
+#include "src/ui/shell/Overlay.h"
 #include "ui_loginPage.h"
 
 #include <QMenu>

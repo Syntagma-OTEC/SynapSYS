@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "src/ui/components/elements/Search/SearchPanel.h"
+#include "src/ui/panels/SearchPanel.h"
 #include "src/content/SearchQuery.h"
 
 #include <QObject>

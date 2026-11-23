@@ -1,6 +1,6 @@
 #include <QtTest>
 
-#include "src/ui/components/elements/Markdown/CodeHighlighter.h"
+#include "src/ui/chat/markdown/CodeHighlighter.h"
 
 using CodeHighlighter::Kind;
 

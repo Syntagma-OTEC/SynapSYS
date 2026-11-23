@@ -3,7 +3,7 @@
 #include "src/controllers/sources/ChannelSource.h"
 #include "src/controllers/sources/ChannelSources.h"
 
-#include "src/ui/PopupArea.h"
+#include "src/ui/shell/PopupArea.h"
 #include "MessageController.h"
 #include "src/controllers/core/UiController.h"
 #include "src/controllers/dm/DmMessageController.h"
@@ -11,10 +11,10 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/delegates/UiMessageDelegate.h"
-#include "src/ui/components/elements/EmojiPicker/EmojiPicker.h"
-#include "src/ui/components/models/UiMessageModel.h"
-#include "src/ui/pages/ChatPage.h"
+#include "src/ui/chat/UiMessageDelegate.h"
+#include "src/ui/composer/emoji/EmojiPicker.h"
+#include "src/ui/chat/UiMessageModel.h"
+#include "src/ui/pages/chat/ChatPage.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "ui_chatPage.h"
 

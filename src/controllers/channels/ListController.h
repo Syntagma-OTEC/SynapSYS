@@ -12,7 +12,7 @@
 #pragma once
 
 #include "src/model/Lists.h"
-#include "src/ui/components/elements/Lists/ListView.h"
+#include "src/ui/channels/lists/ListView.h"
 
 #include <QHash>
 #include <QJsonObject>

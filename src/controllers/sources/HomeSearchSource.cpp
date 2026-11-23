@@ -15,8 +15,8 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/shared/SecureProtocol.h"
-#include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/ui/components/models/UiMessageModel.h"
+#include "src/ui/chat/markdown/MessageDocument.h"
+#include "src/ui/chat/UiMessageModel.h"
 #include "src/content/CardText.h"
 
 #include <QCoreApplication>

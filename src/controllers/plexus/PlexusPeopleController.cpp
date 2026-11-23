@@ -12,7 +12,7 @@
 #include "src/store/PlexusPeersStore.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
-#include "src/ui/components/models/DmConversationsModel.h"
+#include "src/ui/dm/DmConversationsModel.h"
 
 #include <QJsonArray>
 #include <QJsonObject>

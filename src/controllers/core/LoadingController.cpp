@@ -4,8 +4,8 @@
 #include "UiController.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
-#include "src/ui/pages/ChatPage.h"
+#include "src/ui/base/widgets/BusyOverlay.h"
+#include "src/ui/pages/chat/ChatPage.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>

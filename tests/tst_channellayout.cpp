@@ -23,9 +23,9 @@
 #include "src/model/Role.h"
 #include "src/model/User.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/components/models/ChannelTreeRoles.h"
-#include "src/ui/components/dialogs/CreateChannelDialog.h"
-#include "src/ui/pages/server/ChannelsSection.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
+#include "src/ui/channels/CreateChannelDialog.h"
+#include "src/ui/pages/settings/server/ChannelsSection.h"
 
 using namespace synapsys::model;
 

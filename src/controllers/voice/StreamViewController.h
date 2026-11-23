@@ -1,7 +1,7 @@
 #pragma once
 
 #include "src/controllers/sources/ChannelSources.h"
-#include "src/ui/components/elements/Voice/StreamPanel.h"
+#include "src/ui/voice/StreamPanel.h"
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QHash>
