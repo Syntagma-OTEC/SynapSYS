@@ -16,7 +16,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QPointer>
 
 #include <functional>
@@ -32,7 +33,7 @@ namespace synapsys::network { class SocketManager; }
  * @class RemoveDeviceDialog
  * @brief Asks for the password and removes one of the account's other devices.
  */
-class RemoveDeviceDialog : public QDialog {
+class RemoveDeviceDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**
@@ -80,9 +81,6 @@ public:
     /** @brief The password typed goes with the pop-up. */
     ~RemoveDeviceDialog() override;
 
-    /** @return The board's width: the wrapped lines' own wish for more is not taken. */
-    QSize sizeHint() const override { return QSize(minimumWidth(), QDialog::sizeHint().height()); }
-
 private:
     /** @brief The pop-up's parts: title, text, the notes (none when empty), the field, the buttons. */
     void build(const QString& title, const QString& text, const QStringList& notes, const QString& button);
@@ -90,17 +88,11 @@ private:
     /** @brief Derives the credential, then asks the controller to remove the device. */
     void submit();
 
-    /**
-     * @brief Greys the pop-up out while the removal is under way, or lets it be used again.
-     * @param busy true while under way.
-     */
-    void setBusy(bool busy);
+    /** @brief Greys the pop-up out while the removal is under way, or lets it be used again. */
+    void setBusy(bool busy) override;
 
-    /**
-     * @brief Says inline why the device was not removed.
-     * @param error A code of DevicesController::failed(), or the server's own words.
-     */
-    void showError(const QString& error);
+    /** @brief Says why the device was not removed: a code of DevicesController::failed(), or the server's own words. */
+    void showRefusal(const QString& error);
 
     QPointer<synapsys::controller::DevicesController> devices_;
     QPointer<synapsys::network::SocketManager> socketManager_;
@@ -109,12 +101,7 @@ private:
     PasswordStep step_;
 
     QLineEdit* password_ = nullptr;
-    QLabel* error_ = nullptr;
-    QPushButton* cancel_ = nullptr;
     QPushButton* remove_ = nullptr;
-
-    /** @brief A removal is under way from this pop-up. */
-    bool busy_ = false;
 
     /** @brief Password steps open (stepOpen()). */
     static inline int stepsOpen_ = 0;

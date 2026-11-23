@@ -7,8 +7,8 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/base/dialogs/DevicePopupParts.h"
 #include "src/crypto/LinkWords.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
 #include <QFontDatabase>
 #include <QGridLayout>
@@ -28,7 +28,7 @@ using synapsys::crypto::LinkWords;
 
 namespace {
     /** @brief The board's width of the pop-up's card: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 520 - 2 * 8 - 2;
+    constexpr int kBoardWidth = 520 - 2 * 8 - 2;
 
     /** @brief Most characters a word field takes: a pasted phrase of six words is spread out from the first. */
     constexpr int kFieldMaxLength = 200;
@@ -44,7 +44,7 @@ namespace {
     }
 
     /** @brief Buttons at the right end of a step. */
-    QHBoxLayout* buttonRow(std::initializer_list<QPushButton*> buttons) {
+    QHBoxLayout* rowOf(std::initializer_list<QPushButton*> buttons) {
         auto* row = new QHBoxLayout;
         row->setSpacing(8);
         row->addStretch(1);
@@ -61,32 +61,10 @@ namespace {
 }
 
 LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName, QWidget* parent)
-    : QDialog(parent), link_(link), ownName_(ownName) {
+    : PopupDialog("linkDeviceDialog", tr("label.linkDeviceTitle"), true, parent), link_(link), ownName_(ownName) {
     ++open_;
-    setObjectName("linkDeviceDialog");
-    setWindowTitle(tr("label.linkDeviceTitle"));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    // The title, and the cross that closes the pop-up.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    auto* title = new QLabel(windowTitle(), this);
-    title->setObjectName("devicePopupTitle");
-    auto* close = new QPushButton(this);
-    close->setObjectName("devicePopupClose");
-    close->setIcon(synapsys::ui::tintedIcon(u"close", QStringLiteral("text-muted")));
-    close->setIconSize(QSize(16, 16));
-    close->setFixedSize(32, 32);
-    close->setAccessibleName(tr("button.close"));
-    close->setAutoDefault(false);
-    head->addWidget(title, 1);
-    head->addWidget(close);
-    v->addLayout(head);
-    connect(close, &QPushButton::clicked, this, &QDialog::reject);
+    setFixedWidth(kBoardWidth);
+    QVBoxLayout* v = body();
 
     steps_ = new QWidget(this);
     steps_->setObjectName("linkDeviceSteps");
@@ -102,7 +80,7 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     auto* wordsPage = new QWidget(steps_);
     wordsPage->setObjectName("linkDeviceStep");
     auto* wordsLayout = stepLayout(wordsPage);
-    auto* lead = textLabel(QStringLiteral("devicePopupText"), wordsPage);
+    auto* lead = textLabel(QStringLiteral("popupText"), wordsPage);
     lead->setText(tr("label.linkDeviceLead"));
     wordsLayout->addWidget(lead);
 
@@ -115,7 +93,7 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
         auto* cell = new QVBoxLayout;
         cell->setSpacing(4);
         auto* label = new QLabel(tr("label.linkWordN").arg(i + 1), wordsPage);
-        label->setObjectName("devicePopupSmallLabel");
+        label->setObjectName("popupSmallLabel");
         auto* field = new QLineEdit(wordsPage);
         field->setObjectName("linkWord");
         field->setFont(mono);
@@ -134,10 +112,10 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     }
     wordsLayout->addLayout(grid);
 
-    auto* listHint = textLabel(QStringLiteral("devicePopupSmallLabel"), wordsPage);
+    auto* listHint = textLabel(QStringLiteral("popupSmallLabel"), wordsPage);
     listHint->setText(tr("label.linkDeviceListHint"));
     wordsLayout->addWidget(listHint);
-    wordsLayout->addWidget(synapsys::ui::devicePopupNotes({ tr("label.linkDeviceNote1"), tr("label.linkDeviceNote2"),
+    wordsLayout->addWidget(synapsys::ui::PopupDialog::notes({ tr("label.linkDeviceNote1"), tr("label.linkDeviceNote2"),
                                                             tr("label.linkDeviceNote3") }, wordsPage));
     wordsError_ = textLabel(QStringLiteral("stepError"), wordsPage);
     wordsError_->hide();
@@ -146,9 +124,9 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     cancel_ = new QPushButton(tr("button.cancel"), wordsPage);
     cancel_->setProperty("class", "secondary");
     next_ = new QPushButton(tr("button.next"), wordsPage);
-    next_->setObjectName("devicePopupConfirm");
+    next_->setObjectName("popupConfirm");
     next_->setEnabled(false);
-    wordsLayout->addLayout(buttonRow({ cancel_, next_ }));
+    wordsLayout->addLayout(rowOf({ cancel_, next_ }));
     addStep(wordsPage);
     connect(cancel_, &QPushButton::clicked, this, &QDialog::reject);
     connect(next_, &QPushButton::clicked, this, &LinkDeviceDialog::next);
@@ -157,15 +135,15 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     auto* confirmPage = new QWidget(steps_);
     confirmPage->setObjectName("linkDeviceStep");
     auto* confirmLayout = stepLayout(confirmPage);
-    confirmText_ = textLabel(QStringLiteral("devicePopupText"), confirmPage);
+    confirmText_ = textLabel(QStringLiteral("popupText"), confirmPage);
     confirmLayout->addWidget(confirmText_);
     auto* nameBlock = new QVBoxLayout;
     nameBlock->setSpacing(4);
     auto* nameLabel = new QLabel(tr("label.linkDeviceNameField"), confirmPage);
-    nameLabel->setObjectName("devicePopupSmallLabel");
+    nameLabel->setObjectName("popupSmallLabel");
     nameLabel->setWordWrap(true);
     name_ = new QLineEdit(confirmPage);
-    name_->setObjectName("devicePopupField");
+    name_->setObjectName("popupField");
     name_->setMaxLength(synapsys::network::DeviceIdentity::kMaxNameLength);
     name_->setFixedHeight(32);
     nameLabel->setBuddy(name_);
@@ -175,8 +153,8 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     deny_ = new QPushButton(tr("button.deny"), confirmPage);
     deny_->setProperty("class", "secondary");
     accept_ = new QPushButton(tr("button.link"), confirmPage);
-    accept_->setObjectName("devicePopupConfirm");
-    confirmLayout->addLayout(buttonRow({ deny_, accept_ }));
+    accept_->setObjectName("popupConfirm");
+    confirmLayout->addLayout(rowOf({ deny_, accept_ }));
     addStep(confirmPage);
     connect(deny_, &QPushButton::clicked, this, [this] { if (link_) link_->deny(); });
     connect(accept_, &QPushButton::clicked, this, [this] {
@@ -190,13 +168,13 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     sendingPage->setObjectName("linkDeviceStep");
     auto* sendingLayout = stepLayout(sendingPage);
     sendingLayout->setSpacing(8);
-    progressText_ = textLabel(QStringLiteral("devicePopupProgress"), sendingPage);
+    progressText_ = textLabel(QStringLiteral("popupProgress"), sendingPage);
     progress_ = new QProgressBar(sendingPage);
-    progress_->setObjectName("devicePopupBar");
+    progress_->setObjectName("popupBar");
     progress_->setRange(0, 100);
     progress_->setTextVisible(false);
     progress_->setFixedHeight(6);
-    auto* background = textLabel(QStringLiteral("devicePopupFine"), sendingPage);
+    auto* background = textLabel(QStringLiteral("popupFine"), sendingPage);
     background->setText(tr("label.linkDeviceBackground"));
     sendingLayout->addWidget(progressText_);
     sendingLayout->addWidget(progress_);
@@ -204,7 +182,7 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     sendingLayout->addSpacing(6);
     closeSending_ = new QPushButton(tr("button.close"), sendingPage);
     closeSending_->setProperty("class", "secondary");
-    sendingLayout->addLayout(buttonRow({ closeSending_ }));
+    sendingLayout->addLayout(rowOf({ closeSending_ }));
     addStep(sendingPage);
     connect(closeSending_, &QPushButton::clicked, this, &QDialog::reject);
 
@@ -212,11 +190,11 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     auto* linkedPage = new QWidget(steps_);
     linkedPage->setObjectName("linkDeviceStep");
     auto* linkedLayout = stepLayout(linkedPage);
-    linkedText_ = textLabel(QStringLiteral("devicePopupText"), linkedPage);
+    linkedText_ = textLabel(QStringLiteral("popupText"), linkedPage);
     linkedLayout->addWidget(linkedText_);
     doneButton_ = new QPushButton(tr("button.done"), linkedPage);
-    doneButton_->setObjectName("devicePopupConfirm");
-    linkedLayout->addLayout(buttonRow({ doneButton_ }));
+    doneButton_->setObjectName("popupConfirm");
+    linkedLayout->addLayout(rowOf({ doneButton_ }));
     addStep(linkedPage);
     connect(doneButton_, &QPushButton::clicked, this, &QDialog::accept);
 

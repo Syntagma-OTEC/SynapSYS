@@ -23015,10 +23015,6 @@ Reached at %2</translation>
             <translation>Your password</translation>
         </message>
         <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
             <source>button.removeDevice</source>
             <translation>Remove %1</translation>
         </message>
@@ -23372,14 +23368,6 @@ Reached at %2</translation>
             <translation>XXXX-XXXX-XXXX</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
             <source>button.continue</source>
             <translation>Continue</translation>
         </message>
@@ -23456,10 +23444,6 @@ Reached at %2</translation>
         <message>
             <source>button.saveCodeImage</source>
             <translation>Save code as image</translation>
-        </message>
-        <message>
-            <source>button.close</source>
-            <translation>Close</translation>
         </message>
         <message>
             <source>label.shareContactPoint1</source>
@@ -23819,10 +23803,6 @@ Reached at %2</translation>
         <message>
             <source>button.markResolvedConfirm</source>
             <translation>Mark as resolved</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>label.keyLogDetailsIntroLinked</source>
@@ -24365,10 +24345,6 @@ Reached at %2</translation>
             <translation>New message</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
             <source>label.to</source>
             <translation>To</translation>
         </message>
@@ -24399,10 +24375,6 @@ Reached at %2</translation>
         <message>
             <source>label.notLinked</source>
             <translation>%1 isn&apos;t linked with a server called %2. Ask your server&apos;s operator to link it.</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>button.openContactLink</source>
@@ -25091,10 +25063,6 @@ Reached at %2</translation>
             <translation>Plexus Hub · hosted on</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
             <source>label.hubStatServers</source>
             <translation>servers</translation>
         </message>
@@ -25275,10 +25243,6 @@ Reached at %2</translation>
         <message>
             <source>label.hubNoInvitable</source>
             <translation>Every linked server that takes part in hubs is in this one.</translation>
-        </message>
-        <message>
-            <source>button.hubCancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>error.hubNotAllowedHere</source>
@@ -25474,10 +25438,6 @@ Reached at %2</translation>
             <translation>Channels of %1</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
             <source>label.hubChannelsText</source>
             <translation>Text channels take posts from every member; announcement channels only from hub admins. Up to 50.</translation>
         </message>
@@ -25558,10 +25518,6 @@ Reached at %2</translation>
         <message>
             <source>label.hubRolesTitle</source>
             <translation>Hub roles · %1</translation>
-        </message>
-        <message>
-            <source>button.close</source>
-            <translation>Close</translation>
         </message>
         <message>
             <source>label.hubRolesText</source>
@@ -26058,10 +26014,6 @@ Reached at %2</translation>
             <translation>Add friend</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
             <source>label.addFriendName</source>
             <translation>Name</translation>
         </message>
@@ -26102,20 +26054,12 @@ Reached at %2</translation>
             <translation>%1 is not linked with a server called %2.</translation>
         </message>
         <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
             <source>button.sendFriendRequest</source>
             <translation>Send friend request</translation>
         </message>
     </context>
     <context>
         <name>FriendsUi</name>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
-        </message>
         <message>
             <source>label.friendsTitle</source>
             <translation>Friends</translation>
@@ -26298,6 +26242,17 @@ Reached at %2</translation>
         <message>
             <source>label.shortDays</source>
             <translation>%1 days</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::PopupDialog</name>
+        <message>
+            <source>button.cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

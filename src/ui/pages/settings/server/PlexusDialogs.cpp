@@ -5,6 +5,7 @@
 #include "src/ui/base/PlainText.h"
 #include "src/network/wire/PlexusFormat.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -17,9 +18,6 @@
 #include <QVBoxLayout>
 
 namespace {
-    /** @brief The pop-ups' width, as Remove a device's: the overlay's padding and border come off. */
-    constexpr int kWidth = 480 - 2 * 8 - 2;
-
     /** @brief Groups of a fingerprint on one line of the comparison: two lines of eight. */
     constexpr int kGroupsPerLine = 8;
 
@@ -37,45 +35,14 @@ namespace {
         label->setWordWrap(true);
         return label;
     }
-
-    /** @return Cancel and the way on, at the right end of a row. */
-    QHBoxLayout* buttonRow(QDialog* dialog, const QString& confirmText) {
-        auto* row = new QHBoxLayout;
-        row->setSpacing(8);
-        row->addStretch(1);
-
-        auto* cancel = new QPushButton(QCoreApplication::translate("PlexusSection", "button.plexusCancel"), dialog);
-        cancel->setProperty("class", "secondary");
-        cancel->setCursor(Qt::PointingHandCursor);
-        auto* confirm = new QPushButton(confirmText, dialog);
-        confirm->setObjectName(QStringLiteral("devicePopupConfirm"));
-        confirm->setCursor(Qt::PointingHandCursor);
-        row->addWidget(cancel);
-        row->addWidget(confirm);
-
-        QObject::connect(cancel, &QPushButton::clicked, dialog, &QDialog::reject);
-        QObject::connect(confirm, &QPushButton::clicked, dialog, &QDialog::accept);
-
-        // Cancel is what Enter does: neither pinning a key nor removing a link happens by a stray key.
-        cancel->setDefault(true);
-        cancel->setFocus();
-        return row;
-    }
 }
 
 PlexusKeyDialog::PlexusKeyDialog(const QString& alias, const QString& pinned, const QString& presented, QWidget* parent)
-    : QDialog(parent), alias_(alias), presented_(presented) {
-    setObjectName(QStringLiteral("plexusKeyDialog"));
-    setWindowTitle(tr("label.plexusKeyTitle").arg(alias));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
+    : PopupDialog(QStringLiteral("plexusKeyDialog"), tr("label.plexusKeyTitle").arg(alias), false, parent), alias_(alias), presented_(presented) {
+    QVBoxLayout* v = body();
 
     // One call each: a name like "%2" stays a name.
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.plexusKeyText").arg(alias), "devicePopupText", this));
+    addText(tr("label.plexusKeyText").arg(alias));
 
     // The pinned key and the one presented, whole and grouped, for comparing group by group.
     auto* box = new QFrame(this);
@@ -108,13 +75,11 @@ PlexusKeyDialog::PlexusKeyDialog(const QString& alias, const QString& pinned, co
     v->addWidget(words(tr("label.plexusKeyCompare"), "plexusKeyHint", this));
 
     // Keeping the pinned key sits beside Cancel: the new one is dropped, the link carries on as it was.
-    QHBoxLayout* row = buttonRow(this, tr("button.plexusApprove"));
+    connect(addButtons(tr("button.plexusApprove"), QString(), false, false), &QPushButton::clicked, this, &QDialog::accept);
     auto* keep = new QPushButton(tr("button.plexusKeepKey"), this);
     keep->setProperty("class", "secondary");
-    keep->setCursor(Qt::PointingHandCursor);
     connect(keep, &QPushButton::clicked, this, [this] { done(KeepPinned); });
-    row->insertWidget(row->count() - 1, keep);
-    v->addLayout(row);
+    buttonRow()->insertWidget(buttonRow()->count() - 1, keep);
 }
 
 void PlexusKeyDialog::showEvent(QShowEvent* event) {
@@ -131,31 +96,17 @@ void PlexusKeyDialog::showEvent(QShowEvent* event) {
 }
 
 PlexusRemoveDialog::PlexusRemoveDialog(const QString& alias, qint64 queued, QWidget* parent)
-    : QDialog(parent), alias_(alias) {
-    setObjectName(QStringLiteral("plexusRemoveDialog"));
-    setWindowTitle(tr("label.plexusRemoveTitle").arg(alias));
-    setFixedWidth(kWidth);
+    : PopupDialog(QStringLiteral("plexusRemoveDialog"), tr("label.plexusRemoveTitle").arg(alias), false, parent), alias_(alias) {
+    QVBoxLayout* v = body();
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.plexusRemoveText").arg(alias), "devicePopupText", this));
+    addText(tr("label.plexusRemoveText").arg(alias));
     if (queued > 0) v->addWidget(words(tr("label.plexusRemoveQueued").arg(queued), "plexusKeyHint", this));
-    v->addLayout(buttonRow(this, tr("button.plexusRemoveConfirm")));
+    connect(addButtons(tr("button.plexusRemoveConfirm"), QString(), false, false), &QPushButton::clicked, this, &QDialog::accept);
 }
 
-PlexusUserBlockDialog::PlexusUserBlockDialog(const QStringList& aliases, QWidget* parent) : QDialog(parent) {
-    setObjectName(QStringLiteral("plexusUserBlockDialog"));
-    setWindowTitle(tr("label.plexusUserBlockTitle"));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.plexusUserBlockText"), "devicePopupText", this));
+PlexusUserBlockDialog::PlexusUserBlockDialog(const QStringList& aliases, QWidget* parent) : PopupDialog(QStringLiteral("plexusUserBlockDialog"), tr("label.plexusUserBlockTitle"), false, parent) {
+    QVBoxLayout* v = body();
+    addText(tr("label.plexusUserBlockText"));
 
     // The server, from the links; the person by a name their server sent here, or by #id.
     auto* fields = new QGridLayout;
@@ -186,22 +137,8 @@ PlexusUserBlockDialog::PlexusUserBlockDialog(const QStringList& aliases, QWidget
     v->addWidget(error_);
 
     // Cancel and Block; Block waits for the answer.
-    auto* row = new QHBoxLayout;
-    row->setSpacing(8);
-    row->addStretch(1);
-    auto* cancel = new QPushButton(QCoreApplication::translate("PlexusSection", "button.plexusCancel"), this);
-    cancel->setProperty("class", "secondary");
-    cancel->setCursor(Qt::PointingHandCursor);
-    cancel->setAutoDefault(false);
-    block_ = new QPushButton(tr("button.plexusUserBlock"), this);
-    block_->setObjectName(QStringLiteral("devicePopupConfirm"));
-    block_->setCursor(Qt::PointingHandCursor);
-    block_->setDefault(true);
-    row->addWidget(cancel);
-    row->addWidget(block_);
-    v->addLayout(row);
+    block_ = addButtons(tr("button.plexusUserBlock"), QCoreApplication::translate("PlexusSection", "button.plexusCancel"));
 
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(block_, &QPushButton::clicked, this, &PlexusUserBlockDialog::submit);
     connect(person_, &QLineEdit::returnPressed, this, &PlexusUserBlockDialog::submit);
     connect(person_, &QLineEdit::textChanged, this, [this] {
@@ -238,44 +175,15 @@ void PlexusUserBlockDialog::submit() {
     emit submitted(*body);
 }
 
-// --- Yes or no (17h-fix) ----------------------------------------------------------------------------------------
-
-PlexusConfirmDialog::PlexusConfirmDialog(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
-                                         QWidget* parent)
-    : QDialog(parent) {
-    setObjectName(objectName);
-    setWindowTitle(title);
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(text, "devicePopupText", this));
-    QHBoxLayout* row = buttonRow(this, confirmText);
-    v->addLayout(row);
-
-    // The way on is red: what it does is not undone by a click.
-    for (QPushButton* b : findChildren<QPushButton*>())
-        if (b->objectName() == QLatin1String("devicePopupConfirm")) b->setProperty("class", "destructive");
-}
-
 // --- Block a server (17h-fix) -----------------------------------------------------------------------------------
 
 PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QString& fingerprint, const QStringList& refused,
                                                  QWidget* parent)
-    : QDialog(parent), refused_(refused) {
-    setObjectName(QStringLiteral("plexusServerBlockDialog"));
+    : PopupDialog(QStringLiteral("plexusServerBlockDialog"), alias.isEmpty() ? tr("label.plexusServerBlockTitle") : tr("label.plexusServerBlockLinkTitle").arg(alias), false, parent), refused_(refused) {
     // One call each: a name like "%2" stays a name.
-    setWindowTitle(alias.isEmpty() ? tr("label.plexusServerBlockTitle") : tr("label.plexusServerBlockLinkTitle").arg(alias));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
+    QVBoxLayout* v = body();
     v->addWidget(words(alias.isEmpty() ? tr("label.plexusServerBlockText") : tr("label.plexusServerBlockLinkText").arg(alias),
-                       "devicePopupText", this));
+                       "popupText", this));
 
     // A linked server's key is known; any other is typed in, whole.
     if (alias.isEmpty()) {
@@ -304,22 +212,8 @@ PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QSt
     v->addWidget(error_);
 
     // Cancel and a red Block; Cancel takes Enter, as every pop-up that cuts something off.
-    auto* row = new QHBoxLayout;
-    row->setSpacing(8);
-    row->addStretch(1);
-    auto* cancel = new QPushButton(QCoreApplication::translate("PlexusSection", "button.plexusCancel"), this);
-    cancel->setProperty("class", "secondary");
-    cancel->setCursor(Qt::PointingHandCursor);
-    block_ = new QPushButton(tr("button.plexusServerBlock"), this);
-    block_->setObjectName(QStringLiteral("devicePopupConfirm"));
-    block_->setProperty("class", "destructive");
-    block_->setCursor(Qt::PointingHandCursor);
-    cancel->setDefault(true);
-    row->addWidget(cancel);
-    row->addWidget(block_);
-    v->addLayout(row);
+    block_ = addButtons(tr("button.plexusServerBlock"), QCoreApplication::translate("PlexusSection", "button.plexusCancel"), true, false);
 
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(block_, &QPushButton::clicked, this, [this] {
         check();
         if (!this->fingerprint().isEmpty() && error_->isHidden()) accept();
@@ -332,7 +226,7 @@ PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QSt
         block_->setEnabled(false);
         field_->setFocus();
     } else {
-        cancel->setFocus();
+        cancelButton()->setFocus();
     }
 }
 

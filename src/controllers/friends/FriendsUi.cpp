@@ -6,6 +6,8 @@
 
 #include "FriendsUi.h"
 
+#include "src/ui/base/dialogs/ConfirmDialog.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 #include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/people/friends/FriendAddDialog.h"
 #include "src/ui/people/friends/FriendMenu.h"
@@ -45,46 +47,6 @@ namespace {
     QString uiText(const char* key) {
         return QCoreApplication::translate("FriendsUi", key);
     }
-
-    /**
-     * @class FriendConfirmDialog
-     * @brief "Remove <name> from your friends?" or "Block <address>?": the words, Cancel, and the way on in red.
-     */
-    class FriendConfirmDialog : public QDialog {
-    public:
-        FriendConfirmDialog(const QString& title, const QString& body, const QString& confirmText) {
-            setObjectName(QStringLiteral("friendConfirmDialog"));
-            setWindowTitle(title);
-            setFixedWidth(480 - 2 * 8 - 2);
-            auto* v = new QVBoxLayout(this);
-            v->setContentsMargins(16, 16, 16, 16);
-            v->setSpacing(14);
-            for (const auto& [words, name] : { std::pair{ title, "devicePopupTitle" }, std::pair{ body, "devicePopupText" } }) {
-                auto* l = synapsys::ui::plainLabel(new QLabel(words, this));
-                l->setObjectName(QLatin1String(name));
-                l->setWordWrap(true);
-                l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-                v->addWidget(l);
-            }
-            auto* row = new QHBoxLayout;
-            row->setSpacing(8);
-            row->addStretch(1);
-            auto* cancel = new QPushButton(uiText("button.cancel"), this);
-            cancel->setProperty("class", "secondary");
-            cancel->setCursor(Qt::PointingHandCursor);
-            cancel->setDefault(true);
-            auto* go = new QPushButton(synapsys::ui::literalMnemonic(confirmText), this);
-            go->setObjectName(QStringLiteral("devicePopupConfirm"));
-            go->setProperty("class", "destructive");
-            go->setCursor(Qt::PointingHandCursor);
-            go->setAutoDefault(false);
-            row->addWidget(cancel);
-            row->addWidget(go);
-            v->addLayout(row);
-            connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-            connect(go, &QPushButton::clicked, this, &QDialog::accept);
-        }
-    };
 }
 
 namespace synapsys::ui {
@@ -353,8 +315,9 @@ void FriendsUi::confirm(const QString& fp, const QString& userId, bool block) {
     if (addr.isEmpty()) return;
 
     // One call each: names stay names.
-    auto* dialog = block ? new FriendConfirmDialog(uiText("label.blockTitle").arg(addr), uiText("label.blockText"), uiText("button.block"))
-                         : new FriendConfirmDialog(uiText("label.removeTitle").arg(addr), uiText("label.removeText"), uiText("button.removeFriend"));
+    auto* dialog = new ConfirmDialog(QStringLiteral("friendConfirmDialog"), uiText(block ? "label.blockTitle" : "label.removeTitle").arg(addr),
+                                     uiText(block ? "label.blockText" : "label.removeText"),
+                                     literalMnemonic(uiText(block ? "button.block" : "button.removeFriend")), {}, true);
     connect(dialog, &QDialog::accepted, this, [this, fp, userId, block] {
         if (!friends_) return;
         if (block) friends_->block(fp, userId);

@@ -20,7 +20,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QPointer>
 #include <QVector>
 
@@ -35,7 +36,7 @@ namespace synapsys::controller { class LinkController; }
  * @class LinkDeviceDialog
  * @brief Links a new device from this one.
  */
-class LinkDeviceDialog : public QDialog {
+class LinkDeviceDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**
@@ -55,8 +56,6 @@ public:
     /** @brief Closing before the account is on its way ends the link; after, it goes on. */
     void done(int result) override;
 
-    /** @return The board's width: the wrapped lines' own wish for more is not taken. */
-    QSize sizeHint() const override { return QSize(minimumWidth(), QDialog::sizeHint().height()); }
 
 protected:
     /** @brief Space and Enter in a word field go to the next one. */

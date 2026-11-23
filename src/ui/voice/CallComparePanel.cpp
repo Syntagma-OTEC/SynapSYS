@@ -38,7 +38,7 @@ CallComparePanel::CallComparePanel(QWidget* parent) : QFrame(parent) {
     differ_->setProperty("class", "secondary");
     differ_->setAutoDefault(false);
     match_ = new QPushButton(tr("button.theyMatch"), this);
-    match_->setObjectName(QStringLiteral("devicePopupConfirm"));
+    match_->setObjectName(QStringLiteral("popupConfirm"));
     match_->setAutoDefault(false);
     buttons->addWidget(differ_);
     buttons->addWidget(match_);

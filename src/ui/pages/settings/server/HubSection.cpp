@@ -13,6 +13,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/TimeText.h"
+#include "src/ui/base/dialogs/ConfirmDialog.h"
 #include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
@@ -521,7 +522,7 @@ void HubSection::confirmClose(const QString& hubId) {
 
 void HubSection::confirm(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
                          std::function<void()> onYes) {
-    auto* dialog = new PlexusConfirmDialog(objectName, title, text, confirmText);
+    auto* dialog = new synapsys::ui::ConfirmDialog(objectName, title, text, confirmText, {}, true);
     confirmDialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [onYes = std::move(onYes)] { onYes(); });
     synapsys::ui::Overlay::openSelfTitled(dialog, this);

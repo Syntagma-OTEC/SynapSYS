@@ -18,8 +18,8 @@
 #pragma once
 
 #include "src/store/KeyLogStore.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
-#include <QDialog>
 #include <QString>
 
 class QPushButton;
@@ -29,7 +29,7 @@ class QVBoxLayout;
  * @class KeyLogAlarmDialog
  * @brief Shows one contradiction of the server's key log.
  */
-class KeyLogAlarmDialog : public QDialog {
+class KeyLogAlarmDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**
@@ -65,7 +65,7 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
-    QVBoxLayout* setUp(const QString& title, const QString& iconColor);
+    QVBoxLayout* setUp(const QString& iconColor);
     QWidget* headBox(const QString& title, const synapsys::network::keylog::SignedHead& head);
     void copyProof();
     void askResolve();

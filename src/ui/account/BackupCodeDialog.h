@@ -19,7 +19,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QPointer>
 
 class QLabel;
@@ -32,7 +33,7 @@ namespace synapsys::controller { class CodeRecoveryController; }
  * @class BackupCodeDialog
  * @brief Takes one backup code and starts the recovery with it.
  */
-class BackupCodeDialog : public QDialog {
+class BackupCodeDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**
@@ -45,8 +46,6 @@ public:
     /** @brief The code typed goes with the pop-up. */
     ~BackupCodeDialog() override;
 
-    /** @return The board's width: the wrapped lines' own wish for more is not taken. */
-    QSize sizeHint() const override { return QSize(minimumWidth(), QDialog::sizeHint().height()); }
 
     /** @brief For the UI harness: types @p code and shows @p error as a refusal would. */
     void showErrorForTests(const QString& code, const QString& error);
@@ -65,23 +64,15 @@ private:
     void updateContinue();
 
     /** @brief Greys the pop-up out while the code is checked, or lets it be used again. */
-    void setBusy(bool busy);
+    void setBusy(bool busy) override;
 
-    /**
-     * @brief Says inline why the code did not go through.
-     * @param error CodeRecoveryController::error().
-     */
-    void showError(const QString& error);
+    /** @brief Says why the code did not go through: CodeRecoveryController::error(). */
+    void showRefusal(const QString& error);
 
     QPointer<synapsys::controller::CodeRecoveryController> recovery_;
     QLineEdit* code_ = nullptr;
     QLabel* room_ = nullptr;
     QWidget* passwordBox_ = nullptr;
     QLineEdit* password_ = nullptr;
-    QLabel* error_ = nullptr;
-    QPushButton* cancel_ = nullptr;
     QPushButton* continue_ = nullptr;
-
-    /** @brief A code from this pop-up is being checked. */
-    bool busy_ = false;
 };

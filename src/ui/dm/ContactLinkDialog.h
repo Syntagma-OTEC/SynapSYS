@@ -13,7 +13,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QString>
 
 class QFrame;
@@ -25,7 +26,7 @@ class QVBoxLayout;
  * @class ContactLinkDialog
  * @brief The pop-up a contact link opens.
  */
-class ContactLinkDialog : public QDialog {
+class ContactLinkDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /** @brief What the check found, or that it is still under way. */
@@ -74,7 +75,6 @@ private:
     QString home_;
     State state_ = State::Checking;
     QLabel* titleIcon_ = nullptr;
-    QLabel* title_ = nullptr;
     QLabel* name_ = nullptr;
     QLabel* where_ = nullptr;
     QFrame* person_ = nullptr;
@@ -84,6 +84,5 @@ private:
     QLabel* text_ = nullptr;
     QFrame* notes_ = nullptr;
     QVBoxLayout* layout_ = nullptr;
-    QPushButton* cancel_ = nullptr;
     QPushButton* send_ = nullptr;
 };

@@ -7,8 +7,9 @@
 
 #pragma once
 
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QByteArray>
-#include <QDialog>
 #include <QString>
 #include <QVector>
 
@@ -18,7 +19,7 @@ class QPushButton;
  * @class HubJoinDialog
  * @brief Accepted: join.
  */
-class HubJoinDialog : public QDialog {
+class HubJoinDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /** @brief A server chip. */

@@ -8,12 +8,9 @@
 
 #include "FriendsWords.h"
 #include "src/controllers/plexus/PlexusUi.h"
-#include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/dialogs/DevicePopupParts.h"
 
 #include <QFrame>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -22,9 +19,6 @@
 using synapsys::controller::plexusui::To;
 
 namespace {
-    /** @brief The board's 480 px pop-up: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 480 - 2 * 8 - 2;
-
     /** @return A wrapped plain label named @p name. */
     QLabel* words(const char* name, QWidget* parent) {
         auto* l = synapsys::ui::plainLabel(new QLabel(parent));
@@ -36,38 +30,14 @@ namespace {
 }
 
 FriendAddDialog::FriendAddDialog(const QString& homeName, const QStringList& linkedAliases, QWidget* parent)
-    : QDialog(parent), homeName_(homeName), linked_(linkedAliases) {
-    setObjectName(QStringLiteral("friendAddDialog"));
-    setWindowTitle(tr("label.addFriendTitle"));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    // The title, with the cross beside it.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    title_ = words("devicePopupTitle", this);
-    title_->setText(windowTitle());
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("button.close"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
-    head->addWidget(title_, 1);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
+    : PopupDialog(QStringLiteral("friendAddDialog"), tr("label.addFriendTitle"), true, parent), homeName_(homeName), linked_(linkedAliases) {
+    QVBoxLayout* v = body();
 
     // Name: the field, 40 px, what it takes, and why a request did not go.
     auto* field = new QVBoxLayout;
     field->setSpacing(6);
     auto* fieldName = new QLabel(tr("label.addFriendName"), this);
-    fieldName->setObjectName(QStringLiteral("devicePopupFieldName"));
+    fieldName->setObjectName(QStringLiteral("popupFieldName"));
     field_ = new QLineEdit(this);
     field_->setObjectName(QStringLiteral("friendAddField"));
     field_->setMaxLength(synapsys::ui::friends::kAddressMax);
@@ -76,39 +46,25 @@ FriendAddDialog::FriendAddDialog(const QString& homeName, const QStringList& lin
     hint_ = words("friendAddHint", this);
     // One call: a server name holding "%2" stays a name.
     hint_->setText(tr("label.addFriendHint").arg(homeName_.isEmpty() ? tr("label.thisServer") : homeName_));
-    error_ = words("friendAddError", this);
-    error_->hide();
     field->addWidget(fieldName);
     field->addWidget(field_);
     field->addWidget(hint_);
-    field->addWidget(error_);
+    field->addWidget(errorLabel("friendAddError"));
     v->addLayout(field);
 
     // What happens next, three points in a box.
-    QFrame* box = synapsys::ui::devicePopupNotes({ QString(), QString(), QString() }, this);
-    notes_ = box->findChildren<QLabel*>(QStringLiteral("devicePopupNote"));
+    QFrame* box = notes({ QString(), QString(), QString() }, this);
+    notes_ = box->findChildren<QLabel*>(QStringLiteral("popupNote"));
     for (QLabel* note : std::as_const(notes_)) note->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     v->addWidget(box);
 
     // Cancel, and Send friend request.
-    auto* actions = new QHBoxLayout;
-    actions->setSpacing(8);
-    actions->addStretch(1);
-    auto* cancel = new QPushButton(tr("button.cancel"), this);
-    cancel->setProperty("class", "secondary");
-    cancel->setAutoDefault(false);
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-    send_ = new QPushButton(tr("button.sendFriendRequest"), this);
-    send_->setObjectName(QStringLiteral("devicePopupConfirm"));
-    send_->setDefault(true);
+    send_ = addButtons(tr("button.sendFriendRequest"));
     connect(send_, &QPushButton::clicked, this, [this] {
-        if (busy_ || !send_->isEnabled()) return;
+        if (busy() || !send_->isEnabled()) return;
         showError(QString());
         emit sendRequested(address());
     });
-    actions->addWidget(cancel);
-    actions->addWidget(send_);
-    v->addLayout(actions);
 
     connect(field_, &QLineEdit::textChanged, this, [this] {
         showError(QString());
@@ -127,14 +83,8 @@ QString FriendAddDialog::address() const {
     return field_->text().trimmed();
 }
 
-void FriendAddDialog::showError(const QString& text) {
-    error_->setText(text);
-    error_->setVisible(!text.isEmpty());
-    adjustSize();
-}
-
 void FriendAddDialog::setBusy(bool busy) {
-    busy_ = busy;
+    PopupDialog::setBusy(busy);
     field_->setEnabled(!busy);
     refresh();
 }
@@ -152,18 +102,18 @@ void FriendAddDialog::refresh() {
     }
 
     // A server not linked here is said at once; nothing goes until something readable is typed.
-    if (to.kind == To::Kind::NotLinked && !busy_) {
-        error_->setText(tr("label.addFriendNotLinked").arg(homeName_.isEmpty() ? tr("label.thisServer") : homeName_, to.alias));
-        error_->show();
+    if (to.kind == To::Kind::NotLinked && !busy()) {
+        errorLabel()->setText(tr("label.addFriendNotLinked").arg(homeName_.isEmpty() ? tr("label.thisServer") : homeName_, to.alias));
+        errorLabel()->show();
     }
     const bool can = to.kind == To::Kind::Local || to.kind == To::Kind::Remote || to.kind == To::Kind::ContactLink;
-    send_->setEnabled(can && !busy_);
+    send_->setEnabled(can && !busy());
     adjustSize();
 }
 
 QStringList FriendAddDialog::texts() const {
-    QStringList out{ title_->text(), field_->text(), hint_->text() };
-    if (!error_->isHidden()) out << error_->text();
+    QStringList out{ title()->text(), field_->text(), hint_->text() };
+    if (!errorLabel()->isHidden()) out << errorLabel()->text();
     for (const QLabel* note : notes_) out << note->text();
     out << send_->text();
     return out;

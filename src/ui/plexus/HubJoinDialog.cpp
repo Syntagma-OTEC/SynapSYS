@@ -10,6 +10,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/rows/ServerIcon.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/widgets/ElidedLabel.h"
 
@@ -22,9 +23,6 @@
 #include <QVBoxLayout>
 
 namespace {
-    /** @brief The board's 480 px card: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 480 - 2 * 8 - 2;
-
     QLabel* words(const QString& text, const char* name, QWidget* parent, bool wrap = true) {
         auto* l = synapsys::ui::plainLabel(new QLabel(text, parent));
         l->setObjectName(QLatin1String(name));
@@ -60,29 +58,19 @@ namespace {
     }
 }
 
-HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent) : QDialog(parent) {
-    setObjectName(QStringLiteral("hubJoinDialog"));
-    // One call: a name holding "%2" stays a name.
-    setWindowTitle(tr("label.joinHubTitle").arg(f.hub));
-    setFixedWidth(kWidth);
+// One call: a name holding "%2" stays a name.
+HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent)
+    : PopupDialog(QStringLiteral("hubJoinDialog"), tr("label.joinHubTitle").arg(f.hub), true, parent) {
     const QLocale locale;
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(16);
+    QVBoxLayout* v = body();
 
     // The triquetra in its tile, the title over "Plexus Hub · hosted on [badge] host", and the cross.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
     auto* tile = new QLabel(this);
     tile->setObjectName(QStringLiteral("hubJoinTile"));
     tile->setFixedSize(44, 44);
     tile->setAlignment(Qt::AlignCenter);
     tile->setPixmap(synapsys::ui::iconPixmap(u"plexus", 24, synapsys::theme::ThemeColors::instance().color(QStringLiteral("chip-on-text")),
                                              devicePixelRatioF()));
-    auto* titles = new QVBoxLayout;
-    titles->setSpacing(2);
-    auto* title = words(windowTitle(), "devicePopupTitle", this);
     auto* hosted = new QHBoxLayout;
     hosted->setSpacing(6);
     auto* lead = words(tr("label.joinHubHostedOn"), "hubJoinHosted", this, false);
@@ -95,21 +83,8 @@ HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent) : QDialog(parent) 
     hosted->addWidget(lead);
     hosted->addWidget(badge, 0, Qt::AlignVCenter);
     hosted->addWidget(host, 1);
-    titles->addWidget(title);
-    titles->addLayout(hosted);
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("button.close"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
-    head->addWidget(tile, 0, Qt::AlignVCenter);
-    head->addLayout(titles, 1);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
+    titleColumn()->addLayout(hosted);
+    head()->insertWidget(0, tile, 0, Qt::AlignVCenter);
 
     if (!f.description.isEmpty()) v->addWidget(words(f.description, "hubJoinDescription", this));
 
@@ -145,18 +120,9 @@ HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent) : QDialog(parent) 
     auto* flow = new FlowLayout(chips, 6);
     flow->setContentsMargins(0, 0, 0, 0);
     for (const Server& s : f.chips) {
-        auto* chip = new QFrame(chips);
-        chip->setObjectName(QStringLiteral("hubJoinChip"));
-        chip->setAttribute(Qt::WA_StyledBackground, true);
-        chip->setFixedHeight(26);
-        auto* c = new QHBoxLayout(chip);
-        c->setContentsMargins(4, 0, 8, 0);
-        c->setSpacing(6);
-        auto* round = new synapsys::ui::ServerIcon(18, 9, chip);
+        auto* round = new synapsys::ui::ServerIcon(18, 9);
         round->setServer({ s.name, s.key, {}, s.icon });
-        c->addWidget(round, 0, Qt::AlignVCenter);
-        c->addWidget(words(s.label, "hubJoinChipText", chip, false), 0, Qt::AlignVCenter);
-        flow->addWidget(chip);
+        flow->addWidget(new synapsys::ui::Chip(s.label, round, false, chips));
     }
     servers->addWidget(chips);
     v->addLayout(servers);
@@ -176,18 +142,6 @@ HubJoinDialog::HubJoinDialog(const Facts& f, QWidget* parent) : QDialog(parent) 
     v->addWidget(shares);
 
     // Not now / Join hub.
-    auto* actions = new QHBoxLayout;
-    actions->setSpacing(8);
-    actions->addStretch(1);
-    auto* later = new QPushButton(tr("button.notNow"), this);
-    later->setProperty("class", "secondary");
-    later->setAutoDefault(false);
-    connect(later, &QPushButton::clicked, this, &QDialog::reject);
-    join_ = new QPushButton(tr("button.joinHub"), this);
-    join_->setObjectName(QStringLiteral("devicePopupConfirm"));
-    join_->setDefault(true);
+    join_ = addButtons(tr("button.joinHub"), tr("button.notNow"));
     connect(join_, &QPushButton::clicked, this, &QDialog::accept);
-    actions->addWidget(later);
-    actions->addWidget(join_);
-    v->addLayout(actions);
 }

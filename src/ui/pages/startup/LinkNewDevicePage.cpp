@@ -163,7 +163,7 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, CodeRecoveryControlle
     receivingLayout->setSpacing(8);
     receivingText_ = label("linkReceiving", receivingPage);
     receivingBar_ = new QProgressBar(receivingPage);
-    receivingBar_->setObjectName("devicePopupBar");
+    receivingBar_->setObjectName("popupBar");
     receivingBar_->setRange(0, 100);
     receivingBar_->setTextVisible(false);
     receivingBar_->setFixedHeight(6);

@@ -23015,10 +23015,6 @@ Erreicht unter %2</translation>
             <translation>Dein Passwort</translation>
         </message>
         <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
             <source>button.removeDevice</source>
             <translation>%1 entfernen</translation>
         </message>
@@ -23372,14 +23368,6 @@ Erreicht unter %2</translation>
             <translation>XXXX-XXXX-XXXX</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
             <source>button.continue</source>
             <translation>Weiter</translation>
         </message>
@@ -23456,10 +23444,6 @@ Erreicht unter %2</translation>
         <message>
             <source>button.saveCodeImage</source>
             <translation>Code als Bild speichern</translation>
-        </message>
-        <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
         </message>
         <message>
             <source>label.shareContactPoint1</source>
@@ -23819,10 +23803,6 @@ Erreicht unter %2</translation>
         <message>
             <source>button.markResolvedConfirm</source>
             <translation>Als geklärt markieren</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
         </message>
         <message>
             <source>label.keyLogDetailsIntroLinked</source>
@@ -24365,10 +24345,6 @@ Erreicht unter %2</translation>
             <translation>Neue Nachricht</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
-        </message>
-        <message>
             <source>label.to</source>
             <translation>An</translation>
         </message>
@@ -24399,10 +24375,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.notLinked</source>
             <translation>%1 ist mit keinem Server namens %2 verbunden. Bitte den Betreiber deines Servers, ihn zu verbinden.</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
         </message>
         <message>
             <source>button.openContactLink</source>
@@ -25091,10 +25063,6 @@ Erreicht unter %2</translation>
             <translation>Plexus Hub · gehostet auf</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
-        </message>
-        <message>
             <source>label.hubStatServers</source>
             <translation>Server</translation>
         </message>
@@ -25275,10 +25243,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.hubNoInvitable</source>
             <translation>Jeder verknüpfte Server, der an Hubs teilnimmt, ist schon in diesem.</translation>
-        </message>
-        <message>
-            <source>button.hubCancel</source>
-            <translation>Abbrechen</translation>
         </message>
         <message>
             <source>error.hubNotAllowedHere</source>
@@ -25474,10 +25438,6 @@ Erreicht unter %2</translation>
             <translation>Kanäle von %1</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
-        </message>
-        <message>
             <source>label.hubChannelsText</source>
             <translation>Textkanäle nehmen Beiträge von allen Mitgliedern; Ankündigungskanäle nur von Hub-Admins. Bis zu 50.</translation>
         </message>
@@ -25558,10 +25518,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.hubRolesTitle</source>
             <translation>Hub-Rollen · %1</translation>
-        </message>
-        <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
         </message>
         <message>
             <source>label.hubRolesText</source>
@@ -26058,10 +26014,6 @@ Erreicht unter %2</translation>
             <translation>Freund hinzufügen</translation>
         </message>
         <message>
-            <source>button.close</source>
-            <translation>Schließen</translation>
-        </message>
-        <message>
             <source>label.addFriendName</source>
             <translation>Name</translation>
         </message>
@@ -26102,20 +26054,12 @@ Erreicht unter %2</translation>
             <translation>%1 ist mit keinem Server namens %2 verbunden.</translation>
         </message>
         <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
             <source>button.sendFriendRequest</source>
             <translation>Freundschaftsanfrage senden</translation>
         </message>
     </context>
     <context>
         <name>FriendsUi</name>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
         <message>
             <source>label.friendsTitle</source>
             <translation>Freunde</translation>
@@ -26298,6 +26242,17 @@ Erreicht unter %2</translation>
         <message>
             <source>label.shortDays</source>
             <translation>%1 Tage</translation>
+        </message>
+    </context>
+    <context>
+        <name>synapsys::ui::PopupDialog</name>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+        <message>
+            <source>button.close</source>
+            <translation>Schließen</translation>
         </message>
     </context>
 </TS>

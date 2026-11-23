@@ -7,7 +7,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QStringList>
 
 class QLabel;
@@ -18,7 +19,7 @@ class QPushButton;
  * @class FriendAddDialog
  * @brief In-app pop-up over the main window (Overlay); stays open until the request went, showing why it did not.
  */
-class FriendAddDialog : public QDialog {
+class FriendAddDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**
@@ -33,12 +34,8 @@ public:
     /** @return What is in the field, trimmed. */
     QString address() const;
 
-    /** @brief Says why the request did not go; empty hides it. */
-    void showError(const QString& text);
-
     /** @brief While the request is on its way: the field and the button wait. */
-    void setBusy(bool busy);
-    bool busy() const { return busy_; }
+    void setBusy(bool busy) override;
 
     /** @return The words shown, in order, for the UI harness. */
     QStringList texts() const;
@@ -53,11 +50,8 @@ private:
 
     QString homeName_;
     QStringList linked_;
-    bool busy_ = false;
-    QLabel* title_ = nullptr;
     QLineEdit* field_ = nullptr;
     QLabel* hint_ = nullptr;
-    QLabel* error_ = nullptr;
     QList<QLabel*> notes_;
     QPushButton* send_ = nullptr;
 };

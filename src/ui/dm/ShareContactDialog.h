@@ -11,7 +11,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QString>
 
 class QLabel;
@@ -24,7 +25,7 @@ namespace synapsys::ui { class QrCodeView; }
  * @class ShareContactDialog
  * @brief Shows a contact link, copies it, saves its code as a PNG.
  */
-class ShareContactDialog : public QDialog {
+class ShareContactDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**

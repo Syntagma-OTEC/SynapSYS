@@ -7,8 +7,8 @@
 #pragma once
 
 #include "src/controllers/plexus/PlexusUi.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
-#include <QDialog>
 #include <QStringList>
 
 #include <functional>
@@ -17,7 +17,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QWidget;
-namespace synapsys::ui { class PersonPicture; }
+namespace synapsys::ui { class Chip; class PersonPicture; }
 
 /**
  * @class NewMessageDialog
@@ -26,7 +26,7 @@ namespace synapsys::ui { class PersonPicture; }
  * Nothing is asked from here: "Write to <name>" hands the address on. Whether a name exists on a linked server is
  * never shown (its server does not say, and a name not found opens the same pending conversation as one found).
  */
-class NewMessageDialog : public QDialog {
+class NewMessageDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /**
@@ -85,7 +85,7 @@ private:
     std::function<QString(const QString&)> linkCheck_;   ///< setLinkCheck(): a pasted link's label when its server is not known here.
 
     QLineEdit* to_ = nullptr;
-    QList<QPushButton*> chips_;
+    QList<synapsys::ui::Chip*> chips_;
     QWidget* identity_ = nullptr;
     synapsys::ui::PersonPicture* picture_ = nullptr;
     QLabel* address_ = nullptr;

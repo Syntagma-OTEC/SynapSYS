@@ -5,6 +5,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
 #include <QCoreApplication>
 #include <QFrame>
@@ -15,34 +16,23 @@
 
 namespace {
     /** @brief The board's width of the pop-up's card: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 460 - 2 * 8 - 2;
+    constexpr int kBoardWidth = 460 - 2 * 8 - 2;
 
     /** @brief The person's picture in the row (board OpenContactLink). */
     constexpr int kAvatar = 40;
 }
 
 ContactLinkDialog::ContactLinkDialog(const QString& username, const QString& host, QWidget* parent)
-    : QDialog(parent), username_(username), host_(host) {
-    setObjectName(QStringLiteral("contactLinkDialog"));
-    setFixedWidth(kWidth);
+    : PopupDialog(QStringLiteral("contactLinkDialog"), QString(), false, parent), username_(username), host_(host) {
+    setFixedWidth(kBoardWidth);
+    layout_ = body();
 
-    layout_ = new QVBoxLayout(this);
-    layout_->setContentsMargins(16, 16, 16, 16);
-    layout_->setSpacing(14);
-
-    // The title, with the warning shield before it when something is wrong.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(10);
+    // The warning shield before the title when something is wrong.
     titleIcon_ = new QLabel(this);
     titleIcon_->setObjectName(QStringLiteral("contactLinkTitleIcon"));
     titleIcon_->setFixedSize(20, 20);
     titleIcon_->hide();
-    title_ = synapsys::ui::plainLabel(new QLabel(this));
-    title_->setObjectName(QStringLiteral("devicePopupTitle"));
-    title_->setWordWrap(true);
-    head->addWidget(titleIcon_, 0, Qt::AlignVCenter);
-    head->addWidget(title_, 1);
-    layout_->addLayout(head);
+    head()->insertWidget(0, titleIcon_, 0, Qt::AlignVCenter);
 
     // The person: picture, name, where, and whether their keys match the link.
     person_ = new QFrame(this);
@@ -80,37 +70,25 @@ ContactLinkDialog::ContactLinkDialog(const QString& username, const QString& hos
     layout_->addWidget(person_);
 
     text_ = synapsys::ui::plainLabel(new QLabel(this));
-    text_->setObjectName(QStringLiteral("devicePopupText"));
+    text_->setObjectName(QStringLiteral("popupText"));
     text_->setWordWrap(true);
     layout_->addWidget(text_);
 
     // What to do about a mismatch, in a box of its own.
     notes_ = new QFrame(this);
-    notes_->setObjectName(QStringLiteral("devicePopupNotes"));
+    notes_->setObjectName(QStringLiteral("popupNotes"));
     auto* notes = new QVBoxLayout(notes_);
     notes->setContentsMargins(12, 12, 12, 12);
     notes->setSpacing(6);
     for (int i = 0; i < 2; ++i) {
         auto* line = synapsys::ui::plainLabel(new QLabel(notes_));
-        line->setObjectName(QStringLiteral("devicePopupNote"));
+        line->setObjectName(QStringLiteral("popupNote"));
         line->setWordWrap(true);
         notes->addWidget(line);
     }
     layout_->addWidget(notes_);
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(8);
-    buttons->addStretch(1);
-    cancel_ = new QPushButton(this);
-    cancel_->setProperty("class", "secondary");
-    cancel_->setAutoDefault(false);
-    send_ = new QPushButton(tr("button.sendMessageRequest"), this);
-    send_->setObjectName(QStringLiteral("devicePopupConfirm"));
-    buttons->addWidget(cancel_);
-    buttons->addWidget(send_);
-    layout_->addLayout(buttons);
-
-    connect(cancel_, &QPushButton::clicked, this, &QDialog::reject);
+    send_ = addButtons(tr("button.sendMessageRequest"));
     connect(send_, &QPushButton::clicked, this, [this] {
         if (state_ != State::Match) return;
         emit sendRequested();
@@ -175,8 +153,7 @@ void ContactLinkDialog::setState(State state, const QString& avatarBase64) {
             text = tr("label.contactNoKeys").arg(host_, username_);
             break;
     }
-    setWindowTitle(title);
-    title_->setText(title);
+    setTitle(title);
     text_->setText(text);
 
     titleIcon_->setVisible(danger);
@@ -193,13 +170,13 @@ void ContactLinkDialog::setState(State state, const QString& avatarBase64) {
     }
 
     notes_->setVisible(!notes.isEmpty());
-    const QList<QLabel*> lines = notes_->findChildren<QLabel*>(QStringLiteral("devicePopupNote"));
+    const QList<QLabel*> lines = notes_->findChildren<QLabel*>(QStringLiteral("popupNote"));
     for (int i = 0; i < lines.size(); ++i) lines.at(i)->setText(i < notes.size() ? notes.at(i) : QString());
 
     // Cancel and Send while it may still go on; Close once there is nothing to send.
     send_->setVisible(person);
     send_->setEnabled(state == State::Match);
-    cancel_->setText(person ? tr("button.cancel") : tr("button.close"));
+    cancelButton()->setText(person ? tr("button.cancel") : tr("button.close"));
     if (state == State::Match) send_->setFocus();
 
     markDanger();

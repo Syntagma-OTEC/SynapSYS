@@ -7,6 +7,7 @@
 #include "src/ui/base/PlainText.h"
 #include "FirstContactParts.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -18,7 +19,7 @@
 
 namespace {
     /** @brief The board's width of the pop-up's card: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 560 - 2 * 8 - 2;
+    constexpr int kBoardWidth = 560 - 2 * 8 - 2;
 
     // Broken into rows: sixteen groups on one line is a wall of hex people lose
     // their place in, which is when they give up and click the button anyway.
@@ -33,39 +34,17 @@ namespace {
 
 SafetyNumberDialog::SafetyNumberDialog(const QString& peerName, const QString& safetyNumber, bool alreadyVerified,
                                        qint64 verifiedAtMs, Purpose purpose, QWidget* parent)
-    : QDialog(parent), verified_(alreadyVerified)
+    : PopupDialog(QStringLiteral("safetyNumberDialog"), tr("label.safetyWordsTitle").arg(peerName), true, parent), verified_(alreadyVerified)
 {
-    setObjectName(QStringLiteral("safetyNumberDialog"));
     // One call each: a name holding "%2" stays a name.
-    setWindowTitle(tr("label.safetyWordsTitle").arg(peerName));
-    setFixedWidth(kWidth);
+    setFixedWidth(kBoardWidth);
+    QVBoxLayout* v = body();
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    // The title, with the cross beside it.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    auto* title = synapsys::ui::plainLabel(new QLabel(windowTitle(), this));
-    title->setObjectName(QStringLiteral("devicePopupTitle"));
-    title->setWordWrap(true);
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("label.closeButton"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    head->addWidget(title, 1);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
 
     auto* intro = synapsys::ui::plainLabel(new QLabel(
         purpose == Purpose::HeldRequest ? tr("label.safetyWordsRequestIntro").arg(peerName)
                                         : tr("label.safetyWordsIntro").arg(peerName), this));
-    intro->setObjectName(QStringLiteral("devicePopupText"));
+    intro->setObjectName(QStringLiteral("popupText"));
     intro->setWordWrap(true);
     v->addWidget(intro);
 
@@ -125,18 +104,8 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName, const QString& s
     v->addLayout(status);
 
     // Close, and They match or Remove verification.
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(8);
-    buttons->addStretch(1);
-    auto* close = new QPushButton(tr("label.closeButton"), this);
-    close->setProperty("class", "secondary");
-    close->setAutoDefault(false);
-    confirm_ = new QPushButton(alreadyVerified ? tr("button.removeVerification") : tr("button.theyMatch"), this);
-    confirm_->setObjectName(QStringLiteral("devicePopupConfirm"));
+    confirm_ = addButtons(alreadyVerified ? tr("button.removeVerification") : tr("button.theyMatch"), tr("label.closeButton"));
     if (alreadyVerified) confirm_->setProperty("class", "secondary");
-    buttons->addWidget(close);
-    buttons->addWidget(confirm_);
-    v->addLayout(buttons);
 
     connect(confirm_, &QPushButton::clicked, this, [this, alreadyVerified] {
         verified_ = !alreadyVerified;
@@ -145,8 +114,6 @@ SafetyNumberDialog::SafetyNumberDialog(const QString& peerName, const QString& s
 
     // Rejected, so the caller leaves the stored state alone rather than
     // rewriting it with what it already was.
-    connect(close, &QPushButton::clicked, this, &QDialog::reject);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
 }
 
 QStringList SafetyNumberDialog::words() const {

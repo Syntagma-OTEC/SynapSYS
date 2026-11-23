@@ -14,7 +14,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
+
 #include <QString>
 
 class QLabel;
@@ -27,7 +28,7 @@ namespace synapsys::ui { class SafetyWordsGrid; }
  * @class SafetyNumberDialog
  * @brief Displays the safety words and records whether the user confirmed them.
  */
-class SafetyNumberDialog : public QDialog {
+class SafetyNumberDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /** @brief What the words are compared for. */

@@ -11,8 +11,8 @@
 #pragma once
 
 #include "src/network/wire/HubWire.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 
-#include <QDialog>
 #include <QHash>
 #include <QSet>
 #include <QString>
@@ -31,7 +31,7 @@ class QVBoxLayout;
  * @class HubNewDialog
  * @brief A name and a description; accepted: the hub is made here.
  */
-class HubNewDialog : public QDialog {
+class HubNewDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     explicit HubNewDialog(QWidget* parent = nullptr);
@@ -39,11 +39,9 @@ public:
     QString name() const;
     QString description() const;
 
-    /** @brief Says why the server refused it, under the fields, and keeps the pop-up open. */
-    void showError(const QString& text);
 
     /** @brief The pop-up waits for the server's answer: its buttons held. */
-    void setBusy(bool busy);
+    void setBusy(bool busy) override;
 
 signals:
     /** @brief Create hub was pressed with a name. */
@@ -55,16 +53,14 @@ private:
     QLineEdit* name_ = nullptr;
     QPlainTextEdit* description_ = nullptr;
     QLabel* count_ = nullptr;
-    QLabel* error_ = nullptr;
     QPushButton* create_ = nullptr;
-    bool busy_ = false;
 };
 
 /**
  * @class HubCloseDialog
  * @brief "Close <hub>?": everything in it is deleted on every server; accepted: close it.
  */
-class HubCloseDialog : public QDialog {
+class HubCloseDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     HubCloseDialog(const QString& hub, int servers, int members, QWidget* parent = nullptr);
@@ -75,7 +71,7 @@ public:
  * @brief "Move <hub> to another server" (17g-6d): the server it goes to, what moving does, that servers without a link to
  *        it leave the hub, and the hub's name typed to confirm; Move hub asks for it (moveRequested).
  */
-class HubMoveDialog : public QDialog {
+class HubMoveDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /** @brief A server the hub may move to: its fingerprint as the wire writes it and its shown name. */
@@ -92,11 +88,9 @@ public:
     /** @return The server picked; empty for none. */
     QString target() const;
 
-    /** @brief Says why the server refused it, under the fields, and keeps the pop-up open. */
-    void showError(const QString& text);
 
     /** @brief The pop-up waits for the server's answer: its buttons held. */
-    void setBusy(bool busy);
+    void setBusy(bool busy) override;
 
     /** @brief Types the hub's name and picks the server at @p index, for the UI harness. */
     void fillForTest(const QString& typed, int index);
@@ -113,9 +107,7 @@ private:
     QComboBox* pick_ = nullptr;
     QLabel* none_ = nullptr;
     QLineEdit* confirmName_ = nullptr;
-    QLabel* error_ = nullptr;
     QPushButton* move_ = nullptr;
-    bool busy_ = false;
 };
 
 /**
@@ -123,7 +115,7 @@ private:
  * @brief A hosted hub's channels: add, rename, remove and move them, text, announcement, voice or streaming (17g-6c);
  *        the host's operator also sets a streaming channel's most streams at once (HUB_CHANNEL settings).
  */
-class HubChannelsDialog : public QDialog {
+class HubChannelsDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     HubChannelsDialog(const QString& hubId, const QString& hubName, QWidget* parent = nullptr);
@@ -134,8 +126,6 @@ public:
     /** @brief Shows the channels as the server has them now. */
     void setChannels(const QVector<synapsys::controller::hubwire::Channel>& channels);
 
-    /** @brief Says why the server refused the last change. */
-    void showError(const QString& text);
 
     /** @brief The host's operator keeps it (HUB_CHANNEL): streaming channels show their most streams at once (17g-6c). */
     void setOperator(bool on);
@@ -154,14 +144,13 @@ private:
     QLineEdit* newName_ = nullptr;
     QComboBox* newType_ = nullptr;
     QPushButton* add_ = nullptr;
-    QLabel* error_ = nullptr;
 };
 
 /**
  * @class HubBanDialog
  * @brief "Ban <name@alias> from <hub>?" with "Also remove their posts in this hub"; accepted: ban (17g-6a, C2).
  */
-class HubBanDialog : public QDialog {
+class HubBanDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     HubBanDialog(const QString& address, const QString& hub, QWidget* parent = nullptr);
@@ -178,7 +167,7 @@ private:
  * @brief "Block <name@alias> on <server>?": what an operator block does to a hub member of a server not linked here
  *        (17g-6a E2E): their posts hidden from this server's members, and a ban from hubs this server hosts.
  */
-class HubBlockDialog : public QDialog {
+class HubBlockDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     HubBlockDialog(const QString& address, const QString& server, const QString& hub, bool hostedHere, QWidget* parent = nullptr);
@@ -190,7 +179,7 @@ public:
  *        role menu and Remove role, Unban, and a member picked by name to give a role, or (17h-fix) to remove from the hub or
  *        ban. Sends HUB_ROLES, HUB_MEMBERS (paged) and HUB_ADMIN_ROLE through HubSection.
  */
-class HubRolesDialog : public QDialog {
+class HubRolesDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     HubRolesDialog(const QString& hubId, const QString& hubName, QWidget* parent = nullptr);
@@ -264,6 +253,5 @@ private:
     QPushButton* add_ = nullptr;
     QPushButton* kick_ = nullptr;
     QPushButton* ban_ = nullptr;
-    QLabel* error_ = nullptr;
     QTimer* searchPause_ = nullptr;
 };

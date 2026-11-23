@@ -11,6 +11,8 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/dialogs/ConfirmDialog.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 #include "src/ui/shell/Overlay.h"
 #include "PlexusDialogs.h"
 #include "src/content/TextSanitize.h"
@@ -33,8 +35,6 @@
 using namespace synapsys::controller;
 
 namespace {
-    /** @brief The pop-ups' width, as the other Plexus pop-ups': the overlay's padding and border come off. */
-    constexpr int kWidth = 480 - 2 * 8 - 2;
 
     QLabel* words(const QString& text, const char* name, QWidget* parent) {
         auto* l = synapsys::ui::plainLabel(new QLabel(text, parent));
@@ -42,45 +42,18 @@ namespace {
         l->setWordWrap(true);
         return l;
     }
-
-    /** @return Cancel and the way on, at the right end; Cancel takes Enter unless @p confirmDefault. */
-    QHBoxLayout* buttons(QDialog* dialog, const QString& confirmText, QPushButton** confirmOut, bool destructive, bool confirmDefault) {
-        auto* row = new QHBoxLayout;
-        row->setSpacing(8);
-        row->addStretch(1);
-        auto* cancel = new QPushButton(QCoreApplication::translate("HubSection", "button.hubCancel"), dialog);
-        cancel->setProperty("class", "secondary");
-        cancel->setCursor(Qt::PointingHandCursor);
-        auto* confirm = new QPushButton(confirmText, dialog);
-        confirm->setObjectName(QStringLiteral("devicePopupConfirm"));
-        if (destructive) confirm->setProperty("class", "destructive");
-        confirm->setCursor(Qt::PointingHandCursor);
-        row->addWidget(cancel);
-        row->addWidget(confirm);
-        QObject::connect(cancel, &QPushButton::clicked, dialog, &QDialog::reject);
-        (confirmDefault ? confirm : cancel)->setDefault(true);
-        if (confirmOut) *confirmOut = confirm;
-        return row;
-    }
 }
 
 // --- New hub -------------------------------------------------------------------------------------------------
 
-HubNewDialog::HubNewDialog(QWidget* parent) : QDialog(parent) {
-    setObjectName(QStringLiteral("hubNewDialog"));
-    setWindowTitle(tr("label.hubNewTitle"));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.hubNewText"), "devicePopupText", this));
+HubNewDialog::HubNewDialog(QWidget* parent) : PopupDialog(QStringLiteral("hubNewDialog"), tr("label.hubNewTitle"), false, parent) {
+    QVBoxLayout* v = body();
+    addText(tr("label.hubNewText"));
 
     auto* nameField = new QVBoxLayout;
     nameField->setSpacing(6);
     auto* nameLabel = new QLabel(tr("label.hubNewName"), this);
-    nameLabel->setObjectName(QStringLiteral("devicePopupFieldName"));
+    nameLabel->setObjectName(QStringLiteral("popupFieldName"));
     name_ = new QLineEdit(this);
     name_->setObjectName(QStringLiteral("hubNewName"));
     name_->setMaxLength(hubwire::kNameMax);
@@ -92,7 +65,7 @@ HubNewDialog::HubNewDialog(QWidget* parent) : QDialog(parent) {
     auto* aboutField = new QVBoxLayout;
     aboutField->setSpacing(6);
     auto* aboutLabel = new QLabel(tr("label.hubNewDescription"), this);
-    aboutLabel->setObjectName(QStringLiteral("devicePopupFieldName"));
+    aboutLabel->setObjectName(QStringLiteral("popupFieldName"));
     description_ = new QPlainTextEdit(this);
     description_->setObjectName(QStringLiteral("hubNewDescription"));
     description_->setTabChangesFocus(true);
@@ -105,12 +78,10 @@ HubNewDialog::HubNewDialog(QWidget* parent) : QDialog(parent) {
     aboutField->addWidget(count_);
     v->addLayout(aboutField);
 
-    error_ = words(QString(), "hubDialogError", this);
-    error_->hide();
-    v->addWidget(error_);
-    v->addLayout(buttons(this, tr("button.hubCreate"), &create_, false, true));
+    v->addWidget(errorLabel("hubDialogError"));
+    create_ = addButtons(tr("button.hubCreate"));
     connect(create_, &QPushButton::clicked, this, [this] {
-        if (busy_ || name().isEmpty()) return;
+        if (busy() || name().isEmpty()) return;
         emit createRequested(name(), description());
     });
     connect(name_, &QLineEdit::textChanged, this, &HubNewDialog::refresh);
@@ -132,16 +103,11 @@ void HubNewDialog::refresh() {
     // One call: numbers as the language writes them.
     count_->setText(tr("label.hubNewCount").arg(QLocale().toString(length), QLocale().toString(hubwire::kDescriptionMax)));
     count_->setProperty("over", length > hubwire::kDescriptionMax);
-    create_->setEnabled(!busy_ && !name().isEmpty() && length <= hubwire::kDescriptionMax);
-}
-
-void HubNewDialog::showError(const QString& text) {
-    error_->setText(text);
-    error_->setVisible(!text.isEmpty());
+    create_->setEnabled(!busy() && !name().isEmpty() && length <= hubwire::kDescriptionMax);
 }
 
 void HubNewDialog::setBusy(bool busy) {
-    busy_ = busy;
+    PopupDialog::setBusy(busy);
     name_->setEnabled(!busy);
     description_->setEnabled(!busy);
     refresh();
@@ -149,56 +115,40 @@ void HubNewDialog::setBusy(bool busy) {
 
 // --- Close hub -----------------------------------------------------------------------------------------------
 
-HubCloseDialog::HubCloseDialog(const QString& hub, int servers, int members, QWidget* parent) : QDialog(parent) {
-    setObjectName(QStringLiteral("hubCloseDialog"));
+HubCloseDialog::HubCloseDialog(const QString& hub, int servers, int members, QWidget* parent) : PopupDialog(QStringLiteral("hubCloseDialog"), tr("label.hubCloseTitle").arg(hub), false, parent) {
     // One call each: a name holding "%2" stays a name.
-    setWindowTitle(tr("label.hubCloseTitle").arg(hub));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.hubCloseText").arg(QLocale().toString(members), QLocale().toString(servers)), "devicePopupText", this));
-    QPushButton* confirm = nullptr;
-    v->addLayout(buttons(this, tr("button.hubCloseConfirm"), &confirm, true, false));
-    connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
+    QVBoxLayout* v = body();
+    addText(tr("label.hubCloseText").arg(QLocale().toString(members), QLocale().toString(servers)));
+    connect(addButtons(tr("button.hubCloseConfirm"), QString(), true, false), &QPushButton::clicked, this, &QDialog::accept);
 }
 
 // --- Move hub --------------------------------------------------------------------------------------
 
-HubMoveDialog::HubMoveDialog(const QString& hub, const QVector<Target>& targets, QWidget* parent) : QDialog(parent), hub_(hub) {
-    setObjectName(QStringLiteral("hubMoveDialog"));
+HubMoveDialog::HubMoveDialog(const QString& hub, const QVector<Target>& targets, QWidget* parent) : PopupDialog(QStringLiteral("hubMoveDialog"), tr("label.hubMoveTitle").arg(hub), false, parent), hub_(hub) {
     // One call each: a name holding "%2" stays a name.
-    setWindowTitle(tr("label.hubMoveTitle").arg(hub));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.hubMoveText"), "devicePopupText", this));
+    QVBoxLayout* v = body();
+    addText(tr("label.hubMoveText"));
 
     // The server it goes to: one of the hub's (the owner), or a linked one (the host's operator).
     auto* toField = new QVBoxLayout;
     toField->setSpacing(6);
     auto* toLabel = new QLabel(tr("label.hubMoveTo"), this);
-    toLabel->setObjectName(QStringLiteral("devicePopupFieldName"));
+    toLabel->setObjectName(QStringLiteral("popupFieldName"));
     pick_ = new QComboBox(this);
     pick_->setObjectName(QStringLiteral("hubMoveTarget"));
     toLabel->setBuddy(pick_);
-    none_ = words(tr("label.hubMoveNoTargets"), "devicePopupText", this);
+    none_ = words(tr("label.hubMoveNoTargets"), "popupText", this);
     none_->hide();
     toField->addWidget(toLabel);
     toField->addWidget(pick_);
     toField->addWidget(none_);
     v->addLayout(toField);
-    v->addWidget(words(tr("label.hubMoveUnlinked"), "devicePopupText", this));
+    addText(tr("label.hubMoveUnlinked"));
 
     // The hub's name typed: a move is not undone once it switched.
     auto* nameField = new QVBoxLayout;
     nameField->setSpacing(6);
-    auto* nameLabel = words(tr("label.hubMoveConfirm").arg(hub), "devicePopupFieldName", this);
+    auto* nameLabel = words(tr("label.hubMoveConfirm").arg(hub), "popupFieldName", this);
     confirmName_ = new QLineEdit(this);
     confirmName_->setObjectName(QStringLiteral("hubMoveConfirmName"));
     confirmName_->setMaxLength(hubwire::kNameMax * 2);
@@ -208,12 +158,10 @@ HubMoveDialog::HubMoveDialog(const QString& hub, const QVector<Target>& targets,
     nameField->addWidget(confirmName_);
     v->addLayout(nameField);
 
-    error_ = words(QString(), "hubDialogError", this);
-    error_->hide();
-    v->addWidget(error_);
-    v->addLayout(buttons(this, tr("button.hubMoveConfirm"), &move_, false, true));
+    v->addWidget(errorLabel("hubDialogError"));
+    move_ = addButtons(tr("button.hubMoveConfirm"));
     connect(move_, &QPushButton::clicked, this, [this] {
-        if (busy_ || !move_->isEnabled()) return;
+        if (busy() || !move_->isEnabled()) return;
         emit moveRequested(target());
     });
     connect(confirmName_, &QLineEdit::textChanged, this, &HubMoveDialog::refresh);
@@ -241,16 +189,11 @@ QString HubMoveDialog::target() const {
 }
 
 void HubMoveDialog::refresh() {
-    move_->setEnabled(!busy_ && !target().isEmpty() && confirmName_->text().trimmed() == hub_);
-}
-
-void HubMoveDialog::showError(const QString& text) {
-    error_->setText(text);
-    error_->setVisible(!text.isEmpty());
+    move_->setEnabled(!busy() && !target().isEmpty() && confirmName_->text().trimmed() == hub_);
 }
 
 void HubMoveDialog::setBusy(bool busy) {
-    busy_ = busy;
+    PopupDialog::setBusy(busy);
     pick_->setEnabled(!busy);
     confirmName_->setEnabled(!busy);
     refresh();
@@ -263,31 +206,11 @@ void HubMoveDialog::fillForTest(const QString& typed, int index) {
 
 // --- Channels ------------------------------------------------------------------------------------------------
 
-HubChannelsDialog::HubChannelsDialog(const QString& hubId, const QString& hubName, QWidget* parent) : QDialog(parent), hub_(hubId) {
-    setObjectName(QStringLiteral("hubChannelsDialog"));
+HubChannelsDialog::HubChannelsDialog(const QString& hubId, const QString& hubName, QWidget* parent) : PopupDialog(QStringLiteral("hubChannelsDialog"), tr("label.hubChannelsTitle").arg(hubName), true, parent), hub_(hubId) {
     // One call: a name holding "%2" stays a name.
-    setWindowTitle(tr("label.hubChannelsTitle").arg(hubName));
-    setFixedWidth(kWidth);
+    QVBoxLayout* v = body();
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    head->addWidget(words(windowTitle(), "devicePopupTitle", this), 1);
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("button.close"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
-    v->addWidget(words(tr("label.hubChannelsText"), "devicePopupText", this));
+    addText(tr("label.hubChannelsText"));
 
     auto* list = new QWidget(this);
     list->setObjectName(QStringLiteral("hubChannelsList"));
@@ -317,9 +240,7 @@ HubChannelsDialog::HubChannelsDialog(const QString& hubId, const QString& hubNam
     adding->addWidget(newType_);
     adding->addWidget(add_);
     v->addLayout(adding);
-    error_ = words(QString(), "hubDialogError", this);
-    error_->hide();
-    v->addWidget(error_);
+    v->addWidget(errorLabel("hubDialogError"));
 
     const auto add = [this] {
         const QString name = synapsys::text::displayName(newName_->text(), hubwire::kChannelNameMax);
@@ -340,11 +261,6 @@ void HubChannelsDialog::setOperator(bool on) {
     if (on == operator_) return;
     operator_ = on;
     rebuild();
-}
-
-void HubChannelsDialog::showError(const QString& text) {
-    error_->setText(text);
-    error_->setVisible(!text.isEmpty());
 }
 
 void HubChannelsDialog::rebuild() {
@@ -404,8 +320,8 @@ void HubChannelsDialog::rebuild() {
         connect(remove, &QPushButton::clicked, this, [this, c] {
             // Its posts and files go on every server: asked first, as the console's remove is a typed act.
             // One call: a name holding "%2" stays a name.
-            auto* confirm = new PlexusConfirmDialog(QStringLiteral("hubChannelRemoveDialog"), tr("label.hubChannelRemoveTitle").arg(c.name),
-                                                    tr("label.hubChannelRemoveText"), tr("button.hubChannelRemoveConfirm"));
+            auto* confirm = new synapsys::ui::ConfirmDialog(QStringLiteral("hubChannelRemoveDialog"), tr("label.hubChannelRemoveTitle").arg(c.name),
+                                                    tr("label.hubChannelRemoveText"), tr("button.hubChannelRemoveConfirm"), {}, true);
             const QString id = c.id;
             connect(confirm, &QDialog::accepted, this, [this, id] {
                 emit channelRequested(QJsonObject{ { "hub", hub_ }, { "op", "remove" }, { "channel", id } });
@@ -440,23 +356,14 @@ void HubChannelsDialog::rebuild() {
 
 // --- Ban --------------------------------------------------------------------------------------------
 
-HubBanDialog::HubBanDialog(const QString& address, const QString& hub, QWidget* parent) : QDialog(parent) {
-    setObjectName(QStringLiteral("hubBanDialog"));
+HubBanDialog::HubBanDialog(const QString& address, const QString& hub, QWidget* parent) : PopupDialog(QStringLiteral("hubBanDialog"), tr("label.hubBanTitle").arg(address, hub), false, parent) {
     // One call: names holding "%2" stay names.
-    setWindowTitle(tr("label.hubBanTitle").arg(address, hub));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.hubBanText").arg(hub), "devicePopupText", this));
+    QVBoxLayout* v = body();
+    addText(tr("label.hubBanText").arg(hub));
     removePosts_ = new QCheckBox(tr("label.hubBanRemovePosts"), this);
     removePosts_->setObjectName(QStringLiteral("hubBanRemovePosts"));
     v->addWidget(removePosts_);
-    QPushButton* confirm = nullptr;
-    v->addLayout(buttons(this, tr("button.hubBanConfirm"), &confirm, true, false));
-    connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
+    connect(addButtons(tr("button.hubBanConfirm"), QString(), true, false), &QPushButton::clicked, this, &QDialog::accept);
 }
 
 bool HubBanDialog::removePosts() const {
@@ -466,22 +373,13 @@ bool HubBanDialog::removePosts() const {
 // --- Block on this server (17g-6a E2E) -----------------------------------------------------------------------
 
 HubBlockDialog::HubBlockDialog(const QString& address, const QString& server, const QString& hub, bool hostedHere, QWidget* parent)
-    : QDialog(parent) {
-    setObjectName(QStringLiteral("hubBlockDialog"));
+    : PopupDialog(QStringLiteral("hubBlockDialog"), tr("label.hubBlockTitle").arg(address, server), false, parent) {
     // One call each: names holding "%2" stay names.
-    setWindowTitle(tr("label.hubBlockTitle").arg(address, server));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-    v->addWidget(words(windowTitle(), "devicePopupTitle", this));
-    v->addWidget(words(tr("label.hubBlockText").arg(server), "devicePopupText", this));
-    if (hostedHere) v->addWidget(words(tr("label.hubBlockHosted").arg(server, hub), "devicePopupText", this));
-    v->addWidget(words(tr("label.hubBlockUndo"), "devicePopupText", this));
-    QPushButton* confirm = nullptr;
-    v->addLayout(buttons(this, tr("button.hubBlockConfirm"), &confirm, true, false));
-    connect(confirm, &QPushButton::clicked, this, &QDialog::accept);
+    QVBoxLayout* v = body();
+    addText(tr("label.hubBlockText").arg(server));
+    if (hostedHere) v->addWidget(words(tr("label.hubBlockHosted").arg(server, hub), "popupText", this));
+    addText(tr("label.hubBlockUndo"));
+    connect(addButtons(tr("button.hubBlockConfirm"), QString(), true, false), &QPushButton::clicked, this, &QDialog::accept);
 }
 
 // --- Hub roles --------------------------------------------------------------------------------------
@@ -497,31 +395,11 @@ namespace {
     }
 }
 
-HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWidget* parent) : QDialog(parent), hub_(hubId), hubName_(hubName) {
-    setObjectName(QStringLiteral("hubRolesDialog"));
+HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWidget* parent) : PopupDialog(QStringLiteral("hubRolesDialog"), tr("label.hubRolesTitle").arg(hubName), true, parent), hub_(hubId), hubName_(hubName) {
     // One call: a name holding "%2" stays a name.
-    setWindowTitle(tr("label.hubRolesTitle").arg(hubName));
-    setFixedWidth(kWidth);
+    QVBoxLayout* v = body();
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    head->addWidget(words(windowTitle(), "devicePopupTitle", this), 1);
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("button.close"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
-    v->addWidget(words(tr("label.hubRolesText"), "devicePopupText", this));
+    addText(tr("label.hubRolesText"));
 
     // Owner, admins, moderators and bans, rebuilt from each answer.
     auto* list = new QWidget(this);
@@ -532,9 +410,9 @@ HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWi
     v->addWidget(list);
 
     // A role for a member picked by name: the search, who it found, which role, Add.
-    v->addWidget(words(tr("label.hubRolesMember").toUpper(), "devicePopupSmallLabel", this));
+    v->addWidget(words(tr("label.hubRolesMember").toUpper(), "popupSmallLabel", this));
     search_ = new QLineEdit(this);
-    search_->setObjectName(QStringLiteral("devicePopupField"));
+    search_->setObjectName(QStringLiteral("popupField"));
     search_->setPlaceholderText(tr("placeholder.hubRolesSearch"));
     search_->setAccessibleName(search_->placeholderText());
     search_->setMaxLength(64);
@@ -578,9 +456,7 @@ HubRolesDialog::HubRolesDialog(const QString& hubId, const QString& hubName, QWi
     v->addLayout(acting);
     connect(kick_, &QPushButton::clicked, this, &HubRolesDialog::confirmKick);
     connect(ban_, &QPushButton::clicked, this, &HubRolesDialog::confirmBan);
-    error_ = words(QString(), "hubDialogError", this);
-    error_->hide();
-    v->addWidget(error_);
+    v->addWidget(errorLabel("hubDialogError"));
 
     searchPause_ = new QTimer(this);
     searchPause_->setSingleShot(true);
@@ -629,7 +505,7 @@ void HubRolesDialog::send(const QString& fp, const QString& userId, const QStrin
     QJsonObject body{ { "hub", hub_ }, { "fp", fp }, { "userId", userId }, { "op", op } };
     if (!role.isEmpty()) body["role"] = role;
     if (removePosts) body["removePosts"] = true;
-    error_->hide();
+    errorLabel()->hide();
     emit request(MAGIC_HUB_ADMIN_ROLE, body);
 }
 
@@ -640,8 +516,8 @@ void HubRolesDialog::confirmKick() {
     const QString fp = key.left(slash), userId = key.mid(slash + 1);
 
     // One call: names holding "%2" stay names.
-    auto* dialog = new PlexusConfirmDialog(QStringLiteral("hubKickDialog"), tr("label.hubKickTitle").arg(nameOf(fp, userId).second, hubName_),
-                                           tr("label.hubKickText"), tr("button.hubKickConfirm"));
+    auto* dialog = new synapsys::ui::ConfirmDialog(QStringLiteral("hubKickDialog"), tr("label.hubKickTitle").arg(nameOf(fp, userId).second, hubName_),
+                                           tr("label.hubKickText"), tr("button.hubKickConfirm"), {}, true);
     connect(dialog, &QDialog::accepted, this, [this, fp, userId] { send(fp, userId, QStringLiteral("kick")); });
     synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
@@ -673,8 +549,8 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
             if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || rolesAsked_.isEmpty()) return;
             const int bansOffset = rolesAsked_.takeFirst();
             if (!success) {
-                error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
-                error_->show();
+                errorLabel()->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
+                errorLabel()->show();
                 if (bansOffset > 0) rebuild();   // its Show more again
                 return;
             }
@@ -742,8 +618,8 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_HUB_ADMIN_ROLE_RESPONSE: {
             if (!ours) return;
             if (!success) {
-                error_->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
-                error_->show();
+                errorLabel()->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
+                errorLabel()->show();
             }
             // Out of the hub: no longer one to pick.
             const QString op = obj.value(QLatin1String("op")).toString();
@@ -788,7 +664,7 @@ void HubRolesDialog::rebuild() {
     QWidget* host = rows_->parentWidget();
     const QLocale locale;
     const auto heading = [&](const QString& text) {
-        auto* l = words(text.toUpper(), "devicePopupSmallLabel", host);
+        auto* l = words(text.toUpper(), "popupSmallLabel", host);
         l->setContentsMargins(0, rows_->count() ? 6 : 0, 0, 0);
         rows_->addWidget(l);
     };
@@ -801,10 +677,10 @@ void HubRolesDialog::rebuild() {
         const auto [name, address] = nameOf(fp, userId);
         auto* lines = new QVBoxLayout;
         lines->setSpacing(0);
-        auto* nameLabel = words(name, "devicePopupFieldName", r);
+        auto* nameLabel = words(name, "popupFieldName", r);
         nameLabel->setWordWrap(false);
         nameLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        auto* sub = words(address, "devicePopupFine", r);
+        auto* sub = words(address, "popupFine", r);
         sub->setWordWrap(false);
         sub->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
         lines->addWidget(nameLabel);
@@ -831,7 +707,7 @@ void HubRolesDialog::rebuild() {
     const auto count = [&](Rank r) { return int(std::count_if(holders.begin(), holders.end(), [&](const auto& x) { return x.second == r; })); };
 
     heading(tr("label.hubRolesOwner"));
-    if (count(Rank::Owner) == 0) rows_->addWidget(words(tr("label.hubRolesNoOwner"), "devicePopupFine", host));
+    if (count(Rank::Owner) == 0) rows_->addWidget(words(tr("label.hubRolesNoOwner"), "popupFine", host));
     for (const Rank group : { Rank::Owner, Rank::Admin, Rank::Moderator }) {
         if (group == Rank::Admin) heading(tr("label.hubRolesAdmins").arg(locale.toString(count(Rank::Admin))));
         if (group == Rank::Moderator) heading(tr("label.hubRolesModerators").arg(locale.toString(count(Rank::Moderator))));
@@ -863,7 +739,7 @@ void HubRolesDialog::rebuild() {
 
     // Banned · n, each with Unban.
     heading(tr("label.hubRolesBanned").arg(locale.toString(std::max(roles_.bansTotal, int(roles_.bans.size())))));
-    if (roles_.bans.isEmpty()) rows_->addWidget(words(tr("label.hubRolesNoBans"), "devicePopupFine", host));
+    if (roles_.bans.isEmpty()) rows_->addWidget(words(tr("label.hubRolesNoBans"), "popupFine", host));
     for (const hubwire::Ban& b : std::as_const(roles_.bans)) {
         QHBoxLayout* h = row(b.fp, b.userId);
         auto* unban = button(h, tr("button.hubUnban"));

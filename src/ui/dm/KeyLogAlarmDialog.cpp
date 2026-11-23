@@ -5,7 +5,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/base/dialogs/DevicePopupParts.h"
+#include "src/ui/base/dialogs/ConfirmDialog.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/prefs/DateTimeFormat.h"
 
@@ -30,7 +30,7 @@ namespace keylog = synapsys::network::keylog;
 
 namespace {
     /** @brief The pop-up's card: as wide as Share your contact's, the overlay's 8 px padding and 1 px border off each side. */
-    constexpr int kWidth = 520 - 2 * 8 - 2;
+    constexpr int kBoardWidth = 520 - 2 * 8 - 2;
 
     /** @return @p bytes as hex in groups of 8, so a line can break between them. */
     QString grouped(const QByteArray& bytes) {
@@ -53,8 +53,6 @@ namespace {
         return format.formatDate(at.date()) + QLatin1Char(' ') + format.formatTime(at.time());
     }
 
-    /** @brief The confirm pop-up's card: narrower, the same overlay padding and border. */
-    constexpr int kConfirmWidth = 440 - 2 * 8 - 2;
 
     /** @return Its own title, with the cross beside it, as the device pop-ups open. */
     synapsys::ui::OverlayOptions popUpOptions() {
@@ -62,52 +60,25 @@ namespace {
         options.heading = false;
         return options;
     }
-
-    /** @return The cross that closes a pop-up, 32 px. */
-    QPushButton* closeCross(QDialog* dialog) {
-        auto* cross = new QPushButton(dialog);
-        cross->setObjectName(QStringLiteral("devicePopupClose"));
-        cross->setFixedSize(32, 32);
-        cross->setIcon(synapsys::ui::themedIcon(u"close"));
-        cross->setIconSize(QSize(16, 16));
-        cross->setToolTip(QCoreApplication::translate("KeyLogAlarmDialog", "button.close"));
-        cross->setAccessibleName(cross->toolTip());
-        cross->setAutoDefault(false);
-        QObject::connect(cross, &QPushButton::clicked, dialog, &QDialog::reject);
-        return cross;
-    }
 }
 
-QVBoxLayout* KeyLogAlarmDialog::setUp(const QString& title, const QString& iconColor) {
-    setObjectName(QStringLiteral("keyLogAlarmDialog"));
-    setWindowTitle(title);
-    setFixedWidth(kWidth);
+QVBoxLayout* KeyLogAlarmDialog::setUp(const QString& iconColor) {
+    setFixedWidth(kBoardWidth);
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    // The title after the shield (red, or amber), with the cross beside it.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(10);
+    // The shield (red, or amber) before the title.
     auto* icon = new QLabel(this);
     icon->setFixedSize(20, 20);
     icon->setPixmap(synapsys::ui::iconPixmap(u"shield-alert", 20, synapsys::theme::ThemeColors::instance().color(iconColor),
                                              devicePixelRatioF()));
-    auto* heading = synapsys::ui::plainLabel(new QLabel(title, this));
-    heading->setObjectName(QStringLiteral("devicePopupTitle"));
-    heading->setWordWrap(true);
-    head->addWidget(icon, 0, Qt::AlignVCenter);
-    head->addWidget(heading, 1);
-    head->addWidget(closeCross(this), 0, Qt::AlignTop);
-    v->addLayout(head);
-    return v;
+    head()->insertWidget(0, icon, 0, Qt::AlignVCenter);
+    return body();
 }
 
 KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const QString& viaName, int others,
                                      const QString& serverName, const QString& fingerprint, QWidget* parent)
-    : QDialog(parent), proof_(QString::fromUtf8(QJsonDocument(c.toEvidence()).toJson(QJsonDocument::Indented))), id_(c.id) {
-    QVBoxLayout* v = setUp(tr("label.keyLogDetailsTitle"), QStringLiteral("danger"));
+    : PopupDialog(QStringLiteral("keyLogAlarmDialog"), tr("label.keyLogDetailsTitle"), true, parent),
+      proof_(QString::fromUtf8(QJsonDocument(c.toEvidence()).toJson(QJsonDocument::Indented))), id_(c.id) {
+    QVBoxLayout* v = setUp(QStringLiteral("danger"));
 
     // What it means, and why the two cannot both be true.
     QString why;
@@ -117,10 +88,7 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const 
         case KeyLogStore::Reason::Range: why = tr("label.keyLogReasonRange"); break;
     }
     const QString introText = serverName.isEmpty() ? tr("label.keyLogDetailsIntro") : tr("label.keyLogDetailsIntroLinked").arg(serverName);
-    auto* intro = synapsys::ui::plainLabel(new QLabel(introText + QLatin1Char(' ') + why, this));
-    intro->setObjectName(QStringLiteral("devicePopupText"));
-    intro->setWordWrap(true);
-    v->addWidget(intro);
+    auto* intro = addText(introText + QLatin1Char(' ') + why);
 
     // The two heads: the one held here, and the one that disagreed.
     v->addWidget(headBox(tr("label.keyLogHeldHead"), c.held));
@@ -134,7 +102,7 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const 
     notes << (viaName.isEmpty() ? tr("label.keyLogFoundSelf").arg(when(c.foundMs)) : tr("label.keyLogFoundPeer").arg(viaName, when(c.foundMs)));
     notes << tr("label.keyLogNotSent");
     if (others > 0) notes << tr("label.keyLogOthers").arg(others + 1);
-    v->addWidget(synapsys::ui::devicePopupNotes(notes, this));
+    v->addWidget(synapsys::ui::PopupDialog::notes(notes, this));
 
     // Mark as resolved on its own at the left: it is not the way out of the pop-up.
     auto* buttons = new QHBoxLayout;
@@ -148,7 +116,7 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const 
     close->setProperty("class", "secondary");
     close->setAutoDefault(false);
     copy_ = new QPushButton(tr("button.copyProof"), this);
-    copy_->setObjectName(QStringLiteral("devicePopupConfirm"));
+    copy_->setObjectName(QStringLiteral("popupConfirm"));
     copy_->setAutoDefault(false);
 
     // As wide as the longer of its two words, so "Copied" does not move the other button.
@@ -165,14 +133,11 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const 
 
 KeyLogAlarmDialog::KeyLogAlarmDialog(const keylog::SignedHead& held, const keylog::SignedHead& waiting, qint64 sinceMs,
                                      int failures, QWidget* parent)
-    : QDialog(parent), danger_(false) {
-    QVBoxLayout* v = setUp(tr("label.keyLogUnprovenDetailsTitle"), QStringLiteral("warning-icon"));
+    : PopupDialog(QStringLiteral("keyLogAlarmDialog"), tr("label.keyLogUnprovenDetailsTitle"), true, parent), danger_(false) {
+    QVBoxLayout* v = setUp(QStringLiteral("warning-icon"));
 
     // What the server owes, and what it may mean that it does not pay it.
-    auto* intro = synapsys::ui::plainLabel(new QLabel(tr("label.keyLogUnprovenIntro") + QLatin1Char(' ') + tr("label.keyLogUnprovenWhy"), this));
-    intro->setObjectName(QStringLiteral("devicePopupText"));
-    intro->setWordWrap(true);
-    v->addWidget(intro);
+    addText(tr("label.keyLogUnprovenIntro") + QLatin1Char(' ') + tr("label.keyLogUnprovenWhy"));
 
     v->addWidget(headBox(tr("label.keyLogHeldHead"), held));
     v->addWidget(headBox(tr("label.keyLogUnprovenHead"), waiting));
@@ -180,13 +145,13 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const keylog::SignedHead& held, const keylo
     // Since when, how often it failed, and that it is asked again on its own.
     const QStringList notes{ tr("label.keyLogUnprovenSince").arg(when(sinceMs), QString::number(failures)),
                              tr("label.keyLogUnprovenRetry"), tr("label.keyLogUnprovenNotSent") };
-    v->addWidget(synapsys::ui::devicePopupNotes(notes, this));
+    v->addWidget(synapsys::ui::PopupDialog::notes(notes, this));
 
     auto* buttons = new QHBoxLayout;
     buttons->setSpacing(8);
     buttons->addStretch(1);
     auto* close = new QPushButton(tr("button.close"), this);
-    close->setObjectName(QStringLiteral("devicePopupConfirm"));
+    close->setObjectName(QStringLiteral("popupConfirm"));
     close->setAutoDefault(false);
     buttons->addWidget(close);
     v->addLayout(buttons);
@@ -195,43 +160,8 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const keylog::SignedHead& held, const keylo
 
 void KeyLogAlarmDialog::askResolve() {
     // A second pop-up over this one: what it means, Cancel or Mark as resolved.
-    auto* confirm = new QDialog;
-    confirm->setObjectName(QStringLiteral("keyLogResolveDialog"));
-    confirm->setWindowTitle(tr("label.keyLogResolveTitle"));
-    confirm->setFixedWidth(kConfirmWidth);
-    auto* v = new QVBoxLayout(confirm);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    auto* head = new QHBoxLayout;
-    head->setSpacing(10);
-    auto* heading = synapsys::ui::plainLabel(new QLabel(confirm->windowTitle(), confirm));
-    heading->setObjectName(QStringLiteral("devicePopupTitle"));
-    heading->setWordWrap(true);
-    head->addWidget(heading, 1);
-    head->addWidget(closeCross(confirm), 0, Qt::AlignTop);
-    v->addLayout(head);
-
-    auto* text = synapsys::ui::plainLabel(new QLabel(tr("label.keyLogResolveText"), confirm));
-    text->setObjectName(QStringLiteral("devicePopupText"));
-    text->setWordWrap(true);
-    v->addWidget(text);
-    v->addWidget(synapsys::ui::devicePopupNotes({ tr("label.keyLogResolveOnlyThis"), tr("label.keyLogResolveCopyFirst") }, confirm));
-
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(8);
-    buttons->addStretch(1);
-    auto* cancel = new QPushButton(tr("button.cancel"), confirm);
-    cancel->setProperty("class", "secondary");
-    cancel->setAutoDefault(false);
-    auto* go = new QPushButton(tr("button.markResolvedConfirm"), confirm);
-    go->setObjectName(QStringLiteral("devicePopupConfirm"));
-    go->setAutoDefault(false);
-    buttons->addWidget(cancel);
-    buttons->addWidget(go);
-    v->addLayout(buttons);
-    connect(cancel, &QPushButton::clicked, confirm, &QDialog::reject);
-    connect(go, &QPushButton::clicked, confirm, &QDialog::accept);
+    auto* confirm = new synapsys::ui::ConfirmDialog(QStringLiteral("keyLogResolveDialog"), tr("label.keyLogResolveTitle"), tr("label.keyLogResolveText"),
+                                                    tr("button.markResolvedConfirm"), { tr("label.keyLogResolveOnlyThis"), tr("label.keyLogResolveCopyFirst") });
 
     // Confirmed: this pop-up goes too. Closed meanwhile: nothing happens.
     QPointer<KeyLogAlarmDialog> self(this);

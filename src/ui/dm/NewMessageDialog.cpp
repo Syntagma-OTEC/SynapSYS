@@ -10,7 +10,9 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 #include "src/ui/base/rows/PersonPicture.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 
 #include <QHBoxLayout>
@@ -24,17 +26,7 @@ using synapsys::controller::plexusui::To;
 
 namespace {
     /** @brief The board's width of the pop-up's card: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 500 - 2 * 8 - 2;
-
-    /** @return A server's round badge, 18 px, as a chip's icon. */
-    QIcon chipBadge(const QString& alias, qreal ratio) {
-        QPixmap pm(QSize(18, 18) * ratio);
-        pm.setDevicePixelRatio(ratio);
-        pm.fill(Qt::transparent);
-        QPainter p(&pm);
-        synapsys::ui::servericon::paint(&p, QRectF(0, 0, 18, 18), synapsys::ui::servericon::linked(alias), 9);
-        return QIcon(pm);
-    }
+    constexpr int kBoardWidth = 500 - 2 * 8 - 2;
 
     /** @return A muted icon beside a note. */
     QLabel* noteIcon(QStringView name, int size, QWidget* parent) {
@@ -57,39 +49,15 @@ namespace {
 }
 
 NewMessageDialog::NewMessageDialog(const QString& homeName, const QStringList& linkedAliases, bool linkedKnown, QWidget* parent)
-    : QDialog(parent), homeName_(homeName), linked_(linkedAliases), linkedKnown_(linkedKnown) {
-    setObjectName(QStringLiteral("newMessageDialog"));
-    setWindowTitle(tr("label.newMessageTitle"));
-    setFixedWidth(kWidth);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    // The title, with the cross beside it.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    auto* title = synapsys::ui::plainLabel(new QLabel(windowTitle(), this));
-    title->setObjectName(QStringLiteral("devicePopupTitle"));
-    title->setWordWrap(true);
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("button.close"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
-    head->addWidget(title, 1);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
+    : PopupDialog(QStringLiteral("newMessageDialog"), tr("label.newMessageTitle"), true, parent), homeName_(homeName), linked_(linkedAliases), linkedKnown_(linkedKnown) {
+    setFixedWidth(kBoardWidth);
+    QVBoxLayout* v = body();
 
     // To: the field, 40 px, and what it takes.
     auto* field = new QVBoxLayout;
     field->setSpacing(6);
     auto* toName = new QLabel(tr("label.to"), this);
-    toName->setObjectName(QStringLiteral("devicePopupFieldName"));
+    toName->setObjectName(QStringLiteral("popupFieldName"));
     to_ = new QLineEdit(this);
     to_->setObjectName(QStringLiteral("newMessageTo"));
     to_->setMaxLength(400);
@@ -118,12 +86,9 @@ NewMessageDialog::NewMessageDialog(const QString& homeName, const QStringList& l
         auto* flow = new FlowLayout(chips, 6);
         flow->setContentsMargins(0, 0, 0, 0);
         for (const QString& alias : std::as_const(linked_)) {
-            auto* chip = new QPushButton(alias, chips);
-            chip->setObjectName(QStringLiteral("newMessageChip"));
-            chip->setIcon(chipBadge(alias, devicePixelRatioF()));
-            chip->setIconSize(QSize(18, 18));
-            chip->setCursor(Qt::PointingHandCursor);
-            chip->setAutoDefault(false);
+            auto* round = new synapsys::ui::ServerIcon(18, 9);
+            round->setServer(synapsys::ui::servericon::linked(alias));
+            auto* chip = new synapsys::ui::Chip(alias, round, true, chips);
             chip->setProperty("alias", alias);
             connect(chip, &QPushButton::clicked, this, [this, alias] { pickServer(alias); });
             flow->addWidget(chip);
@@ -172,21 +137,9 @@ NewMessageDialog::NewMessageDialog(const QString& homeName, const QStringList& l
     linkRow->addWidget(linkNote, 1);
     v->addLayout(linkRow);
 
-    // Cancel, and Write to <name>.
-    auto* actions = new QHBoxLayout;
-    actions->setSpacing(8);
-    actions->addStretch(1);
-    auto* cancel = new QPushButton(tr("button.cancel"), this);
-    cancel->setProperty("class", "secondary");
-    cancel->setAutoDefault(false);
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-    write_ = new QPushButton(this);
-    write_->setObjectName(QStringLiteral("devicePopupConfirm"));
-    write_->setDefault(true);
+    // Cancel, and Write to <name> (its words follow what is typed).
+    write_ = addButtons(tr("button.write"));
     connect(write_, &QPushButton::clicked, this, &NewMessageDialog::write);
-    actions->addWidget(cancel);
-    actions->addWidget(write_);
-    v->addLayout(actions);
 
     connect(to_, &QLineEdit::textChanged, this, &NewMessageDialog::refresh);
     connect(to_, &QLineEdit::returnPressed, this, &NewMessageDialog::write);
@@ -203,11 +156,10 @@ void NewMessageDialog::refresh() {
     const bool remote = reading_.kind == To::Kind::Remote;
 
     // The chip of the server typed, marked.
-    for (QPushButton* chip : std::as_const(chips_)) {
+    for (synapsys::ui::Chip* chip : std::as_const(chips_)) {
         const bool on = (remote || reading_.kind == To::Kind::NotLinked || reading_.kind == To::Kind::Empty)
                         && !reading_.alias.isEmpty() && chip->property("alias").toString() == reading_.alias;
-        if (chip->property("on").toBool() == on) continue;
-        synapsys::ui::setStyleProperty(chip, "on", on);
+        chip->setOn(on);
     }
 
     // One call each: names holding "%2" stay names.

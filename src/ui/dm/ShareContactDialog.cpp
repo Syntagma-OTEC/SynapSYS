@@ -2,8 +2,8 @@
 
 #include "src/theme/Typography.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/dialogs/DevicePopupParts.h"
 #include "FirstContactParts.h"
+#include "src/ui/base/dialogs/PopupDialog.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/shell/OverlayMessages.h"
@@ -29,44 +29,17 @@
 
 namespace {
     /** @brief The board's width of the pop-up's card: the overlay's 8 px padding and 1 px border on each side come off. */
-    constexpr int kWidth = 520 - 2 * 8 - 2;
+    constexpr int kBoardWidth = 520 - 2 * 8 - 2;
 
     /** @brief A saved code's module, in pixels: large enough to print. */
     constexpr int kSavedModule = 10;
 }
 
-ShareContactDialog::ShareContactDialog(const QString& link, QWidget* parent) : QDialog(parent), link_(link) {
-    setObjectName(QStringLiteral("shareContactDialog"));
-    setWindowTitle(tr("label.shareContactTitle"));
-    setFixedWidth(kWidth);
+ShareContactDialog::ShareContactDialog(const QString& link, QWidget* parent) : PopupDialog(QStringLiteral("shareContactDialog"), tr("label.shareContactTitle"), true, parent), link_(link) {
+    setFixedWidth(kBoardWidth);
+    QVBoxLayout* v = body();
 
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(16, 16, 16, 16);
-    v->setSpacing(14);
-
-    // The title, with the cross beside it.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(12);
-    auto* title = synapsys::ui::plainLabel(new QLabel(windowTitle(), this));
-    title->setObjectName(QStringLiteral("devicePopupTitle"));
-    title->setWordWrap(true);
-    auto* cross = new QPushButton(this);
-    cross->setObjectName(QStringLiteral("devicePopupClose"));
-    cross->setFixedSize(32, 32);
-    cross->setIcon(synapsys::ui::themedIcon(u"close"));
-    cross->setIconSize(QSize(16, 16));
-    cross->setToolTip(tr("button.close"));
-    cross->setAccessibleName(cross->toolTip());
-    cross->setAutoDefault(false);
-    connect(cross, &QPushButton::clicked, this, &QDialog::reject);
-    head->addWidget(title, 1);
-    head->addWidget(cross, 0, Qt::AlignTop);
-    v->addLayout(head);
-
-    auto* intro = synapsys::ui::plainLabel(new QLabel(tr("label.shareContactIntro"), this));
-    intro->setObjectName(QStringLiteral("devicePopupText"));
-    intro->setWordWrap(true);
-    v->addWidget(intro);
+    addText(tr("label.shareContactIntro"));
 
     // The code, and beside it the link with what to do with it.
     auto* row = new QHBoxLayout;
@@ -78,7 +51,7 @@ ShareContactDialog::ShareContactDialog(const QString& link, QWidget* parent) : Q
     auto* side = new QVBoxLayout;
     side->setSpacing(8);
     auto* name = new QLabel(tr("label.yourLink"), this);
-    name->setObjectName(QStringLiteral("devicePopupFieldName"));
+    name->setObjectName(QStringLiteral("popupFieldName"));
     side->addWidget(name);
 
     // The whole link, broken anywhere: it has no spaces to break at.
@@ -99,7 +72,7 @@ ShareContactDialog::ShareContactDialog(const QString& link, QWidget* parent) : Q
     auto* flow = new FlowLayout(actions, 8);
     flow->setContentsMargins(0, 0, 0, 0);
     copy_ = new QPushButton(tr("button.copyLink"), actions);
-    copy_->setObjectName(QStringLiteral("devicePopupConfirm"));
+    copy_->setObjectName(QStringLiteral("popupConfirm"));
     copy_->setAutoDefault(false);
     save_ = new QPushButton(tr("button.saveCodeImage"), actions);
     save_->setProperty("class", "secondary");
@@ -120,7 +93,7 @@ ShareContactDialog::ShareContactDialog(const QString& link, QWidget* parent) : Q
     connect(save_, &QPushButton::clicked, this, &ShareContactDialog::saveImage);
 
     // What the link is, and is not.
-    v->addWidget(synapsys::ui::devicePopupNotes({ tr("label.shareContactPoint1"), tr("label.shareContactPoint2"),
+    v->addWidget(synapsys::ui::PopupDialog::notes({ tr("label.shareContactPoint1"), tr("label.shareContactPoint2"),
                                                   tr("label.shareContactPoint3") }, this));
 
     fitLinkHeight();

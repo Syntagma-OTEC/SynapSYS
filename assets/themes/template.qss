@@ -4906,7 +4906,7 @@ QPushButton#loginPrimary:focus {
 
 /* The way on from a step (Next, Done, Finish, the owner's first step): bolder than the rest, as tall. */
 QPushButton#welcomeFirst,
-QPushButton#devicePopupConfirm,
+QPushButton#popupConfirm,
 QPushButton#stepNext {
     font-weight: 600;
 }
@@ -6609,29 +6609,30 @@ QWidget#newMessageChips {
     background: transparent;
 }
 
-QPushButton#newMessageChip {
+QPushButton#chip,
+QPushButton#chip:focus {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
-    border-radius: 16px;
-    color: @text-primary@;
-    padding: 0 10px 0 6px;
-    min-height: 30px;
-    max-height: 30px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
+    border-radius: 13px;
+    padding: 0;
+    min-height: 0;
 }
 
-QPushButton#newMessageChip:hover,
-QPushButton#newMessageChip[on="true"] {
+QPushButton#chip:hover,
+QPushButton#chip[on="true"] {
     background-color: @hover-surface@;
     border: 1px solid @text-disabled@;
 }
 
-QPushButton#newMessageChip:focus {
+QPushButton#chip:focus {
     border: 2px solid @accent-hover@;
-    padding: 0 9px 0 5px;
-    min-height: 28px;
-    max-height: 28px;
+}
+
+QLabel#chipText {
+    background: transparent;
+    color: @text-primary@;
+    font-size: @type-fine-size@;
+    font-weight: @type-fine-weight@;
 }
 
 QFrame#newMessageIdentity {
@@ -6671,64 +6672,64 @@ QLabel#newMessageLinkNote {
 }
 
 /* The pop-ups: Link a device, Remove a device. */
-QLabel#devicePopupTitle {
+QLabel#popupTitle {
     color: @text-bright@;
     font-size: @type-title-size@;
     font-weight: @type-title-weight@;
 }
 
-QLabel#devicePopupText {
+QLabel#popupText {
     color: @text-primary@;
     font-size: @type-body-size@;
     font-weight: @type-body-weight@;
 }
 
-QFrame#devicePopupNotes {
+QFrame#popupNotes {
     background: transparent;
     border: 1px solid @border@;
     border-radius: 8px;
 }
 
-QFrame#devicePopupDot {
+QFrame#popupDot {
     background-color: @text-faint@;
     border: none;
     border-radius: 3px;
 }
 
-QLabel#devicePopupNote {
+QLabel#popupNote {
     background: transparent;
     color: @text-primary@;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
 }
 
-QLabel#devicePopupFieldName {
+QLabel#popupFieldName {
     color: @text-primary@;
     font-size: @type-label-size@;
     font-weight: @type-label-weight@;
 }
 
-QLabel#devicePopupSmallLabel {
+QLabel#popupSmallLabel {
     color: @text-muted@;
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
 }
 
-QLabel#devicePopupProgress,
+QLabel#popupProgress,
 QLabel#linkReceiving {
     color: @text-muted@;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
 }
 
-QLabel#devicePopupFine,
+QLabel#popupFine,
 QLabel#linkFine {
     color: @text-faint@;
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
 }
 
-QLineEdit#devicePopupField,
+QLineEdit#popupField,
 QLineEdit#linkWord {
     background-color: @bg-base@;
     border: 1px solid @border-hover@;
@@ -6737,12 +6738,12 @@ QLineEdit#linkWord {
     padding: 0 10px;
 }
 
-QLineEdit#devicePopupField {
+QLineEdit#popupField {
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
 }
 
-QLineEdit#devicePopupField:focus,
+QLineEdit#popupField:focus,
 QLineEdit#linkWord:focus {
     border-color: @accent@;
 }
@@ -6752,19 +6753,19 @@ QLineEdit#linkWord[invalid="true"] {
     border-color: @text-disabled@;
 }
 
-QProgressBar#devicePopupBar {
+QProgressBar#popupBar {
     background-color: @border@;
     border: none;
     border-radius: 3px;
 }
 
-QProgressBar#devicePopupBar::chunk {
+QProgressBar#popupBar::chunk {
     background-color: @accent@;
     border-radius: 3px;
 }
 
-QPushButton#devicePopupClose,
-QPushButton#devicePopupClose:focus {
+QPushButton#popupClose,
+QPushButton#popupClose:focus {
     background: transparent;
     border: none;
     border-radius: 8px;
@@ -6772,7 +6773,7 @@ QPushButton#devicePopupClose:focus {
     min-height: 0;
 }
 
-QPushButton#devicePopupClose:hover {
+QPushButton#popupClose:hover {
     background-color: @hover-surface@;
 }
 
@@ -7903,18 +7904,6 @@ QLabel#hubJoinHeading {
     color: @text-muted@;
     font-size: @type-fine-size@;
     font-weight: 600;
-}
-
-QDialog#hubJoinDialog QFrame#hubJoinChip {
-    background-color: @bg-elevated@;
-    border: 1px solid @border@;
-    border-radius: 13px;
-}
-
-QLabel#hubJoinChipText {
-    color: @text-primary@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
 }
 
 QDialog#hubJoinDialog QFrame#hubJoinShares {
