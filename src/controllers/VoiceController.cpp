@@ -93,15 +93,20 @@ void VoiceController::connectSignals() {
     connect(messageController_, &MessageController::callFrame, this, &VoiceController::handleFrame);
     connect(messageController_, &MessageController::hubFrame, this, &VoiceController::handleHubFrame);
 
-    // A fresh connection: whatever call there was, the server ended it with the old one.
-    connect(messageController_, &MessageController::loginSuccessful, this, [this] {
-        reset();
+    // Who is in which call, as the old connection or account knew it.
+    const auto forgetCalls = [this] {
         calls_.clear();
         setups_.clear();
         roomsAsked_.clear();
         hubCalls_.clear();
         emit callsChanged(0);
         emit hubCallsChanged(QString());
+    };
+
+    // A fresh connection: whatever call there was, the server ended it with the old one.
+    connect(messageController_, &MessageController::loginSuccessful, this, [this, forgetCalls] {
+        reset();
+        forgetCalls();
         send(MAGIC_CALL_LIST, {});
     });
     // A DM call's room is the media server's alone: without the connection it is left, not only forgotten.
@@ -141,14 +146,9 @@ void VoiceController::connectSignals() {
     };
     connect(socketManager_, &network::SocketManager::reconnecting, this, drop);
     connect(socketManager_, &network::SocketManager::connectionEnded, this, drop);
-    connect(session_, &session::ClientSession::cleared, this, [this, drop] {
+    connect(session_, &session::ClientSession::cleared, this, [drop, forgetCalls] {
         drop();
-        calls_.clear();
-        setups_.clear();
-        roomsAsked_.clear();
-        hubCalls_.clear();
-        emit callsChanged(0);
-        emit hubCallsChanged(QString());
+        forgetCalls();
     });
 
     // Roles change what one may do in the call one is in.
@@ -189,8 +189,7 @@ void VoiceController::connectSignals() {
 
         // A capture that ended by itself (a closed window, a lost camera): the stream goes on without it.
         if (reason.isEmpty() || phase_ != Phase::In) return;
-        if (inHubCall()) sendHubStream(screenOn_, cameraOn_);
-        else if (dmPeer_.isEmpty()) sendStream(screenOn_, cameraOn_);
+        sendStream(screenOn_, cameraOn_);
         prompts_->warn(text("messageBox.voice.title"), text("label.streamCaptureEnded"));
     });
     // The picture goes on without its sound.
@@ -334,10 +333,7 @@ void VoiceController::stopLive(voice::VideoKind kind) {
         pendingScreen_.reset();
         engine_->stopScreen();
     }
-    if (phase_ == Phase::In && inHubCall())
-        sendHubStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
-    else if (phase_ == Phase::In && dmPeer_.isEmpty())
-        sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
+    if (phase_ == Phase::In) sendStream(kind != voice::VideoKind::Screen && screenOn_, kind != voice::VideoKind::Camera && cameraOn_);
 }
 
 void VoiceController::joinDm(const QString& peer, const QByteArray& key, const QString& callId, bool hostedHere) {
@@ -449,14 +445,22 @@ bool VoiceController::connectThere(const QJsonObject& obj) {
         return false;
     }
 
-    // Each connection the SDK makes is a channel to the home server; it never learns where LiveKit is.
-    const QString local = tunnel_->openHome(dmCall_, [this](const QJsonObject& frame) { send(MAGIC_PLEXUS_CALL_TUNNEL, frame); });
+    voice::CallReach reach;
+    reach.remote = true;
+    reach.hostTag = peers::tagOf(dmPeer_);
+    reach.relay = *relay;
+    dmTunneled_ = true;
+    return connectThroughHome(dmCall_, reach);
+}
+
+bool VoiceController::connectThroughHome(const QString& callId, const voice::CallReach& reach) {
+    // Each connection the SDK makes is a channel to the home server; it never learns where the host's LiveKit is.
+    const QString local = tunnel_->openHome(callId, [this](const QJsonObject& frame) { send(MAGIC_PLEXUS_CALL_TUNNEL, frame); });
     if (local.isEmpty()) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
         reset();
         return false;
     }
-    dmTunneled_ = true;
     certificateRefused_ = false;
 
     // The SDK wants a token; the host puts in the real one per connection, so this one only has a token's shape.
@@ -465,11 +469,6 @@ bool VoiceController::connectThere(const QJsonObject& obj) {
     const auto b64 = QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals;
     const QString placeholder = QString::fromLatin1(QByteArray(R"({"alg":"HS256","typ":"JWT"})").toBase64(b64) + '.'
                                                     + QByteArray("{}").toBase64(b64) + '.' + filler.toBase64(b64));
-
-    voice::CallReach reach;
-    reach.remote = true;
-    reach.hostTag = peers::tagOf(dmPeer_);
-    reach.relay = *relay;
     applyToEngine();
     setPhase(Phase::Connecting);
     engine_->connectTo(local, placeholder, reach);
@@ -514,6 +513,8 @@ void VoiceController::onCallEnded(const QJsonObject& obj) {
 }
 
 void VoiceController::sendStream(bool screen, bool camera) {
+    if (inHubCall()) return sendHubStream(screen, camera);
+    if (!dmPeer_.isEmpty()) return;
     streamAsked_ = true;
     send(MAGIC_CALL_STREAM, { {"screen", screen}, {"camera", camera}, {"title", streamTitle_} });
 }

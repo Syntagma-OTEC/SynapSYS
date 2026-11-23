@@ -14,6 +14,8 @@
 #include "src/controllers/sources/HomePinSource.h"
 #include "src/model/Place.h"
 
+class UiMessageModel;
+
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::session { class ClientSession; }
 
@@ -25,7 +27,8 @@ namespace synapsys::controller {
     class HomeChannelSource;
     class HubChannelSource;
     class HubController;
-    class HubMessageSource;
+    class MemberSource;
+    class SearchSource;
     class VoiceController;
 
     /** Hands the channel views the source of the channel they show. */
@@ -41,8 +44,15 @@ namespace synapsys::controller {
         /** @brief What a channel of this server lists its pins and threads through. */
         void setHomeWiring(const ControllerContext& wiring);
 
-        /** @brief A hub channel's pins and posts. */
-        void setHubLists(PinSource* pins, HubMessageSource* messages);
+        struct HubLists {
+            PinSource* pins = nullptr;
+            MessageSource* messages = nullptr;
+            UiMessageModel* replies = nullptr;   ///< The open thread's rows of those posts.
+            MemberSource* members = nullptr;
+            SearchSource* search = nullptr;
+        };
+
+        void setHubLists(const HubLists& lists);
 
         /** @return The source of the channel the channel views show; nullptr while none is open. */
         ChannelSource* current() const;
@@ -71,8 +81,7 @@ namespace synapsys::controller {
         mutable std::unique_ptr<HomeChannelSource> home_;
         mutable std::unique_ptr<HubChannelSource> hub_;
         ControllerContext wiring_;   ///< See setHomeWiring().
-        PinSource* hubPins_ = nullptr;      ///< See setHubLists().
-        HubMessageSource* hubMessages_ = nullptr;
+        HubLists hubLists_;
         QPointer<CallSource> homeCalls_;
         QPointer<CallSource> hubCalls_;
         VoiceController* voice_ = nullptr;

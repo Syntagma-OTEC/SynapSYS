@@ -488,7 +488,10 @@ namespace synapsys::controller {
 
         /** @brief Connects to the media server a ticket names, through the pinned tunnel when it asks; false if refused. */
         bool connectWithTicket(const QJsonObject& obj, const voice::CallReach& reach = {});
-        /** @brief Asks the server for what this device should show: the pending request, or what still goes out. */
+
+        /** @brief Connects to a call hosted elsewhere through the home tunnel under @p callId; false if it cannot open. */
+        bool connectThroughHome(const QString& callId, const voice::CallReach& reach);
+        /** @brief Asks the server (a hub call: the host) for what this device should show: the request, or what still goes out. */
         void sendStream(bool screen, bool camera);
 
         /** @brief What the held talk keys ask for now, as CALL_TALK sends it. */

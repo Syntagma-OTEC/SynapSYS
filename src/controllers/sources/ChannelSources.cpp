@@ -29,9 +29,8 @@ void ChannelSources::setHomeWiring(const ControllerContext& wiring) {
     home_.reset();
 }
 
-void ChannelSources::setHubLists(PinSource* pins, HubMessageSource* messages) {
-    hubPins_ = pins;
-    hubMessages_ = messages;
+void ChannelSources::setHubLists(const HubLists& lists) {
+    hubLists_ = lists;
     hub_.reset();
 }
 
@@ -46,7 +45,7 @@ ChannelSource* ChannelSources::current() const {
 
     const model::Place place = session_->currentPlace();
     if (place.kind != model::PlaceKind::HubChannel || !hubs_) return nullptr;
-    if (!hub_ || hub_->place() != place) hub_ = std::make_unique<HubChannelSource>(hubs_, place.hubId, place.id, hubPins_, hubMessages_);
+    if (!hub_ || hub_->place() != place) hub_ = std::make_unique<HubChannelSource>(hubs_, place.hubId, place.id, hubLists_);
     return hub_.get();
 }
 

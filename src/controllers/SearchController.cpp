@@ -1,8 +1,9 @@
 #include "SearchController.h"
 
+#include "src/controllers/sources/ChannelSource.h"
 #include "src/controllers/sources/ConversationSearchSource.h"
 #include "src/controllers/sources/HomeSearchSource.h"
-#include "src/model/Place.h"
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/model/SearchText.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/pages/ChatPage.h"
@@ -72,8 +73,8 @@ void SearchController::connectSignals() {
 
 SearchSource* SearchController::current() const {
     if (!session_->currentDmPeerId().isEmpty()) return conversation_;
-    if (hub_ && session_->currentChannelId() == 0 && session_->currentPlace().kind == model::PlaceKind::HubChannel) return hub_;
-    return home_;
+    const ChannelSource* channel = channels_ ? channels_->current() : nullptr;
+    return channel && channel->search() ? channel->search() : home_;
 }
 
 void SearchController::follow() {

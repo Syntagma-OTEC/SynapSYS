@@ -24,8 +24,6 @@
 #include "src/theme/DisplayPrefs.h"
 #include "src/utils/AvatarCache.h"
 #include "src/utils/AvatarStore.h"
-#include "src/controllers/sources/MemberSource.h"
-#include "src/controllers/sources/SearchSource.h"
 #include "src/utils/MessageMarkup.h"
 
 #include "src/utils/ExpressionCatalog.h"
@@ -134,10 +132,13 @@ void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
         for (Reupload& r : reuploads_)
             if (r.oldByRef.contains(ref)) r.hashByRef.insert(ref, hash);
     });
-    connect(transfer_, &network::AttachmentTransfer::uploadFinished, this, [this](const QString& ref, const QString& attachmentId) {
-        QString opId;
-        for (auto it = reuploads_.cbegin(); it != reuploads_.cend() && opId.isEmpty(); ++it)
-            if (it->oldByRef.contains(ref)) opId = it.key();
+    const auto opOf = [this](const QString& ref) {
+        for (auto it = reuploads_.cbegin(); it != reuploads_.cend(); ++it)
+            if (it->oldByRef.contains(ref)) return it.key();
+        return QString();
+    };
+    connect(transfer_, &network::AttachmentTransfer::uploadFinished, this, [this, opOf](const QString& ref, const QString& attachmentId) {
+        const QString opId = opOf(ref);
         if (opId.isEmpty()) return;
         Reupload r = reuploads_.take(opId);
         const FileRef old = r.oldByRef.take(ref);
@@ -165,10 +166,8 @@ void HubUiController::setTransfer(network::AttachmentTransfer* transfer) {
         const QString words = utils::MessageMarkup::rewriteAttachmentIds(op->text, [&](const QString& id) { return r.newIds.value(id); });
         hubs_->retryWith(opId, words, files);
     });
-    connect(transfer_, &network::AttachmentTransfer::uploadFailed, this, [this](const QString& ref, const QString& error) {
-        QString opId;
-        for (auto it = reuploads_.cbegin(); it != reuploads_.cend() && opId.isEmpty(); ++it)
-            if (it->oldByRef.contains(ref)) opId = it.key();
+    connect(transfer_, &network::AttachmentTransfer::uploadFailed, this, [this, opOf](const QString& ref, const QString& error) {
+        const QString opId = opOf(ref);
         if (opId.isEmpty()) return;
         Reupload r = reuploads_.take(opId);
         r.oldByRef.remove(ref);
@@ -705,10 +704,6 @@ bool HubUiController::jumpTo(const QString& postId, const QString& threadRoot) {
 }
 
 // --- The side panel ------------------------------------------------------------------------------------------
-
-SearchSource* HubUiController::searchSource() const {
-    return searchSource_;
-}
 
 void HubUiController::refreshSide() {
     if (!page_ || !hubs_->isOpen() || !shown()) return;  // !page_: the window closing (pageGone())

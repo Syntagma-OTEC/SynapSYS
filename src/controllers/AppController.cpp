@@ -88,6 +88,7 @@
 #include "src/controllers/hub/HubUiController.h"
 #include "src/controllers/sources/HubMemberSource.h"
 #include "src/controllers/sources/HubPinSource.h"
+#include "src/controllers/sources/HubSearchSource.h"
 #include "src/controllers/sources/HubMessageSource.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/ui/pages/server/HubSection.h"
@@ -1107,14 +1108,15 @@ void AppController::connectSignals() {
     // Hub posts and replies, sent and drawn through one source; files through the same transfer as this server's.
     auto* hubMessages = new synapsys::controller::HubMessageSource(hubController_, prompts_, this);
     hubMessages->setTransfer(attachmentTransfer_);
-    channelSources_->setHubLists(hubUiController_->pinSource(), hubMessages);
-    searchController_->setHubSource(hubUiController_->searchSource());
+    channelSources_->setHubLists({ hubUiController_->pinSource(), hubMessages, hubMessages->threadRows(),
+                                   hubUiController_->memberSource(), hubUiController_->searchSource() });
+    searchController_->setChannelSources(channelSources_);
     // This server's members in a hub as the home members list shows them: presence, status line, role color.
     hubUiController_->memberSource()->setRoster(uiController->getUsersTreeModel());
     // The members column lists the open place's members: the roster, or the open hub's.
     memberListController_ = new MemberListController(uiController->chatPage()->membersPanel(), session_, this);
     memberListController_->connectSignals();
-    memberListController_->setSources(uiController->homeMembers(), hubUiController_->memberSource());
+    memberListController_->setSources(uiController->homeMembers(), channelSources_);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does.
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
     // An operator's block of a hub member of a server not linked here goes as Settings' does (17g-6a E2E).

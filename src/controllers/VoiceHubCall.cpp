@@ -24,7 +24,6 @@
 
 #include <QDebug>
 #include <QJsonArray>
-#include <QRandomGenerator>
 #include <QTimer>
 
 namespace synapsys::controller {
@@ -198,33 +197,14 @@ bool VoiceController::connectHubThere(const QJsonObject& obj) {
         return false;
     }
 
-    // Each connection the SDK makes is a channel to the home server; it never learns where the host's LiveKit is.
-    const QString local = tunnel_->openHome(hub_.callId, [this](const QJsonObject& frame) { send(MAGIC_PLEXUS_CALL_TUNNEL, frame); });
-    if (local.isEmpty()) {
-        prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
-        reset();
-        return false;
-    }
-    hub_.tunneled = true;
-    certificateRefused_ = false;
-
-    // The host puts the real token in per connection; this one only has a token's shape.
-    QByteArray filler(32, Qt::Uninitialized);
-    QRandomGenerator::system()->generate(filler.begin(), filler.end());
-    const auto b64 = QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals;
-    const QString placeholder = QString::fromLatin1(QByteArray(R"({"alg":"HS256","typ":"JWT"})").toBase64(b64) + '.'
-                                                    + QByteArray("{}").toBase64(b64) + '.' + filler.toBase64(b64));
-
     // The host's people are "u<id>" under its tag; this server's own come back as "r<ownTag>-<id>.<slot>".
     voice::CallReach reach;
     reach.remote = true;
     reach.hostTag = hostTag;
     reach.ownTag = ownTag;
     reach.relay = *relay;
-    applyToEngine();
-    setPhase(Phase::Connecting);
-    engine_->connectTo(local, placeholder, reach);
-    return true;
+    hub_.tunneled = true;
+    return connectThroughHome(hub_.callId, reach);
 }
 
 void VoiceController::onHubJoined(const QJsonObject& obj) {

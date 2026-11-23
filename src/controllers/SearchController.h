@@ -28,6 +28,7 @@ namespace synapsys::network { class SocketManager; }
 namespace synapsys::controller {
 
     class ChannelController;
+    class ChannelSources;
     class ConversationSearchSource;
     class HomeSearchSource;
     class MessageController;
@@ -47,8 +48,8 @@ namespace synapsys::controller {
         /** @brief Connects the panel, its button and the place changes. Call once. */
         void connectSignals();
 
-        /** @brief An open hub's search (HubUiController's); nullptr without hubs. */
-        void setHubSource(SearchSource* hub) { hub_ = hub; }
+        /** @brief Where the open channel's own search comes from (a hub's). */
+        void setChannelSources(const ChannelSources* channels) { channels_ = channels; }
 
         /** @brief Chooses the result at @p index, as a click does; for the UI harness. */
         void activate(int index);
@@ -87,7 +88,7 @@ namespace synapsys::controller {
         SearchPanel*            panel_;
         HomeSearchSource*       home_ = nullptr;
         ConversationSearchSource* conversation_ = nullptr;
-        SearchSource*           hub_ = nullptr;
+        const ChannelSources*   channels_ = nullptr;
         SourceBinding<SearchSource> shown_;
         QTimer* debounce_ = nullptr;
 

@@ -47,7 +47,6 @@ namespace synapsys::controller {
     class UiController;
     class HubCallSource;
     class HubSearchSource;
-    class SearchSource;
     class VoiceController;
 
     /**
@@ -120,7 +119,7 @@ namespace synapsys::controller {
         void setTransfer(network::AttachmentTransfer* transfer);
 
         /** @return The open hub's search, which SearchController runs in the channel page's Search panel. */
-        SearchSource* searchSource() const;
+        HubSearchSource* searchSource() const { return searchSource_; }
 
         /** @brief The calls: voice and streaming channels join through it. Call before connectSignals(). */
         void setVoice(VoiceController* voice);

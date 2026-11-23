@@ -6,6 +6,8 @@
 
 #include "MemberListController.h"
 
+#include "src/controllers/sources/ChannelSource.h"
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/MemberSource.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Members/MembersPanel.h"
@@ -18,9 +20,9 @@ MemberListController::MemberListController(MembersPanel* panel, session::ClientS
     Q_ASSERT(panel_ && session_);
 }
 
-void MemberListController::setSources(MemberSource* home, MemberSource* hub) {
+void MemberListController::setSources(MemberSource* home, const ChannelSources* channels) {
     home_ = home;
-    hub_ = hub;
+    channels_ = channels;
     follow();
 }
 
@@ -42,8 +44,8 @@ void MemberListController::connectSignals() {
 
 void MemberListController::follow() {
     if (!panel_) return;  // the window closing
-    const bool hub = hub_ && session_->currentChannelId() == 0 && session_->currentPlace().kind == model::PlaceKind::HubChannel;
-    MemberSource* source = hub ? hub_ : home_;
+    const ChannelSource* channel = channels_ ? channels_->current() : nullptr;
+    MemberSource* source = channel && channel->members() ? channel->members() : home_;
     if (!source || source == shown_.get()) return;
 
     shown_.set(source);

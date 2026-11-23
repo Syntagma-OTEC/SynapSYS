@@ -17,14 +17,16 @@ namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
+    class ChannelSources;
+
     /** Shows the open place's MemberSource in the members column and hands it what is done there. */
     class MemberListController : public QObject {
         Q_OBJECT
     public:
         MemberListController(MembersPanel* panel, session::ClientSession* session, QObject* parent = nullptr);
 
-        /** @brief This server's roster, and the open hub's members (nullptr without hubs). */
-        void setSources(MemberSource* home, MemberSource* hub);
+        /** @brief This server's roster, shown where the open channel has no members list of its own. */
+        void setSources(MemberSource* home, const ChannelSources* channels);
 
         void connectSignals();
 
@@ -38,7 +40,7 @@ namespace synapsys::controller {
         QPointer<MembersPanel> panel_;
         session::ClientSession* session_;
         MemberSource* home_ = nullptr;
-        MemberSource* hub_ = nullptr;
+        const ChannelSources* channels_ = nullptr;
         SourceBinding<MemberSource> shown_;
     };
 }

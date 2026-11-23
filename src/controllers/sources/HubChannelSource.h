@@ -11,33 +11,34 @@
 
 #include <memory>
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/controllers/sources/HubThreadSource.h"
 
 namespace synapsys::controller {
 
     class HubController;
-    class HubMessageSource;
 
     /** One channel of a joined hub. */
     class HubChannelSource : public ChannelSource {
         Q_OBJECT
     public:
-        /** @param pins The hub's pins and @p messages its posts, shown for a channel with posts; nullptr for none. */
-        HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId, PinSource* pins = nullptr,
-                         HubMessageSource* messages = nullptr, QObject* parent = nullptr);
+        /** @param lists The hub's lists; pins and threads only for a channel with posts. */
+        HubChannelSource(HubController* hubs, const QString& hubKey, const QString& channelId,
+                         const ChannelSources::HubLists& lists = {}, QObject* parent = nullptr);
 
         model::Place place() const override { return model::Place::hubChannel(hubKey_, channelId_); }
         bool can(ChannelAction action) const override;
-        MessageSource* messages() const override { return messages_; }
-        PinSource* pins() const override { return pins_; }
+        MessageSource* messages() const override { return lists_.messages; }
+        PinSource* pins() const override { return lists_.pins; }
         ThreadSource* threads() const override { return threads_.get(); }
+        MemberSource* members() const override { return lists_.members; }
+        SearchSource* search() const override { return lists_.search; }
 
     private:
         HubController* hubs_;
         QString hubKey_;
         QString channelId_;
-        MessageSource* messages_ = nullptr;
-        PinSource* pins_ = nullptr;
+        ChannelSources::HubLists lists_;
         std::unique_ptr<HubThreadSource> threads_;
     };
 
