@@ -193,10 +193,7 @@ void RolesChannelController::showPage(const QJsonObject& page) {
     render();
 }
 
-void RolesChannelController::render() {
-    if (shownPage_.isEmpty()) return;
-
-    // Each role by the name and colour it has now; one gone since is left out.
+QList<RolesView::Group> RolesChannelController::pageGroups(bool resolved) const {
     QList<RolesView::Group> groups;
     for (const QJsonValue& gv : shownPage_["groups"].toArray()) {
         const QJsonObject go = gv.toObject();
@@ -206,12 +203,24 @@ void RolesChannelController::render() {
         g.max = go["max"].toInt();
         for (const QJsonValue& rv : go["roles"].toArray()) {
             const QJsonObject ro = rv.toObject();
-            const auto role = session_->role(ro["id"].toString().toULongLong());
-            if (!role) continue;
-            g.roles.append({ role->id, role->name, role->color, ro["about"].toString(), ro["locked"].toBool() });
+            const quint64 id = ro["id"].toString().toULongLong();
+            if (!resolved) {
+                g.roles.append({ id, QString(), 0, ro["about"].toString(), false });
+                continue;
+            }
+
+            if (const auto role = session_->role(id))
+                g.roles.append({ role->id, role->name, role->color, ro["about"].toString(), ro["locked"].toBool() });
         }
         groups.append(g);
     }
+    return groups;
+}
+
+void RolesChannelController::render() {
+    if (shownPage_.isEmpty()) return;
+
+    const QList<RolesView::Group> groups = pageGroups(true);
 
     // Why the reader may look but not pick: the rules first, then a time-out.
     RolesView::Held heldBack = RolesView::Held::No;
@@ -226,17 +235,7 @@ void RolesChannelController::edit() {
     if (!rolesOpen() || !mayEdit() || shownPage_.isEmpty()) return;
 
     // What the page has now, and the roles members may pick, highest first.
-    QList<RolesView::Group> groups;
-    for (const QJsonValue& gv : shownPage_["groups"].toArray()) {
-        const QJsonObject go = gv.toObject();
-        RolesView::Group g;
-        g.name = go["name"].toString();
-        g.mode = rm::modeFromKey(go["mode"].toString()).value_or(rm::Mode::Many);
-        g.max = go["max"].toInt();
-        for (const QJsonValue& rv : go["roles"].toArray())
-            g.roles.append({ rv.toObject()["id"].toString().toULongLong(), QString(), 0, rv.toObject()["about"].toString(), false });
-        groups.append(g);
-    }
+    const QList<RolesView::Group> groups = pageGroups(false);
     QSet<quint64> onPage;
     for (const RolesView::Group& g : std::as_const(groups))
         for (const RolesView::Role& r : g.roles) onPage.insert(r.id);

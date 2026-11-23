@@ -44,6 +44,9 @@ namespace synapsys::controller {
         /** @brief Shows the page kept, with the role list as it is now. */
         void render();
 
+        /** @brief The page's groups: each role's current name and color with gone ones left out, or raw for the editor. */
+        QList<RolesView::Group> pageGroups(bool resolved) const;
+
         /** @brief Opens the editor. */
         void edit();
 
