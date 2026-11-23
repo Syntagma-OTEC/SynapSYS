@@ -1,6 +1,6 @@
 #include <QtTest>
 
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 class TestDateTimeFormat : public QObject {
     Q_OBJECT

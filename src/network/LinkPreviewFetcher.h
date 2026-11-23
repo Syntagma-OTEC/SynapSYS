@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QByteArray>
 #include <QObject>

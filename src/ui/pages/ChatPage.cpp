@@ -31,7 +31,7 @@
 #include "src/ui/components/elements/Calendar/CalendarView.h"
 #include "src/ui/components/elements/Media/MediaDock.h"
 #include "src/ui/components/elements/Media/MediaView.h"
-#include "src/ui/components/elements/Media/SoundQueue.h"
+#include "src/media/SoundQueue.h"
 #include "src/ui/components/elements/Scheduling/SchedulingView.h"
 #include "src/ui/components/elements/Forum/ForumView.h"
 #include "src/ui/components/elements/Rules/RulesView.h"

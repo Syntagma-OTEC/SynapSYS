@@ -8,9 +8,9 @@
 #include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/ui/pages/SettingsCard.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 #include "src/model/Expressions.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QRegularExpression>
 #include <QAbstractItemModel>

@@ -5,7 +5,7 @@
 #include "src/store/NotifySettings.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Forum.h"
-#include "src/utils/CardText.h"
+#include "src/content/CardText.h"
 
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
@@ -14,9 +14,9 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/notify/DesktopNotifier.h"
 #include "src/ui/notify/NotificationSound.h"
-#include "src/utils/MessageMarkup.h"
-#include "src/utils/NotificationPrefs.h"
-#include "src/utils/Pings.h"
+#include "src/content/MessageMarkup.h"
+#include "src/prefs/NotificationPrefs.h"
+#include "src/content/Pings.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>

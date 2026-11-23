@@ -1,6 +1,6 @@
 #pragma once
 
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/VoiceSettings.h"
 
 #include <QPixmap>
 #include <QString>

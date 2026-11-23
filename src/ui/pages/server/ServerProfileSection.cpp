@@ -13,8 +13,8 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/SettingsCard.h"
-#include "src/utils/AnimatedPicture.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AnimatedPicture.h"
+#include "src/media/AvatarCache.h"
 
 #include <QBuffer>
 #include <QFile>

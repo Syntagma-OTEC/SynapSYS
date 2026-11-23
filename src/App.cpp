@@ -5,8 +5,8 @@
 #include "src/ui/RoundedPopups.h"
 
 #include "src/theme/DisplayPrefs.h"
-#include "src/utils/AppPaths.h"
-#include "src/utils/SingleInstance.h"
+#include "src/platform/AppPaths.h"
+#include "src/platform/SingleInstance.h"
 
 #include <QIcon>
 #include <QProcess>

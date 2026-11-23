@@ -1,6 +1,6 @@
 #include <QtTest>
 
-#include "src/ui/components/elements/Docs/ExportDocument.h"
+#include "src/content/ExportDocument.h"
 #include "src/ui/pages/server/reflexes/FieldGrid.h"
 
 #include <QCheckBox>

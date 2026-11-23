@@ -22,8 +22,8 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/store/AvatarStore.h"
-#include "src/utils/DateTimeFormat.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/prefs/DateTimeFormat.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QCoreApplication>
 #include <QRegularExpression>

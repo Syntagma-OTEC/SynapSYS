@@ -16,7 +16,7 @@
 #include "src/model/User.h"
 #include "src/model/Forward.h"
 #include "src/store/BlockedUsers.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QSettings>
 #include <QSignalSpy>

@@ -1,6 +1,6 @@
 #include "App.h"
 #include "src/theme/DisplayPrefs.h"
-#include "src/utils/LinkArguments.h"
+#include "src/platform/LinkArguments.h"
 
 #include <QLoggingCategory>
 

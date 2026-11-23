@@ -18,9 +18,9 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

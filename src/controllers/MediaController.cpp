@@ -1,7 +1,7 @@
 #include "MediaController.h"
 #include "src/ui/Menu.h"
 
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "src/network/ComposerAttachments.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/ReactionController.h"
@@ -24,10 +24,10 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/ui/components/elements/Media/SoundQueue.h"
-#include "src/utils/AudioSniff.h"
-#include "src/utils/CardText.h"
-#include "src/utils/LinkPreviewPrefs.h"
+#include "src/media/SoundQueue.h"
+#include "src/media/AudioSniff.h"
+#include "src/content/CardText.h"
+#include "src/prefs/LinkPreviewPrefs.h"
 #include "src/shared/NCCrypt.h"
 
 #include <QTimer>

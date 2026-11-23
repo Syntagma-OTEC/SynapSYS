@@ -4,7 +4,7 @@
 #include "SocketManager.h"
 #include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 
 #include <QTimer>
 #include <QDir>

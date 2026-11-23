@@ -8,7 +8,7 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/network/wire/DmControl.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 namespace peer = synapsys::network::peer;
 namespace people = synapsys::controller::plexuspeople;

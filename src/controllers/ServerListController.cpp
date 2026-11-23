@@ -1,7 +1,7 @@
 #include "ServerListController.h"
 #include "src/ui/Menu.h"
-#include "src/utils/AvatarCache.h"
-#include "src/utils/TextSanitize.h"
+#include "src/media/AvatarCache.h"
+#include "src/content/TextSanitize.h"
 
 #include "src/network/SocketManager.h"
 #include "src/ui/components/dialogs/AddServerDialog.h"

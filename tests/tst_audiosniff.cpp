@@ -14,8 +14,8 @@
 #include <QBuffer>
 #include <QRandomGenerator>
 
-#include "src/utils/AudioSniff.h"
-#include "src/utils/AudioSource.h"
+#include "src/media/AudioSniff.h"
+#include "src/media/AudioSource.h"
 
 using namespace synapsys::utils;
 using AudioSniff::Format;

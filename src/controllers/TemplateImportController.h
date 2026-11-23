@@ -17,7 +17,7 @@
 #pragma once
 
 #include "src/model/Template.h"
-#include "src/utils/TemplateImport.h"
+#include "src/content/TemplateImport.h"
 
 #include <QJsonObject>
 #include <QObject>

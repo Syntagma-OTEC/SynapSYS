@@ -9,8 +9,8 @@
 #include "src/model/Expressions.h"
 #include "src/model/PeerRef.h"
 #include "src/shared/SecureProtocol.h"
-#include "src/utils/MessageMarkup.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/MessageMarkup.h"
+#include "src/content/TextSanitize.h"
 
 #include <QRegularExpression>
 #include <QSet>

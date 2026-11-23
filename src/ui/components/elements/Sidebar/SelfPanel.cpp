@@ -5,7 +5,7 @@
 #include "src/model/User.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/delegates/PresenceAvatar.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "PanelButton.h"
 #include "PresenceMenu.h"
 

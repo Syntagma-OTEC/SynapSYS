@@ -5,7 +5,7 @@
  *
  * The words are typed as Markdown, with buttons for what is typed most. A
  * picture, a video or a file goes where the cursor is, as its place in the
- * words (utils/DocsText.h); a link to another page likewise. Preview shows the
+ * words (content/DocsText.h); a link to another page likewise. Preview shows the
  * page as it will read. Saving and leaving are the bar's, over the editor.
  */
 

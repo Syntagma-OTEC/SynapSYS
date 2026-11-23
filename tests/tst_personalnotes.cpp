@@ -15,12 +15,12 @@
 #include "src/vault/LocalVault.h"
 #include "src/store/PersonalNotes.h"
 #include "src/store/PersonalCalendar.h"
-#include "src/utils/IcsExport.h"
-#include "src/utils/IcsImport.h"
-#include "src/utils/CredentialStore.h"
-#include "src/utils/NotebookMarkdown.h"
+#include "src/content/IcsExport.h"
+#include "src/content/IcsImport.h"
+#include "src/platform/CredentialStore.h"
+#include "src/content/NotebookMarkdown.h"
 #include "src/store/NoteFiles.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 
 #include <QBuffer>
 

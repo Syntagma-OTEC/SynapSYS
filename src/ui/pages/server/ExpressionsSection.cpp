@@ -7,9 +7,9 @@
 #include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/SettingsCard.h"
-#include "src/utils/AnimatedPicture.h"
-#include "src/utils/ExpressionCatalog.h"
-#include "src/utils/ImagePrep.h"
+#include "src/media/AnimatedPicture.h"
+#include "src/media/ExpressionCatalog.h"
+#include "src/media/ImagePrep.h"
 
 #include <QBuffer>
 #include <algorithm>

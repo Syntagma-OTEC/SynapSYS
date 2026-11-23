@@ -6,7 +6,7 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/Icons.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QCoreApplication>
 #include <QHBoxLayout>

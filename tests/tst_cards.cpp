@@ -9,7 +9,7 @@
 
 #include <QtTest>
 #include "src/model/Card.h"
-#include "src/utils/CardText.h"
+#include "src/content/CardText.h"
 
 using namespace synapsys::model::cards;
 

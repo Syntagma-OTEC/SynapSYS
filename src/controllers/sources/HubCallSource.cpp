@@ -4,7 +4,7 @@
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>

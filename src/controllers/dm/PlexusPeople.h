@@ -17,8 +17,8 @@
 #include "src/model/User.h"
 #include "src/model/PeerRef.h"
 #include "src/network/wire/DmControl.h"
-#include "src/utils/MessageMarkup.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/MessageMarkup.h"
+#include "src/content/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"
 
 #include <QHash>

@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/utils/DmTranscript.h"
+#include "DmTranscript.h"
 
 #include <QObject>
 #include <QTimer>

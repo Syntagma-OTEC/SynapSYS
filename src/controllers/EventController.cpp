@@ -19,7 +19,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "src/session/ClientSession.h"
 #include "src/vault/LocalVault.h"
 #include "src/ui/prompts/IUserPrompts.h"

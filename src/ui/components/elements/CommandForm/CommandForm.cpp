@@ -4,7 +4,7 @@
 
 #include "src/ui/components/elements/FlowLayout/FlowLayout.h"
 #include "src/ui/PlainText.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <algorithm>
 

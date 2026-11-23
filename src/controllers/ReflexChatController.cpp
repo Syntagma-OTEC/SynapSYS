@@ -23,7 +23,7 @@
 #include "src/ui/pages/server/reflexes/ReflexUi.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/PlainText.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "ui_chatPage.h"
 
 #include <QAbstractItemView>

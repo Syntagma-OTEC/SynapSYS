@@ -7,7 +7,7 @@
 #pragma once
 
 #include "Forward.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <algorithm>
 #include <QSet>

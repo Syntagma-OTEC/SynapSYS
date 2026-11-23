@@ -1,7 +1,7 @@
 #include <QtTest>
 
 #include "src/model/SearchText.h"
-#include "src/utils/SearchQuery.h"
+#include "src/content/SearchQuery.h"
 
 using namespace synapsys::utils;
 namespace search = synapsys::model::search;

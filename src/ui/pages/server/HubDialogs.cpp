@@ -13,7 +13,7 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/server/PlexusDialogs.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCheckBox>
 #include <QComboBox>

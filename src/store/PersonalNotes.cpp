@@ -6,9 +6,9 @@
 
 #include "PersonalNotes.h"
 #include "src/vault/LocalVault.h"
-#include "src/utils/AppPaths.h"
-#include "src/utils/CredentialStore.h"
-#include "src/utils/TextSanitize.h"
+#include "src/platform/AppPaths.h"
+#include "src/platform/CredentialStore.h"
+#include "src/content/TextSanitize.h"
 
 #include <QBuffer>
 #include <QCoreApplication>

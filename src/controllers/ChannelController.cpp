@@ -27,7 +27,7 @@
 #include <QTimer>
 #include <QDateTime>
 
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 namespace synapsys::controller {
 

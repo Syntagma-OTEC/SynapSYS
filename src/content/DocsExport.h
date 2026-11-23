@@ -30,7 +30,7 @@
 #include <functional>
 #include <memory>
 
-#include "src/utils/MessageMarkup.h"
+#include "MessageMarkup.h"
 
 class DocsExport : public QObject {
     Q_OBJECT

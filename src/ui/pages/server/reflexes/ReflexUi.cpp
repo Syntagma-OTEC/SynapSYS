@@ -6,9 +6,9 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
 #include "src/ui/pages/server/PermissionNames.h"
-#include "src/utils/AvatarCache.h"
-#include "src/utils/DateTimeFormat.h"
-#include "src/utils/TextSanitize.h"
+#include "src/media/AvatarCache.h"
+#include "src/prefs/DateTimeFormat.h"
+#include "src/content/TextSanitize.h"
 
 #include <QDateTime>
 #include <QLocale>

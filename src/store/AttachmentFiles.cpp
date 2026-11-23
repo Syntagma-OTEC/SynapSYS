@@ -1,7 +1,7 @@
 #include "AttachmentFiles.h"
 
 #include "src/network/AttachmentTransfer.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 #include "src/crypto/FileCrypto.h"
 
 #include <QDateTime>

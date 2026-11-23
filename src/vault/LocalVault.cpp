@@ -1,6 +1,6 @@
 #include "LocalVault.h"
 #include "src/model/PeerRef.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 #include "src/shared/LoginCredential.h"
 
 #include <sodium.h>

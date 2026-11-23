@@ -2,8 +2,8 @@
 #include "Typography.h"
 #include "DisplayPrefs.h"
 #include "ThemeColors.h"
-#include "src/utils/AppPaths.h"
-#include "src/utils/TextSanitize.h"
+#include "src/platform/AppPaths.h"
+#include "src/content/TextSanitize.h"
 
 #include <QAbstractSpinBox>
 #include <QApplication>

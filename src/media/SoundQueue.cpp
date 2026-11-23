@@ -4,8 +4,8 @@
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/AudioSource.h"
-#include "src/utils/MediaFocus.h"
+#include "AudioSource.h"
+#include "MediaFocus.h"
 
 #include <QAudioOutput>
 #include <QCoreApplication>

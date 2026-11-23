@@ -2,9 +2,9 @@
 
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/TextSanitize.h"
-#include "src/utils/ImagePrep.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/TextSanitize.h"
+#include "src/media/ImagePrep.h"
+#include "src/content/MessageMarkup.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
 

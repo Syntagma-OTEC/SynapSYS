@@ -6,7 +6,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/FirstContact/FirstContactParts.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

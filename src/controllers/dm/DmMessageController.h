@@ -41,7 +41,7 @@
 #include "src/crypto/DmRatchet.h"
 #include "src/network/wire/DmControl.h"
 #include "src/crypto/DmMessageCrypto.h"
-#include "src/utils/DmHistoryMode.h"
+#include "src/controllers/dm/DmHistoryMode.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversationState.h"
 #include "src/controllers/dm/DmGates.h"

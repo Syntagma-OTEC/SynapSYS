@@ -7,8 +7,8 @@
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/store/AttachmentFiles.h"
-#include "src/utils/MediaFocus.h"
-#include "src/utils/VideoSniff.h"
+#include "src/media/MediaFocus.h"
+#include "src/media/VideoSniff.h"
 
 #include <QAudioOutput>
 #include <QCoreApplication>

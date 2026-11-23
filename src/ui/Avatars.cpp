@@ -1,6 +1,6 @@
 #include "Avatars.h"
 
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QApplication>
 #include <QCache>

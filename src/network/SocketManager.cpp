@@ -1,6 +1,6 @@
 #include "SocketManager.h"
-#include "src/utils/LoginHints.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/prefs/LoginHints.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QJsonArray>
 
@@ -24,7 +24,7 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/network/wire/DmWire.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include <QDebug>
 #include <memory>
 #include <sodium.h>

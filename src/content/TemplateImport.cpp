@@ -3,7 +3,7 @@
 #include "src/model/ChannelTypeInfo.h"
 #include "src/model/Forum.h"
 #include "src/model/RoleMenu.h"
-#include "src/utils/TextSanitize.h"
+#include "TextSanitize.h"
 
 #include <QHash>
 #include <QJsonArray>

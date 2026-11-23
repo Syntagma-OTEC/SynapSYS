@@ -1,7 +1,7 @@
 #include "TimeoutDialog.h"
 
 #include "src/model/Role.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QButtonGroup>
 #include <QDateTime>

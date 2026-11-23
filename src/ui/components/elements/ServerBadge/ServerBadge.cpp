@@ -1,7 +1,7 @@
 #include "ServerBadge.h"
 
 #include "src/theme/ThemeColors.h"
-#include "src/utils/ImagePrep.h"
+#include "src/media/ImagePrep.h"
 
 #include <QFont>
 #include <QImage>

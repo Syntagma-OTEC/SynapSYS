@@ -11,7 +11,7 @@
 #include <QBuffer>
 #include <QImageWriter>
 
-#include "src/utils/ImagePrep.h"
+#include "src/media/ImagePrep.h"
 
 namespace ImagePrep = synapsys::utils::ImagePrep;
 

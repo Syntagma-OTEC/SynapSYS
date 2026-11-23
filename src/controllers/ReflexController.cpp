@@ -8,7 +8,7 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include "src/ui/pages/server/reflexes/ReflexUi.h"
 

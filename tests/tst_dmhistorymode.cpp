@@ -17,7 +17,7 @@
 #include <deque>
 #include <map>
 
-#include "src/utils/DmHistoryMode.h"
+#include "src/controllers/dm/DmHistoryMode.h"
 
 namespace Mode = synapsys::utils::DmHistoryMode;
 namespace DmControl = synapsys::utils::DmControl;

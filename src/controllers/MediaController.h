@@ -18,7 +18,7 @@
 #include "src/ui/components/elements/Media/MediaAlbums.h"
 #include "src/ui/components/elements/Media/MediaDialogs.h"
 #include "src/ui/components/elements/Media/MediaDock.h"
-#include "src/ui/components/elements/Media/SoundQueue.h"
+#include "src/media/SoundQueue.h"
 #include "src/ui/components/elements/Media/MediaView.h"
 
 #include <QHash>

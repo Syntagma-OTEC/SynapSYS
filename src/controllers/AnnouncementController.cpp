@@ -25,9 +25,9 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/CardText.h"
-#include "src/utils/ExpressionCatalog.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/CardText.h"
+#include "src/media/ExpressionCatalog.h"
+#include "src/content/MessageMarkup.h"
 #include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 

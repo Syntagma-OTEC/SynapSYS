@@ -19,7 +19,7 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/voice/CallPeers.h"
 #include "src/crypto/KeyWipe.h"
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/VoiceSettings.h"
 #include "src/voice/VoiceTunnel.h"
 
 #include <QDebug>

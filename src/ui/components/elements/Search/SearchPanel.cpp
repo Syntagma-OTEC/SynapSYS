@@ -6,7 +6,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QCoreApplication>
 #include <QEvent>

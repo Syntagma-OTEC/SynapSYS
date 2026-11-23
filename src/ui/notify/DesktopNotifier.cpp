@@ -1,5 +1,5 @@
 #include "DesktopNotifier.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QApplication>
 #include <QDir>

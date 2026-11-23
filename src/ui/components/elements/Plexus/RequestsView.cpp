@@ -7,7 +7,7 @@
 #include "RequestsView.h"
 
 #include "PlexusBadge.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"

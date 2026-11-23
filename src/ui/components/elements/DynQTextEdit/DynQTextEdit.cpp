@@ -6,13 +6,13 @@
 #include <QHBoxLayout>
 #include <QFrame>
 #include "AttachmentTray.h"
-#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
-#include "src/ui/components/elements/EmojiPicker/EmojiShortcodeMap.h"
+#include "src/content/EmojiFont.h"
+#include "src/content/EmojiShortcodeMap.h"
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/utils/ExpressionCatalog.h"
+#include "src/media/ExpressionCatalog.h"
 #include "src/ui/components/delegates/ChannelItemDelegate.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/ui/PlainText.h"
 
 #include <QTextCursor>

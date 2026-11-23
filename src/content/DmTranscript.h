@@ -21,7 +21,7 @@
 
 #include <functional>
 
-#include "src/utils/MessageMarkup.h"
+#include "MessageMarkup.h"
 
 namespace synapsys::utils::DmTranscript {
 

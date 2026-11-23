@@ -1,14 +1,14 @@
 #include "MessageDocument.h"
 
-#include "src/ui/components/elements/EmojiPicker/EmojiTextUtils.h"
+#include "src/content/EmojiTextUtils.h"
 #include "CodeHighlighter.h"
 #include "MathFormula.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 #include "src/model/Expressions.h"
 
 #include <algorithm>
 #include <QAbstractTextDocumentLayout>
-#include "src/ui/components/elements/EmojiPicker/EmojiFont.h"
+#include "src/content/EmojiFont.h"
 #include <QFontInfo>
 #include <QTextBoundaryFinder>
 #include <QCoreApplication>

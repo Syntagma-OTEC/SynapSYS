@@ -5,7 +5,7 @@
 #include "src/theme/Typography.h"
 
 #include "src/theme/WallpaperSurface.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QCoreApplication>
 #include <QFrame>

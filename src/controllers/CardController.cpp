@@ -8,12 +8,12 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
-#include "src/utils/CardText.h"
+#include "src/content/CardText.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 #include "src/shared/NCCrypt.h"
 
 #include <QCoreApplication>

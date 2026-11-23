@@ -1,5 +1,5 @@
-#include "src/utils/IcsExport.h"
-#include "src/utils/IcsImport.h"
+#include "src/content/IcsExport.h"
+#include "src/content/IcsImport.h"
 
 #include <QtTest>
 

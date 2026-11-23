@@ -3,7 +3,7 @@
 
 #include "NewReflexDialog.h"
 #include "src/controllers/ReflexController.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 #include "ReflexEditor.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"

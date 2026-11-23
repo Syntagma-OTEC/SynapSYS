@@ -20,7 +20,7 @@
 #include "src/controllers/ControllerContext.h"
 
 #include "src/model/Docs.h"
-#include "src/utils/DocsText.h"
+#include "src/content/DocsText.h"
 
 #include <QHash>
 #include <QJsonObject>

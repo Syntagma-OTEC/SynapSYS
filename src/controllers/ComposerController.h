@@ -20,7 +20,7 @@
 #include "src/controllers/sources/MentionCodec.h"
 #include "src/controllers/sources/SourceBinding.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 #include "src/ui/components/elements/GifPicker/GifPicker.h"
 
 #include <QHash>

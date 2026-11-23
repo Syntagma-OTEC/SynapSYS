@@ -5,7 +5,7 @@
 #include "src/model/Docs.h"
 #include "src/ui/components/elements/FlowLayout/FlowRow.h"
 #include "src/ui/components/elements/Markdown/MarkdownHighlighter.h"
-#include "src/utils/DocsText.h"
+#include "src/content/DocsText.h"
 
 #include <QButtonGroup>
 #include <QComboBox>

@@ -1,9 +1,9 @@
 #include "ExpressionCatalog.h"
 #include "src/theme/DisplayPrefs.h"
 
-#include "src/utils/AvatarCache.h"
+#include "AvatarCache.h"
 #include "src/store/AvatarStore.h"
-#include "src/utils/PictureMovie.h"
+#include "PictureMovie.h"
 
 #include <QDateTime>
 #include <algorithm>

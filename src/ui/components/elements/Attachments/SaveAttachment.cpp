@@ -1,7 +1,7 @@
 #include "SaveAttachment.h"
 
 #include "src/store/AttachmentFiles.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "src/ui/pages/OverlayMessages.h"
 
 #include <QCoreApplication>

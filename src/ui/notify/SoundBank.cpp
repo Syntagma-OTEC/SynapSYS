@@ -5,8 +5,8 @@
  */
 
 #include "SoundBank.h"
-#include "src/utils/SoundPrefs.h"
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/SoundPrefs.h"
+#include "src/prefs/VoiceSettings.h"
 
 #include <QAudioDevice>
 #include <QCoreApplication>

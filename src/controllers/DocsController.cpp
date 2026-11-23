@@ -18,7 +18,7 @@
 #include "src/ui/components/elements/Docs/DocsComments.h"
 #include "src/ui/components/elements/Docs/DocsDialogs.h"
 #include "src/ui/components/elements/Docs/DocsEditor.h"
-#include "src/ui/components/elements/Docs/DocsExport.h"
+#include "src/content/DocsExport.h"
 #include "src/ui/components/elements/Docs/DocsHistoryDialog.h"
 #include "src/ui/components/elements/Docs/DocsPageView.h"
 #include "src/ui/components/elements/Docs/DocsView.h"
@@ -30,10 +30,10 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/DateTimeFormat.h"
-#include "src/utils/DocsText.h"
+#include "src/prefs/DateTimeFormat.h"
+#include "src/content/DocsText.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

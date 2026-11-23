@@ -1,7 +1,7 @@
 #include "AvatarStore.h"
 
 #include "src/model/User.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 
 #include <QDir>
 #include <QFile>

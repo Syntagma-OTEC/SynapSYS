@@ -1,7 +1,7 @@
 #include <QtTest>
 
 #include "src/model/Docs.h"
-#include "src/ui/components/elements/Docs/DocsExport.h"
+#include "src/content/DocsExport.h"
 
 #include "src/network/SocketManager.h"
 

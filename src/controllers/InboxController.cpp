@@ -22,8 +22,8 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/pages/ChatPage.h"
-#include "src/utils/CardText.h"
-#include "src/utils/Pings.h"
+#include "src/content/CardText.h"
+#include "src/content/Pings.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

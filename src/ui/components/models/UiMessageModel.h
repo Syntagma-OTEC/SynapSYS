@@ -22,7 +22,7 @@
 #include <QColor>
 #include <QDate>
 #include <QJsonObject>
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 using synapsys::model::Message;
 

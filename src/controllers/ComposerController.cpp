@@ -3,7 +3,7 @@
 #include "src/controllers/sources/ChannelSource.h"
 #include "src/ui/Avatars.h"
 #include "src/model/Card.h"
-#include "src/utils/ExpressionCatalog.h"
+#include "src/media/ExpressionCatalog.h"
 #include "src/network/ComposerAttachments.h"
 #include <QGuiApplication>
 #include <QUrl>
@@ -12,7 +12,7 @@
 #include <QSvgRenderer>
 #include "src/theme/ThemeColors.h"
 #include <QTimer>
-#include "src/utils/LinkPreviewPrefs.h"
+#include "src/prefs/LinkPreviewPrefs.h"
 #include "src/network/LinkPreviewFetcher.h"
 #include "src/store/GifFavorites.h"
 #include "src/network/GifService.h"
@@ -27,7 +27,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/models/UsersTreeModel.h"
 #include "src/model/Message.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 #include <QStandardItemModel>
 #include "ui_chatPage.h"
 

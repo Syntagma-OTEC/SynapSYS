@@ -6,7 +6,7 @@
 
 #include "NoteFiles.h"
 
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 #include "src/crypto/AttachmentCrypto.h"
 #include "src/crypto/FileCrypto.h"
 

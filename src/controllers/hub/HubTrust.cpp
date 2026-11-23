@@ -11,7 +11,7 @@
 #include "src/store/BlockedUsers.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QCoreApplication>
 

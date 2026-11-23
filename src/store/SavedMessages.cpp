@@ -8,7 +8,7 @@
 #include "src/vault/LocalVault.h"
 
 #include "src/model/Ids.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <sodium.h>
 

@@ -13,7 +13,7 @@
 #include <QStandardPaths>
 
 #include "src/model/User.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 #include "src/store/AvatarStore.h"
 
 using synapsys::model::User;

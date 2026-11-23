@@ -4,8 +4,8 @@
 #include "src/ui/components/dialogs/ImageCropDialog.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
-#include "src/utils/AnimatedPicture.h"
-#include "src/utils/TextSanitize.h"
+#include "src/media/AnimatedPicture.h"
+#include "src/content/TextSanitize.h"
 
 #include <QBuffer>
 #include <QFile>

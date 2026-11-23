@@ -9,7 +9,7 @@
  */
 
 #include <QtTest>
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 using namespace synapsys;
 

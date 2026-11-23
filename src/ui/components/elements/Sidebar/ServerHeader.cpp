@@ -4,7 +4,7 @@
 #include "PanelButton.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/theme/WallpaperSurface.h"
 
 #include <QEvent>

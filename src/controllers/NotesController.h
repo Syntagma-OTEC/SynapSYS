@@ -8,7 +8,7 @@
 
 #include "src/model/Message.h"
 #include "src/store/dm/DmHistoryStore.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QHash>
 #include <QSet>

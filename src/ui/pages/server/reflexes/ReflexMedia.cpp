@@ -8,7 +8,7 @@
 #include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QCoreApplication>
 #include <QFileDialog>

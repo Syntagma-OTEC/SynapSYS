@@ -9,7 +9,7 @@
 #include "VoiceController.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/notify/SoundBank.h"
-#include "src/utils/SoundPrefs.h"
+#include "src/prefs/SoundPrefs.h"
 
 namespace synapsys::controller {
 

@@ -27,10 +27,10 @@
 #include "src/ui/pages/ChatColumns.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
 #include "src/crypto/KeyWipe.h"
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/VoiceSettings.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

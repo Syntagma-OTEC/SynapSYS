@@ -1,6 +1,6 @@
 #include "ServerManager.h"
-#include "src/utils/AppPaths.h"
-#include "src/utils/TextSanitize.h"
+#include "src/platform/AppPaths.h"
+#include "src/content/TextSanitize.h"
 
 #include <QDir>
 #include <QFile>

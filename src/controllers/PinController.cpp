@@ -17,7 +17,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/CardText.h"
+#include "src/content/CardText.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>

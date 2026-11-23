@@ -1,9 +1,9 @@
 #include "EmojiGrid.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
-#include "EmojiFont.h"
+#include "src/content/EmojiFont.h"
 #include "src/theme/ThemeColors.h"
-#include "src/utils/ExpressionCatalog.h"
+#include "src/media/ExpressionCatalog.h"
 
 #include <QMouseEvent>
 #include <QPainter>

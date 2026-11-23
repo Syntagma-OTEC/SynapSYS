@@ -16,7 +16,7 @@
 #include "src/model/Media.h"
 #include "src/model/Post.h"
 #include "src/model/Message.h"
-#include "src/utils/TextSanitize.h"
+#include "TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>

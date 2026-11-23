@@ -18,7 +18,7 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"

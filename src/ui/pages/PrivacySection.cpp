@@ -11,10 +11,10 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PersonalNotes.h"
 #include "src/ui/pages/OverlayMessages.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 #include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
-#include "src/utils/AppLockSettings.h"
+#include "src/prefs/AppLockSettings.h"
 
 #include <QTimer>
 #include <QButtonGroup>

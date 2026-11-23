@@ -16,7 +16,7 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/LoginPage.h"
-#include "src/utils/AppLockSettings.h"
+#include "src/prefs/AppLockSettings.h"
 #include "src/crypto/AuthUtils.h"
 
 #include <QApplication>

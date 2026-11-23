@@ -13,7 +13,7 @@
 #include <QRandomGenerator>
 
 #include "src/model/Role.h"
-#include "src/utils/TemplateImport.h"
+#include "src/content/TemplateImport.h"
 
 using namespace synapsys::model;
 namespace tmpl = synapsys::model::tmpl;

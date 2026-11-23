@@ -25,7 +25,7 @@
 #include <memory>
 
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 /**
  * @class UiMessageDelegate

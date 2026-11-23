@@ -1,7 +1,7 @@
 #include "ServerTrustStore.h"
 
 #include "src/shared/IdentityFingerprint.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 
 #include <QDir>
 #include <QFile>

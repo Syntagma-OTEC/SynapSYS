@@ -10,8 +10,8 @@
 #include <QtTest>
 #include <QGuiApplication>
 
-#include "src/utils/DmTranscript.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/DmTranscript.h"
+#include "src/content/MessageMarkup.h"
 
 namespace DmTranscript = synapsys::utils::DmTranscript;
 namespace MessageMarkup = synapsys::utils::MessageMarkup;

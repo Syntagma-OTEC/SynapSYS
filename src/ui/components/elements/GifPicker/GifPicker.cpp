@@ -5,7 +5,7 @@
 #include "src/store/GifFavorites.h"
 #include "src/network/GifService.h"
 #include "src/ui/PlainText.h"
-#include "src/utils/PictureMovie.h"
+#include "src/media/PictureMovie.h"
 
 #include <QBuffer>
 #include <QDateTime>

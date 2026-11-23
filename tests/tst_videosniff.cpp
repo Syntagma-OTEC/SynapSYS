@@ -10,7 +10,7 @@
  */
 
 #include <QtTest>
-#include "src/utils/VideoSniff.h"
+#include "src/media/VideoSniff.h"
 
 using namespace synapsys::utils;
 

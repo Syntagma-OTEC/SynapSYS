@@ -20,7 +20,7 @@
 #pragma once
 
 #include "src/model/Message.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QHash>
 #include <QPointer>

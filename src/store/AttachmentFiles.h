@@ -26,7 +26,7 @@
 
 #pragma once
 
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QHash>
 #include <QObject>

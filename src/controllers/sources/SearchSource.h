@@ -9,7 +9,7 @@
 #pragma once
 
 #include "src/ui/components/elements/Search/SearchPanel.h"
-#include "src/utils/SearchQuery.h"
+#include "src/content/SearchQuery.h"
 
 #include <QObject>
 #include <QString>

@@ -19,7 +19,7 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/store/AvatarStore.h"
 #include "src/ui/Menu.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QBoxLayout>
 #include <QComboBox>

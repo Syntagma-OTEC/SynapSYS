@@ -4,7 +4,7 @@
 #include "src/theme/Typography.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QAbstractItemModel>
 #include <QCoreApplication>

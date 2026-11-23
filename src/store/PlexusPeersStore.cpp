@@ -8,7 +8,7 @@
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
 
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"
 
 #include <sodium.h>

@@ -4,7 +4,7 @@
 #include "src/ui/components/dialogs/VideoPlayerDialog.h"
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
 #include "src/ui/components/elements/Media/MediaDock.h"
-#include "src/ui/components/elements/Media/SoundQueue.h"
+#include "SoundQueue.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"
 

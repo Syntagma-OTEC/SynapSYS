@@ -12,7 +12,7 @@
 #include <QImageReader>
 #include <QPainter>
 
-#include "src/utils/GifEncoder.h"
+#include "src/media/GifEncoder.h"
 
 using synapsys::utils::GifEncoder::Frame;
 using synapsys::utils::GifEncoder::encode;

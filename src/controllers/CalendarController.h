@@ -21,7 +21,7 @@
 #include "src/model/Events.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
 #include "src/ui/components/elements/Calendar/EventDialog.h"
-#include "src/utils/IcsImport.h"
+#include "src/content/IcsImport.h"
 
 #include <QDate>
 #include <QHash>

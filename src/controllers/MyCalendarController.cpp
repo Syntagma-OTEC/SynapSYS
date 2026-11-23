@@ -13,7 +13,7 @@
 #include "src/ui/Avatars.h"
 #include "src/ui/Menu.h"
 #include "src/store/PersonalNotes.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 #include "src/ui/components/elements/Calendar/EventPanel.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"
 #include "src/ui/components/elements/Sidebar/PersonalList.h"
@@ -21,12 +21,12 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/pages/Overlay.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 #include "ui_chatPage.h"
 
 #include "src/ui/components/elements/Calendar/IcsImportDialog.h"
-#include "src/utils/IcsExport.h"
-#include "src/utils/IcsImport.h"
+#include "src/content/IcsExport.h"
+#include "src/content/IcsImport.h"
 
 #include <QCoreApplication>
 #include <QDir>

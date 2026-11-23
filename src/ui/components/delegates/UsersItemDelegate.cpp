@@ -5,7 +5,7 @@
 #include "src/theme/DisplayPrefs.h"
 #include "MemberItemDelegate.h"
 #include "PresenceAvatar.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ModerationGlyphs.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"

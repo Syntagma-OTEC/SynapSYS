@@ -18,7 +18,7 @@
 
 #include "src/model/ChannelType.h"
 #include "src/model/Template.h"
-#include "src/utils/TemplateImport.h"
+#include "src/content/TemplateImport.h"
 
 #include <QVector>
 #include <QWidget>

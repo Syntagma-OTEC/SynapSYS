@@ -2,10 +2,10 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/network/AttachmentTransfer.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 #include "src/crypto/AttachmentCrypto.h"
 #include "AttachmentFiles.h"
-#include "src/utils/ImagePrep.h"
+#include "src/media/ImagePrep.h"
 
 #include <QBuffer>
 #include <QDateTime>

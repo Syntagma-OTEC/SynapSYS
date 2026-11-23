@@ -10,8 +10,8 @@
 #include "src/ui/pages/server/PlexusDialogs.h"
 #include "src/network/wire/PlexusFormat.h"
 #include "src/model/PeerRef.h"
-#include "src/utils/DateTimeFormat.h"
-#include "src/utils/TextSanitize.h"
+#include "src/prefs/DateTimeFormat.h"
+#include "src/content/TextSanitize.h"
 
 #include <algorithm>
 

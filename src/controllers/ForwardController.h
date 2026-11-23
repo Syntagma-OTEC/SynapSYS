@@ -18,7 +18,7 @@
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/dialogs/ForwardDialog.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QByteArray>
 #include <QHash>

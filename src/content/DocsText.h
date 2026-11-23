@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "src/utils/MessageMarkup.h"
+#include "MessageMarkup.h"
 
 #include <QHash>
 #include <QJsonObject>

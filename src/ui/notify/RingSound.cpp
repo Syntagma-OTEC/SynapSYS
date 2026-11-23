@@ -5,7 +5,7 @@
 
 #include "RingSound.h"
 #include "SoundBank.h"
-#include "src/utils/SoundPrefs.h"
+#include "src/prefs/SoundPrefs.h"
 
 #include <QAudioDevice>
 #include <QSoundEffect>

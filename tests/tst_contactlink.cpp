@@ -15,8 +15,8 @@
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/shared/IdentityFingerprint.h"
 #include "src/crypto/Bip39.h"
-#include "src/utils/LinkArguments.h"
-#include "src/utils/SingleInstance.h"
+#include "src/platform/LinkArguments.h"
+#include "src/platform/SingleInstance.h"
 
 using synapsys::crypto::DmAddress;
 using synapsys::network::ContactLink;

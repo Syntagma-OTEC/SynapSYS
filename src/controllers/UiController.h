@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"

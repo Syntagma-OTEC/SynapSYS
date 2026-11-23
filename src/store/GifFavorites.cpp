@@ -1,7 +1,7 @@
 #include "GifFavorites.h"
 
 #include "src/vault/LocalVault.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>

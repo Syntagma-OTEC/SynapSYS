@@ -18,7 +18,7 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/network/wire/DmControl.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 using synapsys::network::AccountKeys;
 using synapsys::network::Hlc;

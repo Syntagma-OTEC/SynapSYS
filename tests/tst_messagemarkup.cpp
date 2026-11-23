@@ -1,7 +1,7 @@
 #include <QtTest>
 #include <QUrl>
 
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 using namespace synapsys::utils;
 

@@ -1,10 +1,10 @@
 #include "EmojiPicker.h"
 #include "src/ui/BoldSafe.h"
-#include "EmojiFont.h"
+#include "src/content/EmojiFont.h"
 #include "EmojiRail.h"
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/ui/components/models/EmojiModel.h"
-#include "src/utils/ExpressionCatalog.h"
+#include "src/media/ExpressionCatalog.h"
 
 #include <QButtonGroup>
 #include <QEvent>

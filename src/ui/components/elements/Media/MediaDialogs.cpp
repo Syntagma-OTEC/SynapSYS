@@ -4,8 +4,8 @@
 #include "src/network/LinkPreviewFetcher.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
-#include "src/utils/AudioSniff.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/media/AudioSniff.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QCoreApplication>
 #include <QDialogButtonBox>

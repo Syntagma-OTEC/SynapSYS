@@ -17,7 +17,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
 #include "src/ui/components/models/UiMessageModel.h"
-#include "src/utils/CardText.h"
+#include "src/content/CardText.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>

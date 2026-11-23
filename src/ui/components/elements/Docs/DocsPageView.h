@@ -5,7 +5,7 @@
  *
  * The words are Markdown, drawn the way a message's are (MessageDocument);
  * a row of the page's files sits wherever its words place one
- * (utils/DocsText.h). Text can be selected across the page and copied. A
+ * (content/DocsText.h). Text can be selected across the page and copied. A
  * link is handed to whoever shows the page, as is a picture, a video or a
  * file that is clicked: nothing here opens anything itself.
  */
@@ -13,8 +13,8 @@
 #pragma once
 
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
-#include "src/utils/DocsText.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/DocsText.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QSet>
 #include <QStringList>

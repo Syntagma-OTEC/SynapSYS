@@ -1,6 +1,6 @@
 #include "DocsHistoryDialog.h"
 
-#include "src/utils/LineDiff.h"
+#include "src/content/LineDiff.h"
 
 #include <QButtonGroup>
 #include <QCoreApplication>

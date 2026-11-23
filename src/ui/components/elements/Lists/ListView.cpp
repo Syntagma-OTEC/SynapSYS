@@ -6,7 +6,7 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QCoreApplication>
 #include <QDropEvent>

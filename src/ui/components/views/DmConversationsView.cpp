@@ -6,7 +6,7 @@
 #include "src/ui/Menu.h"
 #include "src/ui/components/delegates/DmConversationsDelegate.h"
 #include "src/ui/NotifyMenus.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QMenu>
 #include <QCoreApplication>

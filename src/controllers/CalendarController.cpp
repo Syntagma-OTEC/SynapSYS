@@ -26,10 +26,10 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/store/PersonalCalendar.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/DateTimeFormat.h"
-#include "src/utils/IcsExport.h"
+#include "src/prefs/DateTimeFormat.h"
+#include "src/content/IcsExport.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

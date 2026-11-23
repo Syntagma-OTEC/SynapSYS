@@ -10,7 +10,7 @@
 #pragma once
 
 #include "src/model/Message.h"
-#include "src/utils/MessageMarkup.h"
+#include "MessageMarkup.h"
 
 #include <QString>
 #include <QVector>

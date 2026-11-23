@@ -7,14 +7,14 @@
 #include "src/ui/components/elements/DynQTextEdit/DynQTextEdit.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/crypto/AttachmentCrypto.h"
-#include "src/utils/AudioProbe.h"
-#include "src/utils/AudioSniff.h"
+#include "src/media/AudioProbe.h"
+#include "src/media/AudioSniff.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 #include "src/crypto/FileCrypto.h"
-#include "src/utils/ImagePrep.h"
-#include "src/utils/VideoProbe.h"
+#include "src/media/ImagePrep.h"
+#include "src/media/VideoProbe.h"
 
 #include <QBuffer>
 #include <QDir>

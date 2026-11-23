@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/utils/SoundPrefs.h"
+#include "src/prefs/SoundPrefs.h"
 
 #include <QElapsedTimer>
 #include <QObject>

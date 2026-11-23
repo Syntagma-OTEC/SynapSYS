@@ -4,8 +4,8 @@
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/MediaFocus.h"
-#include "src/utils/VideoSniff.h"
+#include "src/media/MediaFocus.h"
+#include "src/media/VideoSniff.h"
 
 #include <QAudioOutput>
 #include <QCoreApplication>
@@ -14,7 +14,7 @@
 #include <QLabel>
 #include <QMediaPlayer>
 
-#include "src/utils/MediaFocus.h"
+#include "src/media/MediaFocus.h"
 #include <QPointer>
 #include <QProgressBar>
 #include <QResizeEvent>

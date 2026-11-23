@@ -3,7 +3,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ChosenRow.h"
 #include "src/ui/components/models/ServerListModel.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QCryptographicHash>

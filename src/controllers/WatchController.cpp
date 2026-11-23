@@ -20,8 +20,8 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/CardText.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/CardText.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

@@ -1,6 +1,6 @@
 #include "IcsImport.h"
 
-#include "src/utils/TextSanitize.h"
+#include "TextSanitize.h"
 
 #include <QHash>
 #include <QStringList>

@@ -11,8 +11,8 @@
 #include "src/ui/NotifyMenus.h"
 #include "src/ui/notify/NotificationSound.h"
 #include "src/ui/notify/SoundBank.h"
-#include "src/utils/NotificationPrefs.h"
-#include "src/utils/SoundPrefs.h"
+#include "src/prefs/NotificationPrefs.h"
+#include "src/prefs/SoundPrefs.h"
 #include "src/theme/ThemeColors.h"
 
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"

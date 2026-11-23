@@ -33,7 +33,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/crypto/DmRatchet.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 namespace synapsys::controller::dmwire {
 

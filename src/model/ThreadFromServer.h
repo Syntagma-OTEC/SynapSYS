@@ -11,7 +11,7 @@
 #pragma once
 
 #include "src/model/Thread.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QJsonArray>
 #include <QJsonObject>

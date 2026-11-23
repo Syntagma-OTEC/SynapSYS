@@ -1,7 +1,7 @@
 #include "MediaDock.h"
 #include "CoverArt.h"
 
-#include "SoundQueue.h"
+#include "src/media/SoundQueue.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/PlainText.h"

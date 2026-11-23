@@ -1,7 +1,7 @@
 #include "UsersTreeView.h"
 
 #include "src/ui/components/delegates/UsersItemDelegate.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QContextMenuEvent>
 #include <QEvent>

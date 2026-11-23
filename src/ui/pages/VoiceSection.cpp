@@ -4,7 +4,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/SettingsCard.h"
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/VoiceSettings.h"
 #include "src/voice/engine/VoiceEngine.h"
 
 #include <QAbstractButton>

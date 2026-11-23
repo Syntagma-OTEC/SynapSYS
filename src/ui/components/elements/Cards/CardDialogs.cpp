@@ -3,7 +3,7 @@
 #include "src/theme/Typography.h"
 
 #include "src/ui/PlainText.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>

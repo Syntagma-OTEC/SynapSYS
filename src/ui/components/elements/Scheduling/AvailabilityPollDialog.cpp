@@ -1,7 +1,7 @@
 #include "AvailabilityPollDialog.h"
 
 #include "src/model/Scheduling.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QComboBox>
 #include <QCoreApplication>

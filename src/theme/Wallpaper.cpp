@@ -1,7 +1,7 @@
 #include "Wallpaper.h"
 
 #include "ThemeColors.h"
-#include "src/utils/AppPaths.h"
+#include "src/platform/AppPaths.h"
 
 #include <QDir>
 #include <QFile>

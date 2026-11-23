@@ -3,7 +3,7 @@
 #include "src/store/GifFavorites.h"
 #include "SocketManager.h"
 #include "src/shared/SecureProtocol.h"
-#include "src/utils/PictureMovie.h"
+#include "src/media/PictureMovie.h"
 
 #include <QJsonArray>
 

@@ -9,7 +9,7 @@
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/store/AvatarStore.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UiMessageView.h"

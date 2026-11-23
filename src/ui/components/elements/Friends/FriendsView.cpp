@@ -13,7 +13,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 
 #include <QCollator>
 #include <QContextMenuEvent>

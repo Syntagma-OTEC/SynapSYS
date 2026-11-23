@@ -19,7 +19,7 @@
 #include "src/network/wire/HubWire.h"
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/voice/CallPeers.h"

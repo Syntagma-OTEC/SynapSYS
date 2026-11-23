@@ -29,7 +29,7 @@
 #include "src/crypto/DmIdentityService.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/crypto/DmRatchet.h"
-#include "src/utils/AppLockSettings.h"
+#include "src/prefs/AppLockSettings.h"
 
 using synapsys::network::LocalVault;
 using synapsys::network::KnownAccounts;

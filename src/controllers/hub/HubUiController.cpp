@@ -22,11 +22,11 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/session/ClientSession.h"
 #include "src/theme/DisplayPrefs.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
-#include "src/utils/ExpressionCatalog.h"
+#include "src/media/ExpressionCatalog.h"
 #include "src/ui/components/dialogs/HubJoinDialog.h"
 #include "src/ui/components/dialogs/ImageViewerDialog.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
@@ -54,8 +54,8 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/DateTimeFormat.h"
-#include "src/utils/RevealInFolder.h"
+#include "src/prefs/DateTimeFormat.h"
+#include "src/platform/RevealInFolder.h"
 #include "ui_chatPage.h"
 
 #include <QApplication>

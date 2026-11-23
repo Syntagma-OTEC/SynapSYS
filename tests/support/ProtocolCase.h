@@ -25,7 +25,7 @@
 #include "src/model/Media.h"
 #include "src/model/Scheduling.h"
 #include "src/model/Template.h"
-#include "src/utils/TemplateImport.h"
+#include "src/content/TemplateImport.h"
 #include <functional>
 #include <QBuffer>
 #include <QRegularExpression>

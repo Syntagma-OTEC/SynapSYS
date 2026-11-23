@@ -23,11 +23,11 @@
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/ExpressionCatalog.h"
-#include "src/utils/ListTemplates.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/media/ExpressionCatalog.h"
+#include "src/content/ListTemplates.h"
+#include "src/content/MessageMarkup.h"
 #include "src/shared/NCCrypt.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDate>

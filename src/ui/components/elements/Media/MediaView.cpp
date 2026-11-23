@@ -15,7 +15,7 @@
 #include "src/ui/components/elements/Attachments/VideoPlayer.h"
 #include "src/ui/components/elements/Media/MediaAlbums.h"
 #include "src/ui/components/elements/Media/MediaDock.h"
-#include "src/ui/components/elements/Media/SoundQueue.h"
+#include "src/media/SoundQueue.h"
 #include "src/store/AttachmentImages.h"
 
 #include <QButtonGroup>

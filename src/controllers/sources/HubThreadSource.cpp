@@ -2,7 +2,7 @@
 
 #include "src/controllers/hub/HubController.h"
 #include "src/store/BlockedUsers.h"
-#include "src/utils/DateTimeFormat.h"
+#include "src/prefs/DateTimeFormat.h"
 
 #include <QCoreApplication>
 #include <QLocale>

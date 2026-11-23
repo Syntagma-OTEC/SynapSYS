@@ -2,7 +2,7 @@
 
 #include "src/controllers/hub/HubController.h"
 #include "src/model/SearchText.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

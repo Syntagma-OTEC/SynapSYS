@@ -11,7 +11,7 @@
 #include <QSettings>
 #include <QTemporaryDir>
 
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/VoiceSettings.h"
 
 namespace vs = synapsys::voice::settings;
 

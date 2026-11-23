@@ -10,7 +10,7 @@
 #include "src/controllers/ReflexController.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Card.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 #include "src/model/Thread.h"
 #include "src/ui/components/elements/Cards/CardDialogs.h"
 #include "src/ui/pages/Overlay.h"

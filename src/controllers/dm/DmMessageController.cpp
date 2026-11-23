@@ -40,7 +40,7 @@
 #include "src/model/Message.h"
 #include "src/store/AttachmentFiles.h"
 #include "src/store/AttachmentImages.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 using synapsys::model::Message;
 using synapsys::network::DmSessionStore;

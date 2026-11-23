@@ -9,7 +9,7 @@
 #include "src/network/wire/HubWire.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Avatars.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
 
 #include <QFont>

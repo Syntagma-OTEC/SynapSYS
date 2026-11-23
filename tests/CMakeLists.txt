@@ -92,17 +92,17 @@ target_link_libraries(tst_serveraddress PRIVATE Qt6::Network)
 synapsys_add_test(tst_docstext)
 synapsys_add_test(tst_docsexportui)
 target_link_libraries(tst_docsexportui PRIVATE Qt6::Widgets)
-synapsys_add_test(tst_docsexport NO_CORE ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/DocsExport.cpp
-        ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/ExportDocument.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
+synapsys_add_test(tst_docsexport NO_CORE ${CMAKE_SOURCE_DIR}/src/content/DocsExport.cpp
+        ${CMAKE_SOURCE_DIR}/src/content/ExportDocument.cpp
+        ${CMAKE_SOURCE_DIR}/src/content/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/content/LineDiff.cpp
+        ${CMAKE_SOURCE_DIR}/src/content/MessageMarkup.cpp
         ${CMAKE_SOURCE_DIR}/src/store/AttachmentImages.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp
         ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
+        ${CMAKE_SOURCE_DIR}/src/platform/AppPaths.cpp
         ${CMAKE_SOURCE_DIR}/src/crypto/AttachmentCrypto.cpp
         ${CMAKE_SOURCE_DIR}/src/store/AttachmentFiles.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
+        ${CMAKE_SOURCE_DIR}/src/media/ImagePrep.cpp
         ${CMAKE_SOURCE_DIR}/src/crypto/FileCrypto.cpp)
 target_link_libraries(tst_docsexport PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg)
 synapsys_add_test(tst_datetimeformat)
@@ -133,7 +133,7 @@ synapsys_add_test(tst_filecrypto)
 find_package(Qt6 REQUIRED COMPONENTS Network Widgets)
 synapsys_add_test(tst_attachmenttransfer NO_CORE ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
         ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.h
-        ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp)
+        ${CMAKE_SOURCE_DIR}/src/platform/AppPaths.cpp)
 target_link_libraries(tst_attachmenttransfer PRIVATE Qt6::Network Qt6::Widgets)
 # SocketManager is stubbed here, so its vtable and typeinfo, which come with
 # its moc output, are not built; UBSan's vptr check needs the typeinfo. Off

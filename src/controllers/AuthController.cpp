@@ -15,9 +15,9 @@
 #include "src/model/User.h"
 #include "ui_loginPage.h"
 
-#include "src/utils/CredentialStore.h"
+#include "src/platform/CredentialStore.h"
 #include "src/vault/LocalVault.h"
-#include "src/utils/AppLockSettings.h"
+#include "src/prefs/AppLockSettings.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>

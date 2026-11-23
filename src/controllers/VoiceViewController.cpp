@@ -21,7 +21,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
-#include "src/voice/VoiceSettings.h"
+#include "src/prefs/VoiceSettings.h"
 
 #include <QCoreApplication>
 #include <QDialog>

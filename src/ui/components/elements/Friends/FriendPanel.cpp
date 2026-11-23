@@ -12,9 +12,9 @@
 #include "src/ui/PlainText.h"
 #include "src/ui/Avatars.h"
 #include "src/ui/components/elements/Plexus/PlexusBadge.h"
-#include "src/utils/AvatarCache.h"
+#include "src/media/AvatarCache.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QDateTime>

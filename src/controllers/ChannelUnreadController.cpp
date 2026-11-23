@@ -11,7 +11,7 @@
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/ui/components/views/UnreadBadge.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 #include "ui_chatPage.h"
 
 #include <QGuiApplication>

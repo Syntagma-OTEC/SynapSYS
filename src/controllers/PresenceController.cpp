@@ -3,7 +3,7 @@
 #include "src/controllers/MessageController.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/utils/SystemIdle.h"
+#include "src/platform/SystemIdle.h"
 
 #include <QCoreApplication>
 #include <QEvent>

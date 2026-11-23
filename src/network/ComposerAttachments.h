@@ -24,7 +24,7 @@
 #pragma once
 
 #include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
-#include "src/utils/MessageMarkup.h"
+#include "src/content/MessageMarkup.h"
 
 #include <QByteArray>
 #include <QHash>

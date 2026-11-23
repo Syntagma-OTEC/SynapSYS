@@ -8,7 +8,7 @@
 #include "src/vault/LocalVault.h"
 #include "PersonalNotes.h"
 #include "src/model/Lists.h"
-#include "src/utils/TextSanitize.h"
+#include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
 #include <QSet>

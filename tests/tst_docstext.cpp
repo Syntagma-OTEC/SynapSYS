@@ -1,8 +1,8 @@
 #include <QtTest>
 
 #include "src/model/Docs.h"
-#include "src/utils/DocsText.h"
-#include "src/utils/LineDiff.h"
+#include "src/content/DocsText.h"
+#include "src/content/LineDiff.h"
 
 #include <random>
 
