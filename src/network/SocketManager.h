@@ -1090,6 +1090,14 @@ namespace synapsys::network {
         /** @brief Overwrites and empties the backup codes made for a request in flight. */
         void wipePendingBackupCodes();
 
+        /** @brief Takes a made code set as the pending one and sends it with its verifiers, wraps and @p request's fields. */
+        void sendCodeSet(quint32 magic, quint32 answer, const QStringList& codes, const QJsonArray& verifiers,
+                         const CodeWraps::Made& wraps, const QString& currentHash, QString& legacy, QJsonObject request);
+
+        /** @brief Runs @p work on a worker, then @p done here with its result, the old credential and whether the connection changed. */
+        template<typename Made, typename Work, typename Done>
+        void runCodeWork(const QString& currentHash, Work work, Done done);
+
         /** @brief Closes and forgets the socket, leaving the retry state alone. */
         void teardownSocket();
 

@@ -8,7 +8,7 @@
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/crypto/KeyWipe.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/prefs/VoiceSettings.h"
 #include "src/voice/net/VoiceTunnel.h"
 #include "src/voice/engine/VoiceEngine.h"
@@ -85,8 +85,8 @@ VoiceController::~VoiceController() {
         tunnel_->silence();
         tunnel_->close();
     }
-    voice::wipeKey(dmKey_);
-    voice::wipeKey(pendingDmKey_);
+    synapsys::crypto::wipeShared(dmKey_);
+    synapsys::crypto::wipeShared(pendingDmKey_);
 }
 
 void VoiceController::connectSignals() {
@@ -116,7 +116,7 @@ void VoiceController::connectSignals() {
         pendingRoom_ = 0;
         pendingHub_ = HubCallPlace{};
         pendingDm_.clear();
-        voice::wipeKey(pendingDmKey_);
+        synapsys::crypto::wipeShared(pendingDmKey_);
         hubEnding_ = HubCallPlace{};
 
         // A hub call lived on this connection too: on the host's LiveKit, reached through this server.
@@ -133,7 +133,7 @@ void VoiceController::connectSignals() {
             return;
         }
         pendingDm_.clear();
-        voice::wipeKey(pendingDmKey_);
+        synapsys::crypto::wipeShared(pendingDmKey_);
 
         // A call hosted elsewhere lived on this connection: its tunnel has nobody left to tell.
         if (dmTunneled_) {
@@ -351,8 +351,8 @@ void VoiceController::joinDm(const QString& peer, const QByteArray& key, const Q
     if (phase_ != Phase::Out) leave();
     if (engine_->state() != VoiceEngine::State::Idle) {
         pendingDm_ = peer;
-        voice::wipeKey(pendingDmKey_);
-        pendingDmKey_ = voice::ownedKey(key);
+        synapsys::crypto::wipeShared(pendingDmKey_);
+        pendingDmKey_ = synapsys::crypto::ownedCopy(key);
         pendingDmCall_ = callId;
         pendingDmHere_ = hostedHere;
         engine_->disconnectFrom();
@@ -360,8 +360,8 @@ void VoiceController::joinDm(const QString& peer, const QByteArray& key, const Q
     }
 
     dmPeer_ = peer;
-    voice::wipeKey(dmKey_);
-    dmKey_ = voice::ownedKey(key);
+    synapsys::crypto::wipeShared(dmKey_);
+    dmKey_ = synapsys::crypto::ownedCopy(key);
     dmCall_ = remote ? callId : QString();
     dmHere_ = !remote || hostedHere;
     dmTunneled_ = false;
@@ -543,7 +543,7 @@ void VoiceController::leave() {
     pendingJoin_ = 0;
     pendingRoom_ = 0;
     pendingDm_.clear();
-    voice::wipeKey(pendingDmKey_);
+    synapsys::crypto::wipeShared(pendingDmKey_);
     pendingHub_ = HubCallPlace{};
     if (phase_ == Phase::Out) return;
 
@@ -842,7 +842,7 @@ void VoiceController::onKey(const QJsonObject& obj) {
     if (!decoded || decoded.decoded.size() != 32 || index < 0 || index > 15) return;
     QByteArray key = decoded.decoded;
     engine_->setKey(key, index);
-    voice::wipeKey(key);
+    synapsys::crypto::wipeShared(key);
 }
 
 void VoiceController::onUpdate(const QJsonObject& obj) {
@@ -1049,7 +1049,7 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
         pendingDm_.clear();
         pendingDmCall_.clear();
         joinDm(peer, key, callId, pendingDmHere_);
-        voice::wipeKey(key);
+        synapsys::crypto::wipeShared(key);
         return;
     }
     if (pendingJoin_ != 0) {
@@ -1097,7 +1097,7 @@ void VoiceController::reset() {
     watching_ = 0;
     if (wasWatching) emit watchingChanged();
     dmPeer_.clear();
-    voice::wipeKey(dmKey_);
+    synapsys::crypto::wipeShared(dmKey_);
     dmCall_.clear();
     dmHere_ = true;
     dmTunneled_ = false;

@@ -1,4 +1,5 @@
 #include "DmIdentityController.h"
+#include "src/crypto/SecretWipe.h"
 
 #include <QDebug>
 #include <QFutureWatcher>
@@ -41,29 +42,6 @@ using synapsys::network::VaultRotation;
 namespace synapsys::controller {
 
 namespace {
-    /** @brief Overwrites a secret held in a string, then empties it. */
-    void wipeString(QString& secret) {
-        if (!secret.isEmpty()) {
-            secret.detach();
-            sodium_memzero(secret.data(), static_cast<size_t>(secret.size()) * sizeof(QChar));
-        }
-        secret.clear();
-    }
-
-    /** @brief Overwrites key material, then empties it. */
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) {
-            bytes.detach();
-            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        }
-        bytes.clear();
-    }
-
-    /** @brief Overwrites every key in a list, then empties it. */
-    void wipeKeys(QList<QByteArray>& keys) {
-        for (QByteArray& key : keys) wipeBytes(key);
-        keys.clear();
-    }
 
     /** @brief What opening the vault on a worker found. */
     struct OpenedVault {
@@ -118,7 +96,7 @@ namespace {
                 // password there is no starting over.
                 out.masterKey = LocalVault::unlockWithDeviceKey(accountId, deviceKey);
                 if (out.masterKey.size() != crypto_secretbox_KEYBYTES) {
-                    wipeBytes(out.masterKey);
+                    synapsys::crypto::wipeOwned(out.masterKey);
                     out.deviceRejected = true;
                     return out;
                 }
@@ -145,8 +123,8 @@ namespace {
             out.device = network::DeviceIdentity::loadOrCreate(accountId, out.masterKey, &out.deviceRenewed);
             if (!out.device.isValid()) throw std::runtime_error("this device's file for the account does not open");
         } catch (const std::exception& e) {
-            wipeBytes(out.masterKey);
-            wipeKeys(out.oldKeys);
+            synapsys::crypto::wipeOwned(out.masterKey);
+            synapsys::crypto::wipeOwned(out.oldKeys);
             out.error = QString::fromUtf8(e.what());
         }
         return out;
@@ -243,7 +221,7 @@ void DmIdentityController::resetPending(bool keepCodes) {
 
     // The codes of the login that ended; a registration's wait for the sign-in that follows it.
     if (!keepCodes) {
-        for (QString& code : pendingBackupCodes_) wipeString(code);
+        for (QString& code : pendingBackupCodes_) synapsys::crypto::wipeOwned(code);
         pendingBackupCodes_.clear();
         pendingCodesAccountId_.clear();
         pendingCodesSetId_.clear();
@@ -275,7 +253,7 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
     connect(watcher, &QFutureWatcher<LocalVault::Rotation>::finished, this, [this, watcher, request, accountId] {
         LocalVault::Rotation made = watcher->future().takeResult();
         watcher->deleteLater();
-        const auto wipeMade = qScopeGuard([&made] { wipeBytes(made.newKey); });
+        const auto wipeMade = qScopeGuard([&made] { synapsys::crypto::wipeOwned(made.newKey); });
 
         // Given up on meanwhile: both wraps stay, and the next login settles them.
         if (request != passwordRequest_ || !passwordChangePending_) return;
@@ -304,7 +282,7 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
         replacing.waitForFinished();
         {
             QByteArray current = LocalVault::sealingKey(*key);
-            wipeBytes(*key);
+            synapsys::crypto::wipeOwned(*key);
             *key = current;
         }
 
@@ -322,8 +300,8 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
                 qWarning() << "DM: could not add the new password's wrap:" << again.what();
             }
         }
-        wipeBytes(*key);
-        wipeString(*secret);
+        synapsys::crypto::wipeOwned(*key);
+        synapsys::crypto::wipeOwned(*secret);
         return made;
     }));
 }
@@ -357,7 +335,7 @@ void DmIdentityController::replaceLocalKeys(const QString& storageSecret) {
     connect(watcher, &QFutureWatcher<Made>::finished, this, [this, watcher, request, accountId] {
         Made made = watcher->future().takeResult();
         watcher->deleteLater();
-        const auto wipeMade = qScopeGuard([&made] { wipeBytes(made.rotation.newKey); });
+        const auto wipeMade = qScopeGuard([&made] { synapsys::crypto::wipeOwned(made.rotation.newKey); });
 
         // A logout since: the vault holds the new key, and the next login opens it.
         if (request != replaceRequest_ || session_->dmAccountId() != accountId) return;
@@ -382,7 +360,7 @@ void DmIdentityController::replaceLocalKeys(const QString& storageSecret) {
             // it must be the password's: a mistyped one would lock the vault.
             QByteArray opened = LocalVault::openWithPassword(accountId, *secret);
             const bool matches = !opened.isEmpty() && LocalVault::keyId(opened) == LocalVault::keyId(*key);
-            wipeBytes(opened);
+            synapsys::crypto::wipeOwned(opened);
 
             // A password change never answered may have reached the server:
             // its wrap must stay until a sign-in says which password holds.
@@ -399,8 +377,8 @@ void DmIdentityController::replaceLocalKeys(const QString& storageSecret) {
             qWarning() << "DM: could not replace the local keys:" << e.what();
             made.error = QString::fromUtf8(e.what());
         }
-        wipeBytes(*key);
-        wipeString(*secret);
+        synapsys::crypto::wipeOwned(*key);
+        synapsys::crypto::wipeOwned(*secret);
         return made;
     });
 
@@ -418,8 +396,8 @@ void DmIdentityController::switchToKey(const QString& accountId, const QByteArra
     // The session's key is one of them whatever the vault could be read for.
     if (!oldKeys.contains(oldKey)) oldKeys.prepend(QByteArray(oldKey.constData(), oldKey.size()));
     const auto wipeOld = qScopeGuard([&oldKey, &oldKeys] {
-        wipeBytes(oldKey);
-        wipeKeys(oldKeys);
+        synapsys::crypto::wipeOwned(oldKey);
+        synapsys::crypto::wipeOwned(oldKeys);
     });
 
     // Held first: from here on anything sealed under the old key, by a worker
@@ -481,7 +459,7 @@ void DmIdentityController::forgetPendingPasswordChange() {
     passwordChangePending_ = false;
     passwordAnswer_ = PasswordAnswer::None;
     pendingWrapId_.clear();
-    wipeBytes(pendingNewKey_);
+    synapsys::crypto::wipeOwned(pendingNewKey_);
 }
 
 // --- Backup-code wraps of the code key ---
@@ -489,7 +467,7 @@ void DmIdentityController::forgetPendingPasswordChange() {
 void DmIdentityController::onBackupCodesAvailable(const QString& accountId, const QStringList& codes) {
     if (accountId.isEmpty() || codes.isEmpty()) return;
 
-    for (QString& code : pendingBackupCodes_) wipeString(code);
+    for (QString& code : pendingBackupCodes_) synapsys::crypto::wipeOwned(code);
     pendingCodesAccountId_ = accountId;
     pendingCodesSetId_ = socketManager_->lastCodeSetId();
     pendingBackupCodes_.clear();
@@ -554,7 +532,7 @@ void DmIdentityController::applyPendingBackupCodeWraps() {
     for (const QString& code : pendingBackupCodes_) codes->append(QString(code.constData(), code.size()));
     const QByteArray setId = std::exchange(pendingCodesSetId_, QByteArray());
     pendingCodesAccountId_.clear();
-    for (QString& code : pendingBackupCodes_) wipeString(code);
+    for (QString& code : pendingBackupCodes_) synapsys::crypto::wipeOwned(code);
     pendingBackupCodes_.clear();
 
     // On a worker: an Argon2id per code, eight of them, is seconds on a slow machine.
@@ -582,7 +560,7 @@ void DmIdentityController::applyPendingBackupCodeWraps() {
             qWarning() << "DM: could not wrap the code key:" << e.what();
         }
         held->wipe();
-        for (QString& code : *codes) wipeString(code);
+        for (QString& code : *codes) synapsys::crypto::wipeOwned(code);
         return made;
     }));
 }
@@ -650,8 +628,8 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
     // Whatever way this ends, nothing it was handed outlives it here; the
     // worker has copies of its own, which it wipes.
     const auto forgetSecrets = qScopeGuard([&storageSecret, &deviceKey] {
-        wipeString(storageSecret);
-        wipeBytes(deviceKey);
+        synapsys::crypto::wipeOwned(storageSecret);
+        synapsys::crypto::wipeOwned(deviceKey);
     });
 
     // A session that is retried still holds the identity it opened, and
@@ -705,10 +683,10 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
         watcher->deleteLater();
 
         const auto wipeOpened = qScopeGuard([&opened] {
-            wipeBytes(opened.masterKey);
-            wipeKeys(opened.oldKeys);
-            wipeBytes(opened.identity.dhPrivateKey);
-            wipeBytes(opened.identity.signPrivateKey);
+            synapsys::crypto::wipeOwned(opened.masterKey);
+            synapsys::crypto::wipeOwned(opened.oldKeys);
+            synapsys::crypto::wipeOwned(opened.identity.dhPrivateKey);
+            synapsys::crypto::wipeOwned(opened.identity.signPrivateKey);
             opened.device.wipeSecret();
         });
 
@@ -721,7 +699,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
                 QList<QByteArray> held = opened.oldKeys;
                 held.prepend(opened.masterKey);
                 LocalVault::dropKeys(held);
-                wipeKeys(held);
+                synapsys::crypto::wipeOwned(held);
             }
             return;
         }
@@ -755,8 +733,8 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
     const bool eraseUnreadable = socketManager_->accountErased();
     watcher->setFuture(QtConcurrent::run([accountId, serverTag, secret, device, eraseUnreadable] {
         OpenedVault opened = openVault(accountId, serverTag, *secret, *device, eraseUnreadable);
-        wipeString(*secret);
-        wipeBytes(*device);
+        synapsys::crypto::wipeOwned(*secret);
+        synapsys::crypto::wipeOwned(*device);
         return opened;
     }));
 }

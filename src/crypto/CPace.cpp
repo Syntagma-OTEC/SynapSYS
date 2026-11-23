@@ -1,4 +1,5 @@
 #include "CPace.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/shared/SecureProtocol.h"
 
@@ -10,11 +11,6 @@ namespace {
     const QByteArray kGeneratorTag = QByteArrayLiteral("SynapSYS/link/cpace/v1");
     const QByteArray kIskTag = QByteArrayLiteral("SynapSYS/link/isk/v1");
     const QByteArray kConfirmTag = QByteArrayLiteral("SynapSYS/link/confirm/v1");
-
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     unsigned char* u(QByteArray& b) { return reinterpret_cast<unsigned char*>(b.data()); }
     const unsigned char* cu(const QByteArray& b) { return reinterpret_cast<const unsigned char*>(b.constData()); }
@@ -28,11 +24,11 @@ namespace {
         QByteArray hash(crypto_core_ristretto255_HASHBYTES, 0);
         crypto_generichash(u(hash), static_cast<size_t>(hash.size()), cu(input),
                            static_cast<unsigned long long>(input.size()), nullptr, 0);
-        wipeBytes(input);
+        synapsys::crypto::wipeOwned(input);
 
         QByteArray g(crypto_core_ristretto255_BYTES, 0);
         crypto_core_ristretto255_from_hash(u(g), cu(hash));
-        wipeBytes(hash);
+        synapsys::crypto::wipeOwned(hash);
         return g;
     }
 
@@ -44,7 +40,7 @@ CPace::~CPace() {
 }
 
 void CPace::wipe() {
-    wipeBytes(scalar_);
+    synapsys::crypto::wipeOwned(scalar_);
 }
 
 QByteArray CPace::start(const QByteArray& password, const QByteArray& sid, Role role) {
@@ -62,7 +58,7 @@ QByteArray CPace::start(const QByteArray& password, const QByteArray& sid, Role 
 
     QByteArray share(crypto_core_ristretto255_BYTES, 0);
     const int rc = crypto_scalarmult_ristretto255(u(share), cu(scalar_), cu(g));
-    wipeBytes(g);
+    synapsys::crypto::wipeOwned(g);
     if (rc != 0) {
         wipe();
         finished_ = true;
@@ -91,7 +87,7 @@ QByteArray CPace::finish(const QByteArray& peerShare) {
     const int rc = crypto_scalarmult_ristretto255(u(k), cu(scalar_), cu(peerShare));
     wipe();
     if (rc != 0) {
-        wipeBytes(k);
+        synapsys::crypto::wipeOwned(k);
         return {};
     }
 
@@ -104,12 +100,12 @@ QByteArray CPace::finish(const QByteArray& peerShare) {
     network::appendFramed(input, k);
     network::appendFramed(input, ya);
     network::appendFramed(input, yb);
-    wipeBytes(k);
+    synapsys::crypto::wipeOwned(k);
 
     QByteArray isk(kBytes, 0);
     crypto_generichash(u(isk), static_cast<size_t>(isk.size()), cu(input),
                        static_cast<unsigned long long>(input.size()), nullptr, 0);
-    wipeBytes(input);
+    synapsys::crypto::wipeOwned(input);
     return isk;
 }
 
@@ -131,7 +127,7 @@ bool CPace::checkTag(const QByteArray& isk, Role peerRole, const QByteArray& tag
     if (expected.size() != kBytes) return false;
 
     const bool ok = sodium_memcmp(expected.constData(), tag.constData(), kBytes) == 0;
-    wipeBytes(expected);
+    synapsys::crypto::wipeOwned(expected);
     return ok;
 }
 

@@ -1,4 +1,5 @@
 #include "AccountKeys.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "LocalVault.h"
 
@@ -17,17 +18,13 @@
 namespace synapsys::network {
 
 namespace {
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     /** @brief Base64 of exactly @p size bytes, or nothing. */
     std::optional<QByteArray> strictKey(const QJsonValue& value, int size) {
         if (!value.isString()) return std::nullopt;
         auto decoded = QByteArray::fromBase64Encoding(value.toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
         if (!decoded || decoded.decoded.size() != size) {
-            if (decoded) wipeBytes(*decoded);
+            if (decoded) synapsys::crypto::wipeOwned(*decoded);
             return std::nullopt;
         }
         return *decoded;
@@ -60,7 +57,7 @@ static bool addToRing(AccountKeys::Keys& keys, const QByteArray& sk, quint32 ver
     while (at < keys.ring.size() && keys.ring.at(at).version >= version) ++at;
     keys.ring.insert(at, AccountKeys::OldSk{ sk, version });
     while (keys.ring.size() > AccountKeys::kMaxRing) {
-        wipeBytes(keys.ring.last().sk);
+        synapsys::crypto::wipeOwned(keys.ring.last().sk);
         keys.ring.removeLast();
     }
     return true;
@@ -93,9 +90,9 @@ QList<QByteArray> AccountKeys::Keys::sksFor(quint32 skv) const {
 }
 
 void AccountKeys::Keys::wipe() {
-    wipeBytes(sk);
-    wipeBytes(ck);
-    for (OldSk& old : ring) wipeBytes(old.sk);
+    synapsys::crypto::wipeOwned(sk);
+    synapsys::crypto::wipeOwned(ck);
+    for (OldSk& old : ring) synapsys::crypto::wipeOwned(old.sk);
     ring.clear();
 }
 
@@ -140,7 +137,7 @@ AccountKeys::Keys AccountKeys::load(const QString& accountId, const QByteArray& 
         return {};
     }
     const QJsonObject obj = QJsonDocument::fromJson(plain).object();
-    wipeBytes(plain);
+    synapsys::crypto::wipeOwned(plain);
 
     std::optional<Keys> keys = fromJson(obj);
     if (!keys) return Keys{};
@@ -299,7 +296,7 @@ std::optional<AccountKeys::Keys> AccountKeys::fromJson(const QJsonObject& obj) {
     if (!sk) return std::nullopt;
     std::optional<QByteArray> ck = strictKey(obj.value("ck"), kKeyBytes);
     if (!ck) {
-        wipeBytes(*sk);
+        synapsys::crypto::wipeOwned(*sk);
         return std::nullopt;
     }
 
@@ -307,8 +304,8 @@ std::optional<AccountKeys::Keys> AccountKeys::fromJson(const QJsonObject& obj) {
     keys.sk = *sk;
     keys.ck = *ck;
     keys.version = *v;
-    wipeBytes(*sk);
-    wipeBytes(*ck);
+    synapsys::crypto::wipeOwned(*sk);
+    synapsys::crypto::wipeOwned(*ck);
 
     // The older SKs: a malformed one is left out, not the whole pair.
     for (const QJsonValue& entry : obj.value("ring").toArray()) {
@@ -316,7 +313,7 @@ std::optional<AccountKeys::Keys> AccountKeys::fromJson(const QJsonObject& obj) {
         const std::optional<quint32> oldVersion = strictVersion(o.value("version"));
         std::optional<QByteArray> oldSk = strictKey(o.value("sk"), kKeyBytes);
         if (oldVersion && oldSk && keys.ring.size() < kMaxRing) addToRing(keys, *oldSk, *oldVersion);
-        if (oldSk) wipeBytes(*oldSk);
+        if (oldSk) synapsys::crypto::wipeOwned(*oldSk);
     }
     return keys;
 }
@@ -338,10 +335,10 @@ bool AccountKeys::store(const QString& accountId, const QByteArray& masterKey, c
     QByteArray plain = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     try {
         const QJsonObject sealed = LocalVault::seal(masterKey, plain);
-        wipeBytes(plain);
+        synapsys::crypto::wipeOwned(plain);
         LocalVault::writeJsonAtomically(pathFor(accountId), sealed);
     } catch (const std::exception& e) {
-        wipeBytes(plain);
+        synapsys::crypto::wipeOwned(plain);
         qWarning() << "Account keys could not be written:" << e.what();
         return false;
     }

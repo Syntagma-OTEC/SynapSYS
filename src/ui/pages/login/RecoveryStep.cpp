@@ -223,8 +223,8 @@ void RecoveryStep::clearDetails() {
     saved_->setChecked(false);
 
     for (QStringList* list : { &backupCodes_, &mnemonic_ })
-        for (QString& value : *list) synapsys::ui::wipeInPlace(value);
-    synapsys::ui::wipeInPlace(accountId_);
+        for (QString& value : *list) synapsys::crypto::wipeShared(value);
+    synapsys::crypto::wipeShared(accountId_);
     backupCodes_.clear();
     mnemonic_.clear();
 }

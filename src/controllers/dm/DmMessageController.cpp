@@ -1,4 +1,5 @@
 #include "DmMessageController.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/model/Expressions.h"
 
 #include <QCoreApplication>
@@ -52,24 +53,6 @@ namespace DmControl = synapsys::utils::DmControl;
 namespace DmEnvelope = synapsys::utils::DmEnvelope;
 
 namespace synapsys::controller {
-
-namespace {
-    /** @brief Overwrites a string's characters, then empties it. */
-    void wipeText(QString& text) {
-        if (text.isEmpty()) return;
-        text.detach();
-        sodium_memzero(text.data(), static_cast<size_t>(text.size()) * sizeof(QChar));
-        text.clear();
-    }
-
-    /** @brief Overwrites key material, then empties it. */
-    void wipeKey(QByteArray& key) {
-        if (key.isEmpty()) return;
-        key.detach();
-        sodium_memzero(key.data(), static_cast<size_t>(key.size()));
-        key.clear();
-    }
-}
 
 DmMessageController::DmMessageController(
     session::ClientSession* session,
@@ -217,7 +200,7 @@ void DmMessageController::forgetSendStates() {
     sendStates_.clear();
     firstSendIds_.clear();
     sendStatesAccount_.clear();
-    for (auto it = remoteTexts_.begin(); it != remoteTexts_.end(); ++it) wipeText(it.value());
+    for (auto it = remoteTexts_.begin(); it != remoteTexts_.end(); ++it) synapsys::crypto::wipeOwned(it.value());
     remoteTexts_.clear();
     autoResent_.clear();
 }
@@ -851,7 +834,7 @@ void DmMessageController::askOwnSessions() {
 }
 
 void DmMessageController::wipe(Outgoing& out) {
-    wipeText(out.sealedText);
+    synapsys::crypto::wipeOwned(out.sealedText);
 }
 
 void DmMessageController::clearPending() {
@@ -922,7 +905,7 @@ void DmMessageController::transmit(Outgoing& out) {
     if (!toSelf && theirs == 0) throw std::runtime_error("no device of theirs can be reached");
 
     QByteArray bodyKey;
-    const auto wipeBodyKey = qScopeGuard([&bodyKey] { wipeKey(bodyKey); });
+    const auto wipeBodyKey = qScopeGuard([&bodyKey] { synapsys::crypto::wipeOwned(bodyKey); });
     const DmMessageCrypto::Encrypted body = DmMessageCrypto::sealBody(out.sealedText, self(), here(out.peer), out.timestampMs, bodyKey);
 
     crypto::DmAddress from = self();
@@ -938,7 +921,7 @@ void DmMessageController::transmit(Outgoing& out) {
                                && !session.alternate.sendChainKey.isEmpty();
         crypto::DmRatchet::Header header;
         QByteArray messageKey = crypto::DmRatchet::nextSendingKey(viaAlternate ? session.alternate : session.ratchet, header);
-        const auto wipeMessageKey = qScopeGuard([&messageKey] { wipeKey(messageKey); });
+        const auto wipeMessageKey = qScopeGuard([&messageKey] { synapsys::crypto::wipeOwned(messageKey); });
 
         // Written back before the message goes out. A chain step taken in memory and
         // lost to a crash would be taken again, using one key for two messages.
@@ -1550,7 +1533,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
         const auto open = [&](const QByteArray& messageKey) {
             try {
                 QByteArray bodyKey = DmMessageCrypto::openKey(messageKey, in.key, from, to, in.timestampMs, in.header, in.body);
-                const auto wipeBodyKey = qScopeGuard([&bodyKey] { wipeKey(bodyKey); });
+                const auto wipeBodyKey = qScopeGuard([&bodyKey] { synapsys::crypto::wipeOwned(bodyKey); });
 
                 // The body names the conversation's two people: the sender's peer is
                 // this account, or, on a copy of one's own, whom it was sent to.
@@ -1577,14 +1560,14 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
     }
 
     std::optional<DmEnvelope::Opened> opened = DmEnvelope::open(plaintext);
-    wipeText(plaintext);
+    synapsys::crypto::wipeOwned(plaintext);
     if (!opened) {
         // The ratchet step was real and is kept; the message, which says
         // neither whether its sender keeps it nor which it is, is not.
         qWarning() << "Dropping a DM from" << sender << "that has no envelope";
         return;
     }
-    const auto wipeOpened = qScopeGuard([&opened] { wipeText(opened->body); });
+    const auto wipeOpened = qScopeGuard([&opened] { synapsys::crypto::wipeOwned(opened->body); });
 
     // To oneself: a control between one's own devices.
     if (in.sentCopy && in.toUserId == own) {
@@ -1598,7 +1581,7 @@ void DmMessageController::onDmMessageReceived(const dmwire::Incoming& in) {
     // files are this server's.
     if (!in.sentCopy && network::peer::isRemote(peer)) {
         const QString taken = plexuspeople::takeIncoming(opened->body, socketManager_->fingerprintOfPeer(peer), neutralWords());
-        wipeText(opened->body);
+        synapsys::crypto::wipeOwned(opened->body);
         opened->body = taken;
     }
 

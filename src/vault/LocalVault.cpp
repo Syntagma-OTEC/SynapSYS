@@ -1,4 +1,5 @@
 #include "LocalVault.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/model/PeerRef.h"
 #include "src/platform/AppPaths.h"
 #include "src/shared/LoginCredential.h"
@@ -80,19 +81,6 @@ namespace {
         for (const QJsonValue& v : vault["wraps"].toArray())
             if (v.toObject()["type"].toString() == QLatin1String(kWrapPassword)) ++n;
         return n;
-    }
-
-    void wipe(QByteArray& bytes) {
-        if (!bytes.isEmpty()) {
-            bytes.detach();
-            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        }
-        bytes.clear();
-    }
-
-    void wipe(QList<QByteArray>& keys) {
-        for (QByteArray& key : keys) wipe(key);
-        keys.clear();
     }
 
     /**
@@ -273,7 +261,7 @@ LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const Q
     const QMutexLocker locked(&vaultFileLock());
     const QString path = vaultPathFor(accountId);
     if (path.isEmpty() || !QFile::exists(path)) {
-        wipe(out.newKey);
+        synapsys::crypto::wipeOwned(out.newKey);
         throw std::runtime_error("No vault to rotate");
     }
 
@@ -285,15 +273,15 @@ LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const Q
     const QJsonObject rotation = vault.value("rotation").toObject();
     if (!rotation.isEmpty()) {
         if (rotation["to"].toString() != keyId(currentKey)) {
-            wipe(oldKeys);
-            wipe(out.newKey);
+            synapsys::crypto::wipeOwned(oldKeys);
+            synapsys::crypto::wipeOwned(out.newKey);
             throw std::runtime_error("The session's key is not the vault's current key");
         }
         oldKeys += openOldKeys(rotation, currentKey);
     }
     if (oldKeys.size() > kMaxOldKeys) {
-        wipe(oldKeys);
-        wipe(out.newKey);
+        synapsys::crypto::wipeOwned(oldKeys);
+        synapsys::crypto::wipeOwned(out.newKey);
         throw std::runtime_error("Too many rotations still being sealed again");
     }
 
@@ -302,8 +290,8 @@ LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const Q
     // settled now would drop it, so none is made until then.
     QJsonArray pending = vault.value("pending").toArray();
     if ((settled && !pending.isEmpty()) || pending.size() >= kMaxPending) {
-        wipe(oldKeys);
-        wipe(out.newKey);
+        synapsys::crypto::wipeOwned(oldKeys);
+        synapsys::crypto::wipeOwned(out.newKey);
         throw std::runtime_error("A password change is still waiting for its answer");
     }
 
@@ -313,7 +301,7 @@ LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const Q
     vault["wraps"]   = wraps;
 
     const QJsonObject entry = makeRotationEntry(out.newKey, oldKeys);
-    wipe(oldKeys);
+    synapsys::crypto::wipeOwned(oldKeys);
 
     if (settled) {
         vault["rotation"] = entry;
@@ -327,7 +315,7 @@ LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const Q
     try {
         writeJsonAtomically(path, vault);
     } catch (...) {
-        wipe(out.newKey);
+        synapsys::crypto::wipeOwned(out.newKey);
         throw;
     }
     return out;
@@ -449,7 +437,7 @@ QList<QByteArray> LocalVault::openOldKeys(const QJsonObject& entry, const QByteA
             qWarning() << "LocalVault: an old key in the vault could not be opened.";
         }
         if (old.size() == crypto_secretbox_KEYBYTES) out.append(old);
-        else wipe(old);
+        else synapsys::crypto::wipeOwned(old);
     }
     return out;
 }
@@ -604,7 +592,7 @@ void LocalVault::dropKeys(const QList<QByteArray>& keys) {
     for (const QByteArray& key : keys) {
         const QString kid = keyId(key);
         if (auto it = r.keys.find(kid); it != r.keys.end()) {
-            wipe(*it);
+            synapsys::crypto::wipeOwned(*it);
             r.keys.erase(it);
         }
         r.successor.remove(kid);
@@ -635,7 +623,7 @@ void LocalVault::releaseOldKeys(const QByteArray& currentKey) {
     const QMutexLocker locked(&r.lock);
     for (auto it = r.keys.begin(); it != r.keys.end();) {
         if (it.key() != current && newestSuccessor(r, it.key()) == current) {
-            wipe(*it);
+            synapsys::crypto::wipeOwned(*it);
             it = r.keys.erase(it);
         } else {
             ++it;
@@ -646,7 +634,7 @@ void LocalVault::releaseOldKeys(const QByteArray& currentKey) {
 void LocalVault::forgetKeys() {
     KeyRing& r = ring();
     const QMutexLocker locked(&r.lock);
-    for (QByteArray& key : r.keys) wipe(key);
+    for (QByteArray& key : r.keys) synapsys::crypto::wipeOwned(key);
     r.keys.clear();
     r.successor.clear();
 }
@@ -734,7 +722,7 @@ void LocalVault::setDeviceWrap(const QString& accountId, const QByteArray& maste
     // written since.
     QByteArray key = sealingKey(masterKey);
     if (!isCurrentKey(vault, keyId(key))) {
-        wipe(key);
+        synapsys::crypto::wipeOwned(key);
         throw std::runtime_error("Not the vault's current key");
     }
 
@@ -743,7 +731,7 @@ void LocalVault::setDeviceWrap(const QString& accountId, const QByteArray& maste
     sodium_memzero(wrappingKey.data(), static_cast<size_t>(wrappingKey.size()));
     wrap["type"]  = QLatin1String(kWrapDevice);
     wrap["holds"] = keyId(key);
-    wipe(key);
+    synapsys::crypto::wipeOwned(key);
     kept.push_back(wrap);
 
     vault["version"] = kVaultVersion;
@@ -1044,7 +1032,7 @@ QJsonObject LocalVault::seal(const QByteArray& key, const QByteArray& plaintext)
     QByteArray sealing = sealingKey(key);
     QJsonObject envelope = sealRaw(sealing, plaintext);
     envelope["kid"] = keyId(sealing);
-    wipe(sealing);
+    synapsys::crypto::wipeOwned(sealing);
     return envelope;
 }
 
@@ -1076,7 +1064,7 @@ QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) 
     if (!kid.isEmpty() && kid != keyId(key)) {
         QByteArray held = heldKey(kid);
         if (!held.isEmpty()) {
-            const auto wipeHeld = qScopeGuard([&held] { wipe(held); });
+            const auto wipeHeld = qScopeGuard([&held] { synapsys::crypto::wipeOwned(held); });
             return openRaw(held, envelope);
         }
     }
@@ -1087,7 +1075,7 @@ QByteArray LocalVault::open(const QByteArray& key, const QJsonObject& envelope) 
             return openRaw(key, envelope);
         } catch (const std::exception&) {
             QList<QByteArray> keys = heldKeys();
-            const auto wipeKeys = qScopeGuard([&keys] { wipe(keys); });
+            const auto wipeKeys = qScopeGuard([&keys] { synapsys::crypto::wipeOwned(keys); });
             for (const QByteArray& other : std::as_const(keys)) {
                 if (other == key) continue;
                 try {
@@ -1278,7 +1266,7 @@ std::optional<QJsonObject> LocalVault::openedCopy(const QString& path, const QBy
                 obj.remove(QStringLiteral("cipher"));
                 obj.remove(QStringLiteral("kid"));
                 obj["$plain"] = toB64(plain);
-                wipe(plain);
+                synapsys::crypto::wipeOwned(plain);
                 value = obj;
                 return;
             }
@@ -1324,7 +1312,7 @@ std::optional<QJsonObject> LocalVault::sealedCopy(const QJsonObject& opened, con
                                                               QByteArray::AbortOnBase64DecodingErrors);
                 if (!decoded) { failed = true; return; }
                 const QJsonObject sealed = seal(key, *decoded);
-                wipe(*decoded);
+                synapsys::crypto::wipeOwned(*decoded);
                 for (auto it = sealed.begin(); it != sealed.end(); ++it) obj.insert(it.key(), it.value());
                 value = obj;
                 return;
@@ -1397,7 +1385,7 @@ LocalVault::Resealed LocalVault::resealFile(const QString& path, const QByteArra
             }
 
             const QJsonObject sealed = sealRaw(currentKey, plain);
-            wipe(plain);
+            synapsys::crypto::wipeOwned(plain);
             out = envelope;
             out["nonce"]  = sealed["nonce"];
             out["cipher"] = sealed["cipher"];

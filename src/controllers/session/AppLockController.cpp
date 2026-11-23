@@ -5,6 +5,7 @@
  */
 
 #include "AppLockController.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "AuthController.h"
 #include "src/controllers/servers/ServerListController.h"
@@ -39,10 +40,6 @@ namespace {
 
     bool s_locked = false;
 
-    void wipeString(QString& s) {
-        s.fill(QChar(u'0'));
-        s.clear();
-    }
 }
 
 AppLockController::AppLockController(UiController* uiController, AuthController* authController,
@@ -228,7 +225,7 @@ void AppLockController::check(LockPage* page, const QString& accountId, const QS
 
         // Gone meanwhile: signed out, or the session ended.
         if (!guard) {
-            wipeString(*secret);
+            synapsys::crypto::wipeShared(*secret);
             return;
         }
 
@@ -238,7 +235,7 @@ void AppLockController::check(LockPage* page, const QString& accountId, const QS
             const int wait = utils::appLock::waitSeconds(attempts_.value(accountId).wrong);
             guard->setBusy(false, wait > 0 ? LockPage::tr("label.lockedOut").arg(wait) : LockPage::tr("label.wrongPassword"));
         }
-        wipeString(*secret);
+        synapsys::crypto::wipeShared(*secret);
     });
 
     // Argon2id: well under a second, but not on the UI thread.

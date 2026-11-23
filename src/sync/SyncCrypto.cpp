@@ -1,4 +1,5 @@
 #include "SyncCrypto.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/shared/SecureProtocol.h"
 
@@ -9,10 +10,6 @@
 namespace synapsys::network {
 
 namespace {
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     QByteArray bigEndian32(quint32 value) {
         const quint32 be = qToBigEndian(value);
@@ -132,8 +129,8 @@ QByteArray SyncCrypto::seal(const QByteArray& sk, const Envelope& env, const QBy
     if (sodium_pad(&paddedLen, reinterpret_cast<unsigned char*>(padded.data()), static_cast<size_t>(plain.size()),
                    static_cast<size_t>(bucket), static_cast<size_t>(bucket)) != 0
         || paddedLen != static_cast<size_t>(bucket)) {
-        wipeBytes(padded);
-        wipeBytes(key);
+        synapsys::crypto::wipeOwned(padded);
+        synapsys::crypto::wipeOwned(key);
         return {};
     }
 
@@ -149,8 +146,8 @@ QByteArray SyncCrypto::seal(const QByteArray& sk, const Envelope& env, const QBy
         nullptr, reinterpret_cast<const unsigned char*>(out.constData()),
         reinterpret_cast<const unsigned char*>(key.constData()));
 
-    wipeBytes(padded);
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(padded);
+    synapsys::crypto::wipeOwned(key);
     if (cipherLen != static_cast<unsigned long long>(bucket + kMacBytes)) return {};
     return out;
 }
@@ -172,9 +169,9 @@ std::optional<QByteArray> SyncCrypto::open(const QByteArray& sk, const Envelope&
         static_cast<unsigned long long>(blob.size() - kNonceBytes),
         reinterpret_cast<const unsigned char*>(ad.constData()), static_cast<unsigned long long>(ad.size()),
         reinterpret_cast<const unsigned char*>(blob.constData()), reinterpret_cast<const unsigned char*>(key.constData()));
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(key);
     if (rc != 0 || plainLen != static_cast<unsigned long long>(bucket)) {
-        wipeBytes(padded);
+        synapsys::crypto::wipeOwned(padded);
         return std::nullopt;
     }
 
@@ -182,12 +179,12 @@ std::optional<QByteArray> SyncCrypto::open(const QByteArray& sk, const Envelope&
     size_t unpadded = 0;
     if (sodium_unpad(&unpadded, reinterpret_cast<const unsigned char*>(padded.constData()),
                      static_cast<size_t>(bucket), static_cast<size_t>(bucket)) != 0) {
-        wipeBytes(padded);
+        synapsys::crypto::wipeOwned(padded);
         return std::nullopt;
     }
 
     QByteArray plain = padded.left(static_cast<int>(unpadded));
-    wipeBytes(padded);
+    synapsys::crypto::wipeOwned(padded);
     return plain;
 }
 

@@ -1,4 +1,5 @@
 #include "LinkController.h"
+#include "src/crypto/SecretWipe.h"
 
 #include <QDebug>
 #include <QJsonDocument>
@@ -30,17 +31,6 @@ using synapsys::network::LocalVault;
 namespace synapsys::controller {
 
 namespace {
-    /**
-     * @brief Overwrites key material where it is, then empties it.
-     *
-     * In place, not after a detach: a detach would zero a fresh copy and
-     * leave the bytes in the buffer it shared. Every secret here is a buffer
-     * of its own (made by CPace, LinkWords, or copied deep).
-     */
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(const_cast<char*>(bytes.constData()), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     /** @brief A short reason the server passes on as it is, or the client's own word for it. */
     QString reasonOf(const QString& reason) {
@@ -139,13 +129,13 @@ void LinkController::setState(State state) {
 }
 
 void LinkController::clearLink() {
-    wipeBytes(secret_);
-    wipeBytes(isk_);
-    wipeBytes(macKey_);
+    synapsys::crypto::wipeShared(secret_);
+    synapsys::crypto::wipeShared(isk_);
+    synapsys::crypto::wipeShared(macKey_);
     cpace_.reset();
     writer_.reset();
     reader_.reset();
-    if (readerKey_) wipeBytes(*readerKey_);
+    if (readerKey_) synapsys::crypto::wipeShared(*readerKey_);
     readerKey_.reset();
     tagSent_ = false;
     peerTagOk_ = false;
@@ -270,7 +260,7 @@ void LinkController::onLinkFrame(quint32 magic, const QJsonObject& obj) {
         // Both send a share at once; the words are in it, and in nothing else.
         cpace_ = std::make_unique<CPace>();
         const QByteArray share = cpace_->start(secret_, sid_.toLatin1(), asNew ? CPace::Role::NewDevice : CPace::Role::OldDevice);
-        wipeBytes(secret_);
+        synapsys::crypto::wipeShared(secret_);
         if (share.isEmpty()) {
             fail(QStringLiteral("WORDS_MISMATCH"), 0, true, QStringLiteral("MISMATCH"));
             return;
@@ -355,7 +345,7 @@ void LinkController::onPayload(const QByteArray& payload) {
             }
 
             const QByteArray done = LinkTransfer::doneTag(macKey_, sid_, session_->dmDeviceId());
-            wipeBytes(macKey_);
+            synapsys::crypto::wipeShared(macKey_);
             sendHandshake({ {"t", "done"}, {"m", QString::fromLatin1(done.toBase64())} });
             setState(State::Finishing);
         }
@@ -468,7 +458,7 @@ void LinkController::onHandshake(const QJsonObject& msg) {
         };
 
         reader_ = std::make_unique<LinkTransfer::Reader>(isk_, expected, sink, progress);
-        wipeBytes(isk_);
+        synapsys::crypto::wipeShared(isk_);
         streaming_ = true;
         setState(State::Transferring);
         return;
@@ -486,9 +476,9 @@ void LinkController::onHandshake(const QJsonObject& msg) {
             return;
         }
         writer_.reset();
-        if (readerKey_) wipeBytes(*readerKey_);
+        if (readerKey_) synapsys::crypto::wipeShared(*readerKey_);
         readerKey_.reset();
-        wipeBytes(macKey_);
+        synapsys::crypto::wipeShared(macKey_);
         publishList();
         return;
     }
@@ -542,7 +532,7 @@ bool LinkController::accept(const QString& name) {
     writer_ = std::make_unique<LinkTransfer::Writer>(isk_, header, LinkTransfer::exportableFiles(account), readStore, names, progress);
     writer_->setDevicePlatforms(platforms);
     if (gateSource_) writer_->setGate(gateSource_());
-    wipeBytes(isk_);
+    synapsys::crypto::wipeShared(isk_);
 
     sendHandshake({ {"t", "go"} });
     setState(State::Transferring);

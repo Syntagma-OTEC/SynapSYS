@@ -29,7 +29,7 @@
 #include "src/ui/shell/Overlay.h"
 #include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
-#include "src/crypto/KeyWipe.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/prefs/VoiceSettings.h"
 
 #include <QCoreApplication>
@@ -80,8 +80,8 @@ DmCallController::DmCallController(VoiceController* voice, DmMessageController* 
       session_(session), prompts_(prompts) {}
 
 DmCallController::~DmCallController() {
-    voice::wipeKey(call_.key);
-    voice::wipeKey(offer_.key);
+    synapsys::crypto::wipeShared(call_.key);
+    synapsys::crypto::wipeShared(offer_.key);
 }
 
 void DmCallController::connectSignals() {
@@ -272,7 +272,7 @@ void DmCallController::connectSignals() {
     // Signed out or gone: nothing of a call survives it.
     connect(session_, &session::ClientSession::cleared, this, [this] {
         dismissOffer();
-        voice::wipeKey(call_.key);
+        synapsys::crypto::wipeShared(call_.key);
         call_ = Call{};
         compareOpen_ = compareAsked_ = false;
         compareWords_.clear();
@@ -325,10 +325,10 @@ void DmCallController::call(const QString& peer, bool video) {
     QByteArray encoded = c.key.toBase64();
     QJsonObject ring{ {"t", QStringLiteral("ring")}, {"id", c.id}, {"key", QString::fromLatin1(encoded)},
                       {"video", video}, {"at", QString::number(QDateTime::currentMSecsSinceEpoch())} };
-    voice::wipeKey(encoded);
+    synapsys::crypto::wipeShared(encoded);
     if (remote) ring["host"] = voice::callpeers::ringWord(host);
     if (!messages_->sendCallSignal(peer, ring)) {
-        voice::wipeKey(c.key);
+        synapsys::crypto::wipeShared(c.key);
         prompts_->warn(text("messageBox.call.title"), text("label.callNotSent"));
         return;
     }
@@ -377,8 +377,8 @@ void DmCallController::accept(bool withCamera) {
     Call c;
     c.peer = o.peer;
     c.id = o.id;
-    c.key = voice::ownedKey(o.key);
-    voice::wipeKey(o.key);
+    c.key = synapsys::crypto::ownedCopy(o.key);
+    synapsys::crypto::wipeShared(o.key);
     c.video = withCamera;
     c.hostedHere = o.hostedHere;
     c.answered = true;
@@ -430,7 +430,7 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
     if (type == QLatin1String("ring")) {
         QByteArray key = QByteArray::fromBase64(signal["key"].toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
         if (key.size() != 32) {
-            voice::wipeKey(key);
+            synapsys::crypto::wipeShared(key);
             return;
         }
 
@@ -441,7 +441,7 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
                 remember(id);
                 line(peer, QStringLiteral("missed"), false);
             }
-            voice::wipeKey(key);
+            synapsys::crypto::wipeShared(key);
             return;
         }
 
@@ -454,14 +454,14 @@ void DmCallController::onSignal(const QString& from, const QJsonObject& signal, 
                 remember(id);
                 line(peer, QStringLiteral("unavailable:") + aliasOf(peer), false);
             }
-            voice::wipeKey(key);
+            synapsys::crypto::wipeShared(key);
             return;
         }
 
         // A ring that comes again with an id already dealt with, or in hand, is dropped: no line, no card.
         if (!handled_.contains(id) && offer_.id != id && call_.id != id)
             onRing(peer, id, key, signal["video"].toBool(), signal["at"].toString().toLongLong(), host == Host::Mine);
-        voice::wipeKey(key);
+        synapsys::crypto::wipeShared(key);
         return;
     }
 
@@ -544,10 +544,10 @@ void DmCallController::onRing(const QString& from, const QString& id, const QByt
         }
         const bool withCamera = call_.video;
         remember(call_.id);
-        voice::wipeKey(call_.key);
+        synapsys::crypto::wipeShared(call_.key);
         call_ = Call{};
         ringTimer_->stop();
-        offer_ = { from, id, voice::ownedKey(key), video, {}, hostedHere };
+        offer_ = { from, id, synapsys::crypto::ownedCopy(key), video, {}, hostedHere };
         offer_.since.start();
         accept(withCamera);
         return;
@@ -561,8 +561,8 @@ void DmCallController::onRing(const QString& from, const QString& id, const QByt
         return;
     }
 
-    voice::wipeKey(offer_.key);
-    offer_ = { from, id, voice::ownedKey(key), video, {}, hostedHere };
+    synapsys::crypto::wipeShared(offer_.key);
+    offer_ = { from, id, synapsys::crypto::ownedCopy(key), video, {}, hostedHere };
     offer_.since.start();
     offerTimer_->start();
     tick_->start();
@@ -666,7 +666,7 @@ void DmCallController::finish() {
     compareKeys_.clear();
     compareWordsFor_.clear();
     remember(call_.id);
-    voice::wipeKey(call_.key);
+    synapsys::crypto::wipeShared(call_.key);
     call_ = Call{};
     cameraPending_ = false;
     ringTimer_->stop();
@@ -682,7 +682,7 @@ void DmCallController::finish() {
 
 void DmCallController::dismissOffer() {
     remember(offer_.id);
-    voice::wipeKey(offer_.key);
+    synapsys::crypto::wipeShared(offer_.key);
     offer_ = Offer{};
     offerTimer_->stop();
     ring_->stop();

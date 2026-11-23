@@ -169,6 +169,10 @@ namespace synapsys::network {
         bool startStreams();
         bool takeRecords(bool lastMessage);
         Status fail(const QString& why);
+
+        /** @brief Wipes the keys, buffers, entries and stream states this peer holds. */
+        void wipeSecrets();
+
         void updateStatus();
 
         Role role_;

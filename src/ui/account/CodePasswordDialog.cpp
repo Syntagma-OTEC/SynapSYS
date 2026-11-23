@@ -125,7 +125,7 @@ CodePasswordDialog::~CodePasswordDialog() {
     QClipboard* clipboard = QApplication::clipboard();
     if (!code_.isEmpty() && clipboard->text() == code_) clipboard->clear();
     password_->clear();
-    synapsys::ui::wipeInPlace(code_);
+    synapsys::crypto::wipeShared(code_);
 }
 
 void CodePasswordDialog::submit() {

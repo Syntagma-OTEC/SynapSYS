@@ -46,6 +46,8 @@
 
 #pragma once
 
+#include "src/crypto/SecretWipe.h"
+
 #include <QByteArray>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
@@ -329,8 +331,6 @@ private:
     QHash<quint32, QList<QByteArray>> sksFor(const QList<syncwire::ReadEntry>& rows);
     static void wipeSks(const QHash<quint32, QList<QByteArray>>& sks);
 
-    /** @brief Zeroes the bytes every copy of @p bytes shares (no detach). */
-    static void wipeShared(const QByteArray& bytes);
 
     /** @brief Checks one entry a sibling handed over. */
     static Opened openPeerEntry(const network::SyncPeer::Entry& entry);
@@ -583,7 +583,7 @@ void SyncLogController::runWorker(std::function<R()> work, std::function<void(R)
         workers_.removeAll(watcher);
         watcher->deleteLater();
         if (workers_.isEmpty()) {
-            for (const QByteArray& key : staleKeys_) wipeShared(key);
+            for (const QByteArray& key : staleKeys_) synapsys::crypto::zeroShared(key);
             staleKeys_.clear();
         }
         // Stopped meanwhile, or started again for another account: what it made is not this run's.

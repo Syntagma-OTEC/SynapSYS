@@ -1,4 +1,5 @@
 #include "DmIdentityService.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/vault/LocalVault.h"
 
@@ -9,10 +10,6 @@
 #include <stdexcept>
 
 namespace {
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     /** @brief Base64 of exactly @p size bytes, or empty. */
     QByteArray strictBytes(const QJsonValue& value, int size) {
@@ -20,7 +17,7 @@ namespace {
         auto decoded = QByteArray::fromBase64Encoding(value.toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
         if (!decoded) return {};
         if (decoded.decoded.size() != size) {
-            wipeBytes(decoded.decoded);
+            synapsys::crypto::wipeOwned(decoded.decoded);
             return {};
         }
         return decoded.decoded;
@@ -150,8 +147,8 @@ std::optional<DmIdentityService::Identity> DmIdentityService::fromJson(const QJs
                              reinterpret_cast<unsigned char*>(remade.data()),
                              reinterpret_cast<const unsigned char*>(seed.constData()));
     const bool same = sodium_memcmp(remade.constData(), out.signPrivateKey.constData(), static_cast<size_t>(remade.size())) == 0;
-    wipeBytes(seed);
-    wipeBytes(remade);
+    synapsys::crypto::wipeOwned(seed);
+    synapsys::crypto::wipeOwned(remade);
     if (!same) {
         wipe(out);
         return std::nullopt;
@@ -160,8 +157,8 @@ std::optional<DmIdentityService::Identity> DmIdentityService::fromJson(const QJs
 }
 
 void DmIdentityService::wipe(Identity& identity) {
-    wipeBytes(identity.dhPrivateKey);
-    wipeBytes(identity.signPrivateKey);
+    synapsys::crypto::wipeOwned(identity.dhPrivateKey);
+    synapsys::crypto::wipeOwned(identity.signPrivateKey);
 }
 
 void DmIdentityService::remove(const QString& accountId) {

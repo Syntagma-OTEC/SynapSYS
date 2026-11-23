@@ -1,4 +1,5 @@
 #include "CodeRecoveryController.h"
+#include "src/crypto/SecretWipe.h"
 
 #include <QDebug>
 #include <QFutureWatcher>
@@ -30,21 +31,6 @@ namespace CodeWraps = synapsys::network::CodeWraps;
 namespace synapsys::controller {
 
 namespace {
-    void wipeString(QString& secret) {
-        if (!secret.isEmpty()) {
-            secret.detach();
-            sodium_memzero(secret.data(), static_cast<size_t>(secret.size()) * sizeof(QChar));
-        }
-        secret.clear();
-    }
-
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) {
-            bytes.detach();
-            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        }
-        bytes.clear();
-    }
 
     qint64 nowMs() { return QDateTime::currentMSecsSinceEpoch(); }
 
@@ -78,7 +64,7 @@ void CodeRecoveryController::connectSignals() {
     connect(messageController_, &MessageController::backupRecoveryAnswered, this, &CodeRecoveryController::onRecoveryAnswered);
     connect(messageController_, &MessageController::recoveryFailed, this, [this](const QString&) {
         submittedAccount_.clear();
-        wipeString(submittedCode_);
+        synapsys::crypto::wipeOwned(submittedCode_);
     });
     connect(messageController_, &MessageController::backupCodeOpened, this, &CodeRecoveryController::onCodeOpened);
     connect(messageController_, &MessageController::deviceFrame, this, &CodeRecoveryController::onDeviceFrame);
@@ -173,10 +159,10 @@ void CodeRecoveryController::fail(const QString& error) {
     fetching_ = publishing_ = openWaiting_ = deriving_ = false;
 
     // Whatever it held goes, on every path: the token, the code, what it opened, the password's credential.
-    wipeBytes(admit_);
+    synapsys::crypto::wipeOwned(admit_);
     admitAtMs_ = 0;
-    wipeString(openCode_);
-    wipeString(credential_);
+    synapsys::crypto::wipeOwned(openCode_);
+    synapsys::crypto::wipeOwned(credential_);
     if (restored_) restored_->wipe();
     restored_.reset();
     installed_ = false;
@@ -193,7 +179,7 @@ void CodeRecoveryController::clearError() {
 
 void CodeRecoveryController::wipeHeld() {
     heldAccount_.clear();
-    wipeString(heldCode_);
+    synapsys::crypto::wipeOwned(heldCode_);
     if (held_) held_->wipe();
     held_.reset();
     heldAtMs_ = 0;
@@ -203,12 +189,12 @@ void CodeRecoveryController::wipeHeld() {
 void CodeRecoveryController::resetPending(bool keepHeld) {
     ++generation_;
     submittedAccount_.clear();
-    wipeString(submittedCode_);
+    synapsys::crypto::wipeOwned(submittedCode_);
     if (!keepHeld) wipeHeld();
-    wipeString(openCode_);
-    wipeBytes(admit_);
+    synapsys::crypto::wipeOwned(openCode_);
+    synapsys::crypto::wipeOwned(admit_);
     admitAtMs_ = 0;
-    wipeString(credential_);
+    synapsys::crypto::wipeOwned(credential_);
     if (restored_) restored_->wipe();
     restored_.reset();
     installed_ = followUp_ = openWaiting_ = deriving_ = false;
@@ -257,8 +243,8 @@ bool CodeRecoveryController::openWithCode(const QString& code, const QString& pa
     if (busy() || session_->dmAccountId().isEmpty()) return false;
 
     error_.clear();
-    wipeString(openCode_);
-    wipeString(credential_);
+    synapsys::crypto::wipeOwned(openCode_);
+    synapsys::crypto::wipeOwned(credential_);
     openCode_ = synapsys::auth::normalizedBackupCode(code);
     fromRecovery_ = false;
     setState(State::Opening);
@@ -269,7 +255,7 @@ bool CodeRecoveryController::openWithCode(const QString& code, const QString& pa
         const quint64 generation = generation_;
         socketManager_->credentialsFor({ password }, this, [this, generation](QStringList hashes) {
             if (generation != generation_ || state_ != State::Opening || !deriving_) {
-                for (QString& h : hashes) wipeString(h);
+                for (QString& h : hashes) synapsys::crypto::wipeOwned(h);
                 return;
             }
             deriving_ = false;
@@ -306,7 +292,7 @@ void CodeRecoveryController::continueOpen() {
 
 void CodeRecoveryController::noteRecoverySubmitted(const QString& accountId, const QString& code) {
     submittedAccount_ = accountId;
-    wipeString(submittedCode_);
+    synapsys::crypto::wipeOwned(submittedCode_);
     submittedCode_ = synapsys::auth::normalizedBackupCode(code);
 }
 
@@ -324,7 +310,7 @@ void CodeRecoveryController::onRecoveryAnswered(const QJsonObject& answer) {
 
     // A code from before recovery on any device: the account is back, its history is not here.
     if (!held_) {
-        wipeString(heldCode_);
+        synapsys::crypto::wipeOwned(heldCode_);
         heldNoWrap_ = true;
     }
 }
@@ -357,7 +343,7 @@ void CodeRecoveryController::onDeviceUnlinked() {
     held_.reset();
     heldAccount_.clear();
     unwrap(opening, code);
-    wipeString(code);
+    synapsys::crypto::wipeOwned(code);
     opening.wipe();
 }
 
@@ -367,13 +353,13 @@ void CodeRecoveryController::onCodeOpened(const QJsonObject& answer) {
     QString code = std::exchange(openCode_, QString());
     std::optional<CodeWraps::Opening> opening = CodeWraps::Opening::fromJson(answer);
     if (!opening) {
-        wipeString(code);
+        synapsys::crypto::wipeOwned(code);
         const QString error = answer.value("error").toString();
         fail(error.isEmpty() ? QStringLiteral("BAD_WRAP") : error);
         return;
     }
     unwrap(*opening, code);
-    wipeString(code);
+    synapsys::crypto::wipeOwned(code);
     opening->wipe();
 }
 
@@ -385,7 +371,7 @@ void CodeRecoveryController::unwrap(const CodeWraps::Opening& opening, const QSt
     emit progressChanged();
 
     // The admit token stays here; the rest goes to the worker, which wipes it.
-    wipeBytes(admit_);
+    synapsys::crypto::wipeOwned(admit_);
     admit_ = QByteArray(opening.admit.constData(), opening.admit.size());
     admitAtMs_ = nowMs();
 
@@ -418,20 +404,20 @@ void CodeRecoveryController::unwrap(const CodeWraps::Opening& opening, const QSt
         } catch (const std::exception& e) {
             qWarning() << "Recovery with a backup code: the code's key could not be derived:" << e.what();
         }
-        wipeString(*typed);
+        synapsys::crypto::wipeOwned(*typed);
         if (!ck) {
             out.error = QStringLiteral("BAD_WRAP");
             return out;
         }
 
         std::optional<QByteArray> plain = CodeWraps::openKeyring(*ck, wrap->keyring.blob, wrap->keyring.version, serverKey, userId);
-        wipeBytes(*ck);
+        synapsys::crypto::wipeOwned(*ck);
         if (!plain) {
             out.error = QStringLiteral("BAD_WRAP");
             return out;
         }
         out.restored = CodeWraps::parseKeyringPlaintext(*plain);
-        wipeBytes(*plain);
+        synapsys::crypto::wipeOwned(*plain);
 
         // The keys, and the identity the list is signed with: without it nothing comes here.
         if (!out.restored) out.error = QStringLiteral("BAD_WRAP");
@@ -534,7 +520,7 @@ void CodeRecoveryController::onDeviceFrame(quint32 magic, const QJsonObject& obj
 
     // Linked already (the list went through, its answer lost with a connection): the token is spent.
     if (magic == MAGIC_DEVICE_HELLO_RESPONSE && obj.value("state").toString() == QLatin1String("linked")) {
-        wipeBytes(admit_);
+        synapsys::crypto::wipeOwned(admit_);
         fetching_ = publishing_ = false;
         if (!installed_) {
             fail(QStringLiteral("ALREADY_LINKED"));
@@ -570,7 +556,7 @@ void CodeRecoveryController::onDeviceFrame(quint32 magic, const QJsonObject& obj
         }
 
         // On the list: the token is spent, and HELLO now answers linked; the log is read from its start.
-        wipeBytes(admit_);
+        synapsys::crypto::wipeOwned(admit_);
         percent_ = -1;
         setState(State::Restoring);
         emit progressChanged();
@@ -619,7 +605,7 @@ void CodeRecoveryController::publishWithSelf(const DeviceList& stored, const QHa
 
     // On it already (the list went through, its answer lost): HELLO says so.
     if (stored.ids.contains(self)) {
-        wipeBytes(admit_);
+        synapsys::crypto::wipeOwned(admit_);
         percent_ = -1;
         setState(State::Restoring);
         emit progressChanged();
@@ -681,7 +667,7 @@ void CodeRecoveryController::onFirstReadDone() {
 void CodeRecoveryController::finishCodes() {
     // The password for what follows: typed with the code (B), or the sign-in's.
     QString credential = credential_.isEmpty() ? socketManager_->takeLoginCredential() : std::exchange(credential_, QString());
-    const auto wipeCredential = qScopeGuard([&credential] { wipeString(credential); });
+    const auto wipeCredential = qScopeGuard([&credential] { synapsys::crypto::wipeOwned(credential); });
 
     // A device made room: it knew the code key, which opens the keyring wrap, so the rest of a removal
     // follows (new SK and CK, codes wrapping them, the keys to the others); its codes page says it made

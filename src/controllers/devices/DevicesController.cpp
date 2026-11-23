@@ -1,4 +1,5 @@
 #include "DevicesController.h"
+#include "src/crypto/SecretWipe.h"
 
 #include <QDebug>
 #include <QJsonObject>
@@ -25,14 +26,6 @@ using synapsys::network::DeviceNames;
 namespace synapsys::controller {
 
 namespace {
-    /** @brief Overwrites a secret held in a string, then empties it. */
-    void wipeString(QString& secret) {
-        if (!secret.isEmpty()) {
-            secret.detach();
-            sodium_memzero(secret.data(), static_cast<size_t>(secret.size()) * sizeof(QChar));
-        }
-        secret.clear();
-    }
 
     /**
      * @brief The account-keys control, with as many older SKs as fit an own-device marker.
@@ -153,7 +146,7 @@ void DevicesController::resetPending() {
     publishing_.reset();
     retriedStale_ = false;
     fetching_ = false;
-    wipeString(credential_);
+    synapsys::crypto::wipeOwned(credential_);
     next_.wipe();
     next_ = AccountKeys::Keys{};
     nextInstalled_ = false;
@@ -502,7 +495,7 @@ void DevicesController::finishRemoval(bool codesCleared) {
         reissueFor_ = gone;
         socketManager_->sendBackupCodeRegenerate(credential_);
     } else {
-        wipeString(credential_);
+        synapsys::crypto::wipeOwned(credential_);
         roomMade_ = false;
     }
     setState(State::Idle);
@@ -513,7 +506,7 @@ void DevicesController::finishRemoval(bool codesCleared) {
 void DevicesController::endReissue() {
     reissueFor_.clear();
     roomMade_ = false;
-    wipeString(credential_);
+    synapsys::crypto::wipeOwned(credential_);
 }
 
 void DevicesController::resendUnackedKeys() {
@@ -590,7 +583,7 @@ void DevicesController::failRemoval(const QString& error) {
     retriedStale_ = false;
     rewrapping_ = false;
     roomMade_ = false;
-    wipeString(credential_);
+    synapsys::crypto::wipeOwned(credential_);
     setState(State::Idle);
     emit failed(QStringLiteral("remove"), error);
 }

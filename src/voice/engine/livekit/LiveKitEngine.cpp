@@ -10,6 +10,7 @@
 
 #include <QDebug>
 #include <QRandomGenerator>
+#include <sodium.h>
 #include <QTimer>
 
 #include <algorithm>
@@ -169,8 +170,7 @@ namespace {
 
     /** @brief Zeroes @p bytes in a way the compiler may not leave out. */
     void wipe(std::vector<std::uint8_t>& bytes) {
-        volatile std::uint8_t* p = bytes.data();
-        for (std::size_t i = 0; i < bytes.size(); ++i) p[i] = 0;
+        sodium_memzero(bytes.data(), bytes.size());
     }
 
     /** @brief The SDK is set up once for the process, while any engine lives, and taken down after the last. */

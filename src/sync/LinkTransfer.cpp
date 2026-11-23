@@ -1,4 +1,5 @@
 #include "LinkTransfer.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/crypto/DeviceIdentity.h"
 #include "src/vault/LocalVault.h"
@@ -23,11 +24,6 @@ namespace {
 
     constexpr int kStreamHeaderBytes = crypto_secretstream_xchacha20poly1305_HEADERBYTES;
     constexpr int kStreamABytes = crypto_secretstream_xchacha20poly1305_ABYTES;
-
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     void appendRecord(QByteArray& out, char type, const QByteArray& bytes) {
         out += type;
@@ -241,19 +237,19 @@ LinkTransfer::Writer::Writer(const QByteArray& isk, const Header& header, const 
     streamHeader_ = QByteArray(kStreamHeaderBytes, 0);
     crypto_secretstream_xchacha20poly1305_init_push(&state_, reinterpret_cast<unsigned char*>(streamHeader_.data()),
                                                     reinterpret_cast<const unsigned char*>(key.constData()));
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(key);
 
     for (const Entry& e : entries_) total_ += qMax<qint64>(0, e.sizeHint);
 }
 
 LinkTransfer::Writer::~Writer() {
-    wipeBytes(itemBytes_);
+    synapsys::crypto::wipeOwned(itemBytes_);
     sodium_memzero(&state_, sizeof(state_));
 }
 
 void LinkTransfer::Writer::fail(const QString& why) {
     if (error_.isEmpty()) error_ = why;
-    wipeBytes(itemBytes_);
+    synapsys::crypto::wipeOwned(itemBytes_);
     sodium_memzero(&state_, sizeof(state_));
 }
 
@@ -387,7 +383,7 @@ QByteArray LinkTransfer::Writer::next() {
             done_ += slice;
 
             if (itemOffset_ >= itemBytes_.size()) {
-                wipeBytes(itemBytes_);
+                synapsys::crypto::wipeOwned(itemBytes_);
                 itemOpen_ = false;
                 ++items_;
             }
@@ -419,7 +415,7 @@ QByteArray LinkTransfer::Writer::next() {
         nullptr, 0,
         lastMessage ? crypto_secretstream_xchacha20poly1305_TAG_FINAL : crypto_secretstream_xchacha20poly1305_TAG_MESSAGE);
     out.resize(offset + static_cast<int>(cipherLen));
-    wipeBytes(plain);
+    synapsys::crypto::wipeOwned(plain);
 
     if (lastMessage) {
         finished_ = true;
@@ -442,8 +438,8 @@ LinkTransfer::Reader::Reader(const QByteArray& isk, const Header& expected, Sink
 }
 
 LinkTransfer::Reader::~Reader() {
-    wipeBytes(key_);
-    wipeBytes(itemBytes_);
+    synapsys::crypto::wipeOwned(key_);
+    synapsys::crypto::wipeOwned(itemBytes_);
     sodium_memzero(&state_, sizeof(state_));
 }
 
@@ -452,8 +448,8 @@ LinkTransfer::Reader::Status LinkTransfer::Reader::fail(const QString& why) {
         status_ = Status::Failed;
         error_ = why;
     }
-    wipeBytes(key_);
-    wipeBytes(itemBytes_);
+    synapsys::crypto::wipeOwned(key_);
+    synapsys::crypto::wipeOwned(itemBytes_);
     sodium_memzero(&state_, sizeof(state_));
     return status_;
 }
@@ -470,7 +466,7 @@ LinkTransfer::Reader::Status LinkTransfer::Reader::consume(const QByteArray& pay
                 &state_, reinterpret_cast<const unsigned char*>(payload.constData()),
                 reinterpret_cast<const unsigned char*>(key_.constData())) != 0)
             return fail(QStringLiteral("bad stream header"));
-        wipeBytes(key_);
+        synapsys::crypto::wipeOwned(key_);
         started_ = true;
         offset = kStreamHeaderBytes;
     }
@@ -490,7 +486,7 @@ LinkTransfer::Reader::Status LinkTransfer::Reader::consume(const QByteArray& pay
 
     const bool lastMessage = tag == crypto_secretstream_xchacha20poly1305_TAG_FINAL;
     if (!lastMessage && tag != crypto_secretstream_xchacha20poly1305_TAG_MESSAGE) {
-        wipeBytes(plain);
+        synapsys::crypto::wipeOwned(plain);
         return fail(QStringLiteral("unexpected stream tag"));
     }
 
@@ -499,11 +495,11 @@ LinkTransfer::Reader::Status LinkTransfer::Reader::consume(const QByteArray& pay
     bool ended = false;
     while (pos < plain.size()) {
         if (ended) {
-            wipeBytes(plain);
+            synapsys::crypto::wipeOwned(plain);
             return fail(QStringLiteral("records after the end"));
         }
         if (plain.size() - pos < kRecordHeaderBytes) {
-            wipeBytes(plain);
+            synapsys::crypto::wipeOwned(plain);
             return fail(QStringLiteral("truncated record"));
         }
 
@@ -513,7 +509,7 @@ LinkTransfer::Reader::Status LinkTransfer::Reader::consume(const QByteArray& pay
         length = qFromBigEndian(length);
         pos += kRecordHeaderBytes;
         if (length > static_cast<quint32>(plain.size() - pos)) {
-            wipeBytes(plain);
+            synapsys::crypto::wipeOwned(plain);
             return fail(QStringLiteral("truncated record"));
         }
 
@@ -522,12 +518,12 @@ LinkTransfer::Reader::Status LinkTransfer::Reader::consume(const QByteArray& pay
 
         const bool lastInFinal = lastMessage && pos == plain.size();
         if (!record(type, bytes, lastInFinal)) {
-            wipeBytes(plain);
+            synapsys::crypto::wipeOwned(plain);
             return status_;
         }
         if (type == 'F') ended = true;
     }
-    wipeBytes(plain);
+    synapsys::crypto::wipeOwned(plain);
 
     if (lastMessage && !ended) return fail(QStringLiteral("final message without an end record"));
     if (ended) status_ = Status::Finished;
@@ -629,7 +625,7 @@ bool LinkTransfer::Reader::record(char type, const QByteArray& bytes, bool lastI
 
 bool LinkTransfer::Reader::completeItem() {
     std::optional<QJsonObject> json = parseObject(itemBytes_);
-    wipeBytes(itemBytes_);
+    synapsys::crypto::wipeOwned(itemBytes_);
     itemOpen_ = false;
     if (!json) return refuse(QStringLiteral("item is not a JSON object"));
 

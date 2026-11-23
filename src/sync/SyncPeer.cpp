@@ -1,4 +1,5 @@
 #include "SyncPeer.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/shared/SecureProtocol.h"
 
@@ -14,11 +15,6 @@ namespace {
     constexpr int kStreamHeaderBytes = crypto_secretstream_xchacha20poly1305_HEADERBYTES;
     constexpr int kStreamABytes = crypto_secretstream_xchacha20poly1305_ABYTES;
     constexpr int kAeadABytes = crypto_aead_xchacha20poly1305_ietf_ABYTES;
-
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
-    }
 
     void appendRecord(QByteArray& out, char type, const QByteArray& bytes) {
         out += type;
@@ -73,12 +69,17 @@ SyncPeer::SyncPeer(const QByteArray& sk, quint32 skv, const QString& ownDeviceId
 }
 
 SyncPeer::~SyncPeer() {
-    wipeBytes(sk_);
-    wipeBytes(authKey_);
-    wipeBytes(pullKey_);
-    wipeBytes(outBuffer_);
-    wipeBytes(inBuffer_);
-    for (Entry& e : entries_) wipeBytes(e.plaintext);
+    wipeSecrets();
+}
+
+void SyncPeer::wipeSecrets() {
+    synapsys::crypto::wipeOwned(sk_);
+    synapsys::crypto::wipeOwned(authKey_);
+    synapsys::crypto::wipeOwned(pullKey_);
+    synapsys::crypto::wipeOwned(outBuffer_);
+    synapsys::crypto::wipeOwned(inBuffer_);
+    for (Entry& e : entries_) synapsys::crypto::wipeOwned(e.plaintext);
+    entries_.clear();
     sodium_memzero(&push_, sizeof(push_));
     sodium_memzero(&pull_, sizeof(pull_));
 }
@@ -88,15 +89,7 @@ SyncPeer::Status SyncPeer::fail(const QString& why) {
         status_ = Status::Failed;
         error_ = why;
     }
-    wipeBytes(sk_);
-    wipeBytes(authKey_);
-    wipeBytes(pullKey_);
-    wipeBytes(outBuffer_);
-    wipeBytes(inBuffer_);
-    for (Entry& e : entries_) wipeBytes(e.plaintext);
-    entries_.clear();
-    sodium_memzero(&push_, sizeof(push_));
-    sodium_memzero(&pull_, sizeof(pull_));
+    wipeSecrets();
     return status_;
 }
 
@@ -136,7 +129,7 @@ QByteArray SyncPeer::hello() {
         reinterpret_cast<const unsigned char*>(ad.constData()), static_cast<unsigned long long>(ad.size()),
         nullptr, reinterpret_cast<const unsigned char*>(ownNonce_.constData()),
         reinterpret_cast<const unsigned char*>(authKey_.constData()));
-    wipeBytes(plain);
+    synapsys::crypto::wipeOwned(plain);
 
     QJsonObject h;
     h["t"] = QStringLiteral("hello");
@@ -198,7 +191,7 @@ bool SyncPeer::acceptHello(const QByteArray& payload) {
         reinterpret_cast<const unsigned char*>(nonce->constData()),
         reinterpret_cast<const unsigned char*>(authKey_.constData()));
     if (rc != 0) {
-        wipeBytes(plain);
+        synapsys::crypto::wipeOwned(plain);
         fail(QStringLiteral("hello does not open (another key, tampered or replayed)"));
         return false;
     }
@@ -206,7 +199,7 @@ bool SyncPeer::acceptHello(const QByteArray& payload) {
 
     // The peer's heads, strictly.
     const QJsonDocument headsDoc = QJsonDocument::fromJson(plain);
-    wipeBytes(plain);
+    synapsys::crypto::wipeOwned(plain);
     const QJsonObject heads = headsDoc.object();
     if (!headsDoc.isObject() || heads.size() > kMaxHeads) {
         fail(QStringLiteral("malformed heads"));
@@ -237,10 +230,10 @@ bool SyncPeer::startStreams() {
     QByteArray k = SyncCrypto::peerKey(sk_, ownId_, ownNonce_, peerId_, peerNonce_);
     QByteArray pushKey = streamKey(k, ownId_);
     pullKey_ = streamKey(k, peerId_);
-    wipeBytes(k);
+    synapsys::crypto::wipeOwned(k);
     if (pushKey.size() != crypto_secretstream_xchacha20poly1305_KEYBYTES
         || pullKey_.size() != crypto_secretstream_xchacha20poly1305_KEYBYTES) {
-        wipeBytes(pushKey);
+        synapsys::crypto::wipeOwned(pushKey);
         fail(QStringLiteral("no stream keys"));
         return false;
     }
@@ -248,11 +241,11 @@ bool SyncPeer::startStreams() {
     pushHeader_ = QByteArray(kStreamHeaderBytes, 0);
     crypto_secretstream_xchacha20poly1305_init_push(&push_, reinterpret_cast<unsigned char*>(pushHeader_.data()),
                                                     reinterpret_cast<const unsigned char*>(pushKey.constData()));
-    wipeBytes(pushKey);
+    synapsys::crypto::wipeOwned(pushKey);
 
     // SK and K_auth are of no further use here.
-    wipeBytes(sk_);
-    wipeBytes(authKey_);
+    synapsys::crypto::wipeOwned(sk_);
+    synapsys::crypto::wipeOwned(authKey_);
     status_ = Status::Open;
     return true;
 }
@@ -265,7 +258,7 @@ bool SyncPeer::push(SyncCrypto::Kind kind, const QByteArray& plaintext) {
     QByteArray bytes(1, static_cast<char>(kind));
     bytes += plaintext;
     appendRecord(outBuffer_, 'E', bytes);
-    wipeBytes(bytes);
+    synapsys::crypto::wipeOwned(bytes);
     ++pushed_;
     return true;
 }
@@ -292,7 +285,7 @@ QByteArray SyncPeer::next() {
     const int take = qMin(capacity, static_cast<int>(outBuffer_.size()));
     QByteArray chunk = outBuffer_.left(take);
     QByteArray rest = outBuffer_.mid(take);
-    wipeBytes(outBuffer_);
+    synapsys::crypto::wipeOwned(outBuffer_);
     outBuffer_ = rest;
     const bool last = finishing_ && outBuffer_.isEmpty();
 
@@ -307,7 +300,7 @@ QByteArray SyncPeer::next() {
         nullptr, 0,
         last ? crypto_secretstream_xchacha20poly1305_TAG_FINAL : crypto_secretstream_xchacha20poly1305_TAG_MESSAGE);
     out.resize(offset + static_cast<int>(cipherLen));
-    wipeBytes(chunk);
+    synapsys::crypto::wipeOwned(chunk);
     pushStarted_ = true;
 
     if (last) {
@@ -332,7 +325,7 @@ SyncPeer::Status SyncPeer::consume(const QByteArray& payload) {
                 &pull_, reinterpret_cast<const unsigned char*>(payload.constData()),
                 reinterpret_cast<const unsigned char*>(pullKey_.constData())) != 0)
             return fail(QStringLiteral("bad stream header"));
-        wipeBytes(pullKey_);
+        synapsys::crypto::wipeOwned(pullKey_);
         offset = kStreamHeaderBytes;
     }
 
@@ -345,7 +338,7 @@ SyncPeer::Status SyncPeer::consume(const QByteArray& payload) {
             &pull_, reinterpret_cast<unsigned char*>(plain.data()), &plainLen, &tag,
             reinterpret_cast<const unsigned char*>(payload.constData() + offset),
             static_cast<unsigned long long>(cipherLen), nullptr, 0) != 0) {
-        wipeBytes(plain);
+        synapsys::crypto::wipeOwned(plain);
         return fail(QStringLiteral("payload does not open (tampered, replayed, reordered or another key)"));
     }
     plain.resize(static_cast<int>(plainLen));
@@ -353,12 +346,12 @@ SyncPeer::Status SyncPeer::consume(const QByteArray& payload) {
 
     const bool lastMessage = tag == crypto_secretstream_xchacha20poly1305_TAG_FINAL;
     if (!lastMessage && tag != crypto_secretstream_xchacha20poly1305_TAG_MESSAGE) {
-        wipeBytes(plain);
+        synapsys::crypto::wipeOwned(plain);
         return fail(QStringLiteral("unexpected stream tag"));
     }
 
     inBuffer_ += plain;
-    wipeBytes(plain);
+    synapsys::crypto::wipeOwned(plain);
     if (!takeRecords(lastMessage)) return status_;
 
     updateStatus();
@@ -417,7 +410,7 @@ bool SyncPeer::takeRecords(bool lastMessage) {
 
     // What is left waits for the next message (wiped as it moves).
     QByteArray rest = inBuffer_.mid(pos);
-    wipeBytes(inBuffer_);
+    synapsys::crypto::wipeOwned(inBuffer_);
     inBuffer_ = rest;
 
     if (ended && (!lastMessage || !inBuffer_.isEmpty())) {

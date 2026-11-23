@@ -178,7 +178,7 @@ void ApoptosisStep::clearCode() {
     // buffers themselves are overwritten, not a copy of them.
     codeBox_->clear();
     password_->clear();
-    for (QString* secret : { &code_, &ownPassword_ }) synapsys::ui::wipeInPlace(*secret);
+    for (QString* secret : { &code_, &ownPassword_ }) synapsys::crypto::wipeShared(*secret);
     own_ = false;
     written_->setChecked(false);
     error_->hide();
@@ -211,8 +211,8 @@ void ApoptosisStep::chooseOwn() {
     const QString chosenCode = dialog.code();
     const QString chosenPassword = dialog.password();
     codeBox_->setText(tr("label.ownChosen"));
-    synapsys::ui::wipeInPlace(code_);
-    synapsys::ui::wipeInPlace(ownPassword_);
+    synapsys::crypto::wipeShared(code_);
+    synapsys::crypto::wipeShared(ownPassword_);
     code_ = QString(chosenCode.constData(), chosenCode.size());
     ownPassword_ = QString(chosenPassword.constData(), chosenPassword.size());
     own_ = true;

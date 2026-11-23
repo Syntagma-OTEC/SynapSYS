@@ -1,4 +1,5 @@
 #include "VaultRotation.h"
+#include "src/crypto/SecretWipe.h"
 #include "LocalVault.h"
 
 #include <QCoreApplication>
@@ -46,13 +47,6 @@ namespace {
         return *p;
     }
 
-    void wipe(QByteArray& bytes) {
-        if (!bytes.isEmpty()) {
-            bytes.detach();
-            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        }
-        bytes.clear();
-    }
 }
 
 void VaultRotation::start(const QString& accountId, const QByteArray& currentKey, const QList<QByteArray>& oldKeys) {
@@ -74,8 +68,8 @@ void VaultRotation::start(const QString& accountId, const QByteArray& currentKey
         } catch (const std::exception& e) {
             qWarning() << "Local keys: sealing again stopped:" << e.what();
         }
-        wipe(*key);
-        for (QByteArray& old : *olds) wipe(old);
+        synapsys::crypto::wipeOwned(*key);
+        for (QByteArray& old : *olds) synapsys::crypto::wipeOwned(old);
     });
 }
 

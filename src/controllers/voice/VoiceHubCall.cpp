@@ -18,7 +18,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/voice/call/CallPeers.h"
-#include "src/crypto/KeyWipe.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/prefs/VoiceSettings.h"
 #include "src/voice/net/VoiceTunnel.h"
 
@@ -282,7 +282,7 @@ VoiceController::KeyTake VoiceController::takeHubKey(const QJsonObject& obj) {
     hub_.keySigOrder.append(keySig);
     if (hub_.keySigOrder.size() > kHubKeysRemembered) hub_.keySigs.remove(hub_.keySigOrder.takeFirst());
     engine_->setKey(*key, index);
-    voice::wipeKey(*key);
+    synapsys::crypto::wipeShared(*key);
     return KeyTake::Taken;
 }
 

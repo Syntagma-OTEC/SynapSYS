@@ -138,7 +138,7 @@ void LockPage::submit() {
     password_->clear();
     setBusy(true);
     emit unlockRequested(password);
-    synapsys::ui::wipeInPlace(password);
+    synapsys::crypto::wipeShared(password);
 }
 
 void LockPage::refit() {

@@ -89,10 +89,6 @@ namespace {
 
 // --- Keys ---
 
-void SyncLogController::wipeShared(const QByteArray& bytes) {
-    if (!bytes.isEmpty()) sodium_memzero(const_cast<char*>(bytes.constData()), static_cast<size_t>(bytes.size()));
-}
-
 QHash<quint32, QList<QByteArray>> SyncLogController::sksFor(const QList<syncwire::ReadEntry>& rows) {
     AccountKeys::Keys k = keys();
 
@@ -116,7 +112,7 @@ QHash<quint32, QList<QByteArray>> SyncLogController::sksFor(const QList<syncwire
 
 void SyncLogController::wipeSks(const QHash<quint32, QList<QByteArray>>& sks) {
     for (const QList<QByteArray>& list : sks)
-        for (const QByteArray& sk : list) wipeShared(sk);
+        for (const QByteArray& sk : list) synapsys::crypto::zeroShared(sk);
 }
 
 SyncLogController::Opened SyncLogController::openRow(const syncwire::ReadEntry& row, const QList<QByteArray>& sks,
@@ -150,7 +146,7 @@ SyncLogController::Opened SyncLogController::openRow(const syncwire::ReadEntry& 
     // A page: read here, its tag the writer's over its compaction id and index.
     if (row.kind == Kind::SnapshotPage) {
         auto page = network::SyncSnapshot::readPage(*plain);
-        wipeShared(*plain);
+        synapsys::crypto::zeroShared(*plain);
         if (!page) return o;
         if (SyncCrypto::tag(SyncCrypto::tagKey(usedSk), SyncLink::pageTagKey(page->compactionId, page->index)) != row.tag)
             return o;
@@ -342,9 +338,9 @@ void SyncLogController::stop() {
         t->stop();
 
     // Nothing of the account stays in memory: the key's bytes go wherever a copy shares them.
-    wipeShared(masterKey_);
+    synapsys::crypto::zeroShared(masterKey_);
     masterKey_.clear();
-    for (const QByteArray& stale : staleKeys_) wipeShared(stale);
+    for (const QByteArray& stale : staleKeys_) synapsys::crypto::zeroShared(stale);
     staleKeys_.clear();
     for (const auto& adapter : adapters_) adapter->invalidate();
     accountId_.clear();
@@ -478,7 +474,7 @@ void SyncLogController::onMasterKeyReplaced() {
     if (!active_ || session_->dmAccountId() != accountId_ || session_->dmMasterKey().isEmpty()) return;
 
     // A worker may still seal under the old key: its bytes go once none runs.
-    if (workers_.isEmpty()) wipeShared(masterKey_);
+    if (workers_.isEmpty()) synapsys::crypto::zeroShared(masterKey_);
     else staleKeys_.append(masterKey_);
     masterKey_ = QByteArray(session_->dmMasterKey().constData(), session_->dmMasterKey().size());
     scheduleSave();
@@ -1091,13 +1087,13 @@ void SyncLogController::pump() {
             qWarning() << "Sync: an entry could not be sealed";
             writer_.requeueInFlight();
             k.wipe();
-            wipeShared(tagKey);
+            synapsys::crypto::zeroShared(tagKey);
             return;
         }
         entries.append(e);
     }
     k.wipe();
-    wipeShared(tagKey);
+    synapsys::crypto::zeroShared(tagKey);
 
     if (!socketManager_->sendSyncFrame(MAGIC_SYNC_APPEND, syncwire::appendRequest(entries))) {
         writer_.requeueInFlight();

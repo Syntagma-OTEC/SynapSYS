@@ -1,4 +1,5 @@
 #include "AuthController.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/session/ClientSession.h"
 #include "src/crypto/PasswordPolicy.h"
@@ -61,14 +62,6 @@ namespace {
     /** @brief The settings group of a server's remembered login: the account's name, and whether it asks for the password. */
     QString groupFor(const QString& serverId) {
         return QStringLiteral("auth/remembered/") + serverId;
-    }
-
-    /** @brief Overwrites a buffer that held a secret. */
-    void wipeBytes(QByteArray& bytes) {
-        if (bytes.isEmpty()) return;
-        bytes.detach();
-        sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        bytes.clear();
     }
 
     /**
@@ -194,7 +187,7 @@ void AuthController::connectSignals() {
             // With the password, the vault opens under it and takes the
             // remembered login's device key; remembered, under that key alone.
             emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_, deviceKey);
-            wipeBytes(deviceKey);
+            synapsys::crypto::wipeOwned(deviceKey);
             clearPendingSecrets();
 
             // Not for an account that is about to choose a new password anyway.
@@ -238,9 +231,8 @@ void AuthController::connectSignals() {
 }
 
 void AuthController::clearPendingSecrets() {
-    pendingStorageSecret_.fill(QChar(u'0'));
-    pendingStorageSecret_.clear();
-    wipeBytes(pendingDeviceKey_);
+    synapsys::crypto::wipeOwned(pendingStorageSecret_);
+    synapsys::crypto::wipeOwned(pendingDeviceKey_);
 }
 
 AuthController::RememberedLogin AuthController::loadRememberedLogin(const QString& serverId) {
@@ -255,7 +247,7 @@ AuthController::RememberedLogin AuthController::readRememberedLogin(const QStrin
     if (!idShaped(serverId) || !utils::CredentialStore::load(storeKeyFor(serverId), packed)) return out;
 
     const QJsonObject o = QJsonDocument::fromJson(packed).object();
-    wipeBytes(packed);
+    synapsys::crypto::wipeOwned(packed);
     if (o.value("v").toInt() != kRememberedLoginVersion) return out;
 
     // All three, each in its shape, or none of them. No device key at all
@@ -265,7 +257,7 @@ AuthController::RememberedLogin AuthController::readRememberedLogin(const QStrin
     const QString accountId = o.value("accountId").toString();
     const bool keyShaped = deviceKey.isEmpty() || deviceKey.size() == network::LocalVault::kDeviceKeyBytes;
     if (!synapsys::auth::isResumeToken(token) || !keyShaped || !network::LocalVault::isAccountId(accountId)) {
-        wipeBytes(deviceKey);
+        synapsys::crypto::wipeOwned(deviceKey);
         return out;
     }
 
@@ -331,7 +323,7 @@ bool AuthController::signInTo(const QString& serverId, const QString& username, 
     // After: starting the connection ends any before it, which clears these.
     clearPendingSecrets();
     pendingStorageSecret_ = storageSecret;
-    storageSecret.fill(QChar(u'0'));
+    synapsys::crypto::wipeOwned(storageSecret);
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
     return true;
 }
@@ -430,7 +422,7 @@ QByteArray AuthController::confirmRememberedLogin(const QString& accountId) {
         if (locked) network::LocalVault::removeDeviceWrap(accountId);
         else deviceKey = pendingDeviceKey_.isEmpty() ? network::LocalVault::newDeviceKey() : pendingDeviceKey_;
         if (!persistRememberedCredentials(pendingRememberServerId_, pendingRememberUsername_, accountId, token, deviceKey))
-            wipeBytes(deviceKey);
+            synapsys::crypto::wipeOwned(deviceKey);
     } else {
         clearRememberedCredentials(pendingRememberServerId_);
     }
@@ -453,13 +445,13 @@ bool AuthController::persistRememberedCredentials(
     RememberedLogin before = loadRememberedLogin(serverId);
     if (!before.accountId.isEmpty() && before.accountId != accountId)
         network::LocalVault::removeDeviceWrap(before.accountId);
-    wipeBytes(before.deviceKey);
+    synapsys::crypto::wipeOwned(before.deviceKey);
 
     // The secrets go to the OS credential store; only the non-secret half
     // stays in the settings file. Where there is no store nothing is kept.
     QByteArray packed = packRememberedLogin(resumeToken, deviceKey, accountId);
     const bool stored = utils::CredentialStore::store(storeKeyFor(serverId), packed, QLatin1String(kRememberedLoginLabel));
-    wipeBytes(packed);
+    synapsys::crypto::wipeOwned(packed);
     if (!stored) {
         qWarning() << "Could not save the remembered login to the credential store; not remembering it.";
         clearRememberedCredentials(serverId);
@@ -534,9 +526,9 @@ void AuthController::refreshRememberedToken() {
         if (remembered.token.isEmpty()) return 0;
 
         QByteArray packed = packRememberedLogin(token, remembered.deviceKey, remembered.accountId);
-        wipeBytes(remembered.deviceKey);
+        synapsys::crypto::wipeOwned(remembered.deviceKey);
         const bool stored = utils::CredentialStore::store(storeKeyFor(serverId), packed, QLatin1String(kRememberedLoginLabel));
-        wipeBytes(packed);
+        synapsys::crypto::wipeOwned(packed);
         return stored ? 1 : -1;
     }));
 }
@@ -549,7 +541,7 @@ void AuthController::clearRememberedCredentials(const QString& serverId) {
     // copy of it survives anywhere, opens nothing.
     RememberedLogin remembered = loadRememberedLogin(serverId);
     if (!remembered.accountId.isEmpty()) network::LocalVault::removeDeviceWrap(remembered.accountId);
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
 
     utils::CredentialStore::remove(storeKeyFor(serverId));
 
@@ -574,14 +566,14 @@ void AuthController::moveDeviceLogin() {
         utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
         const bool moved = utils::CredentialStore::store(storeKeyFor(serverId), packed, QLatin1String(kRememberedLoginLabel));
         if (!moved) utils::CredentialStore::store(QLatin1String(kRememberedLoginKey), packed, QLatin1String(kRememberedLoginLabel));
-        wipeBytes(packed);
+        synapsys::crypto::wipeOwned(packed);
         if (!moved) return;
 
         settings.setValue(groupFor(serverId) + QStringLiteral("/username"), username);
         settings.setValue(groupFor(serverId) + QStringLiteral("/asksPassword"), asksPassword);
         settings.setValue("auth/lastServerId", serverId);
     }
-    wipeBytes(packed);
+    synapsys::crypto::wipeOwned(packed);
 
     // Not shaped to be moved: given up. Never once the new one is stored (see above).
     if (!had || !idShaped(serverId) || username.isEmpty()) utils::CredentialStore::remove(QLatin1String(kRememberedLoginKey));
@@ -610,13 +602,13 @@ void AuthController::tryAutoLogin() {
     }
 
     if (username.isEmpty()) {
-        wipeBytes(remembered.deviceKey);
+        synapsys::crypto::wipeOwned(remembered.deviceKey);
         return;
     }
 
     model::SavedServer server;
     if (!serverListController_->serverManager().find(serverId, server)) { // server was removed since, can't auto-login
-        wipeBytes(remembered.deviceKey);
+        synapsys::crypto::wipeOwned(remembered.deviceKey);
         return;
     }
 
@@ -626,12 +618,12 @@ void AuthController::tryAutoLogin() {
     // The app lock, or a login remembered while it was on: nothing opens the
     // vault without the password, so it is asked for before anything is sent.
     if (remembered.deviceKey.isEmpty() || utils::appLock::enabled(remembered.accountId)) {
-        wipeBytes(remembered.deviceKey);
+        synapsys::crypto::wipeOwned(remembered.deviceKey);
         lockedServerId_ = serverId;
         emit launchLocked(remembered.accountId, username, server.name.isEmpty() ? server.host : server.name);
         return;
     }
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
 
     resumeOn(serverId);
 }
@@ -640,7 +632,7 @@ bool AuthController::resumable(const QString& serverId) {
     if (savedSignIn(serverId).asksPassword) return false;
     RememberedLogin remembered = loadRememberedLogin(serverId);
     const bool usable = !remembered.token.isEmpty() && !remembered.deviceKey.isEmpty() && !utils::appLock::enabled(remembered.accountId);
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
     return usable;
 }
 
@@ -652,7 +644,7 @@ bool AuthController::resumeOn(const QString& serverId) {
     // Only one that opens the vault by itself: anything else asks for the password first.
     RememberedLogin remembered = loadRememberedLogin(serverId);
     if (remembered.token.isEmpty() || remembered.deviceKey.isEmpty() || utils::appLock::enabled(remembered.accountId)) {
-        wipeBytes(remembered.deviceKey);
+        synapsys::crypto::wipeOwned(remembered.deviceKey);
         return false;
     }
 
@@ -665,7 +657,7 @@ bool AuthController::resumeOn(const QString& serverId) {
     // After: starting the connection ends any before it, which clears these.
     clearPendingSecrets();
     pendingDeviceKey_ = remembered.deviceKey;
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
     return true;
 }
@@ -680,7 +672,7 @@ void AuthController::resumeUnlocked(const QString& storageSecret) {
 
     // Read again: the one the lock was shown for, unless something forgot it since.
     RememberedLogin remembered = loadRememberedLogin(serverId);
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
     if (remembered.token.isEmpty()) return;
 
     pendingRememberFlag_     = true;
@@ -708,7 +700,7 @@ void AuthController::rewrapRememberedLogin(const QString& accountId, const QByte
             qWarning() << "Could not wrap the new local key for the remembered login:" << e.what();
         }
     }
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
 }
 
 void AuthController::setRememberedLoginLocked(const QString& accountId, bool locked, const QByteArray& masterKey) {
@@ -717,7 +709,7 @@ void AuthController::setRememberedLoginLocked(const QString& accountId, bool loc
 
     RememberedLogin remembered = loadRememberedLogin(serverId);
     if (remembered.token.isEmpty() || remembered.accountId != accountId) {
-        wipeBytes(remembered.deviceKey);
+        synapsys::crypto::wipeOwned(remembered.deviceKey);
         return;
     }
 
@@ -733,18 +725,18 @@ void AuthController::setRememberedLoginLocked(const QString& accountId, bool loc
         } catch (const std::exception& e) {
             // Not fatal: the next start asks for the password.
             qWarning() << "Could not add the remembered login's wrap:" << e.what();
-            wipeBytes(deviceKey);
+            synapsys::crypto::wipeOwned(deviceKey);
         }
     } else {
         deviceKey = remembered.deviceKey;
     }
-    wipeBytes(remembered.deviceKey);
+    synapsys::crypto::wipeOwned(remembered.deviceKey);
 
     QByteArray packed = packRememberedLogin(remembered.token, deviceKey, accountId);
     const bool asksPassword = deviceKey.isEmpty();
-    wipeBytes(deviceKey);
+    synapsys::crypto::wipeOwned(deviceKey);
     const bool stored = utils::CredentialStore::store(storeKeyFor(serverId), packed, QLatin1String(kRememberedLoginLabel));
-    wipeBytes(packed);
+    synapsys::crypto::wipeOwned(packed);
     if (!stored) {
         qWarning() << "Could not save the remembered login; not remembering it.";
         clearRememberedCredentials(serverId);

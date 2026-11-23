@@ -1,4 +1,5 @@
 #include "CodeWraps.h"
+#include "src/crypto/SecretWipe.h"
 
 #include "src/shared/SecureProtocol.h"
 #include "src/shared/LoginCredential.h"
@@ -16,14 +17,6 @@ namespace {
 
     /** @brief A code's wrap of CK is always exactly this long. */
     constexpr int kWrapBlobBytes = kNonceBytes + kKeyBytes + kMacBytes;
-
-    void wipeBytes(QByteArray& bytes) {
-        if (!bytes.isEmpty()) {
-            bytes.detach();
-            sodium_memzero(bytes.data(), static_cast<size_t>(bytes.size()));
-        }
-        bytes.clear();
-    }
 
     /** @brief Base64 of exactly @p size bytes (any size when 0), or nothing. */
     std::optional<QByteArray> strictBase64(const QJsonValue& value, int size, int maxSize = 0) {
@@ -65,7 +58,7 @@ namespace {
             reinterpret_cast<const unsigned char*>(ad.constData()), static_cast<unsigned long long>(ad.size()),
             reinterpret_cast<const unsigned char*>(blob.constData()), reinterpret_cast<const unsigned char*>(key.constData()));
         if (rc != 0) {
-            wipeBytes(plain);
+            synapsys::crypto::wipeOwned(plain);
             return std::nullopt;
         }
         plain.resize(static_cast<int>(plainLen));
@@ -108,7 +101,7 @@ std::optional<Keyring> Keyring::fromJson(const QJsonValue& value) {
 }
 
 void Opening::wipe() {
-    wipeBytes(admit);
+    synapsys::crypto::wipeOwned(admit);
 }
 
 std::optional<Opening> Opening::fromJson(const QJsonObject& answer) {
@@ -128,8 +121,8 @@ bool Material::isValid() const {
 }
 
 void Material::wipe() {
-    wipeBytes(ck);
-    wipeBytes(ringPlain);
+    synapsys::crypto::wipeOwned(ck);
+    synapsys::crypto::wipeOwned(ringPlain);
 }
 
 void Restored::wipe() {
@@ -153,10 +146,10 @@ QByteArray kek(const QString& code, const QByteArray& salt) {
     try {
         out = synapsys::auth::detail::argon2id(secret, reinterpret_cast<const unsigned char*>(salt.constData()));
     } catch (...) {
-        wipeBytes(secret);
+        synapsys::crypto::wipeOwned(secret);
         throw;
     }
-    wipeBytes(secret);
+    synapsys::crypto::wipeOwned(secret);
     return out;
 }
 
@@ -197,7 +190,7 @@ std::optional<Wrap> wrapCk(const QString& code, int slot, const QByteArray& ck,
     if (key.isEmpty()) return std::nullopt;
 
     wrap.blob = seal(key, ckAssociatedData(serverKey, userId, slot), ck);
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(key);
     if (wrap.blob.size() != kWrapBlobBytes) return std::nullopt;
     return wrap;
 }
@@ -209,9 +202,9 @@ std::optional<QByteArray> openCk(const QString& code, const Wrap& wrap, int slot
     QByteArray key = kek(code, wrap.salt);
     if (key.isEmpty()) return std::nullopt;
     std::optional<QByteArray> ck = open(key, ckAssociatedData(serverKey, userId, slot), wrap.blob);
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(key);
     if (ck && ck->size() != kKeyBytes) {
-        wipeBytes(*ck);
+        synapsys::crypto::wipeOwned(*ck);
         return std::nullopt;
     }
     return ck;
@@ -222,7 +215,7 @@ QByteArray sealKeyring(const QByteArray& ck, const QByteArray& plain, quint32 ve
     if (plain.isEmpty() || version < 1 || plain.size() + kNonceBytes + kMacBytes > kMaxKeyringBlobBytes) return {};
     QByteArray key = ringKey(ck);
     const QByteArray blob = seal(key, ringAssociatedData(serverKey, userId, version), plain);
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(key);
     return blob;
 }
 
@@ -230,7 +223,7 @@ std::optional<QByteArray> openKeyring(const QByteArray& ck, const QByteArray& bl
                                       const QByteArray& serverKey, const QString& userId) {
     QByteArray key = ringKey(ck);
     std::optional<QByteArray> plain = open(key, ringAssociatedData(serverKey, userId, version), blob);
-    wipeBytes(key);
+    synapsys::crypto::wipeOwned(key);
     return plain;
 }
 
