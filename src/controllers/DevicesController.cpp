@@ -9,9 +9,9 @@
 
 #include "src/controllers/MessageController.h"
 #include "src/controllers/dm/DmWire.h"
-#include "src/network/AccountKeys.h"
-#include "src/network/DeviceIdentity.h"
-#include "src/network/DeviceNames.h"
+#include "src/vault/AccountKeys.h"
+#include "src/crypto/DeviceIdentity.h"
+#include "src/store/DeviceNames.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"

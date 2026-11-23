@@ -1,7 +1,7 @@
 #include "ImageViewerDialog.h"
 
-#include "src/utils/AttachmentFiles.h"
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentFiles.h"
+#include "src/store/AttachmentImages.h"
 #include "src/utils/TextSanitize.h"
 #include "src/utils/ImagePrep.h"
 #include "src/utils/MessageMarkup.h"

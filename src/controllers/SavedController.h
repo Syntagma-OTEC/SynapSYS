@@ -13,7 +13,7 @@
 #pragma once
 
 #include "src/model/Place.h"
-#include "src/network/SavedMessages.h"
+#include "src/store/SavedMessages.h"
 
 #include <QModelIndex>
 #include <QObject>

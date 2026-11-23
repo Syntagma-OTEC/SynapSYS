@@ -15,9 +15,9 @@
 #include <QSignalSpy>
 #include <sodium.h>
 
-#include "src/network/BlockedUsers.h"
-#include "src/network/LocalVault.h"
-#include "src/network/MemberNotes.h"
+#include "src/store/BlockedUsers.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/MemberNotes.h"
 #include "src/network/PeerRef.h"
 
 using synapsys::network::BlockedUsers;

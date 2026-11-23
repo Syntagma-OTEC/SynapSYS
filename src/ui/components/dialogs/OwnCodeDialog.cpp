@@ -2,7 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/Icons.h"
-#include "src/utils/ApoptosisCode.h"
+#include "src/crypto/ApoptosisCode.h"
 
 #include <QGridLayout>
 #include <QHBoxLayout>

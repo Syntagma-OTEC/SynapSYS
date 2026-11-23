@@ -6,7 +6,7 @@
 
 #include "HubSection.h"
 
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"

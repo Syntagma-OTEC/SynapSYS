@@ -15,7 +15,7 @@
 #include "src/ui/components/models/UiMessageModel.h"
 #include "src/model/User.h"
 #include "src/model/Forward.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QSettings>

@@ -9,7 +9,7 @@
 #include <QCoreApplication>
 #include <QHash>
 #include "src/network/ServerAddress.h"
-#include "src/network/ServerManager.h"
+#include "src/store/ServerManager.h"
 #include "src/ui/PlainText.h"
 
 namespace synapsys::ui {

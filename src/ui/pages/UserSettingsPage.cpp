@@ -3,8 +3,8 @@
 #include <QButtonGroup>
 #include <QRadioButton>
 #include "src/controllers/dm/PlexusUi.h"
-#include "src/network/BlockedUsers.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/BlockedUsers.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/ui/Avatars.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/pages/NotificationsSection.h"
@@ -27,10 +27,10 @@
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/session/ClientSession.h"
 #include "src/utils/AnimatedPicture.h"
-#include "src/utils/AuthUtils.h"
+#include "src/crypto/AuthUtils.h"
 #include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "src/utils/PictureMovie.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/LinkPreviewPrefs.h"

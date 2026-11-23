@@ -9,10 +9,10 @@
 #include <QFile>
 #include <sodium.h>
 
-#include "src/network/AccountKeys.h"
-#include "src/network/DeviceIdentity.h"
+#include "src/vault/AccountKeys.h"
+#include "src/crypto/DeviceIdentity.h"
 #include "src/network/LinkTransfer.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <QJsonArray>

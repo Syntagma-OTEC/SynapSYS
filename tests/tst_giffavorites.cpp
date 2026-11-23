@@ -7,8 +7,8 @@
 #include <QSignalSpy>
 #include <sodium.h>
 
-#include "src/network/GifFavorites.h"
-#include "src/network/LocalVault.h"
+#include "src/store/GifFavorites.h"
+#include "src/vault/LocalVault.h"
 
 using synapsys::network::GifFavorites;
 using synapsys::network::LocalVault;

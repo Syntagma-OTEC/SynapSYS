@@ -6,9 +6,9 @@
 #include "src/model/Ids.h"
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/controllers/dm/DmMessageController.h"
-#include "src/network/NotifySettings.h"
+#include "src/store/NotifySettings.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/Menu.h"
@@ -28,8 +28,8 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
-#include "src/voice/KeyWipe.h"
+#include "src/store/AvatarStore.h"
+#include "src/crypto/KeyWipe.h"
 #include "src/voice/VoiceSettings.h"
 
 #include <QCoreApplication>

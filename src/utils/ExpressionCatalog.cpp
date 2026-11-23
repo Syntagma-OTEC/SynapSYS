@@ -2,7 +2,7 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "src/utils/PictureMovie.h"
 
 #include <QDateTime>

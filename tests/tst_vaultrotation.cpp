@@ -18,11 +18,11 @@
 #include <functional>
 #include <sodium.h>
 
-#include "src/network/LocalVault.h"
-#include "src/network/VaultRotation.h"
-#include "src/network/DmHistoryStore.h"
-#include "src/network/DmSessionStore.h"
-#include "src/utils/DmRatchet.h"
+#include "src/vault/LocalVault.h"
+#include "src/vault/VaultRotation.h"
+#include "src/store/dm/DmHistoryStore.h"
+#include "src/store/dm/DmSessionStore.h"
+#include "src/crypto/DmRatchet.h"
 
 using synapsys::network::LocalVault;
 using synapsys::network::VaultRotation;

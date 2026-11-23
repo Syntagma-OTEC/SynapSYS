@@ -1,11 +1,11 @@
 #include "HubCallSource.h"
 
 #include "src/controllers/hub/HubController.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>
 #include <QTimer>

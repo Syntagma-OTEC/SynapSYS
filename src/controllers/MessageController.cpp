@@ -2,12 +2,12 @@
 
 #include <QApplication>
 
-#include "src/network/LocalVault.h"
-#include "src/network/BlockedUsers.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/BlockedUsers.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/controllers/dm/PlexusPeople.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"

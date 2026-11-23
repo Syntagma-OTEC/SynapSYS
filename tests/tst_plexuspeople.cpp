@@ -3,10 +3,10 @@
 #include <sodium.h>
 
 #include "src/controllers/dm/PlexusPeople.h"
-#include "src/network/BlockedUsers.h"
-#include "src/network/LocalVault.h"
+#include "src/store/BlockedUsers.h"
+#include "src/vault/LocalVault.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/utils/DmControl.h"
 #include "src/utils/MessageMarkup.h"
 

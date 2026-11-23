@@ -17,7 +17,7 @@
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "src/ui/Menu.h"
 #include "src/utils/DateTimeFormat.h"
 

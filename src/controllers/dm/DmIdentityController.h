@@ -37,11 +37,11 @@
 #include <functional>
 #include <optional>
 
-#include "src/network/AccountKeys.h"
-#include "src/network/CodeWraps.h"
-#include "src/network/DeviceList.h"
-#include "src/network/PrekeyService.h"
-#include "src/network/DmIdentityService.h"
+#include "src/vault/AccountKeys.h"
+#include "src/vault/CodeWraps.h"
+#include "src/crypto/DeviceList.h"
+#include "src/crypto/PrekeyService.h"
+#include "src/crypto/DmIdentityService.h"
 #include "src/controllers/dm/IDmKeyStore.h"
 
 namespace synapsys::session { class ClientSession; }

@@ -8,7 +8,7 @@
  * and joins (LINK_JOIN); the server pairs the two and relays opaque payloads
  * between them (LINK_MSG, at most 8 unacknowledged each way). Over that:
  *
- *   1. both send a CPace share (utils/CPace.h), keyed by the words and the
+ *   1. both send a CPace share (crypto/CPace.h), keyed by the words and the
  *      link's sid; both derive the same ISK only if the words match;
  *   2. both send a confirmation tag; a wrong tag means the words did not
  *      match: the link ends (MISMATCH) and the new device shows new words;
@@ -41,9 +41,9 @@
 #include <memory>
 #include <optional>
 
-#include "src/network/DeviceList.h"
+#include "src/crypto/DeviceList.h"
 #include "src/network/LinkTransfer.h"
-#include "src/utils/CPace.h"
+#include "src/crypto/CPace.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }

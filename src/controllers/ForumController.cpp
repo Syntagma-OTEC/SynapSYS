@@ -1,5 +1,5 @@
 #include "ForumController.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/ui/Menu.h"
 
 #include "src/controllers/ComposerAttachments.h"

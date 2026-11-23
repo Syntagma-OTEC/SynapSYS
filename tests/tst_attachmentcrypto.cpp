@@ -6,7 +6,7 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/utils/AttachmentCrypto.h"
+#include "src/crypto/AttachmentCrypto.h"
 
 using synapsys::crypto::AttachmentCrypto;
 

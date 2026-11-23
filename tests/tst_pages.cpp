@@ -30,7 +30,7 @@
 #include "src/ui/components/models/AdminUserModel.h"
 #include "src/session/ClientSession.h"
 #include "src/model/Role.h"
-#include "src/utils/Bip39.h"
+#include "src/crypto/Bip39.h"
 #include "ui_loginPage.h"
 
 #include <algorithm>

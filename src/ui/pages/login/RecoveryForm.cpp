@@ -4,8 +4,8 @@
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/OverlayMessages.h"
 #include "src/ui/PlainText.h"
-#include "src/network/LocalVault.h"
-#include "src/utils/Bip39.h"
+#include "src/vault/LocalVault.h"
+#include "src/crypto/Bip39.h"
 
 #include <QButtonGroup>
 #include <QEvent>

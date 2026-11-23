@@ -9,9 +9,9 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/DmSessionStore.h"
-#include "src/network/LocalVault.h"
-#include "src/utils/DmRatchet.h"
+#include "src/store/dm/DmSessionStore.h"
+#include "src/vault/LocalVault.h"
+#include "src/crypto/DmRatchet.h"
 
 using synapsys::crypto::DmRatchet;
 using synapsys::network::DmSessionStore;

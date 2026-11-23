@@ -1,7 +1,7 @@
 #include "AnnouncementController.h"
 
-#include "src/network/BlockedUsers.h"
-#include "src/network/NotifySettings.h"
+#include "src/store/BlockedUsers.h"
+#include "src/store/NotifySettings.h"
 
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/ComposerAttachments.h"

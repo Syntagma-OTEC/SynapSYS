@@ -6,7 +6,7 @@
 
 #include "FavouritesController.h"
 
-#include "src/network/FavouriteChannels.h"
+#include "src/store/FavouriteChannels.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/views/ChannelTreeView.h"
 

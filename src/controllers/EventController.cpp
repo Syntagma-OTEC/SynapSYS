@@ -17,11 +17,11 @@
 #include <QStandardItem>
 
 #include "src/ui/components/delegates/UiMessageDelegate.h"
-#include "src/utils/AttachmentFiles.h"
+#include "src/store/AttachmentFiles.h"
 #include "src/shared/NCCrypt.h"
 #include "src/utils/TextSanitize.h"
 #include "src/session/ClientSession.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 #include "src/ui/prompts/IUserPrompts.h"
 
 

@@ -96,14 +96,14 @@ synapsys_add_test(tst_docsexport NO_CORE ${CMAKE_SOURCE_DIR}/src/ui/components/e
         ${CMAKE_SOURCE_DIR}/src/ui/components/elements/Docs/ExportDocument.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/DocsText.cpp ${CMAKE_SOURCE_DIR}/src/utils/LineDiff.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/MessageMarkup.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/AttachmentImages.cpp
+        ${CMAKE_SOURCE_DIR}/src/store/AttachmentImages.cpp
         ${CMAKE_SOURCE_DIR}/src/theme/DisplayPrefs.cpp
         ${CMAKE_SOURCE_DIR}/src/network/AttachmentTransfer.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/AppPaths.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/AttachmentCrypto.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/AttachmentFiles.cpp
+        ${CMAKE_SOURCE_DIR}/src/crypto/AttachmentCrypto.cpp
+        ${CMAKE_SOURCE_DIR}/src/store/AttachmentFiles.cpp
         ${CMAKE_SOURCE_DIR}/src/utils/ImagePrep.cpp
-        ${CMAKE_SOURCE_DIR}/src/utils/FileCrypto.cpp)
+        ${CMAKE_SOURCE_DIR}/src/crypto/FileCrypto.cpp)
 target_link_libraries(tst_docsexport PRIVATE Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Svg)
 synapsys_add_test(tst_datetimeformat)
 # Rich text needs a GUI context; the test runs it on the offscreen platform.

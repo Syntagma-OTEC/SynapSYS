@@ -3,7 +3,7 @@
 #include "src/controllers/DevicesController.h"
 #include "src/controllers/LinkController.h"
 #include "src/controllers/SyncLogController.h"
-#include "src/network/DeviceIdentity.h"
+#include "src/crypto/DeviceIdentity.h"
 #include "src/network/SocketManager.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/DeviceLabels.h"

@@ -12,14 +12,14 @@
 
 #include <sodium.h>
 
-#include "src/network/LocalVault.h"
-#include "src/network/PersonalNotes.h"
-#include "src/network/PersonalCalendar.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/PersonalNotes.h"
+#include "src/store/PersonalCalendar.h"
 #include "src/utils/IcsExport.h"
 #include "src/utils/IcsImport.h"
 #include "src/utils/CredentialStore.h"
 #include "src/utils/NotebookMarkdown.h"
-#include "src/utils/NoteFiles.h"
+#include "src/store/NoteFiles.h"
 #include "src/utils/AppPaths.h"
 
 #include <QBuffer>

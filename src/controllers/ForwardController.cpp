@@ -5,7 +5,7 @@
  */
 
 #include "ForwardController.h"
-#include "src/network/PersonalNotes.h"
+#include "src/store/PersonalNotes.h"
 
 #include "src/controllers/ChannelController.h"
 #include "src/controllers/ThreadController.h"
@@ -17,7 +17,7 @@
 #include "src/model/Message.h"
 #include "src/model/Role.h"
 #include "src/network/AttachmentTransfer.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -29,10 +29,10 @@
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/AttachmentCrypto.h"
-#include "src/utils/AttachmentFiles.h"
-#include "src/utils/AttachmentImages.h"
-#include "src/utils/FileCrypto.h"
+#include "src/crypto/AttachmentCrypto.h"
+#include "src/store/AttachmentFiles.h"
+#include "src/store/AttachmentImages.h"
+#include "src/crypto/FileCrypto.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>

@@ -17,8 +17,8 @@
 
 #include "src/controllers/MessageController.h"
 #include "src/controllers/dm/DmMessageController.h"
-#include "src/network/KnownAccounts.h"
-#include "src/network/LocalVault.h"
+#include "src/store/KnownAccounts.h"
+#include "src/vault/LocalVault.h"
 #include "src/network/EndpointResolver.h"
 #include "src/network/SocketManager.h"
 #include "src/ui/components/models/UiMessageModel.h"

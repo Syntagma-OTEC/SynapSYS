@@ -1,9 +1,9 @@
 #include "ChannelUnreadController.h"
 
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/UiController.h"
-#include "src/network/ReadStateStore.h"
+#include "src/store/ReadStateStore.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/model/ChannelType.h"
 #include "src/network/SocketManager.h"

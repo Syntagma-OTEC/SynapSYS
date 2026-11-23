@@ -6,7 +6,7 @@
 
 #include "NotifyMenus.h"
 
-#include "src/network/NotifySettings.h"
+#include "src/store/NotifySettings.h"
 #include "src/ui/Menu.h"
 #include "src/utils/DateTimeFormat.h"
 

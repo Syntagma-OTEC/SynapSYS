@@ -1,5 +1,5 @@
 #include "DmConversationsDelegate.h"
-#include "src/network/FirstContactStore.h"
+#include "src/store/FirstContactStore.h"
 #include "src/network/PeerRef.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"

@@ -1,6 +1,6 @@
 #include "DmTranscriptWriter.h"
 
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentImages.h"
 
 #include <QSaveFile>
 

@@ -12,8 +12,8 @@
 
 #include <sodium.h>
 
-#include "src/network/DmHistoryStore.h"
-#include "src/network/LocalVault.h"
+#include "src/store/dm/DmHistoryStore.h"
+#include "src/vault/LocalVault.h"
 
 using synapsys::network::DmHistoryStore;
 using synapsys::network::LocalVault;

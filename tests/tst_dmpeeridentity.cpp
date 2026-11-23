@@ -14,8 +14,8 @@
 #include <QFile>
 #include <sodium.h>
 
-#include "src/network/DmPeerIdentityStore.h"
-#include "src/network/LocalVault.h"
+#include "src/store/dm/DmPeerIdentityStore.h"
+#include "src/vault/LocalVault.h"
 
 using synapsys::crypto::DmAddress;
 using synapsys::network::DmPeerIdentityStore;

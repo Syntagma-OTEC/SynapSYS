@@ -5,7 +5,7 @@
 
 #include <sodium.h>
 
-#include "src/utils/FileCrypto.h"
+#include "src/crypto/FileCrypto.h"
 
 using synapsys::crypto::FileCrypto;
 using synapsys::crypto::SealedFileReader;

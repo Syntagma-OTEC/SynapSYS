@@ -11,7 +11,7 @@
 
 #include <QtTest>
 #include <sodium.h>
-#include "src/utils/DmMessageCrypto.h"
+#include "src/crypto/DmMessageCrypto.h"
 
 using synapsys::crypto::DmAddress;
 using synapsys::crypto::DmMessageCrypto;

@@ -5,7 +5,7 @@
 #include "src/ui/components/delegates/MemberItemDelegate.h"
 #include "src/utils/AvatarCache.h"
 #include "src/ui/components/views/UnreadBadge.h"
-#include "src/network/ContactLink.h"
+#include "src/crypto/ContactLink.h"
 #include "src/network/PeerRef.h"
 #include "src/ui/Icons.h"
 

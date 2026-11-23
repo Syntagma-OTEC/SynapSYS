@@ -12,9 +12,9 @@
 
 #include <QtTest>
 
-#include "src/network/KeyLog.h"
-#include "src/network/KeyLogStore.h"
-#include "src/network/LocalVault.h"
+#include "src/crypto/KeyLog.h"
+#include "src/store/KeyLogStore.h"
+#include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/utils/DmControl.h"
 

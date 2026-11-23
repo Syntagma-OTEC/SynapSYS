@@ -5,17 +5,18 @@
  */
 #include <QtTest>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <sodium.h>
 
-#include "src/network/BlockedUsers.h"
-#include "src/network/LocalVault.h"
-#include "src/network/MasterKeyHolders.h"
-#include "src/network/MemberNotes.h"
+#include "src/store/BlockedUsers.h"
+#include "src/vault/LocalVault.h"
+#include "src/vault/MasterKeyHolders.h"
+#include "src/store/MemberNotes.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 
 using namespace synapsys::network;
 
@@ -84,14 +85,15 @@ private slots:
     // A store that keeps the key (a replaceKey(newKey) member) and is missing from the list would keep sealing
     // under the old key: the list in MasterKeyHolders.cpp names every one of them.
     void everyHolderIsOnTheList() {
-        const QString src = QStringLiteral(SYNAPSYS_CLIENT_SOURCE_DIR) + QStringLiteral("/src/network");
-        QFile list(src + QStringLiteral("/MasterKeyHolders.cpp"));
+        const QString src = QStringLiteral(SYNAPSYS_CLIENT_SOURCE_DIR) + QStringLiteral("/src");
+        QFile list(src + QStringLiteral("/vault/MasterKeyHolders.cpp"));
         QVERIFY(list.open(QIODevice::ReadOnly));
         const QString listed = QString::fromUtf8(list.readAll());
 
         static const QRegularExpression holder(QStringLiteral("void\\s+replaceKey\\s*\\(\\s*const QByteArray&\\s*newKey\\s*\\)"));
         int holders = 0;
-        for (const QFileInfo& header : QDir(src).entryInfoList({ QStringLiteral("*.h") }, QDir::Files)) {
+        for (QDirIterator it(src, { QStringLiteral("*.h") }, QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
+            const QFileInfo header(it.next());
             QFile f(header.absoluteFilePath());
             if (!f.open(QIODevice::ReadOnly) || !holder.match(QString::fromUtf8(f.readAll())).hasMatch()) continue;
             ++holders;

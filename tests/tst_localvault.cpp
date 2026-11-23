@@ -24,11 +24,11 @@
 #include <sodium.h>
 
 #include "src/shared/LoginCredential.h"
-#include "src/network/LocalVault.h"
-#include "src/network/KnownAccounts.h"
-#include "src/network/DmIdentityService.h"
-#include "src/network/DmSessionStore.h"
-#include "src/utils/DmRatchet.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/KnownAccounts.h"
+#include "src/crypto/DmIdentityService.h"
+#include "src/store/dm/DmSessionStore.h"
+#include "src/crypto/DmRatchet.h"
 #include "src/utils/AppLockSettings.h"
 
 using synapsys::network::LocalVault;

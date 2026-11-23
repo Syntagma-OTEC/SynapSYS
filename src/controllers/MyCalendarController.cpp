@@ -12,7 +12,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/Avatars.h"
 #include "src/ui/Menu.h"
-#include "src/network/PersonalNotes.h"
+#include "src/store/PersonalNotes.h"
 #include "src/utils/MessageMarkup.h"
 #include "src/ui/components/elements/Calendar/EventPanel.h"
 #include "src/ui/components/elements/ChannelViews/ChannelBar.h"

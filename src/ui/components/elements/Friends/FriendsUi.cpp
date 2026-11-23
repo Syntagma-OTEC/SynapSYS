@@ -12,9 +12,9 @@
 #include "FriendsView.h"
 #include "src/controllers/UiController.h"
 #include "src/controllers/friends/FriendsController.h"
-#include "src/network/ContactLink.h"
+#include "src/crypto/ContactLink.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/Menu.h"
 #include "src/ui/PlainText.h"
@@ -27,7 +27,7 @@
 #include "src/ui/pages/ChatColumns.h"
 #include "src/ui/pages/ChatPage.h"
 #include "src/ui/pages/Overlay.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>

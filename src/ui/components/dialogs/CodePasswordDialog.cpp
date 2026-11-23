@@ -3,9 +3,9 @@
 
 #include "src/network/SocketManager.h"
 #include "src/ui/PlainText.h"
-#include "src/ui/SecretWipe.h"
-#include "src/utils/ApoptosisCode.h"
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/SecretWipe.h"
+#include "src/crypto/ApoptosisCode.h"
+#include "src/crypto/PasswordPolicy.h"
 
 #include <QApplication>
 #include <QClipboard>

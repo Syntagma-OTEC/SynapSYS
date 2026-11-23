@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include "src/network/PersonalCalendar.h"
+#include "src/store/PersonalCalendar.h"
 #include "src/ui/components/elements/Calendar/CalendarView.h"
 #include "src/ui/components/elements/Calendar/EventDialog.h"
 

@@ -8,7 +8,7 @@
 #include "src/ui/components/dialogs/BackupCodeDialog.h"
 #include "src/ui/pages/Overlay.h"
 #include "src/ui/pages/OverlayMessages.h"
-#include "src/utils/LinkWords.h"
+#include "src/crypto/LinkWords.h"
 
 #include <QFontDatabase>
 #include <QFontMetrics>

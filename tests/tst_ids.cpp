@@ -8,12 +8,12 @@
 #include <sodium.h>
 
 #include "src/controllers/dm/DmWire.h"
-#include "src/controllers/friends/FriendsStore.h"
+#include "src/store/FriendsStore.h"
 #include "src/controllers/hub/HubWire.h"
 #include "src/model/Ids.h"
-#include "src/network/BlockedUsers.h"
-#include "src/network/KeyLog.h"
-#include "src/network/LocalVault.h"
+#include "src/store/BlockedUsers.h"
+#include "src/crypto/KeyLog.h"
+#include "src/vault/LocalVault.h"
 #include "src/network/PeerRef.h"
 #include "src/utils/DmControl.h"
 #include "src/voice/CallPeers.h"

@@ -2,16 +2,16 @@
 
 #include <sodium.h>
 
-#include "src/network/BlockedUsers.h"
-#include "src/network/DmConversationState.h"
-#include "src/network/DmPeerIdentityStore.h"
-#include "src/network/DmSessionStore.h"
-#include "src/network/FirstContactStore.h"
-#include "src/network/LocalVault.h"
+#include "src/store/BlockedUsers.h"
+#include "src/store/dm/DmConversationState.h"
+#include "src/store/dm/DmPeerIdentityStore.h"
+#include "src/store/dm/DmSessionStore.h"
+#include "src/store/FirstContactStore.h"
+#include "src/vault/LocalVault.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/network/SyncEntry.h"
-#include "src/utils/DmRatchet.h"
+#include "src/crypto/DmRatchet.h"
 
 namespace peer = synapsys::network::peer;
 using synapsys::network::BlockedUsers;

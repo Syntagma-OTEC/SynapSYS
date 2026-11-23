@@ -7,10 +7,10 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/AccountKeys.h"
-#include "src/network/CodeWraps.h"
-#include "src/network/DmIdentityService.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/AccountKeys.h"
+#include "src/vault/CodeWraps.h"
+#include "src/crypto/DmIdentityService.h"
+#include "src/vault/LocalVault.h"
 #include "src/shared/LoginCredential.h"
 
 #include <QJsonArray>

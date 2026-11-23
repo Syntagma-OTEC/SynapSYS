@@ -10,7 +10,7 @@
 
 #include "src/controllers/dm/DmWire.h"
 #include "src/controllers/dm/PlexusUi.h"
-#include "src/network/KeyLog.h"
+#include "src/crypto/KeyLog.h"
 #include "src/network/PeerRef.h"
 #include "src/utils/DmControl.h"
 #include "src/voice/CallPeers.h"

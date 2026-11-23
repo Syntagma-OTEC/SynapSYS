@@ -1,22 +1,22 @@
 #include "AuthController.h"
 
 #include "src/session/ClientSession.h"
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/PasswordPolicy.h"
 #include "src/network/SocketManager.h"
-#include "src/network/ServerManager.h"
+#include "src/store/ServerManager.h"
 #include "src/controllers/MessageController.h"
 #include "src/controllers/ServerListController.h"
 #include "src/ui/pages/LoginPage.h"
 #include "src/ui/pages/login/RecoveryForm.h"
 #include "src/ui/pages/login/RegisterForm.h"
 #include "src/ui/components/elements/BusyOverlay/BusyOverlay.h"
-#include "src/utils/AuthUtils.h"
+#include "src/crypto/AuthUtils.h"
 #include "src/shared/LoginCredential.h"
 #include "src/model/User.h"
 #include "ui_loginPage.h"
 
 #include "src/utils/CredentialStore.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 #include "src/utils/AppLockSettings.h"
 
 #include <QJsonDocument>

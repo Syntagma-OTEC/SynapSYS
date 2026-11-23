@@ -54,8 +54,8 @@
 #include <functional>
 #include <optional>
 
-#include "src/network/CodeWraps.h"
-#include "src/network/DeviceList.h"
+#include "src/vault/CodeWraps.h"
+#include "src/crypto/DeviceList.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }

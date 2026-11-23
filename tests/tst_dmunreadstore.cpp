@@ -1,10 +1,10 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/DmSessionStore.h"
-#include "src/network/DmUnreadStore.h"
-#include "src/network/LocalVault.h"
-#include "src/utils/DmRatchet.h"
+#include "src/store/dm/DmSessionStore.h"
+#include "src/store/DmUnreadStore.h"
+#include "src/vault/LocalVault.h"
+#include "src/crypto/DmRatchet.h"
 
 using synapsys::network::DmSessionStore;
 using synapsys::network::DmUnreadStore;

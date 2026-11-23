@@ -10,7 +10,7 @@
 #include "src/theme/Typography.h"
 #include "src/ui/Avatars.h"
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 
 #include <QFont>
 #include <QHash>

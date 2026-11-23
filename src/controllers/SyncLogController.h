@@ -67,7 +67,7 @@
 #include <optional>
 
 #include "src/controllers/SyncWire.h"
-#include "src/network/AccountKeys.h"
+#include "src/vault/AccountKeys.h"
 #include "src/network/SyncAdapters.h"
 #include "src/network/SyncChain.h"
 #include "src/network/SyncItems.h"

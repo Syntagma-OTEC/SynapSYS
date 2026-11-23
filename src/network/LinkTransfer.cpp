@@ -1,7 +1,7 @@
 #include "LinkTransfer.h"
 
-#include "DeviceIdentity.h"
-#include "LocalVault.h"
+#include "src/crypto/DeviceIdentity.h"
+#include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
 #include "SyncItems.h"
 

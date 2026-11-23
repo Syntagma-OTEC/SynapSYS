@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "src/network/DeviceList.h"
+#include "src/crypto/DeviceList.h"
 
 #include <QString>
 #include <QtGlobal>

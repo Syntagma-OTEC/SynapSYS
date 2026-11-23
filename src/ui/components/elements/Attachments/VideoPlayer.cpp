@@ -2,8 +2,8 @@
 
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/Attachments/SaveAttachment.h"
-#include "src/utils/AttachmentFiles.h"
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentFiles.h"
+#include "src/store/AttachmentImages.h"
 #include "src/utils/MediaFocus.h"
 #include "src/utils/VideoSniff.h"
 

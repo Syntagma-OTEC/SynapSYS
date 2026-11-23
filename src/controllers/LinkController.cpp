@@ -9,15 +9,15 @@
 
 #include "src/controllers/MessageController.h"
 #include "src/controllers/dm/DmWire.h"
-#include "src/network/DeviceIdentity.h"
-#include "src/network/DeviceList.h"
-#include "src/network/DeviceNames.h"
-#include "src/network/LocalVault.h"
+#include "src/crypto/DeviceIdentity.h"
+#include "src/crypto/DeviceList.h"
+#include "src/store/DeviceNames.h"
+#include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/utils/DmControl.h"
-#include "src/utils/LinkWords.h"
+#include "src/crypto/LinkWords.h"
 
 using synapsys::crypto::CPace;
 using synapsys::crypto::LinkWords;

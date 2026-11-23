@@ -14,7 +14,7 @@
 #include <QMainWindow>
 
 #include "src/network/ServerAddress.h"
-#include "src/network/ServerManager.h"
+#include "src/store/ServerManager.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/ServerListModel.h"
 

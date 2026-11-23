@@ -8,9 +8,9 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/PlexusPeople.h"
 #include "src/controllers/hub/HubController.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QCoreApplication>

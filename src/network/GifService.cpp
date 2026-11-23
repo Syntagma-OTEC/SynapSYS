@@ -1,6 +1,6 @@
 #include "GifService.h"
 
-#include "GifFavorites.h"
+#include "src/store/GifFavorites.h"
 #include "SocketManager.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/utils/PictureMovie.h"

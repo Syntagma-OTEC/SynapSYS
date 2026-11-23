@@ -10,7 +10,7 @@
 #include <sodium.h>
 
 #include "src/controllers/dm/DeviceRemoval.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 
 namespace devremoval = synapsys::controller::devremoval;
 using Verdict = devremoval::Verdict;

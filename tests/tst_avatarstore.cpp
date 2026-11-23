@@ -14,7 +14,7 @@
 
 #include "src/model/User.h"
 #include "src/utils/AppPaths.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 
 using synapsys::model::User;
 using synapsys::utils::AvatarStore;

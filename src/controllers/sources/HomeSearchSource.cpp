@@ -11,7 +11,7 @@
 #include "src/controllers/UiController.h"
 #include "src/model/SearchText.h"
 #include "src/model/ThreadFromServer.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/shared/SecureProtocol.h"

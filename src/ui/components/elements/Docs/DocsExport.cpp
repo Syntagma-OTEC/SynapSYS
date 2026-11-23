@@ -2,7 +2,7 @@
 
 #include "ExportDocument.h"
 
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentImages.h"
 #include "src/utils/DocsText.h"
 
 #include <QBuffer>

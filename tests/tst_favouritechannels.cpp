@@ -9,8 +9,8 @@
 #include <sodium.h>
 
 #include "src/controllers/FavouritesController.h"
-#include "src/network/FavouriteChannels.h"
-#include "src/network/LocalVault.h"
+#include "src/store/FavouriteChannels.h"
+#include "src/vault/LocalVault.h"
 #include "src/ui/components/models/ChannelTreeRoles.h"
 #include "src/ui/components/views/ChannelTreeView.h"
 #include "src/ui/components/views/UnreadBadge.h"

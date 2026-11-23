@@ -11,10 +11,10 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/ContactLink.h"
-#include "src/network/DmPeerIdentityStore.h"
+#include "src/crypto/ContactLink.h"
+#include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/shared/IdentityFingerprint.h"
-#include "src/utils/Bip39.h"
+#include "src/crypto/Bip39.h"
 #include "src/utils/LinkArguments.h"
 #include "src/utils/SingleInstance.h"
 

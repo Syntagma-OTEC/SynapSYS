@@ -1,13 +1,13 @@
 #include "LinkDeviceDialog.h"
 
 #include "src/controllers/LinkController.h"
-#include "src/network/DeviceIdentity.h"
+#include "src/crypto/DeviceIdentity.h"
 #include "src/theme/Typography.h"
 #include "src/ui/DeviceLabels.h"
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/dialogs/DevicePopupParts.h"
-#include "src/utils/LinkWords.h"
+#include "src/crypto/LinkWords.h"
 
 #include <QFontDatabase>
 #include <QGridLayout>

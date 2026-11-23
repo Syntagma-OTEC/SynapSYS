@@ -10,7 +10,7 @@
 
 #include <QtTest>
 #include <sodium.h>
-#include "src/utils/Bip39.h"
+#include "src/crypto/Bip39.h"
 
 using namespace synapsys::crypto;
 

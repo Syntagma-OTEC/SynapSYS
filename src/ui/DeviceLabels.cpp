@@ -1,6 +1,6 @@
 #include "DeviceLabels.h"
 
-#include "src/network/DeviceIdentity.h"
+#include "src/crypto/DeviceIdentity.h"
 
 #include <QCoreApplication>
 

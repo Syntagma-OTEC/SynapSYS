@@ -38,12 +38,12 @@
 #include <functional>
 
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/DmRatchet.h"
+#include "src/crypto/DmRatchet.h"
 #include "src/utils/DmControl.h"
-#include "src/utils/DmMessageCrypto.h"
+#include "src/crypto/DmMessageCrypto.h"
 #include "src/utils/DmHistoryMode.h"
-#include "src/network/DmSessionStore.h"
-#include "src/network/DmConversationState.h"
+#include "src/store/dm/DmSessionStore.h"
+#include "src/store/dm/DmConversationState.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmWire.h"
 #include "src/controllers/dm/PlexusPeople.h"

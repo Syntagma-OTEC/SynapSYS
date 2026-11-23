@@ -1,7 +1,7 @@
 #include "ServerSignInDialog.h"
 
 #include "src/ui/PlainText.h"
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/PasswordPolicy.h"
 #include "src/shared/UsernamePolicy.h"
 
 #include <QCheckBox>

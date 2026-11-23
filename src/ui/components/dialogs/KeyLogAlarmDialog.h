@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "src/network/KeyLogStore.h"
+#include "src/store/KeyLogStore.h"
 
 #include <QDialog>
 #include <QString>

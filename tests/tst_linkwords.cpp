@@ -6,8 +6,8 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/utils/Bip39.h"
-#include "src/utils/LinkWords.h"
+#include "src/crypto/Bip39.h"
+#include "src/crypto/LinkWords.h"
 
 using synapsys::crypto::LinkWords;
 

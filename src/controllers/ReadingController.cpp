@@ -10,7 +10,7 @@
 #include "ComposerController.h"
 #include "FavouritesController.h"
 #include "UiController.h"
-#include "src/network/FavouriteChannels.h"
+#include "src/store/FavouriteChannels.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/Menu.h"
 #include "src/ui/components/elements/ShortcutsSheet/ShortcutsSheet.h"

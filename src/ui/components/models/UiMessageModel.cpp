@@ -10,7 +10,7 @@
 #include "src/utils/MessageMarkup.h"
 #include "src/model/User.h"
 #include "src/model/Expressions.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/ModerationGlyphs.h"
 #include "src/ui/components/elements/Markdown/MessageDocument.h"
@@ -31,7 +31,7 @@
 
 #include <algorithm>
 #include "src/utils/DateTimeFormat.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/utils/TextSanitize.h"
 
 #include <QJsonArray>

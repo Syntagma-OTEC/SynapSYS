@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/network/NotifySettings.h"
+#include "src/store/NotifySettings.h"
 
 #include <QWidget>
 

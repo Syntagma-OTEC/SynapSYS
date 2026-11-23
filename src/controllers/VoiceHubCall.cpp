@@ -18,7 +18,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/voice/CallPeers.h"
-#include "src/voice/KeyWipe.h"
+#include "src/crypto/KeyWipe.h"
 #include "src/voice/VoiceSettings.h"
 #include "src/voice/VoiceTunnel.h"
 

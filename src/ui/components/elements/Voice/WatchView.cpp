@@ -6,7 +6,7 @@
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
 #include "src/ui/components/elements/ToggleSwitch/ToggleSwitch.h"
-#include "src/utils/AttachmentFiles.h"
+#include "src/store/AttachmentFiles.h"
 #include "src/utils/MediaFocus.h"
 #include "src/utils/VideoSniff.h"
 

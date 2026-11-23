@@ -9,7 +9,7 @@
 #include "FriendsWords.h"
 #include "src/controllers/friends/FriendsController.h"
 #include "src/network/PeerRef.h"
-#include "src/network/PlexusPeersStore.h"
+#include "src/store/PlexusPeersStore.h"
 #include "src/ui/Menu.h"
 
 #include <QCoreApplication>

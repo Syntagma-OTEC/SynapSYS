@@ -1,7 +1,7 @@
 #include "HubThreadSource.h"
 
 #include "src/controllers/hub/HubController.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/utils/DateTimeFormat.h"
 
 #include <QCoreApplication>

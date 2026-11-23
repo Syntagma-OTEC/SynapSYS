@@ -13,12 +13,12 @@
 #include "src/ui/components/elements/MemberCard/RolePill.h"
 #include "src/ui/components/elements/Sidebar/PresenceMenu.h"
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 #include "src/utils/DateTimeFormat.h"
 #include "src/utils/PictureMovie.h"
 #include "src/ui/ModerationGlyphs.h"
-#include "src/network/BlockedUsers.h"
-#include "src/network/MemberNotes.h"
+#include "src/store/BlockedUsers.h"
+#include "src/store/MemberNotes.h"
 
 #include <QApplication>
 #include <QClipboard>

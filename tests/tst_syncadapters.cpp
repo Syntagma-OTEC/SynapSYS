@@ -9,17 +9,17 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/network/DeviceNames.h"
-#include "src/network/DmConversationState.h"
-#include "src/network/DmIdentityService.h"
-#include "src/network/DmPeerIdentityStore.h"
-#include "src/network/FavouriteChannels.h"
-#include "src/network/FirstContactStore.h"
-#include "src/network/LocalVault.h"
-#include "src/network/MemberNotes.h"
-#include "src/network/NotifySettings.h"
-#include "src/network/SavedMessages.h"
-#include "src/network/DmUnreadStore.h"
+#include "src/store/DeviceNames.h"
+#include "src/store/dm/DmConversationState.h"
+#include "src/crypto/DmIdentityService.h"
+#include "src/store/dm/DmPeerIdentityStore.h"
+#include "src/store/FavouriteChannels.h"
+#include "src/store/FirstContactStore.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/MemberNotes.h"
+#include "src/store/NotifySettings.h"
+#include "src/store/SavedMessages.h"
+#include "src/store/DmUnreadStore.h"
 #include "src/network/SyncAdapters.h"
 #include "src/network/SyncItems.h"
 

@@ -1,6 +1,6 @@
 #include "SafetyNumberDialog.h"
 
-#include "src/network/ContactLink.h"
+#include "src/crypto/ContactLink.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/ui/Icons.h"

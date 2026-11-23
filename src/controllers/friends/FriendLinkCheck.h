@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/network/ContactLink.h"
+#include "src/crypto/ContactLink.h"
 
 #include <QByteArray>
 

@@ -7,8 +7,8 @@
 #include <QSignalSpy>
 #include <sodium.h>
 
-#include "src/network/LocalVault.h"
-#include "src/network/NotifySettings.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/NotifySettings.h"
 
 using synapsys::network::LocalVault;
 using synapsys::network::NotifySettings;

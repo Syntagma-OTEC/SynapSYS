@@ -2,7 +2,7 @@
 
 #include "src/controllers/hub/HubController.h"
 #include "src/controllers/sources/HubMessageSource.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 
 #include <utility>
 

@@ -11,7 +11,7 @@
 #pragma once
 
 #include "src/controllers/dm/DmWire.h"
-#include "src/network/FirstContactStore.h"
+#include "src/store/FirstContactStore.h"
 #include "src/network/PeerRef.h"
 #include "src/shared/UsernamePolicy.h"
 

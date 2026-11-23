@@ -11,7 +11,7 @@
 #include "src/controllers/ThreadController.h"
 #include "src/controllers/UiController.h"
 #include "src/controllers/dm/DmConversationController.h"
-#include "src/network/SavedMessages.h"
+#include "src/store/SavedMessages.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/Menu.h"
 #include "src/ui/components/delegates/UiMessageDelegate.h"

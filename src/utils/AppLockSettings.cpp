@@ -6,7 +6,7 @@
 
 #include "AppLockSettings.h"
 
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 
 #include <QSettings>
 

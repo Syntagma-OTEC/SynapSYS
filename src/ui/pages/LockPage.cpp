@@ -2,9 +2,9 @@
 #include "src/ui/Avatars.h"
 
 #include "src/ui/PlainText.h"
-#include "src/ui/SecretWipe.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/ui/pages/ApoptosisCodePage.h"
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/PasswordPolicy.h"
 
 #include <QEvent>
 #include <QFrame>

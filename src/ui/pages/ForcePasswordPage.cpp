@@ -4,7 +4,7 @@
 #include "src/ui/components/elements/PasswordChecklist/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/PlainText.h"
-#include "src/utils/AuthUtils.h"
+#include "src/crypto/AuthUtils.h"
 
 #include <QFrame>
 #include <QLineEdit>

@@ -1,7 +1,7 @@
 #include <QtTest>
 #include <QJsonArray>
 
-#include "src/utils/DmRatchet.h"
+#include "src/crypto/DmRatchet.h"
 
 #include <sodium.h>
 

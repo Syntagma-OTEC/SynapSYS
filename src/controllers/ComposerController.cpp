@@ -14,7 +14,7 @@
 #include <QTimer>
 #include "src/utils/LinkPreviewPrefs.h"
 #include "src/network/LinkPreviewFetcher.h"
-#include "src/network/GifFavorites.h"
+#include "src/store/GifFavorites.h"
 #include "src/network/GifService.h"
 #include "src/network/PeerRef.h"
 

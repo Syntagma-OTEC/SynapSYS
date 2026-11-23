@@ -29,11 +29,11 @@
 
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/ui/components/models/DmConversationsModel.h"
-#include "src/utils/DmMessageCrypto.h"
+#include "src/crypto/DmMessageCrypto.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmWire.h"
-#include "src/network/DeviceList.h"
-#include "src/network/DmHandshakeService.h"
+#include "src/crypto/DeviceList.h"
+#include "src/crypto/DmHandshakeService.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }

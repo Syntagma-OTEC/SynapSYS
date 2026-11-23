@@ -22,7 +22,7 @@
 #pragma once
 
 #include "src/controllers/friends/FriendsController.h"
-#include "src/controllers/friends/FriendsStore.h"
+#include "src/store/FriendsStore.h"
 
 #include <QHash>
 #include <QJsonValue>

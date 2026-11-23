@@ -8,7 +8,7 @@
  */
 
 #include <QtTest>
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/PasswordPolicy.h"
 
 using namespace synapsys::utils;
 

@@ -30,8 +30,8 @@
 
 #pragma once
 
-#include "src/network/KeyLog.h"
-#include "src/network/KeyLogStore.h"
+#include "src/crypto/KeyLog.h"
+#include "src/store/KeyLogStore.h"
 
 #include <QHash>
 #include <QSet>

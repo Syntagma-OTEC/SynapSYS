@@ -32,7 +32,7 @@
 
 #include <limits>
 
-#include "src/utils/FileCrypto.h"
+#include "src/crypto/FileCrypto.h"
 #include "src/shared/NCCrypt.h"
 #include "src/model/Thread.h"
 #include "src/model/Card.h"
@@ -46,7 +46,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/model/Role.h"
 #include "src/model/User.h"
-#include "src/utils/DmRatchet.h"
+#include "src/crypto/DmRatchet.h"
 
 #include <sodium.h>
 

@@ -6,7 +6,7 @@
 #include <QtTest>
 #include <sodium.h>
 
-#include "src/utils/CPace.h"
+#include "src/crypto/CPace.h"
 
 using synapsys::crypto::CPace;
 

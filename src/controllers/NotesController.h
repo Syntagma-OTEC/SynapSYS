@@ -7,7 +7,7 @@
 #pragma once
 
 #include "src/model/Message.h"
-#include "src/network/DmHistoryStore.h"
+#include "src/store/dm/DmHistoryStore.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QHash>

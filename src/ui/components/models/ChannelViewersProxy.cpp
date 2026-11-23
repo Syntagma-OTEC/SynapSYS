@@ -2,7 +2,7 @@
 
 #include "src/ui/components/models/UsersTreeModel.h"
 
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 
 #include <QJsonArray>
 

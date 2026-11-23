@@ -2,7 +2,7 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/ui/PopupArea.h"
-#include "src/network/GifFavorites.h"
+#include "src/store/GifFavorites.h"
 #include "src/network/GifService.h"
 #include "src/ui/PlainText.h"
 #include "src/utils/PictureMovie.h"

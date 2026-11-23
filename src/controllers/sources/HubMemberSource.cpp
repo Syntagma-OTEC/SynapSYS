@@ -4,7 +4,7 @@
 #include "src/session/ClientSession.h"
 #include "src/ui/PlainText.h"
 #include "src/ui/components/models/UsersTreeModel.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>
 #include <QLocale>

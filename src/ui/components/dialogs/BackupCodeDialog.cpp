@@ -4,7 +4,7 @@
 #include "src/ui/Icons.h"
 #include "src/ui/PlainText.h"
 #include "src/shared/LoginCredential.h"
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/PasswordPolicy.h"
 
 #include <QFontDatabase>
 #include <QHBoxLayout>

@@ -29,7 +29,7 @@
 #include "support/PlexusFixture.h"
 #include "support/PlexusDmSide.h"
 
-#include "src/network/KeyLogMath.h"
+#include "src/crypto/KeyLogMath.h"
 
 #include <QScopeGuard>
 

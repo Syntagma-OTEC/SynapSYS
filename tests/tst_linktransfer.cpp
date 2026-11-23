@@ -13,7 +13,7 @@
 #include <sodium.h>
 
 #include "src/network/LinkTransfer.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 
 using synapsys::network::LinkTransfer;
 using synapsys::network::LocalVault;

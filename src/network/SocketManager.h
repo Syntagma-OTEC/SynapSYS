@@ -21,14 +21,14 @@
 #include <QSet>
 #include <QTimer>
 
-#include "PrekeyService.h"
-#include "src/network/CodeWraps.h"
+#include "src/crypto/PrekeyService.h"
+#include "src/vault/CodeWraps.h"
 #include "src/controllers/MessageController.h"
 #include "src/shared/SecureLayer.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/EndpointResolver.h"
-#include "src/network/ServerTrustStore.h"
-#include "src/utils/DmRatchet.h"
+#include "src/store/ServerTrustStore.h"
+#include "src/crypto/DmRatchet.h"
 
 using synapsys::controller::MessageController;
 using synapsys::network::SecureLayer;

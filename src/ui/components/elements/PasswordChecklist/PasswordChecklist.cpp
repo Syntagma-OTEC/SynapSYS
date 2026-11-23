@@ -1,7 +1,7 @@
 #include "PasswordChecklist.h"
 
 #include "src/theme/ThemeColors.h"
-#include "src/utils/PasswordPolicy.h"
+#include "src/crypto/PasswordPolicy.h"
 
 #include <QEvent>
 #include <QGridLayout>

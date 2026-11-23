@@ -10,7 +10,7 @@
 #include <QSet>
 #include <sodium.h>
 
-#include "src/utils/ApoptosisCode.h"
+#include "src/crypto/ApoptosisCode.h"
 
 using namespace synapsys::utils;
 

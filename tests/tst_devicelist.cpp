@@ -10,9 +10,9 @@
 #include <QJsonArray>
 #include <sodium.h>
 
-#include "src/network/DeviceList.h"
-#include "src/network/DmPeerIdentityStore.h"
-#include "src/network/LocalVault.h"
+#include "src/crypto/DeviceList.h"
+#include "src/store/dm/DmPeerIdentityStore.h"
+#include "src/vault/LocalVault.h"
 
 using synapsys::network::DeviceList;
 using synapsys::network::DmPeerIdentityStore;

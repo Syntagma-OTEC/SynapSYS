@@ -21,7 +21,7 @@
 #include "src/ui/components/views/ChannelTreeView.h"
 #include "src/ui/components/views/UnreadBadge.h"
 #include "src/utils/AvatarCache.h"
-#include "src/utils/AvatarStore.h"
+#include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>
 #include <QEvent>

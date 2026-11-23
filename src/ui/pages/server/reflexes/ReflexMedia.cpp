@@ -7,7 +7,7 @@
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/DynQTextEdit/AttachmentTray.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentImages.h"
 #include "src/utils/MessageMarkup.h"
 
 #include <QCoreApplication>

@@ -7,7 +7,7 @@
  */
 
 #include "support/ProtocolCase.h"
-#include "src/network/KeyLog.h"
+#include "src/crypto/KeyLog.h"
 
 /**
  * @class TestProtocolDms

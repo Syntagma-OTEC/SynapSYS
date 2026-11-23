@@ -1,8 +1,8 @@
 #include "NotificationController.h"
 #include "src/controllers/AppLockController.h"
 
-#include "src/network/BlockedUsers.h"
-#include "src/network/NotifySettings.h"
+#include "src/store/BlockedUsers.h"
+#include "src/store/NotifySettings.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Forum.h"
 #include "src/utils/CardText.h"

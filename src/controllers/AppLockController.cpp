@@ -9,7 +9,7 @@
 #include "src/controllers/AuthController.h"
 #include "src/controllers/ServerListController.h"
 #include "src/controllers/UiController.h"
-#include "src/network/LocalVault.h"
+#include "src/vault/LocalVault.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/pages/LockPage.h"
@@ -17,7 +17,7 @@
 #include "src/ui/pages/PageStack.h"
 #include "src/ui/pages/LoginPage.h"
 #include "src/utils/AppLockSettings.h"
-#include "src/utils/AuthUtils.h"
+#include "src/crypto/AuthUtils.h"
 
 #include <QApplication>
 #include <QDialog>

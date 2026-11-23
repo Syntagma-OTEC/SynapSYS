@@ -11,7 +11,7 @@
 #include <sodium.h>
 
 #include "src/controllers/friends/FriendLinkCheck.h"
-#include "src/controllers/friends/FriendsStore.h"
+#include "src/store/FriendsStore.h"
 #include "src/network/SyncEntry.h"
 #include "src/utils/DmControl.h"
 

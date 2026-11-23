@@ -27,12 +27,12 @@
 #include <optional>
 #include <sodium.h>
 
-#include "src/network/DeviceList.h"
-#include "src/network/KeyLog.h"
+#include "src/crypto/DeviceList.h"
+#include "src/crypto/KeyLog.h"
 #include "src/network/PeerRef.h"
 #include "src/shared/SecureProtocol.h"
-#include "src/utils/DmMessageCrypto.h"
-#include "src/utils/DmRatchet.h"
+#include "src/crypto/DmMessageCrypto.h"
+#include "src/crypto/DmRatchet.h"
 #include "src/utils/TextSanitize.h"
 
 namespace synapsys::controller::dmwire {

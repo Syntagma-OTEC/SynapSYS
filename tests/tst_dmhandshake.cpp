@@ -14,9 +14,9 @@
 
 #include <QtTest>
 #include <sodium.h>
-#include "src/network/DeviceList.h"
-#include "src/network/DmHandshakeService.h"
-#include "src/network/PrekeyService.h"
+#include "src/crypto/DeviceList.h"
+#include "src/crypto/DmHandshakeService.h"
+#include "src/crypto/PrekeyService.h"
 #include "src/shared/SecureProtocol.h"
 
 using synapsys::network::DeviceList;

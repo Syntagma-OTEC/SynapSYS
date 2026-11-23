@@ -8,7 +8,7 @@
 #include "src/ui/components/delegates/UiMessageDelegate.h"
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
 #include "src/ui/components/elements/ElidedLabel/ElidedLabel.h"
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentImages.h"
 
 #include <QCoreApplication>
 #include <QEvent>

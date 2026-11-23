@@ -11,7 +11,7 @@
 #include "src/model/Media.h"
 #include "src/model/Role.h"
 #include "src/model/Thread.h"
-#include "src/network/BlockedUsers.h"
+#include "src/store/BlockedUsers.h"
 #include "src/network/LinkPreviewFetcher.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"

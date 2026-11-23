@@ -14,7 +14,7 @@
 #include "src/model/Message.h"
 #include "src/model/Thread.h"
 #include "src/model/RosterMember.h"
-#include "src/utils/DmRatchet.h"
+#include "src/crypto/DmRatchet.h"
 #include "src/shared/SecureProtocol.h"
 #include <QObject>
 #include <functional>

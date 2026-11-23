@@ -2,7 +2,7 @@
 #include "src/theme/Typography.h"
 
 #include "src/ui/components/elements/Attachments/FileGlyph.h"
-#include "src/utils/AttachmentImages.h"
+#include "src/store/AttachmentImages.h"
 
 #include <QApplication>
 #include <QClipboard>

@@ -1,7 +1,7 @@
 #include <QtTest>
 
-#include "src/network/LocalVault.h"
-#include "src/network/ReadStateStore.h"
+#include "src/vault/LocalVault.h"
+#include "src/store/ReadStateStore.h"
 
 using synapsys::network::LocalVault;
 using synapsys::network::ReadStateStore;
