@@ -7,7 +7,7 @@ Direct messages are end-to-end encrypted. Channel messages are encrypted in
 transit but readable by the server operator. That distinction is deliberate and
 is documented in [SECURITY.md](SECURITY.md) — please read it before relying on
 either. Which personal data the app handles, and where it goes, is summed up in
-plain words in [PRIVACY.md](PRIVACY.md).
+plain words in [PRIVACY.md](docs/PRIVACY.md).
 
 **Status:** pre-1.0. Free software under the [AGPL-3.0](LICENSE).
 
@@ -57,13 +57,13 @@ plain words in [PRIVACY.md](PRIVACY.md).
 
 ## Building
 
-See [BUILD.md](BUILD.md). Short version, on Linux:
+See [BUILD.md](docs/BUILD.md). Short version, on Linux:
 
 ```bash
 cmake --preset linux-release && cmake --build --preset linux-release
 ```
 
-Requires Qt 6, libsodium and CMake 3.21+. On Windows, the MSVC build has calls and the MSYS2 build does not; see BUILD.md.
+Requires Qt 6, libsodium and CMake 3.21+. On Windows, the MSVC build has calls and the MSYS2 build does not; see docs/BUILD.md.
 
 ## Tests
 
@@ -125,11 +125,12 @@ src/
   model/           Shared data types (also mirrored in the server repo).
   utils/           Crypto and helper code.
 tests/             Qt Test suite, run via ctest.
+docs/              Build guide, privacy notice, licence terms and the user security page.
 ```
 
 The files listed in `src/shared/SHA256SUMS` are kept **byte-identical** to
 their copies in the server repository: the wire and crypto headers, 17 model
-headers, CONTRIBUTING.md and ADDITIONAL_TERMS.md. The `shared_manifest` test
+headers, CONTRIBUTING.md and docs/ADDITIONAL_TERMS.md. The `shared_manifest` test
 fails when one of them changes without the manifest, and CONTRIBUTING.md says
 how to change them. `tests/tst_secureprotocol.cpp` pins the wire format and
 `tests/tst_role.cpp` the permission rules, in both repositories.
@@ -142,11 +143,11 @@ how to change them. `tests/tst_secureprotocol.cpp` pins the wire format and
 If you run a modified version as a network service, the AGPL requires you to
 offer its source to that service's users. Unmodified, there is nothing to do.
 
-- [ADDITIONAL_TERMS.md](ADDITIONAL_TERMS.md) — warranty and liability under
+- [ADDITIONAL_TERMS.md](docs/ADDITIONAL_TERMS.md) — warranty and liability under
   German law, as § 7(a) permits. It does not restrict any right the AGPL grants.
-- [TRADEMARKS.md](TRADEMARKS.md) — the code is AGPL, the names are not. Fork
+- [TRADEMARKS.md](docs/TRADEMARKS.md) — the code is AGPL, the names are not. Fork
   freely; call it something else.
-- [CONTRIBUTING.md](CONTRIBUTING.md) and [CLA.md](CLA.md) — if you want to send
+- [CONTRIBUTING.md](CONTRIBUTING.md) and [CLA.md](docs/CLA.md) — if you want to send
   a patch.
-- [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Qt, libsodium and the
+- [THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md) — Qt, libsodium and the
   rest.

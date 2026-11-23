@@ -343,11 +343,12 @@ endif()
 # ---------------------------------------------------------------------------
 set(SYNAPSYS_LICENSE_FILES
         ${CMAKE_SOURCE_DIR}/LICENSE
-        ${CMAKE_SOURCE_DIR}/ADDITIONAL_TERMS.md
-        ${CMAKE_SOURCE_DIR}/TRADEMARKS.md
-        ${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md
-        ${CMAKE_SOURCE_DIR}/PRIVACY.md
-        ${CMAKE_SOURCE_DIR}/SECURITY-USERS.md
+        ${CMAKE_SOURCE_DIR}/docs/ADDITIONAL_TERMS.md
+        ${CMAKE_SOURCE_DIR}/docs/TRADEMARKS.md
+        ${CMAKE_SOURCE_DIR}/docs/THIRD_PARTY_LICENSES.md
+        ${CMAKE_SOURCE_DIR}/docs/PRIVACY.md
+        ${CMAKE_SOURCE_DIR}/docs/SECURITY-USERS.md
+        ${CMAKE_SOURCE_DIR}/SECURITY.md
 )
 
 if(WIN32)

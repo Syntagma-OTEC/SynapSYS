@@ -193,6 +193,54 @@ message on it, and cannot read any direct message.** If you are self-hosting,
 you are that operator. If you are joining someone else's server, you are
 trusting them with your channel messages.
 
+### Plexus Hubs — the host CAN read them
+
+A hub is shared by members of linked servers and kept on one server, its host.
+The host stores every post, edit and reaction and can read them, as any server
+reads its own channels; hubs are not end-to-end encrypted.
+
+Plexus Hub adds: the host learns your card (your server, account id, username,
+display name, your identity signing key), your picture, everything you post or
+react with and when, and when you read a channel's history or the members list.
+Your own server sees your hub posts as they pass and keeps them only while they
+wait for the host (at most a week). Other servers in the hub see your card,
+picture, posts and reactions. Each post carries your signature, which every
+client checks, so nobody (the host included) can post as you or change your
+words; the host can only drop or delay them, and reaction counts are the host's.
+If your account is deleted, you leave every hub; your posts there go if your
+messages here go.
+
+Files and pictures in hub posts are encrypted under keys of their own, as in
+channels, but the keys ride in the post's words, which the host stores: the host
+CAN open them. Your own server keeps a file you post in a hub hosted elsewhere
+only until it goes to the host with its post (and while it waits in the queue,
+at most a week). Every client checks each fetched file against the hash its post
+signs before opening it, so the host cannot swap a file without it showing as
+not available. Searches of a hub run on its host, which learns what you search for.
+
+Voice and streaming channels in a hub hold calls on the hub's host. The host
+makes each call's key and **CAN hear and see a hub call**, as it can read the
+hub's posts; use a DM call for what the host must not follow. The key reaches
+you sealed to your hub card's key and signed by the host for your session: your
+own server carries it but can neither open it nor swap in a key of its own (the
+app takes only a key the host signed, and leaves the call otherwise). A new key
+goes out whenever someone leaves. If your server is not the host,
+your call goes through your own server and its relay, so the host never learns
+your IP address, operating system or device; it learns when you join and
+leave, your muted, deafened, watching and streaming state and stream titles,
+and who else is in the call. Every server in the hub learns who is in each of
+its calls. Hub moderators may mute you, stop your stream or take you out of a
+call. Nothing is recorded.
+
+A hub's owner or its host's operator may move the hub to another server of the
+hub, whose operator must accept. The new host then holds and CAN read everything
+the old one held: posts, edits, reactions, pins, files, members and their cards.
+While it moves the hub is read-only and calls end. Servers of the hub without a
+link to the new host leave it, and their members with them. The old host signs
+the hub over to the new one; the app checks that chain of signatures before it
+believes a post or card made under a former host, so the new host cannot change
+old posts any more than the old one could.
+
 ### Private channels are private from members, not from the operator
 
 Roles decide who sees which channel, and the server enforces it: a channel an
@@ -376,10 +424,11 @@ random 32-byte master key, except where the table says otherwise:
 | `known_accounts.json` | Which account id each user you logged in as had on each server, by user id and by name: your usernames per server (not secret, not sealed) |
 | `saved_servers.json` | Saved connections (not secret, not sealed) |
 | `read_state_<accountId>.json` | Where you stopped reading in each channel (not sealed) |
+| `hub_<accountId>.json` | Plexus Hubs: the last post read in each hub channel, and your hub posts, edits and reactions still waiting to send (until the host stores them, you delete them, or after a refusal you delete or retry them); never a hub's history |
 | `wallpaper.jpg` | Your wallpaper, re-encoded when you chose it (not secret, not sealed) |
 | `gifs/<accountId>/` | Your favourite GIFs and their list |
 | `saved_messages_<accountId>.json` | The messages you saved, each with a copy of its words, where and by whom it was, and its reminder |
-| `attachments/files/`, `attachments/cache/` | Channel files and pictures you opened, kept as the sealed blobs the server holds; each opens only under the key its message carries (sealed per file, not under the master key) |
+| `attachments/files/`, `attachments/cache/` | Channel and hub files and pictures you opened, kept as the sealed blobs the server holds; each opens only under the key its message carries (sealed per file, not under the master key) |
 | `attachments/dm/<accountId>/` | Files and pictures of your direct messages, kept the same way; their keys are in the sealed DM history. They are fetched without a click up to 16 MB each and 1 GB in all; past that one waits on the server until you open it |
 | `attachments/ephemeral/`, `attachments/outgoing/` | Files of ephemeral conversations, kept for one login only, and sealed files on their way out, emptied at every start (sealed per file) |
 | `avatars/` | Avatars, banners, emoji and stickers of the servers you use, named by the hash of their contents (not secret, not sealed) |
@@ -963,6 +1012,10 @@ it is written to disk or to the log.
   contacts the linked site.
 - **Your direct-message history and private keys.** They stay on your device,
   as listed under [What is stored on your own device](#what-is-stored-on-your-own-device).
+- **Your friends.** The list, nicknames, pending requests and whom you share
+  your status with live sealed in your devices' sync log. A friend request,
+  its answer and a shared status travel inside ordinary end-to-end encrypted
+  direct messages, so a server sees direct messages, never friends.
 
 ### The log
 
@@ -1252,7 +1305,7 @@ server's rules that the owner can erase the server.
   swapped out, but the keys made from it and what the server reads from the
   databases are not. Encrypt or turn off swap.
 - **No unattended restarts.** After a crash or a reboot the server waits at
-  the console for the passphrase (see BUILD.md for running it on a terminal
+  the console for the passphrase (see the server's docs/BUILD.md for running it on a terminal
   of its own).
 - **`SECOND_APOPTOSIS_DROP`** is an operator choice, not a client one: decide
   before you need it whether you'd rather Second Apoptosis also drop the
@@ -1293,6 +1346,58 @@ Trust is **trust-on-first-use**: the first time you connect, the client shows
 the server's fingerprint and asks you to confirm it. It is pinned from then on,
 and the client refuses to connect and warns loudly if it ever changes. Compare
 that fingerprint out-of-band with the operator the first time if you can.
+
+## The key log
+
+Every server keeps a public, append-only **key log** of the keys people use
+for direct messages. It holds only public material: each account's DM
+identity keys (whenever they are made, or made again after Start over) and
+each signed list of an account's devices. No messages, no names, no private
+keys, nothing the keys protect. Entries are never removed, not even when an
+account is deleted.
+
+The log is a Merkle tree, the same shape certificate transparency uses. Every
+so often the server signs its current size and root (a "head") with its
+identity key, the same key your device pinned when you first connected.
+Whenever the server hands your client someone's keys or device list, it has
+to prove they are in the log under such a head. **A key or list without that
+proof is refused**, exactly as a wrong key is.
+
+What this proves: the server cannot show you one key for a person and show
+everyone else another without either writing the fake key into the one log
+everybody sees, where it stays for good as a record, or keeping a second log
+just for you. A second log is caught:
+
+- Your device keeps the latest head it has checked, and asks the server to
+  prove that every larger head it sees grows out of it. A log that was
+  rewritten or rolled back cannot give that proof.
+- In conversations you have **verified** (safety words, a contact link, or a
+  call), your device and the other person's quietly swap their latest heads,
+  at most once a day. Two heads of the same size with different roots, both
+  signed by the server, cannot come from one log.
+
+The swap is encrypted like every direct message; the server sees only that a
+message went by. Your device's own view of the log (the latest head, anything
+it found, and when it last told each conversation) is kept encrypted on that
+device and never leaves it.
+
+**If the red banner appears** ("The server is showing different keys to
+different people"), your device holds two heads the server signed that cannot
+both be true. That is proof the server, or someone in control of it, showed
+different versions of the log to different people. It does not say whose keys
+were swapped. Treat new keys and new devices from that server with suspicion,
+re-verify the people that matter to you over a channel the server does not
+control, and tell the server's owner. **Details** shows both heads, and **Copy
+proof** copies them with the server's key and any proof the server gave, as
+JSON anyone can check. Nothing is sent anywhere on its own. The banner stays
+in every conversation on that server, and cannot be dismissed, until the
+contradiction is resolved; two roots for one size never are.
+
+What it does not do: the log cannot tell you whether a key in it is really the
+person's. That is still what safety words and contact links are for. A server
+that shows the same fake key to everybody, and logs it honestly, is caught by
+a verification, not by the log. Your client does not yet watch the log for
+keys or devices added to your own account.
 
 ---
 
@@ -1391,6 +1496,18 @@ whom, when each message is sent and how large it is, who is online, and who
 holds which role. Presence and roles are visible to every other account as
 well. What is kept, for how long and why is listed in full under
 [What the server keeps](#what-the-server-keeps).
+
+**Friends, as of 1.0.** A server cannot tell a friend request or a shared
+status from any other direct message, but it does see their timing: sharing
+your status with a friend on another server sends them a small message about
+every ten minutes while you are online. "Only friends" covers requests from
+other servers; requests on your own server follow your other settings. A
+friend request to someone on your own server, like one to another server,
+starts without a one-time key, so that first message has less forward secrecy
+than later ones. A status shown for a friend on another server is best
+effort: after a crash it fades to offline within 25 minutes. At most 1,000
+friends, 100 requests waiting on others and 200 waiting on you, and status
+shared with at most 100 friends.
 
 ---
 

@@ -28,7 +28,7 @@ namespace synapsys::ui::licenses {
     /** @return The sounds by Cytoxic. */
     Component sounds();
 
-    /** @return The third-party components, in the order About lists them. Matches THIRD_PARTY_LICENSES.md. */
+    /** @return The third-party components, in the order About lists them. Matches docs/THIRD_PARTY_LICENSES.md. */
     QVector<Component> thirdParty();
 }
 

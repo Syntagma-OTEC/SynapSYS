@@ -2,7 +2,7 @@
 
 This notice says, in plain words, which personal data the SynapSYS app
 handles, where it goes and how long it stays. It covers the app as it is
-shipped. The full technical account is in SECURITY-USERS.md, which ships
+shipped. The full technical account is in SECURITY.md, which ships
 with it.
 
 ## Who is responsible
@@ -99,7 +99,7 @@ encrypted under a key only the operator's passphrase opens.
 An operator can change the software, keep backups or record network traffic,
 and nobody outside can see that. What a particular server really keeps is up
 to its operator: ask them. The details of the software's own rules are in
-SECURITY-USERS.md, "What the server keeps".
+SECURITY.md, "What the server keeps".
 
 ## Your rights
 
@@ -111,11 +111,11 @@ a data protection authority. The app gives you some of this directly:
 - **Correct:** edit your profile at any time.
 - **Delete:** delete your account under Settings → Profile & Settings →
   Security. You choose whether your messages go with it and whether anything
-  that still names you is removed as well (see SECURITY-USERS.md, "When
+  that still names you is removed as well (see SECURITY.md, "When
   things are deleted").
 - **Erase under pressure:** where the operator has turned them on, an
   Apoptosis Code typed in place of your password erases your account's data
-  and this device's copy (see SECURITY-USERS.md, "Apoptosis Codes").
+  and this device's copy (see SECURITY.md, "Apoptosis Codes").
 - **Direct messages:** these are on your device and the other person's, not
   on the server; delete them in the app, or remove the conversation.
 
