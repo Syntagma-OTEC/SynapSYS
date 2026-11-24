@@ -19,6 +19,7 @@
 #include <QTreeView>
 #include <QStandardItemModel>
 
+#include "src/ui/base/dialogs/ConfirmDialog.h"
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/model/User.h"
@@ -409,16 +410,9 @@ private slots:
     void aMoveToADifferentCategoryAsksAndCanFollow() {
         // general follows Text, which says nothing; Other lets Crew write.
         QVERIFY(section_->moveItem(channel(0, 0), category(1), 0));
-        QMessageBox* question = nullptr;
-        for (QMessageBox* b : section_->window()->findChildren<QMessageBox*>())
-            if (b->text() == "messageBox.moveSync.body") question = b;
+        auto* question = section_->window()->findChild<synapsys::ui::ConfirmDialog*>("moveSyncDialog");
         QVERIFY(question);
-
-        QAbstractButton* follow = nullptr;
-        for (QAbstractButton* b : question->buttons())
-            if (question->buttonRole(b) == QMessageBox::AcceptRole) follow = b;
-        QVERIFY(follow);
-        follow->click();
+        question->accept();
         settle();
 
         const QJsonArray ops = save();
@@ -429,9 +423,9 @@ private slots:
 
     void aMoveKeepsWhatAppliedByDefault() {
         QVERIFY(section_->moveItem(channel(0, 0), category(1), 0));
-        QMessageBox* question = box("messageBox.moveSync.body");
+        auto* question = section_->window()->findChild<synapsys::ui::ConfirmDialog*>("moveSyncDialog");
         QVERIFY(question);
-        question->escapeButton()->click();
+        question->reject();
         settle();
 
         // It holds Text's set as its own now: no lock, nothing more to send than the order.

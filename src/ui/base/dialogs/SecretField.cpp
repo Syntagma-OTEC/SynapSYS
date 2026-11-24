@@ -19,6 +19,8 @@ SecretField::SecretField(const QString& label, QWidget* parent, Look look) : QWi
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(6);
+    // Never squeezed: a pop-up too tall for the window scrolls instead.
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
 
     label_ = new QLabel(label, this);
     edit_ = new QLineEdit(this);

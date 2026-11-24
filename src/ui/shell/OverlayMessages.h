@@ -13,8 +13,8 @@
 #pragma once
 
 #include "Overlay.h"
+#include "src/ui/prompts/IUserPrompts.h"
 
-#include <QMessageBox>
 #include <QString>
 #include <QStringList>
 
@@ -27,12 +27,12 @@ namespace synapsys::ui {
     /**
      * @brief Shows a notice with an OK button.
      * @param over Any widget of the window it concerns.
-     * @param icon Information, Warning or Critical.
+     * @param kind What it is, which picks its icon.
      * @param title Its heading, already translated.
      * @param body What it says, already translated.
      * @param options How the overlay behaves; Scope::App for one that has to outlast the login.
      */
-    void showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body,
+    void showNotice(QWidget* over, Notice kind, const QString& title, const QString& body,
                     const OverlayOptions& options = {});
 
     /**

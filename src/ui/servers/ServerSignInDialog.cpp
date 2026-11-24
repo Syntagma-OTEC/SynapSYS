@@ -5,7 +5,6 @@
 #include "src/ui/base/dialogs/SecretField.h"
 
 #include <QCheckBox>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -15,24 +14,10 @@
 
 ServerSignInDialog::ServerSignInDialog(Reason reason, const QString& server, const QString& address, const QString& other,
                                        const QString& username, QWidget* parent)
-    : QDialog(parent) {
-    setObjectName(QStringLiteral("serverSignInDialog"));
     // One call each: a server named "%2" must not take the other's place.
-    setWindowTitle(tr("label.signInTo").arg(server));
-    setMinimumWidth(380);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(20, 16, 20, 12);
-    v->setSpacing(10);
-
-    auto* title = synapsys::ui::plainLabel(new QLabel(windowTitle(), this));
-    title->setObjectName(QStringLiteral("ownCodeTitle"));
-    auto* where = synapsys::ui::plainLabel(new QLabel(reason == Reason::Switch ? tr("label.signInStillOn").arg(address, other)
-                                                                                : tr("label.signInAfterFailed").arg(other, server), this));
-    where->setObjectName(QStringLiteral("memberNote"));
-    where->setWordWrap(true);
-    v->addWidget(title);
-    v->addWidget(where);
+    : PopupDialog(QStringLiteral("serverSignInDialog"), tr("label.signInTo").arg(server), false, parent) {
+    QVBoxLayout* v = body();
+    addText(reason == Reason::Switch ? tr("label.signInStillOn").arg(address, other) : tr("label.signInAfterFailed").arg(other, server));
 
     auto* block = new QVBoxLayout;
     block->setSpacing(6);
@@ -54,21 +39,8 @@ ServerSignInDialog::ServerSignInDialog(Reason reason, const QString& server, con
     remember_->setChecked(true);
     v->addWidget(remember_);
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(8);
-    buttons->addStretch(1);
-    auto* cancel = new QPushButton(tr("button.cancel"), this);
-    cancel->setProperty("class", "secondary");
-    confirm_ = new QPushButton(reason == Reason::Switch ? tr("button.signInAndSwitch") : tr("button.signIn"), this);
-    confirm_->setProperty("class", "primary");
-    confirm_->setDefault(true);
+    confirm_ = addButtons(reason == Reason::Switch ? tr("button.signInAndSwitch") : tr("button.signIn"));
     confirm_->setEnabled(false);
-    buttons->addWidget(cancel);
-    buttons->addWidget(confirm_);
-    v->addSpacing(4);
-    v->addLayout(buttons);
-
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     // Taken now: the field empties itself as the pop-up closes.
     connect(confirm_, &QPushButton::clicked, this, [this] {
         taken_ = password_->text();

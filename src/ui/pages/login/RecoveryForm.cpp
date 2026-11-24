@@ -171,7 +171,7 @@ void RecoveryForm::focusFirst() {
 void RecoveryForm::warn(const QString& title, const QString& body) {
     synapsys::ui::OverlayOptions options;
     options.scope = synapsys::ui::Scope::App;
-    synapsys::ui::showNotice(this, QMessageBox::Warning, title, body, options);
+    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, title, body, options);
 }
 
 void RecoveryForm::submit() {

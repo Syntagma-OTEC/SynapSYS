@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
 
 class QLabel;
 class QPushButton;
@@ -14,7 +14,7 @@ class QPushButton;
 namespace synapsys::ui { class SecretField; }
 
 /** @brief The fields, the rules met so far (checked here: only this app sees code and password), Cancel and Save code. */
-class OwnCodeDialog : public QDialog {
+class OwnCodeDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 
 public:

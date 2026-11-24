@@ -7,6 +7,7 @@
 #include "src/ui/account/OwnCodeDialog.h"
 #include "src/crypto/ApoptosisCode.h"
 #include "src/ui/base/dialogs/SecretField.h"
+#include "src/ui/shell/Overlay.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -193,9 +194,9 @@ void ApoptosisStep::refreshFinish() {
 }
 
 void ApoptosisStep::chooseOwn() {
-    OwnCodeDialog dialog(username_, this);
-    connect(&dialog, &OwnCodeDialog::chosen, this, &ApoptosisStep::takeOwn);
-    dialog.exec();
+    auto* dialog = new OwnCodeDialog(username_);
+    connect(dialog, &OwnCodeDialog::chosen, this, &ApoptosisStep::takeOwn);
+    synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
 void ApoptosisStep::takeOwn(const QString& chosenCode, const QString& chosenPassword) {

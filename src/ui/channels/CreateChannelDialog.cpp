@@ -267,7 +267,7 @@ void CreateChannelDialog::offerPrivate(bool allowed, const QVector<SubjectPicker
             refreshPrivate();
 
             if (full)
-                synapsys::ui::showNotice(this, QMessageBox::Information,
+                synapsys::ui::showNotice(this, synapsys::ui::Notice::Info,
                                          QCoreApplication::translate("ChannelsSection", "messageBox.tooManyMembers.title"),
                                          QCoreApplication::translate("ChannelsSection", "messageBox.tooManyMembers.body")
                                              .arg(synapsys::model::kMaxMemberOverwrites));

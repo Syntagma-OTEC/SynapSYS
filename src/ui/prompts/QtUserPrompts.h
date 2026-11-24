@@ -105,13 +105,8 @@ private:
      */
     QWidget* parent() const { return parent_.data(); }
 
-    /**
-     * @brief Shows a notice and returns.
-     * @param icon Information, Warning or Critical.
-     * @param title Its heading.
-     * @param body What it says.
-     */
-    void notice(int icon, const QString& title, const QString& body);
+    /** @brief Shows a notice of @p kind and returns. */
+    void notice(Notice kind, const QString& title, const QString& body);
 
     /**
      * @brief Shows a question and waits for its answer.

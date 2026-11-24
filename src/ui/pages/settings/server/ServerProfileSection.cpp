@@ -279,18 +279,18 @@ void ServerProfileSection::choosePicture() {
     // Held to its size before anything reads it.
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
     if (file.size() > AP::kMaxSourceBytes) {
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.pictureFileTooLarge"));
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.pictureFileTooLarge"));
         return;
     }
 
     const QByteArray bytes = file.readAll();
     QPixmap selected;
     if (!selected.loadFromData(bytes)) {
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
     const bool animated = AP::isAnimation(bytes);
@@ -318,14 +318,14 @@ void ServerProfileSection::choosePicture() {
                     setPicked(still, made.gif);
                     break;
                 case AP::Error::TooLarge:
-                    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"),
+                    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.pictureTooLargeTitle"),
                                              tr("errorMsg.animatedTooLarge").arg(megabytes(made.bytes), megabytes(AP::kMaxAvatarBytes)));
                     break;
                 case AP::Error::TooManyFrames:
-                    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.animatedTooLong"));
+                    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.animatedTooLong"));
                     break;
                 case AP::Error::Unreadable:
-                    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+                    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
                     break;
             }
         });

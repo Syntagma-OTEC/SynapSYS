@@ -1,4 +1,5 @@
 #include "ChannelsSection.h"
+#include "src/ui/base/dialogs/ConfirmDialog.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 #include "src/ui/base/Icons.h"
@@ -28,7 +29,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
@@ -693,7 +693,7 @@ void ChannelsSection::onSaveFailed() {
     reloadIfUnchanged();
     updateSaveButtons();
 
-    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.channelSaveFailed.title"),
+    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.channelSaveFailed.title"),
                              tr("messageBox.channelSaveFailed.body"));
 }
 
@@ -824,7 +824,7 @@ void ChannelsSection::addCreateCategoryOp(const QString &tempId, const QString &
 void ChannelsSection::onAddChannel() {
     QModelIndex idx = tree_->currentIndex();
     if (!idx.isValid() || idx.parent().isValid()) {
-        synapsys::ui::showNotice(this, QMessageBox::Information, tr("label.actionRequiredTitle"), tr("errorMsg.selectCategoryFirst"));
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Info, tr("label.actionRequiredTitle"), tr("errorMsg.selectCategoryFirst"));
         return;
     }
 
@@ -873,7 +873,7 @@ void ChannelsSection::onAddChannel() {
             for (const Overwrite& entry : entries) will = synapsys::model::withEntry(will, entry);
             const auto namedMembers = std::count_if(will.cbegin(), will.cend(), [](const Overwrite& w) { return w.member; });
             if (namedMembers > synapsys::model::kMaxMemberOverwrites) {
-                synapsys::ui::showNotice(this, QMessageBox::Information, tr("messageBox.tooManyMembers.title"),
+                synapsys::ui::showNotice(this, synapsys::ui::Notice::Info, tr("messageBox.tooManyMembers.title"),
                                          tr("messageBox.tooManyMembers.body").arg(synapsys::model::kMaxMemberOverwrites));
                 return;
             }
@@ -1189,18 +1189,14 @@ void ChannelsSection::settleMovedChannel(QStandardItem* channel, const QVector<O
 
     const QString channelName = channel->text();
     const QString categoryName = channel->parent()->text();
-    auto* box = new QMessageBox(QMessageBox::Question, tr("messageBox.moveSync.title"),
-                                tr("messageBox.moveSync.body").arg(channelName, categoryName));
-    box->setTextFormat(Qt::PlainText);
-    QPushButton* follow = box->addButton(synapsys::ui::literalMnemonic(tr("button.syncWithCategoryNamed").arg(categoryName)),
-                                         QMessageBox::AcceptRole);
-    QPushButton* keep = box->addButton(tr("button.keepPermissions"), QMessageBox::RejectRole);
-    box->setDefaultButton(keep);
-    box->setEscapeButton(keep);
+    auto* box = new synapsys::ui::ConfirmDialog(QStringLiteral("moveSyncDialog"), tr("messageBox.moveSync.title"),
+                                                tr("messageBox.moveSync.body").arg(channelName, categoryName),
+                                                synapsys::ui::literalMnemonic(tr("button.syncWithCategoryNamed").arg(categoryName)),
+                                                {}, false, tr("button.keepPermissions"));
 
     // Answered for the channel by its id, and only while it is still where it was moved to.
-    connect(box, &QMessageBox::buttonClicked, this, [this, follow, key, categoryKey](QAbstractButton* answer) {
-        if (answer != follow || saving_) return;
+    connect(box, &QDialog::accepted, this, [this, key, categoryKey] {
+        if (saving_) return;
 
         QStandardItem* channel = findItem(key, false);
         if (!channel || getItemIdString(channel->parent()) != categoryKey) return;
@@ -1209,7 +1205,7 @@ void ChannelsSection::settleMovedChannel(QStandardItem* channel, const QVector<O
         permissions_.channels[key] = ChannelSet{};
         permissionsChanged(channel, saw);
     });
-    synapsys::ui::Overlay::open(box, this);
+    synapsys::ui::Overlay::openSelfTitled(box, this);
 }
 
 void ChannelsSection::loadPermissions() {
@@ -1291,7 +1287,7 @@ bool ChannelsSection::putEntry(QStandardItem* item, const Overwrite& entry) {
     // A set names a bounded number of members; the server refuses one more.
     const auto namedMembers = std::count_if(changed.cbegin(), changed.cend(), [](const Overwrite& w) { return w.member; });
     if (entry.member && (entry.allow != 0 || entry.deny != 0) && namedMembers > kMaxMemberOverwrites) {
-        synapsys::ui::showNotice(this, QMessageBox::Information, tr("messageBox.tooManyMembers.title"),
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Info, tr("messageBox.tooManyMembers.title"),
                                  tr("messageBox.tooManyMembers.body").arg(kMaxMemberOverwrites));
         return false;
     }
@@ -1327,10 +1323,8 @@ bool ChannelsSection::seesIt(const QStandardItem* item) const {
 
 void ChannelsSection::warnLosingSight(const QStandardItem* item) {
     // The item's name is anyone's text: shown as it is, never as markup.
-    auto* box = new QMessageBox(QMessageBox::Warning, tr("messageBox.loseSight.title"),
-                                tr("messageBox.loseSight.body").arg(item->text()), QMessageBox::Ok);
-    box->setTextFormat(Qt::PlainText);
-    synapsys::ui::Overlay::open(box, this);
+    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.loseSight.title"),
+                             tr("messageBox.loseSight.body").arg(item->text()));
 }
 
 quint64 ChannelsSection::grantableIn(const QStandardItem* item) const {

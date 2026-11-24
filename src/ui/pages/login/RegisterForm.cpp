@@ -100,7 +100,7 @@ void RegisterForm::submit() {
     if (username_->text().isEmpty() || password_->text().isEmpty() || invite_->text().isEmpty()) {
         synapsys::ui::OverlayOptions options;
         options.scope = synapsys::ui::Scope::App;
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("label.invalidInputTitle"), tr("label.invalidInputBody"), options);
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("label.invalidInputTitle"), tr("label.invalidInputBody"), options);
         return;
     }
 

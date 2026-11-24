@@ -18432,10 +18432,6 @@ Reached at %2</translation>
             <translation>Block</translation>
         </message>
         <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
             <source>messageBox.blockFailed.title</source>
             <translation>Could not change the block</translation>
         </message>
@@ -19519,10 +19515,6 @@ Reached at %2</translation>
         <message>
             <source>label.ruleMatch</source>
             <translation>Both codes match</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>button.save</source>
@@ -22764,10 +22756,6 @@ Reached at %2</translation>
         <message>
             <source>label.staySignedIn</source>
             <translation>Stay signed in on this device</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>button.signInAndSwitch</source>

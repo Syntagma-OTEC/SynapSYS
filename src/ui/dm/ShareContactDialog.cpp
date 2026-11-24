@@ -158,6 +158,6 @@ void ShareContactDialog::saveImage() {
     // All or nothing.
     QSaveFile out(path);
     if (!out.open(QIODevice::WriteOnly) || !image.save(&out, "PNG") || !out.commit())
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.saveContactCodeFailed.title"),
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.saveContactCodeFailed.title"),
                                  tr("messageBox.saveContactCodeFailed.body"));
 }

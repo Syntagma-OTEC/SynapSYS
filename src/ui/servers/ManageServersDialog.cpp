@@ -9,7 +9,6 @@
 #include <QAbstractItemModel>
 #include <QCoreApplication>
 #include <QHBoxLayout>
-#include <QLabel>
 #include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
@@ -79,22 +78,9 @@ namespace {
 }
 
 ManageServersDialog::ManageServersDialog(const QVector<Entry>& servers, Actions actions, QWidget* parent)
-    : QDialog(parent), actions_(std::move(actions)) {
-    setObjectName(QStringLiteral("manageServersDialog"));
-    setWindowTitle(tr("label.manageServersTitle"));
-    setMinimumWidth(440);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(20, 16, 20, 12);
-    v->setSpacing(10);
-
-    auto* title = new QLabel(windowTitle(), this);
-    title->setObjectName(QStringLiteral("ownCodeTitle"));
-    auto* intro = new QLabel(tr("label.manageServersIntro"), this);
-    intro->setObjectName(QStringLiteral("memberNote"));
-    intro->setWordWrap(true);
-    v->addWidget(title);
-    v->addWidget(intro);
+    : PopupDialog(QStringLiteral("manageServersDialog"), tr("label.manageServersTitle"), false, parent), actions_(std::move(actions)) {
+    QVBoxLayout* v = body();
+    addText(tr("label.manageServersIntro"));
 
     // Dragged within itself: the order is the saved list's as soon as a row is let go.
     list_ = new QListWidget(this);
@@ -122,21 +108,15 @@ ManageServersDialog::ManageServersDialog(const QVector<Entry>& servers, Actions 
     connect(list_, &QListWidget::currentRowChanged, this, &ManageServersDialog::refreshButtons);
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, list_->viewport(), [this](const QString&) { list_->viewport()->update(); });
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(8);
+    // Nothing to cancel: each change is saved as it is made, and Done closes.
+    QPushButton* done = addButtons(tr("button.done"));
+    cancelButton()->hide();
     remove_ = new QPushButton(tr("button.removeServer"), this);
     remove_->setProperty("class", "destructive");
     clearTrust_ = new QPushButton(tr("button.clearTrust"), this);
     clearTrust_->setProperty("class", "secondary");
-    auto* done = new QPushButton(tr("button.done"), this);
-    done->setProperty("class", "primary");
-    done->setDefault(true);
-    buttons->addWidget(remove_);
-    buttons->addWidget(clearTrust_);
-    buttons->addStretch(1);
-    buttons->addWidget(done);
-    v->addLayout(buttons);
-
+    buttonRow()->insertWidget(0, remove_);
+    buttonRow()->insertWidget(1, clearTrust_);
     connect(done, &QPushButton::clicked, this, &QDialog::accept);
     connect(remove_, &QPushButton::clicked, this, [this] {
         const QString id = selectedId();

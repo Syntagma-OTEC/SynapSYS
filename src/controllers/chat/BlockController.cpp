@@ -12,14 +12,13 @@
 #include "src/store/PlexusPeersStore.h"
 #include "src/network/SocketManager.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/dialogs/ConfirmDialog.h"
 #include "src/ui/people/UsersTreeModel.h"
 #include "src/ui/pages/chat/ChatPage.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/prompts/IUserPrompts.h"
 
 #include <QDateTime>
-#include <QMessageBox>
-#include <QPushButton>
 
 namespace synapsys::controller {
 
@@ -75,19 +74,10 @@ void BlockController::requestChangeKey(const QString& peerKey, bool block) {
         body = tr("messageBox.blockRemote.body").arg(server ? server->alias : tr("label.theirServer"), nameOf(id),
                                                      home.isEmpty() ? tr("label.thisServer") : home);
     }
-    auto* box = new QMessageBox(QMessageBox::Question, tr("messageBox.blockUser.title").arg(nameOf(id)), body);
-    box->setTextFormat(Qt::PlainText);
-    // Block stands out as the answer the question is about; Esc, and Cancel, leave everything as it was.
-    QPushButton* confirm = box->addButton(tr("button.block"), QMessageBox::AcceptRole);
-    QPushButton* cancel = box->addButton(tr("button.cancel"), QMessageBox::RejectRole);
-    cancel->setProperty("class", "secondary");
-    box->setDefaultButton(confirm);
-    box->setEscapeButton(cancel);
-
-    connect(box, &QMessageBox::buttonClicked, this, [this, confirm, id](QAbstractButton* answer) {
-        if (answer == confirm) socketManager_->sendBlockSet(id, true);
-    });
-    synapsys::ui::Overlay::open(box, uiController_->chatPage());
+    auto* box = new synapsys::ui::ConfirmDialog(QStringLiteral("blockUserDialog"), tr("messageBox.blockUser.title").arg(nameOf(id)),
+                                                body, tr("button.block"), {}, true);
+    connect(box, &QDialog::accepted, this, [this, id] { socketManager_->sendBlockSet(id, true); });
+    synapsys::ui::Overlay::openSelfTitled(box, uiController_->chatPage());
 }
 
 void BlockController::onAnswered(const QString& userId, const QString& error) {

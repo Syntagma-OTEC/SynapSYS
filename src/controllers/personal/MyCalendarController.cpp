@@ -146,7 +146,7 @@ void MyCalendarController::connectSignals() {
     connect(&calendar, &PersonalCalendar::writeFailed, this, [this] {
         if (writeFailedShown_) return;
         writeFailedShown_ = true;
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.calendarRefused.title"),
                                  text("messageBox.calendarNotWritten.body"));
     });
 
@@ -228,7 +228,7 @@ void MyCalendarController::connectSignals() {
     connect(panel_, &EventPanel::updateRequested, this, [this] {
         if (PersonalCalendar::instance().resolveChange(openId_, true) != PersonalCalendar::Result::Invalid) return;
         PersonalCalendar::instance().resolveChange(openId_, false);
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.calendarRefused.title"),
                                  text("messageBox.changeNotTaken.body"));
     });
     connect(panel_, &EventPanel::keepMineRequested, this, [this] { PersonalCalendar::instance().resolveChange(openId_, false); });
@@ -661,7 +661,7 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
     if (!id.isEmpty()) {
         const PersonalCalendar::Event* was = calendar.event(id);
         if (!was) {
-            synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+            synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.calendarRefused.title"),
                                      text("messageBox.calendarNotSaved.body"));
             return;
         }
@@ -692,13 +692,13 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
     QString added;
     const PersonalCalendar::Result result = id.isEmpty() ? calendar.add(e, &added) : calendar.update(e);
     if (result == PersonalCalendar::Result::Full) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.calendarRefused.title"),
                                  text("messageBox.calendarFull.body").arg(PersonalCalendar::kMaxEvents));
         return;
     }
     // Locked meanwhile, gone, or not a whole event: said, not lost without a word.
     if (result != PersonalCalendar::Result::Ok) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.calendarRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.calendarRefused.title"),
                                  text("messageBox.calendarNotSaved.body"));
         return;
     }
@@ -808,7 +808,7 @@ void MyCalendarController::exportEvents(bool all) {
 
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(utils::ics::write(out)) < 0 || !file.commit())
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, calendarText("messageBox.calendarFailed.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, calendarText("messageBox.calendarFailed.title"),
                                  calendarText("label.calendarExportFailed").arg(file.errorString()));
 }
 
@@ -823,7 +823,7 @@ void MyCalendarController::importPath(const QString& path) {
     auto& calendar = PersonalCalendar::instance();
     if (!calendar.isOpen()) return;
     auto warn = [this](const QString& why) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, calendarText("messageBox.calendarFailed.title"), why);
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, calendarText("messageBox.calendarFailed.title"), why);
     };
 
     // Looked at before it is read: a file past the limit is never taken into memory.
@@ -912,7 +912,7 @@ void MyCalendarController::importPath(const QString& path) {
         }
         const int added = PersonalCalendar::instance().addMany(chosen);
         const int skipped = skippedInFile + int(made.size()) - added;
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.imported.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Info, text("messageBox.imported.title"),
                                  text("messageBox.imported.body").arg(added).arg(skipped));
     });
     ui::Overlay::open(dialog, uiController_->chatPage()->window());

@@ -347,7 +347,7 @@ void ImageViewerDialog::saveAs(const Attachment& image, QWidget* parent) {
     auto save = [file, path, over] {
         QSaveFile out(path);
         if (!out.open(QIODevice::WriteOnly) || out.write(file) != file.size() || !out.commit()) {
-            if (over) synapsys::ui::showNotice(over, QMessageBox::Warning, tr("messageBox.saveImageFailed.title"),
+            if (over) synapsys::ui::showNotice(over, synapsys::ui::Notice::Warning, tr("messageBox.saveImageFailed.title"),
                                      tr("messageBox.saveImageFailed.body").arg(synapsys::text::withoutControls(path)));
             return;
         }

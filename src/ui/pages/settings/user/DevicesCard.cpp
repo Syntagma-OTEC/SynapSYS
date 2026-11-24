@@ -11,6 +11,7 @@
 #include "src/ui/base/PlainText.h"
 #include "src/ui/account/LinkDeviceDialog.h"
 #include "src/ui/account/RemoveDeviceDialog.h"
+#include "src/ui/base/dialogs/ConfirmDialog.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
@@ -25,7 +26,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QStyle>
 #include <QVBoxLayout>
@@ -167,7 +167,7 @@ void DevicesCard::attach(DevicesController* devices, LinkController* link, contr
     // A rename that could not be kept: said once, the row as it was.
     connect(devices_, &DevicesController::failed, this, [this](const QString& action, const QString&) {
         if (action != QLatin1String("rename")) return;
-        showNotice(this, QMessageBox::Warning, cardText("label.renameFailedTitle"), cardText("label.renameFailedBody"));
+        showNotice(this, Notice::Warning, cardText("label.renameFailedTitle"), cardText("label.renameFailedBody"));
     });
 
     rebuild();
@@ -205,18 +205,13 @@ void DevicesCard::refreshHistory() {
 
 void DevicesCard::askHistoryOff() {
     // A pop-up of its own words: Delete, or Cancel and the switch stays on.
-    auto* box = new QMessageBox(QMessageBox::Question, cardText("label.historyOffTitle"), cardText("label.historyOffBody"),
-                                QMessageBox::NoButton);
-    QPushButton* remove = box->addButton(cardText("button.deleteHistory"), QMessageBox::DestructiveRole);
-    QPushButton* cancel = box->addButton(cardText("button.cancel"), QMessageBox::RejectRole);
-    remove->setProperty("class", QStringLiteral("destructive"));
-    box->setDefaultButton(cancel);
-    box->setEscapeButton(cancel);
-    connect(box, &QDialog::finished, this, [this, box, remove](int) {
-        if (box->clickedButton() == remove && sync_) sync_->setHistoryEnabled(false);
+    auto* box = new synapsys::ui::ConfirmDialog(QStringLiteral("historyOffDialog"), cardText("label.historyOffTitle"),
+                                                cardText("label.historyOffBody"), cardText("button.deleteHistory"), {}, true);
+    connect(box, &QDialog::finished, this, [this](int result) {
+        if (result == QDialog::Accepted && sync_) sync_->setHistoryEnabled(false);
         refreshHistory();
     });
-    Overlay::open(box, this);
+    Overlay::openSelfTitled(box, this);
 }
 
 void DevicesCard::retranslate() {

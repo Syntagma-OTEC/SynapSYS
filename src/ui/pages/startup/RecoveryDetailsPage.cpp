@@ -207,7 +207,7 @@ void RecoveryDetailsPage::saveDetails(QWidget* parent, bool codesOnly, const QSt
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)
         || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)) {
         file.cancelWriting();
-        synapsys::ui::showNotice(parent, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
+        synapsys::ui::showNotice(parent, synapsys::ui::Notice::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
         return;
     }
 
@@ -230,10 +230,10 @@ void RecoveryDetailsPage::saveDetails(QWidget* parent, bool codesOnly, const QSt
     out << tr("fileExport.securityWarning2") << "\n";
     out.flush();
     if (!file.commit()) {
-        synapsys::ui::showNotice(parent, QMessageBox::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
+        synapsys::ui::showNotice(parent, synapsys::ui::Notice::Warning, tr("label.errorTitle"), tr("errorMsg.fileWriteFailed"), options);
         return;
     }
 
-    synapsys::ui::showNotice(parent, QMessageBox::Information, tr("label.savedTitle"),
+    synapsys::ui::showNotice(parent, synapsys::ui::Notice::Info, tr("label.savedTitle"),
                              codesOnly ? tr("label.backupCodesSavedBody") : tr("label.savedBody"), options);
 }

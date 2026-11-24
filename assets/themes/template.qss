@@ -5321,12 +5321,6 @@ QLabel#stepError {
 }
 
 /* Choosing one's own code, and the changes that take the password. */
-QLabel#ownCodeTitle {
-    color: @text-bright@;
-    font-size: @type-title-size@;
-    font-weight: @type-title-weight@;
-}
-
 QLabel#ownCodeRule {
     color: @text-faint@;
     font-size: @type-fine-size@;

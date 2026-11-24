@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
 #include <QString>
 #include <QVector>
 
@@ -20,7 +20,7 @@ class QPushButton;
  * @class ManageServersDialog
  * @brief Each saved server with its address; the one signed in to cannot be removed from here.
  */
-class ManageServersDialog : public QDialog {
+class ManageServersDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 
 public:

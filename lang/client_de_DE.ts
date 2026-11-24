@@ -18432,10 +18432,6 @@ Erreicht unter %2</translation>
             <translation>Blockieren</translation>
         </message>
         <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
             <source>messageBox.blockFailed.title</source>
             <translation>Blockierung konnte nicht geändert werden</translation>
         </message>
@@ -19519,10 +19515,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.ruleMatch</source>
             <translation>Beide Codes stimmen überein</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
         </message>
         <message>
             <source>button.save</source>
@@ -22764,10 +22756,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.staySignedIn</source>
             <translation>Auf diesem Gerät angemeldet bleiben</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
         </message>
         <message>
             <source>button.signInAndSwitch</source>

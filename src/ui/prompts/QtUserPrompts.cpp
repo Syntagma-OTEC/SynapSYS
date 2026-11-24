@@ -32,9 +32,9 @@ namespace {
 QtUserPrompts::QtUserPrompts(QWidget* parent)
     : parent_(parent) {}
 
-void QtUserPrompts::notice(int icon, const QString& title, const QString& body) {
+void QtUserPrompts::notice(Notice kind, const QString& title, const QString& body) {
     if (!parent()) return;
-    showNotice(parent(), static_cast<QMessageBox::Icon>(icon), title, body, promptOptions());
+    showNotice(parent(), kind, title, body, promptOptions());
 }
 
 int QtUserPrompts::ask(QDialog* box, const std::function<void(QObject*)>& wire) {
@@ -61,15 +61,15 @@ int QtUserPrompts::ask(QDialog* box, const std::function<void(QObject*)>& wire) 
 }
 
 void QtUserPrompts::info(const QString& title, const QString& body) {
-    notice(QMessageBox::Information, title, body);
+    notice(Notice::Info, title, body);
 }
 
 void QtUserPrompts::warn(const QString& title, const QString& body) {
-    notice(QMessageBox::Warning, title, body);
+    notice(Notice::Warning, title, body);
 }
 
 void QtUserPrompts::error(const QString& title, const QString& body) {
-    notice(QMessageBox::Critical, title, body);
+    notice(Notice::Error, title, body);
 }
 
 bool QtUserPrompts::confirm(const QString& title, const QString& body) {

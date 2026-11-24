@@ -160,7 +160,7 @@ void NotesController::connectSignals() {
     connect(&notes, &PersonalNotes::writeFailed, this, [this] {
         if (writeFailedShown_) return;
         writeFailedShown_ = true;
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.notesRefused.title"),
                                  text("messageBox.notesNotWritten.body"));
     });
     connect(session_, &session::ClientSession::currentNotebookChanged, this, [this](const QString& id) {
@@ -602,7 +602,7 @@ void NotesController::startSave(const QString& notebookId, const QString& words,
     for (const auto& a : std::as_const(save.pictures)) bytes += a.bytes;
     for (const auto& f : std::as_const(save.files)) bytes += f.bytes;
     if (utils::notefiles::usedBytes() + bytes > utils::notefiles::kMaxBytes) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.notesRefused.title"),
                                  text("messageBox.noteFilesFull.body"));
         return;
     }
@@ -703,7 +703,7 @@ void NotesController::finishSave(int saveId) {
     const int left = static_cast<int>(save.pictures.size() + save.files.size() - pictures.size() - files.size());
     const QString note = utils::MessageMarkup::withAttachments(pictures, utils::MessageMarkup::withFiles(files, save.words));
     if (pictures.isEmpty() && files.isEmpty() && save.words.trimmed().isEmpty()) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.notesRefused.title"),
                                  text("messageBox.noteFilesMissing.body"));
         return;
     }
@@ -713,7 +713,7 @@ void NotesController::finishSave(int saveId) {
         return;
     }
     if (left > 0)
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.savedWithout.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Info, text("messageBox.savedWithout.title"),
                                  text("messageBox.savedWithout.body").arg(left));
 }
 
@@ -721,7 +721,7 @@ bool NotesController::saveInto(const QString& notebookId, const QString& note, c
     DmHistoryStore::MessageRecord added;
     const PersonalNotes::Result result = PersonalNotes::instance().addNote(notebookId, note, &added, source);
     if (result == PersonalNotes::Result::Empty) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notesRefused.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Info, text("messageBox.notesRefused.title"),
                                  text("messageBox.nothingToSave.body"));
         return false;
     }
@@ -826,7 +826,7 @@ void NotesController::exportNotebookTo(const QString& notebookId, const QString&
         const int failed = watcher->result();
         watcher->deleteLater();
         const bool ok = failed == 0;
-        synapsys::ui::showNotice(uiController_->chatPage(), ok ? QMessageBox::Information : QMessageBox::Warning,
+        synapsys::ui::showNotice(uiController_->chatPage(), ok ? synapsys::ui::Notice::Info : synapsys::ui::Notice::Warning,
                                  text(ok ? "messageBox.notebookExported.title" : "messageBox.notebookNotExported.title"),
                                  ok ? text("messageBox.notebookExported.body").arg(QDir::toNativeSeparators(folder))
                                     : failed < 0 ? text("messageBox.notebookNotExported.body")
@@ -864,7 +864,7 @@ void NotesController::importFrom(const QString& notebookId, const QString& path)
     if (QFileInfo(path).size() > utils::notebookmd::kMaxFileBytes) read.tooLarge = true;
     else if (file.open(QIODevice::ReadOnly)) read = utils::notebookmd::read(file.read(utils::notebookmd::kMaxFileBytes + 1));
     if (read.tooLarge || read.notes.isEmpty()) {
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notebookNotImported.title"),
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.notebookNotImported.title"),
                                  read.tooLarge ? text("messageBox.importTooLarge.body").arg(utils::notebookmd::kMaxFileBytes / (1024 * 1024))
                                                : text("messageBox.importEmpty.body"));
         return;
@@ -920,7 +920,7 @@ void NotesController::importFrom(const QString& notebookId, const QString& path)
         open(target);
         QString said = text("messageBox.notebookImported.body").arg(kept).arg(skipped);
         if (filesFailed > 0) said += QLatin1Char(' ') + text("messageBox.importFilesFailed.body").arg(filesFailed);
-        synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Information, text("messageBox.notebookImported.title"), said);
+        synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Info, text("messageBox.notebookImported.title"), said);
     });
     watcher->setFuture(QtConcurrent::run([folder, notes]() {
         QVector<Brought> out(notes.size());
@@ -987,7 +987,7 @@ void NotesController::refused(int result) {
         case R::Unreadable:  key = "messageBox.notebookUnreadable.body"; break;
         default:             return;
     }
-    synapsys::ui::showNotice(uiController_->chatPage(), QMessageBox::Warning, text("messageBox.notesRefused.title"), text(key));
+    synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.notesRefused.title"), text(key));
 }
 
 }

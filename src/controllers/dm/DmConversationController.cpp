@@ -690,7 +690,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     if (!readable) ephemeral = true;
 
     if (ephemeral) {
-        synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Information, tr("messageBox.exportEphemeral.title"),
+        synapsys::ui::showNotice(ui_->dmConversationsView, synapsys::ui::Notice::Info, tr("messageBox.exportEphemeral.title"),
                                  tr("messageBox.exportEphemeral.body"));
         return;
     }
@@ -700,7 +700,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
     const bool reachable = dmconv::exists(session_->dmAccountId(), peerUserId, QString::number(session_->user().userId()))
                            && (!presence.found || presence.online || presence.mailboxEnabled);
     if (!reachable) {
-        synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportUnavailable.title"),
+        synapsys::ui::showNotice(ui_->dmConversationsView, synapsys::ui::Notice::Warning, tr("messageBox.exportUnavailable.title"),
                                  tr("messageBox.exportUnavailable.body").arg(peerName));
         return;
     }
@@ -735,7 +735,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
     connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, peerName, path, tr](bool ok, const QString& error) {
         if (!ok) {
-            synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportFailed.title"),
+            synapsys::ui::showNotice(ui_->dmConversationsView, synapsys::ui::Notice::Warning, tr("messageBox.exportFailed.title"),
                                      tr("messageBox.exportFailed.body").arg(path, error));
             return;
         }
@@ -744,7 +744,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
         // does not stay.
         if (!exportNoticeSender_ || !exportNoticeSender_(peerUserId)) {
             QFile::remove(path);
-            synapsys::ui::showNotice(ui_->dmConversationsView, QMessageBox::Warning, tr("messageBox.exportNotTold.title"),
+            synapsys::ui::showNotice(ui_->dmConversationsView, synapsys::ui::Notice::Warning, tr("messageBox.exportNotTold.title"),
                                      tr("messageBox.exportNotTold.body").arg(peerName));
             return;
         }

@@ -96,7 +96,7 @@ void ReflexPersonaDialog::choosePicture() {
     QFile file(path);
     QPixmap chosen;
     if (!file.open(QIODevice::ReadOnly) || file.size() > AP::kMaxSourceBytes || !chosen.loadFromData(file.readAll())) {
-        synapsys::ui::showNotice(this, QMessageBox::Warning, rx::text("label.pictureNotUsedTitle"), rx::text("label.pictureNotUsed"));
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, rx::text("label.pictureNotUsedTitle"), rx::text("label.pictureNotUsed"));
         return;
     }
 

@@ -75,6 +75,7 @@
 using synapsys::ui::Overlay;
 using synapsys::ui::askToConfirm;
 using synapsys::ui::showNotice;
+using synapsys::ui::Notice;
 
 namespace {
 
@@ -158,7 +159,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     connect(&auth_, &synapsys::controller::AuthController::passwordChangeFailed, this, [this] {
         if (!std::exchange(passwordDeriving_, false)) return;
         updateSaveButtons();
-        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+        showNotice(this, Notice::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
     });
 
     // The form holds the profile and security sections; they move into the
@@ -282,13 +283,14 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     });
     connect(privacy_, &synapsys::ui::PrivacySection::ownCodeRequested, this, &UserSettingsPage::chooseOwnApoptosisCode);
     connect(privacy_, &synapsys::ui::PrivacySection::newCodeRequested, this, [this] {
-        CodePasswordDialog dialog(CodePasswordDialog::Change::NewCode, this->socketManager, auth_, this);
-        if (dialog.exec() == QDialog::Accepted)
-            showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+        auto* dialog = new CodePasswordDialog(CodePasswordDialog::Change::NewCode, this->socketManager, auth_);
+        connect(dialog, &QDialog::accepted, this, [this] {
+            showNotice(this, Notice::Info, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+        });
+        Overlay::openSelfTitled(dialog, this);
     });
     connect(privacy_, &synapsys::ui::PrivacySection::removeExtraRequested, this, [this] {
-        CodePasswordDialog dialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, auth_, this);
-        dialog.exec();
+        Overlay::openSelfTitled(new CodePasswordDialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, auth_), this);
     });
     refreshIntros();
 
@@ -574,19 +576,19 @@ void UserSettingsPage::choosePicture(bool banner) {
     // Held to the size the Pictures section names before anything reads it.
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        showNotice(this, Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
 
     if (file.size() > AP::kMaxSourceBytes) {
-        showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.pictureFileTooLarge"));
+        showNotice(this, Notice::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.pictureFileTooLarge"));
         return;
     }
 
     const QByteArray bytes = file.readAll();
     QPixmap selected;
     if (!selected.loadFromData(bytes)) {
-        showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+        showNotice(this, Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         return;
     }
 
@@ -618,14 +620,14 @@ void UserSettingsPage::choosePicture(bool banner) {
                     setPicture(banner, still, made.gif);
                     break;
                 case AP::Error::TooLarge:
-                    showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"),
+                    showNotice(this, Notice::Warning, tr("label.pictureTooLargeTitle"),
                                tr("errorMsg.animatedTooLarge").arg(megabytes(made.bytes), megabytes(limit)));
                     break;
                 case AP::Error::TooManyFrames:
-                    showNotice(this, QMessageBox::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.animatedTooLong"));
+                    showNotice(this, Notice::Warning, tr("label.pictureTooLargeTitle"), tr("errorMsg.animatedTooLong"));
                     break;
                 case AP::Error::Unreadable:
-                    showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+                    showNotice(this, Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
                     break;
             }
         });
@@ -754,7 +756,7 @@ void UserSettingsPage::addDeviceSections() {
         const QString path = QFileDialog::getOpenFileName(this, tr("label.selectWallpaperTitle"), QString(), tr("label.imagesFilter"));
         if (path.isEmpty()) return;
         if (!synapsys::theme::Wallpaper::instance().setImage(path))
-            showNotice(this, QMessageBox::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
+            showNotice(this, Notice::Warning, tr("label.invalidImageTitle"), tr("errorMsg.invalidImage"));
         refreshWallpaperControls();
     });
     connect(wallpaperRemove_, &QPushButton::clicked, this, [this] {
@@ -1137,17 +1139,17 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
     const QString confirm = ui->confirmPasswordLineEdit->text();
 
     if (current.trimmed().isEmpty() || next.trimmed().isEmpty() || confirm.isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.missingPasswordFields"));
+        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.missingPasswordFields"));
         return;
     }
 
     if (next != confirm) {
-        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.passwordMismatch"));
+        showNotice(this, Notice::Warning, tr("label.validationFailedTitle"), tr("errorMsg.passwordMismatch"));
         return;
     }
 
     if (!passwordChecklist_->satisfied()) {
-        showNotice(this, QMessageBox::Warning, tr("label.passwordWeakTitle"), tr("errorMsg.passwordWeak"));
+        showNotice(this, Notice::Warning, tr("label.passwordWeakTitle"), tr("errorMsg.passwordWeak"));
         return;
     }
 
@@ -1157,24 +1159,24 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
 }
 
 void UserSettingsPage::chooseOwnApoptosisCode() {
-    OwnCodeDialog dialog(currentUser.username(), this);
-    connect(&dialog, &OwnCodeDialog::chosen, this, [this](const QString& code, const QString& password) {
+    auto* dialog = new OwnCodeDialog(currentUser.username());
+    connect(dialog, &OwnCodeDialog::chosen, this, [this](const QString& code, const QString& password) {
         // Answered once: the notice says how it went.
         auto answered = std::make_shared<QMetaObject::Connection>();
         *answered = connect(&socketManager, &SocketManager::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
             disconnect(*answered);
-            if (ok) showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
-            else showNotice(this, QMessageBox::Warning, tr("label.apoptosisFailedTitle"), error);
+            if (ok) showNotice(this, Notice::Info, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+            else showNotice(this, Notice::Warning, tr("label.apoptosisFailedTitle"), error);
         });
         auth_.setApoptosisCode(password, code, true);
     });
-    dialog.exec();
+    Overlay::openSelfTitled(dialog, this);
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {
     const QString current = ui->currentPasswordLineEdit->text();
     if (current.trimmed().isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
@@ -1187,7 +1189,7 @@ void UserSettingsPage::onRegenerateBackupCodesClicked() {
 void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
     const QString current = ui->currentPasswordLineEdit->text();
     if (current.trimmed().isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
@@ -1201,7 +1203,7 @@ void UserSettingsPage::onReplaceLocalKeysClicked() {
 
     const QString current = ui->currentPasswordLineEdit->text();
     if (current.trimmed().isEmpty()) {
-        showNotice(this, QMessageBox::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
         return;
     }
 
@@ -1221,7 +1223,7 @@ void UserSettingsPage::onLocalKeysReplaced(bool ok, const QString& error) {
 
     if (ok) {
         ui->currentPasswordLineEdit->clear();
-        showNotice(this, QMessageBox::Information, tr("label.replaceLocalKeysDoneTitle"), tr("label.replaceLocalKeysDoneBody"));
+        showNotice(this, Notice::Info, tr("label.replaceLocalKeysDoneTitle"), tr("label.replaceLocalKeysDoneBody"));
         return;
     }
 
@@ -1229,7 +1231,7 @@ void UserSettingsPage::onLocalKeysReplaced(bool ok, const QString& error) {
                       : error == QLatin1String("BUSY")           ? tr("errorMsg.replaceLocalKeysBusy")
                       : error == QLatin1String("PENDING")        ? tr("errorMsg.replaceLocalKeysPending")
                                                                  : tr("errorMsg.replaceLocalKeysFailed");
-    showNotice(this, QMessageBox::Warning, tr("label.replaceLocalKeysFailedTitle"), why);
+    showNotice(this, Notice::Warning, tr("label.replaceLocalKeysFailedTitle"), why);
 }
 
 void UserSettingsPage::onDeleteAccountClicked() {
@@ -1250,7 +1252,7 @@ void UserSettingsPage::sendWithCredential(const QString& password, std::function
         // Not sent on a connection that is gone: nothing would answer.
         if (!socketManager.isConnected()) return;
         if (hashes.size() == 1 && !hashes.at(0).isEmpty()) send(hashes.at(0));
-        else showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+        else showNotice(this, Notice::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
     });
 }
 

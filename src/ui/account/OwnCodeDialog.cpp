@@ -33,22 +33,9 @@ namespace {
 }
 
 OwnCodeDialog::OwnCodeDialog(const QString& username, QWidget* parent, const QString& otherCode)
-    : QDialog(parent), username_(username), otherCode_(otherCode) {
-    setObjectName("ownCodeDialog");
-    setWindowTitle(tr("label.title"));
-    setMinimumWidth(540);
-
-    auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(28, 24, 28, 24);
-    v->setSpacing(14);
-
-    auto* title = new QLabel(tr("label.title"), this);
-    title->setObjectName("ownCodeTitle");
-    auto* intro = new QLabel(tr("label.intro"), this);
-    intro->setObjectName("memberNote");
-    intro->setWordWrap(true);
-    v->addWidget(title);
-    v->addWidget(intro);
+    : PopupDialog(QStringLiteral("ownCodeDialog"), tr("label.title"), false, parent), username_(username), otherCode_(otherCode) {
+    QVBoxLayout* v = body();
+    addText(tr("label.intro"));
 
     password_ = new synapsys::ui::SecretField(tr("label.password"), this);
     code_ = new synapsys::ui::SecretField(tr("label.code"), this);
@@ -90,20 +77,7 @@ OwnCodeDialog::OwnCodeDialog(const QString& username, QWidget* parent, const QSt
     }
     v->addLayout(grid);
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(8);
-    buttons->addStretch(1);
-    auto* cancel = new QPushButton(tr("button.cancel"), this);
-    cancel->setProperty("class", "secondary");
-    save_ = new QPushButton(tr("button.save"), this);
-    save_->setProperty("class", "primary");
-    save_->setEnabled(false);
-    buttons->addWidget(cancel);
-    buttons->addWidget(save_);
-    v->addSpacing(4);
-    v->addLayout(buttons);
-
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    save_ = addButtons(tr("button.save"));
     connect(save_, &QPushButton::clicked, this, [this] {
         if (!save_->isEnabled()) return;
         emit chosen(code_->text(), password_->text());

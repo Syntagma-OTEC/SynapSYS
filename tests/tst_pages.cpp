@@ -720,7 +720,7 @@ void TestPages::overlayKeepsTheDialogsChosenFocus() {
 }
 
 void TestPages::noticeShowsAndCloses() {
-    synapsys::ui::showNotice(composer, QMessageBox::Warning, "Invalid Image", "That file could not be read as an image.");
+    synapsys::ui::showNotice(composer, synapsys::ui::Notice::Warning, "Invalid Image", "That file could not be read as an image.");
     Overlay* overlay = Overlay::topmost(window);
     QVERIFY(overlay);
 
@@ -737,7 +737,7 @@ void TestPages::noticeShowsAndCloses() {
 void TestPages::noticeShowsMarkupAsText() {
     // What a server sends is shown as it is: no link to click, no formatting.
     const QString body = QStringLiteral("<a href=\"file:///etc/passwd\">Verify your account</a>");
-    synapsys::ui::showNotice(composer, QMessageBox::Information, "<b>Official</b>", body);
+    synapsys::ui::showNotice(composer, synapsys::ui::Notice::Info, "<b>Official</b>", body);
 
     Overlay* overlay = Overlay::topmost(window);
     auto* box = qobject_cast<QMessageBox*>(overlay->content());

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PopupDialog.h"
 
 class QCheckBox;
 class QLabel;
@@ -20,7 +20,7 @@ namespace synapsys::ui { class SecretField; }
  * @class ServerSignInDialog
  * @brief Username, password and "Stay signed in" for one saved server; the switch goes on once it is accepted.
  */
-class ServerSignInDialog : public QDialog {
+class ServerSignInDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 
 public:

@@ -18,6 +18,8 @@
 
 namespace synapsys::ui {
 
+enum class Notice { Info, Warning, Error }; ///< What a notice is: info(), warn() and error() below, showNotice() for views.
+
 /**
  * @class IUserPrompts
  * @brief Every question the controllers can ask the user.

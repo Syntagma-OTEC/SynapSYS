@@ -1,9 +1,11 @@
 #include "OverlayMessages.h"
+
 #include "Overlay.h"
 
 #include <QComboBox>
 #include <QInputDialog>
 #include <QLabel>
+#include <QMessageBox>
 #include <QWidget>
 
 namespace {
@@ -13,8 +15,11 @@ namespace {
     }
 }
 
-void synapsys::ui::showNotice(QWidget* over, QMessageBox::Icon icon, const QString& title, const QString& body,
+void synapsys::ui::showNotice(QWidget* over, Notice kind, const QString& title, const QString& body,
                               const OverlayOptions& options) {
+    const QMessageBox::Icon icon = kind == Notice::Info    ? QMessageBox::Information
+                                 : kind == Notice::Warning ? QMessageBox::Warning
+                                                           : QMessageBox::Critical;
     auto* box = new QMessageBox(icon, title, body, QMessageBox::Ok);
     Overlay::open(box, over, options);
 }

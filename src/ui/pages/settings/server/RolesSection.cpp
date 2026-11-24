@@ -951,7 +951,7 @@ void RolesSection::move(bool up) {
 
 void RolesSection::onManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
     if (!success) {
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.roleChangeFailed.title"), error);
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.roleChangeFailed.title"), error);
         return;
     }
 

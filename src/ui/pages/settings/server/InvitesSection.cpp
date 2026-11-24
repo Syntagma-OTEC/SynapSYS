@@ -229,7 +229,7 @@ void InvitesSection::setPause(const QJsonObject& state) {
 void InvitesSection::onPauseFailed(const QString& error) {
     pause_->setEnabled(true);
     resume_->setEnabled(true);
-    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.invitePauseFailed.title"), error);
+    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.invitePauseFailed.title"), error);
 }
 
 void InvitesSection::onConnectionEnded() {
@@ -314,7 +314,7 @@ void InvitesSection::fitRows() {
 }
 
 void InvitesSection::onRevokeFailed(const QString& error) {
-    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.inviteRevokeFailed.title"), error);
+    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.inviteRevokeFailed.title"), error);
 
     // Used or revoked by someone else meanwhile, most likely: the list says which.
     if (mayCreate_) emit requestInviteList();
@@ -326,7 +326,7 @@ void InvitesSection::revoke(const QString& code) {
 
 void InvitesSection::onInviteFailed(const QString& error) {
     create_->setEnabled(true);
-    synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.inviteFailed.title"), error);
+    synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.inviteFailed.title"), error);
 }
 
 void InvitesSection::copy(QPushButton* button, const QString& code) {

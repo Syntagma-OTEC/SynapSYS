@@ -861,7 +861,7 @@ void PlexusSection::onActionAnswered(quint32 magic, const QJsonObject& obj) {
             if (ok) dialog->accept();
             else dialog->showError(userBlockErrorText(code, dialog->alias()));
         } else if (!ok) {
-            synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.plexusFailed.title"), userBlockErrorText(code, QString()));
+            synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.plexusFailed.title"), userBlockErrorText(code, QString()));
         }
         fetch();
         refresh();
@@ -873,7 +873,7 @@ void PlexusSection::onActionAnswered(quint32 magic, const QJsonObject& obj) {
 
     if (obj.value("status").toString().toLower() != QLatin1String("success")) {
         const QString code = obj.value("error").toString(QStringLiteral("SERVER_ERROR"));
-        synapsys::ui::showNotice(this, QMessageBox::Warning, tr("messageBox.plexusFailed.title"), errorText(code));
+        synapsys::ui::showNotice(this, synapsys::ui::Notice::Warning, tr("messageBox.plexusFailed.title"), errorText(code));
     }
 
     // The buttons come back with the list as it is now; the change itself is told to everyone with LINKS_CHANGED.

@@ -64,7 +64,6 @@
 #include <QDesktopServices>
 #include <QDebug>
 #include <QMenu>
-#include <QMessageBox>
 #include <QMouseEvent>
 #include <QSet>
 
@@ -454,7 +453,7 @@ void UiController::setupUiComponents() {
                     [this] { return session_ ? session_->currentChannelId() : quint64(0); }, true);
 
     connect(&synapsys::utils::AttachmentFiles::instance(), &synapsys::utils::AttachmentFiles::saveFailed, this, [this](const QString&) {
-        synapsys::ui::showNotice(mainWindow, QMessageBox::Warning,
+        synapsys::ui::showNotice(mainWindow, synapsys::ui::Notice::Warning,
                                  QCoreApplication::translate("UiController", "messageBox.saveFileFailed.title"),
                                  QCoreApplication::translate("UiController", "messageBox.saveFileFailed.body"));
     });
@@ -531,7 +530,7 @@ void UiController::setupUiComponents() {
             // Not the login's: there is none yet.
             synapsys::ui::OverlayOptions options;
             options.scope = synapsys::ui::Scope::App;
-            synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
+            synapsys::ui::showNotice(mainWindow, synapsys::ui::Notice::Info,
                 QCoreApplication::translate("UiController", "messageBox.autoLoginUnavailable.title"),
                 QCoreApplication::translate("UiController", "messageBox.autoLoginUnavailable.body"), options);
         });
@@ -961,7 +960,7 @@ void UiController::setChannelMenuLead(std::function<void(synapsys::ui::Menu&, co
 
 void UiController::onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error) {
     if (serverSettings_) serverSettings_->roles()->onManageResult(success, action, roleId, error);
-    else if (!success) synapsys::ui::showNotice(mainWindow, QMessageBox::Warning,
+    else if (!success) synapsys::ui::showNotice(mainWindow, synapsys::ui::Notice::Warning,
                                                 QCoreApplication::translate("UiController", "messageBox.roleChangeFailed.title"), error);
 }
 
@@ -1571,7 +1570,7 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
             }
         }
 
-        synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
+        synapsys::ui::showNotice(mainWindow, synapsys::ui::Notice::Info,
             QCoreApplication::translate("UiController", "messageBox.channelGone.title"),
             QCoreApplication::translate("UiController", "messageBox.channelGone.body"));
         return;
@@ -1584,7 +1583,7 @@ void UiController::openMessageLink(const QString& href, const QString& text) {
     const QString scheme = url.scheme().toLower();
     if (!url.isValid() || (scheme != QLatin1String("http") && scheme != QLatin1String("https")
                            && scheme != QLatin1String("mailto"))) {
-        synapsys::ui::showNotice(mainWindow, QMessageBox::Information,
+        synapsys::ui::showNotice(mainWindow, synapsys::ui::Notice::Info,
             QCoreApplication::translate("UiController", "messageBox.linkRefused.title"),
             QCoreApplication::translate("UiController", "messageBox.linkRefused.body")
                 .arg(synapsys::text::leftCodePoints(synapsys::text::withoutControls(href), kMaxShownAddress)));

@@ -138,6 +138,7 @@ namespace synapsys::ui {
         /** @return The least the content can be drawn in at @p width: what its layout needs, or what it was given. */
         int leastHeight(int width) const {
             const QWidget* content = widget();
+            width = std::min(width, content->maximumWidth());  // a fixed-width pop-up wraps at its own width
             const QLayout* layout = content->layout();
             int least = content->minimumSizeHint().height();
             if (layout && layout->hasHeightForWidth()) least = layout->totalMinimumHeightForWidth(width);
@@ -147,6 +148,7 @@ namespace synapsys::ui {
         /** @return The height the content asks for at @p width, never under its least. */
         int wantedHeight(int width) const {
             const QWidget* content = widget();
+            width = std::min(width, content->maximumWidth());
             const int natural = content->hasHeightForWidth() ? content->heightForWidth(width) : content->sizeHint().height();
             return std::max(natural, leastHeight(width));
         }

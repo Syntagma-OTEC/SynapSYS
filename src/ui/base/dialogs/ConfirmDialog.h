@@ -19,13 +19,14 @@ namespace synapsys::ui {
         Q_OBJECT
 
     public:
-        /** @brief Asks @p text under @p title, @p points in a box under it; @p destructive draws the way on in red. */
+        /** @brief Asks @p text under @p title, @p points in a box under it; @p destructive draws the way on in red; @p cancel names staying. */
         ConfirmDialog(const QString& objectName, const QString& title, const QString& text, const QString& confirm,
-                      const QStringList& points = {}, bool destructive = false, QWidget* parent = nullptr)
+                      const QStringList& points = {}, bool destructive = false, const QString& cancel = QString(),
+                      QWidget* parent = nullptr)
             : PopupDialog(objectName, title, true, parent) {
             addText(text);
             if (!points.isEmpty()) body()->addWidget(notes(points, this));
-            connect(addButtons(confirm, QString(), destructive, false), &QPushButton::clicked, this, &QDialog::accept);
+            connect(addButtons(confirm, cancel, destructive, false), &QPushButton::clicked, this, &QDialog::accept);
         }
     };
 }
