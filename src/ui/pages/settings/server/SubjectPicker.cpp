@@ -5,6 +5,7 @@
 #include "src/ui/shell/PopupArea.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/rows/RowDelegate.h"
 
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -39,11 +40,11 @@ namespace {
 
 /**
  * @class SubjectPickerDelegate
- * @brief A heading in small capitals with a line after it, or a tick box, a dot, a name and a note.
+ * @brief A heading in fine capitals with a line after it, or a tick box, a dot, a name and a note.
  */
-class SubjectPickerDelegate : public QStyledItemDelegate {
+class SubjectPickerDelegate : public synapsys::ui::RowDelegate {
 public:
-    explicit SubjectPickerDelegate(SubjectPicker* picker) : QStyledItemDelegate(picker), picker_(picker) {}
+    explicit SubjectPickerDelegate(SubjectPicker* picker) : RowDelegate(picker, Selection::Cursor), picker_(picker) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const bool heading = picker_->rows_.value(index.data(kRowIndex).toInt()).heading;
@@ -51,40 +52,41 @@ public:
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+        const SubjectPicker::Row row = picker_->rows_.value(index.data(kRowIndex).toInt());
+        if (!row.heading) {
+            RowDelegate::paint(p, option, index);
+            return;
+        }
+
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        const QRect r = option.rect.adjusted(10, 0, -10, 0);
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, true);
+        QFont fine = option.font;
+        fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, fine);
+        fine.setWeight(QFont::DemiBold);
+        fine.setLetterSpacing(QFont::PercentageSpacing, 106);
+        const QFontMetrics fm(fine);
+
+        const QString text = fm.elidedText(row.candidate.name.toUpper(), Qt::ElideRight, r.width() * 2 / 3);
+        const int textWidth = fm.horizontalAdvance(text);
+        const int baseline = r.bottom() - 6;
+
+        p->setFont(fine);
+        p->setPen(colors.color(QStringLiteral("text-muted")));
+        p->drawText(QPoint(r.left(), baseline), text);
+        p->setPen(QPen(colors.color(QStringLiteral("border")), 1));
+        p->drawLine(QPointF(r.left() + textWidth + 8, baseline - fm.ascent() / 2.0 + 0.5),
+                    QPointF(r.right(), baseline - fm.ascent() / 2.0 + 0.5));
+        p->restore();
+    }
+
+protected:
+    void paintRow(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int rowIndex = index.data(kRowIndex).toInt();
         const SubjectPicker::Row row = picker_->rows_.value(rowIndex);
         const auto& colors = synapsys::theme::ThemeColors::instance();
         const QRect r = option.rect.adjusted(10, 0, -10, 0);
-
-        p->save();
-        p->setRenderHint(QPainter::Antialiasing, true);
-
-        if (row.heading) {
-            QFont small = option.font;
-            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
-            small.setWeight(QFont::DemiBold);
-            small.setLetterSpacing(QFont::PercentageSpacing, 106);
-            const QFontMetrics fm(small);
-
-            const QString text = fm.elidedText(row.candidate.name.toUpper(), Qt::ElideRight, r.width() * 2 / 3);
-            const int textWidth = fm.horizontalAdvance(text);
-            const int baseline = r.bottom() - 6;
-
-            p->setFont(small);
-            p->setPen(colors.color(QStringLiteral("text-muted")));
-            p->drawText(QPoint(r.left(), baseline), text);
-            p->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-            p->drawLine(QPointF(r.left() + textWidth + 8, baseline - fm.ascent() / 2.0 + 0.5),
-                        QPointF(r.right(), baseline - fm.ascent() / 2.0 + 0.5));
-            p->restore();
-            return;
-        }
-
-        if (option.state & (QStyle::State_MouseOver | QStyle::State_Selected)) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
-            p->drawRoundedRect(QRectF(option.rect).adjusted(4, 1, -4, -1), 6, 6);
-        }
 
         // The tick box: filled in the accent colour with a white tick when ticked.
         const bool on = picker_->ticked_.contains(rowIndex);
@@ -115,12 +117,12 @@ public:
         // The note first, so the name gives way to it rather than the other way round.
         int right = r.right();
         if (!row.candidate.note.isEmpty()) {
-            QFont small = option.font;
-            small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
-            const QFontMetrics fm(small);
+            QFont fine = option.font;
+            fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, fine);
+            const QFontMetrics fm(fine);
             const QString note = fm.elidedText(row.candidate.note, Qt::ElideRight, r.width() / 3);
             const int width = fm.horizontalAdvance(note);
-            p->setFont(small);
+            p->setFont(fine);
             p->setPen(colors.color(QStringLiteral("text-faint")));
             p->drawText(QRect(right - width, r.top(), width, r.height()), Qt::AlignRight | Qt::AlignVCenter, note);
             right -= width + 8;
@@ -130,7 +132,6 @@ public:
         p->setFont(option.font);
         p->setPen(colors.color(QStringLiteral("text-primary")));
         p->drawText(text, Qt::AlignLeft | Qt::AlignVCenter, option.fontMetrics.elidedText(row.candidate.name, Qt::ElideRight, text.width()));
-        p->restore();
     }
 
     bool editorEvent(QEvent* event, QAbstractItemModel*, const QStyleOptionViewItem&, const QModelIndex& index) override {

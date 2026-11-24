@@ -15,7 +15,12 @@ namespace synapsys::ui {
     /** @brief Paints a row's ground, then hands the row to paintRow(); moves only while pointed at with reduce motion on. */
     class RowDelegate : public QStyledItemDelegate {
     public:
-        using QStyledItemDelegate::QStyledItemDelegate;
+        /** @brief How the selected row shows: chosen (a list of places) or as the cursor of a pick list (washed). */
+        enum class Selection { Chosen, Cursor };
+
+        /** @brief A row ground showing the selected row as @p selection says. */
+        explicit RowDelegate(QObject* parent = nullptr, Selection selection = Selection::Chosen)
+            : QStyledItemDelegate(parent), selection_(selection) {}
 
         void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
@@ -28,5 +33,8 @@ namespace synapsys::ui {
 
         /** @brief Paints the row over its ground, the painter saved and smoothed. */
         virtual void paintRow(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const = 0;
+
+    private:
+        Selection selection_;
     };
 }

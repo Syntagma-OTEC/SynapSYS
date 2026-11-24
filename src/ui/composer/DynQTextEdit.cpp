@@ -16,6 +16,7 @@
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/media/AvatarCache.h"
 #include "src/ui/base/PlainText.h"
+#include "src/ui/base/rows/RowDelegate.h"
 
 #include <QTextCursor>
 #include <QTextCharFormat>
@@ -32,41 +33,34 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QUrl>
-#include <QStyledItemDelegate>
 
 #include <algorithm>
 
 namespace {
-    /**
-     * @class MentionRowDelegate
-     * @brief A member the @ autocomplete offers: the name they are shown by, then their username, quieter.
-     *
-     * Rows with no display name are drawn as any list row.
-     */
-    class MentionRowDelegate : public QStyledItemDelegate {
+    /** @brief A member the @ autocomplete offers: the name they are shown by, then their username, quieter; others as any row. */
+    class MentionRowDelegate : public synapsys::ui::RowDelegate {
     public:
-        using QStyledItemDelegate::QStyledItemDelegate;
+        explicit MentionRowDelegate(QObject* parent) : RowDelegate(parent, Selection::Cursor) {}
 
         void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-            const QString label = index.data(Qt::UserRole + 1).toString();
-            if (label.isEmpty()) {
-                QStyledItemDelegate::paint(p, option, index);
-                return;
-            }
+            if (index.data(Qt::UserRole + 1).toString().isEmpty()) QStyledItemDelegate::paint(p, option, index);
+            else RowDelegate::paint(p, option, index);
+        }
 
-            // The row's background and the picture as the theme draws them; the two names on top.
+    protected:
+        void paintRow(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            // The picture as the theme draws it, over the base's ground; the two names on top.
             QStyleOptionViewItem row = option;
             initStyleOption(&row, index);
             row.text.clear();
+            row.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver);
             QStyle* style = option.widget ? option.widget->style() : QApplication::style();
             style->drawControl(QStyle::CE_ItemViewItem, &row, p, option.widget);
 
             const QRect text = style->subElementRect(QStyle::SE_ItemViewItemText, &row, option.widget);
             const QFontMetrics fm(row.font);
-            const QColor pen = row.palette.color(row.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
-            const QString shown = fm.elidedText(label, Qt::ElideRight, text.width() * 2 / 3);
-
-            p->save();
+            const QColor pen = row.palette.color(QPalette::Text);
+            const QString shown = fm.elidedText(index.data(Qt::UserRole + 1).toString(), Qt::ElideRight, text.width() * 2 / 3);
             p->setFont(row.font);
             p->setPen(pen);
             p->drawText(text, Qt::AlignLeft | Qt::AlignVCenter, shown);
@@ -74,11 +68,9 @@ namespace {
             QColor muted = pen;
             muted.setAlphaF(0.6);
             const int x = text.left() + fm.horizontalAdvance(shown) + 10;
-            const QString username = index.data(Qt::UserRole).toString();
             p->setPen(muted);
             p->drawText(QRect(x, text.top(), std::max(0, text.right() - x), text.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                        fm.elidedText(username, Qt::ElideRight, std::max(0, text.right() - x)));
-            p->restore();
+                        fm.elidedText(index.data(Qt::UserRole).toString(), Qt::ElideRight, std::max(0, text.right() - x)));
         }
     };
 

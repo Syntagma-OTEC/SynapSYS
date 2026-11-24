@@ -10,6 +10,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/rows/PersonRowDelegate.h"
 
 #include <QFrame>
 #include <QHBoxLayout>
@@ -19,7 +20,6 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
-#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -43,37 +43,25 @@ namespace {
     }
 }
 
-/**
- * @class ForwardTargetDelegate
- * @brief One place: a '#' or the person's picture, its name and what it is, and a box to tick.
- */
-class ForwardTargetDelegate : public QStyledItemDelegate {
+/** @brief One place: a '#' or the person's picture, its name and what it is, and a box to tick. */
+class ForwardTargetDelegate : public synapsys::ui::PersonRowDelegate {
 public:
     ForwardTargetDelegate(const QVector<ForwardDialog::Target>* targets, QObject* parent)
-        : QStyledItemDelegate(parent), targets_(targets) {}
+        : PersonRowDelegate(parent), targets_(targets) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const override {
         return QSize(option.rect.width(), std::max(kRowH, QFontMetrics(option.font).height() * 2 + 8));
     }
 
-    void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+protected:
+    void paintRow(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int i = index.data(kIndexRole).toInt();
         if (i < 0 || i >= targets_->size()) return;
         const ForwardDialog::Target& t = targets_->at(i);
         const auto& colors = synapsys::theme::ThemeColors::instance();
         const bool picked = index.data(kPickedRole).toBool();
-        const bool open = index.data(kOpenRole).toBool();
-        const bool hover = (option.state & QStyle::State_MouseOver) && open;
-
-        p->save();
-        p->setRenderHint(QPainter::Antialiasing, true);
         const QRect row = option.rect.adjusted(0, 1, 0, -1);
-        if (picked || hover) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
-            p->drawRoundedRect(row, 7, 7);
-        }
-        p->setOpacity(open ? 1.0 : 0.45);
+        p->setOpacity(index.data(kOpenRole).toBool() ? 1.0 : 0.45);
 
         // A channel's '#', or the person's picture in a circle.
         const QRect badge(row.left() + 10, row.center().y() - kBadge / 2 + 1, kBadge, kBadge);
@@ -87,7 +75,7 @@ public:
             p->drawText(badge, Qt::AlignCenter, QStringLiteral("#"));
         }
 
-        // Its tick box at the right.
+        // Its tick box at the right: picking shows here, the row pointed at by the style's hover.
         const QRect box(row.right() - 10 - kBox, row.center().y() - kBox / 2 + 1, kBox, kBox);
         p->setPen(QPen(colors.color(picked ? QStringLiteral("accent") : QStringLiteral("border")), 1));
         p->setBrush(picked ? colors.color(QStringLiteral("accent")) : colors.color(QStringLiteral("bg-panel")));
@@ -105,20 +93,8 @@ public:
 
         // Its name, and under it what it is.
         const int x = badge.right() + 11;
-        const QRect words(x, row.top(), box.left() - 10 - x, row.height());
-        QFont small = option.font;
-        small = synapsys::theme::textFont(synapsys::theme::Text::Meta, small);
-        const QFontMetrics fm(option.font), sm(small);
-        const int top = words.top() + (words.height() - fm.height() - sm.height()) / 2;
-        p->setFont(option.font);
-        p->setPen(colors.color(QStringLiteral("text-bright")));
-        p->drawText(QRect(words.left(), top, words.width(), fm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                    fm.elidedText(t.name, Qt::ElideRight, words.width()));
-        p->setFont(small);
-        p->setPen(colors.color(QStringLiteral("text-faint")));
-        p->drawText(QRect(words.left(), top + fm.height(), words.width(), sm.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                    sm.elidedText(t.detail, Qt::ElideRight, words.width()));
-        p->restore();
+        paintLines(p, row, x, box.left() - 10 - x, t.name, option.font, colors.color(QStringLiteral("text-bright")), t.detail,
+                   colors.color(QStringLiteral("text-faint")));
     }
 
 private:

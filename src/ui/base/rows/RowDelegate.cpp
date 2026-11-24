@@ -13,7 +13,7 @@
 namespace synapsys::ui {
 
 bool RowDelegate::chosenAt(const QStyleOptionViewItem& option, const QModelIndex&) const {
-    return option.state & QStyle::State_Selected;
+    return selection_ == Selection::Chosen && (option.state & QStyle::State_Selected);
 }
 
 void RowDelegate::paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const {
@@ -30,6 +30,8 @@ void RowDelegate::paint(QPainter* p, const QStyleOptionViewItem& option, const Q
         initStyleOption(&ground, index);
         ground.text.clear();
         ground.icon = QIcon();
+        // A pick list's cursor is washed as the row pointed at is.
+        if (selection_ == Selection::Cursor && (ground.state & QStyle::State_Selected)) ground.state |= QStyle::State_MouseOver;
         ground.state &= ~QStyle::State_Selected;
         const QWidget* host = option.widget;
         (host ? host->style() : QApplication::style())->drawPrimitive(QStyle::PE_PanelItemViewItem, &ground, p, host);

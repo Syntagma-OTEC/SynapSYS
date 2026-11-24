@@ -8,6 +8,7 @@
 #include "src/crypto/ContactLink.h"
 #include "src/model/PeerRef.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/rows/RowDelegate.h"
 
 #include <QApplication>
 #include <QKeyEvent>
@@ -37,10 +38,10 @@ namespace {
      * @class SwitcherRowDelegate
      * @brief A # or @, the name (bold with something new), its category in grey, and a count.
      */
-    class SwitcherRowDelegate : public QStyledItemDelegate {
+    class SwitcherRowDelegate : public synapsys::ui::RowDelegate {
     public:
         SwitcherRowDelegate(const QVector<QuickSwitcher::Target>* targets, QObject* parent)
-            : QStyledItemDelegate(parent), targets_(targets) {}
+            : RowDelegate(parent, Selection::Cursor), targets_(targets) {}
 
         QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             if (index.data(HeadingRole).toBool())
@@ -49,30 +50,26 @@ namespace {
         }
 
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-            const auto& colors = synapsys::theme::ThemeColors::instance();
-
-            // A group's heading, in the small capitals the sidebar's have.
-            if (index.data(HeadingRole).toBool()) {
-                painter->save();
-                painter->setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, option.font));
-                painter->setPen(colors.color(QStringLiteral("text-muted")));
-                painter->drawText(option.rect.adjusted(8, 4, -8, 0), Qt::AlignLeft | Qt::AlignBottom, index.data(Qt::DisplayRole).toString());
-                painter->restore();
+            if (!index.data(HeadingRole).toBool()) {
+                RowDelegate::paint(painter, option, index);
                 return;
             }
 
+            // A group's heading, in the small capitals the sidebar's have.
+            painter->save();
+            painter->setFont(synapsys::theme::textFont(synapsys::theme::Text::Label, option.font));
+            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")));
+            painter->drawText(option.rect.adjusted(8, 4, -8, 0), Qt::AlignLeft | Qt::AlignBottom, index.data(Qt::DisplayRole).toString());
+            painter->restore();
+        }
+
+    protected:
+        void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             const int i = index.data(TargetRole).toInt();
             if (i < 0 || i >= targets_->size()) return;
 
             const QuickSwitcher::Target& t = targets_->at(i);
-
-            painter->save();
-            if (option.state & QStyle::State_Selected) {
-                painter->setRenderHint(QPainter::Antialiasing, true);
-                painter->setPen(Qt::NoPen);
-                painter->setBrush(colors.color(QStringLiteral("hover-surface")));
-                painter->drawRoundedRect(option.rect.adjusted(2, 1, -2, -1), 5, 5);
-            }
+            const auto& colors = synapsys::theme::ThemeColors::instance();
 
             const QRect r = option.rect.adjusted(12, 0, -8, 0);
 
@@ -92,7 +89,6 @@ namespace {
                     painter->setPen(colors.color(QStringLiteral("text-faint")));
                     painter->drawText(QRect(r.right() - keysW, r.top(), keysW, r.height()), Qt::AlignVCenter | Qt::AlignRight, t.detail);
                 }
-                painter->restore();
                 return;
             }
 
@@ -139,7 +135,6 @@ namespace {
                                   dfm.elidedText(t.detail, Qt::ElideRight, detailW));
             }
 
-            painter->restore();
             UnreadBadge::paint(painter, option.rect, count, option.font);
         }
 
