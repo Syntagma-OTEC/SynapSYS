@@ -10,7 +10,7 @@
 #include <QStyle>
 #include <QVBoxLayout>
 
-OwnerSetupPage::OwnerSetupPage(synapsys::network::SocketManager& socketManager, const QString& username,
+OwnerSetupPage::OwnerSetupPage(synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth, const QString& username,
                                const QString& accountId, const QStringList& backupCodes, const QStringList& mnemonic,
                                QWidget* parent)
     : Page(pageKey(), synapsys::ui::Scope::App, parent) {
@@ -56,7 +56,7 @@ OwnerSetupPage::OwnerSetupPage(synapsys::network::SocketManager& socketManager, 
         scroll_->verticalScrollBar()->setValue(0);
         update();
     });
-    bindApoptosisStep(codeStep_, socketManager, [this] { requestClose(); });
+    bindApoptosisStep(codeStep_, socketManager, auth, [this] { requestClose(); });
 }
 
 void OwnerSetupPage::resizeEvent(QResizeEvent* event) {

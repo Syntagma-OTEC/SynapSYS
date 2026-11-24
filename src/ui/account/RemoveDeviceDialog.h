@@ -26,8 +26,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
-namespace synapsys::controller { class DevicesController; }
-namespace synapsys::network { class SocketManager; }
+namespace synapsys::controller { class AuthController; class DevicesController; }
 
 /**
  * @class RemoveDeviceDialog
@@ -39,13 +38,13 @@ public:
     /**
      * @brief Builds the pop-up.
      * @param devices The account's devices.
-     * @param socketManager The connection, which derives the password's credential.
+     * @param auth Where the password becomes its credential.
      * @param deviceId The device to remove.
      * @param deviceLabel Its name as the card shows it.
      * @param ownName The account's name, as contacts see it in "<name> removed a device".
      * @param parent Parent widget.
      */
-    RemoveDeviceDialog(synapsys::controller::DevicesController* devices, synapsys::network::SocketManager* socketManager,
+    RemoveDeviceDialog(synapsys::controller::DevicesController* devices, synapsys::controller::AuthController* auth,
                        const QString& deviceId, const QString& deviceLabel, const QString& ownName,
                        QWidget* parent = nullptr);
 
@@ -60,11 +59,11 @@ public:
 
     /**
      * @brief Builds the password step alone (17d-3).
-     * @param socketManager The connection, which derives the password's credential.
+     * @param auth Where the password becomes its credential.
      * @param step What it is for.
      * @param parent Parent widget.
      */
-    RemoveDeviceDialog(synapsys::network::SocketManager* socketManager, PasswordStep step, QWidget* parent = nullptr);
+    RemoveDeviceDialog(synapsys::controller::AuthController* auth, PasswordStep step, QWidget* parent = nullptr);
 
     /** @return Whether a password step of its own (not a removal from the Devices card) is open: it says its refusals. */
     static bool stepOpen() { return stepsOpen_ > 0; }
@@ -95,7 +94,7 @@ private:
     void showRefusal(const QString& error);
 
     QPointer<synapsys::controller::DevicesController> devices_;
-    QPointer<synapsys::network::SocketManager> socketManager_;
+    QPointer<synapsys::controller::AuthController> auth_;
     QString deviceId_;
     QString deviceLabel_;
     PasswordStep step_;

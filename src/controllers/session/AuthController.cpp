@@ -405,6 +405,46 @@ void AuthController::openRecovery() {
     page_->showRecovery();
 }
 
+void AuthController::credentialsFor(const QStringList& passwords, QObject* context, std::function<void(QStringList)> done) const {
+    socketManager_->credentialsFor(passwords, context, std::move(done));
+}
+
+bool AuthController::connected() const {
+    return socketManager_->isConnected();
+}
+
+void AuthController::changePassword(const QString& userId, const QString& current, const QString& next) {
+    // The vault is sealed under the domain-separated storage secret, not the
+    // credential the server sees, which is derived on a worker (Argon2id).
+    const QString oldSecret = storageSecretFor(current);
+    const QString newSecret = storageSecretFor(next);
+    credentialsFor({ current, next }, this, [this, userId, oldSecret, newSecret](const QStringList& hashes) {
+        if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty() || !connected()) {
+            emit passwordChangeFailed();
+            return;
+        }
+        emit passwordChangeSubmitted(oldSecret, newSecret);
+        socketManager_->sendUpdateProfile(userId, QString(), hashes.at(0), hashes.at(1), QString(), QString());
+        emit passwordChangeSent(hashes.at(1));
+    });
+}
+
+void AuthController::setApoptosisCode(const QString& password, const QString& code, bool own) {
+    // The password typed, or the credential of the login or new password that is held for this.
+    const bool typed = !password.isEmpty();
+    credentialsFor(typed ? QStringList{ code, password } : QStringList{ code }, this, [this, typed, own](const QStringList& credentials) {
+        // A typed password that gave no credential is refused, never answered with the held one.
+        const QString code = typed && credentials.value(1).isEmpty() ? QString() : credentials.value(0);
+        socketManager_->sendApoptosisSet(typed ? credentials.value(1) : QString(), code, own);
+    });
+}
+
+void AuthController::removeApoptosisCode(const QString& password) {
+    credentialsFor({ password }, this, [this](const QStringList& credentials) {
+        socketManager_->sendApoptosisRemove(credentials.value(0));
+    });
+}
+
 QByteArray AuthController::confirmRememberedLogin(const QString& accountId) {
     // The session is this server's now; remembered only if it is saved below.
     rememberedSession_ = false;

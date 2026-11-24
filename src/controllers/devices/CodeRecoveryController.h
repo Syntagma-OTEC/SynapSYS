@@ -63,6 +63,7 @@ namespace synapsys::network { class SocketManager; }
 namespace synapsys::controller {
 
 class DevicesController;
+class AuthController;
 class DmIdentityController;
 class MessageController;
 class SyncLogController;
@@ -90,7 +91,7 @@ public:
     static constexpr qint64 kHeldForMs = 15LL * 60 * 1000;
 
     CodeRecoveryController(session::ClientSession* session, MessageController* messageController,
-                           network::SocketManager* socketManager, DmIdentityController* identity,
+                           network::SocketManager* socketManager, AuthController* auth, DmIdentityController* identity,
                            QObject* parent = nullptr);
     ~CodeRecoveryController() override;
 
@@ -236,6 +237,7 @@ private:
     session::ClientSession* session_;
     MessageController* messageController_;
     network::SocketManager* socketManager_;
+    AuthController* auth_;
     DmIdentityController* identity_;
     QPointer<SyncLogController> sync_;
     QPointer<DevicesController> devices_;

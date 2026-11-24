@@ -1,4 +1,5 @@
 #include "CodePasswordDialog.h"
+#include "src/controllers/session/AuthController.h"
 #include "src/theme/Typography.h"
 
 #include "src/network/SocketManager.h"
@@ -16,8 +17,9 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-CodePasswordDialog::CodePasswordDialog(Change change, synapsys::network::SocketManager& socketManager, QWidget* parent)
-    : QDialog(parent), change_(change), socketManager_(socketManager) {
+CodePasswordDialog::CodePasswordDialog(Change change, synapsys::network::SocketManager& socketManager,
+                                       synapsys::controller::AuthController& auth, QWidget* parent)
+    : QDialog(parent), change_(change), socketManager_(socketManager), auth_(auth) {
     setObjectName("codePasswordDialog");
     const bool newCode = change_ == Change::NewCode;
     setWindowTitle(newCode ? tr("label.newCodeTitle") : tr("label.removeExtraTitle"));
@@ -140,6 +142,6 @@ void CodePasswordDialog::submit() {
     // A copy of its own: the derivation may still run when this dialog goes
     // and overwrites its code.
     if (change_ == Change::NewCode)
-        socketManager_.sendApoptosisSet(password_->text(), QString(code_.constData(), code_.size()), false);
-    else socketManager_.sendApoptosisRemove(password_->text());
+        auth_.setApoptosisCode(password_->text(), QString(code_.constData(), code_.size()), false);
+    else auth_.removeApoptosisCode(password_->text());
 }

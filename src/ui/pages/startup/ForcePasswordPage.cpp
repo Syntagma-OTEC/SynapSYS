@@ -1,10 +1,10 @@
 #include "ForcePasswordPage.h"
 
 #include "src/network/SocketManager.h"
+#include "src/controllers/session/AuthController.h"
 #include "src/ui/base/widgets/PasswordChecklist.h"
 #include "src/ui/pages/login/LoginFields.h"
 #include "src/ui/base/PlainText.h"
-#include "src/crypto/AuthUtils.h"
 
 #include <QFrame>
 #include <QLineEdit>
@@ -13,8 +13,9 @@
 
 using namespace synapsys::ui::login;
 
-ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager, QWidget* parent)
-    : Page(pageKey(), synapsys::ui::Scope::Session, parent), userId_(userId), socketManager_(socketManager) {
+ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager,
+                                     synapsys::controller::AuthController& auth, QWidget* parent)
+    : Page(pageKey(), synapsys::ui::Scope::Session, parent), userId_(userId), socketManager_(socketManager), auth_(auth) {
     // No closing it: a password, or disconnecting.
     setClosable(false);
     setContentMaximumWidth(520);
@@ -86,6 +87,18 @@ ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::S
         if (!pending_) emit abandoned();
     });
 
+    // The change this page started: sent with the new password's credential, or not.
+    connect(&auth_, &synapsys::controller::AuthController::passwordChangeSent, this, [this](const QString& credential) {
+        if (pending_) pendingNewHash_ = credential;
+    });
+    connect(&auth_, &synapsys::controller::AuthController::passwordChangeFailed, this, [this] {
+        if (!pending_) return;
+        pending_ = false;
+        submit_->setEnabled(true);
+        disconnect_->setEnabled(true);
+        status_->setText(tr("errorMsg.credentialUnavailable"));
+    });
+
     // A change whose connection ended gets no answer: the page is let go
     // again, or it would sit there with both buttons dead.
     connect(&socketManager_, &synapsys::network::SocketManager::connectionEnded, this, [this] {
@@ -129,32 +142,12 @@ void ForcePasswordPage::submit() {
         return;
     }
 
-    // Storage secrets for the vault, now; credentials for the server on a
-    // worker (Argon2id), the page waiting meanwhile.
-    const QString oldSecret = storageSecretFor(current);
-    const QString newSecret = storageSecretFor(next);
-
     pending_ = true;
     submit_->setEnabled(false);
     disconnect_->setEnabled(false);
     status_->setText(tr("label.submitting"));
 
-    socketManager_.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
-        // The connection ended while the worker was at it: nothing to send on.
-        if (!pending_) return;
-
-        if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
-            pending_ = false;
-            submit_->setEnabled(true);
-            disconnect_->setEnabled(true);
-            status_->setText(tr("errorMsg.credentialUnavailable"));
-            return;
-        }
-
-        pendingNewHash_ = hashes.at(1);
-        emit passwordChangeSubmitted(oldSecret, newSecret);
-        socketManager_.sendUpdateProfile(userId_, QString(), hashes.at(0), hashes.at(1), QString(), QString());
-    });
+    auth_.changePassword(userId_, current, next);
 }
 
 void ForcePasswordPage::onUpdateSucceeded() {

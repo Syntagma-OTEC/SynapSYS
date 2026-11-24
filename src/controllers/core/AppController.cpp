@@ -181,7 +181,7 @@ AppController::AppController(
     linkController_ = new synapsys::controller::LinkController(session_, messageController, socketManager, this);
     syncLogController_ = new synapsys::controller::SyncLogController(session_, messageController, socketManager, this);
     codeRecoveryController_ = new synapsys::controller::CodeRecoveryController(session_, messageController, socketManager,
-                                                                               dmIdentityController_, this);
+                                                                               authController_, dmIdentityController_, this);
     notesController_ = new NotesController(session_, messageController, uiController, ui, this);
 
     attachmentTransfer_ = new network::AttachmentTransfer(socketManager, this);
@@ -344,8 +344,10 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.accountDeletionFailed.title"), error);
     });
 
+    connect(authController_, &AuthController::passwordChangeSubmitted, dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     connect(authController_, &AuthController::backupCodeRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onBackupCodeRecoverySubmitted);
+    connect(authController_, &AuthController::passwordChangeSubmitted, dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     connect(authController_, &AuthController::backupCodeRecoverySubmitted, codeRecoveryController_,
             [this](const QString& accountId, const QString& code, const QString&) {
                 codeRecoveryController_->noteRecoverySubmitted(accountId, code);
@@ -1863,15 +1865,13 @@ void AppController::onChangeProfileTriggered() {
 
     // Built on every open, and gone on close: one kept from an earlier open
     // would show the profile as it was then.
-    auto* page = new UserSettingsPage(session_->user(), *socketManager, session_,
+    auto* page = new UserSettingsPage(session_->user(), *socketManager, *authController_, session_,
                                       uiController->getThemeManager(), uiController->getTranslationManager());
     page->voice()->attach(voiceController_->engine(), [this] { voiceController_->reloadSettings(); });
-    page->devices()->attach(devicesController_, linkController_, socketManager, session_->user().shownName());
+    page->devices()->attach(devicesController_, linkController_, authController_, session_->user().shownName());
     page->devices()->attachSync(syncLogController_);
     page->setCodeWrapsMissing(codeWraps_.has_value() && !*codeWraps_);
 
-    connect(page, &UserSettingsPage::passwordChangeSubmitted,
-            dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     connect(page, &UserSettingsPage::localKeysReplaceRequested,
             dmIdentityController_, &DmIdentityController::replaceLocalKeys);
     connect(dmIdentityController_, &DmIdentityController::localKeysReplaced,
@@ -2027,7 +2027,7 @@ void AppController::showApoptosisCodeStep() {
     if (!socketManager->isConnected() || uiController->pages()->find(ApoptosisCodePage::pageKey())) return;
     if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
 
-    uiController->pages()->open(new ApoptosisCodePage(*socketManager, session_->user().username()));
+    uiController->pages()->open(new ApoptosisCodePage(*socketManager, *authController_, session_->user().username()));
 }
 
 void AppController::eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag,
@@ -2073,12 +2073,10 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
 }
 
 void AppController::showForcedPasswordChange(const User& user) {
-    auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager);
+    auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager, *authController_);
     page->setUsername(user.username());
 
     // No codes asked for with it: the recovery provision below issues them.
-    connect(page, &ForcePasswordPage::passwordChangeSubmitted,
-            dmIdentityController_, &DmIdentityController::onPasswordChangeSubmitted);
     // The server made this account without a seed phrase or backup codes,
     // since only the client can hold either. Issued now, under the password
     // just chosen, and shown once like after a registration.
@@ -2129,7 +2127,7 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
 
     // The owner's first sign-in goes on as a setup: the details as its next step, on the login page's glow.
     synapsys::ui::Page* details = ownerWelcomeDue_
-        ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(*socketManager, session_->user().username(),
+        ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(*socketManager, *authController_, session_->user().username(),
                                                               accountId, backupCodes, mnemonic))
         : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
 
@@ -2274,7 +2272,7 @@ void AppController::makeCodesAfterStartOver() {
         startOverCodesLine_ = true;
         socketManager->sendBackupCodeRegenerate(credential);
     };
-    auto* dialog = new RemoveDeviceDialog(socketManager, std::move(step));
+    auto* dialog = new RemoveDeviceDialog(authController_, std::move(step));
     connect(messageController, &MessageController::backupCodeRegenerationAccepted, dialog, &RemoveDeviceDialog::done);
     connect(messageController, &MessageController::backupCodeRegenerationRefused, dialog,
             [this, dialog](const QString& code, const QString& error) {
@@ -2302,7 +2300,7 @@ void AppController::showFinishRoom(const QString& deviceId) {
     };
 
     // Through: the codes page follows (it says the device made room); refused: said under the field.
-    auto* dialog = new RemoveDeviceDialog(socketManager, std::move(step));
+    auto* dialog = new RemoveDeviceDialog(authController_, std::move(step));
     connect(devicesController_, &synapsys::controller::DevicesController::removed, dialog, [dialog, deviceId](const QString& id) {
         if (id == deviceId) dialog->done();
     });

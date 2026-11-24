@@ -28,7 +28,7 @@ class QVBoxLayout;
 
 namespace synapsys::controller { class DevicesController; class LinkController; class SyncLogController; }
 class ToggleSwitch;
-namespace synapsys::network { class SocketManager; }
+namespace synapsys::controller { class AuthController; }
 
 namespace synapsys::ui {
 
@@ -46,11 +46,11 @@ namespace synapsys::ui {
          * @brief Gives the card what it shows and acts on, and asks for the list.
          * @param devices The account's devices.
          * @param link Linking a device, for the Link a device pop-up.
-         * @param socketManager The connection, for the password a removal takes.
+         * @param auth Where the password a removal takes becomes its credential.
          * @param ownName The account's name, as the pop-ups say it.
          */
         void attach(controller::DevicesController* devices, controller::LinkController* link,
-                    network::SocketManager* socketManager, const QString& ownName);
+                    controller::AuthController* auth, const QString& ownName);
 
         /** @brief Says everything again in the current language. */
         /**
@@ -93,7 +93,7 @@ namespace synapsys::ui {
         QPointer<controller::DevicesController> devices_;
         QPointer<controller::SyncLogController> sync_;
         QPointer<controller::LinkController> link_;
-        QPointer<network::SocketManager> socketManager_;
+        QPointer<controller::AuthController> auth_;
         QString ownName_;
 
         /** @brief The rows, in a block of their own. */

@@ -56,6 +56,15 @@ namespace {
 class TestClientFlows : public QObject {
     Q_OBJECT
 
+    /** @return @p password's credential on this session, from the worker AuthController uses. */
+    QString credentialOf(const QString& password) {
+        QString out;
+        bool done = false;
+        socket_->credentialsFor({ password }, socket_, [&](const QStringList& credentials) { out = credentials.value(0); done = true; });
+        QTest::qWaitFor([&] { return done; }, 15000);
+        return out;
+    }
+
 private:
     ServerFixture server_;
     bool usable_ = false;
@@ -287,9 +296,9 @@ private slots:
         QVERIFY(socket_->sessionCredential().isEmpty());
         QVERIFY(synapsys::auth::isResumeToken(socket_->sessionResumeToken()));
         // The session can derive it again for the checks it makes on the password.
-        QCOMPARE(socket_->credentialFor(password_), expected);
+        QCOMPARE(credentialOf(password_), expected);
         // Not trimmed anywhere: the same password without its spaces is another.
-        QVERIFY(socket_->credentialFor(password_.trimmed()) != expected);
+        QVERIFY(credentialOf(password_.trimmed()) != expected);
 
         QVERIFY(!login(name_, QStringLiteral("not it"), &why));
     }
@@ -301,7 +310,7 @@ private slots:
         // traded for a token at the first login.
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        const QString credential = socket_->credentialFor(password_);
+        const QString credential = credentialOf(password_);
         QVERIFY(!credential.isEmpty());
 
         QSignalSpy ok(messages_, &MessageController::loginSuccessful);
@@ -360,7 +369,7 @@ private slots:
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
 
         QSignalSpy issued(socket_, &SocketManager::backupCodesIssued);
-        socket_->sendBackupCodeRegenerate(socket_->credentialFor(password_));
+        socket_->sendBackupCodeRegenerate(credentialOf(password_));
         QTRY_VERIFY_WITH_TIMEOUT(!issued.isEmpty(), 15000);
 
         const QStringList fresh = issued.first().at(0).toStringList();

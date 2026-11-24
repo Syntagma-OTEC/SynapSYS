@@ -3,6 +3,7 @@
 #include <QButtonGroup>
 #include <QRadioButton>
 #include "src/controllers/plexus/PlexusUi.h"
+#include "src/controllers/session/AuthController.h"
 #include "src/store/BlockedUsers.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/ui/base/Avatars.h"
@@ -134,7 +135,7 @@ namespace {
 
 }
 
-UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManager,
+UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManager, synapsys::controller::AuthController& auth,
                                    synapsys::session::ClientSession* session,
                                    synapsys::theme::ThemeManager* themeManager,
                                    synapsys::i18n::TranslationManager* translationManager,
@@ -144,9 +145,22 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     , form_(new QWidget(this))
     , currentUser(user)
     , socketManager(socketManager)
+    , auth_(auth)
     , session_(session)
     , themeManager_(themeManager)
     , translationManager_(translationManager) {
+    // The password change this page started: sent, or not.
+    connect(&auth_, &synapsys::controller::AuthController::passwordChangeSent, this, [this] {
+        if (!std::exchange(passwordDeriving_, false)) return;
+        pendingSave_ = PendingSave::Password;
+        updateSaveButtons();
+    });
+    connect(&auth_, &synapsys::controller::AuthController::passwordChangeFailed, this, [this] {
+        if (!std::exchange(passwordDeriving_, false)) return;
+        updateSaveButtons();
+        showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
+    });
+
     // The form holds the profile and security sections; they move into the
     // page's list below, and the form stays behind, empty.
     ui->setupUi(form_);
@@ -268,12 +282,12 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     });
     connect(privacy_, &synapsys::ui::PrivacySection::ownCodeRequested, this, &UserSettingsPage::chooseOwnApoptosisCode);
     connect(privacy_, &synapsys::ui::PrivacySection::newCodeRequested, this, [this] {
-        CodePasswordDialog dialog(CodePasswordDialog::Change::NewCode, this->socketManager, this);
+        CodePasswordDialog dialog(CodePasswordDialog::Change::NewCode, this->socketManager, auth_, this);
         if (dialog.exec() == QDialog::Accepted)
             showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
     });
     connect(privacy_, &synapsys::ui::PrivacySection::removeExtraRequested, this, [this] {
-        CodePasswordDialog dialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, this);
+        CodePasswordDialog dialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, auth_, this);
         dialog.exec();
     });
     refreshIntros();
@@ -1137,29 +1151,9 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
         return;
     }
 
-    // The vault is sealed under the domain-separated storage secret, not the
-    // credential the server sees, which is derived on a worker (Argon2id).
-    const QString oldSecret = storageSecretFor(current);
-    const QString newSecret = storageSecretFor(next);
     passwordDeriving_ = true;
     updateSaveButtons();
-
-    socketManager.credentialsFor({ current, next }, this, [this, oldSecret, newSecret](const QStringList& hashes) {
-        passwordDeriving_ = false;
-        updateSaveButtons();
-        if (hashes.size() != 2 || hashes.at(0).isEmpty() || hashes.at(1).isEmpty()) {
-            showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
-            return;
-        }
-
-        // Not sent on a connection that is gone: nothing would answer.
-        if (!socketManager.isConnected()) return;
-
-        pendingSave_ = PendingSave::Password;
-        updateSaveButtons();
-        socketManager.sendUpdateProfile(QString::number(currentUser.userId()), "", hashes.at(0), hashes.at(1), "", "");
-        emit passwordChangeSubmitted(oldSecret, newSecret);
-    });
+    auth_.changePassword(QString::number(currentUser.userId()), current, next);
 }
 
 void UserSettingsPage::chooseOwnApoptosisCode() {
@@ -1173,7 +1167,7 @@ void UserSettingsPage::chooseOwnApoptosisCode() {
         if (ok) showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
         else showNotice(this, QMessageBox::Warning, tr("label.apoptosisFailedTitle"), error);
     });
-    socketManager.sendApoptosisSet(dialog.password(), dialog.code(), true);
+    auth_.setApoptosisCode(dialog.password(), dialog.code(), true);
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {
@@ -1256,18 +1250,12 @@ void UserSettingsPage::onDeleteAccountClicked() {
 void UserSettingsPage::sendWithCredential(const QString& password, std::function<void(const QString&)> send) {
     if (credentialDeriving_) return;
     credentialDeriving_ = true;
-
-    socketManager.credentialsFor({ password }, this, [this, send = std::move(send)](const QStringList& hashes) {
+    auth_.credentialsFor({ password }, this, [this, send = std::move(send)](const QStringList& hashes) {
         credentialDeriving_ = false;
-        if (hashes.size() != 1 || hashes.at(0).isEmpty()) {
-            showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
-            return;
-        }
-
         // Not sent on a connection that is gone: nothing would answer.
         if (!socketManager.isConnected()) return;
-
-        send(hashes.at(0));
+        if (hashes.size() == 1 && !hashes.at(0).isEmpty()) send(hashes.at(0));
+        else showNotice(this, QMessageBox::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
     });
 }
 

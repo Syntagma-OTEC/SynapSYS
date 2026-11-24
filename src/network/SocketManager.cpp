@@ -1411,49 +1411,32 @@ void SocketManager::holdFirstLoginCode(const QString& code, bool own) {
     registeredUsername_.clear();
 }
 
-void SocketManager::sendApoptosisSet(const QString& password, const QString& code, bool own) {
-    if (!isConnected() || !sessionReady) {
-        emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("NOT_CONNECTED")));
+void SocketManager::sendApoptosisSet(const QString& current, const QString& code, bool own) {
+    const QString held = current.isEmpty() ? apoptosisCredential_ : current;
+    if (!isConnected() || !sessionReady || code.isEmpty() || held.isEmpty()) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(isConnected() && sessionReady ? "SERVER_ERROR" : "NOT_CONNECTED")));
         return;
     }
 
-    // The password typed, or the credential of the login or new password that is held for this.
-    const bool typed = !password.isEmpty();
-    const QStringList secrets = typed ? QStringList{ code, password } : QStringList{ code };
-    credentialsFor(secrets, this, [this, typed, own](const QStringList& credentials) {
-        const QString current = typed ? credentials.value(1) : apoptosisCredential_;
-        if (credentials.value(0).isEmpty() || current.isEmpty() || !isConnected()) {
-            emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("SERVER_ERROR")));
-            return;
-        }
-
-        QJsonObject obj;
-        obj["current"] = current;
-        withLegacy(obj, QStringLiteral("current"), current);
-        obj["code"]    = credentials.value(0);
-        obj["own"]     = own;
-        awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
-        sendSecureRequest(MAGIC_APOPTOSIS_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-    });
+    QJsonObject obj;
+    obj["current"] = held;
+    withLegacy(obj, QStringLiteral("current"), held);
+    obj["code"]    = code;
+    obj["own"]     = own;
+    awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
+    sendSecureRequest(MAGIC_APOPTOSIS_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendApoptosisRemove(const QString& password) {
-    if (!isConnected() || !sessionReady) {
-        emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("NOT_CONNECTED")));
+void SocketManager::sendApoptosisRemove(const QString& current) {
+    if (!isConnected() || !sessionReady || current.isEmpty()) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(isConnected() && sessionReady ? "SERVER_ERROR" : "NOT_CONNECTED")));
         return;
     }
 
-    credentialsFor({ password }, this, [this](const QStringList& credentials) {
-        if (credentials.value(0).isEmpty() || !isConnected()) {
-            emit apoptosisAnswered(false, messageController->getErrorMessage(QStringLiteral("SERVER_ERROR")));
-            return;
-        }
-
-        QJsonObject obj{ {"current", credentials.value(0)} };
-        withLegacy(obj, QStringLiteral("current"), credentials.value(0));
-        awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
-        sendSecureRequest(MAGIC_APOPTOSIS_REMOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-    });
+    QJsonObject obj{ {"current", current} };
+    withLegacy(obj, QStringLiteral("current"), current);
+    awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
+    sendSecureRequest(MAGIC_APOPTOSIS_REMOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 bool SocketManager::provisionRecoveryIfDue() {
@@ -1474,16 +1457,6 @@ void SocketManager::sendLogout() {
     // Ends the session's chain of resume tokens on the server, which closes
     // the connection without an answer.
     secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), MAGIC_LOGOUT, 0, QJsonObject());
-}
-
-QString SocketManager::credentialFor(const QString& password) const {
-    if (!synapsys::auth::isLoginSalt(sessionLoginSalt_)) return {};
-    try {
-        return synapsys::auth::loginCredential(password, sessionLoginSalt_, currentServerIdentityKey());
-    } catch (const std::exception& e) {
-        qWarning() << "The login credential could not be derived:" << e.what();
-        return {};
-    }
 }
 
 void SocketManager::credentialsFor(const QStringList& passwords, QObject* context,

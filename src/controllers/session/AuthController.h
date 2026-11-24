@@ -14,6 +14,9 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
+
+#include <functional>
 #include <QMainWindow>
 
 #include "src/ui/prompts/IUserPrompts.h"
@@ -138,6 +141,21 @@ public:
     /** @brief Forgets what was kept for a server, which is no longer saved. */
     void forgetServer(const QString& serverId);
 
+    /** @brief The one way a password becomes its login credential: SocketManager's worker, @p done on @p context's thread. */
+    void credentialsFor(const QStringList& passwords, QObject* context, std::function<void(QStringList)> done) const;
+
+    /** @return Whether the connection a credential would go on is up. */
+    bool connected() const;
+
+    /** @brief Changes the password: storage secrets for the vault, both credentials, the profile update; passwordChangeSent() or passwordChangeFailed(). */
+    void changePassword(const QString& userId, const QString& current, const QString& next);
+
+    /** @brief Sets the account's Apoptosis Code under @p password (empty: the credential held); answered by SocketManager::apoptosisAnswered(). */
+    void setApoptosisCode(const QString& password, const QString& code, bool own);
+
+    /** @brief Removes the extra sign-in a used code left, under @p password; answered by SocketManager::apoptosisAnswered(). */
+    void removeApoptosisCode(const QString& password);
+
 public slots:
     /** @brief Reads the login fields and connects. */
     void handleLogin();
@@ -184,6 +202,15 @@ public slots:
     void openRecovery();
 
 signals:
+    /** @brief A password change was sent: the vault rewraps under @p newSecret once the server agrees. */
+    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
+
+    /** @brief The password change went out with the new password's @p credential. */
+    void passwordChangeSent(const QString& credential);
+
+    /** @brief The password change could not go out: no credential, or no connection. */
+    void passwordChangeFailed();
+
     /**
      * @brief Emitted first thing inside handleLogin(), before any field is read.
      *

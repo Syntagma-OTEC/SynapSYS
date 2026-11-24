@@ -20,6 +20,7 @@ class QLineEdit;
 class QPushButton;
 
 namespace synapsys::network { class SocketManager; }
+namespace synapsys::controller { class AuthController; }
 
 /**
  * @class ForcePasswordPage
@@ -34,10 +35,12 @@ public:
     /**
      * @brief Builds the page.
      * @param userId The account changing its password.
-     * @param socketManager Where the change is sent.
+     * @param socketManager The connection, whose end stops the wait.
+     * @param auth Where the change is made.
      * @param parent Parent widget.
      */
-    ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager, QWidget* parent = nullptr);
+    ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth,
+                      QWidget* parent = nullptr);
 
     /**
      * @brief Says whose password it is, so the new one is checked for the name.
@@ -56,13 +59,6 @@ public slots:
     void onUpdateFailed(const QString& error);
 
 signals:
-    /**
-     * @brief The change was sent, so the vault can be re-wrapped once it is accepted.
-     * @param oldSecret The storage secret currently on the vault.
-     * @param newSecret The storage secret to wrap under if accepted.
-     */
-    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
-
     /**
      * @brief The server accepted the new password.
      * @param newHash The SHA-256 of the password now in force, for what has to follow.
@@ -85,6 +81,7 @@ private:
 
     /** @brief Where the change goes. */
     synapsys::network::SocketManager& socketManager_;
+    synapsys::controller::AuthController& auth_;
 
     /** @brief True between submit and the server's answer. */
     bool pending_ = false;

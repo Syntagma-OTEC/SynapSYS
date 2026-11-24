@@ -1,5 +1,6 @@
 #include "ApoptosisCodePage.h"
 
+#include "src/controllers/session/AuthController.h"
 #include "src/network/SocketManager.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/pages/login/ApoptosisStep.h"
@@ -15,13 +16,13 @@
 
 #include <memory>
 
-void bindApoptosisStep(ApoptosisStep* step, synapsys::network::SocketManager& socketManager, std::function<void()> done) {
+void bindApoptosisStep(ApoptosisStep* step, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth, std::function<void()> done) {
     // One answer per Finish: the connection is made when it is pressed and
     // gone once the server has answered it.
     auto waiting = std::make_shared<QMetaObject::Connection>();
 
     QObject::connect(step, &ApoptosisStep::finished, step,
-                     [step, &socketManager, done, waiting](const QString& code, bool own, const QString& password) {
+                     [step, &socketManager, &auth, done, waiting](const QString& code, bool own, const QString& password) {
         step->setBusy(true);
         QObject::disconnect(*waiting);
         *waiting = QObject::connect(&socketManager, &synapsys::network::SocketManager::apoptosisAnswered, step,
@@ -44,7 +45,7 @@ void bindApoptosisStep(ApoptosisStep* step, synapsys::network::SocketManager& so
             QObject::disconnect(*waiting);
             step->setBusy(false, QCoreApplication::translate("ApoptosisStep", "label.connectionEnded"));
         });
-        socketManager.sendApoptosisSet(password, code, own);
+        auth.setApoptosisCode(password, code, own);
     });
 }
 
@@ -64,7 +65,7 @@ void paintStepGlow(QWidget* page, const QRect& card) {
     p.fillRect(page->rect(), glow);
 }
 
-ApoptosisCodePage::ApoptosisCodePage(synapsys::network::SocketManager& socketManager, const QString& username,
+ApoptosisCodePage::ApoptosisCodePage(synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth, const QString& username,
                                      QWidget* parent)
     : Page(pageKey(), synapsys::ui::Scope::Session, parent) {
     // Closed only by Finish, once the server has the code, or with the session it needs.
@@ -96,7 +97,7 @@ ApoptosisCodePage::ApoptosisCodePage(synapsys::network::SocketManager& socketMan
     for (QScrollBar* bar : { scroll_->verticalScrollBar(), scroll_->horizontalScrollBar() })
         connect(bar, &QScrollBar::valueChanged, this, qOverload<>(&QWidget::update));
 
-    bindApoptosisStep(step_, socketManager, [this] { requestClose(); });
+    bindApoptosisStep(step_, socketManager, auth, [this] { requestClose(); });
 }
 
 void ApoptosisCodePage::resizeEvent(QResizeEvent* event) {

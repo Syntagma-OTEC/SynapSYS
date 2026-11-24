@@ -25,6 +25,7 @@ namespace synapsys::ui { class VoiceSection; class NotificationsSection; class P
 class ToggleSwitch;
 
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::controller { class AuthController; }
 namespace synapsys::theme { class ThemeManager; }
 namespace synapsys::i18n { class TranslationManager; }
 class PasswordChecklist;
@@ -101,12 +102,13 @@ public:
      * @brief Builds the page from the account's current profile.
      * @param user The logged-in account, held by reference.
      * @param socketManager The connection updates are sent over.
+     * @param auth Where passwords become credentials.
      * @param session The login, for the owner check and the card preview's roles.
      * @param themeManager Owns theme discovery and application.
      * @param translationManager Owns language discovery and application.
      * @param parent Parent widget.
      */
-    explicit UserSettingsPage(const User& user, SocketManager& socketManager,
+    explicit UserSettingsPage(const User& user, SocketManager& socketManager, synapsys::controller::AuthController& auth,
                               synapsys::session::ClientSession* session,
                               synapsys::theme::ThemeManager* themeManager,
                               synapsys::i18n::TranslationManager* translationManager,
@@ -141,18 +143,6 @@ signals:
 
     /** @brief Unblock on a row of BLOCKED ADDRESSES (17g-3b): a linked server's person, by store key. */
     void plexusUnblockRequested(const QString& peerKey);
-
-    /**
-     * @brief A password change was submitted to the server.
-     *
-     * Carries both secrets so the vault can be re-wrapped once the server
-     * accepts, and not before: re-wrapping a rejected change would lock the
-     * user out of their own DM material.
-     *
-     * @param oldSecret The storage secret currently on the vault.
-     * @param newSecret The storage secret to wrap under if it is accepted.
-     */
-    void passwordChangeSubmitted(const QString& oldSecret, const QString& newSecret);
 
     /**
      * @brief The user asked for this device's local keys to be replaced.
@@ -248,6 +238,7 @@ private:
 
     /** @brief Reference to the socket manager for server communication. */
     SocketManager& socketManager;
+    synapsys::controller::AuthController& auth_;
 
     /** @brief The cropped avatar, which is both the preview and what is sent. */
     QPixmap profilePicture;

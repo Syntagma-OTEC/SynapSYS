@@ -21,6 +21,7 @@ class QScrollArea;
 class RecoveryStep;
 
 namespace synapsys::network { class SocketManager; }
+namespace synapsys::controller { class AuthController; }
 
 /**
  * @class OwnerSetupPage
@@ -36,10 +37,11 @@ public:
     static constexpr int kSteps = 3;
 
     /**
-     * @param socketManager The owner's connection, which the code goes on.
+     * @param socketManager The owner's connection, which the code's answer comes on.
+     * @param auth Where the code becomes its credential.
      * @param username The owner's name, for the rules a chosen code is held to.
      */
-    OwnerSetupPage(synapsys::network::SocketManager& socketManager, const QString& username, const QString& accountId,
+    OwnerSetupPage(synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth, const QString& username, const QString& accountId,
                    const QStringList& backupCodes, const QStringList& mnemonic, QWidget* parent = nullptr);
 
 protected:

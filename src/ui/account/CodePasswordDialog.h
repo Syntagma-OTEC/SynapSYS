@@ -17,6 +17,7 @@ class QLineEdit;
 class QPushButton;
 
 namespace synapsys::network { class SocketManager; }
+namespace synapsys::controller { class AuthController; }
 
 /**
  * @class CodePasswordDialog
@@ -32,7 +33,9 @@ public:
         RemoveExtra ///< Removing the extra sign-in a used code left.
     };
 
-    CodePasswordDialog(Change change, synapsys::network::SocketManager& socketManager, QWidget* parent = nullptr);
+    /** @brief The pop-up for @p change: the answer comes on @p socketManager, the password goes to @p auth. */
+    CodePasswordDialog(Change change, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth,
+                       QWidget* parent = nullptr);
 
     /** @brief Forgets the code and empties the field. */
     ~CodePasswordDialog() override;
@@ -43,6 +46,7 @@ private:
 
     Change change_;
     synapsys::network::SocketManager& socketManager_;
+    synapsys::controller::AuthController& auth_;
     QString code_;
 
     QLineEdit* password_ = nullptr;

@@ -1,7 +1,7 @@
 #include "RemoveDeviceDialog.h"
 
 #include "src/controllers/devices/DevicesController.h"
-#include "src/network/SocketManager.h"
+#include "src/controllers/session/AuthController.h"
 #include "src/crypto/PasswordPolicy.h"
 
 #include <QLabel>
@@ -12,10 +12,10 @@
 
 using synapsys::controller::DevicesController;
 
-RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::network::SocketManager* socketManager,
+RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::controller::AuthController* auth,
                                        const QString& deviceId, const QString& deviceLabel, const QString& ownName,
                                        QWidget* parent)
-    : PopupDialog(QStringLiteral("removeDeviceDialog"), QString(), false, parent), devices_(devices), socketManager_(socketManager), deviceId_(deviceId), deviceLabel_(deviceLabel) {
+    : PopupDialog(QStringLiteral("removeDeviceDialog"), QString(), false, parent), devices_(devices), auth_(auth), deviceId_(deviceId), deviceLabel_(deviceLabel) {
     // One call each: a device named "%2" stays a name.
     build(tr("label.removeDeviceTitle").arg(deviceLabel), tr("label.removeDeviceText").arg(deviceLabel, ownName),
           { tr("label.removeDeviceNote1").arg(ownName), tr("label.removeDeviceNote2").arg(deviceLabel),
@@ -35,8 +35,8 @@ RemoveDeviceDialog::RemoveDeviceDialog(DevicesController* devices, synapsys::net
     }
 }
 
-RemoveDeviceDialog::RemoveDeviceDialog(synapsys::network::SocketManager* socketManager, PasswordStep step, QWidget* parent)
-    : PopupDialog(QStringLiteral("removeDeviceDialog"), QString(), false, parent), socketManager_(socketManager), step_(std::move(step)) {
+RemoveDeviceDialog::RemoveDeviceDialog(synapsys::controller::AuthController* auth, PasswordStep step, QWidget* parent)
+    : PopupDialog(QStringLiteral("removeDeviceDialog"), QString(), false, parent), auth_(auth), step_(std::move(step)) {
     build(step_.title, step_.text, {}, step_.button);
     ++stepsOpen_;
 }
@@ -97,28 +97,24 @@ RemoveDeviceDialog::~RemoveDeviceDialog() {
 
 void RemoveDeviceDialog::submit() {
     const QString password = password_->text();
-    if (busy() || password.isEmpty() || (!devices_ && !step_.submit) || !socketManager_) return;
+    if (busy() || password.isEmpty() || (!devices_ && !step_.submit) || !auth_) return;
 
     setBusy(true);
     errorLabel()->hide();
 
     // The credential is derived off the window's thread; the pop-up may be gone by then.
-    socketManager_->credentialsFor({ password }, this, [this](const QStringList& hashes) {
+    auth_->credentialsFor({ password }, this, [this](const QStringList& hashes) {
         if (!busy()) return;
-        if (hashes.size() != 1 || hashes.at(0).isEmpty()) {
+        const QString credential = hashes.value(0);
+        if (credential.isEmpty() || !auth_ || !auth_->connected()) {
             setBusy(false);
-            showRefusal(QStringLiteral("NO_CREDENTIAL"));
-            return;
-        }
-        if (!socketManager_ || !socketManager_->isConnected()) {
-            setBusy(false);
-            showRefusal(QStringLiteral("DISCONNECTED"));
+            showRefusal(QLatin1String(credential.isEmpty() ? "NO_CREDENTIAL" : "DISCONNECTED"));
             return;
         }
 
         // A refusal comes back through failed() (or refused()), which says it here.
-        if (step_.submit) step_.submit(hashes.at(0));
-        else if (devices_) devices_->remove(deviceId_, hashes.at(0));
+        if (step_.submit) step_.submit(credential);
+        else if (devices_) devices_->remove(deviceId_, credential);
     });
 }
 

@@ -4,7 +4,7 @@
 #include "src/controllers/devices/LinkController.h"
 #include "src/sync/SyncLogController.h"
 #include "src/crypto/DeviceIdentity.h"
-#include "src/network/SocketManager.h"
+#include "src/controllers/session/AuthController.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/account/DeviceLabels.h"
 #include "src/ui/base/Icons.h"
@@ -153,11 +153,11 @@ DevicesCard::DevicesCard(QWidget* parent)
     retranslate();
 }
 
-void DevicesCard::attach(DevicesController* devices, LinkController* link, network::SocketManager* socketManager,
+void DevicesCard::attach(DevicesController* devices, LinkController* link, controller::AuthController* auth,
                          const QString& ownName) {
     devices_ = devices;
     link_ = link;
-    socketManager_ = socketManager;
+    auth_ = auth;
     ownName_ = ownName;
     if (!devices_) return;
 
@@ -410,8 +410,8 @@ void DevicesCard::openLink() {
 }
 
 void DevicesCard::openRemove(const QString& deviceId, const QString& label) {
-    if (!devices_ || !socketManager_) return;
-    Overlay::openSelfTitled(new RemoveDeviceDialog(devices_, socketManager_, deviceId, label, ownName_), this);
+    if (!devices_ || !auth_) return;
+    Overlay::openSelfTitled(new RemoveDeviceDialog(devices_, auth_, deviceId, label, ownName_), this);
 }
 
 }

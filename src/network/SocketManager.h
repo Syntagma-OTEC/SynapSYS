@@ -35,6 +35,9 @@ using synapsys::network::SecureLayer;
 using synapsys::network::ServerTrustStore;
 using synapsys::model::Message;
 
+class TestClientFlows;
+namespace synapsys::controller { class AuthController; }
+
 namespace synapsys::network {
 
     /** @brief What to do once the handshake completes. */
@@ -75,31 +78,6 @@ namespace synapsys::network {
          * @param password The password, exactly as typed.
          */
         void sendRegister(const QString& username, const QString& password);
-
-        /**
-         * @brief The login credential for @p password on this session's account.
-         *
-         * For the requests a session makes on the current password: a
-         * password change, new backup codes, a new phrase, deleting the account.
-         *
-         * @param password The password, exactly as typed.
-         * @return The credential, or an empty string if there is no session to derive it for.
-         */
-        QString credentialFor(const QString& password) const;
-
-        /**
-         * @brief credentialFor() for each of @p passwords, on a worker thread.
-         *
-         * Argon2id holds a thread for a good part of a second per password;
-         * the window is not held meanwhile.
-         *
-         * @param passwords The passwords, exactly as typed.
-         * @param context The callback runs on its thread, and not once it is destroyed.
-         * @param done Called with one credential per password, in order; an
-         *        empty one where none could be derived. They are wiped after.
-         */
-        void credentialsFor(const QStringList& passwords, QObject* context,
-                            std::function<void(QStringList)> done) const;
 
         /**
          * @brief The credential this session logged in with, for remembering the login.
@@ -284,7 +262,7 @@ namespace synapsys::network {
          * @brief Sends a profile update.
          * @param userId The account being updated.
          * @param username The new username.
-         * @param currentHash The current password's credential; see credentialFor().
+         * @param currentHash The current password's credential; see AuthController::credentialsFor().
          * @param newHash The new password's credential, empty to keep it.
          * @param email The new email address.
          * @param base64Image The new avatar, empty to keep the current one.
@@ -367,19 +345,19 @@ namespace synapsys::network {
         /**
          * @brief Sets the signed-in account's Apoptosis Code.
          *
-         * Both credentials are derived here, on a worker; answered by apoptosisAnswered().
+         * Sent from AuthController's credentials; answered by apoptosisAnswered().
          *
-         * @param password The password as typed, or empty for the credential held; see holdsApoptosisCredential().
-         * @param code The code, as typed or generated.
+         * @param current The password's credential, or empty for the credential held; see holdsApoptosisCredential().
+         * @param code The code's credential.
          * @param own Whether it was chosen.
          */
-        void sendApoptosisSet(const QString& password, const QString& code, bool own);
+        void sendApoptosisSet(const QString& current, const QString& code, bool own);
 
         /**
          * @brief Removes the extra sign-in a used code left; answered by apoptosisAnswered().
-         * @param password The password as typed.
+         * @param current The password's credential.
          */
-        void sendApoptosisRemove(const QString& password);
+        void sendApoptosisRemove(const QString& current);
 
         /**
          * @brief Sends a backup-code recovery request.
@@ -760,7 +738,7 @@ namespace synapsys::network {
          * what setCodeMaterialSource() hands out now. Without any, the set
          * goes without wraps (an account with no device list yet).
          *
-         * @param currentHash The current password's credential; see credentialFor().
+         * @param currentHash The current password's credential; see AuthController::credentialsFor().
          * @param material What the codes wrap; nothing for the source's.
          */
         void sendBackupCodeRegenerate(const QString& currentHash,
@@ -821,7 +799,7 @@ namespace synapsys::network {
          * be undone. The answer is MAGIC_ACCOUNT_DELETE_RESPONSE; after a
          * success the session is logged out.
          *
-         * @param currentHash The current password's credential; see credentialFor().
+         * @param currentHash The current password's credential; see AuthController::credentialsFor().
          * @param removeMessages Whether the account's channel messages go too.
          * @param removeMetadata Whether nothing may be kept that names it.
          */
@@ -838,7 +816,7 @@ namespace synapsys::network {
          * first run has neither until this runs; any account can use it to
          * replace its phrase.
          *
-         * @param currentHash The current password's credential; see credentialFor().
+         * @param currentHash The current password's credential; see AuthController::credentialsFor().
          */
         void sendRecoveryProvision(const QString& currentHash);
 
@@ -1024,6 +1002,14 @@ namespace synapsys::network {
         void reconnectRefused();
 
     private:
+        // Only AuthController turns a password into a credential (the test of the derivation aside).
+        friend class synapsys::controller::AuthController;
+        friend class ::TestClientFlows;
+
+        /** @brief Each password's login credential, derived on a worker (Argon2id); @p done on @p context's thread, wiped after. */
+        void credentialsFor(const QStringList& passwords, QObject* context,
+                            std::function<void(QStringList)> done) const;
+
         /**
          * @brief Completes the handshake once the server is known and trusted:
          *        requests may flow, and the pending action is taken.
@@ -1400,7 +1386,7 @@ namespace synapsys::network {
         /** @brief The login salt of the login in flight. */
         QString pendingLoginSalt_;
 
-        /** @brief The account's login salt, from its login, for credentialFor(). */
+        /** @brief The account's login salt, from its login, for credentialsFor(). */
         QString sessionLoginSalt_;
 
         /** @brief A new credential sent with a password change, kept until it is accepted. */

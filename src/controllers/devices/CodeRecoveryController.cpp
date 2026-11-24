@@ -1,4 +1,5 @@
 #include "CodeRecoveryController.h"
+#include "src/controllers/session/AuthController.h"
 #include "src/crypto/SecretWipe.h"
 
 #include <QDebug>
@@ -42,17 +43,19 @@ namespace {
 }
 
 CodeRecoveryController::CodeRecoveryController(session::ClientSession* session, MessageController* messageController,
-                                               network::SocketManager* socketManager, DmIdentityController* identity,
-                                               QObject* parent)
+                                               network::SocketManager* socketManager, AuthController* auth,
+                                               DmIdentityController* identity, QObject* parent)
     : QObject(parent),
       session_(session),
       messageController_(messageController),
       socketManager_(socketManager),
+      auth_(auth),
       identity_(identity)
 {
     Q_ASSERT(session_);
     Q_ASSERT(messageController_);
     Q_ASSERT(socketManager_);
+    Q_ASSERT(auth_);
     Q_ASSERT(identity_);
 }
 
@@ -253,7 +256,7 @@ bool CodeRecoveryController::openWithCode(const QString& code, const QString& pa
     if (!password.isEmpty()) {
         deriving_ = true;
         const quint64 generation = generation_;
-        socketManager_->credentialsFor({ password }, this, [this, generation](QStringList hashes) {
+        auth_->credentialsFor({ password }, this, [this, generation](QStringList hashes) {
             if (generation != generation_ || state_ != State::Opening || !deriving_) {
                 for (QString& h : hashes) synapsys::crypto::wipeOwned(h);
                 return;
