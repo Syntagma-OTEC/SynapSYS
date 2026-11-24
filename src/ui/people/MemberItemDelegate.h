@@ -6,19 +6,15 @@
 
 #pragma once
 
-#include <QColor>
-#include <QPalette>
-#include <QPixmap>
-#include <QStyledItemDelegate>
-
 #include "src/model/Role.h"
 #include "src/ui/base/rows/PresenceAvatar.h"
+#include "src/ui/base/rows/RowDelegate.h"
 
 /**
  * @class MemberItemDelegate
  * @brief Avatar with a presence dot, name, status, and a role pill.
  */
-class MemberItemDelegate : public QStyledItemDelegate {
+class MemberItemDelegate : public synapsys::ui::RowDelegate {
     Q_OBJECT
 public:
     /**
@@ -27,14 +23,6 @@ public:
      * @param parent Qt parent object.
      */
     MemberItemDelegate(qint64 currentUserId, QObject* parent = nullptr);
-
-    /**
-     * @brief Paints one member.
-     * @param painter The painter.
-     * @param option Style options for the row.
-     * @param index The member.
-     */
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
     /**
      * @brief Every card is the same height.
@@ -53,6 +41,9 @@ public:
 
     /** @return A member's mark in the server's lists: banned, online, else the grey not-connected ring. */
     static PresenceAvatar::Mark markOf(bool banned, bool online);
+
+protected:
+    void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
     /** @brief The acting account. */

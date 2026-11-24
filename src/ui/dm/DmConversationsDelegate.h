@@ -11,38 +11,16 @@
 
 #pragma once
 
-#include <QStyledItemDelegate>
+#include "src/ui/base/rows/PersonRowDelegate.h"
 
 #include <functional>
 
-/**
- * @class DmConversationsDelegate
- * @brief Draws the rows of a DmConversationsModel.
- */
-class DmConversationsDelegate : public QStyledItemDelegate {
+/** @brief Draws the rows of a DmConversationsModel; the open conversation as the open channel is. */
+class DmConversationsDelegate : public synapsys::ui::PersonRowDelegate {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the delegate.
-     * @param parent Qt parent object.
-     */
-    explicit DmConversationsDelegate(QObject* parent = nullptr) : QStyledItemDelegate(parent) {}
-
-    /**
-     * @brief Paints one conversation.
-     * @param painter The painter to draw with.
-     * @param option Style options for the row.
-     * @param index The conversation.
-     */
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
-
-    /**
-     * @brief Every row is the same height.
-     * @param option Style options for the row.
-     * @param index The conversation.
-     * @return The size.
-     */
-    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+    /** @brief Builds the delegate. */
+    explicit DmConversationsDelegate(QObject* parent = nullptr) : PersonRowDelegate(parent) {}
 
     /**
      * @brief Which conversations are muted: drawn dimmed, with a crossed bell; the unread count keeps full strength.
@@ -64,6 +42,9 @@ public:
 
     /** @brief Where a linked server's person's picture hash comes from (17g-3); empty for none. */
     void setPictureOf(std::function<QString(const QString&)> pictureOf) { pictureOf_ = std::move(pictureOf); }
+
+protected:
+    void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
     std::function<bool(const QString&)> mutedTest_;

@@ -11,67 +11,36 @@
 
 #pragma once
 
-#include <QStyledItemDelegate>
-#include <QHash>
-#include <QPixmap>
 #include "UsersTreeModel.h"
+#include "src/ui/base/rows/PersonRowDelegate.h"
 #include "src/ui/base/rows/PresenceAvatar.h"
 
-/**
- * @class UsersItemDelegate
- * @brief Draws users in the roster tree with masked avatars, presence and status.
- */
-class UsersItemDelegate : public QStyledItemDelegate {
+#include <QHash>
+#include <QPixmap>
+
+/** @brief Draws the roster tree: group headings, and members with masked avatars, presence and status. */
+class UsersItemDelegate : public synapsys::ui::PersonRowDelegate {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the delegate.
-     * @param parent Qt parent object.
-     */
-    explicit UsersItemDelegate(QObject* parent = nullptr) : QStyledItemDelegate(parent) {}
+    /** @brief Builds the delegate. */
+    explicit UsersItemDelegate(QObject* parent = nullptr) : PersonRowDelegate(parent) {}
 
-    /**
-     * @brief Paints one roster row.
-     * @param painter The painter to draw with.
-     * @param option Style options for the row.
-     * @param index The row being drawn.
-     */
+    /** @brief A group's heading as it is, a member's row on its ground. */
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
-    /**
-     * @brief The height and width one roster row needs.
-     * @param option Style options for the row.
-     * @param index The row being measured.
-     * @return The suggested size.
-     */
+    /** @brief A heading's height, or a member row's. */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
-    /** @brief A member's row, at 100 % text, and their picture in it. */
-    static constexpr int kRowHeight = 44;
-    static constexpr int kAvatar = 32;
+    static constexpr int kAvatar = kPicture; ///< A member's picture.
 
-    /** @brief What one member's row shows (17h-fix: the members list's and a hub's members panel's rows alike). */
-    struct MemberLook {
-        QPixmap picture;                                         ///< Round, kAvatar px.
-        PresenceAvatar::Mark mark = PresenceAvatar::Mark::None;  ///< Set into the picture's corner.
-        bool faded = false;                                      ///< Away and not pointed at: stepped back.
-        QString name;
-        QColor nameColor;
-        QString second;                                          ///< The line under the name; empty for none (the name centered).
-        bool timedOut = false;                                   ///< An amber clock at the right end.
-    };
+protected:
+    /** @brief The member whose card is open. */
+    bool chosenAt(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
-    /**
-     * @brief Draws one member over their row's fill: the picture 10 px in with its mark, the name, the line under it.
-     * @param painter The row's painter.
-     * @param rect The row.
-     * @param look What it shows.
-     * @param base The font the name's and the line's are made from.
-     * @param palette Where the line's color comes from.
-     * @param dpr The device pixel ratio the mark is cut at.
-     */
-    static void paintMember(QPainter* painter, const QRect& rect, const MemberLook& look, const QFont& base, const QPalette& palette,
-                            qreal dpr);
+    /** @brief Toward the chat. */
+    synapsys::ui::ChosenEdge chosenEdge() const override { return synapsys::ui::ChosenEdge::Right; }
+
+    void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
     /**

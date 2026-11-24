@@ -20,7 +20,7 @@ namespace {
 }
 
 MemberItemDelegate::MemberItemDelegate(qint64 currentUserId, QObject* parent)
-    : QStyledItemDelegate(parent), currentUserId_(currentUserId) {}
+    : RowDelegate(parent), currentUserId_(currentUserId) {}
 
 QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
     if (role.isEveryone()) return QCoreApplication::translate("MemberItemDelegate", "label.roleMember");
@@ -35,27 +35,9 @@ QSize MemberItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QMo
     return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 }
 
-void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
+void MemberItemDelegate::paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
     const QRect row = option.rect.adjusted(4, 2, -4, -2);
-    const QPalette& pal = option.palette;
-    const QColor text = pal.text().color();
-
-    if (option.state & QStyle::State_Selected) {
-        QColor wash = pal.highlight().color();
-        wash.setAlpha(70);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(wash);
-        painter->drawRoundedRect(row, 8, 8);
-    } else if (option.state & QStyle::State_MouseOver) {
-        QColor wash = text;
-        wash.setAlpha(14);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(wash);
-        painter->drawRoundedRect(row, 8, 8);
-    }
+    const QColor text = option.palette.text().color();
 
     const QString name  = index.data(Qt::DisplayRole).toString();
     const bool online   = index.data(AdminUserModel::OnlineRole).toBool();
@@ -134,6 +116,4 @@ void MemberItemDelegate::paint(QPainter* painter, const QStyleOptionViewItem& op
     const QString status = banned ? tr("label.statusBanned") : timedOut ? tr("label.statusTimedOutShort")
                          : online ? tr("label.statusOnline") : tr("label.statusOffline");
     painter->drawText(tx, nameY + sfm.height() + 2, status);
-
-    painter->restore();
 }

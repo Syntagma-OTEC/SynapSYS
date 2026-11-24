@@ -1,6 +1,7 @@
 /** @file RequestsRow.cpp @brief Implementation of RequestsRow.h. */
 
 #include "RequestsRow.h"
+#include "ChannelItemDelegate.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -15,7 +16,6 @@
 
 namespace {
     /** @brief The board's Requests row: 36 px, 8 px in, the envelope 16 px, 8 px gaps, the pill 18 px high. */
-    constexpr int kRowHeight = 36;
     constexpr int kRowInset = 8;
     constexpr int kGlyph = 16;
     constexpr int kGap = 8;
@@ -58,11 +58,11 @@ void RequestsRow::setChosen(bool chosen) {
 }
 
 QSize RequestsRow::sizeHint() const {
-    return QSize(160, synapsys::theme::DisplayPrefs::textPx(kRowHeight));
+    return QSize(160, synapsys::theme::DisplayPrefs::textPx(ChannelItemDelegate::kChannelRowHeight));
 }
 
 QSize RequestsRow::minimumSizeHint() const {
-    return QSize(0, synapsys::theme::DisplayPrefs::textPx(kRowHeight));
+    return QSize(0, synapsys::theme::DisplayPrefs::textPx(ChannelItemDelegate::kChannelRowHeight));
 }
 
 QFont RequestsRow::wordsFont() const {
