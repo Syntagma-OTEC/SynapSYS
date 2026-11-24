@@ -14,6 +14,8 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
+namespace synapsys::ui { class SecretField; }
+
 /**
  * @class ServerSignInDialog
  * @brief Username, password and "Stay signed in" for one saved server; the switch goes on once it is accepted.
@@ -43,14 +45,15 @@ public:
 
     QString username() const;
 
-    /** @return The password, taken: the field is empty after. */
+    /** @return The password typed at the confirm click, taken: empty after. */
     QString takePassword();
 
     bool remember() const;
 
 private:
     QLineEdit* username_ = nullptr;
-    QLineEdit* password_ = nullptr;
+    synapsys::ui::SecretField* password_ = nullptr;
     QCheckBox* remember_ = nullptr;
+    QString taken_;   ///< The password, from the confirm click until takePassword().
     QPushButton* confirm_ = nullptr;
 };

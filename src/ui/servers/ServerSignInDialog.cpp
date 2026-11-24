@@ -1,8 +1,8 @@
 #include "ServerSignInDialog.h"
 
 #include "src/ui/base/PlainText.h"
-#include "src/crypto/PasswordPolicy.h"
 #include "src/shared/UsernamePolicy.h"
+#include "src/ui/base/dialogs/SecretField.h"
 
 #include <QCheckBox>
 #include <QHBoxLayout>
@@ -10,6 +10,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
+
+#include <utility>
 
 ServerSignInDialog::ServerSignInDialog(Reason reason, const QString& server, const QString& address, const QString& other,
                                        const QString& username, QWidget* parent)
@@ -32,25 +34,21 @@ ServerSignInDialog::ServerSignInDialog(Reason reason, const QString& server, con
     v->addWidget(title);
     v->addWidget(where);
 
-    auto field = [this, v](const QString& label, QLineEdit* edit) {
-        auto* block = new QVBoxLayout;
-        block->setSpacing(5);
-        auto* name = new QLabel(label, this);
-        name->setObjectName(QStringLiteral("ownCodeLabel"));
-        name->setBuddy(edit);
-        block->addWidget(name);
-        block->addWidget(edit);
-        v->addLayout(block);
-    };
-
+    auto* block = new QVBoxLayout;
+    block->setSpacing(6);
+    auto* name = new QLabel(tr("label.signInUsername"), this);
+    name->setObjectName(QStringLiteral("popupFieldName"));
     username_ = new QLineEdit(username, this);
+    username_->setObjectName(QStringLiteral("popupField"));
+    username_->setFixedHeight(40);
     username_->setMaxLength(synapsys::utils::kUsernameMaxLength);
-    field(tr("label.signInUsername"), username_);
+    name->setBuddy(username_);
+    block->addWidget(name);
+    block->addWidget(username_);
+    v->addLayout(block);
 
-    password_ = new QLineEdit(this);
-    password_->setEchoMode(QLineEdit::Password);
-    password_->setMaxLength(synapsys::utils::kPasswordMaxLength);
-    field(tr("label.signInPassword"), password_);
+    password_ = new synapsys::ui::SecretField(tr("label.signInPassword"), this);
+    v->addWidget(password_);
 
     remember_ = new QCheckBox(tr("label.staySignedIn"), this);
     remember_->setChecked(true);
@@ -71,13 +69,17 @@ ServerSignInDialog::ServerSignInDialog(Reason reason, const QString& server, con
     v->addLayout(buttons);
 
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
-    connect(confirm_, &QPushButton::clicked, this, &QDialog::accept);
+    // Taken now: the field empties itself as the pop-up closes.
+    connect(confirm_, &QPushButton::clicked, this, [this] {
+        taken_ = password_->text();
+        accept();
+    });
     auto ready = [this] { confirm_->setEnabled(!username_->text().trimmed().isEmpty() && !password_->text().isEmpty()); };
     connect(username_, &QLineEdit::textChanged, this, ready);
-    connect(password_, &QLineEdit::textChanged, this, ready);
+    connect(password_->edit(), &QLineEdit::textChanged, this, ready);
 
     if (username.isEmpty()) username_->setFocus();
-    else password_->setFocus();
+    else password_->edit()->setFocus();
 }
 
 ServerSignInDialog::~ServerSignInDialog() {
@@ -89,9 +91,7 @@ QString ServerSignInDialog::username() const {
 }
 
 QString ServerSignInDialog::takePassword() {
-    const QString password = password_->text();
-    password_->clear();
-    return password;
+    return std::exchange(taken_, QString());
 }
 
 bool ServerSignInDialog::remember() const {

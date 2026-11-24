@@ -1158,16 +1158,17 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
 
 void UserSettingsPage::chooseOwnApoptosisCode() {
     OwnCodeDialog dialog(currentUser.username(), this);
-    if (dialog.exec() != QDialog::Accepted) return;
-
-    // Answered once: the notice says how it went.
-    auto answered = std::make_shared<QMetaObject::Connection>();
-    *answered = connect(&socketManager, &SocketManager::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
-        disconnect(*answered);
-        if (ok) showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
-        else showNotice(this, QMessageBox::Warning, tr("label.apoptosisFailedTitle"), error);
+    connect(&dialog, &OwnCodeDialog::chosen, this, [this](const QString& code, const QString& password) {
+        // Answered once: the notice says how it went.
+        auto answered = std::make_shared<QMetaObject::Connection>();
+        *answered = connect(&socketManager, &SocketManager::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
+            disconnect(*answered);
+            if (ok) showNotice(this, QMessageBox::Information, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
+            else showNotice(this, QMessageBox::Warning, tr("label.apoptosisFailedTitle"), error);
+        });
+        auth_.setApoptosisCode(password, code, true);
     });
-    auth_.setApoptosisCode(dialog.password(), dialog.code(), true);
+    dialog.exec();
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {
@@ -1233,18 +1234,12 @@ void UserSettingsPage::onLocalKeysReplaced(bool ok, const QString& error) {
 
 void UserSettingsPage::onDeleteAccountClicked() {
     auto* confirm = new DeleteAccountDialog;
-    connect(confirm, &QDialog::accepted, this, [this, confirm] {
-        const QString current = confirm->password();
-        if (current.trimmed().isEmpty()) return;
-
-        // Taken now: the dialog is gone by the time the credential is.
-        const bool messages = confirm->removeMessages();
-        const bool metadata = confirm->removeMetadata();
-        sendWithCredential(current, [this, messages, metadata](const QString& hash) {
+    connect(confirm, &DeleteAccountDialog::confirmed, this, [this](const QString& password, bool messages, bool metadata) {
+        sendWithCredential(password, [this, messages, metadata](const QString& hash) {
             emit accountDeletionRequested(hash, messages, metadata);
         });
     });
-    Overlay::open(confirm, this);
+    Overlay::openSelfTitled(confirm, this);
 }
 
 void UserSettingsPage::sendWithCredential(const QString& password, std::function<void(const QString&)> send) {

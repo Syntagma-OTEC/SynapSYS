@@ -17,8 +17,9 @@
 class QCheckBox;
 class QFrame;
 class QLabel;
-class QLineEdit;
 class QPushButton;
+
+namespace synapsys::ui { class SecretField; }
 
 /**
  * @class ApoptosisStep
@@ -87,12 +88,10 @@ private:
     /** @brief Opens the dialog for choosing one's own code. */
     void chooseOwn();
 
-    /**
-     * @brief As tall as its words need at its width, so a wrapped line is never cut off.
-     *
-     * Set here rather than left to the page: a page that measured the card
-     * before its width and the theme's fonts were final keeps that height.
-     */
+    /** @brief Uses @p code, chosen with @p password, in place of the generated one. */
+    void takeOwn(const QString& code, const QString& password);
+
+    /** @brief As tall as its words need at its width (set here: the page measured it before fonts and width were final). */
     void refit();
 
     Occasion occasion_ = Occasion::Registration;
@@ -117,8 +116,7 @@ private:
     QPushButton* copy_ = nullptr;
     QFrame* offNote_ = nullptr;
     QLabel* offText_ = nullptr;
-    QLabel* passwordLabel_ = nullptr;
-    QLineEdit* password_ = nullptr;
+    synapsys::ui::SecretField* password_ = nullptr;
     QCheckBox* written_ = nullptr;
     QLabel* error_ = nullptr;
     QPushButton* finish_ = nullptr;

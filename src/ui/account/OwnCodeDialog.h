@@ -2,11 +2,6 @@
  * @file OwnCodeDialog.h
  * @brief Choosing one's own Apoptosis Code: the password, the code twice, and the rules it is held to.
  * @author SashexSRB
- *
- * Opened from the code step, from User Settings › Privacy and, for the
- * owner, from their codes. The rules are checked here, as the code is typed:
- * only this app ever sees both the code and the password, and the server
- * refuses only a code that is the password.
  */
 
 #pragma once
@@ -14,32 +9,24 @@
 #include <QDialog>
 
 class QLabel;
-class QLineEdit;
 class QPushButton;
 
-/**
- * @class OwnCodeDialog
- * @brief The fields, the rules met so far, Cancel and Save code.
- */
+namespace synapsys::ui { class SecretField; }
+
+/** @brief The fields, the rules met so far (checked here: only this app sees code and password), Cancel and Save code. */
 class OwnCodeDialog : public QDialog {
     Q_OBJECT
 
 public:
-    /**
-     * @param username The account's name, which a code may not contain.
-     * @param parent Parent widget.
-     * @param otherCode The owner's other code, which this one may not be; empty for none.
-     */
+    /** @brief For @p username, which a code may not contain, and @p otherCode, the owner's other code it may not be. */
     explicit OwnCodeDialog(const QString& username, QWidget* parent = nullptr, const QString& otherCode = QString());
 
     /** @brief Empties the fields, so nothing typed outlives the dialog. */
     ~OwnCodeDialog() override;
 
-    /** @return The password, as typed. */
-    QString password() const;
-
-    /** @return The code, as typed. */
-    QString code() const;
+signals:
+    /** @brief Save code was clicked: @p code and @p password as typed, handed out before the fields empty. */
+    void chosen(const QString& code, const QString& password);
 
 private:
     /** @brief Marks each rule met or not, and lets Save through once all are. */
@@ -48,9 +35,9 @@ private:
     QString username_;
     QString otherCode_;
 
-    QLineEdit* password_ = nullptr;
-    QLineEdit* code_ = nullptr;
-    QLineEdit* confirm_ = nullptr;
+    synapsys::ui::SecretField* password_ = nullptr;
+    synapsys::ui::SecretField* code_ = nullptr;
+    synapsys::ui::SecretField* confirm_ = nullptr;
     QPushButton* save_ = nullptr;
 
     /** @brief One line per rule: its mark and its words. */

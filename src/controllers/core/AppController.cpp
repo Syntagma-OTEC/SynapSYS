@@ -2273,7 +2273,7 @@ void AppController::makeCodesAfterStartOver() {
         socketManager->sendBackupCodeRegenerate(credential);
     };
     auto* dialog = new RemoveDeviceDialog(authController_, std::move(step));
-    connect(messageController, &MessageController::backupCodeRegenerationAccepted, dialog, &RemoveDeviceDialog::done);
+    connect(messageController, &MessageController::backupCodeRegenerationAccepted, dialog, &RemoveDeviceDialog::finish);
     connect(messageController, &MessageController::backupCodeRegenerationRefused, dialog,
             [this, dialog](const QString& code, const QString& error) {
                 startOverCodesLine_ = false;
@@ -2302,7 +2302,7 @@ void AppController::showFinishRoom(const QString& deviceId) {
     // Through: the codes page follows (it says the device made room); refused: said under the field.
     auto* dialog = new RemoveDeviceDialog(authController_, std::move(step));
     connect(devicesController_, &synapsys::controller::DevicesController::removed, dialog, [dialog, deviceId](const QString& id) {
-        if (id == deviceId) dialog->done();
+        if (id == deviceId) dialog->finish();
     });
     connect(devicesController_, &synapsys::controller::DevicesController::failed, dialog,
             [dialog](const QString& action, const QString& error) {

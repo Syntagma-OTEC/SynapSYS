@@ -28,6 +28,7 @@ class QLineEdit;
 class QPushButton;
 
 namespace synapsys::controller { class CodeRecoveryController; }
+namespace synapsys::ui { class SecretField; }
 
 /**
  * @class BackupCodeDialog
@@ -72,7 +73,6 @@ private:
     QPointer<synapsys::controller::CodeRecoveryController> recovery_;
     QLineEdit* code_ = nullptr;
     QLabel* room_ = nullptr;
-    QWidget* passwordBox_ = nullptr;
-    QLineEdit* password_ = nullptr;
+    synapsys::ui::SecretField* password_ = nullptr;
     QPushButton* continue_ = nullptr;
 };

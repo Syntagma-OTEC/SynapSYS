@@ -4,7 +4,7 @@
 #include "src/ui/base/PlainText.h"
 #include "src/crypto/SecretWipe.h"
 #include "ApoptosisCodePage.h"
-#include "src/crypto/PasswordPolicy.h"
+#include "src/ui/base/dialogs/SecretField.h"
 
 #include <QEvent>
 #include <QFrame>
@@ -67,17 +67,8 @@ LockPage::LockPage(synapsys::ui::Scope scope, const QString& username, const QSt
     who->addWidget(where);
     v->addLayout(who);
 
-    auto* field = new QVBoxLayout;
-    field->setSpacing(6);
-    auto* label = new QLabel(tr("label.password"), card);
-    label->setProperty("class", "fieldLabel");
-    password_ = new QLineEdit(card);
-    password_->setEchoMode(QLineEdit::Password);
-    password_->setMaxLength(synapsys::utils::kPasswordMaxLength);
-    label->setBuddy(password_);
-    field->addWidget(label);
-    field->addWidget(password_);
-    v->addLayout(field);
+    password_ = new synapsys::ui::SecretField(tr("label.password"), card, synapsys::ui::SecretField::Look::Page);
+    v->addWidget(password_);
 
     error_ = new QLabel(card);
     error_->setObjectName("stepError");
@@ -112,12 +103,12 @@ LockPage::LockPage(synapsys::ui::Scope scope, const QString& username, const QSt
     card_->installEventFilter(this);
 
     connect(unlock_, &QPushButton::clicked, this, &LockPage::submit);
-    connect(password_, &QLineEdit::returnPressed, this, &LockPage::submit);
+    connect(password_->edit(), &QLineEdit::returnPressed, this, &LockPage::submit);
     connect(signOut_, &QPushButton::clicked, this, &LockPage::signOutRequested);
 }
 
 QWidget* LockPage::initialFocus() {
-    return password_;
+    return password_->edit();
 }
 
 void LockPage::setBusy(bool busy, const QString& error) {
@@ -127,7 +118,7 @@ void LockPage::setBusy(bool busy, const QString& error) {
 
     error_->setText(error);
     error_->setVisible(!error.isEmpty());
-    if (!busy) password_->setFocus(Qt::OtherFocusReason);
+    if (!busy) password_->edit()->setFocus(Qt::OtherFocusReason);
 }
 
 void LockPage::submit() {

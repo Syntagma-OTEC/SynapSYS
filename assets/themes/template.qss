@@ -5327,12 +5327,6 @@ QLabel#ownCodeTitle {
     font-weight: @type-title-weight@;
 }
 
-QLabel#ownCodeLabel {
-    color: @text-muted@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
-}
-
 QLabel#ownCodeRule {
     color: @text-faint@;
     font-size: @type-fine-size@;

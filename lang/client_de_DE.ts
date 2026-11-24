@@ -5778,10 +5778,6 @@ In deiner E-Mail-App öffnen?</translation>
             <translation>Gib zur Bestätigung dein Passwort ein:</translation>
         </message>
         <message>
-            <source>label.cancelButton</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
             <source>dialog.deleteAccount.confirm.button</source>
             <translation>Konto löschen</translation>
         </message>
@@ -19558,10 +19554,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.password</source>
             <translation>Passwort</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
         </message>
         <message>
             <source>button.useThisCode</source>

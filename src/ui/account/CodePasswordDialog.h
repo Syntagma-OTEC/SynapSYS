@@ -10,11 +10,7 @@
 
 #pragma once
 
-#include <QDialog>
-
-class QLabel;
-class QLineEdit;
-class QPushButton;
+#include "src/ui/base/dialogs/PasswordConfirmDialog.h"
 
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::controller { class AuthController; }
@@ -23,7 +19,7 @@ namespace synapsys::controller { class AuthController; }
  * @class CodePasswordDialog
  * @brief What the change does, a new code where there is one, the password, Cancel and the change's button.
  */
-class CodePasswordDialog : public QDialog {
+class CodePasswordDialog : public synapsys::ui::PasswordConfirmDialog {
     Q_OBJECT
 
 public:
@@ -37,20 +33,15 @@ public:
     CodePasswordDialog(Change change, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth,
                        QWidget* parent = nullptr);
 
-    /** @brief Forgets the code and empties the field. */
+    /** @brief Forgets the code. */
     ~CodePasswordDialog() override;
 
-private:
+protected:
     /** @brief Sends the change, and waits for its answer. */
-    void submit();
+    void submit(const QString& password) override;
 
+private:
     Change change_;
-    synapsys::network::SocketManager& socketManager_;
     synapsys::controller::AuthController& auth_;
     QString code_;
-
-    QLineEdit* password_ = nullptr;
-    QLabel* error_ = nullptr;
-    QPushButton* confirm_ = nullptr;
-    QPushButton* cancel_ = nullptr;
 };

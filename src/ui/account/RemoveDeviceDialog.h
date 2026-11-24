@@ -11,20 +11,16 @@
  *
  * The same password step, with words of its own, also finishes a removal a
  * recovery began to make room (17d-3) and makes new codes after Start over:
- * the caller says what the credential is for, and calls done() or refused().
+ * the caller says what the credential is for, and calls finish() or refused().
  */
 
 #pragma once
 
-#include "src/ui/base/dialogs/PopupDialog.h"
+#include "src/ui/base/dialogs/PasswordConfirmDialog.h"
 
 #include <QPointer>
 
 #include <functional>
-
-class QLabel;
-class QLineEdit;
-class QPushButton;
 
 namespace synapsys::controller { class AuthController; class DevicesController; }
 
@@ -32,7 +28,7 @@ namespace synapsys::controller { class AuthController; class DevicesController; 
  * @class RemoveDeviceDialog
  * @brief Asks for the password and removes one of the account's other devices.
  */
-class RemoveDeviceDialog : public synapsys::ui::PopupDialog {
+class RemoveDeviceDialog : public synapsys::ui::PasswordConfirmDialog {
     Q_OBJECT
 public:
     /**
@@ -54,7 +50,7 @@ public:
         QString text;     ///< What the password is for.
         QString button;   ///< The confirm button.
         QString busyButton;   ///< The confirm button while the credential is at work.
-        std::function<void(const QString& credential)> submit;   ///< Takes the credential; done() or refused() follows.
+        std::function<void(const QString& credential)> submit;   ///< Takes the credential; finish() or refused() follows.
     };
 
     /**
@@ -65,42 +61,27 @@ public:
      */
     RemoveDeviceDialog(synapsys::controller::AuthController* auth, PasswordStep step, QWidget* parent = nullptr);
 
+    ~RemoveDeviceDialog() override;
+
     /** @return Whether a password step of its own (not a removal from the Devices card) is open: it says its refusals. */
     static bool stepOpen() { return stepsOpen_ > 0; }
 
-    /** @brief The credential did what it was for: the pop-up closes. */
-    void done();
-
-    /**
-     * @brief It did not: why, under the field, and the pop-up can be used again.
-     * @param error As failed() of DevicesController says it, or the server's own words.
-     */
+    /** @brief It did not go: @p error as DevicesController::failed() says it, or the server's own words, under the field. */
     void refused(const QString& error);
 
-    /** @brief The password typed goes with the pop-up. */
-    ~RemoveDeviceDialog() override;
-
-private:
-    /** @brief The pop-up's parts: title, text, the notes (none when empty), the field, the buttons. */
-    void build(const QString& title, const QString& text, const QStringList& notes, const QString& button);
-
-    /** @brief Derives the credential, then asks the controller to remove the device. */
-    void submit();
-
-    /** @brief Greys the pop-up out while the removal is under way, or lets it be used again. */
+    /** @brief The confirm button says the removal is under way while it is. */
     void setBusy(bool busy) override;
 
-    /** @brief Says why the device was not removed: a code of DevicesController::failed(), or the server's own words. */
-    void showRefusal(const QString& error);
+protected:
+    /** @brief Derives the credential, then removes the device or hands it to the step. */
+    void submit(const QString& password) override;
 
+private:
     QPointer<synapsys::controller::DevicesController> devices_;
     QPointer<synapsys::controller::AuthController> auth_;
     QString deviceId_;
     QString deviceLabel_;
     PasswordStep step_;
-
-    QLineEdit* password_ = nullptr;
-    QPushButton* remove_ = nullptr;
 
     /** @brief Password steps open (stepOpen()). */
     static inline int stepsOpen_ = 0;

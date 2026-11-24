@@ -4,6 +4,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/crypto/ApoptosisCode.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/dialogs/SecretField.h"
 
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -29,22 +30,6 @@ namespace {
         p.drawEllipse(QRectF(4, 4, 4, 4));
         return pixmap;
     }
-
-    /** @brief A labelled field, as the board draws it: the label over the box. */
-    QLineEdit* field(const QString& label, QVBoxLayout* into, QWidget* parent) {
-        auto* block = new QVBoxLayout;
-        block->setSpacing(6);
-        auto* name = new QLabel(label, parent);
-        name->setObjectName("ownCodeLabel");
-        auto* edit = new QLineEdit(parent);
-        edit->setEchoMode(QLineEdit::Password);
-        edit->setMaxLength(synapsys::utils::kPasswordMaxLength);
-        name->setBuddy(edit);
-        block->addWidget(name);
-        block->addWidget(edit);
-        into->addLayout(block);
-        return edit;
-    }
 }
 
 OwnCodeDialog::OwnCodeDialog(const QString& username, QWidget* parent, const QString& otherCode)
@@ -65,9 +50,13 @@ OwnCodeDialog::OwnCodeDialog(const QString& username, QWidget* parent, const QSt
     v->addWidget(title);
     v->addWidget(intro);
 
-    password_ = field(tr("label.password"), v, this);
-    code_ = field(tr("label.code"), v, this);
-    confirm_ = field(tr("label.confirm"), v, this);
+    password_ = new synapsys::ui::SecretField(tr("label.password"), this);
+    code_ = new synapsys::ui::SecretField(tr("label.code"), this);
+    confirm_ = new synapsys::ui::SecretField(tr("label.confirm"), this);
+    for (synapsys::ui::SecretField* field : { password_, code_, confirm_ }) {
+        v->addWidget(field);
+        connect(field->edit(), &QLineEdit::textChanged, this, &OwnCodeDialog::refresh);
+    }
 
     // Two columns, as the board lays them out.
     auto* grid = new QGridLayout;
@@ -116,22 +105,18 @@ OwnCodeDialog::OwnCodeDialog(const QString& username, QWidget* parent, const QSt
 
     connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
     connect(save_, &QPushButton::clicked, this, [this] {
-        if (save_->isEnabled()) accept();
+        if (!save_->isEnabled()) return;
+        emit chosen(code_->text(), password_->text());
+        accept();
     });
-    for (QLineEdit* edit : { password_, code_, confirm_ })
-        connect(edit, &QLineEdit::textChanged, this, &OwnCodeDialog::refresh);
 
     refresh();
-    password_->setFocus();
+    password_->edit()->setFocus();
 }
 
 OwnCodeDialog::~OwnCodeDialog() {
-    for (QLineEdit* edit : { password_, code_, confirm_ }) edit->clear();
+    for (synapsys::ui::SecretField* field : { password_, code_, confirm_ }) field->clear();
 }
-
-QString OwnCodeDialog::password() const { return password_->text(); }
-
-QString OwnCodeDialog::code() const { return code_->text(); }
 
 void OwnCodeDialog::refresh() {
     const synapsys::utils::CodeCheck check = synapsys::utils::checkApoptosisCode(

@@ -5778,10 +5778,6 @@ Open it in your mail app?</translation>
             <translation>Enter your password to confirm:</translation>
         </message>
         <message>
-            <source>label.cancelButton</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
             <source>dialog.deleteAccount.confirm.button</source>
             <translation>Delete Account</translation>
         </message>
@@ -19558,10 +19554,6 @@ Reached at %2</translation>
         <message>
             <source>label.password</source>
             <translation>Password</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Cancel</translation>
         </message>
         <message>
             <source>button.useThisCode</source>

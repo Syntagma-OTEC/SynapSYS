@@ -14,9 +14,10 @@
 #include "src/ui/shell/Page.h"
 
 class QLabel;
-class QLineEdit;
 class QPushButton;
 class QScrollArea;
+
+namespace synapsys::ui { class SecretField; }
 
 /**
  * @class LockPage
@@ -68,7 +69,7 @@ private:
 
     QScrollArea* scroll_ = nullptr;
     QWidget* card_ = nullptr;
-    QLineEdit* password_ = nullptr;
+    synapsys::ui::SecretField* password_ = nullptr;
     QLabel* error_ = nullptr;
     QPushButton* unlock_ = nullptr;
     QPushButton* signOut_ = nullptr;

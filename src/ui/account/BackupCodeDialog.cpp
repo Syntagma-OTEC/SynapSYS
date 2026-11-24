@@ -1,10 +1,10 @@
 #include "BackupCodeDialog.h"
 
+#include "src/ui/base/dialogs/SecretField.h"
 #include "src/controllers/devices/CodeRecoveryController.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/shared/LoginCredential.h"
-#include "src/crypto/PasswordPolicy.h"
 
 #include <QFontDatabase>
 #include <QHBoxLayout>
@@ -57,23 +57,9 @@ BackupCodeDialog::BackupCodeDialog(CodeRecoveryController* recovery, QWidget* pa
     room_->hide();
     v->addWidget(room_);
 
-    passwordBox_ = new QWidget(this);
-    auto* passwordField = new QVBoxLayout(passwordBox_);
-    passwordField->setContentsMargins(0, 0, 0, 0);
-    passwordField->setSpacing(6);
-    auto* passwordName = new QLabel(tr("label.backupCodePassword"), passwordBox_);
-    passwordName->setObjectName("popupFieldName");
-    password_ = new QLineEdit(passwordBox_);
-    password_->setObjectName("popupField");
-    password_->setEchoMode(QLineEdit::Password);
-    password_->setMaxLength(synapsys::utils::kPasswordMaxLength);
-    password_->setFixedHeight(40);
-    password_->setAccessibleName(passwordName->text());
-    passwordName->setBuddy(password_);
-    passwordField->addWidget(passwordName);
-    passwordField->addWidget(password_);
-    passwordBox_->hide();
-    v->addWidget(passwordBox_);
+    password_ = new synapsys::ui::SecretField(tr("label.backupCodePassword"), this);
+    password_->hide();
+    v->addWidget(password_);
 
     // Why the last try did not go through.
     v->addWidget(errorLabel());
@@ -86,7 +72,7 @@ BackupCodeDialog::BackupCodeDialog(CodeRecoveryController* recovery, QWidget* pa
         updateContinue();
         errorLabel()->hide();
     });
-    connect(password_, &QLineEdit::textChanged, this, [this] {
+    connect(password_->edit(), &QLineEdit::textChanged, this, [this] {
         updateContinue();
         errorLabel()->hide();
     });
@@ -124,7 +110,7 @@ BackupCodeDialog::~BackupCodeDialog() {
 void BackupCodeDialog::showRoom(bool needed, bool password) {
     room_->setText(password ? tr("label.backupCodeRoomPassword") : tr("label.backupCodeRoom"));
     room_->setVisible(needed);
-    passwordBox_->setVisible(needed && password);
+    password_->setVisible(needed && password);
     updateContinue();
     adjustSize();
 }
@@ -134,15 +120,15 @@ void BackupCodeDialog::showRoomForTests(bool password) {
 }
 
 void BackupCodeDialog::updateContinue() {
-    const bool passwordMissing = passwordBox_->isVisible() && password_->text().isEmpty();
+    const bool passwordMissing = password_->isVisible() && password_->text().isEmpty();
     continue_->setEnabled(!busy() && !code_->text().trimmed().isEmpty() && !passwordMissing);
 }
 
 void BackupCodeDialog::submit() {
     const QString typed = code_->text();
-    const QString password = passwordBox_->isVisible() ? password_->text() : QString();
+    const QString password = password_->isVisible() ? password_->text() : QString();
     if (busy() || typed.trimmed().isEmpty() || !recovery_) return;
-    if (passwordBox_->isVisible() && password.isEmpty()) return;
+    if (password_->isVisible() && password.isEmpty()) return;
 
     // Checked here, as the recovery form checks it: what is not a code never leaves.
     if (synapsys::auth::normalizedBackupCode(typed).isEmpty()) {

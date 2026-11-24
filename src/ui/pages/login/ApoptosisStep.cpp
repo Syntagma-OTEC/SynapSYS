@@ -6,6 +6,7 @@
 #include "src/crypto/SecretWipe.h"
 #include "src/ui/account/OwnCodeDialog.h"
 #include "src/crypto/ApoptosisCode.h"
+#include "src/ui/base/dialogs/SecretField.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -106,16 +107,8 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : QFrame(parent) {
     v->addWidget(offNote_);
 
     // Only when nothing is held to set the code with: a remembered sign-in typed no password.
-    passwordLabel_ = new QLabel(this);
-    passwordLabel_->setObjectName("stepBoxHeading");
-    password_ = new QLineEdit(this);
-    password_->setEchoMode(QLineEdit::Password);
-    password_->setMaxLength(synapsys::utils::kPasswordMaxLength);
-    auto* passwordBlock = new QVBoxLayout;
-    passwordBlock->setSpacing(6);
-    passwordBlock->addWidget(passwordLabel_);
-    passwordBlock->addWidget(password_);
-    v->addLayout(passwordBlock);
+    password_ = new synapsys::ui::SecretField(QString(), this, synapsys::ui::SecretField::Look::Page);
+    v->addWidget(password_);
 
     written_ = new QCheckBox(this);
     v->addWidget(written_);
@@ -136,8 +129,8 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : QFrame(parent) {
     });
     connect(useOwn_, &QPushButton::clicked, this, &ApoptosisStep::chooseOwn);
     connect(written_, &QCheckBox::toggled, this, &ApoptosisStep::refreshFinish);
-    connect(password_, &QLineEdit::textChanged, this, &ApoptosisStep::refreshFinish);
-    connect(password_, &QLineEdit::returnPressed, finish_, &QPushButton::click);
+    connect(password_->edit(), &QLineEdit::textChanged, this, &ApoptosisStep::refreshFinish);
+    connect(password_->edit(), &QLineEdit::returnPressed, finish_, &QPushButton::click);
     connect(finish_, &QPushButton::clicked, this, [this] {
         if (!finish_->isEnabled()) return;
         const QString password = own_ ? ownPassword_ : (askPassword_ ? password_->text() : QString());
@@ -163,7 +156,6 @@ void ApoptosisStep::setUp(Occasion occasion, int step, int steps, bool armed, co
     own_ = false;
     codeBox_->setText(code_);
     offNote_->setVisible(!armed_);
-    passwordLabel_->setVisible(askPassword_);
     password_->setVisible(askPassword_);
     retranslate();
     setBusy(false);
@@ -202,14 +194,15 @@ void ApoptosisStep::refreshFinish() {
 
 void ApoptosisStep::chooseOwn() {
     OwnCodeDialog dialog(username_, this);
-    if (dialog.exec() != QDialog::Accepted) return;
+    connect(&dialog, &OwnCodeDialog::chosen, this, &ApoptosisStep::takeOwn);
+    dialog.exec();
+}
 
+void ApoptosisStep::takeOwn(const QString& chosenCode, const QString& chosenPassword) {
     // The generated one is never used now: forgotten, and off the clipboard.
     QClipboard* clipboard = QApplication::clipboard();
     if (!own_ && clipboard->text() == code_) clipboard->clear();
     // Copies of their own, so wiping them later reaches no one else's buffer.
-    const QString chosenCode = dialog.code();
-    const QString chosenPassword = dialog.password();
     codeBox_->setText(tr("label.ownChosen"));
     synapsys::crypto::wipeShared(code_);
     synapsys::crypto::wipeShared(ownPassword_);
@@ -219,7 +212,6 @@ void ApoptosisStep::chooseOwn() {
 
     // Never shown: whoever chose it knows it.
     copy_->setEnabled(false);
-    passwordLabel_->hide();
     password_->hide();
     written_->setChecked(true);
     refreshFinish();
@@ -236,7 +228,7 @@ void ApoptosisStep::retranslate() {
     useOwn_->setText(tr("button.useOwn"));
     copy_->setText(tr("button.copy"));
     offText_->setText(tr("label.notArmed"));
-    passwordLabel_->setText(tr("label.password"));
+    password_->label()->setText(tr("label.password"));
     written_->setText(tr("label.written"));
     finish_->setText(tr("button.finish"));
     if (own_) codeBox_->setText(tr("label.ownChosen"));
