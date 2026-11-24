@@ -12,10 +12,10 @@
 
 #pragma once
 
+#include "src/ui/base/panels/MessageRef.h"
 #include "src/ui/base/panels/PagedListPanel.h"
 #include "src/ui/base/panels/RowsModel.h"
 
-#include <QDateTime>
 #include <QString>
 #include <QVector>
 
@@ -27,13 +27,8 @@ class QTimer;
 class PinsPanel : public synapsys::ui::PagedListPanel {
     Q_OBJECT
 public:
-    /** @brief One pinned message, as the panel shows it. */
-    struct Entry {
-        QString   messageId; ///< The message.
-        QString   author;    ///< Who wrote it.
-        QDateTime sent;      ///< When.
-        QString   excerpt;   ///< What it says, shortened and plain.
-    };
+    /** @brief One pinned message, its words shortened and plain. */
+    using Entry = synapsys::ui::MessageRef;
 
     /** @brief Builds the panel, a page of @p parent. */
     explicit PinsPanel(QWidget* parent);

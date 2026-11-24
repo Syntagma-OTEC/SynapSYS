@@ -198,7 +198,7 @@ QVector<PinsPanel::Entry> HomePinSource::entriesFor(const QList<model::Message>&
             [model](quint64 id) { return model->nameForChannelId(id); },
             [model](quint64 id) { return model->nameForRoleId(id); });
         const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
-        pins.append({ m.id(), author, m.timestamp(), text });
+        pins.append({ m.id(), QString(), QString(), author, m.timestamp(), text });
     }
     return pins;
 }

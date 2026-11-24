@@ -238,8 +238,8 @@ void SidePanel::setBody(QWidget* body) {
     pages_->setCurrentWidget(body);
 }
 
-void SidePanel::addHeaderWidget(QWidget* widget) {
-    actions_->addWidget(widget, 0, Qt::AlignVCenter);
+void SidePanel::addHeaderWidget(QWidget* widget, int stretch) {
+    actions_->addWidget(widget, stretch, Qt::AlignVCenter);
     refreshHeader();
 }
 
@@ -256,6 +256,7 @@ void SidePanel::showPart(int tab) {
 
 void SidePanel::refreshHeader() {
     header_->setVisible(!title_->text().isEmpty() || actions_->count() > 0 || !close_->isHidden());
+    title_->setVisible(!title_->text().isEmpty());
 
     int shown = 0;
     for (const Part& part : std::as_const(parts_)) shown += part.visible ? 1 : 0;

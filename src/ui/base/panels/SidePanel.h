@@ -84,8 +84,8 @@ public:
     /** @brief @p body as the panel's only page, scrolling itself (a list), in place of parts. */
     void setBody(QWidget* body);
 
-    /** @brief @p widget in the title row, before the close. */
-    void addHeaderWidget(QWidget* widget);
+    /** @brief @p widget in the title row, before the close, taking @p stretch of its room. */
+    void addHeaderWidget(QWidget* widget, int stretch = 0);
 
 signals:
     void closeRequested();

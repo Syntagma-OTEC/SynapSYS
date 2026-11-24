@@ -54,7 +54,7 @@ void HubPinSource::give() {
         e.messageId = p.postId;
         e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : hubs_->trust().addressOf(key, p.authorFp, p.authorId);
         e.sent = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
-        e.excerpt = hubs_->trust().excerpt(key, p, check);
+        e.text = hubs_->trust().excerpt(key, p, check);
         page.pins.append(e);
     }
     page.more = pins.more;

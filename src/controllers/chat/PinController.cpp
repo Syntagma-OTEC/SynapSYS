@@ -177,7 +177,7 @@ void PinController::showConversationPins() {
     if (!words.isEmpty()) {
         const QVector<search::Term> terms = search::terms(words);
         pins.erase(std::remove_if(pins.begin(), pins.end(), [&terms](const PinsPanel::Entry& e) {
-            const QSet<QString> w = search::words(e.excerpt + QLatin1Char(' ') + e.author);
+            const QSet<QString> w = search::words(e.text + QLatin1Char(' ') + e.author);
             return !std::all_of(terms.cbegin(), terms.cend(), [&w](const search::Term& t) {
                 return t.exact ? w.contains(t.word)
                                : std::any_of(w.cbegin(), w.cend(), [&t](const QString& word) { return word.startsWith(t.word); });

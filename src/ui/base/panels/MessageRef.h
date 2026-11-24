@@ -22,5 +22,7 @@ namespace synapsys::ui {
     };
 
     /** @return What a screen reader says for @p ref's row. */
-    inline QString spoken(const MessageRef& ref) { return ref.where + QStringLiteral(": ") + ref.author + QLatin1Char(' ') + ref.text; }
+    inline QString spoken(const MessageRef& ref) {
+        return (ref.where.isEmpty() ? QString() : ref.where + QStringLiteral(": ")) + ref.author + QLatin1Char(' ') + ref.text;
+    }
 }

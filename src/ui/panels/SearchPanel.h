@@ -14,33 +14,22 @@
 #pragma once
 
 #include "src/model/SearchText.h"
+#include "src/ui/base/panels/MessageRef.h"
+#include "src/ui/base/panels/PagedListPanel.h"
+#include "src/ui/base/panels/RowsModel.h"
 
-#include <QDateTime>
 #include <QVector>
-#include <QWidget>
 
 class BusyOverlay;
 class QLabel;
 class QLineEdit;
-class QListWidget;
-class QStackedWidget;
-class QToolButton;
-class SearchResultDelegate;
-class SearchHintDelegate;
 
 /** @brief The search field and its results, shown where the members list was. */
-class SearchPanel : public QWidget {
+class SearchPanel : public synapsys::ui::PagedListPanel {
     Q_OBJECT
 public:
-    /** @brief One message found. */
-    struct Result {
-        QString   messageId;   ///< The message.
-        QString   channelId;   ///< Where it is; empty in a conversation.
-        QString   channelName; ///< Its name, shown beside the author; empty in a conversation.
-        QString   author;      ///< Who wrote it.
-        QDateTime sent;        ///< When.
-        QString   text;        ///< What it says, plain and on one line.
-    };
+    /** @brief One message found; where is the channel's name, empty in a conversation. */
+    using Result = synapsys::ui::MessageRef;
 
     /** @brief One suggestion for what to type next. */
     struct Hint {
@@ -50,7 +39,7 @@ public:
         QString detail; ///< Shown muted beside it.
     };
 
-    /** @param parent The page it is part of. */
+    /** @brief Builds the panel, a page of @p parent. */
     explicit SearchPanel(QWidget* parent);
 
     /** @return The field the query is typed in. */
@@ -60,7 +49,7 @@ public:
     void showHints(const QVector<Hint>& hints);
 
     /** @return The suggestions shown, in order. */
-    const QVector<Hint>& hints() const { return hints_; }
+    const QVector<Hint>& hints() const { return hints_->rows(); }
 
     /** @brief Shows that a search is on its way, after a moment, over whatever is listed. */
     void setSearching();
@@ -69,14 +58,17 @@ public:
     void setResults(const QVector<Result>& results, qint64 total, bool more, bool append,
                     const QVector<synapsys::model::search::Term>& terms);
 
-    /** @brief Keeps the results shown and says beside their count why no more came; no more are asked for (17g-6b). */
+    /** @brief Keeps the results shown and says beside their count why no more came; no more are asked for. */
     void setNote(const QString& note);
 
     /** @brief Shows a line of text instead of results: why there are none, or what is wrong. */
     void setMessage(const QString& text);
 
     /** @return The results shown, in order. */
-    const QVector<Result>& results() const { return results_; }
+    const QVector<Result>& results() const { return results_->rows(); }
+
+    /** @return The words the results mark. */
+    const QVector<synapsys::model::search::Term>& terms() const { return terms_; }
 
     /** @return Whether the last page of results said more follow. */
     bool hasMore() const { return more_; }
@@ -84,43 +76,34 @@ public:
 signals:
     /** @brief The text changed, or the cursor moved within it. */
     void queryEdited();
+
     /** @brief Return was pressed in the field. */
     void submitted();
-    /** @brief The cross was clicked, or Escape pressed. */
-    void closeRequested();
+
     /** @brief A suggestion was chosen. */
     void hintChosen(int index);
+
     /** @brief A result was clicked. */
     void resultActivated(int index);
-    /** @brief The results were scrolled to their end, and more follow. */
-    void moreWanted();
 
 protected:
     /** @brief Re-reads its text after a language switch. */
     void changeEvent(QEvent* event) override;
+
     /** @brief Escape in the field closes the panel; up and down walk the suggestions. */
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    friend class SearchResultDelegate;
-    friend class SearchHintDelegate;
-
     void retranslate();
     void stopSpinner();
 
-    QLineEdit*      field_ = nullptr;
-    QToolButton*    close_ = nullptr;
-    QLabel*         summary_ = nullptr;
-    QStackedWidget* stack_ = nullptr;
-    QListWidget*    hintList_ = nullptr;
-    QListWidget*    resultList_ = nullptr;
-    QLabel*         message_ = nullptr;
-    BusyOverlay*    spinner_ = nullptr;
-
-    QVector<Hint>   hints_;
-    QVector<Result> results_;
+    QLineEdit*   field_ = nullptr;
+    QLabel*      summary_ = nullptr;
+    QListView*   hintList_ = nullptr;
+    BusyOverlay* spinner_ = nullptr;
+    synapsys::ui::RowsModel<Hint>*   hints_ = nullptr;
+    synapsys::ui::RowsModel<Result>* results_ = nullptr;
     QVector<synapsys::model::search::Term> terms_;
     qint64 total_ = 0;
     bool   more_ = false;
-    bool   loadingMore_ = false;
 };

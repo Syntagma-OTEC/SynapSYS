@@ -83,7 +83,7 @@ public:
         const QFontMetrics fm(option.font);
         const QRect body(r.left(), r.top() + nfm.height() + 2, r.width(), r.bottom() - r.top() - nfm.height() - 2);
 
-        QString text = e.excerpt;
+        QString text = e.text;
         text.replace(QLatin1Char('\n'), QLatin1Char(' '));
         QTextLayout layout(text, option.font);
         layout.beginLayout();
