@@ -233,6 +233,16 @@ QWidget* SidePanel::page(int tab) {
     return partAt(tab).inner;
 }
 
+void SidePanel::setBody(QWidget* body) {
+    pages_->addWidget(body);
+    pages_->setCurrentWidget(body);
+}
+
+void SidePanel::addHeaderWidget(QWidget* widget) {
+    actions_->addWidget(widget, 0, Qt::AlignVCenter);
+    refreshHeader();
+}
+
 SidePanel::Part& SidePanel::partAt(int tab) {
     if (parts_.isEmpty()) addTab(QString());
     if (tab < 0 || tab >= parts_.size()) return parts_.last();

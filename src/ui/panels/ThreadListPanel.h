@@ -10,26 +10,22 @@
 
 #pragma once
 
+#include "src/ui/base/panels/PagedListPanel.h"
+#include "src/ui/base/panels/RowsModel.h"
+
 #include <QDateTime>
 #include <QString>
 #include <QVector>
-#include <QWidget>
 
 #include <algorithm>
 
-class QLabel;
-class QListWidget;
 class QPushButton;
-class QToolButton;
 
-/**
- * @class ThreadListPanel
- * @brief A list of threads, a page of the right-hand column like the search and the inbox.
- */
-class ThreadListPanel : public QWidget {
+/** @brief A list of threads, a page of the right-hand column like the search and the inbox. */
+class ThreadListPanel : public synapsys::ui::PagedListPanel {
     Q_OBJECT
 public:
-    /** @brief One thread, as the list shows it. */
+    /** @brief One thread, as the panel shows it; an empty id is the archived ones' heading. */
     struct Entry {
         QString   threadId;
         QString   name;
@@ -42,59 +38,41 @@ public:
         QString   summary{};           ///< The line under the name instead of how many messages and when (a hub's); empty for that.
     };
 
-    /** @param parent The column it is a page of. */
+    /** @brief Builds the panel, a page of @p parent. */
     explicit ThreadListPanel(QWidget* parent);
 
     /** @brief Shows that the list is on its way. */
     void setLoading();
 
-    /**
-     * @brief Shows the first page.
-     * @param threads The most recently active first.
-     * @param more Whether another page follows.
-     * @param mayStart Whether the button starting one is offered.
-     */
+    /** @brief The first page of @p threads; @p mayStart shows New thread. */
     void setThreads(const QVector<Entry>& threads, bool more, bool mayStart);
 
-    /** @brief Adds the next page under the ones shown; one already shown is left out. */
+    /** @brief The next page of @p threads; one already shown is not listed twice. */
     void appendThreads(const QVector<Entry>& threads, bool more);
 
-    /** @brief What the empty list says, a translation key of the ThreadListPanel context. */
+    /** @brief The hint under "No threads yet", by its translation key. */
     void setEmptyHint(const char* key) { emptyHintKey_ = key; }
 
-    /** @return How many are shown: where the next page starts. */
+    /** @return The rows shown, the archived heading included. */
+    const QVector<Entry>& threads() const { return model_->rows(); }
+
+    /** @return How many threads are listed, the heading not counted. */
     int shownCount() const {
-        return int(std::count_if(threads_.cbegin(), threads_.cend(), [](const Entry& e) { return !e.threadId.isEmpty(); }));
+        return int(std::count_if(threads().cbegin(), threads().cend(), [](const Entry& e) { return !e.threadId.isEmpty(); }));
     }
 
 signals:
     /** @brief A thread was clicked. */
     void openRequested(const QString& threadId);
 
-    /** @brief The button starting one was clicked. */
+    /** @brief New thread was clicked. */
     void startRequested();
 
-    /** @brief The list was scrolled to its end, and there is more. */
-    void moreWanted();
-
-    /** @brief The cross at the top was clicked. */
-    void closeRequested();
-
 private:
-    /** @brief Shows the rows, or says what is empty. */
+    /** @brief The rows, or what is empty. */
     void refresh();
 
-    QLabel*      title_ = nullptr;
     QPushButton* start_ = nullptr;
-    QToolButton* close_ = nullptr;
-    QWidget*     empty_ = nullptr;
-    QLabel*      emptyTitle_ = nullptr;
-    QLabel*      emptyHint_ = nullptr;
-    QListWidget* list_ = nullptr;
-    QVector<Entry> threads_;
-    bool more_ = false;
-    bool loadingMore_ = false;
+    synapsys::ui::RowsModel<Entry>* model_ = nullptr;
     const char* emptyHintKey_ = "label.noThreadsHint";
-
-    friend class ThreadRowDelegate;
 };

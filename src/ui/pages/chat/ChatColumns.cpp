@@ -295,6 +295,7 @@ void ChatColumns::relayout() {
 void ChatColumns::setLead(QWidget* lead) {
     lead_ = lead;
     leadGap_ = new QWidget(page_);
+    leadGap_->setObjectName(QStringLiteral("chatLeadGap"));
     leadGap_->setFixedWidth(leftEdge_->width());
     leadGap_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     row_->insertWidget(0, leadGap_);

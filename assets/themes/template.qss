@@ -298,6 +298,7 @@ QWidget#messagesPage {
 QWidget#chatLeftColumn,
 QWidget#chatRightColumn,
 QWidget#chatColumnEdge,
+QWidget#chatLeadGap,
 QWidget#pageShade {
     background: transparent;
 }

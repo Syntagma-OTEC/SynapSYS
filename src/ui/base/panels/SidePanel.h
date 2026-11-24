@@ -81,6 +81,12 @@ public:
     /** @return The widget a part's content lies on (-1: the last one): the parent for what goes in it. */
     QWidget* page(int tab = -1);
 
+    /** @brief @p body as the panel's only page, scrolling itself (a list), in place of parts. */
+    void setBody(QWidget* body);
+
+    /** @brief @p widget in the title row, before the close. */
+    void addHeaderWidget(QWidget* widget);
+
 signals:
     void closeRequested();
 

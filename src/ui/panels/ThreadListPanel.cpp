@@ -3,23 +3,18 @@
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/ThemeColors.h"
-#include "src/theme/WallpaperSurface.h"
-#include "src/ui/base/Icons.h"
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/prefs/DateTimeFormat.h"
 
 #include <QCoreApplication>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QListWidget>
+#include <QListView>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSet>
 #include <QStyledItemDelegate>
-#include <QToolButton>
-#include <QVBoxLayout>
 
 #include <algorithm>
 
@@ -38,15 +33,15 @@ public:
     explicit ThreadRowDelegate(ThreadListPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-        const bool heading = index.row() >= 0 && index.row() < panel_->threads_.size() && panel_->threads_.at(index.row()).threadId.isEmpty();
+        const bool heading = index.row() >= 0 && index.row() < panel_->threads().size() && panel_->threads().at(index.row()).threadId.isEmpty();
         return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(heading ? kHeadingHeight : kRowHeight));
     }
 
     void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
         const int i = index.row();
-        if (i < 0 || i >= panel_->threads_.size()) return;
+        if (i < 0 || i >= panel_->threads().size()) return;
 
-        const ThreadListPanel::Entry& e = panel_->threads_.at(i);
+        const ThreadListPanel::Entry& e = panel_->threads().at(i);
         const auto& colors = synapsys::theme::ThemeColors::instance();
 
         // The archived ones' heading.
@@ -112,10 +107,10 @@ public:
         if (event->type() != QEvent::MouseButtonRelease) return false;
 
         const auto* me = static_cast<QMouseEvent*>(event);
-        if (me->button() != Qt::LeftButton || index.row() < 0 || index.row() >= panel_->threads_.size()) return false;
-        if (panel_->threads_.at(index.row()).threadId.isEmpty()) return true;
+        if (me->button() != Qt::LeftButton || index.row() < 0 || index.row() >= panel_->threads().size()) return false;
+        if (panel_->threads().at(index.row()).threadId.isEmpty()) return true;
 
-        emit panel_->openRequested(panel_->threads_.at(index.row()).threadId);
+        emit panel_->openRequested(panel_->threads().at(index.row()).threadId);
         return true;
     }
 
@@ -123,148 +118,62 @@ private:
     ThreadListPanel* panel_;
 };
 
-ThreadListPanel::ThreadListPanel(QWidget* parent) : QWidget(parent) {
-    setObjectName(QStringLiteral("threadListPanel"));
-    setAttribute(Qt::WA_StyledBackground, true);
-    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
-
-    auto* column = new QVBoxLayout(this);
-    column->setContentsMargins(12, 10, 12, 10);
-    column->setSpacing(8);
-
-    // Threads, New thread, close.
-    auto* head = new QHBoxLayout;
-    head->setSpacing(6);
-
-    title_ = new QLabel(QCoreApplication::translate("ThreadListPanel", "label.threads"), this);
-    title_->setObjectName(QStringLiteral("panelTitle"));
-
-    close_ = new QToolButton(this);
-    close_->setObjectName(QStringLiteral("searchPanelClose"));
-    close_->setIcon(synapsys::ui::themedIcon(u"close"));
-    close_->setAutoRaise(true);
-    close_->setCursor(Qt::PointingHandCursor);
-    close_->setToolTip(QCoreApplication::translate("ThreadListPanel", "tooltip.closeThreads"));
-    close_->setAccessibleName(close_->toolTip());
-    connect(close_, &QToolButton::clicked, this, &ThreadListPanel::closeRequested);
-
+ThreadListPanel::ThreadListPanel(QWidget* parent)
+    : PagedListPanel(QStringLiteral("threadListPanel"), QCoreApplication::translate("ThreadListPanel", "label.threads"),
+                     QCoreApplication::translate("ThreadListPanel", "tooltip.closeThreads"), parent) {
     start_ = new QPushButton(QCoreApplication::translate("ThreadListPanel", "button.newThread"), this);
     start_->setObjectName(QStringLiteral("threadListNew"));
     start_->setCursor(Qt::PointingHandCursor);
     connect(start_, &QPushButton::clicked, this, &ThreadListPanel::startRequested);
+    addHeaderWidget(start_);
 
-    head->addWidget(title_);
-    head->addStretch(1);
-    head->addWidget(start_, 0, Qt::AlignVCenter);
-    head->addWidget(close_);
-    column->addLayout(head);
-
-    empty_ = new QWidget(this);
-    empty_->setObjectName(QStringLiteral("threadListEmpty"));
-    auto* emptyColumn = new QVBoxLayout(empty_);
-    emptyColumn->setContentsMargins(16, 24, 16, 24);
-    emptyColumn->setSpacing(3);
-    emptyTitle_ = new QLabel(empty_);
-    emptyTitle_->setWordWrap(true);
-    emptyHint_ = new QLabel(empty_);
-    emptyHint_->setWordWrap(true);
-    // Centred in the panel, as the inbox's words are.
-    for (QLabel* l : { emptyTitle_, emptyHint_ }) l->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
-    emptyColumn->addStretch(1);
-    emptyColumn->addWidget(emptyTitle_);
-    emptyColumn->addWidget(emptyHint_);
-    emptyColumn->addStretch(1);
-    column->addWidget(empty_, 1);
-
-    auto restyle = [this] {
-        const auto& colors = synapsys::theme::ThemeColors::instance();
-        emptyTitle_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-primary")).name()));
-        emptyHint_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-muted")).name()));
-    };
-    restyle();
-    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, restyle);
-
-    list_ = new QListWidget(this);
-    list_->setObjectName(QStringLiteral("threadListList"));
-    list_->setFrameShape(QFrame::NoFrame);
-    list_->setMouseTracking(true);
-    list_->setFocusPolicy(Qt::NoFocus);
-    list_->setUniformItemSizes(true);
-    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    // Rows fit the card's width; nothing to scroll across to.
-    list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    list_->setCursor(Qt::PointingHandCursor);
-    list_->setItemDelegate(new ThreadRowDelegate(this));
-
-    setStyleSheet(QStringLiteral("#threadListPanel QLabel, #threadListEmpty { background: transparent; border: none; }"
-                                 "#threadListList { background: transparent; border: none; }"));
-    column->addWidget(list_, 1);
-
-    connect(list_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
-        if (!more_ || loadingMore_ || value < list_->verticalScrollBar()->maximum() - synapsys::theme::DisplayPrefs::textPx(kRowHeight)) return;
-        loadingMore_ = true;
-        emit moreWanted();
-    });
+    model_ = new synapsys::ui::RowsModel<Entry>(this);
+    list()->setModel(model_);
+    list()->setUniformItemSizes(true);
+    list()->setCursor(Qt::PointingHandCursor);
+    list()->setItemDelegate(new ThreadRowDelegate(this));
+    setRowStep(synapsys::theme::DisplayPrefs::textPx(kRowHeight));
 
     setLoading();
 }
 
 void ThreadListPanel::setLoading() {
-    threads_.clear();
-    more_ = false;
-    loadingMore_ = false;
-
-    list_->clear();
-    list_->hide();
-
-    emptyTitle_->setText(QCoreApplication::translate("ThreadListPanel", "label.threadsLoading"));
-    emptyHint_->hide();
-    empty_->show();
+    model_->set({});
+    setMore(false);
+    showEmpty(QCoreApplication::translate("ThreadListPanel", "label.threadsLoading"));
 }
 
 void ThreadListPanel::setThreads(const QVector<Entry>& threads, bool more, bool mayStart) {
-    threads_.clear();
-    list_->clear();
+    model_->set({});
     start_->setVisible(mayStart);
     appendThreads(threads, more);
 }
 
 void ThreadListPanel::appendThreads(const QVector<Entry>& threads, bool more) {
-    more_ = more;
-    loadingMore_ = false;
+    setMore(more);
 
     // A page asked for by place may repeat one that moved up meanwhile.
     QSet<QString> shown;
     QVector<Entry> active, archived;
-    for (const Entry& e : std::as_const(threads_)) {
-        if (e.threadId.isEmpty()) continue;
-        shown.insert(e.threadId);
-        (e.archived ? archived : active).append(e);
-    }
-    for (const Entry& e : threads) {
-        if (e.threadId.isEmpty() || shown.contains(e.threadId)) continue;
-        shown.insert(e.threadId);
-        (e.archived ? archived : active).append(e);
-    }
+    for (const QVector<Entry>* from : { &model_->rows(), &threads })
+        for (const Entry& e : *from) {
+            if (e.threadId.isEmpty() || shown.contains(e.threadId)) continue;
+            shown.insert(e.threadId);
+            (e.archived ? archived : active).append(e);
+        }
 
     // The others first, as they came; the archived ones after their heading, an empty id.
-    threads_ = active;
-    if (!archived.isEmpty()) {
-        threads_.append(Entry{});
-        threads_ += archived;
-    }
-    const int scrolled = list_->verticalScrollBar()->value();
-    list_->clear();
-    for (int i = 0; i < threads_.size(); ++i) list_->addItem(QString());
-    list_->verticalScrollBar()->setValue(scrolled);
+    if (!archived.isEmpty()) active.append(Entry{});
+    active += archived;
+    const int scrolled = list()->verticalScrollBar()->value();
+    model_->set(active);
+    list()->verticalScrollBar()->setValue(scrolled);
 
     refresh();
 }
 
 void ThreadListPanel::refresh() {
-    emptyTitle_->setText(QCoreApplication::translate("ThreadListPanel", "label.noThreadsTitle"));
-    emptyHint_->setText(QCoreApplication::translate("ThreadListPanel", emptyHintKey_));
-    emptyHint_->show();
-    empty_->setVisible(threads_.isEmpty());
-    list_->setVisible(!threads_.isEmpty());
+    if (!threads().isEmpty()) showRows();
+    else showEmpty(QCoreApplication::translate("ThreadListPanel", "label.noThreadsTitle"),
+                   QCoreApplication::translate("ThreadListPanel", emptyHintKey_));
 }
