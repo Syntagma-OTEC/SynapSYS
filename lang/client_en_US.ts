@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en_US">
     <context>
+    <name>MessageCardDelegate</name>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Yesterday</translation>
+        </message>
+</context>
+<context>
         <name>AddServerDialog</name>
         <message>
             <source>dialog.addServer.title</source>
@@ -19039,10 +19046,6 @@ Reached at %2</translation>
             <translation>Jump</translation>
         </message>
         <message>
-            <source>label.yesterday</source>
-            <translation>Yesterday</translation>
-        </message>
-        <message>
             <source>label.inboxEmpty</source>
             <translation>Nothing pinged you here in the last 30 days.</translation>
         </message>
@@ -19253,10 +19256,6 @@ Reached at %2</translation>
     </context>
     <context>
         <name>SavedPanel</name>
-        <message>
-            <source>label.yesterday</source>
-            <translation>Yesterday</translation>
-        </message>
         <message>
             <source>button.jump</source>
             <translation>Jump</translation>

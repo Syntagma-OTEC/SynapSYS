@@ -2,6 +2,7 @@
 
 #include "src/model/Lists.h"
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/rows/RowWash.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -48,10 +49,7 @@ namespace {
     }
 }
 
-/**
- * @class IcsImportDelegate
- * @brief A box to tick, the title, when it is, and under them what is amiss.
- */
+/** @brief A box to tick, the title, when it is, and under them what is amiss. */
 class IcsImportDelegate : public QStyledItemDelegate {
 public:
     explicit IcsImportDelegate(IcsImportDialog* dialog) : QStyledItemDelegate(dialog), dialog_(dialog) {}
@@ -73,15 +71,7 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
 
-        // Lit while pointed at; otherwise a hairline under it.
-        if (option.state & QStyle::State_MouseOver) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
-            p->drawRoundedRect(QRectF(option.rect).adjusted(0, 1, 0, -1), 8, 8);
-        } else {
-            p->setPen(colors.color(QStringLiteral("border-subtle")));
-            p->drawLine(option.rect.left() + kPad, option.rect.bottom(), option.rect.right() - kPad, option.rect.bottom());
-        }
+        synapsys::ui::paintRowWash(p, option, kPad);
         p->setOpacity(row.checked ? 1.0 : 0.6);
 
         // Its box, at the left.

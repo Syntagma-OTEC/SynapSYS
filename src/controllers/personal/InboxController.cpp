@@ -275,8 +275,8 @@ void InboxController::onAnswer(const QJsonObject& answer) {
         const QDateTime at = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.value("at").toDouble()));
         const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
         reminded.insert(m.id());
-        items.append({ m.id(), m.channelId(), QStringLiteral("#") + model->nameForChannelId(m.channelId().toULongLong()), author, at,
-                       text("label.pleaseRead").arg(utils::cards::postOf(m).title.simplified()), InboxPanel::Kind::Reminder,
+        items.append({ { m.id(), m.channelId(), QStringLiteral("#") + model->nameForChannelId(m.channelId().toULongLong()), author, at,
+                         text("label.pleaseRead").arg(utils::cards::postOf(m).title.simplified()) }, InboxPanel::Kind::Reminder,
                        freshAfterMs_ > 0 && at.toMSecsSinceEpoch() > freshAfterMs_ });
     }
 
@@ -316,7 +316,7 @@ void InboxController::onAnswer(const QJsonObject& answer) {
             ? QStringLiteral("#") + model->nameForChannelId(m.channelId().toULongLong())
             : text("label.inThread").arg(model->nameForChannelId(thread->channelId), thread->name);
 
-        items.append({ m.id(), m.channelId(), where, author, m.timestamp(), excerpt, kind,
+        items.append({ { m.id(), m.channelId(), where, author, m.timestamp(), excerpt }, kind,
                        freshAfterMs_ > 0 && m.timestamp().toMSecsSinceEpoch() > freshAfterMs_ });
     }
 

@@ -7,6 +7,7 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/widgets/BusyOverlay.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/panels/MessageCardDelegate.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -65,35 +66,14 @@ namespace {
         return out;
     }
 
-    /** @brief Lays out at most kMaxLines lines; the last one leaves room for an ellipsis when more text follows. */
+    /** @return How many lines of @p layout, at most kMaxLines; @p cut whether words were left over. */
     int layOut(QTextLayout& layout, int width, int ellipsis, bool* cut) {
-        auto run = [&](bool roomForEllipsis) {
-            layout.clearLayout();
-            layout.beginLayout();
-            int lines = 0, y = 0, end = 0;
-            for (; lines < kMaxLines; ++lines) {
-                QTextLine line = layout.createLine();
-                if (!line.isValid()) break;
-                line.setLineWidth(roomForEllipsis && lines == kMaxLines - 1 ? std::max(10, width - ellipsis) : width);
-                line.setPosition(QPointF(0, y));
-                y += qRound(line.height());
-                end = line.textStart() + line.textLength();
-            }
-            layout.endLayout();
-            return std::pair<int, int>{ lines, end };
-        };
-
-        auto [lines, end] = run(false);
-        *cut = end < layout.text().size();
-        if (*cut) std::tie(lines, end) = run(true);
-        return lines;
+        *cut = synapsys::ui::layOutLines(layout, width, ellipsis, kMaxLines);
+        return layout.lineCount();
     }
 }
 
-/**
- * @class SearchResultDelegate
- * @brief Author, time and channel on top; what it says under them, with the words found marked.
- */
+/** @brief Author, time and channel on top; what it says under them, with the words found marked. */
 class SearchResultDelegate : public QStyledItemDelegate {
 public:
     explicit SearchResultDelegate(SearchPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}
@@ -186,10 +166,7 @@ private:
     SearchPanel* panel_;
 };
 
-/**
- * @class SearchHintDelegate
- * @brief A suggestion: what it fills in, and what that means, muted.
- */
+/** @brief A suggestion: what it fills in, and what that means, muted. */
 class SearchHintDelegate : public QStyledItemDelegate {
 public:
     explicit SearchHintDelegate(SearchPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}

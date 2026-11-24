@@ -5,6 +5,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/shell/PopupArea.h"
+#include "src/ui/base/rows/RowWash.h"
 
 #include <QCoreApplication>
 #include <QLabel>
@@ -34,10 +35,7 @@ namespace {
     constexpr int kChoiceIndex = Qt::UserRole + 1;
 }
 
-/**
- * @class EventChoiceDelegate
- * @brief The title bold, when it happens under it, a row lit while pointed at.
- */
+/** @brief The title bold, when it happens under it, a row lit while pointed at. */
 class EventChoiceDelegate : public QStyledItemDelegate {
 public:
     explicit EventChoiceDelegate(EventPicker* picker) : QStyledItemDelegate(picker), picker_(picker) {}
@@ -56,15 +54,7 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing, true);
 
-        // Lit while pointed at; otherwise a hairline under it.
-        if (option.state & QStyle::State_MouseOver) {
-            p->setPen(Qt::NoPen);
-            p->setBrush(colors.color(QStringLiteral("hover-surface")));
-            p->drawRoundedRect(QRectF(option.rect).adjusted(0, 1, 0, -1), 8, 8);
-        } else {
-            p->setPen(colors.color(QStringLiteral("border-subtle")));
-            p->drawLine(option.rect.left() + 10, option.rect.bottom(), option.rect.right() - 10, option.rect.bottom());
-        }
+        synapsys::ui::paintRowWash(p, option, 10);
 
         // A calendar in a tile, then the title and under it when.
         const QRect r = option.rect.adjusted(10, 0, -10, 0);

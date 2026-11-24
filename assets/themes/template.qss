@@ -2172,9 +2172,7 @@ QToolButton#voiceShare[sharing="true"] {
 }
 
 /* The inbox: its cards are drawn on the panel itself, on both its pages. */
-QListWidget#inboxCards,
-QStackedWidget#inboxPages,
-QWidget#inboxMentions,
+QListView#inboxCards,
 QWidget#savedPanel,
 QWidget#savedPanel QStackedWidget,
 QWidget#inboxPanel QLabel {

@@ -6,30 +6,24 @@
 
 #pragma once
 
-#include <QDateTime>
+#include "src/ui/base/panels/MessageRef.h"
+#include "src/ui/base/panels/RowsModel.h"
+
 #include <QVector>
 #include <QWidget>
 
 class QLabel;
-class QListWidget;
+class QListView;
 class QStackedWidget;
-class SavedCardDelegate;
 
-/**
- * @class SavedPanel
- * @brief Shows the saved cards; the controller fills it and does what the buttons ask.
- */
+/** @brief Shows the saved cards; the controller fills it and does what the buttons ask. */
 class SavedPanel : public QWidget {
     Q_OBJECT
 
 public:
-    /** @brief One card. Every text is anyone's: drawn as it is, never as markup. */
-    struct Item {
+    /** @brief One card: the message as saved ("DM · name" where), its entry and its reminder. */
+    struct Item : synapsys::ui::MessageRef {
         QString   key;      ///< The entry, see network::SavedMessages::Entry::key().
-        QString   where;    ///< "#channel", "#channel › thread", "DM · name".
-        QString   author;   ///< Who wrote it.
-        QDateTime sent;     ///< When.
-        QString   text;     ///< What it says, on one line.
         QString   remind;   ///< The reminder's chip: "Tomorrow 09:00", "Due now", "No reminder".
         bool      due = false; ///< A reminder came due: the card is marked.
     };
@@ -42,7 +36,8 @@ public:
     /** @brief Shows these cards, in this order; none shows a word about how to save one. */
     void setItems(const QVector<Item>& items);
 
-    const QVector<Item>& items() const { return items_; }
+    /** @return The cards shown, in order. */
+    const QVector<Item>& items() const { return model_->rows(); }
 
 signals:
     void jumpRequested(const QString& key);
@@ -55,14 +50,13 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    friend class SavedCardDelegate;
     void retranslate();
 
     /** @brief The button of card @p row under @p pos, in the list's viewport. */
     Button buttonAt(int row, const QPoint& pos) const;
 
     QStackedWidget* stack_ = nullptr;
-    QListWidget*    list_ = nullptr;
+    QListView*      list_ = nullptr;
     QLabel*         empty_ = nullptr;
-    QVector<Item>   items_;
+    synapsys::ui::RowsModel<Item>* model_ = nullptr;
 };

@@ -37,6 +37,9 @@ namespace synapsys::ui {
         /** @brief The list in place of the empty words. */
         void showRows();
 
+        /** @brief Neither the list nor the empty words, for a page of the subclass's own. */
+        void hideRows();
+
         /** @brief Whether more pages are there; arms the near-end trigger again. */
         void setMore(bool more);
 

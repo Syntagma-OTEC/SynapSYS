@@ -28,10 +28,7 @@ class QToolButton;
 class SearchResultDelegate;
 class SearchHintDelegate;
 
-/**
- * @class SearchPanel
- * @brief The search field and its results, shown where the members list was.
- */
+/** @brief The search field and its results, shown where the members list was. */
 class SearchPanel : public QWidget {
     Q_OBJECT
 public:
@@ -68,14 +65,7 @@ public:
     /** @brief Shows that a search is on its way, after a moment, over whatever is listed. */
     void setSearching();
 
-    /**
-     * @brief Shows what was found.
-     * @param results This page, newest first.
-     * @param total How many match in all.
-     * @param more Whether another page follows.
-     * @param append Whether this page follows the ones shown; otherwise it replaces them.
-     * @param terms The words to mark.
-     */
+    /** @brief This page of @p results (newest first) of @p total, after those shown (@p append) or in their place; @p terms marked. */
     void setResults(const QVector<Result>& results, qint64 total, bool more, bool append,
                     const QVector<synapsys::model::search::Term>& terms);
 

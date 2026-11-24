@@ -6,8 +6,12 @@
 
 #pragma once
 
+#include "MessageRef.h"
+
 #include <QAbstractListModel>
 #include <QVector>
+
+#include <type_traits>
 
 namespace synapsys::ui {
 
@@ -19,7 +23,12 @@ namespace synapsys::ui {
 
         int rowCount(const QModelIndex& parent = QModelIndex()) const override { return parent.isValid() ? 0 : int(rows_.size()); }
 
-        QVariant data(const QModelIndex&, int) const override { return {}; }
+        QVariant data([[maybe_unused]] const QModelIndex& index, [[maybe_unused]] int role) const override {
+            // A message row is read out; the delegate paints every row.
+            if constexpr (std::is_base_of_v<MessageRef, T>)
+                if (role == Qt::AccessibleTextRole && index.isValid()) return spoken(rows_.at(index.row()));
+            return {};
+        }
 
         /** @return Every row, in order. */
         const QVector<T>& rows() const { return rows_; }
@@ -32,6 +41,13 @@ namespace synapsys::ui {
             beginResetModel();
             rows_ = std::move(rows);
             endResetModel();
+        }
+
+        /** @brief @p change applied to every row in place, repainted, the scroll kept. */
+        template <class F>
+        void forEach(F change) {
+            for (T& row : rows_) change(row);
+            if (!rows_.isEmpty()) emit dataChanged(index(0), index(int(rows_.size()) - 1));
         }
 
         /** @brief More rows after the last. */

@@ -88,6 +88,11 @@ void PagedListPanel::showRows() {
     list_->show();
 }
 
+void PagedListPanel::hideRows() {
+    empty_->hide();
+    list_->hide();
+}
+
 void PagedListPanel::setMore(bool more) {
     more_ = more;
     asked_ = false;

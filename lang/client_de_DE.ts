@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de_DE">
     <context>
+    <name>MessageCardDelegate</name>
+        <message>
+            <source>label.yesterday</source>
+            <translation>Gestern</translation>
+        </message>
+</context>
+<context>
         <name>AddServerDialog</name>
         <message>
             <source>dialog.addServer.title</source>
@@ -19039,10 +19046,6 @@ Erreicht unter %2</translation>
             <translation>Hinspringen</translation>
         </message>
         <message>
-            <source>label.yesterday</source>
-            <translation>Gestern</translation>
-        </message>
-        <message>
             <source>label.inboxEmpty</source>
             <translation>Hier hat dich in den letzten 30 Tagen nichts erwähnt.</translation>
         </message>
@@ -19253,10 +19256,6 @@ Erreicht unter %2</translation>
     </context>
     <context>
         <name>SavedPanel</name>
-        <message>
-            <source>label.yesterday</source>
-            <translation>Gestern</translation>
-        </message>
         <message>
             <source>button.jump</source>
             <translation>Springen</translation>
