@@ -1,5 +1,7 @@
 #include "RulesEditorDialog.h"
 
+#include "src/ui/base/widgets/ScrolledColumn.h"
+
 #include <QCheckBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -69,19 +71,9 @@ RulesEditorDialog::RulesEditorDialog(const r::RulesText& current, QWidget* paren
     root->addWidget(intro_);
 
     root->addWidget(sectionLabel(text("label.rulesList"), this));
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    ruleRows_ = new QVBoxLayout(inner);
-    ruleRows_->setContentsMargins(0, 0, 4, 0);
-    ruleRows_->setSpacing(8);
-    ruleRows_->addStretch(1);
-    scroll->setWidget(inner);
+    const synapsys::ui::ScrolledColumn column = synapsys::ui::scrolledColumn(this, 8, 4);
+    QScrollArea* scroll = column.scroll;
+    ruleRows_ = column.rows;
     root->addWidget(scroll, 1);
 
     add_ = new QPushButton(text("button.addRule"), this);

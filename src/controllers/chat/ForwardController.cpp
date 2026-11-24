@@ -250,7 +250,7 @@ void ForwardController::open(const QModelIndex& index) {
         forwards_.insert(id, f);
         gather(id);
     });
-    ui::Overlay::open(dialog, context_.page);
+    ui::Overlay::openSelfTitled(dialog, context_.page);
 }
 
 void ForwardController::gather(int forward) {

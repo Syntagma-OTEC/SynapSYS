@@ -6,6 +6,7 @@
 #include "src/ui/base/widgets/ElidedLabel.h"
 #include "src/media/AudioSniff.h"
 #include "src/content/MessageMarkup.h"
+#include "src/ui/base/widgets/ScrolledColumn.h"
 
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -47,19 +48,9 @@ MediaUploadDialog::MediaUploadDialog(const QStringList& paths, QWidget* parent) 
     root->setSpacing(8);
     root->addWidget(sectionLabel(text("label.mediaUploadTitles"), this));
 
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    rows_ = new QVBoxLayout(inner);
-    rows_->setContentsMargins(0, 0, 0, 0);
-    rows_->setSpacing(8);
-    rows_->addStretch(1);
-    scroll->setWidget(inner);
+    const synapsys::ui::ScrolledColumn column = synapsys::ui::scrolledColumn(this, 8);
+    rows_ = column.rows;
+    QScrollArea* scroll = column.scroll;
     scroll->setMinimumHeight(std::min(int(paths.size()), 5) * 46 + 8);
     root->addWidget(scroll, 1);
 
@@ -74,7 +65,7 @@ MediaUploadDialog::MediaUploadDialog(const QStringList& paths, QWidget* parent) 
 
         auto* row = new Row;
         row->path = path;
-        row->box = new QWidget(inner);
+        row->box = new QWidget(rows_->parentWidget());
         row->box->setObjectName(QStringLiteral("formChoiceRow"));
         auto* line = new QHBoxLayout(row->box);
         line->setContentsMargins(0, 0, 0, 0);
@@ -239,14 +230,11 @@ namespace {
     };
 }
 
-MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, bool one, QWidget* parent) : QDialog(parent), named_(named && !one), one_(one) {
-    setObjectName(QStringLiteral("mediaAlbumPickDialog"));
-    setWindowTitle(text(one ? "dialog.albumCover.title" : named ? "dialog.albumNew.title" : "dialog.albumAdd.title"));
-    setMinimumWidth(460);
-
-    auto* root = new QVBoxLayout(this);
-    root->setSpacing(8);
-
+MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, bool one, QWidget* parent)
+    : PickDialog(QStringLiteral("mediaAlbumPickDialog"), text(one ? "dialog.albumCover.title" : named ? "dialog.albumNew.title" : "dialog.albumAdd.title"),
+                 QString(), QString(), parent),
+      named_(named && !one), one_(one) {
+    QVBoxLayout* root = body();
     if (named_) {
         root->addWidget(sectionLabel(text("label.albumName"), this));
         name_ = new QLineEdit(this);
@@ -259,48 +247,26 @@ MediaAlbumPickDialog::MediaAlbumPickDialog(bool named, bool one, QWidget* parent
     root->addWidget(sectionLabel(text(one ? "label.albumPickCover" : named_ ? "label.albumPickFirst" : "label.albumPick"), this));
 
     // A row each, as the upload dialog has them: the app's own boxes to tick.
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    rows_ = new QVBoxLayout(inner);
-    rows_->setContentsMargins(0, 0, 0, 0);
-    rows_->setSpacing(2);
-    rows_->addStretch(1);
-    scroll->setWidget(inner);
-    scroll->setMinimumHeight(240);
-    root->addWidget(scroll, 1);
-
-    loading_ = new QLabel(text("label.albumPickLoading"), this);
-    loading_->setObjectName(QStringLiteral("createChannelWhere"));
-    root->addWidget(loading_);
+    setEmptyText(text("label.albumPickLoading"));
 
     more_ = new QPushButton(text("button.albumPickMore"), this);
     more_->setProperty("class", "secondary");
     more_->hide();
     root->addWidget(more_, 0, Qt::AlignLeft);
 
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
-    ok_ = buttons->addButton(text(one ? "button.albumUseCover" : named_ ? "button.albumCreate" : "button.albumAddPicked"), QDialogButtonBox::AcceptRole);
-    ok_->setDefault(true);
-    root->addWidget(buttons);
-
+    ok_ = addButtons(text(one ? "button.albumUseCover" : named_ ? "button.albumCreate" : "button.albumAddPicked"));
     connect(more_, &QPushButton::clicked, this, [this] {
         more_->setEnabled(false);
         emit moreWanted();
     });
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(ok_, &QPushButton::clicked, this, &QDialog::accept);
 
     refresh();
     if (name_) name_->setFocus();
 }
 
 void MediaAlbumPickDialog::addChoices(const QVector<Choice>& choices, bool more) {
-    QWidget* inner = rows_->parentWidget();
+    QWidget* inner = rowParent();
     for (const Choice& c : choices) {
         auto* box = new QCheckBox(inner);
         auto* row = new PickRow(box, inner);
@@ -321,7 +287,7 @@ void MediaAlbumPickDialog::addChoices(const QVector<Choice>& choices, bool more)
         line->addWidget(box);
         line->addWidget(glyph);
         line->addWidget(words, 1);
-        rows_->insertWidget(rows_->count() - 1, row);
+        addRow(row);
         picks_.append({ box, c.id });
         connect(box, &QCheckBox::toggled, this, [this, box](bool on) {
             // One for a cover: ticking it lets go of the one ticked before.
@@ -334,11 +300,7 @@ void MediaAlbumPickDialog::addChoices(const QVector<Choice>& choices, bool more)
             refresh();
         });
     }
-    loading_->setVisible(false);
-    if (picks_.isEmpty()) {
-        loading_->setText(text("label.albumPickNone"));
-        loading_->show();
-    }
+    setEmptyText(picks_.isEmpty() ? text("label.albumPickNone") : QString());
     more_->setVisible(more);
     more_->setEnabled(true);
     refresh();

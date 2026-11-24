@@ -11,7 +11,6 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
 
-#include <QAction>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -127,23 +126,12 @@ private:
 };
 
 ForwardDialog::ForwardDialog(const QVector<Target>& targets, const Preview& preview, int maxTargets, QWidget* parent)
-    : QDialog(parent), targets_(targets), max_(std::max(1, maxTargets)), fromDm_(preview.fromDm) {
-    setObjectName(QStringLiteral("forwardDialog"));
-    setWindowTitle(tr("dialog.forward.title"));
-    setMinimumWidth(480);
-
-    auto* v = new QVBoxLayout(this);
-    v->setSpacing(10);
-    v->addWidget(plain(tr("label.forwardUpTo").arg(max_), "createChannelWhere", this));
-
+    : PickDialog(QStringLiteral("forwardDialog"), tr("dialog.forward.title"), tr("label.forwardUpTo").arg(std::max(1, maxTargets)),
+                 tr("placeholder.forwardSearch"), parent),
+      targets_(targets), max_(std::max(1, maxTargets)), fromDm_(preview.fromDm) {
+    QVBoxLayout* v = body();
     // Where to: a search over the places, each a row to tick.
-    search_ = new QLineEdit(this);
-    search_->setObjectName(QStringLiteral("forwardSearch"));
-    search_->setPlaceholderText(tr("placeholder.forwardSearch"));
-    search_->setClearButtonEnabled(true);
-    search_->setMaxLength(100);
-    search_->addAction(synapsys::ui::themedIcon(u"search"), QLineEdit::LeadingPosition);
-    v->addWidget(search_);
+    search()->setObjectName(QStringLiteral("forwardSearch"));
 
     list_ = new QListWidget(this);
     list_->setObjectName(QStringLiteral("forwardTargets"));
@@ -176,16 +164,17 @@ ForwardDialog::ForwardDialog(const QVector<Target>& targets, const Preview& prev
     cv->setContentsMargins(10, 8, 10, 8);
     cv->setSpacing(3);
     cv->addWidget(plain(preview.author + QStringLiteral(" · ") + preview.where, "forwardPreviewFrom", card));
+    const int wide = kWidth - 2 * 16 - 2 * 10;  // the card's text width inside the pop-up
     QLabel* words = plain(QString(), "forwardPreviewText", card);
     words->setWordWrap(false);
-    words->setText(words->fontMetrics().elidedText(preview.text.simplified(), Qt::ElideRight, 440));
+    words->setText(words->fontMetrics().elidedText(preview.text.simplified(), Qt::ElideRight, wide));
     words->setVisible(!preview.text.trimmed().isEmpty());
     cv->addWidget(words);
     if (!preview.files.isEmpty()) {
         QLabel* files = plain(QString(), "forwardPreviewFrom", card);
         files->setWordWrap(false);
         files->setText(files->fontMetrics().elidedText(QStringLiteral("+ ") + preview.files.join(QStringLiteral(", ")),
-                                                       Qt::ElideRight, 440));
+                                                       Qt::ElideRight, wide));
         cv->addWidget(files);
     }
     v->addWidget(card);
@@ -211,25 +200,14 @@ ForwardDialog::ForwardDialog(const QVector<Target>& targets, const Preview& prev
     warning_->setVisible(false);
     v->addWidget(warning_);
 
-    v->addSpacing(4);
-    auto* buttons = new QHBoxLayout;
+    send_ = addButtons(tr("button.forward"));
     count_ = plain(QString(), "memberNote", this);
-    buttons->addWidget(count_, 1);
-    auto* cancel = new QPushButton(tr("label.cancelButton"), this);
-    cancel->setProperty("class", "secondary");
-    send_ = new QPushButton(tr("button.forward"), this);
-    send_->setDefault(true);
-    buttons->addWidget(cancel);
-    buttons->addWidget(send_);
-    v->addLayout(buttons);
-
-    connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+    buttonRow()->insertWidget(0, count_, 1);
     connect(send_, &QPushButton::clicked, this, &QDialog::accept);
-    connect(search_, &QLineEdit::textChanged, this, &ForwardDialog::filter);
+    connect(search(), &QLineEdit::textChanged, this, &ForwardDialog::filter);
     connect(list_, &QListWidget::itemClicked, this, &ForwardDialog::toggle);
 
     refresh();
-    search_->setFocus();
 }
 
 QVector<ForwardDialog::Target> ForwardDialog::picked() const {

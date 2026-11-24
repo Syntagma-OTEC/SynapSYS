@@ -869,7 +869,7 @@ void ForumController::pickPost(const Message& post, quint32 magic) {
         }
     });
 
-    synapsys::ui::Overlay::open(dialog, context_.page->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, context_.page->window());
     ask(QString());
 }
 

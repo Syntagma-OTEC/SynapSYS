@@ -6,19 +6,14 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PickDialog.h"
+
 #include <QVector>
 
 class QLabel;
-class QLineEdit;
-class QPushButton;
-class QVBoxLayout;
 
-/**
- * @class WatchPickDialog
- * @brief One video to pick; the channels' videos come as the controller fetches them.
- */
-class WatchPickDialog : public QDialog {
+/** @brief One video to pick; the channels' videos come as the controller fetches them. */
+class WatchPickDialog : public synapsys::ui::PickDialog {
     Q_OBJECT
 public:
     /** @brief One video to pick. */
@@ -43,10 +38,6 @@ public:
 
 private:
     void filter();
-
-    QLineEdit* search_ = nullptr;
-    QVBoxLayout* rows_ = nullptr;
-    QLabel* empty_ = nullptr;
 
     struct Row {
         QWidget* widget = nullptr;

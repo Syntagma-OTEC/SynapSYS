@@ -8,6 +8,8 @@
 
 #include "src/model/Forum.h"
 
+#include "src/ui/base/dialogs/PickDialog.h"
+
 #include <QDialog>
 #include <QPair>
 #include <QStringList>
@@ -23,20 +25,11 @@ class QPushButton;
 class QVBoxLayout;
 class QWidget;
 
-/**
- * @class ForumPostDialog
- * @brief A new forum post, or one being changed: its title, tags, words and, when new, pictures and files.
- */
+/** @brief A new forum post, or one being changed: its title, tags, words and, when new, pictures and files. */
 class ForumPostDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param tags The forum's tags, ids and names; a post takes at least one when there are any.
-     * @param title The title to start from; empty for a new post.
-     * @param body Its words as they would be typed.
-     * @param chosen The tags it has.
-     * @param editing Whether a post is being changed: what it carries stays as it is.
-     */
+    /** @brief From @p title, @p body and @p chosen of the forum's @p tags (one at least, when there are any); @p editing keeps what it carries. */
     ForumPostDialog(const QVector<QPair<QString, QString>>& tags, const QString& title, const QString& body,
                     const QStringList& chosen, bool editing, QWidget* parent = nullptr);
 
@@ -57,10 +50,7 @@ public:
         int replies = 0;
     };
 
-    /**
-     * @brief Looks for similar posts as the title is typed: similarWanted() after a pause, once it is
-     *        long enough, and only for a new post. @p answers says them as answered questions.
-     */
+    /** @brief similarWanted() as a new post's title settles long enough; @p answers says them as answered questions. */
     void offerSimilar(bool answers);
 
     /** @brief The posts like @p title; a title since changed is not shown. */
@@ -100,10 +90,7 @@ private:
     bool            answers_ = false;
 };
 
-/**
- * @class ForumSettingsDialog
- * @brief A forum's guidelines and its tags, added, renamed and taken away.
- */
+/** @brief A forum's guidelines and its tags, added, renamed and taken away. */
 class ForumSettingsDialog : public QDialog {
     Q_OBJECT
 public:
@@ -134,11 +121,8 @@ private:
     QPushButton*     save_ = nullptr;
 };
 
-/**
- * @class ForumPostPickDialog
- * @brief Another post of the forum, found by its title: the original of a duplicate, or where a post is merged into.
- */
-class ForumPostPickDialog : public QDialog {
+/** @brief Another post of the forum, found by its title: the original of a duplicate, or where a post is merged into. */
+class ForumPostPickDialog : public synapsys::ui::PickDialog {
     Q_OBJECT
 public:
     /** @brief One post to pick. */
@@ -149,12 +133,7 @@ public:
         int replies = 0;
     };
 
-    /**
-     * @param title What is being done, as the dialog's heading.
-     * @param note What it does.
-     * @param action What its button says.
-     * @param answers Whether the forum's posts are questions, answered rather than solved.
-     */
+    /** @brief Headed @p title over @p note, its button @p action; @p answers: the posts are questions, answered rather than solved. */
     ForumPostPickDialog(const QString& title, const QString& note, const QString& action, bool answers, QWidget* parent = nullptr);
 
     /** @brief The posts found for @p query; an answer for words since changed is not shown. */
@@ -171,9 +150,6 @@ signals:
     void queryChanged(const QString& query);
 
 private:
-    QLineEdit*   search_ = nullptr;
-    QVBoxLayout* rows_ = nullptr;
-    QLabel*      empty_ = nullptr;
     QPushButton* action_ = nullptr;
     QTimer*      pause_ = nullptr;
     QString      picked_;

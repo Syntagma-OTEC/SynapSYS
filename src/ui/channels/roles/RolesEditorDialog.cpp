@@ -3,6 +3,7 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
+#include "src/ui/base/widgets/ScrolledColumn.h"
 #include "src/ui/people/RolePill.h"
 
 #include <QButtonGroup>
@@ -383,18 +384,9 @@ RolesEditorDialog::RolesEditorDialog(const QString& title, const QString& descri
     groupsLabel_ = label(QString(), "createChannelSection", this);
     root->addWidget(groupsLabel_);
 
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    groupsBox_ = new QVBoxLayout(inner);
-    groupsBox_->setContentsMargins(0, 0, 4, 0);
-    groupsBox_->setSpacing(8);
-    groupsBox_->addStretch(1);
-    scroll->setWidget(inner);
+    const synapsys::ui::ScrolledColumn column = synapsys::ui::scrolledColumn(this, 8, 4);
+    QScrollArea* scroll = column.scroll;
+    groupsBox_ = column.rows;
     root->addWidget(scroll, 1);
 
     // A group more, and what "Add a role" offers.

@@ -6,7 +6,8 @@
 
 #pragma once
 
-#include <QDialog>
+#include "src/ui/base/dialogs/PickDialog.h"
+
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -18,11 +19,8 @@ class QListWidgetItem;
 class QPushButton;
 class QFrame;
 
-/**
- * @class ForwardDialog
- * @brief Picks the places a message goes to; ForwardController sends it there once accepted.
- */
-class ForwardDialog : public QDialog {
+/** @brief Picks the places a message goes to; ForwardController sends it there once accepted. */
+class ForwardDialog : public synapsys::ui::PickDialog {
     Q_OBJECT
 
 public:
@@ -65,7 +63,6 @@ private:
     int             max_;
     bool            fromDm_;
 
-    QLineEdit*   search_ = nullptr;
     QListWidget* list_ = nullptr;
     QLabel*      empty_ = nullptr;
     QLineEdit*   note_ = nullptr;

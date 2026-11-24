@@ -19,7 +19,6 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRandomGenerator>
-#include <QScrollArea>
 #include <QSet>
 #include <QSettings>
 #include <QStandardPaths>
@@ -528,67 +527,29 @@ bool ForumSettingsDialog::qa() const {
 // --- Another post ---
 
 ForumPostPickDialog::ForumPostPickDialog(const QString& title, const QString& note, const QString& action, bool answers, QWidget* parent)
-    : QDialog(parent), answers_(answers) {
-    setObjectName(QStringLiteral("forumPostPickDialog"));
-    setWindowTitle(title);
-    setMinimumWidth(460);
-
-    auto* root = new QVBoxLayout(this);
-    root->setSpacing(8);
-    root->addWidget(noteLabel(note, this));
-
-    search_ = new QLineEdit(this);
-    search_->setPlaceholderText(text("placeholder.findPost"));
-    search_->setClearButtonEnabled(true);
-    search_->setMaxLength(200);
-    root->addWidget(search_);
-
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    rows_ = new QVBoxLayout(inner);
-    rows_->setContentsMargins(0, 0, 0, 0);
-    rows_->setSpacing(4);
-    empty_ = noteLabel(text("label.findPostLoading"), inner);
-    rows_->addWidget(empty_);
-    rows_->addStretch(1);
-    scroll->setWidget(inner);
-    scroll->setMinimumHeight(240);
-    root->addWidget(scroll, 1);
-
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
-    action_ = buttons->addButton(action, QDialogButtonBox::AcceptRole);
+    : PickDialog(QStringLiteral("forumPostPickDialog"), title, note, text("placeholder.findPost"), parent), answers_(answers) {
+    setEmptyText(text("label.findPostLoading"));
+    action_ = addButtons(action);
     action_->setEnabled(false);
-    connect(buttons, &QDialogButtonBox::accepted, this, [this] { if (!picked_.isEmpty()) accept(); });
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    root->addWidget(buttons);
+    connect(action_, &QPushButton::clicked, this, [this] { if (!picked_.isEmpty()) accept(); });
 
     // Asked for once typing settles.
     pause_ = new QTimer(this);
     pause_->setSingleShot(true);
     pause_->setInterval(300);
     connect(pause_, &QTimer::timeout, this, [this] { emit queryChanged(query()); });
-    connect(search_, &QLineEdit::textChanged, pause_, qOverload<>(&QTimer::start));
-    search_->setFocus();
+    connect(search(), &QLineEdit::textChanged, pause_, qOverload<>(&QTimer::start));
 }
 
 QString ForumPostPickDialog::query() const {
-    return search_->text().trimmed();
+    return search()->text().trimmed();
 }
 
 void ForumPostPickDialog::setChoices(const QString& query, const QVector<Choice>& choices) {
     if (query != this->query()) return;
 
-    QWidget* inner = rows_->parentWidget();
-    while (rows_->count() > 2) {
-        QLayoutItem* item = rows_->takeAt(1);
-        if (QWidget* w = item->widget()) w->deleteLater();
-        delete item;
-    }
+    QWidget* inner = rowParent();
+    clearRows();
 
     // What was picked stays picked while it is still found.
     bool still = false;
@@ -596,8 +557,7 @@ void ForumPostPickDialog::setChoices(const QString& query, const QVector<Choice>
     if (!still) picked_.clear();
     action_->setEnabled(!picked_.isEmpty());
 
-    empty_->setText(text("label.findPostNone"));
-    empty_->setVisible(choices.isEmpty());
+    setEmptyText(choices.isEmpty() ? text("label.findPostNone") : QString());
 
     auto* group = new QButtonGroup(inner);
     group->setExclusive(true);
@@ -618,6 +578,6 @@ void ForumPostPickDialog::setChoices(const QString& query, const QVector<Choice>
             picked_ = id;
             action_->setEnabled(true);
         });
-        rows_->insertWidget(rows_->count() - 1, row);
+        addRow(row);
     }
 }

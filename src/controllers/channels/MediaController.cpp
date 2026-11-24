@@ -1113,7 +1113,7 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
         const QString sealed = seal(channelId, dialog->name());
         if (!sealed.isEmpty()) editAlbum({ {"op", "create"}, {"channelId", channelId}, {"name", sealed}, {"itemIds", ids} });
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
     askPickerPage();
 }
 
@@ -1160,7 +1160,7 @@ void MediaController::pickCoverPicture() {
         const QStringList picked = dialog->picked();
         if (picked.size() == 1) editAlbum({ {"op", "cover"}, {"albumId", albumId}, {"itemId", picked.first()} });
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
     askPickerPage();
 }
 

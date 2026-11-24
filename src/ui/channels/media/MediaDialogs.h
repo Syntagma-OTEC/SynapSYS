@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "src/ui/base/dialogs/PickDialog.h"
+
 #include <QDialog>
 #include <QStringList>
 #include <QVector>
@@ -17,10 +19,7 @@ class QPushButton;
 class QVBoxLayout;
 class QWidget;
 
-/**
- * @class MediaUploadDialog
- * @brief The pictures, videos and sounds picked to upload, each with the title it will have; a sound with a cover, if one is picked.
- */
+/** @brief The pictures, videos and sounds picked to upload, each with the title it will have; a sound with a cover, if one is picked. */
 class MediaUploadDialog : public QDialog {
     Q_OBJECT
 public:
@@ -54,10 +53,7 @@ private:
     QPushButton*  upload_ = nullptr;
 };
 
-/**
- * @class MediaLinkDialog
- * @brief A link to add, and the title it will have; its preview is the site's.
- */
+/** @brief A link to add, and the title it will have; its preview is the site's. */
 class MediaLinkDialog : public QDialog {
     Q_OBJECT
 public:
@@ -78,14 +74,8 @@ private:
     QPushButton* add_ = nullptr;
 };
 
-/**
- * @class MediaAlbumPickDialog
- * @brief Items of a gallery to tick: for a new album, with its name, or to add to one.
- *
- * The gallery comes a page at a time, as the controller fetches it; items
- * already in the album are left out by the controller.
- */
-class MediaAlbumPickDialog : public QDialog {
+/** @brief Gallery items to tick, a page at a time as the controller fetches them: a new album (with its name), or more for one. */
+class MediaAlbumPickDialog : public synapsys::ui::PickDialog {
     Q_OBJECT
 public:
     /** @brief One item to tick. */
@@ -96,10 +86,7 @@ public:
         QString icon;   ///< Its kind's glyph.
     };
 
-    /**
-     * @param named Whether it makes a new album, and so asks its name.
-     * @param one Whether one item is picked, as an album's cover, rather than any number.
-     */
+    /** @brief @p named: a new album, so its name is asked; @p one: one item, as an album's cover, rather than any number. */
     explicit MediaAlbumPickDialog(bool named, bool one = false, QWidget* parent = nullptr);
 
     /** @brief More items, after those there are, and whether there are more still. */
@@ -127,9 +114,7 @@ private:
     bool named_;
     bool one_ = false;
     QLineEdit*   name_ = nullptr;
-    QVBoxLayout* rows_ = nullptr;
     QVector<Pick> picks_;
-    QLabel*      loading_ = nullptr;
     QPushButton* more_ = nullptr;
     QPushButton* ok_ = nullptr;
 };

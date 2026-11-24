@@ -260,7 +260,7 @@ void WatchController::pick() {
         pending_ = { target, c.channelId, c.itemId, c.durationMs, QDateTime::currentMSecsSinceEpoch() };
         voice_->join(target, false);
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
     if (pickerWaiting_.isEmpty()) dialog->finish();
 }
 

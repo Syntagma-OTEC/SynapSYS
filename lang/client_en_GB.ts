@@ -19243,10 +19243,6 @@ Reached at %2</translation>
             <translation>This comes from a direct message. Channels are readable by the server, direct messages are not: forwarding copies it out of the encrypted conversation.</translation>
         </message>
         <message>
-            <source>label.cancelButton</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
             <source>button.forward</source>
             <translation>Forward</translation>
         </message>

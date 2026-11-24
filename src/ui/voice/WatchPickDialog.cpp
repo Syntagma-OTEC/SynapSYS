@@ -5,70 +5,32 @@
 #include "src/ui/base/widgets/ElidedLabel.h"
 
 #include <QCoreApplication>
-#include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QVBoxLayout>
 
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("WatchPickDialog", key); }
 }
 
-WatchPickDialog::WatchPickDialog(QWidget* parent) : QDialog(parent) {
-    setObjectName(QStringLiteral("watchPickDialog"));
-    setWindowTitle(text("dialog.watchPick.title"));
-    setMinimumWidth(420);
-
-    auto* root = new QVBoxLayout(this);
-    root->setSpacing(8);
-    auto* note = new QLabel(text("label.watchPickNote"), this);
-    note->setObjectName(QStringLiteral("createChannelWhere"));
-    note->setWordWrap(true);
-    root->addWidget(note);
-
-    search_ = new QLineEdit(this);
-    search_->setPlaceholderText(text("placeholder.watchSearch"));
-    search_->setClearButtonEnabled(true);
-    root->addWidget(search_);
-
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    rows_ = new QVBoxLayout(inner);
-    rows_->setContentsMargins(0, 0, 0, 0);
-    rows_->setSpacing(2);
-    empty_ = new QLabel(text("label.watchPickLoading"), inner);
-    empty_->setObjectName(QStringLiteral("createChannelWhere"));
-    empty_->setWordWrap(true);
-    rows_->addWidget(empty_);
-    rows_->addStretch(1);
-    scroll->setWidget(inner);
-    scroll->setMinimumHeight(260);
-    root->addWidget(scroll, 1);
-
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, this);
-    root->addWidget(buttons);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    connect(search_, &QLineEdit::textChanged, this, &WatchPickDialog::filter);
-    search_->setFocus();
+WatchPickDialog::WatchPickDialog(QWidget* parent)
+    : PickDialog(QStringLiteral("watchPickDialog"), text("dialog.watchPick.title"), text("label.watchPickNote"),
+                 text("placeholder.watchSearch"), parent) {
+    setEmptyText(text("label.watchPickLoading"));
+    addButtons(QString());
+    connect(search(), &QLineEdit::textChanged, this, &WatchPickDialog::filter);
 }
 
 void WatchPickDialog::addChannel(const QString& name, const QVector<Choice>& choices) {
     if (choices.isEmpty()) return;
-    QWidget* inner = rows_->parentWidget();
-    empty_->hide();
+    QWidget* inner = rowParent();
+    setEmptyText(QString());
 
     auto* heading = new QLabel(QStringLiteral("#") + name.toUpper(), inner);
     heading->setObjectName(QStringLiteral("mediaSectionHead"));
     heading->setTextFormat(Qt::PlainText);
-    rows_->insertWidget(rows_->count() - 1, heading);
+    addRow(heading);
 
     for (const Choice& c : choices) {
         // A row each, the whole of it a button: picking one is watching it.
@@ -91,7 +53,7 @@ void WatchPickDialog::addChannel(const QString& name, const QVector<Choice>& cho
         line->addWidget(glyph);
         line->addWidget(words, 1);
         line->addWidget(meta);
-        rows_->insertWidget(rows_->count() - 1, row);
+        addRow(row);
         shown_.append({ row, heading, c.title.toLower() });
 
         connect(row, &QPushButton::clicked, this, [this, c] {
@@ -104,13 +66,12 @@ void WatchPickDialog::addChannel(const QString& name, const QVector<Choice>& cho
 
 void WatchPickDialog::finish() {
     if (!shown_.isEmpty()) return;
-    empty_->setText(text("label.watchPickNone"));
-    empty_->show();
+    setEmptyText(text("label.watchPickNone"));
 }
 
 void WatchPickDialog::filter() {
     // By title; a channel's heading only while one of its videos shows.
-    const QString wanted = search_->text().simplified().toLower();
+    const QString wanted = search()->text().simplified().toLower();
     QHash<QLabel*, bool> headings;
     for (const Row& r : std::as_const(shown_)) {
         const bool shows = wanted.isEmpty() || r.words.contains(wanted);

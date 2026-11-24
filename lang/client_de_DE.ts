@@ -19243,10 +19243,6 @@ Erreicht unter %2</translation>
             <translation>Das stammt aus einer Direktnachricht. Kanäle kann der Server lesen, Direktnachrichten nicht: Weiterleiten kopiert es aus dem verschlüsselten Gespräch heraus.</translation>
         </message>
         <message>
-            <source>label.cancelButton</source>
-            <translation>Abbrechen</translation>
-        </message>
-        <message>
             <source>button.forward</source>
             <translation>Weiterleiten</translation>
         </message>

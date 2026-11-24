@@ -4,6 +4,7 @@
 
 #include "src/ui/base/PlainText.h"
 #include "src/media/AvatarCache.h"
+#include "src/ui/base/widgets/ScrolledColumn.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -289,21 +290,9 @@ void FormBuilderDialog::build(bool questionsOnly) {
     root->addWidget(description_);
 
     root->addWidget(sectionLabel(text("label.formQuestions"), this));
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-
-    questionRows_ = new QVBoxLayout(inner);
-    questionRows_->setContentsMargins(0, 0, 4, 0);
-    questionRows_->setSpacing(10);
-    questionRows_->addStretch(1);
-
-    scroll->setWidget(inner);
+    const synapsys::ui::ScrolledColumn column = synapsys::ui::scrolledColumn(this, 10, 4);
+    QScrollArea* scroll = column.scroll;
+    questionRows_ = column.rows;
     root->addWidget(scroll, 1);
 
     add_ = new QPushButton(text("button.addQuestion"), this);
@@ -777,23 +766,12 @@ FormAnswersDialog::FormAnswersDialog(const c::FormText& words, const c::FormSpec
     head->addWidget(save);
     root->addLayout(head);
 
-    auto* scroll = new QScrollArea(this);
-    scroll->setObjectName(QStringLiteral("formBuilderQuestions"));
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
-    auto* inner = new QWidget(scroll);
-    inner->setObjectName(QStringLiteral("formBuilderInner"));
-    cards_ = new QVBoxLayout(inner);
-    cards_->setContentsMargins(0, 0, 6, 0);
-    cards_->setSpacing(6);
-
-    empty_ = new QLabel(text("label.noResponses"), inner);
+    const synapsys::ui::ScrolledColumn column = synapsys::ui::scrolledColumn(this, 6, 6);
+    QScrollArea* scroll = column.scroll;
+    cards_ = column.rows;
+    empty_ = new QLabel(text("label.noResponses"), cards_->parentWidget());
     empty_->setObjectName(QStringLiteral("createChannelWhere"));
-    cards_->addWidget(empty_);
-    cards_->addStretch(1);
-    scroll->setWidget(inner);
+    cards_->insertWidget(0, empty_);
     root->addWidget(scroll, 1);
 
     connect(scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, scroll](int value) {
