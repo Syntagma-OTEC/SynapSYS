@@ -64,6 +64,12 @@ TabStrip* TabStrip::track(const QString& objectName, QWidget* parent) {
     return strip;
 }
 
+TabStrip* TabStrip::segmented(QWidget* parent) {
+    TabStrip* strip = track(QStringLiteral("reflexSegments"), parent);
+    strip->setTabHeight(22);
+    return strip;
+}
+
 void TabStrip::setTabHeight(int px) {
     tabHeight_ = px;
     for (QAbstractButton* tab : group_->buttons()) tab->setFixedHeight(px);

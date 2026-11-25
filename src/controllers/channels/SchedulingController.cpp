@@ -120,7 +120,7 @@ void SchedulingController::connectSignals() {
         refresh();
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->actionButton()->property("owner").toString() == QLatin1String(kOwner)) newPoll();
+        if (ChannelBar::owns(bar->actionButton(), kOwner)) newPoll();
     });
 
     // Painting: kept here at once, sent after the last stroke.
@@ -159,10 +159,7 @@ void SchedulingController::placeChanged() {
     QPushButton* action = bar->actionButton();
 
     if (!schedulingOpen()) {
-        if (action->property("owner").toString() == QLatin1String(kOwner)) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        bar->releaseButtons(kOwner);
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
 
         // Painted and not yet sent: it goes now.
@@ -171,8 +168,7 @@ void SchedulingController::placeChanged() {
         return;
     }
 
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.schedulingNewPoll"));
+    bar->showButton(action, u"poll", text("button.schedulingNewPoll"), kOwner, action->isVisible());
 
     const QString id = QString::number(session_->currentChannelId());
     if (id == channel_) {

@@ -277,6 +277,7 @@ public:
         head->setSpacing(8);
 
         dot_ = new QLabel(this);
+        dot_->setObjectName(QStringLiteral("listColumnDot"));
         dot_->setFixedSize(8, 8);
 
         name_ = new QLabel(this);

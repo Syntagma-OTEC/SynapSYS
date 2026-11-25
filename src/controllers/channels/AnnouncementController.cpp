@@ -101,7 +101,7 @@ void AnnouncementController::connectSignals() {
     });
 
     connect(context_.page->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (context_.page->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) newPost();
+        if (ChannelBar::owns(context_.page->channelBar()->actionButton(), kOwner)) newPost();
     });
 
     connect(context_.ui, &UiController::postEditRequested, this, &AnnouncementController::editPost);
@@ -178,21 +178,15 @@ void AnnouncementController::connectSignals() {
 
 void AnnouncementController::placeChanged() {
     QPushButton* action = context_.page->channelBar()->actionButton();
-    const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!announcementsOpen()) {
         archiveFor_ = 0;
-        if (mine) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        context_.page->channelBar()->releaseButtons(kOwner);
         if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         return;
     }
 
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.newPost"));
-    action->setVisible(context_.sources->can(ChannelAction::CreateAnnouncements));
+    context_.page->channelBar()->showButton(action, u"plus", text("button.newPost"), kOwner, context_.sources->can(ChannelAction::CreateAnnouncements));
     context_.page->setSidePanel(panel_);
 
     // Asked once per opening; new posts ask again on their own.

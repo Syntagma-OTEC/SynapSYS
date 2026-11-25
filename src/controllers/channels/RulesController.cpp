@@ -74,7 +74,7 @@ void RulesController::connectSignals() {
     });
 
     connect(page_->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (page_->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) edit();
+        if (ChannelBar::owns(page_->channelBar()->actionButton(), kOwner)) edit();
     });
     connect(page_->rulesView(), &RulesView::agreeRequested, this, &RulesController::agree);
 
@@ -144,23 +144,17 @@ void RulesController::openRules() {
 
 void RulesController::placeChanged() {
     QPushButton* action = page_->channelBar()->actionButton();
-    const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!rulesOpen()) {
         askedFor_ = 0;
-        if (mine) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        page_->channelBar()->releaseButtons(kOwner);
         if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         return;
     }
 
     // Those who manage the channel write the rules; the server gives them that, rules or no rules.
     const bool mayEdit = session_->canIn(session_->currentChannelId(), model::ManageChannels);
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.editRules"));
-    action->setVisible(mayEdit);
+    page_->channelBar()->showButton(action, u"edit", text("button.editRules"), kOwner, mayEdit);
 
     // Asked once per opening; a change to them is told, and asked for then.
     if (askedFor_ == session_->currentChannelId()) return;

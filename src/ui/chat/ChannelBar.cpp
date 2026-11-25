@@ -188,19 +188,16 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addWidget(more_, 0, Qt::AlignVCenter);
     connect(more_, &QToolButton::clicked, this, &ChannelBar::showMoreMenu);
 
-    // A quieter one before it, for what is offered beside the main thing.
-    secondary_ = new QPushButton(this);
-    secondary_->setObjectName(QStringLiteral("channelBarSecondary"));
-    secondary_->setCursor(Qt::PointingHandCursor);
-    secondary_->hide();
-    row->addWidget(secondary_, 0, Qt::AlignVCenter);
-    row->addSpacing(8);
-
-    action_ = new QPushButton(this);
-    action_->setObjectName(QStringLiteral("channelBarAction"));
-    action_->setCursor(Qt::PointingHandCursor);
-    action_->hide();
-    row->addWidget(action_, 0, Qt::AlignVCenter);
+    // What the open channel offers, as icons with their words on hover: two quieter ones, then the main one.
+    for (const auto& [button, name] : { std::pair{ &tertiary_, "channelBarTertiary" }, std::pair{ &secondary_, "channelBarSecondary" },
+                                        std::pair{ &action_, "channelBarAction" } }) {
+        *button = new QPushButton(this);
+        (*button)->setObjectName(QLatin1String(name));
+        (*button)->setCursor(Qt::PointingHandCursor);
+        (*button)->setFixedSize(32, 32);
+        (*button)->hide();
+        row->addWidget(*button, 0, Qt::AlignVCenter);
+    }
 
     // A conversation's Call and Video call (board DMCallIncoming), shown by DmCallController.
     auto callButton = [&](QStringView icon, const char* tip) {
@@ -253,10 +250,8 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     addFriend_->setCursor(Qt::PointingHandCursor);
     addFriend_->setFocusPolicy(Qt::NoFocus);
     addFriend_->setAutoDefault(false);
-    addFriend_->setIcon(synapsys::ui::tintedIcon(u"plus", QStringLiteral("selected-text")));
-    addFriend_->setIconSize(QSize(14, 14));
-    addFriend_->setText(QCoreApplication::translate("ChannelBar", "button.addFriend"));
-    addFriend_->hide();
+    addFriend_->setFixedSize(32, 32);
+    showButton(addFriend_, u"plus", QCoreApplication::translate("ChannelBar", "button.addFriend"), "bar", false);
     row->addWidget(addFriend_, 0, Qt::AlignVCenter);
     connect(addFriend_, &QPushButton::clicked, this, &ChannelBar::addFriendClicked);
 
@@ -266,8 +261,8 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     newMessage_->setCursor(Qt::PointingHandCursor);
     newMessage_->setFocusPolicy(Qt::NoFocus);
     newMessage_->setAutoDefault(false);
-    newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
-    newMessage_->hide();
+    newMessage_->setFixedSize(32, 32);
+    showButton(newMessage_, u"edit", QCoreApplication::translate("ChannelBar", "button.newMessage"), "bar", false);
     row->addWidget(newMessage_, 0, Qt::AlignVCenter);
     connect(newMessage_, &QPushButton::clicked, this, &ChannelBar::newMessageClicked);
 
@@ -363,8 +358,8 @@ bool ChannelBar::event(QEvent* event) {
     const bool handled = QWidget::event(event);
 
     if (event->type() == QEvent::LanguageChange) {
-        newMessage_->setText(QCoreApplication::translate("ChannelBar", "button.newMessage"));
-        addFriend_->setText(QCoreApplication::translate("ChannelBar", "button.addFriend"));
+        showButton(newMessage_, u"edit", QCoreApplication::translate("ChannelBar", "button.newMessage"), "bar", !newMessage_->isHidden());
+        showButton(addFriend_, u"plus", QCoreApplication::translate("ChannelBar", "button.addFriend"), "bar", !addFriend_->isHidden());
         hubInfo_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubInfo"));
         hubInfo_->setAccessibleName(hubInfo_->toolTip());
         hubSearch_->setToolTip(QCoreApplication::translate("ChannelBar", "tooltip.hubSearch"));
@@ -480,6 +475,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (!tabNames_.isEmpty() && !compact) add(tabs_, kGroupGap);
     if (((!tabNames_.isEmpty() || navigator_->isVisible()) && compact) || shows_ == Shows::Notebook || shows_ == Shows::MyCalendar)
         add(more_, 0);
+    if (tertiary_->isVisible()) add(tertiary_, kGroupGap);
     if (secondary_->isVisible()) add(secondary_, kGroupGap);
     if (action_->isVisible()) add(action_, 0);
     if (call_->isVisible()) add(call_, 0);
@@ -502,7 +498,7 @@ int ChannelBar::nameLeft() const {
 }
 
 int ChannelBar::nameRight() const {
-    const QWidget* rightEnd[] = { chips_, tabs_, more_, secondary_, action_, call_, videoCall_, info_, hubSearch_, hubPins_, hubThreads_, hubInfo_,
+    const QWidget* rightEnd[] = { chips_, tabs_, more_, tertiary_, secondary_, action_, call_, videoCall_, info_, hubSearch_, hubPins_, hubThreads_, hubInfo_,
                                   addFriend_, newMessage_, membersButton_ };
     for (const QWidget* w : rightEnd)
         if (w->isVisible()) return w->x() - kRightGap;
@@ -1122,4 +1118,26 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
         if (!last) pathBoxes_.append(QRect(x - 4, 0, sm.horizontalAdvance(place) + 8, height()));
         x += sm.horizontalAdvance(place) + 10;
     }
+}
+
+void ChannelBar::showButton(QPushButton* button, QStringView icon, const QString& word, const char* owner, bool shown) {
+    const bool red = button == action_ || button == addFriend_ || button == newMessage_;
+    button->setProperty("owner", QString::fromLatin1(owner));
+    button->setText(QString());
+    button->setIcon(red ? synapsys::ui::tintedIcon(icon, QStringLiteral("selected-text")) : synapsys::ui::themedIcon(icon));
+    button->setToolTip(synapsys::ui::plainToolTip(word));
+    button->setAccessibleName(word);
+    button->setVisible(shown);
+}
+
+void ChannelBar::releaseButtons(const char* owner) {
+    for (QPushButton* button : { tertiary_, secondary_, action_ }) {
+        if (!owns(button, owner)) continue;
+        button->hide();
+        button->setProperty("owner", QVariant());
+    }
+}
+
+bool ChannelBar::owns(const QPushButton* button, const char* owner) {
+    return button->property("owner").toString() == QLatin1String(owner);
 }

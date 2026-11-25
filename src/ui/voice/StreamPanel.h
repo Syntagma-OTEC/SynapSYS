@@ -8,6 +8,8 @@
 #include <QFrame>
 #include <QVector>
 
+namespace synapsys::ui { class EmptyState; }
+
 class QLabel;
 class QPushButton;
 class QStackedWidget;
@@ -42,12 +44,8 @@ public:
     /** @brief Where the pictures come from; null for none. */
     void setFrames(synapsys::voice::VideoFrames* frames);
 
-    /**
-     * @brief Outside the call: who is live, and whether one may watch or talk.
-     * @param canWatch Connect in the channel, and a build with voice.
-     * @param canSpeak Speak as well: Join voice is offered.
-     */
-    void showOutside(const QVector<CallFace>& live, bool canWatch, bool canSpeak);
+    /** @brief Outside the call: who is live, or words saying none is. */
+    void showOutside(const QVector<CallFace>& live);
 
     /** @brief Inside the call: a tile per person live, who talks along, and the controls. */
     void showInside(const QVector<CallFace>& tiles, const QVector<CallFace>& inVoice, const CallControlBar::State& controls);
@@ -84,8 +82,6 @@ public:
     bool watchShown() const;
 
 signals:
-    void watchRequested();
-    void joinVoiceRequested();
 
     /** @brief The tiles changed size or number: the sizes asked for may need to follow. */
     void tilesResized();
@@ -116,9 +112,7 @@ private:
 
     QStackedWidget* pages_ = nullptr;
     class LiveCards* cards_ = nullptr;
-    QPushButton* watch_ = nullptr;
-    QPushButton* joinVoice_ = nullptr;
-    QLabel* explain_ = nullptr;
+    synapsys::ui::EmptyState* noneLive_ = nullptr;
     class StreamGrid* grid_ = nullptr;
     QStackedWidget* middle_ = nullptr;   ///< The tiles, or Watch together.
     class VoiceStack* voiceStack_ = nullptr;

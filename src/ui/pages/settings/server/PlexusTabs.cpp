@@ -32,7 +32,6 @@ PlexusTabs::PlexusTabs(PlexusSection* links, HubSection* hubs, QWidget* parent)
     auto* row = new QHBoxLayout;
     row->setSpacing(12);
     auto* frame = synapsys::ui::TabStrip::track(QStringLiteral("plexusTabStrip"), this);
-    frame->setTabHeight(22);
     links_ = frame->addTab(QString());
     hubs_ = frame->addTab(QString());
     links_->setChecked(true);

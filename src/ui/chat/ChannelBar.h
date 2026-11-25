@@ -137,14 +137,23 @@ public:
     /** @return The place shown after the channel's name; empty for none. */
     QString trail() const { return trail_; }
 
-    /**
-     * @return The button at the bar's right end for what the open channel offers, as "New post";
-     *         hidden until a controller gives it words.
-     */
+    /** @return The bar's main button at its right end, as "New post"; hidden until a controller shows it. */
     QPushButton* actionButton() const { return action_; }
 
-    /** @return A quieter button before it, as "History"; hidden until a controller gives it words. */
+    /** @return A quieter button before it, as "Import"; hidden until a controller shows it. */
     QPushButton* secondaryButton() const { return secondary_; }
+
+    /** @return A third, before that one, as "Watch"; hidden until a controller shows it. */
+    QPushButton* tertiaryButton() const { return tertiary_; }
+
+    /** @brief Shows @p button as @p icon, @p word its tooltip and accessible name, held by @p owner. */
+    void showButton(QPushButton* button, QStringView icon, const QString& word, const char* owner, bool shown = true);
+
+    /** @brief Hides and frees every bar button @p owner holds. */
+    void releaseButtons(const char* owner);
+
+    /** @return Whether @p owner holds @p button. */
+    static bool owns(const QPushButton* button, const char* owner);
 
     /** @return A conversation's Call and Video call buttons; hidden until setCallButtons() shows them. */
     QToolButton* callButton() const { return call_; }
@@ -336,6 +345,7 @@ private:
     synapsys::ui::TabStrip* tabs_ = nullptr;
     QStringList tabIcons_;
     QStringList tabNames_;
+    QPushButton* tertiary_ = nullptr;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;
     QToolButton* call_ = nullptr;

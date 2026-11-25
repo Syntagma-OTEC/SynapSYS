@@ -62,7 +62,7 @@ void RolesChannelController::connectSignals() {
     });
 
     connect(page_->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (page_->channelBar()->actionButton()->property("owner").toString() == QLatin1String(kOwner)) edit();
+        if (ChannelBar::owns(page_->channelBar()->actionButton(), kOwner)) edit();
     });
 
     connect(page_->rolesView(), &RolesView::pickRequested, this, [this](quint64 roleId, bool on) {
@@ -155,20 +155,14 @@ void RolesChannelController::send(quint32 magic, const QJsonObject& request) {
 
 void RolesChannelController::placeChanged() {
     QPushButton* action = page_->channelBar()->actionButton();
-    const bool mine = action->property("owner").toString() == QLatin1String(kOwner);
 
     if (!rolesOpen()) {
         askedFor_ = 0;
-        if (mine) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        page_->channelBar()->releaseButtons(kOwner);
         return;
     }
 
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.editChannel"));
-    action->setVisible(mayEdit() && !shownPage_.isEmpty());
+    page_->channelBar()->showButton(action, u"edit", text("button.editChannel"), kOwner, mayEdit() && !shownPage_.isEmpty());
 
     // Asked once per opening; a change to it is told, and asked for then.
     if (askedFor_ == session_->currentChannelId()) return;
@@ -181,7 +175,7 @@ void RolesChannelController::placeChanged() {
 
 void RolesChannelController::updateEditButton() {
     QPushButton* action = page_->channelBar()->actionButton();
-    if (rolesOpen() && action->property("owner").toString() == QLatin1String(kOwner)) action->setVisible(mayEdit() && !shownPage_.isEmpty());
+    if (rolesOpen() && ChannelBar::owns(action, kOwner)) action->setVisible(mayEdit() && !shownPage_.isEmpty());
 }
 
 void RolesChannelController::showPage(const QJsonObject& page) {

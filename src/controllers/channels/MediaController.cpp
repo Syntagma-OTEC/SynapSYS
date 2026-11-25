@@ -170,10 +170,10 @@ void MediaController::connectSignals() {
 
     // The bar: "Upload", and "Add link" beside it.
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->actionButton()->property("owner").toString() == QLatin1String(kOwner)) pickFiles();
+        if (ChannelBar::owns(bar->actionButton(), kOwner)) pickFiles();
     });
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->secondaryButton()->property("owner").toString() == QLatin1String(kOwner)) addLink();
+        if (ChannelBar::owns(bar->secondaryButton(), kOwner)) addLink();
     });
 
     // The view.
@@ -452,11 +452,7 @@ void MediaController::placeChanged() {
     QPushButton* secondary = bar->secondaryButton();
 
     if (!mediaOpen()) {
-        for (QPushButton* b : { action, secondary }) {
-            if (b->property("owner").toString() != QLatin1String(kOwner)) continue;
-            b->hide();
-            b->setProperty("owner", QVariant());
-        }
+        bar->releaseButtons(kOwner);
         // A player here stops; a sound goes on, in the sidebar. The gallery is asked for again when the channel opens again.
         if (!channel_.isEmpty()) page_->mediaView()->showGallery();
         channel_.clear();
@@ -466,12 +462,8 @@ void MediaController::placeChanged() {
 
     const quint64 channel = session_->currentChannelId();
     const bool mayAdd = session_->canIn(channel, model::CreateMedia);
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.mediaUpload"));
-    action->setVisible(mayAdd);
-    secondary->setProperty("owner", QString::fromLatin1(kOwner));
-    secondary->setText(text("button.mediaAddLink"));
-    secondary->setVisible(mayAdd);
+    bar->showButton(action, u"upload", text("button.mediaUpload"), kOwner, mayAdd);
+    bar->showButton(secondary, u"link", text("button.mediaAddLink"), kOwner, mayAdd);
     MediaView::showFiltersIn(bar, filter_);
 
     MediaView* view = page_->mediaView();

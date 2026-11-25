@@ -114,7 +114,7 @@ void ListController::connectSignals() {
         page_->listView()->setMode(static_cast<ListView::Mode>(std::clamp(index, 0, 2)));
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        if (!ChannelBar::owns(bar->actionButton(), kOwner)) return;
         newItem(columnIds_.value(0));
     });
 
@@ -247,19 +247,14 @@ void ListController::placeChanged() {
     QPushButton* action = bar->actionButton();
 
     if (!listOpen()) {
-        if (action->property("owner").toString() == QLatin1String(kOwner)) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        bar->releaseButtons(kOwner);
         if (page_->sidePanel() == summary_ || page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
         channel_.clear();
         return;
     }
 
     const quint64 channel = session_->currentChannelId();
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.listNewItem"));
-    action->setVisible(session_->canIn(channel, model::CreateListItems));
+    bar->showButton(action, u"plus", text("button.listNewItem"), kOwner, session_->canIn(channel, model::CreateListItems));
 
     const QString id = QString::number(channel);
     const int mode = modes_.value(id, 0);

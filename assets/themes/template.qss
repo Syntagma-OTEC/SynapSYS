@@ -2326,66 +2326,28 @@ QPushButton#channelBarFriendTab:checked {
     font-weight: @type-label-weight@;
 }
 
+/* The bar's red icon buttons: its action ("New post"), Add friend and New message, 32 px squares. */
+QPushButton#channelBarAction,
 QPushButton#channelBarAddFriend,
-QPushButton#channelBarAddFriend:focus {
-    background-color: @accent@;
-    color: @selected-text@;
-    border: none;
-    border-radius: 8px;
-    font-size: @type-meta-size@;
-    font-weight: @type-label-weight@;
-    padding: 0 14px;
-    min-height: 32px;
-    max-height: 32px;
-}
-
-QPushButton#channelBarAddFriend:hover {
-    background-color: @accent-hover@;
-}
-
-QPushButton#channelBarAddFriend:pressed {
-    background-color: @accent-pressed@;
-}
-
-/* The channel bar's own action, such as "New post" or "Edit rules". */
-QPushButton#channelBarAction {
-    background-color: @accent@;
-    color: @selected-text@;
-    border: none;
-    border-radius: 8px;
-    font-weight: 600;
-    padding: 0 12px;
-    min-height: 32px;
-}
-
-QPushButton#channelBarAction:hover {
-    background-color: @accent-hover@;
-}
-
-/* New message on the middle header while the Messages tab is chosen (17g-3b): the primary red, 32 px, 8 px corners,
-   never a focus ring (it takes no focus). */
+QPushButton#channelBarAddFriend:focus,
 QPushButton#channelBarNewMessage,
 QPushButton#channelBarNewMessage:focus {
     background-color: @accent@;
-    color: @selected-text@;
     border: none;
     border-radius: 8px;
-    font-size: @type-meta-size@;
-    font-weight: @type-label-weight@;
-    padding: 0 12px;
-    min-height: 32px;
-    max-height: 32px;
+    padding: 0px;
+    qproperty-iconSize: 18px 18px;
 }
 
+QPushButton#channelBarAction:hover,
+QPushButton#channelBarAddFriend:hover,
 QPushButton#channelBarNewMessage:hover {
     background-color: @accent-hover@;
 }
 
+QPushButton#channelBarAction:pressed,
+QPushButton#channelBarAddFriend:pressed,
 QPushButton#channelBarNewMessage:pressed {
-    background-color: @accent-pressed@;
-}
-
-QPushButton#channelBarAction:pressed {
     background-color: @accent-pressed@;
 }
 
@@ -2855,24 +2817,28 @@ QPushButton#sidePanelButton[on="true"] {
     color: @text-bright@;
 }
 
-/* The bar's quieter button, such as "History", beside its action. */
-QPushButton#channelBarSecondary {
+/* The bar's quieter icon buttons, such as Import or Watch, before its action. */
+QPushButton#channelBarSecondary,
+QPushButton#channelBarTertiary {
     background: transparent;
     border: 1px solid @border@;
     border-radius: 8px;
-    color: @text-primary@;
-    padding: 0 12px;
+    padding: 0px;
     min-height: 30px;
+    qproperty-iconSize: 18px 18px;
 }
 
-QPushButton#channelBarSecondary:hover {
+QPushButton#channelBarSecondary:hover,
+QPushButton#channelBarTertiary:hover {
     border-color: @border-hover@;
     background-color: @hover-surface@;
 }
 
 QPushButton#channelBarSecondary:disabled,
+QPushButton#channelBarTertiary:disabled,
 QPushButton#channelBarAction:disabled {
-    color: @text-disabled@;
+    background-color: transparent;
+    border: 1px solid @border-subtle@;
 }
 
 /* A docs channel: its pages in a tree on the inner left, the page beside it, on one panel. */
@@ -3056,7 +3022,8 @@ QPushButton#channelBarTab {
 }
 
 QPushButton#channelBarTab[iconOnly="true"] {
-    padding: 3px 7px;
+    padding: 4px 7px;
+    qproperty-iconSize: 18px 18px;
 }
 
 QPushButton#channelBarTab:hover {
@@ -3461,7 +3428,8 @@ QStackedWidget#listPages,
 QScrollArea#listBoardScroll,
 QScrollArea#listBoardScroll > QWidget#qt_scrollarea_viewport,
 QWidget#listBoard,
-QWidget#listColumn {
+QWidget#listColumn,
+QLabel#listColumnDot {
     background: transparent;
     border: none;
 }
@@ -5863,7 +5831,9 @@ QFrame#reflexStep[nested="true"] QLineEdit#reflexField,
 QFrame#reflexStep[nested="true"] QSpinBox#reflexSpin,
 QFrame#reflexSub QComboBox#reflexPicker,
 QFrame#reflexSub QLineEdit#reflexField,
-QFrame#reflexSub QSpinBox#reflexSpin {
+QFrame#reflexSub QSpinBox#reflexSpin,
+QFrame#reflexStep[nested="true"] QWidget#reflexSegments,
+QFrame#reflexSub QWidget#reflexSegments {
     background-color: @bg-elevated@;
 }
 
@@ -5973,10 +5943,20 @@ QLabel#reflexBranchLabel[tone="otherwise"] {
     color: @status-idle@;
 }
 
-/* A two- or three-way switch: the view tabs' look on a track a step darker than its card. */
+/* A two- or three-way switch: the view tabs' halves on a track a step darker than its card, as tall as the fields. */
 QWidget#reflexSegments {
-    background-color: @bg-base@;
+    background-color: @bg-panel@;
     border-radius: 8px;
+}
+
+QWidget#reflexSegments QPushButton#channelBarTab {
+    border-radius: 6px;
+    padding: 0px 12px;
+}
+
+QWidget#reflexSegments QPushButton#channelBarTab[iconOnly="true"] {
+    padding: 0px 6px;
+    qproperty-iconSize: 16px 16px;
 }
 
 /* A menu action's icon: the button showing it, and the grid it is picked from. */

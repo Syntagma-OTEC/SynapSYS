@@ -184,7 +184,7 @@ void MyCalendarController::connectSignals() {
     connect(bar, &ChannelBar::navigateNext, this, [step] { step(1); });
     connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (!isOpen() || bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        if (!isOpen() || !ChannelBar::owns(bar->actionButton(), kOwner)) return;
         // Today, if it is shown; the first day of what is shown otherwise.
         const auto [first, last] = CalendarView::span(mode_, anchor_);
         const QDate today = QDate::currentDate();
@@ -282,13 +282,9 @@ void MyCalendarController::open(const QString& eventId, qint64 occurrence) {
 void MyCalendarController::placeChanged(bool open) {
     ChatPage* page = uiController_->chatPage();
     ChannelBar* bar = page->channelBar();
-    QPushButton* action = bar->actionButton();
 
     if (!open) {
-        if (action->property("owner").toString() == QLatin1String(kOwner)) {
-            action->hide();
-            action->setProperty("owner", QVariant());
-        }
+        bar->releaseButtons(kOwner);
         if (page->sidePanel() == panel_) page->setSidePanel(nullptr);
         page->personalList()->setCalendarChosen(false);
         return;
@@ -304,11 +300,8 @@ void MyCalendarController::placeChanged(bool open) {
         ChannelBar* bar = uiController_->chatPage()->channelBar();
         bar->setMyCalendar(text("label.myCalendar"));
         CalendarView::showModesIn(bar, mode_);
-        QPushButton* action = bar->actionButton();
-        action->setProperty("owner", QString::fromLatin1(kOwner));
-        action->setText(calendarText("button.calendarNewEvent"));
-        action->setEnabled(true);
-        action->show();
+        bar->showButton(bar->actionButton(), u"plus", calendarText("button.calendarNewEvent"), kOwner);
+        bar->actionButton()->setEnabled(true);
         uiController_->chatPage()->myCalendarView()->setMode(mode_);
         refreshBar();
     };

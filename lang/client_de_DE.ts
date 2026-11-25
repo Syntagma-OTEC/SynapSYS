@@ -20479,22 +20479,6 @@ Erreicht unter %2</translation>
             <translation>%1 im Sprachchat</translation>
         </message>
         <message>
-            <source>button.streamWatch</source>
-            <translation>Zuschauen</translation>
-        </message>
-        <message>
-            <source>button.streamJoinVoice</source>
-            <translation>Sprachchat beitreten</translation>
-        </message>
-        <message>
-            <source>label.streamWatchOrJoin</source>
-            <translation>&lt;b&gt;Zuschauen&lt;/b&gt; zeigt die Streams und spielt ihren Ton und das Gespräch ab; dein Mikrofon bleibt aus. Mit &lt;b&gt;Sprachchat beitreten&lt;/b&gt; sprichst du auch mit; das geht später auch über die Leiste.</translation>
-        </message>
-        <message>
-            <source>label.streamNothingBeforeChoosing</source>
-            <translation>Bevor du eins wählst, wird nichts gesendet oder empfangen. Wer hier beitritt, verlässt jeden anderen Sprach- oder Streamingkanal.</translation>
-        </message>
-        <message>
             <source>tooltip.streamShareScreen</source>
             <translation>Bildschirm teilen</translation>
         </message>
@@ -20597,6 +20581,14 @@ Erreicht unter %2</translation>
         <message>
             <source>tooltip.streamFullScreenNone</source>
             <translation>Vollbild: nur Streams anderer</translation>
+        </message>
+        <message>
+            <source>label.streamNoneLive</source>
+            <translation>Niemand ist live</translation>
+        </message>
+        <message>
+            <source>label.streamNoneLiveHint</source>
+            <translation>Streams erscheinen hier, sobald jemand live geht.</translation>
         </message>
     </context>
     <context>
@@ -20756,6 +20748,10 @@ Erreicht unter %2</translation>
         <message>
             <source>label.streamNothingToOpen</source>
             <translation>Nur Streams anderer lassen sich herauslösen oder im Vollbild zeigen. Deiner kommt nicht zu dir zurück, er wird nur als Vorschau gezeigt.</translation>
+        </message>
+        <message>
+            <source>button.streamWatch</source>
+            <translation>Zuschauen</translation>
         </message>
     </context>
     <context>

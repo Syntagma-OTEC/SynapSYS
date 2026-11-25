@@ -20479,22 +20479,6 @@ Reached at %2</translation>
             <translation>%1 in voice</translation>
         </message>
         <message>
-            <source>button.streamWatch</source>
-            <translation>Watch</translation>
-        </message>
-        <message>
-            <source>button.streamJoinVoice</source>
-            <translation>Join voice</translation>
-        </message>
-        <message>
-            <source>label.streamWatchOrJoin</source>
-            <translation>&lt;b&gt;Watch&lt;/b&gt; shows the streams and plays their sound and the talk; your mic stays off. &lt;b&gt;Join voice&lt;/b&gt; lets you talk as well, and can be added later from the bar.</translation>
-        </message>
-        <message>
-            <source>label.streamNothingBeforeChoosing</source>
-            <translation>Nothing is sent or received until you pick one. Joining here leaves any other voice or streaming channel.</translation>
-        </message>
-        <message>
             <source>tooltip.streamShareScreen</source>
             <translation>Share screen</translation>
         </message>
@@ -20597,6 +20581,14 @@ Reached at %2</translation>
         <message>
             <source>tooltip.streamFullScreenNone</source>
             <translation>Full screen: only other people&apos;s streams</translation>
+        </message>
+        <message>
+            <source>label.streamNoneLive</source>
+            <translation>No one is live</translation>
+        </message>
+        <message>
+            <source>label.streamNoneLiveHint</source>
+            <translation>Streams show here as soon as someone goes live.</translation>
         </message>
     </context>
     <context>
@@ -20756,6 +20748,10 @@ Reached at %2</translation>
         <message>
             <source>label.streamNothingToOpen</source>
             <translation>Only other people&apos;s streams can be popped out or shown full screen. Yours isn&apos;t sent back to you, only previewed.</translation>
+        </message>
+        <message>
+            <source>button.streamWatch</source>
+            <translation>Watch</translation>
         </message>
     </context>
     <context>

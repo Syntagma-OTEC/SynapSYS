@@ -194,7 +194,7 @@ void CalendarController::connectSignals() {
     connect(bar, &ChannelBar::navigateNext, this, [step] { step(1); });
     connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->secondaryButton()->property("owner").toString() == QLatin1String(kOwner)) importFile();
+        if (ChannelBar::owns(bar->secondaryButton(), kOwner)) importFile();
     });
     connect(importTimer_, &QTimer::timeout, this, [this] {
         // The looks at the calendar not answered in time: what came is what is checked against.
@@ -202,7 +202,7 @@ void CalendarController::connectSignals() {
         else importStep();
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        if (!ChannelBar::owns(bar->actionButton(), kOwner)) return;
 
         // Today, if it is shown; the first day of what is shown otherwise.
         const auto [first, last] = CalendarView::span(mode_, anchor_);
@@ -278,11 +278,7 @@ void CalendarController::placeChanged() {
     QPushButton* secondary = bar->secondaryButton();
 
     if (!calendarOpen()) {
-        for (QPushButton* b : { action, secondary })
-            if (b->property("owner").toString() == QLatin1String(kOwner)) {
-                b->hide();
-                b->setProperty("owner", QVariant());
-            }
+        bar->releaseButtons(kOwner);
         if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         channel_.clear();
         asked_.clear();
@@ -293,14 +289,10 @@ void CalendarController::placeChanged() {
     }
 
     const quint64 channel = context_.session->currentChannelId();
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.calendarNewEvent"));
-    action->setVisible(context_.session->canIn(channel, model::CreateEvents));
+    bar->showButton(action, u"plus", text("button.calendarNewEvent"), kOwner, context_.session->canIn(channel, model::CreateEvents));
 
     // Next to it, a quieter one: events from a calendar file.
-    secondary->setProperty("owner", QString::fromLatin1(kOwner));
-    secondary->setText(text("button.calendarImport"));
-    secondary->setVisible(context_.session->canIn(channel, model::CreateEvents));
+    bar->showButton(secondary, u"download", text("button.calendarImport"), kOwner, context_.session->canIn(channel, model::CreateEvents));
     secondary->setEnabled(!import_.probing && !import_.running);
     action->setEnabled(!import_.running);
 

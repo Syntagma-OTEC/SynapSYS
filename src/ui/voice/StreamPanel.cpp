@@ -1,4 +1,5 @@
 #include "StreamPanel.h"
+#include "src/ui/base/panels/EmptyState.h"
 #include "src/theme/Typography.h"
 
 #include "StreamGrid.h"
@@ -189,7 +190,7 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     pages_->setObjectName(QStringLiteral("streamPages"));
     outer->addWidget(pages_);
 
-    // Outside: the live ones, then Watch and Join voice and what they mean; it scrolls when the room is short.
+    // Outside: the live ones, or words saying none is; Watch and Join voice are the bar's.
     auto* scroll = new QScrollArea(pages_);
     scroll->setObjectName(QStringLiteral("streamOutsideScroll"));
     scroll->setWidgetResizable(true);
@@ -202,31 +203,13 @@ StreamPanel::StreamPanel(QWidget* parent) : QFrame(parent) {
     out->setSpacing(14);
     cards_ = new LiveCards(outside);
     out->addWidget(cards_);
-    out->addSpacing(4);
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(10);
-    buttons->addStretch(1);
-    watch_ = new QPushButton(synapsys::ui::tintedIcon(u"eye", QStringLiteral("selected-text")), t("button.streamWatch"), outside);
-    watch_->setProperty("class", "primary");
-    joinVoice_ = new QPushButton(synapsys::ui::themedIcon(u"mic"), t("button.streamJoinVoice"), outside);
-    joinVoice_->setProperty("class", "secondary");
-    buttons->addWidget(watch_);
-    buttons->addWidget(joinVoice_);
-    buttons->addStretch(1);
-    out->addLayout(buttons);
-    explain_ = new QLabel(outside);
-    explain_->setObjectName(QStringLiteral("streamExplain"));
-    explain_->setWordWrap(true);
-    explain_->setAlignment(Qt::AlignHCenter);
-    explain_->setTextFormat(Qt::RichText);
-    explain_->setText(t("label.streamWatchOrJoin") + QStringLiteral("<br><span style=\"font-size:%1px\">").arg(synapsys::theme::textSize(synapsys::theme::Text::FinePrint))
-                      + t("label.streamNothingBeforeChoosing") + QStringLiteral("</span>"));
-    out->addWidget(explain_);
-    out->addStretch(1);
+    noneLive_ = new synapsys::ui::EmptyState(QStringLiteral("streamNoneLive"), outside);
+    noneLive_->setIcon(synapsys::ui::iconPixmap(u"screen", 32, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
+                                                devicePixelRatioF()), 40);
+    noneLive_->setWords(t("label.streamNoneLive"), t("label.streamNoneLiveHint"));
+    out->addWidget(noneLive_, 1);
     scroll->setWidget(outside);
     pages_->addWidget(scroll);
-    connect(watch_, &QPushButton::clicked, this, &StreamPanel::watchRequested);
-    connect(joinVoice_, &QPushButton::clicked, this, &StreamPanel::joinVoiceRequested);
 
     // Inside: the tiles, then who talks along and the round controls.
     auto* inside = new QWidget(pages_);
@@ -280,11 +263,9 @@ void StreamPanel::setFrames(synapsys::voice::VideoFrames* frames) {
     grid_->setFrames(frames);
 }
 
-void StreamPanel::showOutside(const QVector<CallFace>& live, bool canWatch, bool canSpeak) {
+void StreamPanel::showOutside(const QVector<CallFace>& live) {
     cards_->setLive(live);
-    watch_->setEnabled(canWatch);
-    joinVoice_->setVisible(canSpeak);
-    joinVoice_->setEnabled(canWatch);
+    noneLive_->setVisible(live.isEmpty());
     pages_->setCurrentIndex(0);
 }
 

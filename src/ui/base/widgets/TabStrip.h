@@ -34,8 +34,8 @@ namespace synapsys::ui {
         /** @brief The channel bar's view-tab look: tabs on a track, 3 px in, 2 px apart. */
         static TabStrip* track(const QString& objectName, QWidget* parent);
 
-        /** @brief A two- or three-way switch: a track a step darker than the card it sits on. */
-        static TabStrip* segmented(QWidget* parent) { return track(QStringLiteral("reflexSegments"), parent); }
+        /** @brief A two- or three-way switch, shaped and sized as the fields beside it (28 px). */
+        static TabStrip* segmented(QWidget* parent);
 
         /** @brief Every tab @p px tall, now and later (the track 6 px more). */
         void setTabHeight(int px);

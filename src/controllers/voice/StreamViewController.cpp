@@ -108,8 +108,6 @@ void StreamViewController::connectSignals() {
         if (calls->here(open)) voice_->setVoiceJoined(talk);
         else calls->join(open, talk);
     };
-    connect(panel, &StreamPanel::watchRequested, this, [join] { join(false); });
-    connect(panel, &StreamPanel::joinVoiceRequested, this, [join] { join(true); });
     connect(panel, &StreamPanel::tilesResized, this, &StreamViewController::updateWatched);
     connect(panel, &StreamPanel::tileClicked, this, [this](quint64 userId) {
         focus_ = true;
@@ -162,11 +160,12 @@ void StreamViewController::connectSignals() {
 
     // The bar's buttons work only while they are this controller's.
     ChannelBar* bar = page_->channelBar();
-    connect(bar->secondaryButton(), &QPushButton::clicked, this, [bar, join] {
-        if (bar->secondaryButton()->property("owner").toString() == QLatin1String(kOwner)) join(true);
-    });
+    for (const auto& [button, talk] : { std::pair{ bar->tertiaryButton(), false }, std::pair{ bar->secondaryButton(), true } })
+        connect(button, &QPushButton::clicked, this, [button = button, talk = talk, join] {
+            if (ChannelBar::owns(button, kOwner)) join(talk);
+        });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        if (!ChannelBar::owns(bar->actionButton(), kOwner)) return;
         showStartMenu();
     });
     connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
@@ -248,8 +247,7 @@ void StreamViewController::refresh() {
 
     StreamPanel* panel = page_->streamPanel();
     if (!inThisCall()) {
-        panel->showOutside(live, voice_->available() && calls->may(open, ChannelAction::Join),
-                           calls->may(open, ChannelAction::Speak) && calls->blockedWhy(open).isEmpty());
+        panel->showOutside(live);
         updateWatched();
         return;
     }
@@ -283,11 +281,7 @@ void StreamViewController::placeChanged() {
     if (!here) setTheatre(false);
 
     if (!calls) {
-        for (QPushButton* b : { secondary, action }) {
-            if (b->property("owner").toString() != QLatin1String(kOwner)) continue;
-            b->hide();
-            b->setProperty("owner", QVariant());
-        }
+        bar->releaseButtons(kOwner);
         return;
     }
 
@@ -295,12 +289,9 @@ void StreamViewController::placeChanged() {
     const model::Place open = session_->currentPlace();
     const bool reachable = voice_->available() && calls->blockedWhy(open).isEmpty();
     const bool talking = here && voice_->inVoice();
-    secondary->setProperty("owner", QString::fromLatin1(kOwner));
-    secondary->setText(text("button.streamJoinVoice"));
-    secondary->setVisible(!talking && reachable && calls->may(open, ChannelAction::Speak));
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    action->setText(text("button.streamStart"));
-    action->setVisible(reachable && (calls->may(open, ChannelAction::ShareScreen) || calls->may(open, ChannelAction::Camera)));
+    bar->showButton(bar->tertiaryButton(), u"eye", text("button.streamWatch"), kOwner, !here && reachable && calls->may(open, ChannelAction::Join));
+    bar->showButton(secondary, u"mic", text("button.streamJoinVoice"), kOwner, !talking && reachable && calls->may(open, ChannelAction::Speak));
+    bar->showButton(action, u"screen-share", text("button.streamStart"), kOwner, reachable && (calls->may(open, ChannelAction::ShareScreen) || calls->may(open, ChannelAction::Camera)));
 
     // Grid or Focus, once there are tiles to lay out.
     if (here)

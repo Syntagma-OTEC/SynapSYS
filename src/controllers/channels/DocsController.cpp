@@ -160,12 +160,12 @@ void DocsController::connectSignals() {
 
     // The bar: Export and Edit, or Cancel and Save while writing.
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->secondaryButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        if (!ChannelBar::owns(bar->secondaryButton(), kOwner)) return;
         if (editing_ && draft_.channelId == channel_) leaveEditThen([] {});
         else exportPage();
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (bar->actionButton()->property("owner").toString() != QLatin1String(kOwner)) return;
+        if (!ChannelBar::owns(bar->actionButton(), kOwner)) return;
         if (editing_ && draft_.channelId == channel_) save();
         else startEdit();
     });
@@ -271,22 +271,14 @@ void DocsController::connectSignals() {
 void DocsController::placeChanged() {
     if (!context_.page) return;
     ChannelBar* bar = context_.page->channelBar();
-    QPushButton* action = bar->actionButton();
-    QPushButton* secondary = bar->secondaryButton();
 
     if (!docsOpen()) {
-        for (QPushButton* b : { action, secondary })
-            if (b->property("owner").toString() == QLatin1String(kOwner)) {
-                b->hide();
-                b->setProperty("owner", QVariant());
-            }
+        bar->releaseButtons(kOwner);
         if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         channel_.clear();
         return;
     }
 
-    action->setProperty("owner", QString::fromLatin1(kOwner));
-    secondary->setProperty("owner", QString::fromLatin1(kOwner));
     context_.page->setSidePanel(panel_);
     context_.page->docsView()->setCanWrite(canWrite());
 
@@ -836,14 +828,11 @@ void DocsController::refreshBar() {
     context_.page->docsView()->page()->setCommenting(!writingHere && canComment(), mode_ == Mode::Suggesting);
 
     if (writingHere) {
-        secondary->setText(text("button.docsCancel"));
-        action->setText(text("button.docsSave"));
-        secondary->show();
-        action->show();
+        bar->showButton(secondary, u"close", text("button.docsCancel"), kOwner);
+        bar->showButton(action, u"save", text("button.docsSave"), kOwner);
         // Nothing let go while it is on its way.
         secondary->setEnabled(!draft_.saving);
         action->setEnabled(!draft_.saving);
-        action->setToolTip(QString());
 
         QStringList path = draft_.pageId.isEmpty() ? QStringList() : pathOf(draft_.pageId);
         if (draft_.pageId.isEmpty()) path << text("label.docsNewPage");
@@ -852,9 +841,8 @@ void DocsController::refreshBar() {
     }
 
     // Reading: Export beside the modes; Editing is one of them.
-    secondary->setText(text("button.docsExport"));
+    bar->showButton(secondary, u"export", text("button.docsExport"), kOwner, pageOpen);
     secondary->setEnabled(!export_);
-    secondary->setVisible(pageOpen);
     action->hide();
     bar->setPath(pageOpen ? pathOf(open_) : QStringList());
 }
