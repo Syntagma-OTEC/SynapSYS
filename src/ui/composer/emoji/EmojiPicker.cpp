@@ -1,12 +1,11 @@
 #include "EmojiPicker.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/rows/ServerIcon.h"
-#include "src/ui/base/widgets/BoldSafe.h"
 #include "src/content/EmojiFont.h"
 #include "EmojiRail.h"
 #include "EmojiModel.h"
 #include "src/media/ExpressionCatalog.h"
 
-#include <QButtonGroup>
 #include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -33,26 +32,10 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     search_->setPlaceholderText(tr("placeholder.searchEmojis"));
 
     // Stickers or emoji, where stickers are offered at all.
-    modeRow = new QWidget(this);
-    modeRow->setObjectName("emojiModeSwitch");
-    auto *modeLayout = new QHBoxLayout(modeRow);
-    modeLayout->setContentsMargins(0, 0, 0, 0);
-    modeLayout->setSpacing(4);
-
-    auto *modes = new QButtonGroup(this);
-    for (QPushButton **tab : { &stickersTab, &emojiTab }) {
-        *tab = new synapsys::ui::BoldSafe<QPushButton>(modeRow);
-        (*tab)->setProperty("class", "sidebarTab");
-        (*tab)->setCheckable(true);
-        (*tab)->setFocusPolicy(Qt::NoFocus);
-        (*tab)->setCursor(Qt::PointingHandCursor);
-        modes->addButton(*tab);
-        modeLayout->addWidget(*tab);
-    }
-
-    modeLayout->addStretch(1);
-    stickersTab->setText(tr("tab.stickers"));
-    emojiTab->setText(tr("tab.emoji"));
+    auto* modes = new synapsys::ui::TabStrip(QStringLiteral("emojiModeSwitch"), QStringLiteral("sidebarTab"), 4, true, this);
+    modeRow = modes;
+    stickersTab = modes->addTab(tr("tab.stickers"));
+    emojiTab = modes->addTab(tr("tab.emoji"));
     emojiTab->setChecked(true);
 
     modeRow->setVisible(false);

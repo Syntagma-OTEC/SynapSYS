@@ -1,6 +1,6 @@
 #include "GoLiveDialog.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
@@ -241,19 +241,11 @@ GoLiveDialog::GoLiveDialog(const QString& channelName, int videoCap, int liveNow
     root->addSpacing(8);
 
     // Screens, windows, the camera.
-    auto* tabRow = new QHBoxLayout;
-    tabRow->setSpacing(2);
-    tabs_ = new QButtonGroup(this);
+    auto* tabRow = new synapsys::ui::TabStrip(QStringLiteral("goLiveTabs"), QStringLiteral("sidebarTab"), 2, true, this);
+    tabs_ = tabRow->group();
     const QString tabNames[] = { tr("label.goLiveScreens"), tr("label.goLiveWindows"), tr("label.goLiveCamera") };
-    for (int i = 0; i < 3; ++i) {
-        auto* b = new synapsys::ui::BoldSafe<QPushButton>(tabNames[i], this);
-        b->setCheckable(true);
-        b->setProperty("class", "sidebarTab");
-        tabs_->addButton(b, i);
-        tabRow->addWidget(b);
-    }
-    tabRow->addStretch(1);
-    root->addLayout(tabRow);
+    for (int i = 0; i < 3; ++i) tabRow->addTab(tabNames[i], i);
+    root->addWidget(tabRow);
     root->addSpacing(4);
 
     // The cards, one row high in every tab; more rows scroll, a row at a time.

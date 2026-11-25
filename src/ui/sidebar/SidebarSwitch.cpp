@@ -6,23 +6,14 @@
 #include "UnreadBadge.h"
 
 #include <QButtonGroup>
-#include <QHBoxLayout>
 #include <QPainter>
 #include <QPushButton>
 
 namespace {
-    /**
-     * @class TabButton
-     * @brief A tab that can carry the red count pill at its end.
-     */
+    /** @brief A tab that can carry the red count pill at its end. */
     class TabButton : public synapsys::ui::BoldSafe<QPushButton> {
     public:
-        explicit TabButton(QWidget* parent) : synapsys::ui::BoldSafe<QPushButton>(parent) {
-            setProperty("class", "sidebarTab");
-            setCheckable(true);
-            setFocusPolicy(Qt::NoFocus);
-            setCursor(Qt::PointingHandCursor);
-        }
+        using synapsys::ui::BoldSafe<QPushButton>::BoldSafe;
 
         /** @param count Unseen messages to show; 0 for none. */
         void setCount(int count) {
@@ -67,35 +58,25 @@ namespace {
     };
 }
 
-SidebarSwitch::SidebarSwitch(QWidget* parent) : QWidget(parent) {
-    setObjectName("sidebarSwitch");
-    setAttribute(Qt::WA_StyledBackground, true);
-
+SidebarSwitch::SidebarSwitch(QWidget* parent)
+    : TabStrip(QStringLiteral("sidebarSwitch"), QStringLiteral("sidebarTab"), 3, false, parent) {
     // One card like the panels above and below it, so a wallpaper shows through it the same way.
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
-    auto* row = new QHBoxLayout(this);
-    row->setContentsMargins(3, 3, 3, 3);
-    row->setSpacing(3);
+    setContentsMargins(3, 3, 3, 3);
 
     channels_ = new TabButton(this);
     hubs_ = new TabButton(this);
     messages_ = new TabButton(this);
     personal_ = new TabButton(this);
-    channels_->setChecked(true);
     hubs_->hide();   // until the server hosts or takes part in a hub (D2)
     for (QPushButton* tab : { channels_, hubs_, messages_, personal_ }) {
         tab->setIconSize(QSize(18, 18));
-        row->addWidget(tab, 1);
+        addTab(tab, -1, 1);
     }
+    channels_->setChecked(true);
 
-    auto* group = new QButtonGroup(this);
-    group->setExclusive(true);
-    group->addButton(channels_);
-    group->addButton(hubs_);
-    group->addButton(messages_);
-    group->addButton(personal_);
-    connect(group, &QButtonGroup::buttonClicked, this, [this](QAbstractButton* button) {
+    connect(group(), &QButtonGroup::buttonClicked, this, [this](QAbstractButton* button) {
         setPage(button == messages_ ? Page::Messages : button == personal_ ? Page::Personal
                 : button == hubs_ ? Page::Hubs : Page::Channels);
     });

@@ -26,7 +26,7 @@ class QSpacerItem;
 class QMenu;
 class QToolButton;
 
-namespace synapsys::ui { class ModerationChip; }
+namespace synapsys::ui { class ModerationChip; class TabStrip; }
 
 /**
  * @class ChannelBar
@@ -286,8 +286,7 @@ private:
     enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests, Hub, Friends };
 
     /** @brief The Friends page's tabs, after the name and a line as the navigator is, and its "Add friend" (17h). */
-    QWidget* friendTabs_ = nullptr;
-    class QButtonGroup* friendTabGroup_ = nullptr;
+    synapsys::ui::TabStrip* friendTabs_ = nullptr;
     QPushButton* addFriend_ = nullptr;
 
     /** @brief Whether New message was asked for (17g-3b); it gives way on the Friends page to "Add friend". */
@@ -334,9 +333,8 @@ private:
     QRect back_;
     /** @brief Where each place on the path that leads somewhere is, as last painted. */
     QVector<QRect> pathBoxes_;
-    QWidget* tabs_ = nullptr;
+    synapsys::ui::TabStrip* tabs_ = nullptr;
     QStringList tabIcons_;
-    class QButtonGroup* tabGroup_ = nullptr;
     QStringList tabNames_;
     QPushButton* secondary_ = nullptr;
     QPushButton* action_ = nullptr;

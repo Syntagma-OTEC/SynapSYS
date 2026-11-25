@@ -1,6 +1,6 @@
 #include "StreamSide.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "VoicePainting.h"
@@ -8,10 +8,8 @@
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
 
-#include <QButtonGroup>
 #include <QCoreApplication>
 #include <QEvent>
-#include <QHBoxLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
@@ -184,22 +182,10 @@ StreamSide::StreamSide(QWidget* parent) : QWidget(parent) {
     column->setSpacing(8);
 
     // People · 9 | Chat, on a card like the switch above the channels.
-    auto* tabs = new QWidget(this);
-    tabs->setObjectName(QStringLiteral("streamSideTabs"));
+    auto* tabs = new synapsys::ui::TabStrip(QStringLiteral("streamSideTabs"), QStringLiteral("sidebarTab"), 3, false, this);
     tabs->setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
-    auto* row = new QHBoxLayout(tabs);
-    row->setContentsMargins(3, 3, 3, 3);
-    row->setSpacing(3);
-    auto* group = new QButtonGroup(this);
-    for (QPushButton** b : { &peopleTab_, &chatTab_ }) {
-        *b = new synapsys::ui::BoldSafe<QPushButton>(tabs);
-        (*b)->setProperty("class", "sidebarTab");
-        (*b)->setCheckable(true);
-        (*b)->setFocusPolicy(Qt::NoFocus);
-        (*b)->setCursor(Qt::PointingHandCursor);
-        group->addButton(*b);
-        row->addWidget(*b, 1);
-    }
+    tabs->setContentsMargins(3, 3, 3, 3);
+    for (QPushButton** b : { &peopleTab_, &chatTab_ }) *b = tabs->addTab(QString(), -1, 1);
     peopleTab_->setChecked(true);
     column->addWidget(tabs);
 

@@ -9,7 +9,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/panels/MessageCardDelegate.h"
-#include "src/ui/base/widgets/BoldSafe.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/widgets/BusyOverlay.h"
 
 #include <QButtonGroup>
@@ -79,22 +79,9 @@ InboxPanel::InboxPanel(QWidget* parent)
     addHeaderWidget(markRead_);
 
     // Mentions and Saved, one page at a time: words over a line, the one shown underscored.
-    auto* tabBar = new QWidget(this);
-    tabBar->setObjectName(QStringLiteral("inboxTabs"));
-    auto* tabs = new QHBoxLayout(tabBar);
-    tabs->setContentsMargins(0, 0, 0, 0);
-    tabs->setSpacing(18);
-    tabs_ = new QButtonGroup(this);
-    tabs_->setExclusive(true);
-    for (Tab t : { Tab::Mentions, Tab::Saved }) {
-        auto* tab = new synapsys::ui::BoldSafe<QPushButton>(tabBar);
-        tab->setObjectName(QStringLiteral("inboxTab"));
-        tab->setCheckable(true);
-        tab->setCursor(Qt::PointingHandCursor);
-        tabs_->addButton(tab, static_cast<int>(t));
-        tabs->addWidget(tab);
-    }
-    tabs->addStretch(1);
+    auto* tabBar = new synapsys::ui::TabStrip(QStringLiteral("inboxTabs"), QStringLiteral("inboxTab"), 18, true, this);
+    tabs_ = tabBar->group();
+    for (Tab t : { Tab::Mentions, Tab::Saved }) tabBar->addTab(QString(), static_cast<int>(t));
     column()->insertWidget(0, tabBar);
 
     // Which pings: one at a time, picked from a list that takes the width of the column.

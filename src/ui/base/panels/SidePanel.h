@@ -2,14 +2,6 @@
  * @file SidePanel.h
  * @brief What a kind of channel shows beside it, in the members list's place: one frame for every right sidebar.
  * @author SashexSRB
- *
- * As the inbox is laid out: a title with what may be done beside it, then,
- * when there is more than one part, the parts as tabs over a hairline, the
- * one shown underscored; each part scrolls on its own, its sections under
- * quiet headings. A sidebar with one part has no tab row. An
- * announcements channel's says who may post and which months it has posts
- * in; a list item's, what it is and its details. The panel only lays the
- * parts out; its controller, or the panel built on it, fills them.
  */
 
 #pragma once
@@ -18,7 +10,7 @@
 #include <QVector>
 #include <QWidget>
 
-class QButtonGroup;
+namespace synapsys::ui { class TabStrip; }
 class QHBoxLayout;
 class QLabel;
 class QPushButton;
@@ -114,9 +106,7 @@ private:
     QLabel*         title_ = nullptr;
     QHBoxLayout*    actions_ = nullptr;
     QToolButton*    close_ = nullptr;
-    QWidget*        tabBar_ = nullptr;
-    QHBoxLayout*    tabRow_ = nullptr;
-    QButtonGroup*   tabs_ = nullptr;
+    synapsys::ui::TabStrip* tabBar_ = nullptr;
     QStackedWidget* pages_ = nullptr;
     QVector<Part>   parts_;
     QString         picked_;   ///< The tab last clicked, by name, kept over clear().

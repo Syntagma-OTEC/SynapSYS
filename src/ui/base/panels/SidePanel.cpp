@@ -1,5 +1,5 @@
 #include "SidePanel.h"
-#include "src/ui/base/widgets/BoldSafe.h"
+#include "src/ui/base/widgets/TabStrip.h"
 
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Icons.h"
@@ -58,25 +58,17 @@ SidePanel::SidePanel(QWidget* parent) : QWidget(parent) {
     header_->hide();
 
     // Its parts, one at a time: words over a hairline, the one shown underscored.
-    tabBar_ = new QWidget(this);
-    tabBar_->setObjectName(QStringLiteral("sidePanelTabs"));
-    tabRow_ = new QHBoxLayout(tabBar_);
-    tabRow_->setContentsMargins(0, 0, 0, 0);
-    tabRow_->setSpacing(12);
-    tabRow_->addStretch(1);
+    tabBar_ = new synapsys::ui::TabStrip(QStringLiteral("sidePanelTabs"), QStringLiteral("sidePanelTab"), 12, true, this);
     top->addWidget(tabBar_);
     tabBar_->hide();
     column->addLayout(top);
-
-    tabs_ = new QButtonGroup(this);
-    tabs_->setExclusive(true);
 
     pages_ = new QStackedWidget(this);
     pages_->setObjectName(QStringLiteral("sidePanelPages"));
     column->addWidget(pages_, 1);
 
     connect(close_, &QToolButton::clicked, this, &SidePanel::closeRequested);
-    connect(tabs_, &QButtonGroup::idClicked, this, [this](int tab) {
+    connect(tabBar_->group(), &QButtonGroup::idClicked, this, [this](int tab) {
         if (tab < 0 || tab >= parts_.size()) return;
         picked_ = parts_[tab].name;
         showPart(tab);
@@ -109,12 +101,9 @@ void SidePanel::clear() {
     for (const Part& part : std::as_const(parts_)) {
         pages_->removeWidget(part.scroll);
         part.scroll->deleteLater();
-        if (part.tab) {
-            tabs_->removeButton(part.tab);
-            part.tab->deleteLater();
-        }
     }
     parts_.clear();
+    tabBar_->clear();
 
     while (QLayoutItem* item = actions_->takeAt(0)) {
         if (QWidget* w = item->widget()) w->deleteLater();
@@ -159,13 +148,7 @@ int SidePanel::addTab(const QString& name, const QString& key) {
     pages_->addWidget(scroll);
 
     const int index = static_cast<int>(parts_.size());
-    auto* tab = new synapsys::ui::BoldSafe<QPushButton>(name, tabBar_);
-    tab->setObjectName(QStringLiteral("sidePanelTab"));
-    tab->setCheckable(true);
-    tab->setCursor(Qt::PointingHandCursor);
-    tabs_->addButton(tab, index);
-    tabRow_->insertWidget(tabRow_->count() - 1, tab);
-    part.tab = tab;
+    part.tab = tabBar_->addTab(name, index);
     parts_.append(part);
 
     // The first part, until the one picked last is back.

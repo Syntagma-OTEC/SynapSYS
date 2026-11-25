@@ -2,25 +2,16 @@
  * @file SidebarSwitch.h
  * @brief The tabs above the left column: the server's channels, its Plexus Hubs, direct messages, or personal notes.
  * @author SashexSRB
- *
- * Conversations are kept apart from the server's channels, and both from the
- * notebooks kept on this device, the three sharing one column with a tab
- * each, an icon each with its name in the tooltip. The Messages tab carries
- * the count of unseen messages, so a conversation waiting for an answer shows
- * while the channels are up.
  */
 
 #pragma once
 
-#include <QWidget>
+#include "src/ui/base/widgets/TabStrip.h"
 
 class QPushButton;
 
-/**
- * @class SidebarSwitch
- * @brief Chooses which list fills the left column.
- */
-class SidebarSwitch : public QWidget {
+/** @brief Chooses which list fills the left column; Messages carries the count of unseen messages. */
+class SidebarSwitch : public synapsys::ui::TabStrip {
     Q_OBJECT
 public:
     /** @brief The lists it switches between. */

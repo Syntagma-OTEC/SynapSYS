@@ -1,7 +1,7 @@
 #include "ChannelBar.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/rows/ServerIcon.h"
-#include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -149,14 +149,8 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addWidget(navigator_, 0, Qt::AlignVCenter);
 
     // The Friends page's tabs (17h, board FriendsList): in the navigator's place, after the name and a line, 4 px apart.
-    friendTabs_ = new QWidget(this);
-    friendTabs_->setObjectName(QStringLiteral("channelBarFriendTabs"));
-    auto* friendRow = new QHBoxLayout(friendTabs_);
-    friendRow->setContentsMargins(0, 0, 0, 0);
-    friendRow->setSpacing(4);
-    friendTabGroup_ = new QButtonGroup(this);
-    friendTabGroup_->setExclusive(true);
-    connect(friendTabGroup_, &QButtonGroup::idClicked, this, &ChannelBar::friendTabClicked);
+    friendTabs_ = new synapsys::ui::TabStrip(QStringLiteral("channelBarFriendTabs"), QStringLiteral("channelBarFriendTab"), 4, false, this);
+    connect(friendTabs_->group(), &QButtonGroup::idClicked, this, &ChannelBar::friendTabClicked);
     friendTabs_->hide();
     row->addWidget(friendTabs_, 0, Qt::AlignVCenter);
     row->addStretch(1);
@@ -178,16 +172,9 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addSpacing(8);
 
     // Views of the channel to switch between, as a row of tabs.
-    tabs_ = new QWidget(this);
-    tabs_->setObjectName(QStringLiteral("channelBarTabs"));
-    tabs_->setAttribute(Qt::WA_StyledBackground, true);
-    auto* tabRow = new QHBoxLayout(tabs_);
-    tabRow->setContentsMargins(3, 3, 3, 3);
-    tabRow->setSpacing(2);
-
-    tabGroup_ = new QButtonGroup(this);
-    tabGroup_->setExclusive(true);
-    connect(tabGroup_, &QButtonGroup::idClicked, this, &ChannelBar::tabClicked);
+    tabs_ = new synapsys::ui::TabStrip(QStringLiteral("channelBarTabs"), QStringLiteral("channelBarTab"), 2, false, this);
+    tabs_->setContentsMargins(3, 3, 3, 3);
+    connect(tabs_->group(), &QButtonGroup::idClicked, this, &ChannelBar::tabClicked);
 
     tabs_->hide();
     row->addWidget(tabs_, 0, Qt::AlignVCenter);
@@ -444,11 +431,11 @@ void ChannelBar::showMoreMenu() {
     for (int i = 0; folded && i < tabNames_.size(); ++i) {
         QAction* view = menu->addAction(synapsys::ui::literalMnemonic(tabNames_[i]));
         view->setCheckable(true);
-        view->setChecked(tabGroup_->checkedId() == i);
+        view->setChecked(tabs_->group()->checkedId() == i);
 
         // As if its tab were clicked: the same signal, the tab ticked for when the bar is wide again.
         connect(view, &QAction::triggered, this, [this, i] {
-            if (QAbstractButton* tab = tabGroup_->button(i)) tab->click();
+            if (QAbstractButton* tab = tabs_->group()->button(i)) tab->click();
         });
     }
 
@@ -607,32 +594,17 @@ void ChannelBar::setFriends(const QString& title, const QStringList& tabs, int c
 
     // The tabs made again only when their number changes; new counts are new words on the same buttons, so a tab that
     // has the keyboard's focus keeps it. The current one marked.
-    QList<QAbstractButton*> made = friendTabGroup_->buttons();
+    QList<QAbstractButton*> made = friendTabs_->group()->buttons();
     bool same = made.size() == tabs.size();
-    for (int i = 0; same && i < tabs.size(); ++i) same = friendTabGroup_->button(i) != nullptr;
+    for (int i = 0; same && i < tabs.size(); ++i) same = friendTabs_->group()->button(i) != nullptr;
     if (same) {
         for (int i = 0; i < tabs.size(); ++i)
-            if (friendTabGroup_->button(i)->text() != tabs[i]) friendTabGroup_->button(i)->setText(tabs[i]);
+            if (friendTabs_->group()->button(i)->text() != tabs[i]) friendTabs_->group()->button(i)->setText(tabs[i]);
     } else {
-        // Out of the row at once, not when deleted: until then the row would be measured with them.
-        for (QAbstractButton* b : made) {
-            friendTabGroup_->removeButton(b);
-            friendTabs_->layout()->removeWidget(b);
-            b->hide();
-            b->deleteLater();
-        }
-        for (int i = 0; i < tabs.size(); ++i) {
-            auto* tab = new synapsys::ui::BoldSafe<QPushButton>(tabs[i], friendTabs_);
-            tab->setObjectName(QStringLiteral("channelBarFriendTab"));
-            tab->setCheckable(true);
-            tab->setCursor(Qt::PointingHandCursor);
-            tab->setFocusPolicy(Qt::TabFocus);
-            tab->setAutoDefault(false);
-            friendTabGroup_->addButton(tab, i);
-            friendTabs_->layout()->addWidget(tab);
-        }
+        friendTabs_->clear();
+        for (int i = 0; i < tabs.size(); ++i) friendTabs_->addTab(tabs[i], i);
     }
-    if (QAbstractButton* tab = friendTabGroup_->button(current)) tab->setChecked(true);
+    if (QAbstractButton* tab = friendTabs_->group()->button(current)) tab->setChecked(true);
 
     friendTabs_->show();
     addFriend_->show();
@@ -645,8 +617,8 @@ void ChannelBar::setFriends(const QString& title, const QStringList& tabs, int c
 
 QList<QPushButton*> ChannelBar::friendTabs() const {
     QList<QPushButton*> out;
-    for (QAbstractButton* b : friendTabGroup_->buttons()) out << static_cast<QPushButton*>(b);
-    std::sort(out.begin(), out.end(), [this](QPushButton* a, QPushButton* b) { return friendTabGroup_->id(a) < friendTabGroup_->id(b); });
+    for (QAbstractButton* b : friendTabs_->group()->buttons()) out << static_cast<QPushButton*>(b);
+    std::sort(out.begin(), out.end(), [this](QPushButton* a, QPushButton* b) { return friendTabs_->group()->id(a) < friendTabs_->group()->id(b); });
     return out;
 }
 
@@ -904,17 +876,9 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
     if (names != tabNames_ || icons != tabIcons_) {
         tabNames_ = names;
         tabIcons_ = icons;
-        // Out of the row at once, not when deleted: until then the row would be measured with them.
-        for (QAbstractButton* b : tabGroup_->buttons()) {
-            tabGroup_->removeButton(b);
-            tabs_->layout()->removeWidget(b);
-            b->hide();
-            b->deleteLater();
-        }
-
+        tabs_->clear();
         for (int i = 0; i < names.size(); ++i) {
-            auto* tab = new synapsys::ui::BoldSafe<QPushButton>(names[i], tabs_);
-            tab->setObjectName(QStringLiteral("channelBarTab"));
+            QPushButton* tab = tabs_->addTab(names[i], i);
             if (i < icons.size()) {
                 tab->setText(QString());
                 tab->setIcon(synapsys::ui::themedIcon(icons[i]));
@@ -923,15 +887,10 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
                 tab->setAccessibleName(names[i]);
                 tab->setProperty("iconOnly", true);
             }
-            tab->setCheckable(true);
-            tab->setCursor(Qt::PointingHandCursor);
-            tab->setFocusPolicy(Qt::NoFocus);
-            tabGroup_->addButton(tab, i);
-            tabs_->layout()->addWidget(tab);
         }
     }
 
-    if (QAbstractButton* picked = tabGroup_->button(current)) picked->setChecked(true);
+    if (QAbstractButton* picked = tabs_->group()->button(current)) picked->setChecked(true);
     applyCompact();
     refit();
 }
@@ -974,7 +933,7 @@ void ChannelBar::placeNavigator() {
 }
 
 int ChannelBar::currentTab() const {
-    return tabNames_.isEmpty() ? -1 : tabGroup_->checkedId();
+    return tabNames_.isEmpty() ? -1 : tabs_->group()->checkedId();
 }
 
 void ChannelBar::setPath(const QStringList& places) {

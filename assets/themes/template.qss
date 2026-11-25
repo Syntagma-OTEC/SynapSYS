@@ -1617,9 +1617,14 @@ QFrame#channelsPage > QTreeView#favouritesTree {
     padding: 4px 4px 0px 4px;
 }
 
+/* A tab row with no look of its own lets what is under it show. */
+QWidget[tabStrip="true"] {
+    background: transparent;
+}
+
 /* The two tabs sit on one card like the panels around them; only the
    chosen one is filled in. */
-QPushButton[class="sidebarTab"] {
+QPushButton#sidebarTab {
     background-color: transparent;
     color: @text-muted@;
     border: none;
@@ -1630,12 +1635,12 @@ QPushButton[class="sidebarTab"] {
     min-height: 0;
 }
 
-QPushButton[class="sidebarTab"]:hover {
+QPushButton#sidebarTab:hover {
     background-color: @bg-elevated@;
     color: @text-primary@;
 }
 
-QPushButton[class="sidebarTab"]:checked {
+QPushButton#sidebarTab:checked {
     background-color: @hover-surface@;
     color: @text-bright@;
     font-weight: 600;
