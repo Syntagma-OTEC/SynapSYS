@@ -99,10 +99,12 @@ private:
 /** @brief The spinner over @p target from now until this goes, for work that holds the event loop. */
 class BusyScope {
 public:
+    Q_DISABLE_COPY(BusyScope)
     explicit BusyScope(QWidget* target);
     ~BusyScope();
-    BusyScope(const BusyScope&) = delete;
-    BusyScope& operator=(const BusyScope&) = delete;
+
+    /** @brief One turn of the spinner mid-work, inside a scope: paints and timers, no input, no network. */
+    static void breathe();
 
 private:
     QPointer<BusyOverlay> overlay_;

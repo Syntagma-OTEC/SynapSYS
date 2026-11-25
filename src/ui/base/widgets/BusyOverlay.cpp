@@ -5,6 +5,7 @@
 
 #include <QEvent>
 #include <QGraphicsOpacityEffect>
+#include <QCoreApplication>
 #include <QLabel>
 #include <QPainter>
 #include <QPropertyAnimation>
@@ -199,4 +200,8 @@ BusyScope::BusyScope(QWidget* target) : overlay_(new BusyOverlay(target)) {
 
 BusyScope::~BusyScope() {
     if (overlay_) overlay_->deleteLater();
+}
+
+void BusyScope::breathe() {
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents | QEventLoop::ExcludeSocketNotifiers);
 }

@@ -39,6 +39,13 @@ namespace synapsys::ui::reflexes {
             using QObject::QObject;
             EditorContext ctx;
         };
+        /** @return A segmented switch of two halves, the first or the second one on. */
+        QWidget* twoHalves(QWidget* parent, QPushButton*& first, QPushButton*& second, const QString& a, const QString& b) {
+            auto* segments = synapsys::ui::TabStrip::segmented(parent);
+            first = segments->addTab(a);
+            second = segments->addTab(b);
+            return segments;
+        }
     }
 
     LookEditor::LookEditor(EditorContext* ctx, const QJsonObject& step, int depth, QWidget* parent)
@@ -56,9 +63,7 @@ namespace synapsys::ui::reflexes {
 
         // Plain or a card, as one switch in two halves.
         auto* looks = new FieldGrid(this);
-        auto* style = synapsys::ui::TabStrip::segmented(this);
-        plain_ = style->addTab(text("look.plain"));
-        card_ = style->addTab(text("look.card"));
+        QWidget* style = twoHalves(this, plain_, card_, text("look.plain"), text("look.card"));
         looks->addField(text("look.style"), style);
         v->addWidget(looks);
 
@@ -158,7 +163,7 @@ namespace synapsys::ui::reflexes {
         });
 
         (step.value("style").toString() == QLatin1String("card") ? card_ : plain_)->setChecked(true);
-        connect(style->group(), &QButtonGroup::idClicked, this, [this] {
+        connect(static_cast<synapsys::ui::TabStrip*>(style)->group(), &QButtonGroup::idClicked, this, [this] {
             refresh();
             emit this->changed();
         });
@@ -239,13 +244,6 @@ namespace synapsys::ui::reflexes {
             return remove;
         }
 
-        /** @return A segmented switch of two halves, the first or the second one on. */
-        QWidget* twoHalves(QWidget* parent, QPushButton*& first, QPushButton*& second, const QString& a, const QString& b) {
-            auto* segments = synapsys::ui::TabStrip::segmented(parent);
-            first = segments->addTab(a);
-            second = segments->addTab(b);
-            return segments;
-        }
     }
 
     void LookEditor::addButton(const QJsonObject& button) {

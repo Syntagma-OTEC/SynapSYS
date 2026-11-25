@@ -29,7 +29,6 @@
 #include "src/session/ClientSession.h"
 #include "src/media/AnimatedPicture.h"
 #include "src/crypto/AuthUtils.h"
-#include "src/ui/base/widgets/BusyOverlay.h"
 #include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
 #include "src/media/PictureMovie.h"
@@ -162,13 +161,11 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
         showNotice(this, Notice::Warning, tr("label.validationFailedTitle"), tr("errorMsg.credentialUnavailable"));
     });
 
-    // The form holds the profile and security sections; they move into the
-    // page's list below, and the form stays behind, empty.
+    // The form holds the profile and security sections; they move into the page's list below.
     ui->setupUi(form_);
     form_->hide();
 
-    // The picture the server holds is base64, not a file; decoded through
-    // the one strict decoder, like every picture from the roster.
+    // The server's picture is base64, decoded through the one strict decoder like every roster picture.
     if (!currentUser.profilePicture().isEmpty()) {
         const QByteArray bytes = QByteArray::fromBase64(currentUser.profilePicture().toLatin1());
         const QImage decoded = AvatarCache::decodeUntrusted(bytes);
@@ -194,11 +191,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
             this, &UserSettingsPage::onSavePasswordButtonClicked);
 
     // A save whose connection ended gets no answer: not left waiting for one.
-    connect(&socketManager, &SocketManager::connectionEnded, this, [this] {
-        pendingSave_ = PendingSave::None;
-        bannerLater_.clear();
-        updateSaveButtons();
-    });
+    connect(&socketManager, &SocketManager::connectionEnded, this, &UserSettingsPage::onUpdateFailed);
 
     // Said where it was asked, beside the button: a dialog for every save
     // is one more thing to dismiss.
@@ -241,6 +234,7 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
 
     // Every field exists now: the cards are built from them.
     addFormCards();
+    BusyScope::breathe();
     addDeviceSections();
     addAboutSection();
     seedPreview();
@@ -1005,6 +999,12 @@ void UserSettingsPage::onUpdateSucceeded() {
     }
 }
 
+QString UserSettingsPage::currentPasswordOrSay() {
+    const QString current = ui->currentPasswordLineEdit->text();
+    if (current.trimmed().isEmpty()) showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
+    return current.trimmed().isEmpty() ? QString() : current;
+}
+
 void UserSettingsPage::onUpdateFailed() {
     pendingSave_ = PendingSave::None;
     bannerLater_.clear();
@@ -1174,11 +1174,8 @@ void UserSettingsPage::chooseOwnApoptosisCode() {
 }
 
 void UserSettingsPage::onRegenerateBackupCodesClicked() {
-    const QString current = ui->currentPasswordLineEdit->text();
-    if (current.trimmed().isEmpty()) {
-        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
-        return;
-    }
+    const QString current = currentPasswordOrSay();
+    if (current.isEmpty()) return;
 
     // Asked first; the credential is derived once it is confirmed.
     askToConfirm(this, tr("label.regenerateBackupCodesConfirmTitle"), tr("label.regenerateBackupCodesConfirmBody"), [this, current] {
@@ -1187,11 +1184,8 @@ void UserSettingsPage::onRegenerateBackupCodesClicked() {
 }
 
 void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
-    const QString current = ui->currentPasswordLineEdit->text();
-    if (current.trimmed().isEmpty()) {
-        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
-        return;
-    }
+    const QString current = currentPasswordOrSay();
+    if (current.isEmpty()) return;
 
     askToConfirm(this, tr("label.regenerateRecoveryPhraseConfirmTitle"), tr("label.regenerateRecoveryPhraseConfirmBody"), [this, current] {
         sendWithCredential(current, [this](const QString& hash) { emit recoveryProvisionRequested(hash); });
@@ -1201,11 +1195,8 @@ void UserSettingsPage::onRegenerateRecoveryPhraseClicked() {
 void UserSettingsPage::onReplaceLocalKeysClicked() {
     if (replacingKeys_ || pendingSave_ == PendingSave::Password || passwordDeriving_) return;
 
-    const QString current = ui->currentPasswordLineEdit->text();
-    if (current.trimmed().isEmpty()) {
-        showNotice(this, Notice::Warning, tr("label.missingInfoTitle"), tr("errorMsg.currentPasswordRequired"));
-        return;
-    }
+    const QString current = currentPasswordOrSay();
+    if (current.isEmpty()) return;
 
     // Asked first; the new key is made under the password once it is confirmed, and the vault checks it.
     askToConfirm(this, tr("label.replaceLocalKeysConfirmTitle"), tr("label.replaceLocalKeysConfirmBody"), [this, current] {

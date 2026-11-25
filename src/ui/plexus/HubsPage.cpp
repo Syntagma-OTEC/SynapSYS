@@ -59,7 +59,7 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
 
     // The rows scroll, the note stays at the foot; the tree's rows keep 4 px of their own from the sides.
     auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(4, 0, 4, 8);
+    v->setContentsMargins(4, 4, 4, 8);
     v->setSpacing(0);
 
     scroll_ = new QScrollArea(this);

@@ -254,6 +254,7 @@ int SettingsPage::addHeading(const QString& text, bool title) {
 }
 
 int SettingsPage::addSection(QWidget* content, const QString& title, const QString& icon) {
+    BusyScope::breathe();
     // Each section scrolls by itself, so a tall one never pushes the page out of the window.
     auto* scroll = new QScrollArea(stack_);
     scroll->setObjectName("pageSection");

@@ -43,6 +43,7 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     members_  = new MembersSection(members, session_);
     invites_  = new InvitesSection;
     reflexes_ = new ReflexesSection(channels, session_);
+    BusyScope::breathe();
     plexus_   = new PlexusSection;
     plexus_->setHomeName(serverName);
     hubs_     = new HubSection;

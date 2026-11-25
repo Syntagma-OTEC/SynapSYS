@@ -5992,6 +5992,11 @@ QPushButton#reflexSegment {
     font-weight: @type-meta-weight@;
 }
 
+/* The roles dialog's symbols: a size up from the usual 16 px. */
+QWidget#reflexSegments QPushButton#reflexSegment {
+    qproperty-iconSize: 20px 20px;
+}
+
 QPushButton#reflexSegment:hover {
     color: @text-primary@;
 }

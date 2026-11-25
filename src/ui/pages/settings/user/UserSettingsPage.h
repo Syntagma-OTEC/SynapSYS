@@ -219,6 +219,9 @@ private slots:
     void onDeleteAccountClicked();
 
 private:
+    /** @return The current password, or nothing after saying that it is needed. */
+    QString currentPasswordOrSay();
+
     /** @brief Holds each picture's field as tall as its button and wrapped line need at its width. */
     void holdPictureFields();
 

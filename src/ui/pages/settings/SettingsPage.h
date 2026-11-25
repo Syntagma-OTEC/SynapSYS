@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "src/ui/base/widgets/BusyOverlay.h"
 #include "src/ui/shell/Page.h"
 
 #include <QPointer>
