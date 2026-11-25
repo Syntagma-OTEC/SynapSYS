@@ -72,7 +72,7 @@ class HubBanners;
 namespace synapsys::ui {
     class ChatColumn;
     class ChatColumns;
-    class ComposerNotice;
+    class Banner;
     enum class ModerationTone;
 }
 
@@ -188,7 +188,7 @@ public:
     void setSyncGapShown(bool shown);
 
     /** @return The gap banner, for the UI harness. */
-    QFrame* syncGapBanner() const { return syncGapBanner_; }
+    synapsys::ui::Banner* syncGapBanner() const { return syncGapBanner_; }
 
     /**
      * @brief Shows or hides the quiet "Not verified yet" banner over a conversation.
@@ -197,7 +197,7 @@ public:
     void setFirstContactShown(bool shown, const QString& peerName = QString(), bool remote = false);
 
     /** @return The unverified banner, for the UI harness. */
-    QFrame* firstContactBanner() const { return firstContactBanner_; }
+    synapsys::ui::Banner* firstContactBanner() const { return firstContactBanner_; }
 
     /** @brief What the key log banner over a conversation says. */
     enum class KeyLogBanner {
@@ -223,7 +223,7 @@ public:
     KeyLogBanner keyLogBanner() const { return keyLogBanner_; }
 
     /** @return The key log alarm, for the UI harness. */
-    QFrame* keyLogAlarm() const { return keyLogAlarm_; }
+    synapsys::ui::Banner* keyLogAlarm() const { return keyLogAlarm_; }
 
     /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
     void showMessages();
@@ -236,8 +236,8 @@ public:
      */
     void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action = QString());
 
-    /** @return The notice in the composer's place, for its button's clicks. */
-    synapsys::ui::ComposerNotice* composerNotice() const { return composerNotice_; }
+    /** @return The composer notice's button, for its clicks. */
+    QPushButton* composerNoticeAction() const { return composerNoticeAction_; }
 
     /** @brief The composer back in place of the notice. */
     void clearComposerNotice();
@@ -506,26 +506,20 @@ private:
     SwitchingPanel* switchingPanel_ = nullptr;
     SwitchingRows*  switchingRows_  = nullptr;
     ServerColumn*   serverColumn_   = nullptr;
-    synapsys::ui::ComposerNotice* composerNotice_ = nullptr;
-    QFrame* syncGapBanner_ = nullptr;
-    QFrame* keyLogAlarm_ = nullptr;
-    QLabel* keyLogAlarmIcon_ = nullptr;
-    QLabel* keyLogAlarmTitle_ = nullptr;
-    QLabel* keyLogAlarmText_ = nullptr;
+    synapsys::ui::Banner* composerNotice_ = nullptr;
+    QPushButton* composerNoticeAction_ = nullptr;
+    synapsys::ui::Banner* syncGapBanner_ = nullptr;
+    synapsys::ui::Banner* keyLogAlarm_ = nullptr;
     QPushButton* keyLogAlarmDetails_ = nullptr;
     QString keyLogAlarmPeer_;
     QString keyLogAlarmServer_;   ///< The linked server the alarm is about; empty for this one.
     KeyLogBanner keyLogBanner_ = KeyLogBanner::Hidden;
-    QFrame* firstContactBanner_ = nullptr;
+    synapsys::ui::Banner* firstContactBanner_ = nullptr;
     QPushButton* firstContactDismiss_ = nullptr;   ///< The banner's cross; hidden for a linked server's person.
     bool firstContactRemote_ = false;              ///< The banner shows the stronger nudge for a linked server's person.
-    QLabel* firstContactIcon_ = nullptr;
-    QLabel* firstContactText_ = nullptr;
     QPushButton* firstContactCompare_ = nullptr;
     QString firstContactPeer_;
     bool firstContactWanted_ = false;   ///< Asked for; shown unless the conversation's call is up.
-    QLabel* syncGapIcon_ = nullptr;
-    QLabel* syncGapText_ = nullptr;
     bool            composerWanted_ = true;   ///< False in an announcements channel, which has no composer.
     bool            noticeWanted_ = false;    ///< A time-out or lock closes the composer; see setComposerNotice().
     CommandForm*    commandForm_ = nullptr;

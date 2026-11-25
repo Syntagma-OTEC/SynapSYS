@@ -34,6 +34,8 @@
 #include <QImage>
 #include <QUrl>
 
+#include <QTextDocument>
+
 #include <algorithm>
 
 namespace {
@@ -260,6 +262,14 @@ DynQTextEdit::DynQTextEdit(QWidget* parent)
     layoutOverlays();
 }
 
+int DynQTextEdit::oneLineHeight() const {
+    QTextDocument line;
+    line.setDefaultFont(document()->defaultFont());
+    line.setDocumentMargin(document()->documentMargin());
+    line.setPlainText(QStringLiteral(" "));
+    return std::max(kCollapsedHeight, int(line.size().height()) + kTextPad);
+}
+
 QSize DynQTextEdit::sizeHint() const {
     // The banner is added to every bound, the floor included. Leaving it out of
     // the floor let the text area collapse to a fraction of a line while an edit
@@ -267,7 +277,7 @@ QSize DynQTextEdit::sizeHint() const {
     // No width of its own: it takes what the row leaves it. Its current width here made the row
     // squeeze the side columns to keep it, and kept the window from getting narrower.
     const int banner = overlayHeight();
-    const int h = document()->size().height() + 12 + banner;
+    const int h = document()->size().height() + kTextPad + banner;
     return QSize(kMinimumWidth, qBound(kCollapsedHeight + banner, h, 300 + banner));
 }
 

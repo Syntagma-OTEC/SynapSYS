@@ -1,15 +1,14 @@
 /**
  * @file ModerationNotice.h
- * @brief The channel bar's slow mode and lock chips, and the notice that stands in for the composer.
+ * @brief The channel bar's slow mode and lock chips, and the icon a moderation notice shows.
  * @author SashexSRB
  *
- * Both paint themselves: a tint of the warning colour over whatever is under
- * them, which the theme's flat colours can't say, and which stays right over
+ * The chip paints itself: a tint of the warning colour over whatever is under
+ * it, which the theme's flat colours can't say, and which stays right over
  * a wallpaper.
  */
 #pragma once
 
-#include <QPushButton>
 #include <QWidget>
 
 namespace synapsys::ui {
@@ -50,45 +49,7 @@ namespace synapsys::ui {
         QString text_;
     };
 
-    /**
-     * @class ComposerNotice
-     * @brief Why the composer is closed and until when, where the composer was.
-     */
-    class ComposerNotice : public QWidget {
-        Q_OBJECT
-    public:
-        explicit ComposerNotice(QWidget* parent = nullptr);
-
-        /**
-         * @brief Sets what it says.
-         * @param tone Locked, TimedOut, Blocking or BlockedBy.
-         * @param text Plain text; it wraps.
-         * @param action A button's words, such as Unblock; none when empty. Its clicks are actionClicked().
-         */
-        void setNotice(ModerationTone tone, const QString& text, const QString& action = QString());
-
-        bool hasHeightForWidth() const override { return true; }
-        int heightForWidth(int width) const override;
-        QSize sizeHint() const override;
-
-    signals:
-        /** @brief The notice's button was clicked. */
-        void actionClicked();
-
-    protected:
-        void paintEvent(QPaintEvent* event) override;
-        void resizeEvent(QResizeEvent* event) override;
-
-    private:
-        /** @return Where the text goes in a rectangle of the notice's size. */
-        QRect textRect(const QRect& all) const;
-
-        /** @brief Puts the button at the right, centred on the notice's height. */
-        void placeAction();
-
-        QPushButton* action_ = nullptr;
-        ModerationTone tone_ = ModerationTone::Locked;
-        QString text_;
-    };
+    /** @return The icon for @p tone: the clock, the crossed pen or the barred circle. */
+    QStringView moderationIcon(ModerationTone tone);
 
 }

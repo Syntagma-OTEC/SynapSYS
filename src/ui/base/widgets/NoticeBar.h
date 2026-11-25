@@ -10,16 +10,13 @@
 
 #pragma once
 
-#include <QFrame>
-
-class QLabel;
-class QPushButton;
+#include "src/ui/base/panels/Banner.h"
 
 /**
  * @class NoticeBar
  * @brief One notice at a time, hidden until shown and again once answered.
  */
-class NoticeBar : public QFrame {
+class NoticeBar : public synapsys::ui::Banner {
     Q_OBJECT
 public:
     /**
@@ -46,13 +43,7 @@ signals:
     /** @brief The action was chosen; the bar has hidden. */
     void acted();
 
-protected:
-    /** @brief Paints the shield. */
-    void paintEvent(QPaintEvent* event) override;
-
 private:
-    QLabel* title_ = nullptr;
-    QLabel* body_ = nullptr;
     QPushButton* later_ = nullptr;
     QPushButton* action_ = nullptr;
     QString key_;

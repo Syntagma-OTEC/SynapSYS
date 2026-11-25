@@ -107,109 +107,34 @@ void ChatPage::buildMiddle() {
     dmCallPanel_->hide();
     messages->addWidget(dmCallPanel_, 3);
     // Over every conversation while the server's key log contradicts itself: red, above
-    // the unverified banner, never dismissible; 12 px 14 px, the shield, the title over the words, Details.
-    keyLogAlarm_ = new QFrame(messagesPage_);
-    keyLogAlarm_->setObjectName(QStringLiteral("keyLogAlarm"));
-    auto* alarm = new QHBoxLayout(keyLogAlarm_);
-    alarm->setContentsMargins(14, 12, 14, 12);
-    alarm->setSpacing(12);
-    keyLogAlarmIcon_ = new QLabel(keyLogAlarm_);
-    keyLogAlarmIcon_->setObjectName(QStringLiteral("keyLogAlarmIcon"));
-    keyLogAlarmIcon_->setFixedSize(20, 20);
-    auto* alarmWords = new QVBoxLayout;
-    alarmWords->setContentsMargins(0, 0, 0, 0);
-    alarmWords->setSpacing(2);
-    keyLogAlarmTitle_ = new QLabel(keyLogAlarm_);
-    keyLogAlarmTitle_->setObjectName(QStringLiteral("keyLogAlarmTitle"));
-    keyLogAlarmTitle_->setWordWrap(true);
-    keyLogAlarmTitle_->setTextFormat(Qt::PlainText);
-    keyLogAlarmText_ = new QLabel(keyLogAlarm_);
-    keyLogAlarmText_->setObjectName(QStringLiteral("keyLogAlarmText"));
-    keyLogAlarmText_->setWordWrap(true);
-    keyLogAlarmText_->setTextFormat(Qt::PlainText);
-    alarmWords->addWidget(keyLogAlarmTitle_);
-    alarmWords->addWidget(keyLogAlarmText_);
-    keyLogAlarmDetails_ = new QPushButton(keyLogAlarm_);
-    keyLogAlarmDetails_->setObjectName(QStringLiteral("keyLogAlarmDetails"));
-    keyLogAlarmDetails_->setCursor(Qt::PointingHandCursor);
-    alarm->addWidget(keyLogAlarmIcon_, 0, Qt::AlignVCenter);
-    alarm->addLayout(alarmWords, 1);
-    alarm->addWidget(keyLogAlarmDetails_, 0, Qt::AlignVCenter);
-    keyLogAlarm_->hide();
+    // the unverified banner, never dismissible; the shield, the title over the words, Details.
+    keyLogAlarm_ = new synapsys::ui::Banner(QStringLiteral("keyLogAlarm"), messagesPage_);
+    keyLogAlarmDetails_ = keyLogAlarm_->addButton();
     messages->addWidget(keyLogAlarm_);
     connect(keyLogAlarmDetails_, &QPushButton::clicked, this, &ChatPage::keyLogAlarmDetailsClicked);
-    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
-        setKeyLogBanner(keyLogBanner_, keyLogAlarmPeer_, keyLogAlarmServer_);
-    });
 
-    // Over a conversation not verified yet: quiet, above the gap banner; 8 px 10 px 8 px 14 px,
-    // the shield, the words, Compare and the cross.
-    firstContactBanner_ = new QFrame(messagesPage_);
-    firstContactBanner_->setObjectName(QStringLiteral("firstContactBanner"));
-    auto* first = new QHBoxLayout(firstContactBanner_);
-    first->setContentsMargins(14, 8, 10, 8);
-    first->setSpacing(10);
-    firstContactIcon_ = new QLabel(firstContactBanner_);
-    firstContactIcon_->setObjectName(QStringLiteral("firstContactIcon"));
-    firstContactIcon_->setFixedSize(16, 16);
-    firstContactText_ = new QLabel(firstContactBanner_);
-    firstContactText_->setObjectName(QStringLiteral("firstContactText"));
-    firstContactText_->setWordWrap(true);
-    firstContactText_->setTextFormat(Qt::PlainText);
-    firstContactCompare_ = new QPushButton(firstContactBanner_);
-    firstContactCompare_->setObjectName(QStringLiteral("firstContactCompare"));
-    firstContactCompare_->setProperty("class", "secondary");
-    firstContactCompare_->setCursor(Qt::PointingHandCursor);
-    auto* dismiss = new QPushButton(firstContactBanner_);
-    firstContactDismiss_ = dismiss;
-    dismiss->setObjectName(QStringLiteral("firstContactDismiss"));
-    dismiss->setFixedSize(32, 32);
-    dismiss->setIconSize(QSize(14, 14));
-    dismiss->setIcon(synapsys::ui::themedIcon(u"close"));
-    dismiss->setCursor(Qt::PointingHandCursor);
-    dismiss->setToolTip(tr("tooltip.firstContactDismiss"));
-    dismiss->setAccessibleName(dismiss->toolTip());
-    first->addWidget(firstContactIcon_, 0, Qt::AlignVCenter);
-    first->addWidget(firstContactText_, 1);
-    first->addWidget(firstContactCompare_, 0, Qt::AlignVCenter);
-    first->addWidget(dismiss, 0, Qt::AlignVCenter);
-    firstContactBanner_->hide();
+    // Over a conversation not verified yet: quiet, above the gap banner; the shield, the words, Compare and the cross.
+    firstContactBanner_ = new synapsys::ui::Banner(QStringLiteral("firstContactBanner"), messagesPage_);
+    firstContactCompare_ = firstContactBanner_->addButton();
+    firstContactDismiss_ = firstContactBanner_->addDismiss(tr("tooltip.firstContactDismiss"));
     messages->addWidget(firstContactBanner_);
     dmCallPanel_->installEventFilter(this);
     connect(firstContactCompare_, &QPushButton::clicked, this, &ChatPage::firstContactCompareClicked);
-    connect(dismiss, &QPushButton::clicked, this, &ChatPage::firstContactDismissClicked);
-    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
-        if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_, firstContactRemote_);
-    });
+    connect(firstContactDismiss_, &QPushButton::clicked, this, &ChatPage::firstContactDismissClicked);
 
-    // Over a kept conversation while some entries of another device are missing; 10 px 14 px, the icon and the words.
-    syncGapBanner_ = new QFrame(messagesPage_);
-    syncGapBanner_->setObjectName(QStringLiteral("syncGapBanner"));
-    auto* gap = new QHBoxLayout(syncGapBanner_);
-    gap->setContentsMargins(14, 10, 14, 10);
-    gap->setSpacing(10);
-    syncGapIcon_ = new QLabel(syncGapBanner_);
-    syncGapIcon_->setObjectName(QStringLiteral("syncGapIcon"));
-    syncGapIcon_->setFixedSize(18, 18);
-    syncGapText_ = new QLabel(syncGapBanner_);
-    syncGapText_->setObjectName(QStringLiteral("syncGapText"));
-    syncGapText_->setWordWrap(true);
-    syncGapText_->setTextFormat(Qt::PlainText);
-    gap->addWidget(syncGapIcon_, 0, Qt::AlignVCenter);
-    gap->addWidget(syncGapText_, 1);
-    syncGapBanner_->hide();
+    // Over a kept conversation while some entries of another device are missing: the icon and the words.
+    syncGapBanner_ = new synapsys::ui::Banner(QStringLiteral("syncGapBanner"), messagesPage_);
+    syncGapBanner_->setLook(synapsys::ui::Tone::Warning, u"alert-circle");
     messages->addWidget(syncGapBanner_);
-    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, [this] {
-        if (!syncGapBanner_->isHidden()) setSyncGapShown(true);
-    });
 
     for (QWidget* w : std::initializer_list<QWidget*>{ ui_->listMessages, ui_->lblTypingIndicator, ui_->inputMessage }) {
         middle->removeWidget(w);
         messages->addWidget(w, w == ui_->listMessages ? 1 : 0);
     }
     hubBanners_->setList(ui_->listMessages);
-    composerNotice_ = new synapsys::ui::ComposerNotice(messagesPage_);
-    composerNotice_->hide();
+    composerNotice_ = new synapsys::ui::Banner(QStringLiteral("composerNotice"), messagesPage_);
+    composerNoticeAction_ = composerNotice_->addButton();
+    composerNotice_->layout()->setContentsMargins(14, 7, 14, 7);   // with its button, still the composer's height
     messages->addWidget(composerNotice_);
     commandForm_ = new CommandForm(messagesPage_);
     commandForm_->hide();
@@ -301,7 +226,14 @@ void ChatPage::setChatBeside(bool beside) {
 }
 
 void ChatPage::setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action) {
-    composerNotice_->setNotice(tone, text, action);
+    using synapsys::ui::ModerationTone;
+    using synapsys::ui::Tone;
+    const Tone look = tone == ModerationTone::Blocking ? Tone::Quiet : tone == ModerationTone::TimedOut ? Tone::Warning : Tone::Danger;
+    composerNotice_->setLook(look, synapsys::ui::moderationIcon(tone), 16);
+    composerNotice_->setWords(QString(), text);
+    composerNotice_->setMinimumHeight(ui_->inputMessage->oneLineHeight());
+    composerNoticeAction_->setText(action);
+    composerNoticeAction_->setVisible(!action.isEmpty());
     noticeWanted_ = true;
     refreshComposer();
 }
@@ -650,12 +582,7 @@ PanelButton* ChatPage::addControl(const QString& svg, const QString& objectName)
 }
 
 void ChatPage::setSyncGapShown(bool shown) {
-    if (shown) {
-        syncGapText_->setText(tr("label.syncGap"));
-        syncGapIcon_->setPixmap(synapsys::ui::iconPixmap(u"alert-circle", 18,
-                                                         synapsys::theme::ThemeColors::instance().color(QStringLiteral("warning-icon")),
-                                                         devicePixelRatioF()));
-    }
+    syncGapBanner_->setWords(QString(), tr("label.syncGap"));
     syncGapBanner_->setVisible(shown);
 }
 
@@ -671,26 +598,15 @@ void ChatPage::setFirstContactShown(bool shown, const QString& peerName, bool re
         firstContactPeer_ = peerName;
         firstContactRemote_ = remote;
 
-        // A linked server's person: the stronger nudge, 10 px 14 px, the shield with its tick,
+        // A linked server's person: the stronger nudge, the shield with its tick,
         // "Compare safety words", no cross: it stays until the words are compared.
-        firstContactBanner_->setProperty("remote", remote);
-        firstContactText_->setProperty("remote", remote);
-        firstContactCompare_->setProperty("remote", remote);
-        for (QWidget* w : std::initializer_list<QWidget*>{ firstContactBanner_, firstContactText_, firstContactCompare_ }) {
-            synapsys::ui::repolish(w);
-        }
-        firstContactBanner_->layout()->setContentsMargins(14, remote ? 10 : 8, remote ? 14 : 10, remote ? 10 : 8);
-        firstContactIcon_->setFixedSize(remote ? 18 : 16, remote ? 18 : 16);
+        firstContactBanner_->setLook(remote ? synapsys::ui::Tone::Info : synapsys::ui::Tone::Quiet, remote ? u"shield-check" : u"shield",
+                                     remote ? 18 : 16);
         firstContactDismiss_->setVisible(!remote);
 
         // One call: a name holding "%2" stays a name.
-        firstContactText_->setText(remote ? tr("label.plexusNudge").arg(peerName) : tr("label.firstContactBanner").arg(peerName));
+        firstContactBanner_->setWords(QString(), remote ? tr("label.plexusNudge").arg(peerName) : tr("label.firstContactBanner").arg(peerName));
         firstContactCompare_->setText(remote ? tr("button.plexusCompare") : tr("button.firstContactCompare"));
-        const auto& colors = synapsys::theme::ThemeColors::instance();
-        firstContactIcon_->setPixmap(remote ? synapsys::ui::iconPixmap(u"shield-check", 18, colors.color(QStringLiteral("chip-on-text")),
-                                                                       devicePixelRatioF())
-                                            : synapsys::ui::iconPixmap(u"shield", 16, colors.color(QStringLiteral("text-muted")),
-                                                                       devicePixelRatioF()));
     }
     firstContactBanner_->setVisible(shown && dmCallPanel_->isHidden());
 }
@@ -706,33 +622,25 @@ void ChatPage::setKeyLogBanner(KeyLogBanner banner, const QString& peerName, con
     const bool warning = banner == KeyLogBanner::CannotVerify;
     keyLogAlarmPeer_ = warning ? QString() : peerName;
     keyLogAlarmServer_ = warning ? QString() : serverName;
-    for (QWidget* part : std::initializer_list<QWidget*>{ keyLogAlarm_, keyLogAlarmTitle_, keyLogAlarmText_, keyLogAlarmDetails_ }) {
-        if (part->property("warning").toBool() == warning) continue;
-        synapsys::ui::setStyleProperty(part, "warning", warning);
-    }
+    keyLogAlarm_->setLook(warning ? synapsys::ui::Tone::Warning : synapsys::ui::Tone::Danger, u"shield-alert", 20);
     if (warning) {
-        keyLogAlarmTitle_->setText(tr("label.keyLogUnprovenTitle"));
-        keyLogAlarmText_->setText(tr("label.keyLogUnprovenText"));
+        keyLogAlarm_->setWords(tr("label.keyLogUnprovenTitle"), tr("label.keyLogUnprovenText"));
     } else if (!serverName.isEmpty()) {
         // A linked server's log: named, in every conversation with its people. One call each.
-        keyLogAlarmTitle_->setText(tr("label.keyLogAlarmTitleLinked").arg(serverName));
-        keyLogAlarmText_->setText(tr("label.keyLogAlarmLinked").arg(serverName));
+        keyLogAlarm_->setWords(tr("label.keyLogAlarmTitleLinked").arg(serverName), tr("label.keyLogAlarmLinked").arg(serverName));
     } else {
-        keyLogAlarmTitle_->setText(tr("label.keyLogAlarmTitle"));
         // One call: a name holding "%2" stays a name.
-        keyLogAlarmText_->setText(peerName.isEmpty() ? tr("label.keyLogAlarmSelf") : tr("label.keyLogAlarmPeer").arg(peerName));
+        keyLogAlarm_->setWords(tr("label.keyLogAlarmTitle"),
+                               peerName.isEmpty() ? tr("label.keyLogAlarmSelf") : tr("label.keyLogAlarmPeer").arg(peerName));
     }
     keyLogAlarmDetails_->setText(tr("button.keyLogAlarmDetails"));
-    keyLogAlarmIcon_->setPixmap(synapsys::ui::iconPixmap(
-        u"shield-alert", 20, synapsys::theme::ThemeColors::instance().color(warning ? QStringLiteral("warning-icon") : QStringLiteral("danger")),
-        devicePixelRatioF()));
     keyLogAlarm_->show();
 }
 
 void ChatPage::retranslateControls() {
     setKeyLogBanner(keyLogBanner_, keyLogAlarmPeer_);
     if (firstContactWanted_) setFirstContactShown(true, firstContactPeer_, firstContactRemote_);
-    syncGapText_->setText(tr("label.syncGap"));
+    syncGapBanner_->setWords(QString(), tr("label.syncGap"));
     searchButton_->setToolTip(tr("tooltip.search"));
     searchButton_->setAccessibleName(tr("tooltip.search"));
     pinsButton_->setToolTip(tr("tooltip.pinnedMessages"));

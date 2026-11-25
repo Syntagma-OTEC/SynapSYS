@@ -4843,24 +4843,124 @@ QLabel#loginSideHeading {
     font-weight: @type-label-weight@;
 }
 
-/* A notice across the top of the conversation: worth acting on, not urgent. */
-QFrame#noticeBar {
-    background-color: @bg-panel@;
-    border: 1px solid @status-idle@;
+/* Banners over a conversation, by tone: notices, the key log alarm, the unverified and gap banners. */
+QFrame[banner="true"] {
     border-radius: 10px;
 }
 
-QFrame#noticeBar QLabel {
+QFrame[banner="true"] QLabel {
     background: transparent;
 }
 
-QLabel#noticeBarTitle {
-    color: @text-bright@;
-    font-weight: 600;
+QLabel#bannerTitle {
+    font-size: @type-meta-size@;
+    font-weight: @type-heading-weight@;
 }
 
-QLabel#noticeBarBody {
-    color: @text-muted@;
+QLabel#bannerText {
+    font-size: @type-meta-size@;
+    font-weight: @type-meta-weight@;
+}
+
+QPushButton#bannerDismiss,
+QPushButton#bannerDismiss:focus {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+    min-height: 0;
+}
+
+QPushButton#bannerDismiss:hover {
+    background-color: @hover-surface@;
+}
+
+QFrame[banner="true"][tone="quiet"] {
+    background-color: @bg-elevated@;
+    border: 1px solid @border@;
+}
+
+QLabel#bannerTitle[tone="quiet"] {
+    color: @text-bright@;
+}
+
+QLabel#bannerText[tone="quiet"] {
+    color: @text-primary@;
+}
+
+QFrame[banner="true"][tone="info"] {
+    background-color: @chip-on-surface@;
+    border: 1px solid @chip-on-border@;
+}
+
+QLabel#bannerTitle[tone="info"],
+QLabel#bannerText[tone="info"] {
+    color: @text-bright@;
+}
+
+QPushButton[class="secondary"][tone="info"] {
+    background-color: @chip-on-border@;
+    color: @text-bright@;
+    border: none;
+}
+
+QPushButton[class="secondary"][tone="info"]:hover {
+    background-color: @border-hover@;
+}
+
+QPushButton[class="secondary"][tone="info"]:focus {
+    border: 2px solid @chip-on-text@;
+    padding: 0 13px;
+}
+
+QFrame[banner="true"][tone="warning"] {
+    background-color: @warning-surface@;
+    border: 1px solid @warning-border@;
+}
+
+QLabel#bannerTitle[tone="warning"],
+QLabel#bannerText[tone="warning"] {
+    color: @warning-text@;
+}
+
+QPushButton[class="secondary"][tone="warning"] {
+    background: transparent;
+    border: 1px solid @warning-border@;
+    color: @warning-text@;
+}
+
+QPushButton[class="secondary"][tone="warning"]:hover {
+    background-color: @warning-border@;
+}
+
+QPushButton[class="secondary"][tone="warning"]:focus {
+    border: 2px solid @warning-icon@;
+    padding: 0 13px;
+}
+
+QFrame[banner="true"][tone="danger"] {
+    background-color: @chip-danger-surface@;
+    border: 1px solid @accent@;
+}
+
+QLabel#bannerTitle[tone="danger"],
+QLabel#bannerText[tone="danger"] {
+    color: @chip-danger-text@;
+}
+
+QPushButton[class="secondary"][tone="danger"] {
+    background: transparent;
+    border: 1px solid @accent@;
+    color: @chip-danger-text@;
+}
+
+QPushButton[class="secondary"][tone="danger"]:hover {
+    background-color: @chip-danger-border@;
+}
+
+QPushButton[class="secondary"][tone="danger"]:focus {
+    border: 2px solid @accent-hover@;
+    padding: 0 13px;
 }
 
 QLabel#loginSideText {
@@ -6532,24 +6632,6 @@ QFrame#settingsCard QLabel#devicesGapLine {
     font-weight: @type-meta-weight@;
 }
 
-/* The gap banner over a kept conversation: some entries of another device not fetched yet. */
-QFrame#syncGapBanner {
-    background-color: @warning-surface@;
-    border: 1px solid @warning-border@;
-    border-radius: 10px;
-}
-
-QFrame#syncGapBanner QLabel#syncGapText {
-    background: transparent;
-    color: @warning-text@;
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
-
-QFrame#syncGapBanner QLabel#syncGapIcon {
-    background: transparent;
-}
-
 /* New message (17g-2b, board PlexusNewDM). */
 QLineEdit#newMessageTo {
     background-color: @bg-base@;
@@ -6852,135 +6934,6 @@ QLabel#contactBadge {
 
 QLabel#contactBadge[match="true"] {
     color: @success-text@;
-}
-
-QFrame#firstContactBanner {
-    background-color: @bg-elevated@;
-    border: 1px solid @border@;
-    border-radius: 10px;
-}
-
-QFrame#firstContactBanner QLabel {
-    background: transparent;
-}
-
-QLabel#firstContactText {
-    color: @text-primary@;
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
-
-QPushButton#firstContactCompare {
-    padding: 0 12px;
-}
-
-QPushButton#firstContactDismiss,
-QPushButton#firstContactDismiss:focus {
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    padding: 0;
-    min-height: 0;
-}
-
-QPushButton#firstContactDismiss:hover {
-    background-color: @hover-surface@;
-}
-
-/* The same banner over a linked server's person's conversation (17g-2b, board PlexusDM): the stronger nudge to compare
-   safety words, in the theme's informational tone, until they are compared. */
-QFrame#firstContactBanner[remote="true"] {
-    background-color: @chip-on-surface@;
-    border: 1px solid @chip-on-border@;
-}
-
-QLabel#firstContactText[remote="true"] {
-    color: @text-bright@;
-}
-
-QPushButton#firstContactCompare[remote="true"] {
-    background-color: @chip-on-border@;
-    color: @text-bright@;
-    border: none;
-}
-
-QPushButton#firstContactCompare[remote="true"]:hover {
-    background-color: @border-hover@;
-}
-
-QPushButton#firstContactCompare[remote="true"]:focus {
-    border: 2px solid @chip-on-text@;
-    padding: 0 10px;
-}
-
-/* The key log alarm (17b-2, board KeyLogAlarm): red over every conversation while the server's log contradicts itself. */
-QFrame#keyLogAlarm {
-    background-color: @chip-danger-surface@;
-    border: 1px solid @accent@;
-    border-radius: 10px;
-}
-
-QFrame#keyLogAlarm QLabel {
-    background: transparent;
-}
-
-QLabel#keyLogAlarmTitle {
-    color: @chip-danger-text@;
-    font-size: @type-meta-size@;
-    font-weight: @type-heading-weight@;
-}
-
-QLabel#keyLogAlarmText {
-    color: @chip-danger-text@;
-    font-size: @type-label-size@;
-    font-weight: @type-meta-weight@;
-}
-
-QPushButton#keyLogAlarmDetails {
-    background: transparent;
-    border: 1px solid @accent@;
-    border-radius: 8px;
-    color: @chip-danger-text@;
-    padding: 0 12px;
-    min-height: 30px;
-    max-height: 30px;
-    font-size: @type-label-size@;
-    font-weight: @type-meta-weight@;
-}
-
-QPushButton#keyLogAlarmDetails:hover {
-    background-color: @chip-danger-border@;
-}
-
-QPushButton#keyLogAlarmDetails:focus {
-    border: 2px solid @accent-hover@;
-    padding: 0 11px;
-    min-height: 28px;
-    max-height: 28px;
-}
-
-/* The same banner in amber while a head of the server's key log waits too long for its proof ("cannot verify"). */
-QFrame#keyLogAlarm[warning="true"] {
-    background-color: @warning-surface@;
-    border: 1px solid @warning-border@;
-}
-
-QLabel#keyLogAlarmTitle[warning="true"],
-QLabel#keyLogAlarmText[warning="true"] {
-    color: @warning-text@;
-}
-
-QPushButton#keyLogAlarmDetails[warning="true"] {
-    border: 1px solid @warning-border@;
-    color: @warning-text@;
-}
-
-QPushButton#keyLogAlarmDetails[warning="true"]:hover {
-    background-color: @warning-border@;
-}
-
-QPushButton#keyLogAlarmDetails[warning="true"]:focus {
-    border: 2px solid @warning-icon@;
 }
 
 /* The key log alarm's Details: both signed heads, each in a box of its own. */

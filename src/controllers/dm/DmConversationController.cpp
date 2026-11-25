@@ -10,6 +10,8 @@
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/BlockedUsers.h"
 #include "src/ui/chat/ModerationNotice.h"
+
+#include <QPushButton>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -547,7 +549,7 @@ void DmConversationController::wireBlockNotice() {
     blockNoticeWired_ = true;
 
     // Unblock, from the notice: for whoever the open conversation is with when it is clicked.
-    connect(uiController_->chatPage()->composerNotice(), &synapsys::ui::ComposerNotice::actionClicked, this, [this] {
+    connect(uiController_->chatPage()->composerNoticeAction(), &QPushButton::clicked, this, [this] {
         // A linked server's person too: by their store key.
         const QString peer = session_->currentDmPeerId();
         if (!peer.isEmpty() && synapsys::network::BlockedUsers::instance().isBlocked(peer))

@@ -189,6 +189,9 @@ public:
     /** @return Whether the text is being put in by setTextQuietly() rather than typed. */
     bool isSettingTextQuietly() const { return settingQuietly_; }
 
+    /** @return The box's height with one line of text: what stands in its place matches it. */
+    int oneLineHeight() const;
+
 signals:
     /**
      * @brief A command was picked from the "/" list; the composer is empty again.
@@ -487,6 +490,8 @@ private:
 
     /** @brief The box's height before any text makes it grow. */
     static constexpr int kCollapsedHeight = 48;
+
+    static constexpr int kTextPad = 12;   ///< Above and below the text, together.
 
     /** @brief The narrowest the box gets: its buttons, and a few words beside them. */
     static constexpr int kMinimumWidth = 200;
