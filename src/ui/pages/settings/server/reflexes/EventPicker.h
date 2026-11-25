@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <QFrame>
+#include "src/ui/base/popups/FloatingPopup.h"
 #include <QString>
 #include <QVector>
 
@@ -20,7 +20,7 @@ namespace synapsys::ui::reflexes {
      * @class EventPicker
      * @brief Event titles with when they happen under them; closes when anything else is clicked.
      */
-    class EventPicker : public QFrame {
+    class EventPicker : public FloatingPopup {
         Q_OBJECT
     public:
         /** @brief One event as listed. Both texts are anyone's: drawn as they are, never as markup. */
@@ -44,10 +44,6 @@ namespace synapsys::ui::reflexes {
     signals:
         /** @brief An event was clicked; the popup has closed. */
         void picked(quint64 id);
-
-    protected:
-        /** @brief Paints the rounded panel. */
-        void paintEvent(QPaintEvent* event) override;
 
     private:
         /** @brief Lists the choices that hold the typed words. */

@@ -24,7 +24,6 @@
 #include <QJsonObject>
 #include <QScreen>
 
-#include <algorithm>
 
 namespace synapsys::controller {
 
@@ -153,19 +152,7 @@ void ReactionController::pick(const QRect& anchor, std::function<void(const QStr
     picker_->adjustSize();
 
     // Above where it was asked from, flush with its left edge; kept on the screen.
-    QPoint at(anchor.left(), anchor.top() - picker_->height() - 4);
-    {
-        // Inside the window it opens over, and no larger than it.
-        const QRect avail = synapsys::ui::popupArea(picker_, anchor.center());
-        synapsys::ui::fitInto(picker_, avail);
-        if (at.y() < avail.top()) at.setY(anchor.bottom() + 4);
-        at.setX(std::clamp(at.x(), avail.left(), std::max(avail.left(), avail.right() - picker_->width())));
-        at.setY(std::clamp(at.y(), avail.top(), std::max(avail.top(), avail.bottom() - picker_->height())));
-    }
-
-    picker_->move(at);
-    picker_->show();
-    picker_->raise();
+    synapsys::ui::openPopup(picker_, QPoint(anchor.left(), anchor.top() - picker_->height() - 4), anchor, anchor.bottom() + 4);
 }
 
 }

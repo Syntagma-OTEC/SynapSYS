@@ -5,13 +5,10 @@
 #include <QScreen>
 #include <QVBoxLayout>
 
-#include <algorithm>
 
 MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* parent)
-    : QWidget(parent), view_(new MemberCardView(session, this))
+    : FloatingPopup(parent), view_(new MemberCardView(session, this))
 {
-    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -54,20 +51,10 @@ void MemberCard::showFor(const Info& info, const QRect& anchor, Placement placem
         case Placement::Above:   pos = QPoint(anchor.left(), anchor.top() - height() - 8); break;
     }
 
-    {
-        // Inside the window it opens over, and no larger than it.
-        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
-        synapsys::ui::fitInto(this, avail);
-        pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
-        pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
-    }
-
-    move(pos);
-    show();
-    raise();
+    synapsys::ui::openPopup(this, pos, anchor);
 }
 
 void MemberCard::hideEvent(QHideEvent* event) {
-    QWidget::hideEvent(event);
+    FloatingPopup::hideEvent(event);
     emit hidden();
 }

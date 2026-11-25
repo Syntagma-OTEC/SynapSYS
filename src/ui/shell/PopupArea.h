@@ -11,9 +11,11 @@
 
 #pragma once
 
+#include <QPoint>
 #include <QRect>
 
-class QPoint;
+#include <optional>
+
 class QWidget;
 
 namespace synapsys::ui {
@@ -26,7 +28,7 @@ namespace synapsys::ui {
      */
     QRect popupArea(const QWidget* popup, const QPoint& near);
 
-    /** @brief Makes @p popup no wider or taller than @p area, keeping a fixed size fixed. */
-    void fitInto(QWidget* popup, const QRect& area);
+    /** @brief Shows @p popup at @p at by @p anchor, fitted into its window and kept inside; at y @p flipTo when it does not fit. */
+    void openPopup(QWidget* popup, QPoint at, const QRect& anchor, std::optional<int> flipTo = std::nullopt);
 
 }

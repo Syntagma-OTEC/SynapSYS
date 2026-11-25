@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="de_DE">
     <context>
+    <name>synapsys::ui::TickPickerPopup</name>
+        <message>
+            <source>button.cancel</source>
+            <translation>Abbrechen</translation>
+        </message>
+</context>
+<context>
     <name>MessageCardDelegate</name>
         <message>
             <source>label.yesterday</source>
@@ -12733,10 +12740,6 @@ Was entschieden wird, und warum jetzt.
             <source>button.addRolesCount</source>
             <translation>Rollen hinzufügen (%1)</translation>
         </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
-        </message>
     </context>
     <context>
         <name>TypingController</name>
@@ -13010,10 +13013,6 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>button.addSubjectsCount</source>
             <translation>Hinzufügen (%1)</translation>
-        </message>
-        <message>
-            <source>button.cancel</source>
-            <translation>Abbrechen</translation>
         </message>
     </context>
     <context>

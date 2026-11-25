@@ -14,51 +14,46 @@
 
 #pragma once
 
-#include <QFrame>
+#include "src/ui/base/popups/TickPickerPopup.h"
+#include "src/model/Role.h"
+
 #include <QSet>
 #include <QVector>
 
-#include "src/model/Role.h"
-
-class QLineEdit;
-class QListWidget;
 class QLabel;
-class QPushButton;
 
-/**
- * @class RolePicker
- * @brief A popup listing roles to give, filtered as the user types, any number of them ticked.
- */
-class RolePicker : public QFrame {
+/** @brief A popup listing roles to give, filtered as the user types, any number of them ticked. */
+class RolePicker : public synapsys::ui::TickPickerPopup {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the popup, hidden.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the popup, hidden. */
     explicit RolePicker(QWidget* parent = nullptr);
 
-    /**
-     * @brief Fills the list and shows it under an anchor.
-     * @param everyRole Every role there is, dividers among them, in any order.
-     * @param offered Ids of the roles that may be picked.
-     * @param anchor What was clicked, in global coordinates.
-     */
+    /** @brief Lists @p offered of @p everyRole (dividers among them, any order) and shows it under @p anchor (global). */
     void popUp(const QVector<synapsys::model::RoleDef>& everyRole, const QVector<quint64>& offered, const QRect& anchor);
 
 signals:
-    /**
-     * @brief Roles were picked; the popup has closed.
-     * @param roleIds The roles ticked, highest first; never empty.
-     */
+    /** @brief Roles were picked, highest first and never none; the popup has closed. */
     void picked(const QVector<quint64>& roleIds);
 
 protected:
-    /** @brief Paints the rounded panel. */
-    void paintEvent(QPaintEvent* event) override;
+    int rowCount() const override { return int(rows_.size()); }
+    bool headingAt(int index) const override { return rows_.at(index).roleId == 0; }
+    bool keeps(int index, const QString& words) const override { return rows_.at(index).name.contains(words, Qt::CaseInsensitive); }
+    QString tipAt(int index) const override;
+    Look lookAt(int index) const override;
+    QString noneText(bool anyAtAll) const override;
 
-    /** @brief Lets the arrow keys, Space and Enter work from the search field. */
-    bool eventFilter(QObject* watched, QEvent* event) override;
+    /** @brief The note under the buttons only when there is anything to give. */
+    void filtered(bool anyAtAll) override;
+
+    /** @brief Ticks the role on a list row, or unticks it, if it is one. */
+    void pickRow(int row) override;
+
+    /** @brief Closes the popup and hands over the roles ticked, if there are any. */
+    void accept() override;
+
+    bool nothingTicked() const override { return ticked_.isEmpty(); }
 
 private:
     /** @brief One row: a divider's heading, or a role that may be picked. */
@@ -68,33 +63,10 @@ private:
         quint64 roleId = 0;   ///< 0 for a heading.
     };
 
-    /** @brief Every row, as filled; the list shows those the search keeps. */
-    QVector<Row> rows_;
-
-    /** @brief The roles ticked, kept while the search hides some of them. */
-    QSet<quint64> ticked_;
-
-    /** @brief The cursor was last moved with the arrows: Space ticks, rather than typing a space. */
-    bool stepping_ = false;
-
-    QLineEdit*   search_ = nullptr;
-    QListWidget* list_   = nullptr;
-    QLabel*      none_   = nullptr;
-    QLabel*      note_   = nullptr;
-    QWidget*     footer_ = nullptr;
-    QPushButton* add_    = nullptr;
-
-    /** @brief Shows the rows the search keeps, and a heading only above a kept role. */
-    void filter();
-
-    /** @brief Ticks the role on a list row, or unticks it, if it is one. */
-    void pickRow(int row);
-
     /** @brief Says on the add button how many are ticked. */
     void updateAddButton();
 
-    /** @brief Closes the popup and hands over the roles ticked, if there are any. */
-    void accept();
-
-    friend class RolePickerDelegate;
+    QVector<Row> rows_;       ///< Every row, as filled; the list shows those the search keeps.
+    QSet<quint64> ticked_;    ///< The roles ticked, kept while the search hides some of them.
+    QLabel* note_ = nullptr;
 };

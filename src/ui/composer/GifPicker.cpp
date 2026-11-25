@@ -456,16 +456,9 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
 }
 
 void GifPicker::popUp(QWidget* anchor) {
-    // Inside the window it opens over, and no larger than it.
-    const QRect area = synapsys::ui::popupArea(this, anchor->mapToGlobal(anchor->rect().center()));
-    synapsys::ui::fitInto(this, area);
-    QPoint at = anchor->mapToGlobal(QPoint(anchor->width() - width(), -height() - 4));
-    at.setX(std::clamp(at.x(), area.left(), std::max(area.left(), area.right() - width())));
-    at.setY(std::max(at.y(), area.top()));
-
-    move(at);
-    show();
-    raise();
+    // Over the button, its right edge with the button's.
+    synapsys::ui::openPopup(this, anchor->mapToGlobal(QPoint(anchor->width() - width(), -height() - 4)),
+                            QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size()));
     search_->setFocus();
 
     // Favourites first when there are any, and

@@ -37,10 +37,8 @@ namespace {
     }
 }
 
-ReflexMenuPopup::ReflexMenuPopup(QWidget* parent) : QFrame(parent) {
+ReflexMenuPopup::ReflexMenuPopup(QWidget* parent) : FloatingPopup(parent) {
     setObjectName(QStringLiteral("reflexMenuPopup"));
-    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
 }
@@ -70,18 +68,8 @@ void ReflexMenuPopup::popUp(const QVector<RoleDef>& everyRole, const QVector<qui
     // As wide as the dropdown, right under it; above it when there is no room below.
     const int panelH = kPad * 2 + shown_ * kRow + (shown_ - 1) * kGap + (several_ ? kFooter : 0);
     setFixedSize(anchor.width() + 2 * kShadow, panelH + 2 * kShadow);
-    QPoint pos(anchor.left() - kShadow, anchor.bottom() + 6 - kShadow);
-    {
-        // Inside the window it opens over, and no larger than it.
-        const QRect avail = synapsys::ui::popupArea(this, anchor.center());
-        synapsys::ui::fitInto(this, avail);
-        if (pos.y() + height() - kShadow > avail.bottom()) pos.setY(anchor.top() - 6 - panelH - kShadow);
-        pos.setX(std::clamp(pos.x(), avail.left() - kShadow, std::max(avail.left(), avail.right() - width() + kShadow)));
-    }
     reveal(current_);
-    move(pos);
-    show();
-    raise();
+    synapsys::ui::openPopup(this, QPoint(anchor.left() - kShadow, anchor.bottom() + 6 - kShadow), anchor, anchor.top() - 6 - panelH - kShadow);
     setFocus();
 }
 

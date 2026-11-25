@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include <QFrame>
+#include "src/ui/base/popups/FloatingPopup.h"
 #include <QSet>
 #include <QVector>
 
@@ -25,7 +25,7 @@
  * @class ReflexMenuPopup
  * @brief A popup of roles to pick from, as a dropdown under a reflex's post shows them.
  */
-class ReflexMenuPopup : public QFrame {
+class ReflexMenuPopup : public synapsys::ui::FloatingPopup {
     Q_OBJECT
 public:
     explicit ReflexMenuPopup(QWidget* parent = nullptr);

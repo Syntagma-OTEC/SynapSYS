@@ -11,7 +11,7 @@
 
 #include "MemberCardView.h"
 
-#include <QWidget>
+#include "src/ui/base/popups/FloatingPopup.h"
 
 namespace synapsys::session { class ClientSession; }
 
@@ -19,7 +19,7 @@ namespace synapsys::session { class ClientSession; }
  * @class MemberCard
  * @brief One member's card, floating beside whatever was clicked.
  */
-class MemberCard : public QWidget {
+class MemberCard : public synapsys::ui::FloatingPopup {
     Q_OBJECT
 public:
     /** @brief What the card shows; see MemberCardView::Info. */

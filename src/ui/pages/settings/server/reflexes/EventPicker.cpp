@@ -28,7 +28,6 @@ namespace {
     constexpr int kRowHeight = 56;
     constexpr int kTile = 32;
     constexpr int kMostRows = 7;
-    constexpr int kRadius = 10;
     constexpr int kMaxSearchChars = 100;
 
     /** @brief Where a list item keeps the index of its choice. */
@@ -104,10 +103,8 @@ private:
     EventPicker* picker_;
 };
 
-EventPicker::EventPicker(QWidget* parent) : QFrame(parent) {
+EventPicker::EventPicker(QWidget* parent) : FloatingPopup(parent, "bg-panel") {
     setObjectName(QStringLiteral("eventPicker"));
-    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
     setFixedWidth(kWidth);
 
     auto* column = new QVBoxLayout(this);
@@ -175,17 +172,7 @@ void EventPicker::popUp(const QVector<Choice>& choices, const QString& note, con
     applyFilter();
 
     adjustSize();
-    QPoint pos(anchor.right() - width(), anchor.bottom() + 6);
-
-    // Inside the window it opens over, and no larger than it.
-    const QRect avail = synapsys::ui::popupArea(this, anchor.center());
-    synapsys::ui::fitInto(this, avail);
-    pos.setX(std::clamp(pos.x(), avail.left(), std::max(avail.left(), avail.right() - width())));
-    pos.setY(std::clamp(pos.y(), avail.top(), std::max(avail.top(), avail.bottom() - height())));
-
-    move(pos);
-    show();
-    raise();
+    synapsys::ui::openPopup(this, QPoint(anchor.right() - width(), anchor.bottom() + 6), anchor);
     search_->setFocus();
 }
 
@@ -207,20 +194,6 @@ void EventPicker::applyFilter() {
     empty_->setVisible(!any);
     list_->setFixedHeight(std::min(list_->count(), kMostRows) * synapsys::theme::DisplayPrefs::textPx(kRowHeight) + 2);
     adjustSize();
-}
-
-void EventPicker::paintEvent(QPaintEvent* event) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-
-    QPainterPath card;
-    card.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kRadius, kRadius);
-    p.fillPath(card, colors.color(QStringLiteral("bg-panel")));
-    p.setPen(QPen(colors.color(QStringLiteral("border"))));
-    p.drawPath(card);
-
-    QFrame::paintEvent(event);
 }
 
 }
