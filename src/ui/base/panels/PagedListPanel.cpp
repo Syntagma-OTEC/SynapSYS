@@ -6,10 +6,8 @@
 
 #include "PagedListPanel.h"
 
-#include "src/theme/ThemeColors.h"
-#include "src/ui/base/PlainText.h"
+#include "EmptyState.h"
 
-#include <QLabel>
 #include <QListView>
 #include <QScrollBar>
 #include <QVBoxLayout>
@@ -28,30 +26,9 @@ PagedListPanel::PagedListPanel(const QString& objectName, const QString& title, 
     column_->setContentsMargins(12, 0, 12, 4);
     column_->setSpacing(8);
 
-    // Centred in the panel, as the inbox's words are: what is (not) here, and under it, muted, how to change that.
-    empty_ = new QWidget(body);
-    empty_->setObjectName(objectName + QStringLiteral("Empty"));
-    auto* words = new QVBoxLayout(empty_);
-    words->setContentsMargins(16, 24, 16, 24);
-    words->setSpacing(3);
-    emptyTitle_ = plainLabel(new QLabel(empty_));
-    emptyHint_ = plainLabel(new QLabel(empty_));
-    words->addStretch(1);
-    for (QLabel* l : { emptyTitle_, emptyHint_ }) {
-        l->setWordWrap(true);
-        l->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
-        words->addWidget(l);
-    }
-    words->addStretch(1);
+    // Centred in the panel: what is (not) here, and under it, muted, how to change that.
+    empty_ = new EmptyState(objectName + QStringLiteral("Empty"), body);
     column_->addWidget(empty_, 1);
-
-    auto restyle = [this] {
-        const auto& colors = synapsys::theme::ThemeColors::instance();
-        emptyTitle_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-primary")).name()));
-        emptyHint_->setStyleSheet(QStringLiteral("color: %1;").arg(colors.color(QStringLiteral("text-muted")).name()));
-    };
-    restyle();
-    connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, restyle);
 
     list_ = new QListView(body);
     list_->setObjectName(objectName + QStringLiteral("List"));
@@ -76,9 +53,8 @@ PagedListPanel::PagedListPanel(const QString& objectName, const QString& title, 
 }
 
 void PagedListPanel::showEmpty(const QString& title, const QString& hint) {
-    emptyTitle_->setText(title);
-    emptyHint_->setText(hint);
-    emptyHint_->setVisible(!hint.isEmpty());
+    // A lone line is a message, not a title: muted, as the hint is.
+    empty_->setWords(hint.isEmpty() ? QString() : title, hint.isEmpty() ? title : hint);
     empty_->show();
     list_->hide();
 }

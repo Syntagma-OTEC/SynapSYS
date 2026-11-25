@@ -2,11 +2,6 @@
  * @file DocsView.h
  * @brief What a docs channel shows in the middle: its pages in a tree, and the page open beside it.
  * @author SashexSRB
- *
- * The tree is on the inner left, nested and in its writers' order, with
- * "+ New page" under it; writers drag a page to move it. Beside it is the
- * page open, read, or written in the editor. The bar over the middle and the
- * panel beside it are the controller's.
  */
 
 #pragma once
@@ -24,10 +19,9 @@ class QScrollArea;
 class QStackedWidget;
 class QTreeWidgetItem;
 
-/**
- * @class DocsView
- * @brief A docs channel's tree and page.
- */
+namespace synapsys::ui { class EmptyState; }
+
+/** @brief A docs channel's tree and page. */
 class DocsView : public QWidget {
     Q_OBJECT
 public:
@@ -103,9 +97,7 @@ private:
     QScrollArea*    pageScroll_ = nullptr;
     DocsPageView*   page_ = nullptr;
     DocsEditor*     editor_ = nullptr;
-    QWidget*        empty_ = nullptr;
-    QLabel*         emptyTitle_ = nullptr;
-    QLabel*         emptyHint_ = nullptr;
+    synapsys::ui::EmptyState* empty_ = nullptr;
     QLabel*         message_ = nullptr;
     QString         current_;
     bool            canWrite_ = false;

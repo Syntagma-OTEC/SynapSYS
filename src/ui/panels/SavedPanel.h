@@ -12,9 +12,10 @@
 #include <QVector>
 #include <QWidget>
 
-class QLabel;
 class QListView;
 class QStackedWidget;
+
+namespace synapsys::ui { class EmptyState; }
 
 /** @brief Shows the saved cards; the controller fills it and does what the buttons ask. */
 class SavedPanel : public QWidget {
@@ -57,6 +58,6 @@ private:
 
     QStackedWidget* stack_ = nullptr;
     QListView*      list_ = nullptr;
-    QLabel*         empty_ = nullptr;
+    synapsys::ui::EmptyState* empty_ = nullptr;
     synapsys::ui::RowsModel<Item>* model_ = nullptr;
 };

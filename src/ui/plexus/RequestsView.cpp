@@ -9,6 +9,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/base/panels/EmptyState.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/rows/PersonPicture.h"
@@ -73,27 +74,7 @@ RequestsView::RequestsView(QWidget* parent) : QFrame(parent) {
 
     // No requests: centered in the middle, the envelope muted, a title, one line, and the settings link (the user's
     // design over the board's bare line, 17g-3b). Transparent all through: nothing paints a band of its own.
-    emptyState_ = new QWidget(cards_);
-    emptyState_->setObjectName(QStringLiteral("requestsEmptyState"));
-    emptyLayout_ = new QVBoxLayout(emptyState_);
-    emptyLayout_->setContentsMargins(0, 0, 0, 0);
-    emptyLayout_->setSpacing(8);
-    emptyIcon_ = new QLabel(emptyState_);
-    emptyIcon_->setObjectName(QStringLiteral("requestsEmptyIcon"));
-    emptyIcon_->setFixedSize(40, 40);
-    emptyIcon_->setAlignment(Qt::AlignCenter);
-    emptyTitle_ = synapsys::ui::plainLabel(new QLabel(emptyState_));
-    emptyTitle_->setObjectName(QStringLiteral("requestsEmptyTitle"));
-    emptyTitle_->setAlignment(Qt::AlignHCenter);
-    empty_ = synapsys::ui::plainLabel(new QLabel(emptyState_));
-    empty_->setObjectName(QStringLiteral("requestsEmpty"));
-    empty_->setWordWrap(true);
-    empty_->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
-    empty_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    emptyLayout_->addWidget(emptyIcon_, 0, Qt::AlignHCenter);
-    emptyLayout_->addSpacing(4);
-    emptyLayout_->addWidget(emptyTitle_);
-    emptyLayout_->addWidget(empty_);
+    emptyState_ = new synapsys::ui::EmptyState(QStringLiteral("requestsEmptyState"), cards_);
 
     settings_ = new QPushButton(cards_);
     settings_->setObjectName(QStringLiteral("requestsSettings"));
@@ -136,10 +117,9 @@ void RequestsView::setHome(const QString& home) {
 }
 
 void RequestsView::retranslate() {
-    emptyTitle_->setText(text("label.noRequestsTitle"));
-    empty_->setText(text("label.noRequests"));
-    emptyIcon_->setPixmap(synapsys::ui::iconPixmap(u"mail", 32, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
-                                                   devicePixelRatioF()));
+    emptyState_->setWords(text("label.noRequestsTitle"), text("label.noRequests"));
+    emptyState_->setIcon(synapsys::ui::iconPixmap(u"mail", 32, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
+                                                  devicePixelRatioF()), 40);
     settings_->setText(text("button.requestSettings"));
 }
 
@@ -161,13 +141,13 @@ void RequestsView::rebuild() {
         }
         delete item;
     }
-    emptyLayout_->removeWidget(settings_);
+    emptyState_->layout()->removeWidget(settings_);
 
     // None: the empty state in the middle, the settings link under its line.
     if (rows_.isEmpty()) {
         list_->addStretch(1);
         list_->addWidget(emptyState_);
-        emptyLayout_->addWidget(settings_, 0, Qt::AlignHCenter);
+        emptyState_->addBelow(settings_);
         list_->addStretch(1);
         emptyState_->show();
         settings_->show();

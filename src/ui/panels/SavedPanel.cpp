@@ -8,13 +8,12 @@
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/panels/EmptyState.h"
 #include "src/ui/base/Icons.h"
-#include "src/ui/base/PlainText.h"
 #include "src/ui/base/panels/MessageCardDelegate.h"
 
 #include <QCoreApplication>
 #include <QEvent>
-#include <QLabel>
 #include <QListView>
 #include <QMouseEvent>
 #include <QPainter>
@@ -136,11 +135,7 @@ SavedPanel::SavedPanel(QWidget* parent) : QWidget(parent) {
     list_->setItemDelegate(new SavedCardDelegate(list_));
     list_->viewport()->installEventFilter(this);
 
-    empty_ = synapsys::ui::plainLabel(new QLabel(stack_));
-    empty_->setObjectName(QStringLiteral("inboxMessage"));
-    empty_->setWordWrap(true);
-    empty_->setAlignment(Qt::AlignCenter);
-    empty_->setContentsMargins(16, 24, 16, 24);
+    empty_ = new synapsys::ui::EmptyState(QStringLiteral("savedEmpty"), stack_);
 
     stack_->addWidget(list_);
     stack_->addWidget(empty_);
@@ -198,7 +193,7 @@ bool SavedPanel::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void SavedPanel::retranslate() {
-    empty_->setText(text("label.savedEmpty"));
+    empty_->setWords(QString(), text("label.savedEmpty"));
     list_->viewport()->update();
 }
 

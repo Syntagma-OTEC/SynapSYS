@@ -303,21 +303,29 @@ QWidget#pageShade {
     background: transparent;
 }
 
-QWidget#channelPlaceholder QLabel {
+/* Words in place of an empty list or page. */
+QWidget[emptyState="true"],
+QWidget[emptyState="true"] QLabel {
     background: transparent;
+    border: none;
 }
 
-QLabel#channelPlaceholderHeading {
+QLabel#emptyTitle {
     color: @text-bright@;
+    font-size: @type-heading-size@;
+    font-weight: @type-heading-weight@;
+}
+
+QLabel#emptyHint {
+    color: @text-muted@;
+}
+
+QWidget#channelPlaceholder QLabel#emptyTitle {
     font-size: @type-title-size@;
     font-weight: @type-title-weight@;
 }
 
-QLabel#channelPlaceholderBody {
-    color: @text-muted@;
-}
-
-QWidget#channelPlaceholder QLabel#channelPlaceholderGlyph {
+QWidget#channelPlaceholder QLabel#emptyIcon {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
     border-radius: 36px;
@@ -1713,26 +1721,11 @@ QLabel#requestName {
     font-weight: @type-heading-weight@;
 }
 
-QLabel#requestWhere,
-QLabel#requestsEmpty {
+QLabel#requestWhere {
     background: transparent;
     color: @text-muted@;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
-}
-
-/* No requests (17g-3b): centered, transparent all through so no band shows behind it. */
-QWidget#requestsEmptyState,
-QLabel#requestsEmptyIcon {
-    background: transparent;
-    border: none;
-}
-
-QLabel#requestsEmptyTitle {
-    background: transparent;
-    color: @text-bright@;
-    font-size: @type-heading-size@;
-    font-weight: @type-heading-weight@;
 }
 
 /* Under a linked server's request: what Block does (17g-3b). */
@@ -2186,10 +2179,6 @@ QLabel#sidePanelTitle {
     color: @text-bright@;
     font-size: @type-heading-size@;
     font-weight: @type-heading-weight@;
-}
-
-QLabel#inboxMessage {
-    color: @text-muted@;
 }
 
 QLabel#eventPickerNote {
@@ -2947,13 +2936,6 @@ QScrollArea#docsPreviewScroll {
     background-color: @bg-elevated@;
     border: 1px solid @border@;
     border-radius: 6px;
-}
-
-QLabel#docsEmptyTitle {
-    color: @text-bright@;
-    font-size: @type-heading-size@;
-    font-weight: @type-heading-weight@;
-    background: transparent;
 }
 
 QLabel#docsEmptyHint,

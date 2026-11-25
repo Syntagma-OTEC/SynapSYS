@@ -5,6 +5,7 @@
 #include "DocsPageView.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/base/panels/EmptyState.h"
 #include "src/ui/base/widgets/CurrentPageStack.h"
 #include "src/ui/base/PlainText.h"
 
@@ -221,23 +222,7 @@ DocsView::DocsView(QWidget* parent) : QWidget(parent) {
     editor_ = new DocsEditor(pages_);
     pages_->addWidget(editor_);
 
-    empty_ = new QWidget(pages_);
-    empty_->setObjectName(QStringLiteral("docsEmpty"));
-    auto* emptyColumn = new QVBoxLayout(empty_);
-    emptyColumn->addStretch(1);
-
-    emptyTitle_ = new QLabel(empty_);
-    emptyTitle_->setObjectName(QStringLiteral("docsEmptyTitle"));
-    emptyTitle_->setAlignment(Qt::AlignCenter);
-
-    emptyHint_ = new QLabel(empty_);
-    emptyHint_->setObjectName(QStringLiteral("docsEmptyHint"));
-    emptyHint_->setAlignment(Qt::AlignCenter);
-    emptyHint_->setWordWrap(true);
-
-    emptyColumn->addWidget(emptyTitle_);
-    emptyColumn->addWidget(emptyHint_);
-    emptyColumn->addStretch(2);
+    empty_ = new synapsys::ui::EmptyState(QStringLiteral("docsEmpty"), pages_);
     pages_->addWidget(empty_);
 
     message_ = new QLabel(pages_);
@@ -334,9 +319,8 @@ void DocsView::showPage() { pages_->setCurrentWidget(pageScroll_); }
 void DocsView::showEditor() { pages_->setCurrentWidget(editor_); }
 
 void DocsView::showEmpty(bool noPages) {
-    emptyTitle_->setText(noPages ? text("label.docsNoPages") : text("label.docsPickPage"));
-    emptyHint_->setText(noPages ? (canWrite_ ? text("label.docsNoPagesWriter") : text("label.docsNoPagesReader")) : QString());
-    emptyHint_->setVisible(!emptyHint_->text().isEmpty());
+    empty_->setWords(noPages ? text("label.docsNoPages") : text("label.docsPickPage"),
+                     noPages ? (canWrite_ ? text("label.docsNoPagesWriter") : text("label.docsNoPagesReader")) : QString());
     pages_->setCurrentWidget(empty_);
 }
 

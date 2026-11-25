@@ -11,20 +11,13 @@
 #include <QFrame>
 #include <QList>
 
-class QLabel;
 class QPushButton;
 class QScrollArea;
 class QVBoxLayout;
 
-/**
- * @class RequestsView
- * @brief The middle page behind the Messages list's Requests row.
- *
- * A linked server's request shows its first message's preview (opened with this device's signed prekey alone,
- * sanitized), Accept and Delete; one from this server (17b, held until verified) shows Verify to accept and
- * Decline. Nobody is told a request was seen. The settings for requests from other servers live in User Settings ›
- * Privacy, linked under the cards.
- */
+namespace synapsys::ui { class EmptyState; }
+
+/** @brief The Requests page: a linked server's with its preview, Accept and Delete; this server's with Verify and Decline. */
 class RequestsView : public QFrame {
     Q_OBJECT
 public:
@@ -82,10 +75,6 @@ private:
     QWidget* cards_ = nullptr;
     QVBoxLayout* list_ = nullptr;
     QString home_;
-    QWidget* emptyState_ = nullptr;     ///< No requests: an icon, a title, a line and the settings link, centered.
-    QVBoxLayout* emptyLayout_ = nullptr;
-    QLabel* emptyIcon_ = nullptr;
-    QLabel* emptyTitle_ = nullptr;
-    QLabel* empty_ = nullptr;
+    synapsys::ui::EmptyState* emptyState_ = nullptr;   ///< No requests: an icon, a title, a line and the settings link.
     QPushButton* settings_ = nullptr;
 };

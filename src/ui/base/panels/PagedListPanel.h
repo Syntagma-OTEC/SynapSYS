@@ -12,6 +12,8 @@ class QListView;
 
 namespace synapsys::ui {
 
+    class EmptyState;
+
     /** @brief The list panel skeleton; the subclass sets the model and the delegate and says what is empty. */
     class PagedListPanel : public SidePanel {
         Q_OBJECT
@@ -31,7 +33,7 @@ namespace synapsys::ui {
         /** @return The column holding the list, for what goes above it. */
         QVBoxLayout* column() const { return column_; }
 
-        /** @brief @p title, and under it @p hint (none when empty), in place of the list. */
+        /** @brief @p title over @p hint in place of the list; a title alone shows as the muted line. */
         void showEmpty(const QString& title, const QString& hint = QString());
 
         /** @brief The list in place of the empty words. */
@@ -49,9 +51,7 @@ namespace synapsys::ui {
     private:
         QVBoxLayout* column_ = nullptr;
         QListView* list_ = nullptr;
-        QWidget* empty_ = nullptr;
-        QLabel* emptyTitle_ = nullptr;
-        QLabel* emptyHint_ = nullptr;
+        EmptyState* empty_ = nullptr;
         bool more_ = false;
         bool asked_ = false;
         int rowStep_ = 60;
