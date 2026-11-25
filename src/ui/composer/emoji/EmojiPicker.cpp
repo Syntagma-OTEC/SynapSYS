@@ -13,7 +13,6 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QPushButton>
-#include <QStyleOption>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -29,19 +28,9 @@ namespace {
 }
 
 EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
-    : QWidget(parent) {
-    setObjectName("emojiPicker");
-    // Without this a plain QWidget ignores the theme's background, border and
-    // corners, and the picker showed as a bare square.
-    setAttribute(Qt::WA_StyledBackground, true);
-
-    // It shows as a popup window; translucent, so what is outside its rounded
-    // corners is not painted. Asked for now, before the window is made.
-    setAttribute(Qt::WA_TranslucentBackground, true);
-
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(10, 10, 10, 10);
-    layout->setSpacing(8);
+    : PickerPopup(QStringLiteral("emojiPicker"), QStringLiteral("emojiSearchEdit"), parent) {
+    QVBoxLayout* layout = column_;
+    search_->setPlaceholderText(tr("placeholder.searchEmojis"));
 
     // Stickers or emoji, where stickers are offered at all.
     modeRow = new QWidget(this);
@@ -67,16 +56,10 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     emojiTab->setChecked(true);
 
     modeRow->setVisible(false);
-    layout->addWidget(modeRow);
+    layout->insertWidget(0, modeRow);
 
     connect(stickersTab, &QPushButton::clicked, this, [this] { setMode(Mode::Stickers); });
     connect(emojiTab, &QPushButton::clicked, this, [this] { setMode(Mode::Emoji); });
-
-    searchEdit = new QLineEdit(this);
-    searchEdit->setObjectName("emojiSearchEdit");
-    searchEdit->setPlaceholderText(tr("placeholder.searchEmojis"));
-    searchEdit->setClearButtonEnabled(true);
-    layout->addWidget(searchEdit);
 
     auto *body = new QHBoxLayout;
     body->setContentsMargins(0, 0, 0, 0);
@@ -119,10 +102,10 @@ EmojiPicker::EmojiPicker(QWidget *parent, const QString &jsonResourcePath)
     for (int row = 0; row < model->rowCount(); ++row)
         rowsOf[model->index(row, 0).data(EmojiModel::CategoryRole).toString()].append(row);
 
-    connect(searchEdit, &QLineEdit::textChanged, this, &EmojiPicker::rebuild);
+    connect(search_, &QLineEdit::textChanged, this, &EmojiPicker::rebuild);
 
     // Enter takes the first of what was found.
-    connect(searchEdit, &QLineEdit::returnPressed, this, [this] {
+    connect(search_, &QLineEdit::returnPressed, this, [this] {
         if (const EmojiGrid::Item *first = grid->firstItem()) pick(*first);
     });
 
@@ -163,17 +146,17 @@ void EmojiPicker::setMode(Mode next) {
 
     mode = next;
 
-    searchEdit->blockSignals(true);
-    searchEdit->clear();
-    searchEdit->blockSignals(false);
-    searchEdit->setPlaceholderText(mode == Mode::Stickers ? tr("placeholder.searchStickers") : tr("placeholder.searchEmojis"));
+    search_->blockSignals(true);
+    search_->clear();
+    search_->blockSignals(false);
+    search_->setPlaceholderText(mode == Mode::Stickers ? tr("placeholder.searchStickers") : tr("placeholder.searchEmojis"));
     rebuild();
-    searchEdit->setFocus();
+    search_->setFocus();
 }
 
 void EmojiPicker::rebuild() {
     using Kind = synapsys::model::expressions::Kind;
-    const QString query = searchEdit->text().trimmed().toLower();
+    const QString query = search_->text().trimmed().toLower();
     const auto matches = [&query](const QString &name) { return query.isEmpty() || name.toLower().contains(query); };
 
     QVector<EmojiGrid::Section> sections;
@@ -302,34 +285,24 @@ QString EmojiPicker::categoryIcon(const QString &category) {
 }
 
 void EmojiPicker::changeEvent(QEvent *event) {
-    QWidget::changeEvent(event);
+    PickerPopup::changeEvent(event);
     if (event->type() == QEvent::StyleChange) fitSize();
 
     if (event->type() == QEvent::LanguageChange) {
         stickersTab->setText(tr("tab.stickers"));
         emojiTab->setText(tr("tab.emoji"));
-        searchEdit->setPlaceholderText(mode == Mode::Stickers ? tr("placeholder.searchStickers") : tr("placeholder.searchEmojis"));
+        search_->setPlaceholderText(mode == Mode::Stickers ? tr("placeholder.searchStickers") : tr("placeholder.searchEmojis"));
         rebuild();
     }
 }
 
 void EmojiPicker::showEvent(QShowEvent *event) {
-    QWidget::showEvent(event);
-    searchEdit->setFocus();
+    PickerPopup::showEvent(event);
+    search_->setFocus();
 }
 
 void EmojiPicker::hideEvent(QHideEvent *event) {
-    QWidget::hideEvent(event);
-    if (searchEdit->text().isEmpty()) grid->scrollToSection(0);
-    else searchEdit->clear();   // which rebuilds, from the top
-}
-
-void EmojiPicker::paintEvent(QPaintEvent *event) {
-    // A translucent window skips the styled background, so it is drawn here.
-    QStyleOption option;
-    option.initFrom(this);
-
-    QPainter painter(this);
-    style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
-    QWidget::paintEvent(event);
+    PickerPopup::hideEvent(event);
+    if (search_->text().isEmpty()) grid->scrollToSection(0);
+    else search_->clear();   // which rebuilds, from the top
 }

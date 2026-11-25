@@ -135,7 +135,6 @@ void ReactionController::clearForEveryone(const QString& messageId, const QStrin
 void ReactionController::pick(const QRect& anchor, std::function<void(const QString&)> chosen) {
     if (!picker_) {
         picker_ = new EmojiPicker(window_);
-        picker_->setWindowFlags(Qt::Popup);
         context_.ui->followServerIdentity(picker_);
         auto picked = [this](const QString& key) {
             picker_->hide();

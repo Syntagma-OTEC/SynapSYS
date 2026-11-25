@@ -15,7 +15,7 @@
 #include <QSize>
 #include <QString>
 #include <QVector>
-#include <QWidget>
+#include "src/ui/base/popups/PickerPopup.h"
 
 class QLabel;
 class QLineEdit;
@@ -26,11 +26,8 @@ class GifGrid;
 
 namespace synapsys::network { class GifService; }
 
-/**
- * @class GifPicker
- * @brief A popup for finding a GIF, and starring the ones worth keeping.
- */
-class GifPicker : public QWidget {
+/** @brief A popup for finding a GIF, and starring the ones worth keeping. */
+class GifPicker : public synapsys::ui::PickerPopup {
     Q_OBJECT
 
 public:
@@ -68,12 +65,6 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent* e) override;
 
-    /**
-     * @brief Paints the theme's rounded card, which a translucent window leaves out.
-     * @param event The paint event.
-     */
-    void paintEvent(QPaintEvent* event) override;
-
 private:
     enum class Mode { Favorites, Trending, Search };
 
@@ -96,7 +87,6 @@ private:
     void toggleFavorite(int tile);
 
     synapsys::network::GifService* gifs_;
-    QLineEdit* search_ = nullptr;
     QPushButton* favoritesChip_ = nullptr;
     QPushButton* trendingChip_ = nullptr;
     QScrollArea* scroll_ = nullptr;

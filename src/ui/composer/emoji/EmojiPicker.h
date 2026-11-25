@@ -16,13 +16,13 @@
 #pragma once
 
 #include "EmojiGrid.h"
+#include "src/ui/base/popups/PickerPopup.h"
 
 #include <QHash>
 #include <QPixmap>
 #include <QString>
 #include <QStringList>
 #include <QVector>
-#include <QWidget>
 
 class EmojiModel;
 class EmojiRail;
@@ -30,11 +30,8 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
-/**
- * @class EmojiPicker
- * @brief The popup the user picks an emoji or a sticker from.
- */
-class EmojiPicker : public QWidget {
+/** @brief The popup the user picks an emoji or a sticker from. */
+class EmojiPicker : public synapsys::ui::PickerPopup {
     Q_OBJECT
 
 public:
@@ -72,9 +69,6 @@ public:
 protected:
     /** @brief Refits the size when the theme changes. */
     void changeEvent(QEvent *event) override;
-
-    /** @brief Paints the theme's rounded card, which a translucent window leaves out. */
-    void paintEvent(QPaintEvent *event) override;
 
     /** @brief Puts the cursor in the search. */
     void showEvent(QShowEvent *event) override;
@@ -118,7 +112,6 @@ private:
     QWidget     *modeRow = nullptr;
     QPushButton *stickersTab = nullptr;
     QPushButton *emojiTab = nullptr;
-    QLineEdit   *searchEdit = nullptr;
     EmojiRail   *rail = nullptr;
     EmojiGrid   *grid = nullptr;
     QLabel      *previewIcon = nullptr;

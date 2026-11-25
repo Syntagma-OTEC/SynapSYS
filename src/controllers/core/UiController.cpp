@@ -1100,7 +1100,6 @@ void UiController::showChatUI() {
 
     if(!emojiPicker) {
         emojiPicker = new EmojiPicker(mainWindow);
-        emojiPicker->setWindowFlags(Qt::Popup);
 
         connect(emojiPicker, &EmojiPicker::emojiSelected, this, &UiController::emojiSelected);
         connect(emojiPicker, &EmojiPicker::customEmojiSelected, this, &UiController::customEmojiSelected);
@@ -1163,15 +1162,7 @@ void UiController::handleEmojiButton(QWidget* anchor) {
     if (!currentEmojiTarget) return;
 
     emojiPicker->adjustSize();
-
-    QPoint global = anchor->mapToGlobal(
-                QPoint(anchor->width() - emojiPicker->width(), 0)
-                );
-    global.ry() -= emojiPicker->height();
-
-    emojiPicker->move(global);
-    emojiPicker->show();
-    emojiPicker->raise();
+    emojiPicker->popUpOver(anchor);
 }
 
 void UiController::toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif) {

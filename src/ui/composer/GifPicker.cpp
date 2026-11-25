@@ -1,7 +1,6 @@
 #include "GifPicker.h"
 #include "src/theme/DisplayPrefs.h"
 
-#include "src/ui/shell/PopupArea.h"
 #include "src/store/GifFavorites.h"
 #include "src/network/GifService.h"
 #include "src/ui/base/PlainText.h"
@@ -321,18 +320,9 @@ namespace {
 }
 
 GifPicker::GifPicker(GifService* gifs, QWidget* parent)
-    : QWidget(parent, Qt::Popup), gifs_(gifs)
+    : PickerPopup(QStringLiteral("gifPicker"), QStringLiteral("gifSearchEdit"), parent), gifs_(gifs)
 {
-    setObjectName("gifPicker");
-    setAttribute(Qt::WA_StyledBackground, true);
-    // Translucent, so what is outside its rounded corners is not painted.
-    // Asked for now: it is shown before it is ever polished.
-    setAttribute(Qt::WA_TranslucentBackground, true);
     resize(420, 480);
-
-    search_ = new QLineEdit(this);
-    search_->setObjectName("gifSearchEdit");
-    search_->setClearButtonEnabled(true);
 
     favoritesChip_ = new QPushButton(tr("label.favorites"), this);
     trendingChip_ = new QPushButton(tr("label.trending"), this);
@@ -368,10 +358,7 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
     chips->addWidget(trendingChip_);
     chips->addStretch(1);
 
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(10, 10, 10, 6);
-    layout->setSpacing(8);
-    layout->addWidget(search_);
+    QVBoxLayout* layout = column_;
     layout->addLayout(chips);
     layout->addWidget(status_);
     layout->addWidget(scroll_, 1);
@@ -456,9 +443,7 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
 }
 
 void GifPicker::popUp(QWidget* anchor) {
-    // Over the button, its right edge with the button's.
-    synapsys::ui::openPopup(this, anchor->mapToGlobal(QPoint(anchor->width() - width(), -height() - 4)),
-                            QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size()));
+    popUpOver(anchor);
     search_->setFocus();
 
     // Favourites first when there are any, and
@@ -476,21 +461,12 @@ void GifPicker::applyAvailability() {
     attribution_->setVisible(klipy);
 }
 
-void GifPicker::paintEvent(QPaintEvent* event) {
-    // A translucent window skips the styled background, so it is drawn here.
-    QStyleOption option;
-    option.initFrom(this);
-    QPainter painter(this);
-    style()->drawPrimitive(QStyle::PE_Widget, &option, &painter, this);
-    QWidget::paintEvent(event);
-}
-
 void GifPicker::keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_Escape) {
         hide();
         return;
     }
-    QWidget::keyPressEvent(e);
+    PickerPopup::keyPressEvent(e);
 }
 
 void GifPicker::setMode(Mode mode) {
