@@ -1,4 +1,5 @@
 #include "ReflexEditor.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/theme/Typography.h"
 #include "FieldGrid.h"
 
@@ -563,20 +564,11 @@ QWidget* ReflexEditor::buildAction(QWidget* parent) {
     fields->addField(rx::text("label.shownInMenu"), label_);
 
     // On messages or on members, as two halves of one switch.
-    auto* on = new QFrame(box);
-    on->setObjectName(QStringLiteral("reflexSegments"));
-    auto* seg = new QHBoxLayout(on);
-    seg->setContentsMargins(0, 0, 0, 0);
-    seg->setSpacing(0);
-    onMessages_ = new QPushButton(rx::text("label.onMessages"), on);
-    onMembers_ = new QPushButton(rx::text("label.onMembers"), on);
+    auto* on = synapsys::ui::TabStrip::segmented(box);
+    onMessages_ = on->addTab(rx::text("label.onMessages"));
+    onMembers_ = on->addTab(rx::text("label.onMembers"));
 
     for (QPushButton* b : { onMessages_, onMembers_ }) {
-        b->setObjectName(QStringLiteral("reflexSegment"));
-        b->setCheckable(true);
-        b->setAutoExclusive(true);
-        b->setCursor(Qt::PointingHandCursor);
-        seg->addWidget(b);
         connect(b, &QPushButton::toggled, this, [this](bool checked) {
             if (!checked || loading_) return;
             refreshWhen();

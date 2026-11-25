@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "src/ui/base/widgets/BusyOverlay.h"
 #include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/pages/settings/user/NotificationsSection.h"
 #include "src/ui/pages/settings/user/PrivacySection.h"
@@ -1863,6 +1864,7 @@ void AppController::onChangeProfileTriggered() {
     ui::PageStack* pages = uiController->pages();
     if (pages->raise(UserSettingsPage::pageKey())) return;
 
+    BusyScope opening(uiController->chatPage());
     // Built on every open, and gone on close: one kept from an earlier open
     // would show the profile as it was then.
     auto* page = new UserSettingsPage(session_->user(), *socketManager, *authController_, session_,

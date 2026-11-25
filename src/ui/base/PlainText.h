@@ -40,7 +40,7 @@ namespace synapsys::ui {
      */
     inline QString plainToolTip(const QString& text) {
         if (text.isEmpty()) return {};
-        return QStringLiteral("<p style=\"white-space:pre-wrap\">") + text.toHtmlEscaped() + QStringLiteral("</p>");
+        return QStringLiteral("<p style=\"white-space:pre-wrap; margin:0\">") + text.toHtmlEscaped() + QStringLiteral("</p>");
     }
 
     /**

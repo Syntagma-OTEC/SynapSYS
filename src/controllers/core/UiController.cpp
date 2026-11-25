@@ -1,3 +1,4 @@
+#include "src/ui/base/widgets/BusyOverlay.h"
 #include "src/model/PeerRef.h"
 #include "src/ui/base/rows/ServerIcon.h"
 #include "src/ui/people/friends/FriendMenu.h"
@@ -731,6 +732,7 @@ void UiController::followServerIdentity(EmojiPicker* picker) {
 void UiController::openServerSettings() {
     if (pages_->raise(ServerSettingsPage::pageKey())) return;
 
+    BusyScope opening(chatPage_);
     auto* page = new ServerSettingsPage(serverHeader_->name(), channelModel, adminUserModel, session_);
     page->setServerIcon(serverStill_);
     page->setServerProfile(serverName_, serverMotd_, serverStill_, serverGif_);

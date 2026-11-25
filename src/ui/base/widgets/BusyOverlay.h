@@ -95,3 +95,15 @@ private:
     QPushButton*        action_ = nullptr;
     std::function<void()> onAction_;
 };
+
+/** @brief The spinner over @p target from now until this goes, for work that holds the event loop. */
+class BusyScope {
+public:
+    explicit BusyScope(QWidget* target);
+    ~BusyScope();
+    BusyScope(const BusyScope&) = delete;
+    BusyScope& operator=(const BusyScope&) = delete;
+
+private:
+    QPointer<BusyOverlay> overlay_;
+};

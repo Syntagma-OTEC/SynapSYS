@@ -6,6 +6,7 @@
 
 #include "HubsPage.h"
 
+#include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/Avatars.h"
@@ -44,6 +45,9 @@ namespace {
         auto* l = new ElidedLabel(parent);
         l->setObjectName(QStringLiteral("hubsHeading"));
         l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        // A category row's height, its words centered, as the channel list's headings are.
+        l->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(ChannelItemDelegate::kCategoryRowHeight));
+        l->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         return l;
     }
 }
@@ -53,10 +57,9 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
-    // The board's nav: the rows scroll, the note stays at the foot. The tree's rows keep 4 px of their own from the sides
-    // (ChannelItemDelegate::kRowInset), so the page keeps 4 and the rest 8 as before.
+    // The rows scroll, the note stays at the foot; the tree's rows keep 4 px of their own from the sides.
     auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(4, 4, 4, 8);
+    v->setContentsMargins(4, 0, 4, 8);
     v->setSpacing(0);
 
     scroll_ = new QScrollArea(this);
@@ -73,7 +76,7 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
     // JOINED · n, then the joined hubs as the channel list shows its categories: as tall as their rows, scrolling with
     // the page.
     joinedHeading_ = heading(rows_);
-    joinedHeading_->setContentsMargins(8, 12, 8, 2);
+    joinedHeading_->setContentsMargins(8, 0, 8, 0);
     rowsLayout_->addWidget(joinedHeading_);
     tree_ = new ChannelTreeView(rows_);
     tree_->setObjectName(QStringLiteral("hubTree"));
@@ -231,7 +234,8 @@ void HubsPage::rebuild() {
         QLabel* head = heading(othersBox_);
         // One call: a name holding "%2" stays a name.
         static_cast<ElidedLabel*>(head)->setFullText(wordsOf("label.hubsNotJoined").arg(serverName_.toUpper(), QString::number(others_.size())));
-        head->setContentsMargins(4, joined_.isEmpty() ? 12 : 18, 4, 4);
+        head->setContentsMargins(4, 0, 4, 0);
+        if (!joined_.isEmpty()) othersLayout_->addSpacing(14);
         othersLayout_->addWidget(head);
         for (const Hub& hub : std::as_const(others_)) {
             auto* card = new QFrame(othersBox_);

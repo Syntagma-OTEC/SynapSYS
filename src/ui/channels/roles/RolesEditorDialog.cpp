@@ -1,5 +1,6 @@
 #include "RolesEditorDialog.h"
 
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
@@ -86,20 +87,11 @@ public:
         auto* mh = new QHBoxLayout(mode_);
         mh->setContentsMargins(0, 0, 0, 0);
         mh->setSpacing(8);
-        auto* segments = new QFrame(mode_);
-        segments->setObjectName(QStringLiteral("reflexSegments"));
-        auto* sh = new QHBoxLayout(segments);
-        sh->setContentsMargins(1, 1, 1, 1);
-        sh->setSpacing(0);
-        modes_ = new QButtonGroup(this);
-        for (rm::Mode m : { rm::Mode::One, rm::Mode::Many, rm::Mode::UpTo }) {
-            auto* b = new QPushButton(segments);
-            b->setObjectName(QStringLiteral("reflexSegment"));
-            b->setCheckable(true);
-            b->setCursor(Qt::PointingHandCursor);
-            modes_->addButton(b, static_cast<int>(m));
-            sh->addWidget(b);
-        }
+        auto* segments = synapsys::ui::TabStrip::segmented(mode_);
+        modes_ = segments->group();
+        for (const auto& [m, icon] : { std::pair{ rm::Mode::One, u"pick-one" }, std::pair{ rm::Mode::Many, u"pick-many" },
+                                       std::pair{ rm::Mode::UpTo, u"pick-up-to" } })
+            segments->addTab(QString(), static_cast<int>(m))->setIcon(synapsys::ui::themedIcon(icon));
         mh->addWidget(segments);
 
         max_ = new QSpinBox(mode_);
@@ -254,9 +246,11 @@ private:
 
     void showMode() {
         max_->setVisible(modes_->checkedId() == static_cast<int>(rm::Mode::UpTo));
-        modes_->button(static_cast<int>(rm::Mode::One))->setText(text("label.modeOne"));
-        modes_->button(static_cast<int>(rm::Mode::Many))->setText(text("label.modeMany"));
-        modes_->button(static_cast<int>(rm::Mode::UpTo))->setText(text("label.modeUpTo"));
+        const QString names[] = { text("label.modeOne"), text("label.modeMany"), text("label.modeUpTo") };
+        for (int m = 0; m < 3; ++m) {
+            modes_->button(m)->setToolTip(synapsys::ui::plainToolTip(names[m]));
+            modes_->button(m)->setAccessibleName(names[m]);
+        }
         placeMode();
     }
 

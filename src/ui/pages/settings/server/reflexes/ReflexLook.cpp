@@ -3,6 +3,7 @@
 
 #include "ReflexMedia.h"
 #include "ReflexValueEdit.h"
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/widgets/FlowRow.h"
@@ -55,23 +56,10 @@ namespace synapsys::ui::reflexes {
 
         // Plain or a card, as one switch in two halves.
         auto* looks = new FieldGrid(this);
-        auto* segments = new QFrame(this);
-        segments->setObjectName(QStringLiteral("reflexSegments"));
-        auto* sh = new QHBoxLayout(segments);
-        sh->setContentsMargins(1, 1, 1, 1);
-        sh->setSpacing(0);
-
-        plain_ = new QPushButton(text("look.plain"), segments);
-        card_ = new QPushButton(text("look.card"), segments);
-        auto* group = new QButtonGroup(this);
-        for (QPushButton* b : { plain_, card_ }) {
-            b->setObjectName(QStringLiteral("reflexSegment"));
-            b->setCheckable(true);
-            b->setCursor(Qt::PointingHandCursor);
-            group->addButton(b);
-            sh->addWidget(b);
-        }
-        looks->addField(text("look.style"), segments);
+        auto* style = synapsys::ui::TabStrip::segmented(this);
+        plain_ = style->addTab(text("look.plain"));
+        card_ = style->addTab(text("look.card"));
+        looks->addField(text("look.style"), style);
         v->addWidget(looks);
 
         // A card's parts: title, fields, colour, footer, a bar.
@@ -170,7 +158,7 @@ namespace synapsys::ui::reflexes {
         });
 
         (step.value("style").toString() == QLatin1String("card") ? card_ : plain_)->setChecked(true);
-        connect(group, &QButtonGroup::idClicked, this, [this] {
+        connect(style->group(), &QButtonGroup::idClicked, this, [this] {
             refresh();
             emit this->changed();
         });
@@ -252,22 +240,10 @@ namespace synapsys::ui::reflexes {
         }
 
         /** @return A segmented switch of two halves, the first or the second one on. */
-        QFrame* twoHalves(QWidget* parent, QPushButton*& first, QPushButton*& second, const QString& a, const QString& b) {
-            auto* segments = new QFrame(parent);
-            segments->setObjectName(QStringLiteral("reflexSegments"));
-            auto* sh = new QHBoxLayout(segments);
-            sh->setContentsMargins(1, 1, 1, 1);
-            sh->setSpacing(0);
-            first = new QPushButton(a, segments);
-            second = new QPushButton(b, segments);
-            auto* group = new QButtonGroup(segments);
-            for (QPushButton* x : { first, second }) {
-                x->setObjectName(QStringLiteral("reflexSegment"));
-                x->setCheckable(true);
-                x->setCursor(Qt::PointingHandCursor);
-                group->addButton(x);
-                sh->addWidget(x);
-            }
+        QWidget* twoHalves(QWidget* parent, QPushButton*& first, QPushButton*& second, const QString& a, const QString& b) {
+            auto* segments = synapsys::ui::TabStrip::segmented(parent);
+            first = segments->addTab(a);
+            second = segments->addTab(b);
             return segments;
         }
     }
@@ -377,7 +353,7 @@ namespace synapsys::ui::reflexes {
         grid->addField(text("look.dropdownSays"), menuPlaceholder_);
 
         QPushButton* one = nullptr;
-        QFrame* segments = twoHalves(menuBox_, one, menuSeveral_, text("look.oneRole"), text("look.severalRoles"));
+        QWidget* segments = twoHalves(menuBox_, one, menuSeveral_, text("look.oneRole"), text("look.severalRoles"));
         (menu.value("multiple").toBool() ? menuSeveral_ : one)->setChecked(true);
         grid->addField(text("look.dropdownPicks"), segments);
 

@@ -54,14 +54,14 @@ void PanelButton::paintEvent(QPaintEvent* event) {
     QToolButton::paintEvent(event);
     if (badge_ <= 0) return;
 
-    // Over the glyph's top right, inside the button: nothing outside it is painted.
+    // Over the glyph's top right, however wide the button, inside it: nothing outside it is painted.
     QFont font = this->font();
     font = synapsys::theme::textFont(synapsys::theme::Text::Badge, font);
     font.setBold(true);
     const QString text = badge_ > 99 ? QStringLiteral("99+") : QString::number(badge_);
     const int h = 13;
     const int w = std::max(h, QFontMetrics(font).horizontalAdvance(text) + 6);
-    const QRectF pill(width() - w, 0, w, h);
+    const QRectF pill(std::min(width(), (width() + height()) / 2) - w, 0, w, h);
 
     const QColor fill = synapsys::theme::ThemeColors::instance().color(QStringLiteral("danger"));
     QPainter painter(this);

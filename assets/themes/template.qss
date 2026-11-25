@@ -33,12 +33,13 @@ QWidget:focus {
     outline: none;
 }
 
+/* Qt counts a tooltip's padding twice (its frame and its margin): half of what shows. */
 QToolTip {
     background-color: @bar@;
     color: @text-primary@;
     border: 1px solid @border@;
     border-radius: 6px;
-    padding: 5px 8px;
+    padding: 1px 3px;
 }
 
 /* =====================
@@ -5477,7 +5478,6 @@ QWidget#reflexPills,
 QWidget#reflexOptionRow,
 QFrame#reflexOptions,
 QFrame#reflexBranch,
-QFrame#reflexSegments,
 QLabel#reflexBranchLabel,
 QLabel#reflexWarning,
 QFrame#reflexTableHead,
@@ -5973,20 +5973,27 @@ QLabel#reflexBranchLabel[tone="otherwise"] {
 
 /* The options a command asks for: a table of rows, a line between them. */
 /* Messages or members, as one switch in two halves. */
-QFrame#reflexSegments {
-    border: 1px solid @border-hover@;
-    border-radius: 7px;
+/* A two- or three-way switch: its halves on a sunk track, 32 px in all, the chosen one in the accent. */
+QWidget#reflexSegments {
+    background-color: @bg-base@;
+    border: 1px solid @border@;
+    border-radius: 8px;
 }
 
 QPushButton#reflexSegment {
-    background-color: @bg-panel@;
-    color: @text-primary@;
+    background: transparent;
+    color: @text-muted@;
     border: none;
-    border-radius: 8px;
+    border-radius: 6px;
     min-height: 26px;
-    padding: 0px 10px;
+    max-height: 26px;
+    padding: 0px 12px;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
+}
+
+QPushButton#reflexSegment:hover {
+    color: @text-primary@;
 }
 
 QPushButton#reflexSegment:checked {

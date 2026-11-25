@@ -1,6 +1,7 @@
 #include "MediaDock.h"
 #include "CoverArt.h"
 
+#include "src/theme/WallpaperSurface.h"
 #include "src/media/SoundQueue.h"
 
 #include "src/ui/base/Icons.h"
@@ -57,6 +58,7 @@ namespace {
 MediaDock::MediaDock(SoundQueue* queue, Spot place, QWidget* parent) : QFrame(parent), queue_(queue), place_(place) {
     Q_ASSERT(queue_);
     setObjectName(QStringLiteral("mediaDock"));
+    setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
     setProperty("inCard", place == Spot::Card);
     setProperty("inSidebar", place == Spot::Side);
     setFixedHeight(place == Spot::Side ? kSideHeight : 64);

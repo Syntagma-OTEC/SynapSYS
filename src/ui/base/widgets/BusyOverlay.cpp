@@ -191,3 +191,12 @@ void BusyOverlay::paintEvent(QPaintEvent*) {
     // Qt's angles are sixteenths of a degree, anticlockwise from three o'clock.
     p.drawArc(ring, int(-angle_ * 16), 100 * 16);
 }
+
+BusyScope::BusyScope(QWidget* target) : overlay_(new BusyOverlay(target)) {
+    overlay_->start(QString(), 0, false);
+    overlay_->repaint();
+}
+
+BusyScope::~BusyScope() {
+    if (overlay_) overlay_->deleteLater();
+}

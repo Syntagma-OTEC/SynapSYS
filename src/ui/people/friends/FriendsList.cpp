@@ -2,6 +2,7 @@
 
 #include "FriendsList.h"
 
+#include "src/theme/Wallpaper.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/ui/base/Icons.h"
@@ -63,6 +64,7 @@ FriendsList::FriendsList(QWidget* parent) : QAbstractScrollArea(parent) {
     // Pictures are decoded off the paint, then drawn again; a theme's colors too.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this] { viewport()->update(); });
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, viewport(), [this] { viewport()->update(); });
+    connect(&synapsys::theme::Wallpaper::instance(), &synapsys::theme::Wallpaper::changed, viewport(), [this] { viewport()->update(); });
 }
 
 void FriendsList::setLookSource(std::function<Look(const QString&, const QString&)> lookOf) {
@@ -262,17 +264,14 @@ void FriendsList::paintEvent(QPaintEvent*) {
             continue;
         }
 
-        // Who, and whether it is the one picked or pointed at: the raised surface, 8 px corners; a hairline over it.
+        // Who, on a card as the rules are: the panel at the wallpaper's opacity, its edge; raised when picked or pointed at.
         const auto [fp, userId] = personOf(row);
         const bool picked = row.kind == Row::Kind::Friend && !selected_.isEmpty() && selected_ == fp + QLatin1Char('/') + userId;
-        if (picked || i == hoverRow_) {
-            QColor surface = colors().color(QStringLiteral("bg-elevated"));
-            if (!picked) surface.setAlphaF(0.6);
-            p.setPen(Qt::NoPen);
-            p.setBrush(surface);
-            p.drawRoundedRect(QRectF(r), 8, 8);
-        }
-        p.fillRect(QRect(r.left() + 8, r.top(), r.width() - 16, 1), colors().color(QStringLiteral("border-subtle")));
+        QColor ground = colors().color(QString::fromLatin1(picked || i == hoverRow_ ? "bg-elevated" : "bg-panel"));
+        if (synapsys::theme::Wallpaper::instance().enabled()) ground.setAlpha(qRound(255 * synapsys::theme::Wallpaper::instance().opacity() / 100.0));
+        p.setPen(QPen(colors().color(QStringLiteral("border")), 1));
+        p.setBrush(ground);
+        p.drawRoundedRect(QRectF(r).adjusted(0.5, 2.5, -0.5, -2.5), 8, 8);
 
         // The picture, then the words, then the buttons.
         QString name, addr, sub, alias;

@@ -28,6 +28,9 @@ namespace synapsys::ui {
         /** @brief @p tab made elsewhere, set up and added as addTab's are. */
         void addTab(QPushButton* tab, int id = -1, int stretch = 0);
 
+        /** @brief A two- or three-way switch: its halves on a raised track. */
+        static TabStrip* segmented(QWidget* parent);
+
         /** @brief Takes every tab out at once, deleted later. */
         void clear();
 

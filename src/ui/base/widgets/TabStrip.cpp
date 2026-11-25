@@ -45,6 +45,12 @@ void TabStrip::addTab(QPushButton* tab, int id, int stretch) {
     row_->insertWidget(packed_ ? row_->count() - 1 : row_->count(), tab, stretch);
 }
 
+TabStrip* TabStrip::segmented(QWidget* parent) {
+    auto* strip = new TabStrip(QStringLiteral("reflexSegments"), QStringLiteral("reflexSegment"), 2, false, parent);
+    strip->setContentsMargins(3, 3, 3, 3);
+    return strip;
+}
+
 void TabStrip::clear() {
     // Out of the row at once, not when deleted: until then the row would be measured with them.
     for (QAbstractButton* tab : group_->buttons()) {

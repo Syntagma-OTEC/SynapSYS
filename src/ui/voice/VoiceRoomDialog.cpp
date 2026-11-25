@@ -1,5 +1,6 @@
 #include "VoiceRoomDialog.h"
 
+#include "src/ui/base/widgets/TabStrip.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/base/widgets/FlowLayout.h"
@@ -186,20 +187,9 @@ VoiceRoomDialog::VoiceRoomDialog(synapsys::session::ClientSession* session, cons
 
     // Open, or a stage: one switch in two halves, and what it means.
     root->addWidget(section(tr("label.voiceRoomMode"), this));
-    auto* segments = new QFrame(this);
-    segments->setObjectName(QStringLiteral("reflexSegments"));
-    auto* segRow = new QHBoxLayout(segments);
-    segRow->setContentsMargins(1, 1, 1, 1);
-    segRow->setSpacing(0);
-    mode_ = new QButtonGroup(this);
-    for (int i = 0; i < 2; ++i) {
-        auto* b = new QPushButton(i == 0 ? tr("label.voiceRoomOpen") : tr("label.voiceRoomStage"), segments);
-        b->setObjectName(QStringLiteral("reflexSegment"));
-        b->setCheckable(true);
-        b->setCursor(Qt::PointingHandCursor);
-        mode_->addButton(b, i);
-        segRow->addWidget(b, 1);
-    }
+    auto* segments = synapsys::ui::TabStrip::segmented(this);
+    mode_ = segments->group();
+    for (int i = 0; i < 2; ++i) segments->addTab(i == 0 ? tr("label.voiceRoomOpen") : tr("label.voiceRoomStage"), i, 1);
     mode_->button(values.stage ? 1 : 0)->setChecked(true);
     root->addWidget(segments);
 
