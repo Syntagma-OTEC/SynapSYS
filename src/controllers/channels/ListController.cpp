@@ -263,7 +263,8 @@ void ListController::placeChanged() {
 
     const QString id = QString::number(channel);
     const int mode = modes_.value(id, 0);
-    bar->setTabs({ text("tab.listBoard"), text("tab.listTable"), text("tab.listChecklist") }, mode);
+    bar->setTabs({ text("tab.listBoard"), text("tab.listTable"), text("tab.listChecklist") }, mode,
+                 { QStringLiteral("board"), QStringLiteral("table"), QStringLiteral("checklist") });
     page_->listView()->setMode(static_cast<ListView::Mode>(mode));
     page_->listView()->setCanWrite(session_->canIn(channel, model::CreateListItems) || session_->canIn(channel, model::ManageListItems));
 

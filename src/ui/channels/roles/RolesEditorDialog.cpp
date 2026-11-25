@@ -88,10 +88,11 @@ public:
         mh->setContentsMargins(0, 0, 0, 0);
         mh->setSpacing(8);
         auto* segments = synapsys::ui::TabStrip::segmented(mode_);
+        segments->setTabHeight(22);
         modes_ = segments->group();
         for (const auto& [m, icon] : { std::pair{ rm::Mode::One, u"pick-one" }, std::pair{ rm::Mode::Many, u"pick-many" },
                                        std::pair{ rm::Mode::UpTo, u"pick-up-to" } })
-            segments->addTab(QString(), static_cast<int>(m))->setIcon(synapsys::ui::themedIcon(icon));
+            segments->addIconTab(icon, QString(), static_cast<int>(m));
         mh->addWidget(segments);
 
         max_ = new QSpinBox(mode_);

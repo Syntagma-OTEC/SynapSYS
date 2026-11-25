@@ -28,7 +28,7 @@
 #include <QVector>
 #include <QWidget>
 
-class QButtonGroup;
+class ChannelBar;
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -101,8 +101,8 @@ public:
     /** @brief Words in place of the gallery's tiles: why there are none to show. Empty shows the tiles. */
     void showMessage(const QString& words);
 
-    /** @brief The tab the gallery shows as chosen: 0 all, 1 pictures, 2 videos, 3 sounds, 4 links, 5 albums. */
-    void setFilter(int filter);
+    /** @brief The six filters as icon tabs in @p bar, @p filter chosen: 0 all, 1 pictures, 2 videos, 3 sounds, 4 links, 5 albums. */
+    static void showFiltersIn(ChannelBar* bar, int filter);
 
     /** @brief A line beside the filters: what is being uploaded. Empty for none. */
     void setStatus(const QString& words);
@@ -138,9 +138,6 @@ public:
     void goBack();
 
 signals:
-    /** @brief Another tab was chosen: 0 all, 1 pictures, 2 videos, 3 sounds, 4 links, 5 albums. */
-    void filterChanged(int filter);
-
     /** @brief The gallery was scrolled to its end, and there are more. */
     void moreWanted();
 
@@ -204,7 +201,6 @@ private:
 
     // The gallery.
     QWidget*       gallery_ = nullptr;
-    QButtonGroup*  filters_ = nullptr;
     QLabel*        status_ = nullptr;
     QStackedWidget* galleryBody_ = nullptr;
     MediaTileList* grid_ = nullptr;

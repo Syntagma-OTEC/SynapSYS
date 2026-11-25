@@ -3040,7 +3040,8 @@ QPushButton#sidePanelLink[current="false"] {
 }
 
 /* A view switch in the bar, such as Board, Table and Checklist. */
-QWidget#channelBarTabs {
+QWidget#channelBarTabs,
+QWidget#plexusTabStrip {
     background-color: @bg-elevated@;
     border-radius: 8px;
 }
@@ -3908,6 +3909,7 @@ QWidget#rolesView,
 QWidget#rolesPage,
 QWidget#rolesGroup,
 QWidget#rolesEditPills,
+QWidget#rolesEditMode,
 QLabel#rolesEditHandle {
     background: transparent;
     border: none;
@@ -5971,39 +5973,10 @@ QLabel#reflexBranchLabel[tone="otherwise"] {
     color: @status-idle@;
 }
 
-/* The options a command asks for: a table of rows, a line between them. */
-/* Messages or members, as one switch in two halves. */
-/* A two- or three-way switch: its halves on a sunk track, 32 px in all, the chosen one in the accent. */
+/* A two- or three-way switch: the view tabs' look on a track a step darker than its card. */
 QWidget#reflexSegments {
     background-color: @bg-base@;
-    border: 1px solid @border@;
     border-radius: 8px;
-}
-
-QPushButton#reflexSegment {
-    background: transparent;
-    color: @text-muted@;
-    border: none;
-    border-radius: 6px;
-    min-height: 26px;
-    max-height: 26px;
-    padding: 0px 12px;
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
-
-/* The roles dialog's symbols: a size up from the usual 16 px. */
-QWidget#reflexSegments QPushButton#reflexSegment {
-    qproperty-iconSize: 20px 20px;
-}
-
-QPushButton#reflexSegment:hover {
-    color: @text-primary@;
-}
-
-QPushButton#reflexSegment:checked {
-    background-color: @accent@;
-    color: @selected-text@;
 }
 
 /* A menu action's icon: the button showing it, and the grid it is picked from. */
@@ -7861,32 +7834,6 @@ QLabel#hubJoinShareText {
 QWidget#plexusTabs,
 QStackedWidget#plexusTabPages {
     background: transparent;
-}
-
-/* As the app's other tab pills (the channel header's): their strip, padding, corners and weights. */
-QFrame#plexusTabStrip {
-    background-color: @bg-elevated@;
-    border: none;
-    border-radius: 8px;
-}
-
-QFrame#plexusTabStrip QPushButton#plexusTab {
-    background: transparent;
-    color: @text-muted@;
-    border: none;
-    border-radius: 8px;
-    padding: 3px 10px;
-    min-height: 0;
-}
-
-QFrame#plexusTabStrip QPushButton#plexusTab:hover {
-    color: @text-primary@;
-}
-
-QFrame#plexusTabStrip QPushButton#plexusTab:checked {
-    background-color: @hover-surface@;
-    color: @text-bright@;
-    font-weight: 600;
 }
 
 QWidget#hubSection,

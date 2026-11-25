@@ -25,11 +25,20 @@ namespace synapsys::ui {
         /** @brief A tab saying @p text, picked as @p id, taking @p stretch of the width. */
         QPushButton* addTab(const QString& text, int id = -1, int stretch = 0);
 
+        /** @brief A tab showing @p icon, @p name its tooltip and accessible name. */
+        QPushButton* addIconTab(QStringView icon, const QString& name, int id = -1);
+
         /** @brief @p tab made elsewhere, set up and added as addTab's are. */
         void addTab(QPushButton* tab, int id = -1, int stretch = 0);
 
-        /** @brief A two- or three-way switch: its halves on a raised track. */
-        static TabStrip* segmented(QWidget* parent);
+        /** @brief The channel bar's view-tab look: tabs on a track, 3 px in, 2 px apart. */
+        static TabStrip* track(const QString& objectName, QWidget* parent);
+
+        /** @brief A two- or three-way switch: a track a step darker than the card it sits on. */
+        static TabStrip* segmented(QWidget* parent) { return track(QStringLiteral("reflexSegments"), parent); }
+
+        /** @brief Every tab @p px tall, now and later (the track 6 px more). */
+        void setTabHeight(int px);
 
         /** @brief Takes every tab out at once, deleted later. */
         void clear();
@@ -42,5 +51,6 @@ namespace synapsys::ui {
         QHBoxLayout* row_ = nullptr;
         QButtonGroup* group_ = nullptr;
         bool packed_ = false;
+        int tabHeight_ = 0;
     };
 }

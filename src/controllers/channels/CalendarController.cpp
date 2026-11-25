@@ -224,7 +224,7 @@ void CalendarController::connectSignals() {
         mode_ = CalendarView::Mode::Week;
         modes_.insert(channel_, int(mode_));
         anchor_ = day;
-        bar->setTabs({ text("tab.calendarMonth"), text("tab.calendarWeek"), text("tab.calendarAgenda") }, int(mode_));
+        CalendarView::showModesIn(bar, mode_);
         context_.page->calendarView()->setMode(mode_);
         refreshBar();
         requestSpan();
@@ -306,7 +306,7 @@ void CalendarController::placeChanged() {
 
     const QString id = QString::number(channel);
     mode_ = static_cast<CalendarView::Mode>(std::clamp(modes_.value(id, 0), 0, 2));
-    bar->setTabs({ text("tab.calendarMonth"), text("tab.calendarWeek"), text("tab.calendarAgenda") }, int(mode_));
+    CalendarView::showModesIn(bar, mode_);
     context_.page->calendarView()->setMode(mode_);
 
     if (id == channel_) {

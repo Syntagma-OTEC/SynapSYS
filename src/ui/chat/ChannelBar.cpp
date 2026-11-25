@@ -172,8 +172,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addSpacing(8);
 
     // Views of the channel to switch between, as a row of tabs.
-    tabs_ = new synapsys::ui::TabStrip(QStringLiteral("channelBarTabs"), QStringLiteral("channelBarTab"), 2, false, this);
-    tabs_->setContentsMargins(3, 3, 3, 3);
+    tabs_ = synapsys::ui::TabStrip::track(QStringLiteral("channelBarTabs"), this);
     connect(tabs_->group(), &QButtonGroup::idClicked, this, &ChannelBar::tabClicked);
 
     tabs_->hide();
@@ -877,17 +876,7 @@ void ChannelBar::setTabs(const QStringList& names, int current, const QStringLis
         tabNames_ = names;
         tabIcons_ = icons;
         tabs_->clear();
-        for (int i = 0; i < names.size(); ++i) {
-            QPushButton* tab = tabs_->addTab(names[i], i);
-            if (i < icons.size()) {
-                tab->setText(QString());
-                tab->setIcon(synapsys::ui::themedIcon(icons[i]));
-                tab->setIconSize(QSize(15, 15));
-                tab->setToolTip(names[i]);
-                tab->setAccessibleName(names[i]);
-                tab->setProperty("iconOnly", true);
-            }
-        }
+        for (int i = 0; i < names.size(); ++i) i < icons.size() ? tabs_->addIconTab(icons[i], names[i], i) : tabs_->addTab(names[i], i);
     }
 
     if (QAbstractButton* picked = tabs_->group()->button(current)) picked->setChecked(true);

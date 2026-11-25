@@ -399,7 +399,7 @@ void SchedulingController::refreshBar() {
         return;
     }
     const int mode = page_->schedulingView()->mode() == SchedulingView::Mode::Mine ? 0 : 1;
-    bar->setTabs({ text("tab.schedulingMine"), text("tab.schedulingEveryone") }, mode);
+    bar->setTabs({ text("tab.schedulingMine"), text("tab.schedulingEveryone") }, mode, { QStringLiteral("user"), QStringLiteral("friends") });
 
     // What it asks, who asked, and when it closes.
     QStringList note{ title_, text("label.schedulingAskedBy").arg(nameOf(poll_->createdBy)) };

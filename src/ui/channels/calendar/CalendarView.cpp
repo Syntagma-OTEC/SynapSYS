@@ -1,4 +1,5 @@
 #include "CalendarView.h"
+#include "src/ui/chat/ChannelBar.h"
 #include "src/theme/Typography.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Style.h"
@@ -906,4 +907,10 @@ void CalendarView::setSoon(const Soon& soon) {
     soonJoin_->setText(text(soon.streaming ? "button.calendarWatch" : "button.calendarJoinVoice"));
     soonJoin_->setEnabled(soon.mayJoin);
     soonJoin_->setToolTip(soon.mayJoin ? QString() : text("tooltip.calendarCantJoin"));
+}
+
+void CalendarView::showModesIn(ChannelBar* bar, Mode mode) {
+    const auto word = [](const char* key) { return QCoreApplication::translate("CalendarController", key); };
+    bar->setTabs({ word("tab.calendarMonth"), word("tab.calendarWeek"), word("tab.calendarAgenda") }, int(mode),
+                 { QStringLiteral("calendar"), QStringLiteral("week"), QStringLiteral("list") });
 }

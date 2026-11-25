@@ -827,10 +827,12 @@ void DocsController::refreshBar() {
     if (!barModes_.contains(mode_)) mode_ = Mode::Viewing;
 
     const Mode shown = writingHere ? Mode::Editing : mode_;
-    QStringList names;
-    for (Mode m : std::as_const(barModes_))
+    QStringList names, icons;
+    for (Mode m : std::as_const(barModes_)) {
         names << text(m == Mode::Editing ? "tab.docsEditing" : m == Mode::Suggesting ? "tab.docsSuggesting" : "tab.docsViewing");
-    bar->setTabs(barModes_.size() > 1 ? names : QStringList(), barModes_.size() > 1 ? int(barModes_.indexOf(shown)) : -1);
+        icons << (m == Mode::Editing ? QStringLiteral("edit") : m == Mode::Suggesting ? QStringLiteral("thread") : QStringLiteral("eye"));
+    }
+    bar->setTabs(barModes_.size() > 1 ? names : QStringList(), barModes_.size() > 1 ? int(barModes_.indexOf(shown)) : -1, icons);
     context_.page->docsView()->page()->setCommenting(!writingHere && canComment(), mode_ == Mode::Suggesting);
 
     if (writingHere) {

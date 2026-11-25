@@ -201,7 +201,7 @@ void MyCalendarController::connectSignals() {
         // That day's week, where all of it shows.
         mode_ = CalendarView::Mode::Week;
         anchor_ = day;
-        bar->setTabs({ calendarText("tab.calendarMonth"), calendarText("tab.calendarWeek"), calendarText("tab.calendarAgenda") }, int(mode_));
+        CalendarView::showModesIn(bar, mode_);
         uiController_->chatPage()->myCalendarView()->setMode(mode_);
         refreshBar();
         refreshView();
@@ -303,7 +303,7 @@ void MyCalendarController::placeChanged(bool open) {
         if (!isOpen()) return;
         ChannelBar* bar = uiController_->chatPage()->channelBar();
         bar->setMyCalendar(text("label.myCalendar"));
-        bar->setTabs({ calendarText("tab.calendarMonth"), calendarText("tab.calendarWeek"), calendarText("tab.calendarAgenda") }, int(mode_));
+        CalendarView::showModesIn(bar, mode_);
         QPushButton* action = bar->actionButton();
         action->setProperty("owner", QString::fromLatin1(kOwner));
         action->setText(calendarText("button.calendarNewEvent"));

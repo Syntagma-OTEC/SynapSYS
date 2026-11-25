@@ -2,13 +2,6 @@
  * @file CalendarView.h
  * @brief What a calendar channel shows in the middle: a month, a week, or what is coming.
  * @author SashexSRB
- *
- * The month is a grid of days, each with its events as pills, today outlined;
- * the week, a column a day with its events where their hours are; the agenda,
- * the days coming with what happens on each. An event is shown as each of its
- * occurrences in the time shown, in this device's time; one that lasts all
- * day, on its days where it was made. What to show comes from the controller;
- * what is done here is only asked for.
  */
 
 #pragma once
@@ -34,11 +27,16 @@ class CalendarAgenda;
  * @class CalendarView
  * @brief A calendar's events, by month, by week, or as a list of what is coming.
  */
+class ChannelBar;
+
 class CalendarView : public QWidget {
     Q_OBJECT
 public:
     /** @brief The views it has, in the order the bar offers them. */
     enum class Mode { Month, Week, Agenda };
+
+    /** @brief Month, Week and Agenda as icon tabs in @p bar, @p mode chosen. */
+    static void showModesIn(ChannelBar* bar, Mode mode);
 
     /** @brief One occurrence of an event, as shown. */
     struct Occurrence {

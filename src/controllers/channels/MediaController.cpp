@@ -177,7 +177,7 @@ void MediaController::connectSignals() {
     });
 
     // The view.
-    connect(view, &MediaView::filterChanged, this, [this](int filter) {
+    connect(bar, &ChannelBar::tabClicked, this, [this](int filter) {
         if (!mediaOpen()) return;
         filter_ = filter;
         filters_.insert(channel_, filter);
@@ -472,7 +472,7 @@ void MediaController::placeChanged() {
     secondary->setProperty("owner", QString::fromLatin1(kOwner));
     secondary->setText(text("button.mediaAddLink"));
     secondary->setVisible(mayAdd);
-    bar->setTabs({}, -1);
+    MediaView::showFiltersIn(bar, filter_);
 
     MediaView* view = page_->mediaView();
     view->setOwnUserId(static_cast<quint64>(session_->user().userId()));
@@ -492,7 +492,7 @@ void MediaController::placeChanged() {
     filter_ = filters_.value(id, 0);
     openAlbum_.clear();
     albums_.clear();
-    view->setFilter(filter_);
+    MediaView::showFiltersIn(page_->channelBar(), filter_);
     view->showGallery();
     if (filter_ == kAlbumsTab) view->showAlbumGrid();
     else requestPage(false);

@@ -1,7 +1,7 @@
 #include "MediaView.h"
+#include "src/ui/chat/ChannelBar.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Style.h"
-#include "src/ui/base/widgets/BoldSafe.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
@@ -19,7 +19,6 @@
 #include "src/media/SoundQueue.h"
 #include "src/store/AttachmentImages.h"
 
-#include <QButtonGroup>
 #include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -620,26 +619,6 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
 
     auto* head = new QHBoxLayout;
     head->setSpacing(10);
-    auto* tabs = new QWidget(gallery_);
-    tabs->setObjectName(QStringLiteral("channelBarTabs"));
-    auto* tabRow = new QHBoxLayout(tabs);
-    tabRow->setContentsMargins(3, 3, 3, 3);
-    tabRow->setSpacing(2);
-
-    filters_ = new QButtonGroup(this);
-    filters_->setExclusive(true);
-    const char* names[] = { "tab.mediaAll", "tab.mediaPictures", "tab.mediaVideos", "tab.mediaSounds", "tab.mediaLinks", "tab.mediaAlbums" };
-    for (int i = 0; i < 6; ++i) {
-        auto* tab = new synapsys::ui::BoldSafe<QPushButton>(text(names[i]), tabs);
-        tab->setObjectName(QStringLiteral("channelBarTab"));
-        tab->setCheckable(true);
-        tab->setCursor(Qt::PointingHandCursor);
-        filters_->addButton(tab, i);
-        tabRow->addWidget(tab);
-    }
-
-    filters_->button(0)->setChecked(true);
-    head->addWidget(tabs);
     head->addStretch(1);
 
     status_ = plainLabel(QString(), "mediaStatus", gallery_);
@@ -801,7 +780,6 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     connect(sounds_, &SoundQueue::currentChanged, albumPage_, &MediaAlbumPage::setPlaying);
 
     // What is asked for here goes to the controller.
-    connect(filters_, &QButtonGroup::idClicked, this, &MediaView::filterChanged);
     connect(grid_->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int value) {
         if (more_ && value >= grid_->verticalScrollBar()->maximum() - grid_->cell().height()) emit moreWanted();
     });
@@ -1182,8 +1160,12 @@ void MediaView::showMessage(const QString& words) {
     galleryBody_->setCurrentWidget(words.isEmpty() ? static_cast<QWidget*>(grid_) : static_cast<QWidget*>(message_));
 }
 
-void MediaView::setFilter(int filter) {
-    if (QAbstractButton* tab = filters_->button(std::clamp(filter, 0, 5))) tab->setChecked(true);
+void MediaView::showFiltersIn(ChannelBar* bar, int filter) {
+    bar->setTabs({ text("tab.mediaAll"), text("tab.mediaPictures"), text("tab.mediaVideos"), text("tab.mediaSounds"), text("tab.mediaLinks"),
+                   text("tab.mediaAlbums") },
+                 std::clamp(filter, 0, 5),
+                 { QStringLiteral("layout-grid"), QStringLiteral("image"), QStringLiteral("video"), QStringLiteral("sound"), QStringLiteral("link"),
+                   QStringLiteral("album") });
 }
 
 void MediaView::setStatus(const QString& words) {

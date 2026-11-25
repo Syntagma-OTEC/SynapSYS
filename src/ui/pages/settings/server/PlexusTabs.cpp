@@ -6,7 +6,7 @@
 
 #include "PlexusTabs.h"
 
-#include "src/ui/base/widgets/BoldSafe.h"
+#include "src/ui/base/widgets/TabStrip.h"
 
 #include <QDialog>
 
@@ -14,9 +14,7 @@
 #include "HubSection.h"
 #include "PlexusSection.h"
 
-#include <QButtonGroup>
 #include <QEvent>
-#include <QFrame>
 #include <QHBoxLayout>
 #include <QLocale>
 #include <QPushButton>
@@ -33,24 +31,10 @@ PlexusTabs::PlexusTabs(PlexusSection* links, HubSection* hubs, QWidget* parent)
     // The tabs in their strip (3 px in, 2 px apart), as the app's other tab pills; New hub at the right end.
     auto* row = new QHBoxLayout;
     row->setSpacing(12);
-    auto* frame = new QFrame(this);
-    frame->setObjectName(QStringLiteral("plexusTabStrip"));
-    frame->setAttribute(Qt::WA_StyledBackground, true);
-    auto* strip = new QHBoxLayout(frame);
-    strip->setContentsMargins(3, 3, 3, 3);
-    strip->setSpacing(2);
-    links_ = new synapsys::ui::BoldSafe<QPushButton>(frame);
-    hubs_ = new synapsys::ui::BoldSafe<QPushButton>(frame);
-    auto* group = new QButtonGroup(this);
-    for (QPushButton* tab : { links_, hubs_ }) {
-        tab->setObjectName(QStringLiteral("plexusTab"));
-        tab->setCheckable(true);
-        tab->setCursor(Qt::PointingHandCursor);
-        tab->setFocusPolicy(Qt::TabFocus);
-        tab->setAutoDefault(false);
-        group->addButton(tab);
-        strip->addWidget(tab);
-    }
+    auto* frame = synapsys::ui::TabStrip::track(QStringLiteral("plexusTabStrip"), this);
+    frame->setTabHeight(22);
+    links_ = frame->addTab(QString());
+    hubs_ = frame->addTab(QString());
     links_->setChecked(true);
     linksPolicy_ = links->sizePolicy();
     hubsPolicy_ = hubs->sizePolicy();
