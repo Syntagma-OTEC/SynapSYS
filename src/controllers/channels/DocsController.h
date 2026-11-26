@@ -205,10 +205,9 @@ namespace synapsys::controller {
         bool canWrite() const;
 
         /** @return @p plain sealed under @p channelId's key; empty without one. */
-        QString seal(const QString& plain, const QString& channelId) const;
 
-        /** @return @p sealed opened under @p channelId's key; empty without one. */
-        QString unseal(const QString& sealed, const QString& channelId) const;
+        /** @return @p sealed as words; "could not be read" when it does not open. */
+        QString unwrap(const QString& sealed, const QString& channelId) const;
 
         /** @return Who an id names, for showing. */
         QString nameOf(quint64 userId) const;

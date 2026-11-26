@@ -27,7 +27,6 @@
 #include "src/media/ExpressionCatalog.h"
 #include "src/content/ListTemplates.h"
 #include "src/content/MessageMarkup.h"
-#include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
@@ -155,7 +154,7 @@ void ListController::connectSignals() {
         QJsonArray ticks;
         for (bool c : checks) ticks.append(c);
         context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"checks", ticks},
-                                           {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))} });
+                                           {"content", context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))} });
     };
     connect(panel_, &ListItemPanel::subtaskAdded, this, [this, saveSubtasks](const QString& words) {
         const auto it = items_.constFind(open_);
@@ -363,7 +362,7 @@ void ListController::showList(const QJsonObject& answer) {
     // Its columns and labels: sealed, by the list's own ids.
     const QString sealed = answer["settings"].toString();
     settingsSet_ = !sealed.isEmpty();
-    settings_ = settingsSet_ ? lists::SettingsText::fromJson(QJsonDocument::fromJson(unseal(sealed).toUtf8()).object())
+    settings_ = settingsSet_ ? lists::SettingsText::fromJson(QJsonDocument::fromJson(unwrap(sealed).toUtf8()).object())
                              : lists::SettingsText{};
     columnIds_.clear();
     for (const QJsonValue& v : answer["columnIds"].toArray())
@@ -376,7 +375,7 @@ void ListController::showList(const QJsonObject& answer) {
         Item item;
         item.info = lists::ItemInfo::fromJson(v.toObject());
         if (item.info.id == 0) continue;
-        item.title = synapsys::text::displayName(unseal(item.info.title), lists::kMaxTitleChars);
+        item.title = synapsys::text::displayName(unwrap(item.info.title), lists::kMaxTitleChars);
         items_.insert(QString::number(item.info.id), item);
     }
     known_ = true;
@@ -397,7 +396,7 @@ void ListController::applyUpdate(const QJsonObject& update) {
         item.info = lists::ItemInfo::fromJson(json);
         if (item.info.id == 0) return;
         const QString id = QString::number(item.info.id);
-        item.title = synapsys::text::displayName(unseal(item.info.title), lists::kMaxTitleChars);
+        item.title = synapsys::text::displayName(unwrap(item.info.title), lists::kMaxTitleChars);
 
         // Whether this account voted is its own to know: kept from before.
         const auto before = items_.constFind(id);
@@ -459,10 +458,10 @@ void ListController::showItem(const QJsonObject& answer) {
     // The board's copy brought up to date, this account's vote with it.
     Item item;
     item.info = info;
-    item.title = synapsys::text::displayName(unseal(info.title), lists::kMaxTitleChars);
+    item.title = synapsys::text::displayName(unwrap(info.title), lists::kMaxTitleChars);
     items_.insert(id, item);
 
-    openText_ = lists::ItemText::fromJson(QJsonDocument::fromJson(unseal(answer["content"].toString()).toUtf8()).object());
+    openText_ = lists::ItemText::fromJson(QJsonDocument::fromJson(unwrap(answer["content"].toString()).toUtf8()).object());
     openActivity_.clear();
     for (const QJsonValue& v : answer["activity"].toArray()) openActivity_.append(lists::Activity::fromJson(v.toObject()));
     openLoaded_ = true;
@@ -738,8 +737,8 @@ void ListController::newItem(const QString& columnId) {
         QJsonArray checks;
         for (bool c : v.checks) checks.append(c);
 
-        QJsonObject request{ {"channelId", channel}, {"column", v.column}, {"title", seal(v.title)},
-                             {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
+        QJsonObject request{ {"channelId", channel}, {"column", v.column}, {"title", context_.messages->wrap(channel_, v.title)},
+                             {"content", context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
                              {"checks", checks} };
         if (!v.label.isEmpty()) request["label"] = v.label;
         if (v.assignee != 0) {
@@ -785,8 +784,8 @@ void ListController::editItem() {
         for (bool c : v.checks) checks.append(c);
 
         // Everything it says, and only the fields that changed.
-        QJsonObject request{ {"itemId", id}, {"title", seal(v.title)}, {"threadName", v.title.left(model::kThreadNameMax)},
-                             {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
+        QJsonObject request{ {"itemId", id}, {"title", context_.messages->wrap(channel_, v.title)}, {"threadName", v.title.left(model::kThreadNameMax)},
+                             {"content", context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
                              {"checks", checks} };
         if (v.label != start.label) request["label"] = v.label;
         if (v.assignee != start.assignee) {
@@ -819,7 +818,7 @@ void ListController::editSettings() {
         QStringList columnIds, labelIds;
         for (const auto& c : next.columns) columnIds << c.id;
         for (const auto& l : next.labels) labelIds << l.id;
-        const QString sealed = seal(QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
+        const QString sealed = context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
         if (sealed.size() > lists::kMaxSealedSettingsChars) {
             context_.prompts->warn(text("messageBox.listFailed.title"), text("label.listSettingsTooLong"));
             return;
@@ -861,14 +860,9 @@ void ListController::addFromMessage(quint64 listId, const QString& channelId, co
     item.sourceMessage = messageId;
 
     // Sealed under the list's key, which is not the channel's the message is in.
-    QString sealedTitle, sealedContent;
-    try {
-        NCCrypt crypt(context_.messages->getChannelKey(list));
-        sealedTitle = QString::fromStdString(crypt.msgEncrypt(title.left(lists::kMaxTitleChars).toStdString()));
-        sealedContent = QString::fromStdString(crypt.msgEncrypt(QJsonDocument(item.toJson()).toJson(QJsonDocument::Compact).toStdString()));
-    } catch (const std::exception&) {
-        return;
-    }
+    const QString sealedTitle = context_.messages->wrap(list, title.left(lists::kMaxTitleChars));
+    const QString sealedContent = context_.messages->wrap(list, QString::fromUtf8(QJsonDocument(item.toJson()).toJson(QJsonDocument::Compact)));
+    if (sealedTitle.isEmpty() || sealedContent.isEmpty()) return;
     if (sealedTitle.size() > lists::kMaxSealedTitleChars || sealedContent.size() > lists::kMaxSealedContentChars) {
         context_.prompts->warn(text("messageBox.listFailed.title"), text("label.listMessageTooLong"));
         return;
@@ -957,14 +951,14 @@ void ListController::applyTemplate(const QJsonObject& content) {
         QJsonArray checks;
         for (int i = 0; i < words.checklist.size(); ++i) checks.append(false);
 
-        QJsonObject item{ {"column", columnIds.value(s["column"].toInt())}, {"title", seal(s["title"].toString())},
-                          {"content", seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
+        QJsonObject item{ {"column", columnIds.value(s["column"].toInt())}, {"title", context_.messages->wrap(channel_, s["title"].toString())},
+                          {"content", context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))},
                           {"checks", checks} };
         if (s["label"].toInt(-1) >= 0) item["label"] = labelIds.value(s["label"].toInt());
         items.append(item);
     }
 
-    const QString sealed = seal(QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
+    const QString sealed = context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
     if (sealed.isEmpty() || sealed.size() > lists::kMaxSealedSettingsChars) return;
     context_.send(MAGIC_LIST_TEMPLATE_APPLY, QJsonObject{ {"channelId", channel_}, {"content", sealed},
                                                  {"columnIds", QJsonArray::fromStringList(columnIds)},
@@ -1037,21 +1031,8 @@ bool ListController::mayChange(const lists::ItemInfo& item) const {
     return own && (context_.session->canIn(channel, model::CreateListItems) || context_.session->canIn(channel, model::SendMessages));
 }
 
-QString ListController::seal(const QString& plain) const {
-    if (!context_.messages->hasChannelKey(channel_)) return {};
-    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel_)).msgEncrypt(plain.toStdString()));
-}
-
-QString ListController::unseal(const QString& sealed) const {
-    if (sealed.isEmpty() || !context_.messages->hasChannelKey(channel_)) return {};
-
-    // Text that will not open is shown as such. An exception let out of a
-    // slot would end the client of everyone who opens the list.
-    try {
-        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
-    } catch (const std::exception&) {
-        return text("label.listUnreadable");
-    }
+QString ListController::unwrap(const QString& sealed) const {
+    return context_.messages->unwrap(channel_, sealed).value_or(text("label.listUnreadable"));
 }
 
 QString ListController::nameOf(quint64 userId) const {

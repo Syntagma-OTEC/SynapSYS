@@ -8,7 +8,7 @@
 #include "src/store/PlexusPeersStore.h"
 #include "src/controllers/plexus/PlexusPeople.h"
 #include "src/store/AvatarStore.h"
-#include "src/shared/NCCrypt.h"
+#include "src/content/ChannelTextCodec.h"
 #include "src/content/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"
 #include "src/ui/chat/UiMessageModel.h"
@@ -165,13 +165,14 @@ void MessageController::handleChannelStructure(const QJsonObject& obj) {
     emit channelsLoaded(structure);
 }
 
-QString MessageController::openNote(const QString& channelId, const QString& sealed) const {
-    if (sealed.isEmpty() || !hasChannelKey(channelId)) return {};
-    try {
-        return QString::fromStdString(NCCrypt(getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
-    } catch (const std::exception&) {
-        return {};
-    }
+QString MessageController::wrap(const QString& channelId, const QString& plain) const {
+    return hasChannelKey(channelId) ? content::ChannelTextCodec(getChannelKey(channelId)).wrap(plain) : QString();
+}
+
+std::optional<QString> MessageController::unwrap(const QString& channelId, const QString& wrapped) const {
+    if (wrapped.isEmpty()) return QString();
+    if (!hasChannelKey(channelId)) return std::nullopt;
+    return content::ChannelTextCodec(getChannelKey(channelId)).unwrap(wrapped);
 }
 
 Message MessageController::decryptForDisplay(const Message& msg) const {
@@ -186,26 +187,14 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
     if (!displayMsg.deleted() && !hasChannelKey(displayMsg.channelId())) {
         displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
     } else if (!displayMsg.deleted()) {
-        uint32_t key = getChannelKey(displayMsg.channelId());
-        NCCrypt crypt(key);
-        bool opened = true;
-        try {
-            displayMsg.setContent(QString::fromStdString(crypt.msgDecrypt(displayMsg.content().toStdString())));
-        } catch (const std::exception&) {
-            displayMsg.setContent(QApplication::translate("MessageController", "label.undecodableMessage"));
-            opened = false;
-        }
+        const std::optional<QString> words = unwrap(displayMsg.channelId(), displayMsg.content());
+        const bool opened = words.has_value();
+        displayMsg.setContent(words.value_or(QApplication::translate("MessageController", "label.undecodableMessage")));
 
         // What someone gave a command is sealed like the answer: shown as words, or not at all.
-        if (displayMsg.invokerId() != 0 && !displayMsg.invocationArgs().isEmpty()) {
-            QString args;
-            try {
-                args = QString::fromStdString(crypt.msgDecrypt(displayMsg.invocationArgs().toStdString()));
-            } catch (const std::exception&) {
-                args.clear();
-            }
-            displayMsg.setInvocation(displayMsg.invokerId(), displayMsg.invocationKind(), displayMsg.invocationName(), args);
-        }
+        if (displayMsg.invokerId() != 0 && !displayMsg.invocationArgs().isEmpty())
+            displayMsg.setInvocation(displayMsg.invokerId(), displayMsg.invocationKind(), displayMsg.invocationName(),
+                                     unwrap(displayMsg.channelId(), displayMsg.invocationArgs()).value_or(QString()));
 
         // A reflex's post with more than words: its words become the message, the rest its card, with how it was decided.
         // One that could not be opened says so, as any message does.
@@ -213,7 +202,7 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
             QJsonObject card = QJsonDocument::fromJson(displayMsg.content().toUtf8()).object();
             displayMsg.setContent(card.take(QStringLiteral("text")).toString());
             QJsonObject decided = msg.card().value("decided").toObject();
-            if (decided.contains("note")) decided["note"] = openNote(displayMsg.channelId(), decided.value("note").toString());
+            if (decided.contains("note")) decided["note"] = unwrap(displayMsg.channelId(), decided.value("note").toString()).value_or(QString());
             if (!decided.isEmpty()) card["decided"] = decided;
             displayMsg.setCard(card);
         }
@@ -1816,7 +1805,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         // The channel's page as kept is out of date now: asked for afresh when it is opened again.
         historyCache_.remove(obj["channelId"].toString());
         QJsonObject decided = obj["card"].toObject().value("decided").toObject();
-        if (decided.contains("note")) decided["note"] = openNote(obj["channelId"].toString(), decided.value("note").toString());
+        if (decided.contains("note")) decided["note"] = unwrap(obj["channelId"].toString(), decided.value("note").toString()).value_or(QString());
         emit reflexPostDecided(obj["messageId"].toString(), decided);
         break;
     }

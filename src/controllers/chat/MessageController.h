@@ -17,6 +17,8 @@
 #include "src/crypto/DmRatchet.h"
 #include "src/shared/SecureProtocol.h"
 #include <QObject>
+
+#include <optional>
 #include <functional>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -211,8 +213,11 @@ namespace synapsys::controller {
          */
         Message decryptForDisplay(const Message& msg) const;
 
-        /** @return A note a reflex sealed with the channel's key, in words; empty when it can't be opened. */
-        QString openNote(const QString& channelId, const QString& sealed) const;
+        /** @return @p plain as it travels in @p channelId (ChannelTextCodec); empty when its key is not known. */
+        QString wrap(const QString& channelId, const QString& plain) const;
+
+        /** @return @p wrapped from @p channelId as words; nullopt when its key is not known or it does not open. */
+        std::optional<QString> unwrap(const QString& channelId, const QString& wrapped) const;
 
         /**
          * @brief Fetches pictures by hash that are not held yet, as avatars are.

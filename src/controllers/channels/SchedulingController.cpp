@@ -19,7 +19,6 @@
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/prefs/DateTimeFormat.h"
-#include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
@@ -246,7 +245,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
             // Asked to say when this account is free: told, by whoever asked, what.
             const QString channelId = obj["channelId"].toString();
             if (channelId.toULongLong() == 0 || context_.session->channelType(channelId.toULongLong()) != model::ChannelType::Scheduling) break;
-            notifications_->onPollReminder(channelId, synapsys::text::displayName(unseal(obj["title"].toString(), channelId), sc::kMaxTitleChars),
+            notifications_->onPollReminder(channelId, synapsys::text::displayName(unwrap(obj["title"].toString(), channelId), sc::kMaxTitleChars),
                                            nameOf(obj["askedBy"].toString().toULongLong()));
             break;
         }
@@ -278,7 +277,7 @@ void SchedulingController::showPoll(const QJsonObject& answer) {
 
     if (poll_) {
         const int total = sc::slotCount(poll_->runs);
-        title_ = synapsys::text::displayName(unseal(poll_->title, channel_), sc::kMaxTitleChars);
+        title_ = synapsys::text::displayName(unwrap(poll_->title, channel_), sc::kMaxTitleChars);
         mayChange_ = answer["mayChange"].toBool();
 
         // How many are free when, as counted from every answer; the answers themselves as far as they were sent.
@@ -486,7 +485,7 @@ void SchedulingController::refreshPanel() {
                     + QStringLiteral(" · ") + text("label.schedulingFreeOf").arg(p.best.first().free).arg(p.answered);
         else
             detail += QStringLiteral(" · ") + text("label.schedulingPastNone");
-        d.past.append({ synapsys::text::displayName(unseal(p.title, channel_), sc::kMaxTitleChars), detail });
+        d.past.append({ synapsys::text::displayName(unwrap(p.title, channel_), sc::kMaxTitleChars), detail });
     }
 
     panel_->setData(d);
@@ -506,7 +505,7 @@ void SchedulingController::newPoll() {
     const QString channelId = channel_;
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
         const AvailabilityPollDialog::Values v = dialog->values();
-        const QString title = seal(v.title, channelId);
+        const QString title = context_.messages->wrap(channelId, v.title);
         if (title.isEmpty() || title.size() > sc::kMaxSealedTitle) {
             context_.prompts->warn(text("messageBox.schedulingFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
@@ -548,19 +547,8 @@ void SchedulingController::createEvent() {
 
 // --- Helpers ------------------------------------------------------------------------
 
-QString SchedulingController::seal(const QString& plain, const QString& channelId) const {
-    if (channelId.isEmpty() || !context_.messages->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
-}
-
-QString SchedulingController::unseal(const QString& sealed, const QString& channelId) const {
-    if (sealed.isEmpty()) return {};
-    if (channelId.isEmpty() || !context_.messages->hasChannelKey(channelId)) return text("label.schedulingUnreadable");
-    try {
-        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
-    } catch (const std::exception&) {
-        return text("label.schedulingUnreadable");
-    }
+QString SchedulingController::unwrap(const QString& sealed, const QString& channelId) const {
+    return context_.messages->unwrap(channelId, sealed).value_or(text("label.schedulingUnreadable"));
 }
 
 QString SchedulingController::nameOf(quint64 userId) const {

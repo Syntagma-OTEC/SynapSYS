@@ -28,7 +28,6 @@
 #include "src/content/CardText.h"
 #include "src/media/ExpressionCatalog.h"
 #include "src/content/MessageMarkup.h"
-#include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QComboBox>
@@ -53,9 +52,6 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("AnnouncementController", key); }
 
     /** @brief Whose the channel bar's action button is, while it is this controller's. */
-
-    /** @brief The longest content the server takes, in UTF-16 units. */
-    constexpr int kMaxSealedContent = 8192;
 
     QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
         auto* l = new QLabel(words, parent);
@@ -286,10 +282,8 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     for (const QJsonValue& v : std::as_const(scheduled_)) {
         const posts::ScheduledPost post = posts::ScheduledPost::fromJson(v.toObject());
         QString title = text("label.postUnreadable");
-        try {
-            const std::string plain = NCCrypt(context_.messages->getChannelKey(QString::number(channel))).msgDecrypt(post.content.toStdString());
-            title = posts::PostText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object()).title.simplified();
-        } catch (const std::exception&) {}
+        if (const auto plain = context_.messages->unwrap(QString::number(channel), post.content))
+            title = posts::PostText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object()).title.simplified();
 
         auto* row = new QWidget(panel_);
         row->setObjectName(QStringLiteral("scheduledPost"));
@@ -451,9 +445,9 @@ void AnnouncementController::buildCopy(const QString& channelId) {
     posts::PostText words{ out_->title, markup, out_->layout };
     words.confirm = out_->confirm;
     const QString plain = QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact));
-    const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+    const QString sealed = context_.messages->wrap(channelId, plain);
 
-    if (sealed.size() > kMaxSealedContent) {
+    if (sealed.size() > model::Message::kMaxContentLength) {
         cover_->clear();
         out_.reset();
         context_.prompts->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
@@ -574,10 +568,8 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             // Nothing from someone blocked, here as everywhere else.
             if (synapsys::network::BlockedUsers::instance().isBlocked(obj["authorId"].toString())) break;
             QString title;
-            try {
-                const std::string plain = NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(obj["content"].toString().toStdString());
-                title = posts::PostText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object()).title.simplified();
-            } catch (const std::exception&) {}
+            if (const auto plain = context_.messages->unwrap(channel, obj["content"].toString()))
+                title = posts::PostText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object()).title.simplified();
             emit postReminded(channel, title, context_.ui->getMessageModel()->nameForUserId(obj["authorId"].toString().toULongLong()));
             break;
         }
@@ -616,14 +608,10 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
     for (const QJsonValue& v : answer["posts"].toArray()) {
         const posts::ScheduledPost post = posts::ScheduledPost::fromJson(v.toObject());
         const QString channel = QString::number(post.channelId);
-        if (!context_.messages->hasChannelKey(channel)) return;
-        try {
-            const std::string plain = NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(post.content.toStdString());
-            const posts::PostText words = posts::PostText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object());
-            copies.append({ channel, words, MessageMarkup::attachments(words.body) });
-        } catch (const std::exception&) {
-            return;
-        }
+        const auto plain = context_.messages->unwrap(channel, post.content);
+        if (!plain) return;
+        const posts::PostText words = posts::PostText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object());
+        copies.append({ channel, words, MessageMarkup::attachments(words.body) });
         at = post.publishAtMs;
     }
     const auto here = std::find_if(copies.begin(), copies.end(), [&open](const Copy& c) { return c.channel == open; });
@@ -663,8 +651,8 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
             posts::PostText words{ dialog->title(), markup, dialog->layout() };
             words.confirm = dialog->asksToConfirm();
             const QString plain = QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact));
-            const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(c.channel)).msgEncrypt(plain.toStdString()));
-            if (sealed.size() > kMaxSealedContent) {
+            const QString sealed = context_.messages->wrap(c.channel, plain);
+            if (sealed.size() > model::Message::kMaxContentLength) {
                 context_.prompts->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
                 return;
             }
@@ -713,9 +701,9 @@ void AnnouncementController::editPost(const QModelIndex& index) {
                                                               composer_->encodeOutgoing(dialog->body()));
         const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ dialog->title(), markup, dialog->layout() }
                                                                   .toJson()).toJson(QJsonDocument::Compact));
-        const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+        const QString sealed = context_.messages->wrap(channelId, plain);
 
-        if (sealed.size() > kMaxSealedContent) {
+        if (sealed.size() > model::Message::kMaxContentLength) {
             context_.prompts->warn(text("messageBox.postFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
             return;
         }

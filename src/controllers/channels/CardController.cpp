@@ -14,7 +14,6 @@
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/prefs/DateTimeFormat.h"
-#include "src/shared/NCCrypt.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>
@@ -25,9 +24,6 @@ namespace cards = synapsys::model::cards;
 
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("CardController", key); }
-
-    /** @brief The longest content the server takes, in UTF-16 units, as it counts a message. */
-    constexpr int kMaxSealedContent = 8192;
 }
 
 CardController::CardController(const ControllerContext& context, QWidget* window, QObject* parent)
@@ -84,7 +80,7 @@ void CardController::connectSignals() {
             for (const QJsonValue& v : dialog->answers()) {
                 QJsonObject a = v.toObject();
                 if (a.contains(QStringLiteral("text"))) {
-                    const QString sealed = seal(card.channelId, a["text"].toString());
+                    const QString sealed = context_.messages->wrap(card.channelId, a["text"].toString());
                     if (sealed.isEmpty()) return;
                     a[QStringLiteral("text")] = sealed;
                 }
@@ -148,18 +144,8 @@ CardController::Card CardController::cardAt(const QModelIndex& index) {
     return c;
 }
 
-QString CardController::seal(const QString& channelId, const QString& plain) const {
-    if (!context_.messages->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
-}
-
 QString CardController::open(const QString& channelId, const QString& sealed) const {
-    if (!context_.messages->hasChannelKey(channelId)) return text("label.unreadableAnswer");
-    try {
-        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
-    } catch (const std::exception&) {
-        return text("label.unreadableAnswer");
-    }
+    return context_.messages->unwrap(channelId, sealed).value_or(text("label.unreadableAnswer"));
 }
 
 void CardController::start(const QString& kind, quint64 channelId) {
@@ -167,11 +153,11 @@ void CardController::start(const QString& kind, quint64 channelId) {
 
     const QString channel = QString::number(channelId);
     auto post = [this, channel, kind](const QJsonObject& words, const QJsonObject& spec, qint64 closesIn) {
-        const QString content = seal(channel, QString::fromUtf8(QJsonDocument(words).toJson(QJsonDocument::Compact)));
+        const QString content = context_.messages->wrap(channel, QString::fromUtf8(QJsonDocument(words).toJson(QJsonDocument::Compact)));
         if (content.isEmpty()) return;
 
         // Sealed, a character can take two places: a message's worth at most, as the server counts it.
-        if (content.size() > kMaxSealedContent) {
+        if (content.size() > model::Message::kMaxContentLength) {
             context_.prompts->warn(text("messageBox.cardFailed.title"),
                            QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
             return;

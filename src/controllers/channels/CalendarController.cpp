@@ -28,7 +28,6 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/prefs/DateTimeFormat.h"
 #include "src/content/IcsExport.h"
-#include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
@@ -380,7 +379,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
 
             Event& known = events_[id];
             known.info = info;
-            known.title = synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars);
+            known.title = synapsys::text::displayName(unwrap(info.title), events::kMaxTitleChars);
             open_.loaded = true;
             open_.content = obj["content"].toString();
             open_.going.clear();
@@ -463,7 +462,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 QJsonArray opened;
                 for (const QJsonValue& a : r["answers"].toArray()) {
                     QJsonObject answer = a.toObject();
-                    if (answer.contains(QStringLiteral("text"))) answer[QStringLiteral("text")] = unseal(answer["text"].toString());
+                    if (answer.contains(QStringLiteral("text"))) answer[QStringLiteral("text")] = unwrap(answer["text"].toString());
                     opened.append(answer);
                 }
 
@@ -509,7 +508,7 @@ void CalendarController::showSpan(const QJsonObject& answer) {
         if (events_.size() >= events::kMaxEvents) break;
         const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
         if (info.id == 0 || QString::number(info.channelId) != channel_ || info.endMs < info.startMs) continue;
-        events_.insert(QString::number(info.id), Event{ info, synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars) });
+        events_.insert(QString::number(info.id), Event{ info, synapsys::text::displayName(unwrap(info.title), events::kMaxTitleChars) });
     }
 
     for (const QJsonValue& v : answer["rsvps"].toArray()) {
@@ -558,7 +557,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
         }
         if (!here || (!events_.contains(id) && events_.size() >= events::kMaxEvents)) return;
 
-        events_.insert(id, Event{ info, synapsys::text::displayName(unseal(info.title), events::kMaxTitleChars) });
+        events_.insert(id, Event{ info, synapsys::text::displayName(unwrap(info.title), events::kMaxTitleChars) });
         if (server_) {
             const QString server = server_().value("serverId").toString();
             network::PersonalCalendar::instance().noteServerEvent(server, id, network::PersonalCalendar::snapshotOf(info, events_.value(id).title));
@@ -695,7 +694,7 @@ void CalendarController::refreshPanel() {
     const quint64 channel = channel_.toULongLong();
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const events::EventText words = open_.loaded ? events::EventText::fromJson(
-        QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object()) : events::EventText{};
+        QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object()) : events::EventText{};
 
     EventPanel::Data d;
     d.when = whenText(e.info, open_.occurrence).toUpper();
@@ -739,7 +738,7 @@ void CalendarController::refreshPanel() {
             const QJsonObject a = v.toObject();
             if (a["q"].toInt(-1) != q) continue;
 
-            if (a.contains(QStringLiteral("text"))) said = unseal(a["text"].toString());
+            if (a.contains(QStringLiteral("text"))) said = unwrap(a["text"].toString());
             else if (a.contains(QStringLiteral("picks"))) {
                 QStringList picked;
                 const QStringList choices = q < words.questions.questions.size() ? words.questions.questions[q].choices : QStringList();
@@ -837,14 +836,14 @@ void CalendarController::answer(const QString& status, bool askAgain) {
     }
 
     // What it asks, first: written answers opened to change, and sealed again to send.
-    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
     cards::FormText form = words.questions;
     form.title = it->title;
     form.description.clear();
     QJsonArray given;
     for (const QJsonValue& v : std::as_const(open_.myAnswers)) {
         QJsonObject a = v.toObject();
-        if (a.contains(QStringLiteral("text"))) a[QStringLiteral("text")] = unseal(a["text"].toString());
+        if (a.contains(QStringLiteral("text"))) a[QStringLiteral("text")] = unwrap(a["text"].toString());
         given.append(a);
     }
 
@@ -855,7 +854,7 @@ void CalendarController::answer(const QString& status, bool askAgain) {
         for (const QJsonValue& v : dialog->answers()) {
             QJsonObject a = v.toObject();
             if (a.contains(QStringLiteral("text"))) {
-                const QString sealed = seal(a["text"].toString(), channelId);
+                const QString sealed = context_.messages->wrap(channelId, a["text"].toString());
                 if (sealed.isEmpty()) return;
                 a[QStringLiteral("text")] = sealed;
             }
@@ -876,7 +875,7 @@ void CalendarController::readAnswers() {
     const cards::FormSpec spec = cards::FormSpec::fromJson(it->info.spec, &specOk);
     if (!specOk || spec.questions.isEmpty()) return;
 
-    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
     cards::FormText form = words.questions;
     form.title = it->title;
     form.description.clear();
@@ -902,7 +901,7 @@ void CalendarController::readAnswers() {
 namespace {
     /** @brief Fills a request with an event as written: sealed words, times as instants, and the rest. */
     bool fillRequest(QJsonObject& request, const EventDialog::Values& v, const QString& zoneId,
-                     const std::function<QString(const QString&)>& seal) {
+                     const std::function<QString(const QString&)>& wrap) {
         events::EventText words;
         words.description = v.description;
         words.place = v.place;
@@ -910,8 +909,8 @@ namespace {
         words.questions.title.clear();
         words.questions.description.clear();
 
-        const QString title = seal(v.title);
-        const QString content = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
+        const QString title = wrap(v.title);
+        const QString content = wrap(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
         if (title.isEmpty() || content.isEmpty()) return false;
         if (title.size() > events::kMaxSealedTitle || content.size() > events::kMaxSealedContent) return false;
 
@@ -993,7 +992,7 @@ void CalendarController::openNewEvent(const QString& channelId, const EventDialo
         QJsonObject request{ {"channelId", channelId} };
         const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
         if (!fillRequest(request, dialog->values(), events::isZone(zone) ? zone : QStringLiteral("UTC"),
-                         [this, channelId](const QString& plain) { return seal(plain, channelId); })) {
+                         [this, channelId](const QString& plain) { return context_.messages->wrap(channelId, plain); })) {
             context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
         }
@@ -1009,7 +1008,7 @@ void CalendarController::editOpen() {
 
     // As it is, its times in this device's time; a day-long one on its days.
     const events::EventInfo info = it->info;
-    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
     const QTimeZone zone = zoneOf(info);
 
     EventDialog::Values was;
@@ -1042,7 +1041,7 @@ void CalendarController::editOpen() {
     const QString zoneId = events::isZone(info.zone) ? info.zone : QStringLiteral("UTC");
     connect(dialog, &QDialog::accepted, this, [this, dialog, eventId, channelId, zoneId] {
         QJsonObject request{ {"eventId", eventId} };
-        if (!fillRequest(request, dialog->values(), zoneId, [this, channelId](const QString& plain) { return seal(plain, channelId); })) {
+        if (!fillRequest(request, dialog->values(), zoneId, [this, channelId](const QString& plain) { return context_.messages->wrap(channelId, plain); })) {
             context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
         }
@@ -1162,7 +1161,7 @@ void CalendarController::saveCopy(const QString& eventId) {
     }
 
     // As it is now, with where it came from; nobody's answers.
-    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
     network::PersonalCalendar::Event copy;
     copy.title = it->title;
     copy.description = words.description;
@@ -1204,7 +1203,7 @@ void CalendarController::exportOpen() {
     const auto it = events_.constFind(open_.eventId);
     if (it == events_.constEnd()) return;
 
-    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unseal(open_.content).toUtf8()).object());
+    const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
     utils::ics::Event file;
     file.uid = QStringLiteral("event-%1@synapsys").arg(it->info.id);
     file.title = it->title;
@@ -1378,7 +1377,7 @@ void CalendarController::probeAnswered(const QJsonObject& answer) {
     // Each by its title and its start: a repeating event is where it first starts.
     for (const QJsonValue& v : answer["events"].toArray()) {
         const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
-        const QString title = synapsys::text::displayName(unseal(info.title, import_.channel), events::kMaxTitleChars);
+        const QString title = synapsys::text::displayName(unwrap(info.title, import_.channel), events::kMaxTitleChars);
         if (!title.isEmpty() && import_.existing.size() < 20000) import_.existing.insert(sameness(title, info.startMs));
     }
 
@@ -1487,7 +1486,7 @@ void CalendarController::importStep() {
     const utils::ics::Imported& e = import_.events.at(index);
     const QString zone = events::isZone(e.zone) ? e.zone : deviceZone();
     QJsonObject request{ {"channelId", import_.channel} };
-    if (!fillRequest(request, valuesOf(e), zone, [this](const QString& plain) { return seal(plain, import_.channel); })) {
+    if (!fillRequest(request, valuesOf(e), zone, [this](const QString& plain) { return context_.messages->wrap(import_.channel, plain); })) {
         import_.failures.append(valuesOf(e).title + QStringLiteral(": ") + text("label.icsNotMade"));
         ++import_.failed;
         ++import_.next;
@@ -1717,7 +1716,7 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
                 if (QTimer* t = timers_.take(key)) t->deleteLater();
                 if (told_.contains(told) || reminderFor(QString::number(info.id)) < 0) return;
                 told_.insert(told);
-                notifications_->onEventStarting(channelId, synapsys::text::displayName(unseal(info.title, channelId), events::kMaxTitleChars),
+                notifications_->onEventStarting(channelId, synapsys::text::displayName(unwrap(info.title, channelId), events::kMaxTitleChars),
                                                 whenText(info, occurrence));
             });
             timers_.insert(key, timer);
@@ -1728,21 +1727,9 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
 
 // --- Helpers ------------------------------------------------------------------------
 
-QString CalendarController::seal(const QString& plain, const QString& channelId) const {
-    if (channelId.isEmpty() || !context_.messages->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
-}
-
-QString CalendarController::unseal(const QString& sealed, const QString& channelId) const {
+QString CalendarController::unwrap(const QString& sealed, const QString& channelId) const {
     // Under the calendar shown, unless another is named.
-    const QString channel = channelId.isEmpty() ? channel_ : channelId;
-    if (sealed.isEmpty()) return {};
-    if (channel.isEmpty() || !context_.messages->hasChannelKey(channel)) return text("label.calendarUnreadable");
-    try {
-        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(sealed.toStdString()));
-    } catch (const std::exception&) {
-        return text("label.calendarUnreadable");
-    }
+    return context_.messages->unwrap(channelId.isEmpty() ? channel_ : channelId, sealed).value_or(text("label.calendarUnreadable"));
 }
 
 QString CalendarController::nameOf(quint64 userId) const {

@@ -18,7 +18,6 @@
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/prefs/DateTimeFormat.h"
-#include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
@@ -162,13 +161,10 @@ void RulesController::showRules(const QJsonObject& r) {
     // The words, opened with the channel's key.
     words_ = rules::RulesText{};
     if (version > 0 && context_.messages->hasChannelKey(channel)) {
-        try {
-            const QString plain = QString::fromStdString(
-                NCCrypt(context_.messages->getChannelKey(channel)).msgDecrypt(r["content"].toString().toStdString()));
-            words_ = rules::RulesText::fromJson(QJsonDocument::fromJson(plain.toUtf8()).object());
-        } catch (const std::exception&) {
+        if (const auto plain = context_.messages->unwrap(channel, r["content"].toString()))
+            words_ = rules::RulesText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object());
+        else
             words_.title = QCoreApplication::translate("MessageController", "label.undecodableMessage");
-        }
     }
 
     shownVersion_ = version;
@@ -230,7 +226,7 @@ void RulesController::edit() {
         if (!context_.messages->hasChannelKey(channel)) return;
 
         const QString plain = QString::fromUtf8(QJsonDocument(dialog->words().toJson()).toJson(QJsonDocument::Compact));
-        const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel)).msgEncrypt(plain.toStdString()));
+        const QString sealed = context_.messages->wrap(channel, plain);
 
         if (sealed.size() > rules::kMaxContentChars) {
             context_.prompts->warn(text("messageBox.rulesFailed.title"), text("messageBox.rulesTooLong.body"));

@@ -88,8 +88,7 @@ namespace synapsys::controller {
         /** @return Whether this account may paint its times: it may answer, and the poll is open. */
         bool mayAnswer() const;
 
-        QString seal(const QString& plain, const QString& channelId) const;
-        QString unseal(const QString& sealed, const QString& channelId) const;
+        QString unwrap(const QString& sealed, const QString& channelId) const;
         QString nameOf(quint64 userId) const;
 
         CalendarController*     calendar_;

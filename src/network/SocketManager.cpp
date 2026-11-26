@@ -13,7 +13,6 @@
 #include <QSettings>
 
 #include "src/model/Message.h"
-#include "src/shared/NCCrypt.h"
 
 #include "src/crypto/Bip39.h"
 #include "src/shared/LoginCredential.h"
@@ -1900,13 +1899,7 @@ void SocketManager::sendMessage(const Message& msg, const QStringList& attachmen
         return;
     }
 
-    uint32_t key = messageController->getChannelKey(msg.channelId());
-    NCCrypt crypt(key);
-    Message wireMsg(
-        msg.username(),
-        QString::fromStdString(crypt.msgEncrypt(msg.content().toStdString())),
-        msg.channelId()
-    );
+    Message wireMsg(msg.username(), messageController->wrap(msg.channelId(), msg.content()), msg.channelId());
 
     // Which roles it names, in the clear: the server decides which of them
     // may ping and stamps that on the message, as it does for @everyone.

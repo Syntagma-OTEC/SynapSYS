@@ -18,7 +18,6 @@
 
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/store/AttachmentFiles.h"
-#include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 #include "src/session/ClientSession.h"
 #include "src/vault/LocalVault.h"
@@ -602,19 +601,10 @@ void EventController::onOlderMessagesReceived(
         if (msg.channelId() != channelId) continue;
 
         Message m = msg;
-        if (!m.deleted()) {
-            uint32_t key = messageController->getChannelKey(m.channelId());
-            NCCrypt crypt(key);
-
-            // A message that will not decode is shown as such. Letting the
-            // exception out of a slot would end the process, on every client,
-            // on every login, until someone deleted the message.
-            try {
-                m.setContent(QString::fromStdString(crypt.msgDecrypt(m.content().toStdString())));
-            } catch (const std::exception&) {
-                m.setContent(QCoreApplication::translate("MessageController", "label.undecodableMessage"));
-            }
-        }
+        // A message that will not decode is shown as such.
+        if (!m.deleted())
+            m.setContent(messageController->unwrap(m.channelId(), m.content())
+                             .value_or(QCoreApplication::translate("MessageController", "label.undecodableMessage")));
 
         decrypted.append(m);
     }
@@ -631,17 +621,8 @@ void EventController::onMessageEdited(
     // the server, and its rows are not the server's to rewrite.
     if (!session_->isOpenChannel(channelId)) return;
 
-    // Decrypt content before displaying
-    uint32_t key = messageController->getChannelKey(channelId);
-    NCCrypt crypt(key);
-    QString plain;
-
-    try {
-        plain = QString::fromStdString(crypt.msgDecrypt(newContent.toStdString()));
-    } catch (const std::exception&) {
-        plain = QCoreApplication::translate("MessageController", "label.undecodableMessage");
-    }
-
+    const QString plain = messageController->unwrap(channelId, newContent)
+                              .value_or(QCoreApplication::translate("MessageController", "label.undecodableMessage"));
     uiController->getMessageModel()->editMessage(messageId, plain);
 }
 

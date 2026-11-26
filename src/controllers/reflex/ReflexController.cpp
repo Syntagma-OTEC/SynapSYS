@@ -7,7 +7,6 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 
 #include "src/ui/pages/settings/server/reflexes/ReflexUi.h"
@@ -40,13 +39,8 @@ ReflexController::ReflexController(MessageController* messageController, synapsy
         if (obj["status"].toString() == QLatin1String("success") && messageController_->hasChannelKey(QString::number(list))) {
             namespace lists = synapsys::model::lists;
             lists::SettingsText settings;
-            const QString sealed = obj["settings"].toString();
-            if (!sealed.isEmpty()) {
-                try {
-                    const std::string plain = NCCrypt(messageController_->getChannelKey(QString::number(list))).msgDecrypt(sealed.toStdString());
-                    settings = lists::SettingsText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(plain)).object());
-                } catch (const std::exception&) {}
-            }
+            if (const auto plain = messageController_->unwrap(QString::number(list), obj["settings"].toString()); plain && !plain->isEmpty())
+                settings = lists::SettingsText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object());
             static const char* defaults[] = { "label.listColumnIdeas", "label.listColumnPlanned", "label.listColumnProgress", "label.listColumnDone" };
             for (const QJsonValue& v : obj["columnIds"].toArray()) {
                 const QString id = v.toString();
@@ -396,16 +390,9 @@ void ReflexController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 if (id == 0 || events.size() >= kMostEventsKept) continue;
 
                 QString title;
-                if (keyed && e.value("title").isString() && !e.value("title").toString().isEmpty()) {
-                    try {
-                        title = synapsys::text::displayName(
-                            QString::fromStdString(NCCrypt(messageController_->getChannelKey(channel))
-                                                       .msgDecrypt(e.value("title").toString().toStdString())),
-                            synapsys::model::events::kMaxTitleChars);
-                    } catch (const std::exception&) {
-                        title.clear();
-                    }
-                }
+                if (keyed && e.value("title").isString())
+                    title = synapsys::text::displayName(messageController_->unwrap(channel, e.value("title").toString()).value_or(QString()),
+                                                        synapsys::model::events::kMaxTitleChars);
 
                 QJsonObject kept = e;
                 kept["title"] = title;

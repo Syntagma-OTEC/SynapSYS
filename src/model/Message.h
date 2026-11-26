@@ -69,6 +69,9 @@ namespace synapsys::model {
         /** @brief Most people read for one reaction; far past any real one. */
         static constexpr int kMaxReadReactors = 10000;
 
+        /** @brief The longest content the server takes, as it travels, in UTF-16 units. */
+        static constexpr int kMaxContentLength = 8192;
+
         /** @brief Constructs an empty message. */
         Message() {}
 

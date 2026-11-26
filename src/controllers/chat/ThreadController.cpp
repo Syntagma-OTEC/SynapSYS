@@ -28,7 +28,6 @@
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/prompts/IUserPrompts.h"
-#include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QCoreApplication>
@@ -244,12 +243,8 @@ void ThreadController::connectSignals() {
         if (!toForum_ || forum != toForum_->forumId() || !context_.messages->hasChannelKey(forum)) return;
 
         model::forum::SettingsText words;
-        try {
-            const QString sealed = settings["content"].toString();
-            if (!sealed.isEmpty())
-                words = model::forum::SettingsText::fromJson(QJsonDocument::fromJson(QByteArray::fromStdString(
-                    NCCrypt(context_.messages->getChannelKey(forum)).msgDecrypt(sealed.toStdString()))).object());
-        } catch (const std::exception&) {}
+        if (const auto plain = context_.messages->unwrap(forum, settings["content"].toString()); plain && !plain->isEmpty())
+            words = model::forum::SettingsText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object());
         const QJsonArray ids = settings["tagIds"].toArray();
         QVector<QPair<QString, QString>> tags;
         for (const auto& t : std::as_const(words.tags))

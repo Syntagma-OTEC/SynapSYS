@@ -198,8 +198,7 @@ namespace synapsys::controller {
         /** @brief Where the bar of what plays goes: the dock where it plays from, else the sidebar. Videos stop away from it. */
         void placeSounds();
 
-        QString seal(const QString& channelId, const QString& plain) const;
-        QString unseal(const QString& channelId, const QString& sealed) const;
+        QString unwrap(const QString& channelId, const QString& sealed) const;
 
         network::AttachmentTransfer* transfer_;
         ThreadController*            threadController_;

@@ -33,7 +33,6 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/prefs/DateTimeFormat.h"
 #include "src/content/DocsText.h"
-#include "src/shared/NCCrypt.h"
 #include "src/content/TextSanitize.h"
 
 #include <QCoreApplication>
@@ -345,7 +344,7 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 export_->waiting.removeFirst();
                 if (ok && obj["channelId"].toString() == export_->channel) {
                     const docs::PageText words = docs::PageText::fromJson(
-                        QJsonDocument::fromJson(unseal(obj["content"].toString(), export_->channel).toUtf8()).object());
+                        QJsonDocument::fromJson(unwrap(obj["content"].toString(), export_->channel).toUtf8()).object());
                     export_->bodies.insert(id, words.body);
                     export_->media.insert(id, words.media);
                 } else {
@@ -494,9 +493,9 @@ void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
 
             const docs::VersionInfo info = docs::VersionInfo::fromJson(obj["version"].toObject());
             const docs::PageText words = docs::PageText::fromJson(
-                QJsonDocument::fromJson(unseal(obj["content"].toString(), channel_).toUtf8()).object());
+                QJsonDocument::fromJson(unwrap(obj["content"].toString(), channel_).toUtf8()).object());
             DocsPageView::Content content;
-            content.title = synapsys::text::displayName(unseal(obj["title"].toString(), channel_), docs::kMaxTitleChars);
+            content.title = synapsys::text::displayName(unwrap(obj["title"].toString(), channel_), docs::kMaxTitleChars);
             content.meta = text("label.docsVersionMeta").arg(nameOf(info.editedBy), synapsys::ui::TimeText::ago(info.editedAtMs), QString::number(info.version));
             content.body = words.body;
             content.media = words.media;
@@ -534,7 +533,7 @@ void DocsController::showList(const QJsonObject& answer) {
         Page p;
         p.info = docs::PageInfo::fromJson(v.toObject());
         if (p.info.id == 0) continue;
-        p.title = synapsys::text::displayName(unseal(p.info.title, channel_), docs::kMaxTitleChars);
+        p.title = synapsys::text::displayName(unwrap(p.info.title, channel_), docs::kMaxTitleChars);
         pages_.insert(QString::number(p.info.id), p);
     }
 
@@ -602,7 +601,7 @@ void DocsController::applyUpdate(const QJsonObject& update) {
         const QString above = QString::number(p.info.parentId);
         p.info.readOnly = pages_.contains(known) ? pages_.value(known).info.readOnly
                         : pages_.contains(above) && pages_.value(above).info.readOnly;
-        p.title = synapsys::text::displayName(unseal(p.info.title, channel_), docs::kMaxTitleChars);
+        p.title = synapsys::text::displayName(unwrap(p.info.title, channel_), docs::kMaxTitleChars);
         const QString id = QString::number(p.info.id);
         pages_.insert(id, p);
         refreshTree();
@@ -705,11 +704,11 @@ void DocsController::showPage(const QJsonObject& answer) {
     // What the tree knows of it, brought up to date.
     Page known;
     known.info = info;
-    known.title = synapsys::text::displayName(unseal(info.title, channel_), docs::kMaxTitleChars);
+    known.title = synapsys::text::displayName(unwrap(info.title, channel_), docs::kMaxTitleChars);
     pages_.insert(id, known);
 
     const docs::PageText words = docs::PageText::fromJson(
-        QJsonDocument::fromJson(unseal(answer["content"].toString(), channel_).toUtf8()).object());
+        QJsonDocument::fromJson(unwrap(answer["content"].toString(), channel_).toUtf8()).object());
     openBody_ = words.body;
     openMedia_ = words.media;
 
@@ -967,8 +966,8 @@ void DocsController::showNewPageDialog(const QJsonObject& answer) {
     for (const QJsonValue& v : answer["templates"].toArray()) {
         if (choices.size() >= 5 + docs::kMaxTemplates) break;
         const docs::Template t = docs::Template::fromJson(v.toObject());
-        const QString title = synapsys::text::displayName(unseal(t.title, channel_), docs::kMaxTitleChars);
-        const docs::PageText words = docs::PageText::fromJson(QJsonDocument::fromJson(unseal(t.content, channel_).toUtf8()).object());
+        const QString title = synapsys::text::displayName(unwrap(t.title, channel_), docs::kMaxTitleChars);
+        const docs::PageText words = docs::PageText::fromJson(QJsonDocument::fromJson(unwrap(t.content, channel_).toUtf8()).object());
         if (t.id == 0 || title.isEmpty()) continue;
         choices.append({ QString::number(t.id), text("label.docsOwnTemplate").arg(title), text("label.docsTemplateBy").arg(nameOf(t.createdBy)),
                          words.body });
@@ -1056,8 +1055,8 @@ void DocsController::save() {
     docs::PageText words;
     words.body = editor->body();
     words.media = kept;
-    const QString title = seal(editor->title(), draft_.channelId);
-    const QString content = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), draft_.channelId);
+    const QString title = context_.messages->wrap(draft_.channelId, editor->title());
+    const QString content = context_.messages->wrap(draft_.channelId, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
     if (title.isEmpty() || content.isEmpty()) return;
     if (title.size() > docs::kMaxSealedTitleChars || content.size() > docs::kMaxSealedContentChars) {
         context_.prompts->warn(text("messageBox.docsSaveFailed.title"), text("label.docsTooLong").arg(docs::kMaxBodyChars));
@@ -1320,7 +1319,7 @@ void DocsController::showComments(const QJsonObject& answer, bool ok) {
             if (before != known.constEnd() && (*before)->info.content == t.info.content) {
                 t.words = (*before)->words;
             } else {
-                t.words = text_::CommentWords::fromJson(QJsonDocument::fromJson(unseal(t.info.content, channel_).toUtf8()).object());
+                t.words = text_::CommentWords::fromJson(QJsonDocument::fromJson(unwrap(t.info.content, channel_).toUtf8()).object());
                 if (t.words.text.isEmpty() && t.words.quote.isEmpty()) t.words.text = text("label.docsCommentUnreadable");
             }
             comments_.append(t);
@@ -1494,7 +1493,7 @@ void DocsController::writeComment(const QString& threadId, const QString& quote,
             words.from = from;
         }
         if (suggestion) words.replacement = dialog->replacement();
-        const QString sealed = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), channel_);
+        const QString sealed = context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
         if (sealed.isEmpty()) return;
         if (sealed.size() > docs::kMaxSealedCommentChars) {
             context_.prompts->warn(text("messageBox.docsCommentFailed.title"), text("label.docsCommentTooLongSealed"));
@@ -1611,8 +1610,8 @@ void DocsController::saveAsTemplate() {
     docs::PageText words;
     words.body = kept.join(QStringLiteral("\n\n"));
 
-    const QString title = seal(pages_.value(open_).title, channel_);
-    const QString content = seal(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)), channel_);
+    const QString title = context_.messages->wrap(channel_, pages_.value(open_).title);
+    const QString content = context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
     if (title.isEmpty() || content.isEmpty() || title.size() > docs::kMaxSealedTitleChars || content.size() > docs::kMaxSealedContentChars) return;
     context_.send(MAGIC_DOCS_TEMPLATE_SAVE, QJsonObject{ {"channelId", channel_}, {"title", title}, {"content", content} });
 }
@@ -1765,21 +1764,8 @@ QVector<QPair<QString, QString>> DocsController::placesForNewPage() const {
     return out;
 }
 
-QString DocsController::seal(const QString& plain, const QString& channelId) const {
-    if (!context_.messages->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
-}
-
-QString DocsController::unseal(const QString& sealed, const QString& channelId) const {
-    if (sealed.isEmpty() || !context_.messages->hasChannelKey(channelId)) return {};
-
-    // Text that will not open is shown as such. An exception let out of a
-    // slot would end the client of everyone who opens the channel.
-    try {
-        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
-    } catch (const std::exception&) {
-        return text("label.docsUnreadable");
-    }
+QString DocsController::unwrap(const QString& sealed, const QString& channelId) const {
+    return context_.messages->unwrap(channelId, sealed).value_or(text("label.docsUnreadable"));
 }
 
 QString DocsController::nameOf(quint64 userId) const {

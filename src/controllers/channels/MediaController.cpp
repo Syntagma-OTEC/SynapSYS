@@ -28,7 +28,6 @@
 #include "src/media/AudioSniff.h"
 #include "src/content/CardText.h"
 #include "src/prefs/LinkPreviewPrefs.h"
-#include "src/shared/NCCrypt.h"
 
 #include <QTimer>
 #include <QCoreApplication>
@@ -219,7 +218,7 @@ void MediaController::connectSignals() {
                                  [this, albumId, channelId, was](const QString& typed) {
             const QString name = typed.simplified().left(media::kMaxAlbumNameChars);
             if (name.isEmpty() || name == was) return;
-            const QString sealed = seal(channelId, name);
+            const QString sealed = context_.messages->wrap(channelId, name);
             if (!sealed.isEmpty()) editAlbum({ {"op", "rename"}, {"albumId", albumId}, {"name", sealed} });
         });
     });
@@ -765,7 +764,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
                 // Its words change; what it shows stays as it was.
                 media::MediaText now = was;
                 now.title = title;
-                const QString sealed = seal(channelId, QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
+                const QString sealed = context_.messages->wrap(channelId, QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
                 if (sealed.isEmpty()) return;
                 context_.send(MAGIC_MSG_EDIT, QJsonObject{ {"messageId", itemId}, {"channelId", channelId}, {"content", sealed} });
             });
@@ -926,7 +925,7 @@ void MediaController::sendItem(const QString& channelId, const QString& kind, co
     media::MediaText words;
     words.title = title.simplified().left(media::kMaxTitleChars);
     words.body = markupText;
-    const QString sealed = seal(channelId, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
+    const QString sealed = context_.messages->wrap(channelId, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
     if (sealed.isEmpty()) {
         context_.prompts->warn(text("messageBox.mediaFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
         return;
@@ -966,7 +965,7 @@ void MediaController::showAlbums(const QJsonObject& obj) {
         const QJsonObject o = v.toObject();
         MediaAlbum a;
         a.id = o["id"].toString();
-        a.name = unseal(channel_, o["name"].toString());
+        a.name = unwrap(channel_, o["name"].toString());
         a.makerId = o["makerId"].toString().toULongLong();
         a.maker = context_.ui->getMessageModel()->nameForUserId(a.makerId);
         a.coverId = o["coverId"].toString();
@@ -1021,7 +1020,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
 
     MediaAlbum shown;
     shown.id = albumId;
-    shown.name = unseal(channel_, album["name"].toString());
+    shown.name = unwrap(channel_, album["name"].toString());
     shown.makerId = album["makerId"].toString().toULongLong();
     shown.maker = context_.ui->getMessageModel()->nameForUserId(shown.makerId);
     shown.coverId = album["coverId"].toString();
@@ -1058,7 +1057,7 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
         synapsys::ui::askForText(context_.page, text("dialog.albumNew.title"), text("label.albumName"), QString(),
                                  [this, channelId, first](const QString& typed) {
             const QString name = typed.simplified().left(media::kMaxAlbumNameChars);
-            const QString sealed = name.isEmpty() ? QString() : seal(channelId, name);
+            const QString sealed = name.isEmpty() ? QString() : context_.messages->wrap(channelId, name);
             if (!sealed.isEmpty())
                 editAlbum({ {"op", "create"}, {"channelId", channelId}, {"name", sealed}, {"itemIds", QJsonArray::fromStringList(first)} });
         });
@@ -1083,7 +1082,7 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
             if (!ids.isEmpty()) editAlbum({ {"op", "add"}, {"albumId", albumId}, {"itemIds", ids} });
             return;
         }
-        const QString sealed = seal(channelId, dialog->name());
+        const QString sealed = context_.messages->wrap(channelId, dialog->name());
         if (!sealed.isEmpty()) editAlbum({ {"op", "create"}, {"channelId", channelId}, {"name", sealed}, {"itemIds", ids} });
     });
     synapsys::ui::Overlay::openSelfTitled(dialog, context_.page->window());
@@ -1178,7 +1177,7 @@ void MediaController::finishCover() {
 
     if (!job.albumId.isEmpty()) {
         // An album's own: its picture's token sealed, its file named for the server to give the album.
-        const QString sealed = seal(job.channelId, markup::withAttachments(pictures, QString()));
+        const QString sealed = context_.messages->wrap(job.channelId, markup::withAttachments(pictures, QString()));
         if (sealed.isEmpty() || sealed.size() > media::kMaxSealedAlbumCover) {
             coverPicture_->clear();
             context_.prompts->warn(text("messageBox.mediaFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
@@ -1211,7 +1210,7 @@ void MediaController::setSoundCover(const QString& itemId, const Attachment& cov
 
     media::MediaText now = was;
     now.body = markup::withAttachments(pictures, markup::withFiles(files, markup::body(was.body)));
-    const QString sealed = seal(it->channelId(), QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
+    const QString sealed = context_.messages->wrap(it->channelId(), QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
     if (sealed.isEmpty()) return;
 
     QJsonObject request{ {"messageId", itemId}, {"channelId", it->channelId()}, {"content", sealed} };
@@ -1314,17 +1313,12 @@ void MediaController::placeSounds() {
     context_.page->sideDock()->setVisible(playing && !inGallery && !context_.page->soundInCard());
 }
 
-QString MediaController::unseal(const QString& channelId, const QString& sealed) const {
+QString MediaController::unwrap(const QString& channelId, const QString& sealed) const {
     model::Message m;
     m.setChannelId(channelId);
     m.setContent(sealed);
     // A name any member who may make albums chose: no bidi or invisible characters in it.
     return synapsys::text::displayName(context_.messages->decryptForDisplay(m).content(), media::kMaxAlbumNameChars);
-}
-
-QString MediaController::seal(const QString& channelId, const QString& plain) const {
-    if (!context_.messages->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 }
 
 }

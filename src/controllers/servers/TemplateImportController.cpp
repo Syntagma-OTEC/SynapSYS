@@ -7,7 +7,6 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/shared/NCCrypt.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -232,7 +231,7 @@ void TemplateImportController::settleNext() {
     for (int t = 0; t < next.tags.size(); ++t) settings.tags.append({ QStringLiteral("t%1").arg(t + 1), next.tags[t] });
 
     const QString plain = QString::fromUtf8(QJsonDocument(settings.toJson()).toJson(QJsonDocument::Compact));
-    const QString sealed = QString::fromStdString(NCCrypt(messageController_->getChannelKey(next.channelId)).msgEncrypt(plain.toStdString()));
+    const QString sealed = messageController_->wrap(next.channelId, plain);
     if (sealed.size() > forum::kMaxSettingsContentChars) {
         failed_ << next.name;
         pending_.removeFirst();
@@ -451,14 +450,9 @@ void TemplateImportController::onForumSettings(const QJsonObject& obj) {
 
     forum::SettingsText settings;
     const QString sealed = obj["content"].toString();
-    if (!sealed.isEmpty() && messageController_->hasChannelKey(id)) {
-        try {
-            const QString plain = QString::fromStdString(NCCrypt(messageController_->getChannelKey(id)).msgDecrypt(sealed.toStdString()));
-            settings = forum::SettingsText::fromJson(QJsonDocument::fromJson(plain.toUtf8()).object());
-        } catch (const std::exception&) {
-            // Unreadable: the forum is saved without its settings.
-        }
-    }
+    // Unreadable: the forum is saved without its settings.
+    if (const auto plain = messageController_->unwrap(id, sealed); plain && !plain->isEmpty())
+        settings = forum::SettingsText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object());
 
     for (auto& category : exportShape_.categories)
         for (auto& channel : category.channels) {

@@ -84,7 +84,6 @@ namespace synapsys::controller {
         static Card cardAt(const QModelIndex& index);
 
         /** @return @p text sealed under the key of @p channelId; empty when the key is not here. */
-        QString seal(const QString& channelId, const QString& text) const;
 
         /** @return @p text opened with the key of @p channelId; a placeholder when it will not open. */
         QString open(const QString& channelId, const QString& sealed) const;

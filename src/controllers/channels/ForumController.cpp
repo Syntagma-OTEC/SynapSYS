@@ -31,7 +31,6 @@
 #include "src/content/CardText.h"
 #include "src/media/ExpressionCatalog.h"
 #include "src/content/MessageMarkup.h"
-#include "src/shared/NCCrypt.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>
@@ -54,9 +53,6 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("ForumController", key); }
 
     /** @brief Whose the channel bar's action button is, while it is this controller's. */
-
-    /** @brief The longest content the server takes, in UTF-16 units. */
-    constexpr int kMaxSealedContent = 8192;
 
     QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
         auto* l = new QLabel(words, parent);
@@ -403,14 +399,8 @@ void ForumController::showSettings(const QJsonObject& settings) {
 
     settings_ = forum::SettingsText{};
     const QString sealed = settings["content"].toString();
-    if (!sealed.isEmpty() && context_.messages->hasChannelKey(channel_)) {
-        try {
-            const QString plain = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel_)).msgDecrypt(sealed.toStdString()));
-            settings_ = forum::SettingsText::fromJson(QJsonDocument::fromJson(plain.toUtf8()).object());
-        } catch (const std::exception&) {
-            settings_ = forum::SettingsText{};
-        }
-    }
+    if (const auto plain = context_.messages->unwrap(channel_, sealed); plain && !plain->isEmpty())
+        settings_ = forum::SettingsText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object());
 
     // Only the tags the server knows the forum by.
     const QJsonArray ids = settings["tagIds"].toArray();
@@ -545,7 +535,7 @@ void ForumController::fillPanel() {
 
                     const forum::SettingsText next = dialog->settings();
                     const QString plain = QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact));
-                    const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channel)).msgEncrypt(plain.toStdString()));
+                    const QString sealed = context_.messages->wrap(channel, plain);
                     if (sealed.size() > forum::kMaxSettingsContentChars) {
                         context_.prompts->warn(text("messageBox.forumFailed.title"), text("messageBox.forumSettingsTooLong.body"));
                         return;
@@ -664,9 +654,9 @@ void ForumController::send(const QString& channelId, const QString& title, const
     const QString encoded = composer_->encodeOutgoing(body);
     const QString markup = MessageMarkup::withAttachments(files_->attachments(), MessageMarkup::withFiles(files_->files(), encoded));
     const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ title, markup }.toJson()).toJson(QJsonDocument::Compact));
-    const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+    const QString sealed = context_.messages->wrap(channelId, plain);
 
-    if (sealed.size() > kMaxSealedContent) {
+    if (sealed.size() > model::Message::kMaxContentLength) {
         files_->clear();
         context_.prompts->warn(text("messageBox.forumFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
         return;
@@ -721,8 +711,8 @@ void ForumController::editPost(const QModelIndex& index) {
         // What it carries stays: its words and title change.
         const QString markup = MessageMarkup::withAttachments(pictures, MessageMarkup::withFiles(files, composer_->encodeOutgoing(dialog->body())));
         const QString plain = QString::fromUtf8(QJsonDocument(posts::PostText{ dialog->title(), markup }.toJson()).toJson(QJsonDocument::Compact));
-        const QString sealed = QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
-        if (sealed.size() > kMaxSealedContent) {
+        const QString sealed = context_.messages->wrap(channelId, plain);
+        if (sealed.size() > model::Message::kMaxContentLength) {
             context_.prompts->warn(text("messageBox.forumFailed.title"), QCoreApplication::translate("MessageController", "messageBox.messageTooLong.error"));
             return;
         }

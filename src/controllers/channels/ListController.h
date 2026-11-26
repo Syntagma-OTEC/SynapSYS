@@ -133,8 +133,7 @@ namespace synapsys::controller {
         /** @return Who an item may be assigned to, by name. */
         QVector<QPair<quint64, QString>> members() const;
 
-        QString seal(const QString& plain) const;
-        QString unseal(const QString& sealed) const;
+        QString unwrap(const QString& sealed) const;
         QString nameOf(quint64 userId) const;
 
         ThreadController*       threadController_;

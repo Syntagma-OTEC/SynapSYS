@@ -15,7 +15,6 @@
 #include "src/ui/chat/ModerationNotice.h"
 #include "src/ui/pages/chat/ChatPage.h"
 #include "src/model/ChannelType.h"
-#include "src/shared/NCCrypt.h"
 #include "ui_chatPage.h"
 
 #include <QJsonDocument>
@@ -536,10 +535,7 @@ void ChannelController::sendMessageEdit(
         return;
     }
 
-    // Re-encrypt with NCCrypt before sending
-    uint32_t key = messageController_->getChannelKey(channelId);
-    NCCrypt crypt(key);
-    QString encrypted = QString::fromStdString(crypt.msgEncrypt(newContent.toStdString()));
+    const QString encrypted = messageController_->wrap(channelId, newContent);
 
     QJsonObject obj;
     obj["messageId"] = messageId;
@@ -588,9 +584,6 @@ void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, co
         return;
     }
 
-    uint32_t targetKey = messageController_->getChannelKey(targetChannelId);
-    NCCrypt crypt(targetKey);
-
     auto* model = uiController_->getMessageModel();
     QJsonArray itemsArray;
 
@@ -602,8 +595,7 @@ void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, co
             // A card stays where it was answered: its answers are sealed under that channel's key.
             if (idx.data(UiMessageModel::CardRole).isValid()) break;
 
-            QString plaintext = idx.data(UiMessageModel::ContentRole).toString();
-            QString reEncrypted = QString::fromStdString(crypt.msgEncrypt(plaintext.toStdString()));
+            const QString reEncrypted = messageController_->wrap(targetChannelId, idx.data(UiMessageModel::ContentRole).toString());
 
             QJsonObject item;
             item["messageId"] = id;

@@ -219,10 +219,8 @@ namespace synapsys::controller {
         /** @return "Saturday 17 October · 19:00–22:00" */
         QString whenText(const model::events::EventInfo& e, qint64 occurrence) const;
 
-        /** @return @p plain sealed under @p channelId's key; empty when there is none. */
-        QString seal(const QString& plain, const QString& channelId) const;
-        /** @return @p sealed opened under @p channelId's key, the calendar shown's when empty. */
-        QString unseal(const QString& sealed, const QString& channelId = QString()) const;
+        /** @return @p sealed as words, under @p channelId (the calendar shown's when empty); "could not be read" when it does not open. */
+        QString unwrap(const QString& sealed, const QString& channelId = QString()) const;
         QString nameOf(quint64 userId) const;
 
         /** @return The call an event happens in, "Lounge › Raid team"; empty when its place is no voice or streaming channel this account sees. */
