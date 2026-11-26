@@ -573,14 +573,11 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
         new FlowLayout(flow, 6);
 
         for (const RoleDef& r : group.roles) {
-            std::function<void()> remove;
-            if (mayManage && session_->mayTake(r)) {
-                const QString roleId = QString::number(r.id);
-                remove = [this, roleId] { act(QStringLiteral("remove_role"), roleId); };
-            }
-
-            auto* pill = new RolePill(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), remove, flow);
-            if (!remove) pill->setNote(mayManage ? tr("reason.roleAboveYou") : whyNot);
+            const bool removable = mayManage && session_->mayTake(r);
+            auto* pill = RolePill::chip(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), flow,
+                                        removable ? QString() : mayManage ? tr("reason.roleAboveYou") : whyNot);
+            const QString roleId = QString::number(r.id);
+            if (removable) pill->addRemove(RolePill::removeTip(r.name), this, [this, roleId] { act(QStringLiteral("remove_role"), roleId); });
             flow->layout()->addWidget(pill);
         }
 

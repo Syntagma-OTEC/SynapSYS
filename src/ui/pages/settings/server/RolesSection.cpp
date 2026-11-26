@@ -738,7 +738,7 @@ void RolesSection::fillDividerPreview() {
         if (!under) continue;
         if (r.divider || r.isEveryone()) break;
 
-        flow->layout()->addWidget(new RolePill(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), nullptr, flow));
+        flow->layout()->addWidget(RolePill::chip(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), flow));
         ++count;
     }
 

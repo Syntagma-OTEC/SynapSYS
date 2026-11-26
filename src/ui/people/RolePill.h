@@ -3,54 +3,32 @@
  * @brief One role as a member card shows it, and a divider's heading over a group of them.
  * @author SashexSRB
  *
- * A dot of the role's colour and its name on a quiet rounded chip, with an
- * X to take it away when the viewer may. Used on member cards, on the
- * server settings' Members page and in the roles settings' preview of a
- * divider, so all of them look the same.
+ * A dot of the role's colour and its name on a chip; the same look painted into list rows.
  */
 
 #pragma once
 
+#include "src/ui/base/widgets/Chip.h"
+
 #include <QColor>
 #include <QWidget>
 
-#include <functional>
-
 class QPainter;
 
-/**
- * @class RolePill
- * @brief A role's chip, removable or not.
- */
-class RolePill : public QWidget {
-    Q_OBJECT
+/** @brief A role as a chip: the dot of its color, then its name; as a widget, or painted into a row. */
+class RolePill {
 public:
+    RolePill() = delete;
+
     /** @brief The widest a chip grows: a card's width, less its padding. */
     static constexpr int kMaxWidth = 272;
 
-    /**
-     * @brief Builds a chip.
-     * @param name The role's name, shown as plain text.
-     * @param colour Its colour; invalid for one of its own.
-     * @param remove What its X does; empty for no X.
-     * @param parent Parent widget.
-     */
-    RolePill(const QString& name, const QColor& colour, std::function<void()> remove, QWidget* parent);
+    /** @brief A role's chip: @p name (plain text) after a dot of @p colour (invalid for one of its own), @p note under its tooltip. */
+    static synapsys::ui::Chip* chip(const QString& name, const QColor& colour, QWidget* parent, const QString& note = {},
+                                    bool clickable = false);
 
-    QSize sizeHint() const override;
-    QSize minimumSizeHint() const override { return sizeHint(); }
-
-    /**
-     * @brief A line the tooltip adds under the name: why there is no X, say.
-     * @param note The app's own words; empty for none.
-     */
-    void setNote(const QString& note) { note_ = note; }
-
-    /**
-     * @brief What the X's tooltip says, for a chip that is not a member's role.
-     * @param tip The app's own words; empty for the standard "Remove role".
-     */
-    void setRemoveTip(const QString& tip) { removeTip_ = tip; }
+    /** @return What a role chip's X says for @p name. */
+    static QString removeTip(const QString& name);
 
     /**
      * @brief A divider's heading: its name in small capitals, then a line to the edge.
@@ -76,37 +54,10 @@ public:
      * @param colour The role's colour; invalid for one of its own.
      * @param font The font the name is written in.
      * @param text The text colour of whatever it sits on.
-     * @param end Room kept at the right end, for an X; 0 for none.
      */
     static void paintChip(QPainter* painter, const QRectF& rect, const QString& name, const QColor& colour,
-                          const QFont& font, const QColor& text, int end = 0);
-
-protected:
-    /** @brief Shows the name, or what the X does, whichever the pointer is over. */
-    bool event(QEvent* event) override;
-
-    /** @brief Measures again once the theme's font lands. */
-    void changeEvent(QEvent* event) override;
-
-    void mouseMoveEvent(QMouseEvent* event) override;
-    void leaveEvent(QEvent* event) override;
-    void mouseReleaseEvent(QMouseEvent* event) override;
-    void paintEvent(QPaintEvent* event) override;
+                          const QFont& font, const QColor& text);
 
 private:
     static constexpr int kDotSize = 10;
-    static constexpr int kCross   = 16;
-
-    /** @return Where the X is drawn. */
-    QRectF crossRect() const;
-
-    /** @return Whether a point is on the X, with a little room around it. */
-    bool overCross(const QPoint& at) const;
-
-    QString name_;
-    QString note_;
-    QString removeTip_;
-    QColor colour_;
-    std::function<void()> remove_;
-    bool hovered_ = false;
 };

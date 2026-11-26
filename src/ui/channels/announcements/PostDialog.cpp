@@ -1,5 +1,7 @@
 #include "PostDialog.h"
 
+#include "src/ui/base/Icons.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
@@ -365,15 +367,15 @@ void PostDialog::showAlso() {
     };
     QWidget* holder = chips_->parentWidget();
     for (quint64 id : std::as_const(also_)) {
-        auto* chip = new QPushButton(synapsys::ui::literalMnemonic(QStringLiteral("#") + nameOf(id)) + (publishing_.channelsFixed ? QString() : QStringLiteral("  ×")), holder);
-        chip->setObjectName(QStringLiteral("postAlsoChip"));
-        chip->setEnabled(!publishing_.channelsFixed);
-        chip->setCursor(Qt::PointingHandCursor);
-        chip->setToolTip(publishing_.channelsFixed ? QString() : text("tooltip.postAlsoRemove"));
-        connect(chip, &QPushButton::clicked, this, [this, id] {
-            also_.removeAll(id);
-            showAlso();
-        });
+        auto* glyph = new QLabel;
+        glyph->setPixmap(synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/channel-types/announcements.svg"), 16,
+                                                  synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")), devicePixelRatioF()));
+        auto* chip = new synapsys::ui::Chip(nameOf(id), glyph, false, holder);
+        if (!publishing_.channelsFixed)
+            chip->addRemove(text("tooltip.postAlsoRemove"), this, [this, id] {
+                also_.removeAll(id);
+                showAlso();
+            });
         chips_->addWidget(chip);
     }
 

@@ -10,7 +10,9 @@
 
 #include <QPushButton>
 
-class QLabel;
+#include <functional>
+
+class ElidedLabel;
 
 namespace synapsys::ui {
 
@@ -19,8 +21,7 @@ namespace synapsys::ui {
         Q_OBJECT
 
     public:
-        static constexpr int kHeight = 26;       ///< A chip's height.
-        static constexpr int kStatusHeight = 20; ///< A status chip's height.
+        static constexpr int kHeight = 26; ///< Every chip's height.
 
         /** @brief A chip saying @p text after @p picture (taken over; may be null), a button only when @p clickable. */
         Chip(const QString& text, QWidget* picture, bool clickable, QWidget* parent = nullptr);
@@ -40,11 +41,18 @@ namespace synapsys::ui {
         /** @brief Colors it by @p tone, for the style sheet. */
         void setTone(Tone tone);
 
+        /** @brief An X at the end of a chip with a picture, @p tip its tooltip; using it runs @p onRemove on @p context, queued. */
+        void addRemove(const QString& tip, QObject* context, std::function<void()> onRemove);
+
         /** @return As wide as its picture and words. */
         QSize sizeHint() const override;
         QSize minimumSizeHint() const override { return sizeHint(); }
 
+    signals:
+        /** @brief Its X was used; queued, so the receiver may rebuild the row the chip is in. */
+        void removeRequested();
+
     private:
-        QLabel* words_ = nullptr;
+        ElidedLabel* words_ = nullptr;
     };
 }

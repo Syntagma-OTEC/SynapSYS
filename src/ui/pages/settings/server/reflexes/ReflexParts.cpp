@@ -413,12 +413,12 @@ namespace synapsys::ui::reflexes {
             for (const synapsys::model::RoleDef& r : everyRole_()) colours.insert(r.id, r.color);
         for (quint64 id : ids_) {
             const quint32 colour = colours.value(id, 0);
-            auto* pill = new RolePill(nameOf_(id), colour ? QColor::fromRgb(colour) : QColor(), [this, id] {
+            auto* pill = RolePill::chip(nameOf_(id), colour ? QColor::fromRgb(colour) : QColor(), this);
+            pill->addRemove(text("tooltip.removeFromList").arg(nameOf_(id)), this, [this, id] {
                 ids_.removeAll(id);
                 rebuild();
                 emit changed();
-            }, this);
-            pill->setRemoveTip(text("tooltip.removeFromList").arg(nameOf_(id)));
+            });
             flow->addWidget(pill);
         }
         // Everything as tall as a pill, centred in it, so a line reads level whatever is on it.

@@ -1821,8 +1821,10 @@ void TestPages::membersShowRoleNamesAsText() {
     }
 
     // The chip that removes the role: the name painted, the tooltip escaped.
-    QVERIFY(!section.findChildren<RolePill*>().isEmpty());
-    RolePill* chip = section.findChildren<RolePill*>().constFirst();
+    synapsys::ui::Chip* chip = nullptr;
+    for (auto* c : section.findChildren<synapsys::ui::Chip*>())
+        if (!chip && c->parentWidget()->objectName() == QLatin1String("memberRoleChips")) chip = c;
+    QVERIFY(chip);
     QHelpEvent help(QEvent::ToolTip, QPoint(4, chip->height() / 2), chip->mapToGlobal(QPoint(4, chip->height() / 2)));
     QApplication::sendEvent(chip, &help);
     QVERIFY(QToolTip::text().contains(QStringLiteral("&lt;img src=&quot;//host/x&quot;&gt;mods")));
@@ -1989,7 +1991,7 @@ void TestPages::memberCardGrowsForSeveralRolesAndCopiesTheId() {
     // Several given at once: the card is taller at once, every chip inside it.
     card.setRoles({ 600, 601, 602, 603, 604 });
     QVERIFY(card.height() > before);
-    for (RolePill* pill : card.findChildren<RolePill*>()) {
+    for (synapsys::ui::Chip* pill : card.findChildren<synapsys::ui::Chip*>()) {
         if (!pill->isVisible()) continue;
         QVERIFY(pill->mapTo(&card, QPoint(0, pill->height())).y() <= card.height());
     }

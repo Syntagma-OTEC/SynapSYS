@@ -271,11 +271,12 @@ void ChannelModerationEditor::rebuildPills() {
     for (quint64 id : exempt_) {
         const auto role = session_->role(id);
         if (!role) continue;
-        auto* pill = new RolePill(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), [this, id] {
+        auto* pill = RolePill::chip(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), pills_);
+        pill->addRemove(RolePill::removeTip(role->name), this, [this, id] {
             exempt_.removeAll(id);
             rebuildPills();
             refreshState();
-        }, pills_);
+        });
         flow->addWidget(pill);
     }
 }

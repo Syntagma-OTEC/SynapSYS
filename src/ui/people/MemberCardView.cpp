@@ -414,12 +414,12 @@ void MemberCardView::rebuildPills() {
         new FlowLayout(flow, 6);
 
         for (const RoleDef& r : group.roles) {
-            std::function<void()> remove;
+            auto* chip = RolePill::chip(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), flow);
             if (mayChange && session_->mayTake(r)) {
                 const quint64 roleId = r.id;
-                remove = [this, member, roleId] { emit roleRemoveRequested(member, roleId); };
+                chip->addRemove(RolePill::removeTip(r.name), this, [this, member, roleId] { emit roleRemoveRequested(member, roleId); });
             }
-            flow->layout()->addWidget(new RolePill(r.name, r.color ? QColor::fromRgb(r.color) : QColor(), remove, flow));
+            flow->layout()->addWidget(chip);
         }
 
         groups->addWidget(flow);

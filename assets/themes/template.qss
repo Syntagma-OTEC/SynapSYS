@@ -1338,8 +1338,7 @@ QFrame#memberCard {
 }
 
 QFrame#memberCard QLabel,
-QWidget#memberCardPills,
-QWidget#memberCardRole {
+QWidget#memberCardPills {
     background: transparent;
 }
 
@@ -2594,21 +2593,6 @@ QPushButton#postSegment:checked {
 
 QPushButton#postSegment:disabled {
     color: @text-disabled@;
-}
-
-QPushButton#postAlsoChip {
-    background-color: @chip-on-surface@;
-    color: @chip-on-text@;
-    border: 1px solid @chip-on-border@;
-    border-radius: 8px;
-    min-height: 32px;
-    padding: 0px 10px;
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
-
-QPushButton#postAlsoChip:hover {
-    border-color: @border-hover@;
 }
 
 QLabel#postConfirmTitle {
@@ -6488,7 +6472,7 @@ QWidget#newMessageChips {
     background: transparent;
 }
 
-/* Every chip: a choice, a server, a status. 26 px (a status 20), round ends, Badge words. */
+/* Every chip: a choice, a server, a role, a status. One height, round ends, Label words; a tone colors it. */
 QPushButton#chip {
     background-color: transparent;
     color: @text-muted@;
@@ -6496,15 +6480,26 @@ QPushButton#chip {
     border-radius: 13px;
     padding: 0px 12px;
     min-height: 0px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
 }
 
 QPushButton#chip[picture="true"] {
     padding: 0px;
 }
 
-QPushButton#chip:hover {
+QPushButton#chip[clickable="true"]:hover {
+    background-color: @hover-surface@;
+}
+
+QToolButton#chipRemove {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0px;
+}
+
+QToolButton#chipRemove:hover {
     background-color: @hover-surface@;
 }
 
@@ -6517,11 +6512,6 @@ QPushButton#chip[on="true"] {
 
 QPushButton#chip:focus {
     border: 2px solid @accent-hover@;
-}
-
-QPushButton#chip[status="true"] {
-    border-radius: 10px;
-    padding: 0px 8px;
 }
 
 QPushButton#chip[tone="quiet"] {
@@ -6552,11 +6542,18 @@ QPushButton#chip[tone="success"] {
     color: @status-online@;
 }
 
-QLabel#chipText {
+QPushButton#chip QLabel {
     background: transparent;
+}
+
+QLabel#chipText {
     color: @text-muted@;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
+    font-size: @type-label-size@;
+    font-weight: @type-label-weight@;
+}
+
+QPushButton#chip[tone="quiet"] QLabel#chipText {
+    color: @text-primary@;
 }
 
 QPushButton#chip[on="true"] QLabel#chipText {

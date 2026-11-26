@@ -152,18 +152,17 @@ void ThreadAudienceChips::rebuild() {
     for (quint64 id : std::as_const(roles_)) {
         const auto role = session_ ? session_->role(id) : std::nullopt;
         if (!role) continue;
-        std::function<void()> remove;
-        if (editable_) remove = [this, id] { roles_.removeAll(id); rebuild(); emit changed(); };
-        flow->addWidget(new RolePill(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), remove, pills_));
+        auto* chip = RolePill::chip(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), pills_);
+        if (editable_) chip->addRemove(RolePill::removeTip(role->name), this, [this, id] { roles_.removeAll(id); rebuild(); emit changed(); });
+        flow->addWidget(chip);
     }
     for (quint64 id : std::as_const(members_)) {
         const auto it = std::find_if(people_.cbegin(), people_.cend(), [id](const Person& p) { return p.id == id; });
         if (it == people_.cend()) continue;
-        std::function<void()> remove;
-        if (editable_) remove = [this, id] { members_.removeAll(id); rebuild(); emit changed(); };
-        auto* pill = new RolePill(it->name, QColor(), remove, pills_);
-        pill->setRemoveTip(text("ThreadAudienceChips", "tooltip.threadRemovePerson"));
-        flow->addWidget(pill);
+        auto* chip = RolePill::chip(it->name, QColor(), pills_);
+        if (editable_)
+            chip->addRemove(text("ThreadAudienceChips", "tooltip.threadRemovePerson"), this, [this, id] { members_.removeAll(id); rebuild(); emit changed(); });
+        flow->addWidget(chip);
     }
 
     const bool none = flow->count() == 0;
@@ -285,7 +284,7 @@ ThreadPeopleDialog::ThreadPeopleDialog(synapsys::session::ClientSession* session
     auto* starterRow = new QWidget(this);
     starterRow->setObjectName(QStringLiteral("threadAudience"));
     auto* starterFlow = new FlowLayout(starterRow, 6);
-    starterFlow->addWidget(new RolePill(starterName, QColor(), {}, starterRow));
+    starterFlow->addWidget(RolePill::chip(starterName, QColor(), starterRow));
     root->addWidget(starterRow);
     root->addSpacing(8);
 

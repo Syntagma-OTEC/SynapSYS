@@ -181,19 +181,14 @@ public:
             const QString name = choice != dialog_->choices_.cend() ? choice->name : text("label.roleGone");
             const QColor colour = choice != dialog_->choices_.cend() && choice->color ? QColor::fromRgb(choice->color) : QColor();
             const quint64 id = e.id;
-            auto* pill = new RolePill(name, colour, [this, id] {
-                // After the click is done with: the chip goes with the row it is in.
-                QMetaObject::invokeMethod(this, [this, id] {
-                    roles_.removeIf([id](const Entry& x) { return x.id == id; });
-                    rebuildPills();
-                    dialog_->refresh();
-                }, Qt::QueuedConnection);
-            }, pills_);
-            pill->setRemoveTip(text("tooltip.removeFromGroup"));
-            pill->setNote(e.about.isEmpty() ? text("tooltip.addLine") : e.about);
-            pill->setProperty("roleId", QString::number(id));
-            pill->setCursor(Qt::PointingHandCursor);
-            pill->installEventFilter(this);
+            // Clicked, the line its tile shows under the name; its X takes it out of the group.
+            auto* pill = RolePill::chip(name, colour, pills_, e.about.isEmpty() ? text("tooltip.addLine") : e.about, true);
+            connect(pill, &QPushButton::clicked, this, [this, id, pill] { editAbout(id, pill); });
+            pill->addRemove(text("tooltip.removeFromGroup"), this, [this, id] {
+                roles_.removeIf([id](const Entry& x) { return x.id == id; });
+                rebuildPills();
+                dialog_->refresh();
+            });
             flow_->addWidget(pill);
         }
         flow_->addWidget(add_);
@@ -224,14 +219,6 @@ protected:
             }
         }
 
-        // A chip clicked, not on its X: the line its tile shows under the name.
-        if (auto* pill = qobject_cast<RolePill*>(watched); pill && event->type() == QEvent::MouseButtonRelease) {
-            const auto* mouse = static_cast<QMouseEvent*>(event);
-            if (mouse->button() == Qt::LeftButton && mouse->position().x() < pill->width() - 22) {
-                editAbout(pill->property("roleId").toString().toULongLong(), pill);
-                return true;
-            }
-        }
         return QFrame::eventFilter(watched, event);
     }
 

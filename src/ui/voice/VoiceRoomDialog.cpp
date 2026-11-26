@@ -131,17 +131,17 @@ private:
             for (quint64 id : std::as_const(fixed_)) {
                 const auto role = session_->role(id);
                 if (!role) continue;
-                auto* pill = new RolePill(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), {}, pills_);
-                pill->setNote(fixedNote_);
-                flow->addWidget(pill);
+                flow->addWidget(RolePill::chip(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), pills_, fixedNote_));
             }
             for (quint64 id : std::as_const(roles_)) {
                 const auto role = session_->role(id);
                 if (!role) continue;
-                flow->addWidget(new RolePill(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), [this, id] {
+                auto* pill = RolePill::chip(role->name, role->color ? QColor::fromRgb(role->color) : QColor(), pills_);
+                pill->addRemove(RolePill::removeTip(role->name), this, [this, id] {
                     roles_.removeAll(id);
                     rebuild();
-                }, pills_));
+                });
+                flow->addWidget(pill);
             }
         }
         add_->setEnabled(roles_.size() < kMaxRoles);
