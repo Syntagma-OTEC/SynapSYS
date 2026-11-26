@@ -29,8 +29,8 @@ namespace {
     const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return FavouriteChannels::instance(); });
 }
 
-void FavouriteChannels::readPlain(const QJsonObject& file) {
-    const QJsonArray saved = file.value("channels").toArray();
+void FavouriteChannels::readPlain(const QJsonDocument& file) {
+    const QJsonArray saved = file.object().value("channels").toArray();
 
     // Only ids, each once, no more than the limit: a file changed by hand is read no further.
     for (const QJsonValue& v : saved) {
@@ -75,9 +75,9 @@ void FavouriteChannels::reorder(const QStringList& order) {
     emit changed();
 }
 
-QJsonObject FavouriteChannels::writePlain() const {
+QJsonDocument FavouriteChannels::writePlain() const {
 
-    return QJsonObject{ {"channels", QJsonArray::fromStringList(ids_)} };
+    return QJsonDocument(QJsonObject{ {"channels", QJsonArray::fromStringList(ids_)} });
 }
 
 QString FavouriteChannels::pathFor(const QString& accountId) {

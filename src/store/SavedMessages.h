@@ -120,8 +120,8 @@ namespace synapsys::network {
     private:
         SavedMessages();
 
-        void readPlain(const QJsonObject& saved) override;
-        QJsonObject writePlain() const override;
+        void readPlain(const QJsonDocument& file) override;
+        QJsonDocument writePlain() const override;
         void clearState() override;
 
         /** @brief An entry as it may be kept: ids that are ids, texts cut to the limits; false for one that is not. */

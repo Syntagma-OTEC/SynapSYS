@@ -405,10 +405,7 @@ void AppController::connectSignals() {
         synapsys::utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
 
         // Sealed under the same key as DM history.
-        network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         network::SealedStores::openAll(session_->dmAccountId(), session_->dmMasterKey());
-        // Blocks of addresses nobody was found at: this device's alone, kept sealed with the rest.
-        network::BlockedUsers::instance().openLocal(session_->dmAccountId(), session_->dmMasterKey());
         if (dmMessageController_) dmMessageController_->loadSendStates();
         if (keyLogController_) keyLogController_->storeOpened();
         if (hubController_) hubController_->identityReady();
@@ -1696,7 +1693,6 @@ void AppController::leaveServer(bool toSignIn) {
     gifService_->setAvailable(false);
     synapsys::utils::AttachmentImages::instance().clear();
     synapsys::utils::AttachmentFiles::instance().clear();
-    network::GifFavorites::instance().close();
     network::SealedStores::closeAll();
     if (dmMessageController_) dmMessageController_->forgetSendStates();
     messageController->clearPlexusParked();
@@ -1704,7 +1700,6 @@ void AppController::leaveServer(bool toSignIn) {
     if (firstContactController_) firstContactController_->reset();
     if (keyLogController_) keyLogController_->reset();
     network::BlockedUsers::instance().clear();
-    network::BlockedUsers::instance().closeLocal();
     uiController->getMessageModel()->clear();
 
     // Written out and dropped from memory before the key that seals them goes;

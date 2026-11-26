@@ -217,8 +217,8 @@ namespace synapsys::network {
     private:
         KeyLogStore();
 
-        void readPlain(const QJsonObject& saved) override;
-        QJsonObject writePlain() const override;
+        void readPlain(const QJsonDocument& file) override;
+        QJsonDocument writePlain() const override;
         void clearState() override;
 
         QByteArray serverKey_;                         ///< What head_ was verified under.

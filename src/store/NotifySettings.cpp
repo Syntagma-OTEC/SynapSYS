@@ -86,8 +86,8 @@ void NotifySettings::setClockForTests(qint64 ms) {
     sweep();
 }
 
-void NotifySettings::readPlain(const QJsonObject& file) {
-    const QJsonArray saved = file.value("places").toArray();
+void NotifySettings::readPlain(const QJsonDocument& file) {
+    const QJsonArray saved = file.object().value("places").toArray();
 
     // Only what a place can be, each once, no more than the limit: a file changed by hand is read no further.
     for (const QJsonValue& v : saved) {
@@ -267,7 +267,7 @@ void NotifySettings::sweep() {
     expiry_->start(static_cast<int>(std::clamp<qint64>(next - now + 50, 50, kLongestWait)));
 }
 
-QJsonObject NotifySettings::writePlain() const {
+QJsonDocument NotifySettings::writePlain() const {
     QJsonArray list;
     for (auto it = places_.constBegin(); it != places_.constEnd(); ++it) {
         QJsonObject o{ {"k", it.key()}, {"l", static_cast<int>(it->level)} };
@@ -276,7 +276,7 @@ QJsonObject NotifySettings::writePlain() const {
         list.append(o);
     }
 
-    return QJsonObject{ {"places", list} };
+    return QJsonDocument(QJsonObject{ {"places", list} });
 }
 
 QString NotifySettings::pathFor(const QString& accountId) {

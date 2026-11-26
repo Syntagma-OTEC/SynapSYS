@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <QJsonObject>
+#include <QJsonDocument>
 #include <QObject>
 
 namespace synapsys::network {
@@ -32,16 +32,19 @@ namespace synapsys::network {
         explicit SealedAccountStore(QString (*pathFor)(const QString& accountId));
 
         /** @brief Takes what was saved (empty for nothing, or a file that did not open), then settles as just opened. */
-        virtual void readPlain(const QJsonObject& saved) = 0;
+        virtual void readPlain(const QJsonDocument& file) = 0;
 
         /** @return What it saves. */
-        virtual QJsonObject writePlain() const = 0;
+        virtual QJsonDocument writePlain() const = 0;
 
         /** @brief Forgets what it holds, as on close. */
         virtual void clearState() = 0;
 
         /** @brief Seals writePlain() and writes it; a save that fails costs that save, never what is held. */
         void save() const;
+
+        /** @return The key it seals under, for a store that seals more files than its own. */
+        const QByteArray& key() const { return masterKey_; }
 
         QString accountId_;
 

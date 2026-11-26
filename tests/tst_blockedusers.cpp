@@ -16,11 +16,13 @@
 #include <sodium.h>
 
 #include "src/store/BlockedUsers.h"
+#include "src/store/LocalBlocks.h"
 #include "src/vault/LocalVault.h"
 #include "src/store/MemberNotes.h"
 #include "src/model/PeerRef.h"
 
 using synapsys::network::BlockedUsers;
+using synapsys::network::LocalBlocks;
 using synapsys::network::LocalVault;
 using synapsys::network::MemberNotes;
 
@@ -48,8 +50,8 @@ private slots:
 
     void init() {
         BlockedUsers::instance().clear();
-        BlockedUsers::instance().closeLocal();
-        QFile::remove(BlockedUsers::localPathFor(kAccount));
+        LocalBlocks::instance().close();
+        QFile::remove(LocalBlocks::pathFor(kAccount));
         MemberNotes::instance().close();
         QFile::remove(MemberNotes::pathFor(kAccount));
     }
@@ -185,13 +187,13 @@ private slots:
         auto& blocks = BlockedUsers::instance();
         const QString nobody = peer::unansweredKey(QStringLiteral("a1b2c3d4e5f60718293a4b5c6d7e8f90"), QStringLiteral("someone"));
         QVERIFY(peer::isUnanswered(nobody));
-        blocks.openLocal(kAccount, QByteArray(32, '\x05'));
+        LocalBlocks::instance().open(kAccount, QByteArray(32, '\x05'));
         blocks.apply(nobody, true, 1234);
         blocks.apply(QStringLiteral("20"), true, 99);
         QVERIFY(blocks.isBlocked(nobody));
 
         // On disk, sealed: neither the key nor anything the server keeps.
-        QFile file(BlockedUsers::localPathFor(kAccount));
+        QFile file(LocalBlocks::pathFor(kAccount));
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QByteArray onDisk = file.readAll();
         QVERIFY(!onDisk.contains(nobody.toLatin1()) && !onDisk.contains("someone"));
@@ -205,20 +207,20 @@ private slots:
 
         // A restart: signed out, everything forgotten in memory; back at the next sign-in.
         blocks.clear();
-        blocks.closeLocal();
+        LocalBlocks::instance().close();
         QVERIFY(!blocks.isBlocked(nobody));
-        blocks.openLocal(kAccount, QByteArray(32, '\x05'));
+        LocalBlocks::instance().open(kAccount, QByteArray(32, '\x05'));
         QVERIFY(blocks.isBlocked(nobody));
         QVERIFY(!blocks.isBlocked(QStringLiteral("20")));
 
         // Unblocked: gone for good. Another key reads nothing.
         blocks.apply(nobody, false, 0);
         blocks.clear();
-        blocks.openLocal(kAccount, QByteArray(32, '\x05'));
+        LocalBlocks::instance().open(kAccount, QByteArray(32, '\x05'));
         QVERIFY(!blocks.isBlocked(nobody));
         blocks.apply(nobody, true, 5);
         blocks.clear();
-        blocks.openLocal(kAccount, QByteArray(32, '\x06'));
+        LocalBlocks::instance().open(kAccount, QByteArray(32, '\x06'));
         QVERIFY(!blocks.isBlocked(nobody));
     }
 

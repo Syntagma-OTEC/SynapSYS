@@ -27,8 +27,8 @@ namespace {
     const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return MemberNotes::instance(); });
 }
 
-void MemberNotes::readPlain(const QJsonObject& file) {
-    const QJsonObject saved = file.value("notes").toObject();
+void MemberNotes::readPlain(const QJsonDocument& file) {
+    const QJsonObject saved = file.object().value("notes").toObject();
 
     // Read as if typed again: a file changed by hand gives no more than the editor would.
     for (auto it = saved.constBegin(); it != saved.constEnd() && notes_.size() < kMaxEntries; ++it) {
@@ -74,11 +74,11 @@ QString MemberNotes::cleaned(const QString& text) {
     return out;
 }
 
-QJsonObject MemberNotes::writePlain() const {
+QJsonDocument MemberNotes::writePlain() const {
     QJsonObject notes;
     for (auto it = notes_.constBegin(); it != notes_.constEnd(); ++it) notes.insert(it.key(), it.value());
 
-    return QJsonObject{ {"notes", notes} };
+    return QJsonDocument(QJsonObject{ {"notes", notes} });
 }
 
 QString MemberNotes::pathFor(const QString& accountId) {

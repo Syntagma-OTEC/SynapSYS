@@ -73,8 +73,8 @@ namespace {
     const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return SavedMessages::instance(); });
 }
 
-void SavedMessages::readPlain(const QJsonObject& file) {
-    const QJsonArray saved = file.value("saved").toArray();
+void SavedMessages::readPlain(const QJsonDocument& file) {
+    const QJsonArray saved = file.object().value("saved").toArray();
 
     // Only entries that are entries, each once, no more than the limit: a file changed by hand is read no further.
     QSet<QString> keys;
@@ -190,11 +190,11 @@ void SavedMessages::reindex() {
     for (const Entry& e : entries_) messageIds_.insert(e.messageId);
 }
 
-QJsonObject SavedMessages::writePlain() const {
+QJsonDocument SavedMessages::writePlain() const {
     QJsonArray list;
     for (const Entry& e : entries_) list.append(toJson(e));
 
-    return QJsonObject{ {"saved", list} };
+    return QJsonDocument(QJsonObject{ {"saved", list} });
 }
 
 QString SavedMessages::pathFor(const QString& accountId) {

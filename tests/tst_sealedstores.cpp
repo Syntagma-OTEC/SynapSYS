@@ -11,7 +11,9 @@
 #define protected public
 #include "src/store/FavouriteChannels.h"
 #include "src/store/FirstContactStore.h"
+#include "src/store/GifFavorites.h"
 #include "src/store/KeyLogStore.h"
+#include "src/store/LocalBlocks.h"
 #include "src/store/MemberNotes.h"
 #include "src/store/NotifySettings.h"
 #include "src/store/PlexusPeersStore.h"
@@ -38,7 +40,7 @@ class TestSealedStores : public QObject {
     static QStringList paths(const QString& account) {
         return { FavouriteChannels::pathFor(account), MemberNotes::pathFor(account), NotifySettings::pathFor(account),
                  SavedMessages::pathFor(account), FirstContactStore::pathFor(account), KeyLogStore::pathFor(account),
-                 PlexusPeersStore::pathFor(account) };
+                 PlexusPeersStore::pathFor(account), GifFavorites::pathFor(account), LocalBlocks::pathFor(account) };
     }
 
     static void saveAll() {
@@ -49,6 +51,8 @@ class TestSealedStores : public QObject {
         FirstContactStore::instance().save();
         KeyLogStore::instance().save();
         PlexusPeersStore::instance().save();
+        GifFavorites::instance().save();
+        LocalBlocks::instance().save();
     }
 
 private slots:

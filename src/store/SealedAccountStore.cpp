@@ -20,9 +20,9 @@ void SealedAccountStore::open(const QString& accountId, const QByteArray& master
     masterKey_ = QByteArray(masterKey.constData(), masterKey.size());
 
     // Sealed under another key (a reset vault) or damaged: nothing in it can be read, and nothing else stops.
-    QJsonObject saved;
+    QJsonDocument saved;
     try {
-        saved = LocalVault::readSealedJson(path, masterKey_);
+        saved = LocalVault::readSealed(path, masterKey_);
     } catch (const std::exception& e) {
         qWarning() << metaObject()->className() << "could not be opened:" << e.what();
     }
@@ -47,7 +47,7 @@ void SealedAccountStore::save() const {
     if (!isOpen()) return;
 
     try {
-        LocalVault::writeSealedJson(pathFor_(accountId_), masterKey_, writePlain());
+        LocalVault::writeSealed(pathFor_(accountId_), masterKey_, writePlain());
     } catch (const std::exception& e) {
         qWarning() << metaObject()->className() << "could not be saved:" << e.what();
     }

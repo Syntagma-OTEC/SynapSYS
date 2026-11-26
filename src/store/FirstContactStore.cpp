@@ -31,7 +31,8 @@ namespace {
     const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return FirstContactStore::instance(); });
 }
 
-void FirstContactStore::readPlain(const QJsonObject& saved) {
+void FirstContactStore::readPlain(const QJsonDocument& file) {
+    const QJsonObject saved = file.object();
     // Only what is shaped right, no more than the limits: a file changed by hand is read no further.
     for (const QJsonValue& v : saved.value("hints").toArray()) {
         const QString peer = v.toString();
@@ -172,7 +173,7 @@ bool FirstContactStore::drop(const QString& userId) {
     return true;
 }
 
-QJsonObject FirstContactStore::writePlain() const {
+QJsonDocument FirstContactStore::writePlain() const {
     QJsonArray held;
     for (const HeldRequest& r : held_) {
         QJsonObject o{ { "from", r.fromUserId }, { "device", r.fromDeviceId },
@@ -187,7 +188,7 @@ QJsonObject FirstContactStore::writePlain() const {
         held.append(o);
     }
 
-    return QJsonObject{ { "hints", QJsonArray::fromStringList(hintOrder_) }, { "verifiedOnly", verifiedOnly_ }, { "held", held } };
+    return QJsonDocument(QJsonObject{ { "hints", QJsonArray::fromStringList(hintOrder_) }, { "verifiedOnly", verifiedOnly_ }, { "held", held } });
 }
 
 QString FirstContactStore::pathFor(const QString& accountId) {

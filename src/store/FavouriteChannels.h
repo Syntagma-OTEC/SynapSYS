@@ -77,8 +77,8 @@ namespace synapsys::network {
     private:
         FavouriteChannels();
 
-        void readPlain(const QJsonObject& saved) override;
-        QJsonObject writePlain() const override;
+        void readPlain(const QJsonDocument& file) override;
+        QJsonDocument writePlain() const override;
         void clearState() override;
 
         QStringList ids_;

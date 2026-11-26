@@ -172,8 +172,8 @@ namespace synapsys::network {
     private:
         PlexusPeersStore();
 
-        void readPlain(const QJsonObject& saved) override;
-        QJsonObject writePlain() const override;
+        void readPlain(const QJsonDocument& file) override;
+        QJsonDocument writePlain() const override;
         void clearState() override;
 
         void insert(const Server& s);

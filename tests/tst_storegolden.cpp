@@ -13,18 +13,46 @@
 
 #define private public
 #define protected public
+#include "src/store/BlockedUsers.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/FirstContactStore.h"
+#include "src/store/GifFavorites.h"
 #include "src/store/KeyLogStore.h"
 #include "src/store/MemberNotes.h"
 #include "src/store/NotifySettings.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/SavedMessages.h"
+#if __has_include("src/store/LocalBlocks.h")
+#include "src/store/LocalBlocks.h"
+#endif
 #undef protected
 #undef private
+#include "src/model/PeerRef.h"
 #include "src/vault/LocalVault.h"
 
 using namespace synapsys::network;
+
+#if __has_include("src/store/LocalBlocks.h")
+using GifStore = GifFavorites;
+#else
+// The older tree: the same steps under their old names.
+struct GifStore {
+    static GifStore& instance() { static GifStore one; return one; }
+    static QString pathFor(const QString& accountId) { return GifFavorites::dirFor(accountId) + QStringLiteral("/index.json"); }
+    void open(const QString& accountId, const QByteArray& key) { GifFavorites::instance().open(accountId, key); }
+    bool isOpen() const { return GifFavorites::instance().isOpen(); }
+    void save() { GifFavorites::instance().saveIndex(); }
+    void close() { GifFavorites::instance().close(); }
+};
+struct LocalBlocks {
+    static LocalBlocks& instance() { static LocalBlocks one; return one; }
+    static QString pathFor(const QString& accountId) { return BlockedUsers::localPathFor(accountId); }
+    void open(const QString& accountId, const QByteArray& key) { BlockedUsers::instance().openLocal(accountId, key); }
+    bool isOpen() const { return !BlockedUsers::instance().localAccount_.isEmpty(); }
+    void save() { BlockedUsers::instance().saveLocal(); }
+    void close() { BlockedUsers::instance().closeLocal(); }
+};
+#endif
 
 class TestStoreGolden : public QObject {
     Q_OBJECT
@@ -33,7 +61,7 @@ class TestStoreGolden : public QObject {
     QByteArray key_;
 
     // Sealed as today's code seals it, opened and saved by the store under test: the plaintext comes back byte for byte.
-    template <class Store> void roundTrip(Store& store, const QString& path, const QJsonObject& today) {
+    template <class Store, class Json> void roundTrip(Store& store, const QString& path, const Json& today) {
         QFile::remove(path);
         LocalVault::writeJsonAtomically(path, LocalVault::seal(key_, QJsonDocument(today).toJson(QJsonDocument::Compact)));
         store.open(kAccount, key_);
@@ -95,6 +123,18 @@ private slots:
         const QJsonObject server{ { "key", QString::fromLatin1(serverKey.toBase64()) }, { "alias", "kestrel" } };
         roundTrip(PlexusPeersStore::instance(), PlexusPeersStore::pathFor(kAccount),
                   QJsonObject{ { "servers", QJsonArray{ server } }, { "names", QJsonArray{} }, { "superseded", QJsonArray{} } });
+    }
+
+    void gifIndex() {
+        const QJsonObject entry{ { "hash", QString(64, QLatin1Char('a')) }, { "name", "wave" }, { "width", 120 },
+                                 { "height", 80 }, { "added", qint64(1700000000000) }, { "source", "" } };
+        roundTrip(GifStore::instance(), GifStore::pathFor(kAccount), QJsonArray{ entry });
+    }
+
+    void localBlocks() {
+        const QString nobody = peer::unansweredKey(QStringLiteral("a1b2c3d4e5f60718293a4b5c6d7e8f90"), QStringLiteral("someone"));
+        roundTrip(LocalBlocks::instance(), LocalBlocks::pathFor(kAccount),
+                  QJsonObject{ { "blocks", QJsonArray{ QJsonObject{ { "id", nobody }, { "at", "1234" } } } } });
     }
 };
 

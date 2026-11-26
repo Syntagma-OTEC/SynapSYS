@@ -142,8 +142,8 @@ namespace synapsys::network {
     private:
         FirstContactStore();
 
-        void readPlain(const QJsonObject& saved) override;
-        QJsonObject writePlain() const override;
+        void readPlain(const QJsonDocument& file) override;
+        QJsonDocument writePlain() const override;
         void clearState() override;
 
         QSet<QString> hints_;

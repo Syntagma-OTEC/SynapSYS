@@ -119,7 +119,8 @@ void PlexusPeersStore::open(const QString& accountId, const QByteArray& masterKe
     emit namesChanged();
 }
 
-void PlexusPeersStore::readPlain(const QJsonObject& saved) {
+void PlexusPeersStore::readPlain(const QJsonDocument& file) {
+    const QJsonObject saved = file.object();
     // Only what is shaped right, no more than the limits.
     for (const QJsonValue& v : saved.value("servers").toArray()) {
         if (servers_.size() >= kMaxServers) break;
@@ -319,7 +320,7 @@ QString PlexusPeersStore::shownName(const QString& peerKey) const {
     return QCoreApplication::translate("PlexusPeersStore", "label.oldServerKey").arg(shown);
 }
 
-QJsonObject PlexusPeersStore::writePlain() const {
+QJsonDocument PlexusPeersStore::writePlain() const {
     QJsonArray servers;
     for (const QString& tag : order_) {
         const Server s = servers_.value(tag);
@@ -337,7 +338,7 @@ QJsonObject PlexusPeersStore::writePlain() const {
         names.append(o);
     }
 
-    return QJsonObject{ { "servers", servers }, { "names", names }, { "superseded", QJsonArray::fromStringList(superseded_) } };
+    return QJsonDocument(QJsonObject{ { "servers", servers }, { "names", names }, { "superseded", QJsonArray::fromStringList(superseded_) } });
 }
 
 QString PlexusPeersStore::pathFor(const QString& accountId) {

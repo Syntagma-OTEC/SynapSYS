@@ -12,6 +12,7 @@
 #include <sodium.h>
 
 #include "src/store/BlockedUsers.h"
+#include "src/store/LocalBlocks.h"
 #include "src/vault/LocalVault.h"
 #include "src/vault/MasterKeyHolders.h"
 #include "src/store/MemberNotes.h"
@@ -42,7 +43,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
         QDir().mkpath(LocalVault::dataDir());
-        QFile::remove(BlockedUsers::localPathFor(kAccount));
+        QFile::remove(LocalBlocks::pathFor(kAccount));
         QFile::remove(PlexusPeersStore::pathFor(kAccount));
         QFile::remove(MemberNotes::pathFor(kAccount));
     }
@@ -54,7 +55,7 @@ private slots:
         auto& blocks = BlockedUsers::instance();
         auto& peers = PlexusPeersStore::instance();
         auto& notes = MemberNotes::instance();
-        blocks.openLocal(kAccount, oldKey);
+        LocalBlocks::instance().open(kAccount, oldKey);
         peers.open(kAccount, oldKey);
         notes.open(kAccount, oldKey);
 
@@ -71,11 +72,11 @@ private slots:
         peers.applyPeers({ server });
         QVERIFY(notes.setNote(QStringLiteral("20"), QStringLiteral("met at the workshop")));
 
-        blocks.closeLocal();
+        LocalBlocks::instance().close();
         peers.close();
         notes.close();
 
-        for (const QString& path : { BlockedUsers::localPathFor(kAccount), PlexusPeersStore::pathFor(kAccount), MemberNotes::pathFor(kAccount) }) {
+        for (const QString& path : { LocalBlocks::pathFor(kAccount), PlexusPeersStore::pathFor(kAccount), MemberNotes::pathFor(kAccount) }) {
             QVERIFY2(QFile::exists(path), qPrintable(path));
             QVERIFY2(opensUnder(path, newKey), qPrintable(path + QStringLiteral(" does not open under the new key")));
             QVERIFY2(!opensUnder(path, oldKey), qPrintable(path + QStringLiteral(" still opens under the old key")));
@@ -91,7 +92,7 @@ private slots:
         const QString listed = QString::fromUtf8(list.readAll());
 
         static const QRegularExpression holder(QStringLiteral("void\\s+replaceKey\\s*\\(\\s*const QByteArray&\\s*newKey\\s*\\)"));
-        int sealed = 0, own = 0;
+        int sealed = 0;
         for (QDirIterator it(src, { QStringLiteral("*.h") }, QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
             const QFileInfo header(it.next());
             QFile f(header.absoluteFilePath());
@@ -107,11 +108,9 @@ private slots:
             } else if (holder.match(text).hasMatch() && name != QStringLiteral("SealedAccountStore")) {
                 QVERIFY2(listed.contains(name + QStringLiteral("::instance().replaceKey(newKey)")),
                          qPrintable(name + QStringLiteral(" keeps the master key but is not in MasterKeyHolders.cpp")));
-                ++own;
             }
         }
-        QVERIFY(sealed >= 7);
-        QVERIFY(own >= 2);
+        QVERIFY(sealed >= 9);
         QVERIFY(listed.contains(QStringLiteral("SealedStores::replaceKeyAll(newKey)")));
     }
 };

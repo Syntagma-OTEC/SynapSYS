@@ -92,7 +92,8 @@ namespace {
     const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return KeyLogStore::instance(); });
 }
 
-void KeyLogStore::readPlain(const QJsonObject& saved) {
+void KeyLogStore::readPlain(const QJsonDocument& file) {
+    const QJsonObject saved = file.object();
     // Only what is shaped right, no more than the limits: a file changed by hand is read no further.
     serverKey_ = keyOf(saved.value("server"));
     if (!serverKey_.isEmpty()) head_ = keylog::SignedHead::fromJson(saved.value("head"));
@@ -397,7 +398,7 @@ void KeyLogStore::makeDue() {
     if (changed) save();
 }
 
-QJsonObject KeyLogStore::writePlain() const {
+QJsonDocument KeyLogStore::writePlain() const {
     QJsonArray contradictions;
     for (const Contradiction& c : contradictions_) {
         contradictions.append(QJsonObject{ { "id", c.id },
@@ -445,7 +446,7 @@ QJsonObject KeyLogStore::writePlain() const {
         root["head"] = head_->toJson();
     }
 
-    return root;
+    return QJsonDocument(root);
 }
 
 QString KeyLogStore::pathFor(const QString& accountId) {

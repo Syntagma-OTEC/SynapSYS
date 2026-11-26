@@ -15,9 +15,10 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QCache>
-#include <QObject>
 #include <QSize>
 #include <QString>
 #include <QVector>
@@ -28,7 +29,7 @@ namespace synapsys::network {
      * @class GifFavorites
      * @brief Adds, lists and removes starred GIFs for the logged-in account.
      */
-    class GifFavorites : public QObject {
+    class GifFavorites : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -60,25 +61,6 @@ namespace synapsys::network {
 
         /** @return The process-wide store. */
         static GifFavorites& instance();
-
-        /**
-         * @brief Opens an account's favourites.
-         * @param accountId The local account.
-         * @param masterKey Its master key, which the store is sealed under.
-         */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the key and everything held in memory, as at logout. */
-        void close();
-
-        /**
-         * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
-         * @param newKey The master key that replaced the one this was opened with.
-         */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether an account's favourites are open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return The favourites, the most recently starred first. */
         QVector<Entry> entries() const { return entries_; }
@@ -134,18 +116,20 @@ namespace synapsys::network {
          */
         static QString dirFor(const QString& accountId);
 
+        /** @return The index of an account's favourites; empty for an id that is not an account's. */
+        static QString pathFor(const QString& accountId);
+
     signals:
         /** @brief A GIF was starred or unstarred, or another account's were opened. */
         void changed();
 
     private:
-        GifFavorites() { files_.setMaxCost(32 * 1024); }
+        GifFavorites();
 
-        /** @brief Seals and writes the index. */
-        void saveIndex();
+        void readPlain(const QJsonDocument& file) override;
+        QJsonDocument writePlain() const override;
+        void clearState() override;
 
-        QString accountId_;
-        QByteArray masterKey_;
         QVector<Entry> entries_;
         QCache<QString, QByteArray> files_;   ///< Recently opened files, cost in KiB.
     };
