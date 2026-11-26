@@ -6554,7 +6554,7 @@ QPushButton#chip[tone="success"] {
 
 QLabel#chipText {
     background: transparent;
-    color: @text-primary@;
+    color: @text-muted@;
     font-size: @type-badge-size@;
     font-weight: @type-badge-weight@;
 }

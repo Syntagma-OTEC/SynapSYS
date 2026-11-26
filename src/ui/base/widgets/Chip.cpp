@@ -39,7 +39,6 @@ Chip::Chip(const QString& text, QWidget* picture, bool clickable, QWidget* paren
     words_ = plainLabel(new QLabel(text, this));
     words_->setObjectName(QStringLiteral("chipText"));
     words_->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
-    words_->setContentsMargins(0, 0, 0, 2); // Small text reads low in its font box: lifted onto the middle line.
     words_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     row->addWidget(words_, 0, Qt::AlignVCenter);
 }
