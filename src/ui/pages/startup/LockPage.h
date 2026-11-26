@@ -11,11 +11,10 @@
 
 #pragma once
 
-#include "src/ui/shell/Page.h"
+#include "src/ui/base/panels/GlowStagePage.h"
 
 class QLabel;
 class QPushButton;
-class QScrollArea;
 
 namespace synapsys::ui { class SecretField; }
 
@@ -23,7 +22,7 @@ namespace synapsys::ui { class SecretField; }
  * @class LockPage
  * @brief "Welcome back", whose account on which server, the password, Unlock, and Sign out instead.
  */
-class LockPage : public synapsys::ui::Page {
+class LockPage : public synapsys::ui::GlowStagePage {
     Q_OBJECT
 
 public:
@@ -56,18 +55,12 @@ signals:
     void signOutRequested();
 
 protected:
-    void paintEvent(QPaintEvent* event) override;
-    void showEvent(QShowEvent* event) override;
-    bool eventFilter(QObject* watched, QEvent* event) override;
+    QWidget* glowCard() const override { return card_; }
 
 private:
     /** @brief Sends what is in the field, if anything, and empties it. */
     void submit();
 
-    /** @brief Gives the card the height its wrapped lines need at its width. */
-    void refit();
-
-    QScrollArea* scroll_ = nullptr;
     QWidget* card_ = nullptr;
     synapsys::ui::SecretField* password_ = nullptr;
     QLabel* error_ = nullptr;

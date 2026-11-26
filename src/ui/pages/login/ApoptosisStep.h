@@ -12,7 +12,7 @@
 
 #pragma once
 
-#include <QFrame>
+#include "src/ui/base/panels/StepCard.h"
 
 class QCheckBox;
 class QFrame;
@@ -25,7 +25,7 @@ namespace synapsys::ui { class SecretField; }
  * @class ApoptosisStep
  * @brief One card: what the code does, the code, the advice to choose one's own, the box and Finish.
  */
-class ApoptosisStep : public QFrame {
+class ApoptosisStep : public synapsys::ui::StepCard {
     Q_OBJECT
 
 public:
@@ -59,12 +59,6 @@ public:
      */
     void setBusy(bool busy, const QString& error = QString());
 
-    /**
-     * @brief As wide as the board draws it where there is room, narrower where there is not.
-     * @param available The width there is for it.
-     */
-    void fitTo(int available);
-
 signals:
     /**
      * @brief Finish was pressed, with the box ticked.
@@ -76,8 +70,6 @@ signals:
 
 protected:
     void changeEvent(QEvent* event) override;
-    bool event(QEvent* event) override;
-    void showEvent(QShowEvent* event) override;
 
 private:
     void retranslate();
@@ -90,9 +82,6 @@ private:
 
     /** @brief Uses @p code, chosen with @p password, in place of the generated one. */
     void takeOwn(const QString& code, const QString& password);
-
-    /** @brief As tall as its words need at its width (set here: the page measured it before fonts and width were final). */
-    void refit();
 
     Occasion occasion_ = Occasion::Registration;
     int step_ = 3;

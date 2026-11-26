@@ -12,12 +12,11 @@
 
 #pragma once
 
-#include "src/ui/shell/Page.h"
+#include "src/ui/base/panels/GlowStagePage.h"
 
 #include <QStringList>
 
 class ApoptosisStep;
-class QScrollArea;
 class RecoveryStep;
 
 namespace synapsys::network { class SocketManager; }
@@ -27,7 +26,7 @@ namespace synapsys::controller { class AuthController; }
  * @class OwnerSetupPage
  * @brief Owner setup, steps 2 and 3: what recovers the owner's account, then the owner's Apoptosis Code.
  */
-class OwnerSetupPage : public synapsys::ui::Page {
+class OwnerSetupPage : public synapsys::ui::GlowStagePage {
     Q_OBJECT
 
 public:
@@ -45,11 +44,11 @@ public:
                    const QStringList& backupCodes, const QStringList& mnemonic, QWidget* parent = nullptr);
 
 protected:
-    void paintEvent(QPaintEvent* event) override;
-    void resizeEvent(QResizeEvent* event) override;
+    /** @brief Whichever step is up. */
+    QWidget* glowCard() const override;
+    void fitCards(int room) override;
 
 private:
     RecoveryStep* step_ = nullptr;
     ApoptosisStep* codeStep_ = nullptr;
-    QScrollArea* scroll_ = nullptr;
 };

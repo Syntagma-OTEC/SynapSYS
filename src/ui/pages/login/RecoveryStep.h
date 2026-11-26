@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include <QFrame>
+#include "src/ui/base/panels/StepCard.h"
 #include <QStringList>
 
 class QBoxLayout;
@@ -25,7 +25,7 @@ class QVBoxLayout;
  * @class RecoveryStep
  * @brief One card: what recovers the account, Save as .txt, the box and Next.
  */
-class RecoveryStep : public QFrame {
+class RecoveryStep : public synapsys::ui::StepCard {
     Q_OBJECT
 
 public:
@@ -46,12 +46,6 @@ public:
     /** @brief Forgets the details and empties the card, once it is done with. */
     void clearDetails();
 
-    /**
-     * @brief As wide as the board draws it where there is room, narrower where there is not.
-     * @param available The width there is for it.
-     */
-    void fitTo(int available);
-
 signals:
     /** @brief Next was pressed, with the box ticked. */
     void finished();
@@ -59,14 +53,9 @@ signals:
 protected:
     void changeEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
-    bool event(QEvent* event) override;
-    void showEvent(QShowEvent* event) override;
 
 private:
     void retranslate();
-
-    /** @brief As tall as its contents need at its width; see ApoptosisStep::refit(). */
-    void refit();
 
     /** @brief A card of codes or words in two numbered columns, filled into @p grid. */
     static void fillGrid(QGridLayout* grid, const QStringList& values, QWidget* parent);

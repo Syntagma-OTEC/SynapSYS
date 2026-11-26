@@ -49,11 +49,10 @@ namespace {
     }
 }
 
-ApoptosisStep::ApoptosisStep(QWidget* parent) : QFrame(parent) {
+ApoptosisStep::ApoptosisStep(QWidget* parent) : StepCard(kMinWidth, kMaxWidth, parent) {
     setObjectName("loginStepCard");
     // Its heading a size up from the recovery details', as the board draws it.
     setProperty("reveal", true);
-    setMaximumWidth(kMaxWidth);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 
     auto* v = new QVBoxLayout(this);
@@ -233,30 +232,6 @@ void ApoptosisStep::retranslate() {
     written_->setText(tr("label.written"));
     finish_->setText(tr("button.finish"));
     if (own_) codeBox_->setText(tr("label.ownChosen"));
-}
-
-void ApoptosisStep::refit() {
-    if (!layout() || width() <= 0) return;
-    const int need = layout()->totalHeightForWidth(width());
-    if (need > 0 && need != height()) setFixedHeight(need);
-}
-
-void ApoptosisStep::fitTo(int available) {
-    setFixedWidth(std::clamp(available, kMinWidth, kMaxWidth));
-    refit();
-}
-
-void ApoptosisStep::showEvent(QShowEvent* event) {
-    QFrame::showEvent(event);
-    refit();
-}
-
-bool ApoptosisStep::event(QEvent* event) {
-    // Its own layout changed, as when the theme's fonts arrive or a note
-    // shows: its height follows.
-    const bool result = QFrame::event(event);
-    if (event->type() == QEvent::LayoutRequest) refit();
-    return result;
 }
 
 void ApoptosisStep::changeEvent(QEvent* event) {

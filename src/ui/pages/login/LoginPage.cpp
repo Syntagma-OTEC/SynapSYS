@@ -1,4 +1,5 @@
 #include "LoginPage.h"
+#include "src/ui/base/panels/GlowStagePage.h"
 #include "ui_loginPage.h"
 
 #include "src/theme/ThemeColors.h"
@@ -19,8 +20,6 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
-#include <QPainter>
-#include <QRadialGradient>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
@@ -425,29 +424,14 @@ void LoginPage::keyPressEvent(QKeyEvent* event) {
 }
 
 void LoginPage::paintEvent(QPaintEvent*) {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    QPainter p(this);
-    p.fillRect(rect(), colors.color("bg-base"));
-
-    // A soft light behind the card, or both cards, or the step, in the accent, fading out well before the edges.
+    // The light behind the card, or both cards, or the step.
     QRect card(ui_->loginCard->mapTo(this, QPoint(0, 0)), ui_->loginCard->size());
     if (sideCard_->isVisible()) card = card.united(QRect(sideCard_->mapTo(this, QPoint(0, 0)), sideCard_->size()));
     if (stepShown_) {
         QWidget* shown = codeStep_->isVisible() ? static_cast<QWidget*>(codeStep_) : static_cast<QWidget*>(step_);
         card = QRect(shown->mapTo(this, QPoint(0, 0)), shown->size());
     }
-    const QPointF centre = card.center();
-    const qreal radius = std::max(card.width(), card.height()) * 1.1;
-
-    QColor accent = colors.color("accent");
-    QRadialGradient glow(centre, radius);
-    accent.setAlpha(64);
-    glow.setColorAt(0.0, accent);
-    accent.setAlpha(20);
-    glow.setColorAt(0.55, accent);
-    accent.setAlpha(0);
-    glow.setColorAt(1.0, accent);
-    p.fillRect(rect(), glow);
+    synapsys::ui::GlowStagePage::paintGlow(this, card);
 }
 
 void LoginPage::changeEvent(QEvent* event) {

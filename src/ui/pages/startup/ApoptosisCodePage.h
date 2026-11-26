@@ -11,12 +11,11 @@
 
 #pragma once
 
-#include "src/ui/shell/Page.h"
+#include "src/ui/base/panels/GlowStagePage.h"
 
 #include <functional>
 
 class ApoptosisStep;
-class QScrollArea;
 
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::controller { class AuthController; }
@@ -34,17 +33,10 @@ namespace synapsys::controller { class AuthController; }
 void bindApoptosisStep(ApoptosisStep* step, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth, std::function<void()> done);
 
 /**
- * @brief Paints the login page's glow behind a card: the accent, soft behind it, gone well before the edges.
- * @param page The page painted on.
- * @param card The card, in the page's coordinates.
- */
-void paintStepGlow(QWidget* page, const QRect& card);
-
-/**
  * @class ApoptosisCodePage
  * @brief "One more step: your Apoptosis Code".
  */
-class ApoptosisCodePage : public synapsys::ui::Page {
+class ApoptosisCodePage : public synapsys::ui::GlowStagePage {
     Q_OBJECT
 
 public:
@@ -58,10 +50,9 @@ public:
     ApoptosisCodePage(synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth, const QString& username, QWidget* parent = nullptr);
 
 protected:
-    void paintEvent(QPaintEvent* event) override;
-    void resizeEvent(QResizeEvent* event) override;
+    QWidget* glowCard() const override;
+    void fitCards(int room) override;
 
 private:
     ApoptosisStep* step_ = nullptr;
-    QScrollArea* scroll_ = nullptr;
 };

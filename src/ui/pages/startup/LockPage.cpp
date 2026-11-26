@@ -3,17 +3,12 @@
 
 #include "src/ui/base/PlainText.h"
 #include "src/crypto/SecretWipe.h"
-#include "ApoptosisCodePage.h"
 #include "src/ui/base/dialogs/SecretField.h"
+#include "src/ui/base/panels/StepCard.h"
 
-#include <QEvent>
-#include <QFrame>
 #include <QLabel>
 #include <QLineEdit>
-#include <QPainter>
 #include <QPushButton>
-#include <QScrollArea>
-#include <QScrollBar>
 #include <QVBoxLayout>
 
 namespace {
@@ -23,27 +18,12 @@ namespace {
 }
 
 LockPage::LockPage(synapsys::ui::Scope scope, const QString& username, const QString& serverName, QWidget* parent)
-    : Page(pageKey(), scope, parent) {
+    : GlowStagePage(pageKey(), scope, parent) {
     // Closed only by the password, or by signing out.
-    setClosable(false);
-    setTitleShown(false);
-    setFullWidth(true);
+    stageLayout()->setContentsMargins(16, 24, 16, 24);
 
-    auto* bodyLayout = new QVBoxLayout(body());
-    bodyLayout->setContentsMargins(0, 0, 0, 0);
-
-    scroll_ = new QScrollArea(body());
-    scroll_->setObjectName("loginScroll");
-    scroll_->setFrameShape(QFrame::NoFrame);
-    scroll_->setWidgetResizable(true);
-    scroll_->viewport()->setAutoFillBackground(false);
-    auto* stage = new QWidget;
-    stage->setObjectName("loginStage");
-    auto* stageLayout = new QVBoxLayout(stage);
-    stageLayout->setContentsMargins(16, 24, 16, 24);
-
-    // The card: who is signed in where, then the password.
-    auto* card = new QFrame(stage);
+    // The card: who is signed in where, then the password; as tall as its wrapped lines need.
+    auto* card = new synapsys::ui::StepCard(kCardWidth, kCardWidth, stage());
     card->setObjectName("loginCard");
     card->setFixedWidth(kCardWidth);
     card_ = card;
@@ -90,17 +70,9 @@ LockPage::LockPage(synapsys::ui::Scope scope, const QString& username, const QSt
     signOut_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     v->addWidget(signOut_, 0, Qt::AlignHCenter);
 
-    stageLayout->addStretch(1);
-    stageLayout->addWidget(card, 0, Qt::AlignHCenter);
-    stageLayout->addStretch(1);
-    scroll_->setWidget(stage);
-    bodyLayout->addWidget(scroll_);
-
-    for (QScrollBar* bar : { scroll_->verticalScrollBar(), scroll_->horizontalScrollBar() })
-        connect(bar, &QScrollBar::valueChanged, this, qOverload<>(&QWidget::update));
-
-    // Its height follows what it holds: the error's lines, a long name.
-    card_->installEventFilter(this);
+    stageLayout()->addStretch(1);
+    stageLayout()->addWidget(card, 0, Qt::AlignHCenter);
+    stageLayout()->addStretch(1);
 
     connect(unlock_, &QPushButton::clicked, this, &LockPage::submit);
     connect(password_->edit(), &QLineEdit::returnPressed, this, &LockPage::submit);
@@ -130,24 +102,4 @@ void LockPage::submit() {
     setBusy(true);
     emit unlockRequested(password);
     synapsys::crypto::wipeShared(password);
-}
-
-void LockPage::refit() {
-    // A word-wrapped line's height is only known at the card's width, which a layout does not ask for.
-    const int height = card_->layout()->totalHeightForWidth(card_->width());
-    if (height > 0 && height != card_->height()) card_->setFixedHeight(height);
-}
-
-void LockPage::showEvent(QShowEvent* event) {
-    Page::showEvent(event);
-    refit();
-}
-
-bool LockPage::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == card_ && event->type() == QEvent::LayoutRequest) refit();
-    return Page::eventFilter(watched, event);
-}
-
-void LockPage::paintEvent(QPaintEvent*) {
-    paintStepGlow(this, QRect(card_->mapTo(this, QPoint(0, 0)), card_->size()));
 }

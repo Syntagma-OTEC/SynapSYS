@@ -61,9 +61,8 @@ namespace {
     }
 }
 
-RecoveryStep::RecoveryStep(QWidget* parent) : QFrame(parent) {
+RecoveryStep::RecoveryStep(QWidget* parent) : StepCard(kMinWidth, kMaxWidth, parent) {
     setObjectName("loginStepCard");
-    setMaximumWidth(kMaxWidth);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 
     auto* v = new QVBoxLayout(this);
@@ -235,31 +234,6 @@ void RecoveryStep::retranslate() {
     save_->setText(tr("button.save"));
     saved_->setText(tr("label.saved"));
     next_->setText(tr("button.next"));
-}
-
-void RecoveryStep::fitTo(int available) {
-    // Never narrower than a code and its number: past that the page scrolls across.
-    setFixedWidth(std::clamp(available, kMinWidth, kMaxWidth));
-    refit();
-}
-
-void RecoveryStep::refit() {
-    // Set here rather than left to the page, which may have measured the card
-    // before its width and the theme's fonts were final, and kept that height.
-    if (!layout() || width() <= 0) return;
-    const int need = layout()->totalHeightForWidth(width());
-    if (need > 0 && need != height()) setFixedHeight(need);
-}
-
-bool RecoveryStep::event(QEvent* event) {
-    const bool result = QFrame::event(event);
-    if (event->type() == QEvent::LayoutRequest) refit();
-    return result;
-}
-
-void RecoveryStep::showEvent(QShowEvent* event) {
-    QFrame::showEvent(event);
-    refit();
 }
 
 void RecoveryStep::resizeEvent(QResizeEvent* event) {

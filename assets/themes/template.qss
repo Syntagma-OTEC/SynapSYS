@@ -4159,6 +4159,12 @@ QWidget#pageBody {
     background-color: @bg-base@;
 }
 
+QWidget#page[glowStage="true"] QWidget#pageMain,
+QWidget#page[glowStage="true"] QWidget#pageColumn,
+QWidget#page[glowStage="true"] QWidget#pageBody {
+    background: transparent;
+}
+
 QLabel#pageTitle {
     color: @text-bright@;
     font-size: @type-title-size@;

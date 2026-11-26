@@ -29,9 +29,8 @@ using synapsys::controller::CodeRecoveryController;
 using synapsys::controller::LinkController;
 
 namespace {
-    /** @brief The card's width on the board, and the room around it. */
+    /** @brief The card's width on the board. */
     constexpr int kCardWidth = 560;
-    constexpr int kStageMargin = 32;
 
     /** @brief How tall a word's cell is. */
     constexpr int kWordHeight = 48;
@@ -52,30 +51,12 @@ namespace {
 
 LinkNewDevicePage::LinkNewDevicePage(LinkController* link, CodeRecoveryController* recovery, const QString& serverName,
                                      const QString& username, QWidget* parent)
-    : Page(pageKey(), synapsys::ui::Scope::Session, parent), link_(link), recovery_(recovery), serverName_(serverName),
+    : GlowStagePage(pageKey(), synapsys::ui::Scope::Session, parent), link_(link), recovery_(recovery), serverName_(serverName),
       username_(username) {
     // Closed once the device is linked, or with the session: never by Esc or a click.
-    setClosable(false);
-    setTitleShown(false);
-    setFullWidth(true);
+    scroll()->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    auto* bodyLayout = new QVBoxLayout(body());
-    bodyLayout->setContentsMargins(0, 0, 0, 0);
-
-    // The card in the middle, scrolling when the window is shorter than it.
-    scroll_ = new QScrollArea(body());
-    scroll_->setObjectName("loginScroll");
-    scroll_->setFrameShape(QFrame::NoFrame);
-    scroll_->setWidgetResizable(true);
-    scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    auto* stage = new QWidget;
-    stage->setObjectName("linkStage");
-    auto* stageLayout = new QVBoxLayout(stage);
-    stageLayout->setContentsMargins(kStageMargin, kStageMargin, kStageMargin, kStageMargin);
-    scroll_->setWidget(stage);
-    bodyLayout->addWidget(scroll_);
-
-    card_ = new QFrame(stage);
+    card_ = new QFrame(stage());
     card_->setObjectName("linkCard");
     card_->setMaximumWidth(kCardWidth);
     card_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
@@ -86,9 +67,9 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, CodeRecoveryControlle
     across->addStretch(1);
     across->addWidget(card_, 100);
     across->addStretch(1);
-    stageLayout->addStretch(1);
-    stageLayout->addLayout(across);
-    stageLayout->addStretch(1);
+    stageLayout()->addStretch(1);
+    stageLayout()->addLayout(across);
+    stageLayout()->addStretch(1);
 
     auto* v = new QVBoxLayout(card_);
     v->setContentsMargins(28, 28, 28, 28);
@@ -462,4 +443,8 @@ void LinkNewDevicePage::askStartOver() {
             if (self) emit self->startOverRequested();
         });
     });
+}
+
+QWidget* LinkNewDevicePage::glowCard() const {
+    return card_;
 }

@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "src/ui/shell/Page.h"
+#include "src/ui/base/panels/GlowStagePage.h"
 
 #include <QDateTime>
 #include <QPointer>
@@ -33,7 +33,6 @@ class QFrame;
 class QLabel;
 class QProgressBar;
 class QPushButton;
-class QScrollArea;
 class QTimer;
 
 namespace synapsys::controller { class CodeRecoveryController; class LinkController; }
@@ -42,7 +41,7 @@ namespace synapsys::controller { class CodeRecoveryController; class LinkControl
  * @class LinkNewDevicePage
  * @brief Shows the words a linked device types, and follows the link from this side.
  */
-class LinkNewDevicePage : public synapsys::ui::Page {
+class LinkNewDevicePage : public synapsys::ui::GlowStagePage {
     Q_OBJECT
 public:
     /** @return The key the page is opened under, so it is never opened twice. */
@@ -79,6 +78,8 @@ protected:
     /** @brief Says everything again in the current language. */
     void retranslate() override;
 
+    QWidget* glowCard() const override;
+
 private:
     /** @brief Which part of the page stands where the words are. */
     enum class Shown { Words, ConfirmOnOther, Receiving };
@@ -113,7 +114,6 @@ private:
     QString serverName_;
     QString username_;
 
-    QScrollArea* scroll_ = nullptr;
     QFrame* card_ = nullptr;
     QLabel* context_ = nullptr;
     QLabel* title_ = nullptr;
