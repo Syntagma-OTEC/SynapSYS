@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "ControllerContext.h"
+#include "ChannelTypeController.h"
 
 #include "src/model/Docs.h"
 #include "src/content/DocsText.h"
@@ -34,28 +34,23 @@
 #include <functional>
 #include <optional>
 
-class ChatPage;
 class DocsExport;
 class DocsHistoryDialog;
 class QTimer;
 class QVBoxLayout;
 class SidePanel;
 
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; class AttachmentTransfer; }
-namespace synapsys::ui { class IUserPrompts; }
+namespace synapsys::network { class AttachmentTransfer; }
 
 namespace synapsys::controller {
 
     class ComposerAttachments;
-    class MessageController;
-    class UiController;
 
     /**
      * @class DocsController
      * @brief Drives a docs channel's tree, its pages, writing them and their history.
      */
-    class DocsController : public QObject {
+    class DocsController : public ChannelTypeController {
         Q_OBJECT
     public:
         DocsController(const ControllerContext& context, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
@@ -68,8 +63,6 @@ namespace synapsys::controller {
         void setMaxFileBytes(qint64 bytes);
 
     private:
-
-        const ControllerContext context_;
 
         /** @brief A page as this client knows it: what the server says, and its title opened. */
         struct Page {
@@ -86,11 +79,9 @@ namespace synapsys::controller {
             bool saving = false;
         };
 
-        /** @return Whether a docs channel is what is open. */
-        bool docsOpen() const;
-
         /** @brief What is open changed: the tree, the bar's buttons and the panel come or go. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief One frame of MAGIC_DOCS_*. */
         void handleFrame(quint32 magic, const QJsonObject& obj);
@@ -221,9 +212,6 @@ namespace synapsys::controller {
 
         /** @return Who an id names, for showing. */
         QString nameOf(quint64 userId) const;
-
-        /** @brief A request, sent if connected. */
-        void send(quint32 magic, const QJsonObject& request);
 
         /** @brief Held weakly: the window may go before the session's and the server's last signals reach this. */
         network::AttachmentTransfer* transfer_;

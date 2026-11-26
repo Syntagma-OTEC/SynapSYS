@@ -813,6 +813,13 @@ QDate CalendarView::weekStart(const QDate& day) {
     return day.addDays(-back);
 }
 
+QDate CalendarView::stepped(Mode mode, const QDate& anchor, int direction) {
+    if (direction == 0) return QDate::currentDate();
+    if (mode == Mode::Month) return QDate(anchor.year(), anchor.month(), 1).addMonths(direction);
+    if (mode == Mode::Week) return anchor.addDays(7 * direction);
+    return anchor.addDays(direction * (span(mode, anchor).first.daysTo(span(mode, anchor).second) + 1));
+}
+
 QPair<QDate, QDate> CalendarView::span(Mode mode, const QDate& anchor) {
     switch (mode) {
         case Mode::Week: {

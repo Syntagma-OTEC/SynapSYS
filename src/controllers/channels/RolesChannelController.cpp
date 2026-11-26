@@ -25,25 +25,17 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("RolesChannelController", key); }
 
     /** @brief Whose the channel bar's action button is, while it is this controller's. */
-    const char* kOwner = "roles";
 }
 
-RolesChannelController::RolesChannelController(ChatPage* page, MessageController* messageController,
-                                               network::SocketManager* socketManager, session::ClientSession* session,
-                                               ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), messageController_(messageController), socketManager_(socketManager), session_(session),
-      prompts_(prompts) {
-    Q_ASSERT(page_ && messageController_ && socketManager_ && session_ && prompts_);
+RolesChannelController::RolesChannelController(const ControllerContext& context, QObject* parent)
+    : ChannelTypeController(context, model::ChannelType::Roles, "roles", parent) {
 }
 
 void RolesChannelController::connectSignals() {
     // After the channel is open and its bar says so.
-    auto later = [this] { QMetaObject::invokeMethod(this, &RolesChannelController::placeChanged, Qt::QueuedConnection); };
-    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
-    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(session_, &session::ClientSession::permissionsChanged, this, later);
-    connect(messageController_, &MessageController::loginSuccessful, this, [this] { askedFor_ = 0; });
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    watchPlace();
+    connect(context_.messages, &MessageController::loginSuccessful, this, [this] { askedFor_ = 0; });
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         shownPage_ = {};
         counts_.clear();
         askedFor_ = 0;
@@ -51,61 +43,61 @@ void RolesChannelController::connectSignals() {
     });
 
     // What is held, and what the roles are called and allow, as the server says.
-    connect(session_, &session::ClientSession::userChanged, this, [this] {
-        if (rolesOpen()) page_->rolesView()->setHeld(held());
+    connect(context_.session, &session::ClientSession::userChanged, this, [this] {
+        if (isOpen()) context_.page->rolesView()->setHeld(held());
     });
-    connect(session_, &session::ClientSession::rolesChanged, this, [this] {
+    connect(context_.session, &session::ClientSession::rolesChanged, this, [this] {
         // A role renamed or recoloured shows at once; one that may no longer be picked, once the page is asked again.
-        if (!rolesOpen()) return;
+        if (!isOpen()) return;
         render();
-        send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(session_->currentChannelId())} });
+        context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
     });
 
-    connect(page_->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (ChannelBar::owns(page_->channelBar()->actionButton(), kOwner)) edit();
+    connect(context_.page->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
+        if (ChannelBar::owns(context_.page->channelBar()->actionButton(), owner())) edit();
     });
 
-    connect(page_->rolesView(), &RolesView::pickRequested, this, [this](quint64 roleId, bool on) {
-        if (!rolesOpen()) return;
-        page_->rolesView()->setWaiting(true);
-        send(MAGIC_ROLEMENU_PICK, { {"channelId", QString::number(session_->currentChannelId())}, {"roleId", QString::number(roleId)},
+    connect(context_.page->rolesView(), &RolesView::pickRequested, this, [this](quint64 roleId, bool on) {
+        if (!isOpen()) return;
+        context_.page->rolesView()->setWaiting(true);
+        context_.send(MAGIC_ROLEMENU_PICK, { {"channelId", QString::number(context_.session->currentChannelId())}, {"roleId", QString::number(roleId)},
                                     {"on", on} });
     });
 
-    connect(messageController_, &MessageController::rolesPageReceived, this, [this](bool ok, const QJsonObject& page) {
-        if (!rolesOpen()) return;
+    connect(context_.messages, &MessageController::rolesPageReceived, this, [this](bool ok, const QJsonObject& page) {
+        if (!isOpen()) return;
 
         // An error answer can carry no channel (a limit, a budget): it is taken for the one that is open.
         const bool named = page.contains(QStringLiteral("channelId"));
-        if ((ok || named) && page["channelId"].toString() != QString::number(session_->currentChannelId())) return;
+        if ((ok || named) && page["channelId"].toString() != QString::number(context_.session->currentChannelId())) return;
         if (!ok) {
             shownPage_ = {};
-            page_->rolesView()->setPage(QString(), QString(), {}, {}, {}, false, RolesView::Held::No);
+            context_.page->rolesView()->setPage(QString(), QString(), {}, {}, {}, false, RolesView::Held::No);
             updateEditButton();
             return;
         }
         showPage(page);
     });
 
-    connect(messageController_, &MessageController::rolesPageSaved, this, [this](bool ok, const QString& error) {
+    connect(context_.messages, &MessageController::rolesPageSaved, this, [this](bool ok, const QString& error) {
         // Only the answers to this page's own saves: a template import saves pages too, and says how they went itself.
         if (savesWaiting_ <= 0) return;
         --savesWaiting_;
         if (!ok) {
-            prompts_->warn(text("messageBox.rolesFailed.title"), error);
+            context_.prompts->warn(text("messageBox.rolesFailed.title"), error);
             return;
         }
-        if (rolesOpen()) send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(session_->currentChannelId())} });
+        if (isOpen()) context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
     });
 
-    connect(messageController_, &MessageController::rolePicked, this, [this](bool ok, const QJsonObject& answer, const QString& error) {
-        if (!rolesOpen()) return;
-        page_->rolesView()->setWaiting(false);
+    connect(context_.messages, &MessageController::rolePicked, this, [this](bool ok, const QJsonObject& answer, const QString& error) {
+        if (!isOpen()) return;
+        context_.page->rolesView()->setWaiting(false);
         if (!ok) {
-            prompts_->warn(text("messageBox.pickFailed.title"), error);
+            context_.prompts->warn(text("messageBox.pickFailed.title"), error);
             // What is held now is what the server says; the page as it is now, too.
-            page_->rolesView()->setHeld(held());
-            send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(session_->currentChannelId())} });
+            context_.page->rolesView()->setHeld(held());
+            context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
             return;
         }
 
@@ -115,67 +107,55 @@ void RolesChannelController::connectSignals() {
         if (answer["on"].toBool()) now.insert(role);
         else now.remove(role);
         for (const QJsonValue& v : answer["dropped"].toArray()) now.remove(v.toString().toULongLong());
-        page_->rolesView()->setHeld(now);
+        context_.page->rolesView()->setHeld(now);
     });
 
-    connect(messageController_, &MessageController::rolesPageChanged, this, [this](const QJsonObject& change) {
-        if (!rolesOpen() || change["channelId"].toString() != QString::number(session_->currentChannelId())) return;
+    connect(context_.messages, &MessageController::rolesPageChanged, this, [this](const QJsonObject& change) {
+        if (!isOpen() || change["channelId"].toString() != QString::number(context_.session->currentChannelId())) return;
 
         // New counts after a pick; after a save, the page again.
         if (!change.contains(QStringLiteral("counts"))) {
-            send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(session_->currentChannelId())} });
+            context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
             return;
         }
         QHash<quint64, int> counts;
         const QJsonObject c = change["counts"].toObject();
         for (auto it = c.constBegin(); it != c.constEnd(); ++it) counts.insert(it.key().toULongLong(), it.value().toInt());
         for (auto it = counts.constBegin(); it != counts.constEnd(); ++it) counts_.insert(it.key(), it.value());
-        page_->rolesView()->setCounts(counts);
+        context_.page->rolesView()->setCounts(counts);
     });
 }
 
-bool RolesChannelController::rolesOpen() const {
-    return session_->currentDmPeerId().isEmpty() && session_->currentChannelId() != 0
-        && session_->channelType(session_->currentChannelId()) == model::ChannelType::Roles;
-}
-
 bool RolesChannelController::mayEdit() const {
-    return session_->canIn(session_->currentChannelId(), model::ManageChannels) && session_->can(model::ManageRoles);
+    return context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels) && context_.session->can(model::ManageRoles);
 }
 
 QSet<quint64> RolesChannelController::held() const {
-    const QVector<quint64> roles = session_->user().roles();
+    const QVector<quint64> roles = context_.session->user().roles();
     return QSet<quint64>(roles.cbegin(), roles.cend());
 }
 
-void RolesChannelController::send(quint32 magic, const QJsonObject& request) {
-    if (!socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+void RolesChannelController::placeLeft() {
+    askedFor_ = 0;
 }
 
 void RolesChannelController::placeChanged() {
-    QPushButton* action = page_->channelBar()->actionButton();
+    QPushButton* action = context_.page->channelBar()->actionButton();
 
-    if (!rolesOpen()) {
-        askedFor_ = 0;
-        page_->channelBar()->releaseButtons(kOwner);
-        return;
-    }
-
-    page_->channelBar()->showButton(action, u"edit", text("button.editChannel"), kOwner, mayEdit() && !shownPage_.isEmpty());
+    context_.page->channelBar()->showButton(action, u"edit", text("button.editChannel"), owner(), mayEdit() && !shownPage_.isEmpty());
 
     // Asked once per opening; a change to it is told, and asked for then.
-    if (askedFor_ == session_->currentChannelId()) return;
-    askedFor_ = session_->currentChannelId();
+    if (askedFor_ == context_.session->currentChannelId()) return;
+    askedFor_ = context_.session->currentChannelId();
     shownPage_ = {};
     action->setVisible(false);
-    page_->rolesView()->setLoading();
-    send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(askedFor_)} });
+    context_.page->rolesView()->setLoading();
+    context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(askedFor_)} });
 }
 
 void RolesChannelController::updateEditButton() {
-    QPushButton* action = page_->channelBar()->actionButton();
-    if (rolesOpen() && ChannelBar::owns(action, kOwner)) action->setVisible(mayEdit() && !shownPage_.isEmpty());
+    QPushButton* action = context_.page->channelBar()->actionButton();
+    if (isOpen() && ChannelBar::owns(action, owner())) action->setVisible(mayEdit() && !shownPage_.isEmpty());
 }
 
 void RolesChannelController::showPage(const QJsonObject& page) {
@@ -203,7 +183,7 @@ QList<RolesView::Group> RolesChannelController::pageGroups(bool resolved) const 
                 continue;
             }
 
-            if (const auto role = session_->role(id))
+            if (const auto role = context_.session->role(id))
                 g.roles.append({ role->id, role->name, role->color, ro["about"].toString(), ro["locked"].toBool() });
         }
         groups.append(g);
@@ -218,15 +198,15 @@ void RolesChannelController::render() {
 
     // Why the reader may look but not pick: the rules first, then a time-out.
     RolesView::Held heldBack = RolesView::Held::No;
-    if (!shownPage_["mayPick"].toBool()) heldBack = session_->isTimedOut() ? RolesView::Held::TimedOut : RolesView::Held::Rules;
+    if (!shownPage_["mayPick"].toBool()) heldBack = context_.session->isTimedOut() ? RolesView::Held::TimedOut : RolesView::Held::Rules;
 
-    page_->rolesView()->setPage(shownPage_["title"].toString(), shownPage_["description"].toString(), groups, counts_, held(),
+    context_.page->rolesView()->setPage(shownPage_["title"].toString(), shownPage_["description"].toString(), groups, counts_, held(),
                                 mayEdit(), heldBack);
 }
 
 void RolesChannelController::edit() {
     // Nothing to edit before the page is here: the editor would start empty and save an empty page over it.
-    if (!rolesOpen() || !mayEdit() || shownPage_.isEmpty()) return;
+    if (!isOpen() || !mayEdit() || shownPage_.isEmpty()) return;
 
     // What the page has now, and the roles members may pick, highest first.
     const QList<RolesView::Group> groups = pageGroups(false);
@@ -234,19 +214,19 @@ void RolesChannelController::edit() {
     for (const RolesView::Group& g : std::as_const(groups))
         for (const RolesView::Role& r : g.roles) onPage.insert(r.id);
     QList<RolesEditorDialog::Choice> choices;
-    for (const model::RoleDef& r : session_->roles())
+    for (const model::RoleDef& r : context_.session->roles())
         if (!r.divider && !r.isBuiltin() && (r.selfAssignable || onPage.contains(r.id)))
             choices.append({ r.id, r.name, r.color, r.selfAssignable });
 
-    const QString channel = QString::number(session_->currentChannelId());
+    const QString channel = QString::number(context_.session->currentChannelId());
     auto* dialog = new RolesEditorDialog(shownPage_["title"].toString(), shownPage_["description"].toString(), groups, choices);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
         ++savesWaiting_;
-        send(MAGIC_ROLEMENU_SAVE, { {"channelId", channel}, {"title", dialog->title()}, {"description", dialog->description()},
+        context_.send(MAGIC_ROLEMENU_SAVE, { {"channelId", channel}, {"title", dialog->title()}, {"description", dialog->description()},
                                     {"groups", dialog->groupsJson()} });
     });
     // It has its own heading, as the board has it.
-    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, context_.page->window());
 }
 
 }

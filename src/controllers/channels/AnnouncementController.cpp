@@ -53,7 +53,6 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("AnnouncementController", key); }
 
     /** @brief Whose the channel bar's action button is, while it is this controller's. */
-    const char* kOwner = "announcements";
 
     /** @brief The longest content the server takes, in UTF-16 units. */
     constexpr int kMaxSealedContent = 8192;
@@ -68,7 +67,7 @@ namespace {
 }
 
 AnnouncementController::AnnouncementController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent)
-    : QObject(parent), context_(context), threadController_(threadController), composer_(composer) {
+    : ChannelTypeController(context, model::ChannelType::Announcements, "announcements", parent), threadController_(threadController), composer_(composer) {
     Q_ASSERT(context_.page && context_.ui && context_.messages && context_.socket && context_.session && context_.channels
              && threadController_ && composer_ && transfer && context_.prompts);
 
@@ -79,17 +78,8 @@ AnnouncementController::AnnouncementController(const ControllerContext& context,
     cover_ = new ComposerAttachments(nullptr, transfer, context_.prompts, this);
 }
 
-bool AnnouncementController::announcementsOpen() const {
-    return context_.session->currentDmPeerId().isEmpty() && context_.session->currentChannelId() != 0
-        && context_.session->threadParent(context_.session->currentChannelId()) == 0
-        && context_.session->channelType(context_.session->currentChannelId()) == model::ChannelType::Announcements;
-}
-
 void AnnouncementController::connectSignals() {
-    auto later = [this] { QMetaObject::invokeMethod(this, &AnnouncementController::placeChanged, Qt::QueuedConnection); };
-    connect(context_.session, &session::ClientSession::currentChannelChanged, this, later);
-    connect(context_.session, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(context_.session, &session::ClientSession::permissionsChanged, this, later);
+    watchPlace();
     // Every login, a reconnect too, asks afresh: nothing said while away arrived.
     connect(context_.messages, &MessageController::loginSuccessful, this, [this] { archiveFor_ = 0; });
     connect(context_.session, &session::ClientSession::cleared, this, [this] {
@@ -101,13 +91,13 @@ void AnnouncementController::connectSignals() {
     });
 
     connect(context_.page->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
-        if (ChannelBar::owns(context_.page->channelBar()->actionButton(), kOwner)) newPost();
+        if (ChannelBar::owns(context_.page->channelBar()->actionButton(), owner())) newPost();
     });
 
     connect(context_.ui, &UiController::postEditRequested, this, &AnnouncementController::editPost);
     connect(context_.messages, &MessageController::postArchiveReceived, this,
             [this](const QString& channelId, const QJsonArray& months, const QJsonArray& posters) {
-        if (announcementsOpen() && channelId == QString::number(context_.session->currentChannelId())) fillPanel(months, posters);
+        if (isOpen() && channelId == QString::number(context_.session->currentChannelId())) fillPanel(months, posters);
     });
     connect(context_.messages, &MessageController::postScheduleFrame, this, &AnnouncementController::handleScheduleFrame);
 
@@ -126,10 +116,10 @@ void AnnouncementController::connectSignals() {
 
     connect(model, &QAbstractItemModel::rowsInserted, this, [this, model, postsIn](const QModelIndex&, int first, int last) {
         // One message at the foot is a new one; a page of history changes nothing the archive counts.
-        if (announcementsOpen() && first == last && last == model->rowCount() - 1 && postsIn(first, last)) archiveRefresh_->start();
+        if (isOpen() && first == last && last == model->rowCount() - 1 && postsIn(first, last)) archiveRefresh_->start();
     });
     connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this, postsIn](const QModelIndex&, int first, int last) {
-        if (announcementsOpen() && last - first < 50 && postsIn(first, last)) archiveRefresh_->start();
+        if (isOpen() && last - first < 50 && postsIn(first, last)) archiveRefresh_->start();
     });
 
     // A post's comments: its thread, started on the first.
@@ -176,17 +166,15 @@ void AnnouncementController::connectSignals() {
     });
 }
 
+void AnnouncementController::placeLeft() {
+    archiveFor_ = 0;
+    if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
+}
+
 void AnnouncementController::placeChanged() {
     QPushButton* action = context_.page->channelBar()->actionButton();
 
-    if (!announcementsOpen()) {
-        archiveFor_ = 0;
-        context_.page->channelBar()->releaseButtons(kOwner);
-        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
-        return;
-    }
-
-    context_.page->channelBar()->showButton(action, u"plus", text("button.newPost"), kOwner, context_.sources->can(ChannelAction::CreateAnnouncements));
+    context_.page->channelBar()->showButton(action, u"plus", text("button.newPost"), owner(), context_.sources->can(ChannelAction::CreateAnnouncements));
     context_.page->setSidePanel(panel_);
 
     // Asked once per opening; new posts ask again on their own.
@@ -202,7 +190,7 @@ void AnnouncementController::placeChanged() {
 }
 
 void AnnouncementController::requestArchive() {
-    if (!announcementsOpen() || !context_.socket->isConnected()) return;
+    if (!isOpen() || !context_.socket->isConnected()) return;
     context_.socket->sendSecureRequest(MAGIC_POST_ARCHIVE, QJsonDocument(QJsonObject{
         {"channelId", QString::number(context_.session->currentChannelId())} }).toJson(QJsonDocument::Compact));
 }
@@ -348,7 +336,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
 }
 
 void AnnouncementController::newPost() {
-    if (!announcementsOpen() || !context_.sources->can(ChannelAction::CreateAnnouncements) || pending_ || out_) return;
+    if (!isOpen() || !context_.sources->can(ChannelAction::CreateAnnouncements) || pending_ || out_) return;
 
     const QString channel = QString::number(context_.session->currentChannelId());
     PostDialog::Publishing publishing;
@@ -376,7 +364,7 @@ void AnnouncementController::newPost() {
 }
 
 void AnnouncementController::askAcksIn(int first, int last) {
-    if (!announcementsOpen() || !context_.socket->isConnected()) return;
+    if (!isOpen() || !context_.socket->isConnected()) return;
     UiMessageModel* model = context_.ui->getMessageModel();
     for (int row = std::max(0, first); row <= last && row < model->rowCount(); ++row) {
         const QModelIndex at = model->index(row);
@@ -492,7 +480,7 @@ void AnnouncementController::buildCopy(const QString& channelId) {
 
 void AnnouncementController::requestScheduled() {
     const quint64 channel = context_.session->currentChannelId();
-    if (!announcementsOpen() || !context_.socket->isConnected()
+    if (!isOpen() || !context_.socket->isConnected()
         || !(context_.sources->can(ChannelAction::CreateAnnouncements) || context_.sources->can(ChannelAction::ManageAnnouncements)))
         return;
     context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
@@ -511,7 +499,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             break;
 
         case MAGIC_POST_SCHEDULED_RESPONSE:
-            if (!ok || obj["channelId"].toString() != open || !announcementsOpen()) break;
+            if (!ok || obj["channelId"].toString() != open || !isOpen()) break;
             if (obj.contains("groupId")) {
                 if (obj["groupId"].toString() == editAsked_) showScheduledEdit(obj);
                 break;
@@ -611,7 +599,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
 }
 
 void AnnouncementController::editScheduled(const QString& groupId) {
-    if (!announcementsOpen() || groupId.isEmpty()) return;
+    if (!isOpen() || groupId.isEmpty()) return;
     editAsked_ = groupId;
     context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
         {"channelId", QString::number(context_.session->currentChannelId())}, {"groupId", groupId} }).toJson(QJsonDocument::Compact));

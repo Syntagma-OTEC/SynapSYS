@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include "ControllerContext.h"
+#include "ChannelTypeController.h"
 
 #include "src/model/Events.h"
 #include "src/ui/channels/calendar/CalendarView.h"
@@ -34,28 +34,21 @@
 
 #include <functional>
 
-class ChatPage;
 class EventPanel;
 class FormAnswersDialog;
 class QTimer;
 
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; }
-namespace synapsys::ui { class IUserPrompts; }
-
 namespace synapsys::controller {
 
-    class MessageController;
     class NotificationController;
     class ThreadController;
-    class UiController;
     class VoiceController;
 
     /**
      * @class CalendarController
      * @brief Drives a calendar's views, its open event, writing events, answering them, and reminders.
      */
-    class CalendarController : public QObject {
+    class CalendarController : public ChannelTypeController {
         Q_OBJECT
     public:
         CalendarController(const ControllerContext& context, NotificationController* notifications, QObject* parent = nullptr);
@@ -81,8 +74,6 @@ namespace synapsys::controller {
 
     private:
 
-        const ControllerContext context_;
-
         /** @brief An event as this client knows it: what the server says, its title opened. */
         struct Event {
             model::events::EventInfo info;
@@ -103,11 +94,9 @@ namespace synapsys::controller {
             int replies = -1;          ///< Its discussion's messages; -1 while it has none.
         };
 
-        /** @return Whether a calendar is what is open. */
-        bool calendarOpen() const;
-
         /** @brief What is open changed: the calendar, its bar, and its panel come or go. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief The bar's navigator and tabs as the view stands. */
         void refreshBar();
@@ -235,7 +224,6 @@ namespace synapsys::controller {
         /** @return @p sealed opened under @p channelId's key, the calendar shown's when empty. */
         QString unseal(const QString& sealed, const QString& channelId = QString()) const;
         QString nameOf(quint64 userId) const;
-        void send(quint32 magic, const QJsonObject& request);
 
         /** @return The call an event happens in, "Lounge › Raid team"; empty when its place is no voice or streaming channel this account sees. */
         QString callPlaceOf(const model::events::EventInfo& e) const;

@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "ControllerContext.h"
 #include "src/model/Card.h"
 
 #include <QJsonArray>
@@ -28,14 +29,7 @@ class QWidget;
 class UiMessageDelegate;
 class UiMessageModel;
 
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; }
-namespace synapsys::ui { class IUserPrompts; }
-
 namespace synapsys::controller {
-
-    class MessageController;
-    class UiController;
 
     /**
      * @class CardController
@@ -45,16 +39,10 @@ namespace synapsys::controller {
         Q_OBJECT
     public:
         /**
+         * @param context The page, the session, the connection and the prompts.
          * @param window What the dialogs open over.
-         * @param uiController The context menu's requests, and names to show.
-         * @param messageController The server's answers, and the channels' keys.
-         * @param socketManager The connection to the server.
-         * @param session What may be done where.
-         * @param prompts How the user is told something did not work.
          */
-        CardController(QWidget* window, UiController* uiController, MessageController* messageController,
-                       network::SocketManager* socketManager, session::ClientSession* session,
-                       ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        CardController(const ControllerContext& context, QWidget* window, QObject* parent = nullptr);
 
         /** @brief A message list whose cards this drives: its clicks, and how its cards stand. */
         void addList(UiMessageModel* model, UiMessageDelegate* delegate);
@@ -101,18 +89,11 @@ namespace synapsys::controller {
         /** @return @p text opened with the key of @p channelId; a placeholder when it will not open. */
         QString open(const QString& channelId, const QString& sealed) const;
 
-        /** @brief A request, sent if connected. */
-        void send(quint32 magic, const QJsonObject& request);
-
         /** @brief Asks for the next page of the open answers. */
         void requestAnswers();
 
-        QWidget*                window_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
-        ui::IUserPrompts*       prompts_;
+        ControllerContext context_;
+        QWidget* window_;
 
         struct List { UiMessageModel* model; UiMessageDelegate* delegate; };
         QVector<List> lists_;

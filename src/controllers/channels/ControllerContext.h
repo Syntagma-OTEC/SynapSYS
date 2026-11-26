@@ -8,6 +8,8 @@
 
 #include <QPointer>
 
+class QJsonObject;
+
 class ChatPage;
 
 namespace synapsys::network { class SocketManager; }
@@ -31,5 +33,8 @@ namespace synapsys::controller {
         ui::IUserPrompts* prompts = nullptr;
         const ChannelSources* sources = nullptr;
         ChannelController* channels = nullptr;
+
+        /** @brief Sends @p request as @p magic when connected; dropped when not. */
+        void send(quint32 magic, const QJsonObject& request) const;
     };
 }

@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "ChannelTypeController.h"
 #include "src/model/Scheduling.h"
 #include "src/ui/channels/scheduling/SchedulingView.h"
 
@@ -26,42 +27,31 @@
 
 #include <optional>
 
-class ChatPage;
 class SchedulingPanel;
 class QTimer;
-
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; }
-namespace synapsys::ui { class IUserPrompts; }
 
 namespace synapsys::controller {
 
     class CalendarController;
-    class MessageController;
     class NotificationController;
-    class UiController;
 
     /**
      * @class SchedulingController
      * @brief Drives a scheduling channel's view and panel, and its poll's answers.
      */
-    class SchedulingController : public QObject {
+    class SchedulingController : public ChannelTypeController {
         Q_OBJECT
     public:
-        SchedulingController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                             network::SocketManager* socketManager, session::ClientSession* session,
-                             CalendarController* calendar, NotificationController* notifications, ui::IUserPrompts* prompts,
-                             QObject* parent = nullptr);
+        SchedulingController(const ControllerContext& context, CalendarController* calendar, NotificationController* notifications, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
     private:
-        /** @return Whether a scheduling channel is what is open. */
-        bool schedulingOpen() const;
 
         /** @brief What is open changed: the poll, its bar and its panel come or go. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief Asks for the open channel's poll. */
         void request();
@@ -101,16 +91,9 @@ namespace synapsys::controller {
         QString seal(const QString& plain, const QString& channelId) const;
         QString unseal(const QString& sealed, const QString& channelId) const;
         QString nameOf(quint64 userId) const;
-        void send(quint32 magic, const QJsonObject& request);
 
-        QPointer<ChatPage>      page_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
         CalendarController*     calendar_;
         NotificationController* notifications_;
-        ui::IUserPrompts*       prompts_;
 
         SchedulingPanel* panel_ = nullptr;
 

@@ -183,9 +183,7 @@ namespace synapsys::controller {
         /** @brief A message elsewhere is wanted: a thread's forum post, in its forum. */
         void messageWanted(const QString& channelId, const QString& messageId);
 
-
     private:
-
 
         const ControllerContext context_;
 
@@ -246,8 +244,6 @@ namespace synapsys::controller {
         /** @brief Asks the server for the reply parents noted. */
         void sendReplyParents();
 
-        /** @brief A thread request, sent if connected. */
-        void send(quint32 magic, const QJsonObject& request);
         ComposerController*       composer_ = nullptr;
 
         ThreadPanel*       panel_ = nullptr;

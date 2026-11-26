@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "ControllerContext.h"
+#include "ChannelTypeController.h"
 
 #include "src/controllers/sources/ChannelSources.h"
 #include "src/model/Post.h"
@@ -29,28 +29,22 @@
 
 #include <optional>
 
-class ChatPage;
 class QTimer;
 class SidePanel;
 
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; class AttachmentTransfer; }
-namespace synapsys::ui { class IUserPrompts; }
+namespace synapsys::network { class AttachmentTransfer; }
 
 namespace synapsys::controller {
 
-    class ChannelController;
     class ComposerAttachments;
     class ComposerController;
-    class MessageController;
     class ThreadController;
-    class UiController;
 
     /**
      * @class AnnouncementController
      * @brief Drives "New post", post edits, comments and the announcements panel.
      */
-    class AnnouncementController : public QObject {
+    class AnnouncementController : public ChannelTypeController {
         Q_OBJECT
     public:
         AnnouncementController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
@@ -71,10 +65,9 @@ namespace synapsys::controller {
 
     private:
 
-        const ControllerContext context_;
-
         /** @brief What is open changed: "New post" and the panel come or go. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief Asks the server which months the open channel's posts were in. */
         void requestArchive();
@@ -112,8 +105,6 @@ namespace synapsys::controller {
         /** @return The other announcement channels this account may post in, named, the open one left out. */
         QVector<QPair<QString, quint64>> otherPostChannels() const;
 
-        /** @return Whether an announcements channel is what is open. */
-        bool announcementsOpen() const;
         ThreadController*       threadController_;
         ComposerController*     composer_;
 

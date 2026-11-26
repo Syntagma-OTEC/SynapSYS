@@ -41,7 +41,6 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("SchedulingController", key); }
 
     /** @brief Whose the bar's button is while a scheduling channel is open. */
-    constexpr const char* kOwner = "scheduling";
 
     /** @brief How long after the last stroke this account's times go. */
     constexpr int kSaveAfterMs = 600;
@@ -62,16 +61,12 @@ namespace {
     }
 }
 
-SchedulingController::SchedulingController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                                           network::SocketManager* socketManager, session::ClientSession* session,
-                                           CalendarController* calendar, NotificationController* notifications,
-                                           ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), calendar_(calendar), notifications_(notifications), prompts_(prompts) {
-    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && calendar_ && notifications_ && prompts_);
+SchedulingController::SchedulingController(const ControllerContext& context, CalendarController* calendar, NotificationController* notifications, QObject* parent)
+    : ChannelTypeController(context, model::ChannelType::Scheduling, "scheduling", parent), calendar_(calendar), notifications_(notifications) {
+    Q_ASSERT(calendar_ && notifications_);
 
-    panel_ = new SchedulingPanel(page_);
-    page_->addSidePanel(panel_);
+    panel_ = new SchedulingPanel(context_.page);
+    context_.page->addSidePanel(panel_);
 
     saveTimer_ = new QTimer(this);
     saveTimer_->setSingleShot(true);
@@ -80,26 +75,17 @@ SchedulingController::SchedulingController(ChatPage* page, UiController* uiContr
     remindTimer_->setSingleShot(true);
 }
 
-bool SchedulingController::schedulingOpen() const {
-    const quint64 channel = session_->currentChannelId();
-    return page_ && session_->currentDmPeerId().isEmpty() && channel != 0 && session_->threadParent(channel) == 0
-        && session_->channelType(channel) == model::ChannelType::Scheduling;
-}
-
 bool SchedulingController::mayAnswer() const {
-    return poll_ && poll_->open(QDateTime::currentMSecsSinceEpoch()) && session_->canIn(channel_.toULongLong(), model::SendMessages);
+    return poll_ && poll_->open(QDateTime::currentMSecsSinceEpoch()) && context_.session->canIn(channel_.toULongLong(), model::SendMessages);
 }
 
 void SchedulingController::connectSignals() {
-    SchedulingView* view = page_->schedulingView();
-    ChannelBar* bar = page_->channelBar();
+    SchedulingView* view = context_.page->schedulingView();
+    ChannelBar* bar = context_.page->channelBar();
 
     // After the channel is open and its bar says so.
-    auto later = [this] { QMetaObject::invokeMethod(this, &SchedulingController::placeChanged, Qt::QueuedConnection); };
-    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
-    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(session_, &session::ClientSession::permissionsChanged, this, later);
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    watchPlace();
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         channel_.clear();
         poll_.reset();
         loaded_ = false;
@@ -108,26 +94,26 @@ void SchedulingController::connectSignals() {
         unsaved_ = false;
         saveTimer_->stop();
         remindTimer_->stop();
-        if (page_ && page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page && context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
     });
 
     // The bar: "My times" or "Everyone", and "New poll".
     connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
-        if (!schedulingOpen()) return;
+        if (!isOpen()) return;
 
         modes_.insert(channel_, index);
-        page_->schedulingView()->setMode(index == 0 ? SchedulingView::Mode::Mine : SchedulingView::Mode::Everyone);
+        context_.page->schedulingView()->setMode(index == 0 ? SchedulingView::Mode::Mine : SchedulingView::Mode::Everyone);
         refresh();
     });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (ChannelBar::owns(bar->actionButton(), kOwner)) newPoll();
+        if (ChannelBar::owns(bar->actionButton(), owner())) newPoll();
     });
 
     // Painting: kept here at once, sent after the last stroke.
     connect(view, &SchedulingView::mineChanged, this, [this](const QByteArray& bitmap) {
         if (!mayAnswer()) return;
 
-        applyAnswer(static_cast<quint64>(session_->user().userId()), bitmap);
+        applyAnswer(static_cast<quint64>(context_.session->user().userId()), bitmap);
         unsaved_ = true;
         saveTimer_->start();
     });
@@ -136,41 +122,37 @@ void SchedulingController::connectSignals() {
     // The panel.
     connect(panel_, &SchedulingPanel::createEventRequested, this, &SchedulingController::createEvent);
     connect(panel_, &SchedulingPanel::remindRequested, this, [this] {
-        if (poll_ && mayChange_) send(MAGIC_SCHED_REMIND, QJsonObject{ {"pollId", QString::number(poll_->id)} });
+        if (poll_ && mayChange_) context_.send(MAGIC_SCHED_REMIND, QJsonObject{ {"pollId", QString::number(poll_->id)} });
     });
     connect(panel_, &SchedulingPanel::closePollRequested, this, [this] {
-        if (!poll_ || !page_) return;
-        synapsys::ui::askToConfirm(page_->window(), text("dialog.schedulingClose.title"), text("label.schedulingCloseBody"),
-                                   [this, id = poll_->id] { send(MAGIC_SCHED_CLOSE, QJsonObject{ {"pollId", QString::number(id)} }); });
+        if (!poll_ || !context_.page) return;
+        synapsys::ui::askToConfirm(context_.page->window(), text("dialog.schedulingClose.title"), text("label.schedulingCloseBody"),
+                                   [this, id = poll_->id] { context_.send(MAGIC_SCHED_CLOSE, QJsonObject{ {"pollId", QString::number(id)} }); });
     });
     connect(remindTimer_, &QTimer::timeout, this, &SchedulingController::refreshPanel);
 
-    connect(messageController_, &MessageController::schedulingFrame, this, &SchedulingController::handleFrame);
-    connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
-        if (schedulingOpen()) request();
+    connect(context_.messages, &MessageController::schedulingFrame, this, &SchedulingController::handleFrame);
+    connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
+        if (isOpen()) request();
     });
 }
 
 // --- Where the reader is ---------------------------------------------------------
 
+void SchedulingController::placeLeft() {
+    if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
+    // Painted and not yet sent: it goes now.
+    flushMine();
+    channel_.clear();
+}
+
 void SchedulingController::placeChanged() {
-    if (!page_) return;
-    ChannelBar* bar = page_->channelBar();
+    ChannelBar* bar = context_.page->channelBar();
     QPushButton* action = bar->actionButton();
 
-    if (!schedulingOpen()) {
-        bar->releaseButtons(kOwner);
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+    bar->showButton(action, u"poll", text("button.schedulingNewPoll"), owner(), action->isVisible());
 
-        // Painted and not yet sent: it goes now.
-        flushMine();
-        channel_.clear();
-        return;
-    }
-
-    bar->showButton(action, u"poll", text("button.schedulingNewPoll"), kOwner, action->isVisible());
-
-    const QString id = QString::number(session_->currentChannelId());
+    const QString id = QString::number(context_.session->currentChannelId());
     if (id == channel_) {
         // Only what may be done here changed.
         refresh();
@@ -185,7 +167,7 @@ void SchedulingController::placeChanged() {
     answers_.clear();
     history_.clear();
     counts_.clear();
-    page_->schedulingView()->showMessage(text("label.schedulingLoading"));
+    context_.page->schedulingView()->showMessage(text("label.schedulingLoading"));
     refresh();
     request();
 }
@@ -195,39 +177,39 @@ void SchedulingController::flushMine() {
     if (!unsaved_ || !poll_) return;
 
     unsaved_ = false;
-    send(MAGIC_SCHED_ANSWER, QJsonObject{ {"pollId", QString::number(poll_->id)}, {"free", sc::bitmapToString(mine_)} });
+    context_.send(MAGIC_SCHED_ANSWER, QJsonObject{ {"pollId", QString::number(poll_->id)}, {"free", sc::bitmapToString(mine_)} });
 }
 
 void SchedulingController::request() {
     if (channel_.isEmpty()) return;
-    send(MAGIC_SCHED_GET, QJsonObject{ {"channelId", channel_} });
+    context_.send(MAGIC_SCHED_GET, QJsonObject{ {"channelId", channel_} });
 }
 
 // --- What the server says ------------------------------------------------------------
 
 void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
-    if (!page_) return;
+    if (!context_.page) return;
     const bool ok = obj["status"].toString() == QLatin1String("success");
-    const QString error = ok ? QString() : messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
+    const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
 
     switch (magic) {
         case MAGIC_SCHED_GET_RESPONSE:
-            if (obj["channelId"].toString() != channel_ || !schedulingOpen()) break;
+            if (obj["channelId"].toString() != channel_ || !isOpen()) break;
             if (!ok) {
-                page_->schedulingView()->showMessage(error);
+                context_.page->schedulingView()->showMessage(error);
                 break;
             }
             showPoll(obj);
             break;
         case MAGIC_SCHED_CREATE_RESPONSE:
         case MAGIC_SCHED_CLOSE_RESPONSE:
-            if (!ok) prompts_->warn(text("messageBox.schedulingFailed.title"), error);
+            if (!ok) context_.prompts->warn(text("messageBox.schedulingFailed.title"), error);
             break;
         case MAGIC_SCHED_ANSWER_RESPONSE:
             // Not kept: what the server has is what is shown.
             if (!ok) {
-                prompts_->warn(text("messageBox.schedulingFailed.title"), error);
-                if (schedulingOpen()) request();
+                context_.prompts->warn(text("messageBox.schedulingFailed.title"), error);
+                if (isOpen()) request();
             }
             break;
         case MAGIC_SCHED_REMIND_RESPONSE: {
@@ -235,13 +217,13 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (ok) poll_->remindedAtMs = obj["remindedAt"].toInteger();
             else if (obj["error"].toString() == QLatin1String("TOO_SOON") && obj["retryAt"].toInteger() > 0)
                 poll_->remindedAtMs = obj["retryAt"].toInteger() - sc::kRemindEveryMs;
-            else prompts_->warn(text("messageBox.schedulingFailed.title"), error);
+            else context_.prompts->warn(text("messageBox.schedulingFailed.title"), error);
             refreshPanel();
             break;
         }
         case MAGIC_SCHED_UPDATE: {
             const QString change = obj["change"].toString();
-            if (obj["channelId"].toString() != channel_ || !schedulingOpen()) break;
+            if (obj["channelId"].toString() != channel_ || !isOpen()) break;
 
             // A poll started, closed or replaced: asked again, with who has not said.
             if (change == QLatin1String("poll")) {
@@ -255,7 +237,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 if (!valid || userId == 0) break;
 
                 // This account's own, while it paints more: what it painted stands.
-                if (userId == static_cast<quint64>(session_->user().userId()) && unsaved_) break;
+                if (userId == static_cast<quint64>(context_.session->user().userId()) && unsaved_) break;
                 applyAnswer(userId, free);
             }
             break;
@@ -263,7 +245,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
         case MAGIC_SCHED_REMINDED: {
             // Asked to say when this account is free: told, by whoever asked, what.
             const QString channelId = obj["channelId"].toString();
-            if (channelId.toULongLong() == 0 || session_->channelType(channelId.toULongLong()) != model::ChannelType::Scheduling) break;
+            if (channelId.toULongLong() == 0 || context_.session->channelType(channelId.toULongLong()) != model::ChannelType::Scheduling) break;
             notifications_->onPollReminder(channelId, synapsys::text::displayName(unseal(obj["title"].toString(), channelId), sc::kMaxTitleChars),
                                            nameOf(obj["askedBy"].toString().toULongLong()));
             break;
@@ -319,7 +301,7 @@ void SchedulingController::showPoll(const QJsonObject& answer) {
         for (const QJsonValue& v : answer["notYet"].toArray()) notYet_.append(v.toString());
         notYetCount_ = std::max(int(notYet_.size()), answer["notYetCount"].toInt());
 
-        SchedulingView* view = page_->schedulingView();
+        SchedulingView* view = context_.page->schedulingView();
         view->setPoll(poll_->runs);
         view->setMine(mine_);
 
@@ -347,7 +329,7 @@ void SchedulingController::applyAnswer(quint64 userId, const QByteArray& free) {
     for (int i = 0; i < total; ++i)
         counts_[i] = std::max(0, counts_[i] + int(sc::isSet(free, i)) - int(sc::isSet(before, i)));
     answers_.insert(userId, free);
-    if (userId == static_cast<quint64>(session_->user().userId())) mine_ = free;
+    if (userId == static_cast<quint64>(context_.session->user().userId())) mine_ = free;
 
     // A first answer: one more has said, one fewer has not.
     if (!known) {
@@ -361,11 +343,11 @@ void SchedulingController::applyAnswer(quint64 userId, const QByteArray& free) {
 // --- Drawing ----------------------------------------------------------------------
 
 void SchedulingController::refresh() {
-    if (!page_ || !schedulingOpen()) return;
+    if (!context_.page || !isOpen()) return;
 
-    SchedulingView* view = page_->schedulingView();
+    SchedulingView* view = context_.page->schedulingView();
     if (loaded_ && !poll_) {
-        view->showMessage(session_->canIn(channel_.toULongLong(), model::CreateEvents) ? text("label.schedulingNoPollCreate")
+        view->showMessage(context_.session->canIn(channel_.toULongLong(), model::CreateEvents) ? text("label.schedulingNoPollCreate")
                                                                                        : text("label.schedulingNoPoll"));
     } else if (poll_) {
         view->showMessage(QString());
@@ -380,12 +362,12 @@ void SchedulingController::refresh() {
 }
 
 void SchedulingController::refreshBar() {
-    if (!page_ || !schedulingOpen()) return;
-    ChannelBar* bar = page_->channelBar();
+    if (!context_.page || !isOpen()) return;
+    ChannelBar* bar = context_.page->channelBar();
 
     // "New poll" for whoever may start one, where the one there is may go.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const bool mayStart = session_->canIn(channel_.toULongLong(), model::CreateEvents)
+    const bool mayStart = context_.session->canIn(channel_.toULongLong(), model::CreateEvents)
                        && (!poll_ || !poll_->open(now) || mayChange_);
     bar->actionButton()->setVisible(mayStart);
 
@@ -394,7 +376,7 @@ void SchedulingController::refreshBar() {
         bar->setNote(QString());
         return;
     }
-    const int mode = page_->schedulingView()->mode() == SchedulingView::Mode::Mine ? 0 : 1;
+    const int mode = context_.page->schedulingView()->mode() == SchedulingView::Mode::Mine ? 0 : 1;
     bar->setTabs({ text("tab.schedulingMine"), text("tab.schedulingEveryone") }, mode, { QStringLiteral("user"), QStringLiteral("friends") });
 
     // What it asks, who asked, and when it closes.
@@ -426,19 +408,19 @@ QString SchedulingController::whenText(qint64 startMs, qint64 endMs) {
 }
 
 quint64 SchedulingController::targetCalendar() const {
-    for (quint64 id : session_->channelIds())
-        if (session_->channelType(id) == model::ChannelType::Calendar && session_->threadParent(id) == 0
-            && session_->canIn(id, model::CreateEvents))
+    for (quint64 id : context_.session->channelIds())
+        if (context_.session->channelType(id) == model::ChannelType::Calendar && context_.session->threadParent(id) == 0
+            && context_.session->canIn(id, model::CreateEvents))
             return id;
     return 0;
 }
 
 void SchedulingController::refreshPanel() {
-    if (!page_ || !schedulingOpen()) return;
+    if (!context_.page || !isOpen()) return;
 
     // Beside it while there is a poll, or one before it; the members otherwise.
     if (!loaded_ || (!poll_ && history_.isEmpty())) {
-        if (page_->sidePanel() == panel_) page_->setSidePanel(nullptr);
+        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
         return;
     }
 
@@ -466,7 +448,7 @@ void SchedulingController::refreshPanel() {
         }
         if (const quint64 calendar = targetCalendar(); calendar != 0 && !best.isEmpty()) {
             // A long name cut short: the panel is narrow.
-            QString name = uiController_->getMessageModel()->nameForChannelId(calendar);
+            QString name = context_.ui->getMessageModel()->nameForChannelId(calendar);
             if (name.size() > 24) name = name.left(23) + QStringLiteral("…");
             d.createEvent = text("button.schedulingCreateEvent").arg(name);
         }
@@ -508,13 +490,13 @@ void SchedulingController::refreshPanel() {
     }
 
     panel_->setData(d);
-    page_->setSidePanel(panel_);
+    context_.page->setSidePanel(panel_);
 }
 
 // --- Asking --------------------------------------------------------------------------
 
 void SchedulingController::newPoll() {
-    if (!schedulingOpen() || !session_->canIn(channel_.toULongLong(), model::CreateEvents)) return;
+    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateEvents)) return;
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const bool replacing = poll_ && poll_->open(now);
@@ -526,7 +508,7 @@ void SchedulingController::newPoll() {
         const AvailabilityPollDialog::Values v = dialog->values();
         const QString title = seal(v.title, channelId);
         if (title.isEmpty() || title.size() > sc::kMaxSealedTitle) {
-            prompts_->warn(text("messageBox.schedulingFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+            context_.prompts->warn(text("messageBox.schedulingFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
         }
 
@@ -549,9 +531,9 @@ void SchedulingController::newPoll() {
             case AvailabilityPollDialog::Closes::ByHand:       break;
         }
         if (closes > at) request["closesAt"] = std::min(closes, at + sc::kMaxOpenMs - 60000);
-        send(MAGIC_SCHED_CREATE, request);
+        context_.send(MAGIC_SCHED_CREATE, request);
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void SchedulingController::createEvent() {
@@ -567,15 +549,15 @@ void SchedulingController::createEvent() {
 // --- Helpers ------------------------------------------------------------------------
 
 QString SchedulingController::seal(const QString& plain, const QString& channelId) const {
-    if (channelId.isEmpty() || !messageController_->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
+    if (channelId.isEmpty() || !context_.messages->hasChannelKey(channelId)) return {};
+    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 }
 
 QString SchedulingController::unseal(const QString& sealed, const QString& channelId) const {
     if (sealed.isEmpty()) return {};
-    if (channelId.isEmpty() || !messageController_->hasChannelKey(channelId)) return text("label.schedulingUnreadable");
+    if (channelId.isEmpty() || !context_.messages->hasChannelKey(channelId)) return text("label.schedulingUnreadable");
     try {
-        return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
+        return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgDecrypt(sealed.toStdString()));
     } catch (const std::exception&) {
         return text("label.schedulingUnreadable");
     }
@@ -583,13 +565,8 @@ QString SchedulingController::unseal(const QString& sealed, const QString& chann
 
 QString SchedulingController::nameOf(quint64 userId) const {
     if (userId == 0) return {};
-    const QString name = uiController_->getMessageModel()->nameForUserId(userId);
+    const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
     return name.isEmpty() ? text("label.schedulingSomeone") : name;
-}
-
-void SchedulingController::send(quint32 magic, const QJsonObject& request) {
-    if (!socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }
 
 }

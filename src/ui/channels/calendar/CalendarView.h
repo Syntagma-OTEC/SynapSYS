@@ -92,6 +92,9 @@ public:
     /** @return The first and last days a view of @p mode around @p anchor shows, in this device's time. */
     static QPair<QDate, QDate> span(Mode mode, const QDate& anchor);
 
+    /** @return The anchor @p direction steps from @p anchor in @p mode (a month, a week, the agenda's span); 0 for today. */
+    static QDate stepped(Mode mode, const QDate& anchor, int direction);
+
     /** @return The first day of the week @p day is in, as this device's locale has weeks start. */
     static QDate weekStart(const QDate& day);
 

@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include "ControllerContext.h"
+#include "ChannelTypeController.h"
 
 #include "src/model/Forum.h"
 #include "src/model/Message.h"
@@ -32,7 +32,6 @@
 #include <QStringList>
 #include <QVector>
 
-class ChatPage;
 class ForumPostDialog;
 class ForumPostPickDialog;
 class QMenu;
@@ -40,22 +39,19 @@ class QTimer;
 class SidePanel;
 
 namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; class AttachmentTransfer; }
-namespace synapsys::ui { class IUserPrompts; }
+namespace synapsys::network { class AttachmentTransfer; }
 
 namespace synapsys::controller {
 
     class ComposerAttachments;
     class ComposerController;
-    class MessageController;
     class ThreadController;
-    class UiController;
 
     /**
      * @class ForumController
      * @brief Drives a forum's list, its posts, their panel, and writing and changing them.
      */
-    class ForumController : public QObject {
+    class ForumController : public ChannelTypeController {
         Q_OBJECT
     public:
         ForumController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent = nullptr);
@@ -75,13 +71,9 @@ namespace synapsys::controller {
 
     private:
 
-        const ControllerContext context_;
-
-        /** @return Whether a forum is what is open. */
-        bool forumOpen() const;
-
         /** @brief What is open changed: the list, its panel and "New post" come or go. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief New post, or New question in a Q&A forum, as the bar's red icon while no post is open. */
         void showAction();
@@ -143,8 +135,6 @@ namespace synapsys::controller {
         /** @return A tag's name, by its id; empty for one the forum has not. */
         QString tagName(const QString& id) const;
 
-        /** @brief A request, sent if connected. */
-        void send(quint32 magic, const QJsonObject& request);
         ThreadController*       threadController_;
         ComposerController*     composer_;
 

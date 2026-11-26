@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "ChannelTypeController.h"
 #include "src/model/Message.h"
 #include "src/ui/channels/media/MediaAlbums.h"
 #include "src/ui/channels/media/MediaDialogs.h"
@@ -31,33 +32,25 @@
 #include <QStringList>
 #include <QVector>
 
-class ChatPage;
 class QTimer;
 
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; class AttachmentTransfer; class LinkPreviewFetcher; }
-namespace synapsys::ui { class IUserPrompts; }
+namespace synapsys::network { class AttachmentTransfer; class LinkPreviewFetcher; }
 namespace synapsys::model { struct Thread; }
 
 namespace synapsys::controller {
 
     class ComposerAttachments;
-    class MessageController;
     class ReactionController;
     class ThreadController;
-    class UiController;
 
     /**
      * @class MediaController
      * @brief Drives a media channel's gallery and viewer, and adding to it.
      */
-    class MediaController : public QObject {
+    class MediaController : public ChannelTypeController {
         Q_OBJECT
     public:
-        MediaController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                        network::SocketManager* socketManager, session::ClientSession* session,
-                        network::AttachmentTransfer* transfer, ThreadController* threadController,
-                        ReactionController* reactions, ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        MediaController(const ControllerContext& context, network::AttachmentTransfer* transfer, ThreadController* threadController, ReactionController* reactions, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -79,11 +72,9 @@ namespace synapsys::controller {
             QString cover;   ///< A sound's picture; empty for none.
         };
 
-        /** @return Whether a media channel is what is open. */
-        bool mediaOpen() const;
-
         /** @brief What is open changed: the gallery, its bar's buttons, or neither. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief Asks for the gallery's first page, or the next. */
         void requestPage(bool more);
@@ -209,17 +200,10 @@ namespace synapsys::controller {
 
         QString seal(const QString& channelId, const QString& plain) const;
         QString unseal(const QString& channelId, const QString& sealed) const;
-        void send(quint32 magic, const QJsonObject& request);
 
-        QPointer<ChatPage>           page_;
-        UiController*                uiController_;
-        MessageController*           messageController_;
-        network::SocketManager*      socketManager_;
-        session::ClientSession*      session_;
         network::AttachmentTransfer* transfer_;
         ThreadController*            threadController_;
         ReactionController*          reactions_;
-        ui::IUserPrompts*            prompts_;
 
         /** @brief The gallery shown: its channel, its filter, its items in order, and how far it goes. */
         QString channel_;

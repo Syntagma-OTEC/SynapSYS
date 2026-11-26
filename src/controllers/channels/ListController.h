@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "ChannelTypeController.h"
 #include "src/model/Lists.h"
 #include "src/ui/channels/lists/ListView.h"
 
@@ -23,33 +24,23 @@
 #include <QStringList>
 #include <QVector>
 
-class ChatPage;
 class ListItemPanel;
 class QTimer;
 class SidePanel;
 
-namespace synapsys::session { class ClientSession; }
-namespace synapsys::network { class SocketManager; }
-namespace synapsys::ui { class IUserPrompts; }
-
 namespace synapsys::controller {
 
-    class MessageController;
     class NotificationController;
     class ThreadController;
-    class UiController;
 
     /**
      * @class ListController
      * @brief Drives a list's board, table and checklist, its open item, and writing items.
      */
-    class ListController : public QObject {
+    class ListController : public ChannelTypeController {
         Q_OBJECT
     public:
-        ListController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                       network::SocketManager* socketManager, session::ClientSession* session,
-                       ThreadController* threadController, NotificationController* notifications,
-                       ui::IUserPrompts* prompts, QObject* parent = nullptr);
+        ListController(const ControllerContext& context, ThreadController* threadController, NotificationController* notifications, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -72,11 +63,9 @@ namespace synapsys::controller {
             QString title;
         };
 
-        /** @return Whether a list is what is open. */
-        bool listOpen() const;
-
         /** @brief What is open changed: the list, its bar and its panel come or go. */
-        void placeChanged();
+        void placeChanged() override;
+        void placeLeft() override;
 
         /** @brief One frame of MAGIC_LIST_*. */
         void handleFrame(quint32 magic, const QJsonObject& obj);
@@ -147,16 +136,9 @@ namespace synapsys::controller {
         QString seal(const QString& plain) const;
         QString unseal(const QString& sealed) const;
         QString nameOf(quint64 userId) const;
-        void send(quint32 magic, const QJsonObject& request);
 
-        QPointer<ChatPage>      page_;
-        UiController*           uiController_;
-        MessageController*      messageController_;
-        network::SocketManager* socketManager_;
-        session::ClientSession* session_;
         ThreadController*       threadController_;
         NotificationController* notifications_;
-        ui::IUserPrompts*       prompts_;
 
         SidePanel*     summary_ = nullptr;
         ListItemPanel* panel_ = nullptr;

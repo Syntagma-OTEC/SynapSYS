@@ -57,7 +57,6 @@ namespace {
     QString text(const char* key) { return QCoreApplication::translate("MediaController", key); }
 
     /** @brief Whose the bar's buttons are while a media channel is open. */
-    constexpr const char* kOwner = "media";
 
     /** @brief The filters, in the order the gallery offers them, as the server writes them. */
     const char* const kFilterKeys[] = { "all", "picture", "video", "audio", "link" };
@@ -84,20 +83,14 @@ namespace {
     }
 }
 
-MediaController::MediaController(ChatPage* page, UiController* uiController, MessageController* messageController,
-                                 network::SocketManager* socketManager, session::ClientSession* session,
-                                 network::AttachmentTransfer* transfer, ThreadController* threadController,
-                                 ReactionController* reactions, ui::IUserPrompts* prompts, QObject* parent)
-    : QObject(parent), page_(page), uiController_(uiController), messageController_(messageController),
-      socketManager_(socketManager), session_(session), transfer_(transfer), threadController_(threadController),
-      reactions_(reactions), prompts_(prompts) {
-    Q_ASSERT(page_ && uiController_ && messageController_ && socketManager_ && session_ && transfer_ && threadController_
-             && reactions_ && prompts_);
+MediaController::MediaController(const ControllerContext& context, network::AttachmentTransfer* transfer, ThreadController* threadController, ReactionController* reactions, QObject* parent)
+    : ChannelTypeController(context, model::ChannelType::Media, "media", parent), transfer_(transfer), threadController_(threadController), reactions_(reactions) {
+    Q_ASSERT(transfer_ && threadController_ && reactions_);
 
-    files_ = new ComposerAttachments(nullptr, transfer_, prompts_, this);
+    files_ = new ComposerAttachments(nullptr, transfer_, context_.prompts, this);
     // A link's picture that cannot be taken is left out, said nothing about.
     linkPicture_ = new ComposerAttachments(nullptr, transfer_, nullptr, this);
-    coverPicture_ = new ComposerAttachments(nullptr, transfer_, prompts_, this);
+    coverPicture_ = new ComposerAttachments(nullptr, transfer_, context_.prompts, this);
     fetcher_ = new network::LinkPreviewFetcher(this);
 
     // One ask for a burst of changes to an album, and one look at it.
@@ -106,7 +99,7 @@ MediaController::MediaController(ChatPage* page, UiController* uiController, Mes
     albumRefresh_->setInterval(400);
     connect(albumRefresh_, &QTimer::timeout, this, [this] {
         const bool reopen = std::exchange(albumReopen_, false);
-        if (!mediaOpen()) return;
+        if (!isOpen()) return;
 
         askAlbums();
         if (reopen && !openAlbum_.isEmpty()) openAlbum(openAlbum_);
@@ -120,22 +113,13 @@ void MediaController::setMaxFileBytes(qint64 bytes) {
     coverPicture_->setMaxFileBytes(bytes);
 }
 
-bool MediaController::mediaOpen() const {
-    const quint64 channel = session_->currentChannelId();
-    return page_ && session_->currentDmPeerId().isEmpty() && channel != 0 && session_->threadParent(channel) == 0
-        && session_->channelType(channel) == model::ChannelType::Media;
-}
-
 void MediaController::connectSignals() {
-    MediaView* view = page_->mediaView();
-    ChannelBar* bar = page_->channelBar();
+    MediaView* view = context_.page->mediaView();
+    ChannelBar* bar = context_.page->channelBar();
 
     // After the channel is open and its bar says so.
-    auto later = [this] { QMetaObject::invokeMethod(this, &MediaController::placeChanged, Qt::QueuedConnection); };
-    connect(session_, &session::ClientSession::currentChannelChanged, this, later);
-    connect(session_, &session::ClientSession::currentDmPeerChanged, this, later);
-    connect(session_, &session::ClientSession::permissionsChanged, this, later);
-    connect(session_, &session::ClientSession::cleared, this, [this] {
+    watchPlace();
+    connect(context_.session, &session::ClientSession::cleared, this, [this] {
         channel_.clear();
         order_.clear();
         sealed_.clear();
@@ -162,7 +146,7 @@ void MediaController::connectSignals() {
         openAlbum_.clear();
         albumItems_.clear();
         if (picker_) picker_->reject();
-        if (page_) page_->mediaView()->clear();
+        if (context_.page) context_.page->mediaView()->clear();
     });
 
     // Whose uploads show follows who is blocked.
@@ -170,20 +154,20 @@ void MediaController::connectSignals() {
 
     // The bar: "Upload", and "Add link" beside it.
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (ChannelBar::owns(bar->actionButton(), kOwner)) pickFiles();
+        if (ChannelBar::owns(bar->actionButton(), owner())) pickFiles();
     });
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
-        if (ChannelBar::owns(bar->secondaryButton(), kOwner)) addLink();
+        if (ChannelBar::owns(bar->secondaryButton(), owner())) addLink();
     });
 
     // The view.
     connect(bar, &ChannelBar::tabClicked, this, [this](int filter) {
-        if (!mediaOpen()) return;
+        if (!isOpen()) return;
         filter_ = filter;
         filters_.insert(channel_, filter);
-        page_->mediaView()->showGallery();
+        context_.page->mediaView()->showGallery();
         if (filter == kAlbumsTab) {
-            page_->mediaView()->showAlbumGrid();
+            context_.page->mediaView()->showAlbumGrid();
             askAlbums();
             return;
         }
@@ -212,9 +196,9 @@ void MediaController::connectSignals() {
     connect(album, &MediaAlbumPage::shuffleRequested, this, [this] { playAlbum(QString(), true); });
 
     // What plays, wherever one is: its bar goes where one can see it.
-    connect(page_->sounds(), &SoundQueue::currentChanged, this, &MediaController::placeSounds);
-    connect(page_, &ChatPage::soundPlacementChanged, this, &MediaController::placeSounds);
-    connect(page_->sideDock(), &MediaDock::sourceRequested, this, [this](const QString& channelId) { emit openChannelRequested(channelId); });
+    connect(context_.page->sounds(), &SoundQueue::currentChanged, this, &MediaController::placeSounds);
+    connect(context_.page, &ChatPage::soundPlacementChanged, this, &MediaController::placeSounds);
+    connect(context_.page->sideDock(), &MediaDock::sourceRequested, this, [this](const QString& channelId) { emit openChannelRequested(channelId); });
     connect(album, &MediaAlbumPage::itemActivated, this, [this, view](const QString& id) {
         // A sound plays in the dock, the album queued after it; anything else opens.
         for (const MediaView::Item& i : std::as_const(albumItems_))
@@ -231,7 +215,7 @@ void MediaController::connectSignals() {
         const auto it = std::find_if(albums_.cbegin(), albums_.cend(), [this](const MediaAlbum& a) { return a.id == openAlbum_; });
         if (it == albums_.cend()) return;
         const QString albumId = openAlbum_, channelId = channel_, was = it->name;
-        synapsys::ui::askForText(page_, text("dialog.albumRename.title"), text("label.albumName"), was,
+        synapsys::ui::askForText(context_.page, text("dialog.albumRename.title"), text("label.albumName"), was,
                                  [this, albumId, channelId, was](const QString& typed) {
             const QString name = typed.simplified().left(media::kMaxAlbumNameChars);
             if (name.isEmpty() || name == was) return;
@@ -241,18 +225,18 @@ void MediaController::connectSignals() {
     });
     connect(album, &MediaAlbumPage::deleteRequested, this, [this] {
         const QString albumId = openAlbum_;
-        synapsys::ui::askToConfirm(page_, text("dialog.albumDelete.title"), text("label.albumDeleteBody"), [this, albumId] {
+        synapsys::ui::askToConfirm(context_.page, text("dialog.albumDelete.title"), text("label.albumDeleteBody"), [this, albumId] {
             editAlbum({ {"op", "delete"}, {"albumId", albumId} });
         });
     });
-    connect(view, &MediaView::linkOpenRequested, uiController_, &UiController::openMessageLink);
+    connect(view, &MediaView::linkOpenRequested, context_.ui, &UiController::openMessageLink);
     connect(view, &MediaView::reactionToggled, this, [this](const QString& id, const QString& key, bool on) {
         reactions_->sendToChannel(id, key, on);
     });
     connect(view, &MediaView::reactionPickerRequested, this, [this](const QString& id, const QRect& anchor) {
         reactions_->pick(anchor, [this, id](const QString& key) {
             // Added, or taken back if it is already this account's.
-            const quint64 me = static_cast<quint64>(session_->user().userId());
+            const quint64 me = static_cast<quint64>(context_.session->user().userId());
             bool mine = false;
             const QVector<model::Reaction> reactions = sealedOf(id).reactions();
             for (const model::Reaction& r : reactions)
@@ -268,18 +252,18 @@ void MediaController::connectSignals() {
     connect(view, &MediaView::menuRequested, this, &MediaController::showMenu);
 
     // What the server says.
-    connect(messageController_, &MessageController::mediaFrame, this, &MediaController::handleFrame);
-    connect(messageController_, &MessageController::channelMessageArrived, this, [this](const model::Message& m) {
-        if (!mediaOpen() || m.channelId() != channel_ || m.kind() != media::kMedia || m.deleted()) return;
+    connect(context_.messages, &MessageController::mediaFrame, this, &MediaController::handleFrame);
+    connect(context_.messages, &MessageController::channelMessageArrived, this, [this](const model::Message& m) {
+        if (!isOpen() || m.channelId() != channel_ || m.kind() != media::kMedia || m.deleted()) return;
         if (!shows(filter_, m.target()) || sealed_.contains(m.id())) return;
 
         // One tile in front: the others are not opened again.
         keep(m, true);
         if (network::BlockedUsers::instance().isBlocked(m.userId())) return;
-        page_->mediaView()->prependItem(itemFrom(m));
-        page_->mediaView()->showMessage(QString());
+        context_.page->mediaView()->prependItem(itemFrom(m));
+        context_.page->mediaView()->showMessage(QString());
     });
-    connect(messageController_, &MessageController::messageEdited, this,
+    connect(context_.messages, &MessageController::messageEdited, this,
             [this](const QString& id, const QString& content, const QString& channelId) {
         // An item of the album open: asked for again, its new title with it.
         if (channelId == channel_ && !openAlbum_.isEmpty()
@@ -293,20 +277,20 @@ void MediaController::connectSignals() {
         model::Message changed = *it;
         changed.setContent(content);
         *it = changed;
-        page_->mediaView()->updateItem(itemFrom(changed));
+        context_.page->mediaView()->updateItem(itemFrom(changed));
     });
-    connect(messageController_, &MessageController::messageDeleted, this, [this](const QString& id, const QString& channelId, bool) {
+    connect(context_.messages, &MessageController::messageDeleted, this, [this](const QString& id, const QString& channelId, bool) {
         if (channelId != channel_) return;
         albumSealed_.remove(id);
         if (!sealed_.remove(id)) return;
         order_.removeAll(id);
-        page_->mediaView()->removeItem(id);
+        context_.page->mediaView()->removeItem(id);
         if (order_.isEmpty()) refreshView();
     });
-    connect(messageController_, &MessageController::bulkMessagesChanged, this, [this](const QString& channelId) {
-        if (mediaOpen() && channelId == channel_) requestPage(false);
+    connect(context_.messages, &MessageController::bulkMessagesChanged, this, [this](const QString& channelId) {
+        if (isOpen() && channelId == channel_) requestPage(false);
     });
-    connect(messageController_, &MessageController::reactionChanged, this,
+    connect(context_.messages, &MessageController::reactionChanged, this,
             [this](const QString& channelId, const QString& id, const QString& key, quint64 userId, bool on) {
         model::Message* it = sealedFind(id);
         if (channelId != channel_ || !it) return;
@@ -322,9 +306,9 @@ void MediaController::connectSignals() {
         }
 
         it->setReactions(reactions);
-        page_->mediaView()->updateItem(itemFrom(*it));
+        context_.page->mediaView()->updateItem(itemFrom(*it));
     });
-    connect(messageController_, &MessageController::reactionCleared, this,
+    connect(context_.messages, &MessageController::reactionCleared, this,
             [this](const QString& channelId, const QString& id, const QString& key) {
         model::Message* it = sealedFind(id);
         if (channelId != channel_ || !it) return;
@@ -333,23 +317,23 @@ void MediaController::connectSignals() {
         reactions.erase(std::remove_if(reactions.begin(), reactions.end(), [&key](const model::Reaction& r) { return r.key == key; }),
                         reactions.end());
         it->setReactions(reactions);
-        page_->mediaView()->updateItem(itemFrom(*it));
+        context_.page->mediaView()->updateItem(itemFrom(*it));
     });
 
     // Its comments: a thread started from it, made, written in or deleted.
-    connect(messageController_, &MessageController::threadChanged, this,
+    connect(context_.messages, &MessageController::threadChanged, this,
             [this](const model::Thread& t, const QString&) { noteThread(t); });
-    connect(messageController_, &MessageController::threadsListed, this,
+    connect(context_.messages, &MessageController::threadsListed, this,
             [this](const QString&, int, const QVector<model::Thread>& threads, bool) {
         for (const model::Thread& t : threads) noteThread(t);
     });
-    connect(messageController_, &MessageController::threadDeleted, this, [this](const QString& threadId, const QString&) {
+    connect(context_.messages, &MessageController::threadDeleted, this, [this](const QString& threadId, const QString&) {
         for (QHash<QString, model::Message>* kept : { &sealed_, &albumSealed_ }) {
             for (auto it = kept->begin(); it != kept->end(); ++it) {
                 if (it->threadId() != threadId) continue;
                 it->setThreadId(QString());
                 comments_.remove(it.key());
-                page_->mediaView()->updateItem(itemFrom(*it));
+                context_.page->mediaView()->updateItem(itemFrom(*it));
             }
         }
     });
@@ -359,7 +343,7 @@ void MediaController::connectSignals() {
     connect(coverPicture_, &ComposerAttachments::uploadFailed, this, [this](const QString& error) {
         coverPicture_->clear();
         coverJob_.reset();
-        prompts_->warn(text("messageBox.mediaFailed.title"), error);
+        context_.prompts->warn(text("messageBox.mediaFailed.title"), error);
     });
 
     // A picture that passed the first look and could not be prepared: said already, and nothing more is waited for.
@@ -389,7 +373,7 @@ void MediaController::connectSignals() {
         files_->clear();
         uploading_ = false;
         ++uploadsDone_;
-        prompts_->warn(text("messageBox.mediaFailed.title"), error);
+        context_.prompts->warn(text("messageBox.mediaFailed.title"), error);
         nextUpload();
     });
 
@@ -440,35 +424,32 @@ void MediaController::connectSignals() {
         refreshStatus();
     });
 
-    connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
-        if (mediaOpen()) requestPage(false);
+    connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
+        if (isOpen()) requestPage(false);
     });
 }
 
+void MediaController::placeLeft() {
+    // A player here stops; a sound goes on, in the sidebar. The gallery is asked for again when the channel opens again.
+    if (!channel_.isEmpty()) context_.page->mediaView()->showGallery();
+    channel_.clear();
+    placeSounds();
+}
+
 void MediaController::placeChanged() {
-    if (!page_) return;
-    ChannelBar* bar = page_->channelBar();
+    ChannelBar* bar = context_.page->channelBar();
     QPushButton* action = bar->actionButton();
     QPushButton* secondary = bar->secondaryButton();
 
-    if (!mediaOpen()) {
-        bar->releaseButtons(kOwner);
-        // A player here stops; a sound goes on, in the sidebar. The gallery is asked for again when the channel opens again.
-        if (!channel_.isEmpty()) page_->mediaView()->showGallery();
-        channel_.clear();
-        placeSounds();
-        return;
-    }
-
-    const quint64 channel = session_->currentChannelId();
-    const bool mayAdd = session_->canIn(channel, model::CreateMedia);
-    bar->showButton(action, u"upload", text("button.mediaUpload"), kOwner, mayAdd);
-    bar->showButton(secondary, u"link", text("button.mediaAddLink"), kOwner, mayAdd);
+    const quint64 channel = context_.session->currentChannelId();
+    const bool mayAdd = context_.session->canIn(channel, model::CreateMedia);
+    bar->showButton(action, u"upload", text("button.mediaUpload"), owner(), mayAdd);
+    bar->showButton(secondary, u"link", text("button.mediaAddLink"), owner(), mayAdd);
     MediaView::showFiltersIn(bar, filter_);
 
-    MediaView* view = page_->mediaView();
-    view->setOwnUserId(static_cast<quint64>(session_->user().userId()));
-    view->setCanReact(session_->canIn(channel, model::SendMessages));
+    MediaView* view = context_.page->mediaView();
+    view->setOwnUserId(static_cast<quint64>(context_.session->user().userId()));
+    view->setCanReact(context_.session->canIn(channel, model::SendMessages));
 
     const QString id = QString::number(channel);
     if (id == channel_) {
@@ -484,7 +465,7 @@ void MediaController::placeChanged() {
     filter_ = filters_.value(id, 0);
     openAlbum_.clear();
     albums_.clear();
-    MediaView::showFiltersIn(page_->channelBar(), filter_);
+    MediaView::showFiltersIn(context_.page->channelBar(), filter_);
     view->showGallery();
     if (filter_ == kAlbumsTab) view->showAlbumGrid();
     else requestPage(false);
@@ -493,7 +474,7 @@ void MediaController::placeChanged() {
 }
 
 void MediaController::requestPage(bool more) {
-    if (channel_.isEmpty() || !socketManager_->isConnected() || filter_ == kAlbumsTab) return;
+    if (channel_.isEmpty() || !context_.socket->isConnected() || filter_ == kAlbumsTab) return;
 
     QJsonObject request{ {"channelId", channel_}, {"filter", filterKey(filter_)} };
     const QString before = more && !order_.isEmpty() ? order_.last() : QString();
@@ -502,16 +483,16 @@ void MediaController::requestPage(bool more) {
     if (!more) {
         order_.clear();
         sealed_.clear();
-        page_->mediaView()->setItems({}, false);
-        page_->mediaView()->showMessage(text("label.mediaLoading"));
+        context_.page->mediaView()->setItems({}, false);
+        context_.page->mediaView()->showMessage(text("label.mediaLoading"));
     }
     asked_ = channel_ + QLatin1Char('|') + filterKey(filter_) + QLatin1Char('|') + before;
     loading_ = true;
-    send(MAGIC_MEDIA_LIST, request);
+    context_.send(MAGIC_MEDIA_LIST, request);
 }
 
 void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
-    if (!page_) return;
+    if (!context_.page) return;
 
     switch (magic) {
         case MAGIC_MEDIA_ALBUMS_RESPONSE:
@@ -522,14 +503,14 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
             return;
         case MAGIC_MEDIA_ALBUM_EDIT_RESPONSE:
             if (obj["status"].toString() != QLatin1String("success")) {
-                prompts_->warn(text("messageBox.albumFailed.title"), messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+                context_.prompts->warn(text("messageBox.albumFailed.title"), context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
                 return;
             }
             // A new one opens; the change itself comes back as an update to everyone looking.
             if (obj["op"].toString() == QLatin1String("create")) openAlbum(obj["albumId"].toString());
             return;
         case MAGIC_MEDIA_ALBUM_UPDATE:
-            if (obj["channelId"].toString() != channel_ || !mediaOpen()) return;
+            if (obj["channelId"].toString() != channel_ || !isOpen()) return;
 
             // Bursts of them (an album being filled or renamed in a loop) are one ask, and one look at the open album.
             if (obj["albumId"].toString() != openAlbum_ || !obj["gone"].toBool()) {
@@ -539,8 +520,8 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
 
             askAlbums();
             openAlbum_.clear();
-            page_->mediaView()->showGallery();
-            if (filter_ == kAlbumsTab) page_->mediaView()->showAlbumGrid();
+            context_.page->mediaView()->showGallery();
+            if (filter_ == kAlbumsTab) context_.page->mediaView()->showAlbumGrid();
             return;
         case MAGIC_MEDIA_LIST_RESPONSE:
             break;
@@ -575,7 +556,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
     loading_ = false;
 
     if (!ok) {
-        page_->mediaView()->showMessage(messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        context_.page->mediaView()->showMessage(context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         return;
     }
 
@@ -589,7 +570,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
         if (next && !network::BlockedUsers::instance().isBlocked(m.userId())) added.append(itemFrom(m));
     }
     more_ = obj["more"].toBool();
-    if (next) page_->mediaView()->appendItems(added, more_);
+    if (next) context_.page->mediaView()->appendItems(added, more_);
     else refreshView();
     askThreads();
 }
@@ -625,7 +606,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     auto kept = opened_.find(sealed.id());
     if (kept == opened_.end() || kept->first != sealed.content()) {
         if (opened_.size() >= kMostOpenedKept) opened_.clear();
-        kept = opened_.insert(sealed.id(), { sealed.content(), messageController_->decryptForDisplay(sealed) });
+        kept = opened_.insert(sealed.id(), { sealed.content(), context_.messages->decryptForDisplay(sealed) });
     }
     const media::MediaText words = utils::cards::mediaOf(kept->second);
 
@@ -645,7 +626,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     item.comments = comments_.value(sealed.id());
 
     // Who added it, and what it is: how long, how large, from where.
-    const QString who = uiController_->getMessageModel()->nameForUserId(sealed.userId());
+    const QString who = context_.ui->getMessageModel()->nameForUserId(sealed.userId());
     const QString by = who.isEmpty() ? sealed.username() : who;
     item.by = by;
     const QVector<Attachment> pictures = markup::attachments(words.body);
@@ -693,13 +674,13 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     item.meta = meta.join(QStringLiteral(" · "));
 
     // Its maker changes its title or deletes it; a moderator deletes it.
-    const quint64 me = static_cast<quint64>(session_->user().userId());
-    item.mayChange = sealed.userId() == me || session_->canIn(channel_.toULongLong(), model::ManageMedia);
+    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    item.mayChange = sealed.userId() == me || context_.session->canIn(channel_.toULongLong(), model::ManageMedia);
     return item;
 }
 
 void MediaController::refreshView() {
-    if (!page_ || !mediaOpen()) return;
+    if (!context_.page || !isOpen()) return;
 
     QVector<MediaView::Item> items;
     items.reserve(order_.size());
@@ -708,7 +689,7 @@ void MediaController::refreshView() {
             it != sealed_.constEnd() && !network::BlockedUsers::instance().isBlocked(it->userId()))
             items.append(itemFrom(*it));
 
-    MediaView* view = page_->mediaView();
+    MediaView* view = context_.page->mediaView();
     view->setItems(items, more_);
     if (filter_ == kAlbumsTab) return;
     view->showMessage(items.isEmpty() && !loading_ ? text(filter_ == 0 ? "label.mediaEmpty" : "label.mediaEmptyFilter") : QString());
@@ -719,7 +700,7 @@ void MediaController::askThreads() {
     QJsonArray ids;
     auto flush = [&] {
         if (ids.isEmpty()) return;
-        send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", channel_}, {"ids", ids} });
+        context_.send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", channel_}, {"ids", ids} });
         ids = QJsonArray();
     };
     for (const QString& id : std::as_const(order_)) {
@@ -741,22 +722,22 @@ void MediaController::noteThread(const model::Thread& thread) {
 
     it->setThreadId(QString::number(thread.id));
     comments_.insert(starter, thread.messageCount);
-    page_->mediaView()->updateItem(itemFrom(*it));
+    context_.page->mediaView()->updateItem(itemFrom(*it));
 }
 
 void MediaController::showMenu(const QString& itemId, const QPoint& at) {
     const model::Message* it = sealedFind(itemId);
-    if (!it || !page_) return;
+    if (!it || !context_.page) return;
 
     const model::Message sealed = *it;
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const bool own = sealed.userId() == me;
-    const bool manage = session_->canIn(channel_.toULongLong(), model::ManageMedia);
+    const bool manage = context_.session->canIn(channel_.toULongLong(), model::ManageMedia);
 
-    synapsys::ui::Menu menu(page_);
+    synapsys::ui::Menu menu(context_.page);
 
     // A sound into an album this account may change, or a new one with it: albums hold tracks only.
-    if (sealed.target() == QLatin1String("audio") && session_->canIn(channel_.toULongLong(), model::CreateMedia)) {
+    if (sealed.target() == QLatin1String("audio") && context_.session->canIn(channel_.toULongLong(), model::CreateMedia)) {
         QMenu* into = menu.addMenu(text("action.mediaAddToAlbum"));
         for (const MediaAlbum& a : std::as_const(albums_)) {
             if (!mayEditAlbum(a.makerId)) continue;
@@ -774,9 +755,9 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
         menu.addAction(synapsys::ui::menuIcon(u"edit"), text("action.mediaRename"), this, [this, itemId] {
             const model::Message* found = sealedFind(itemId);
             if (!found) return;
-            const media::MediaText was = utils::cards::mediaOf(messageController_->decryptForDisplay(*found));
+            const media::MediaText was = utils::cards::mediaOf(context_.messages->decryptForDisplay(*found));
             const QString channelId = channel_;
-            synapsys::ui::askForText(page_, text("dialog.mediaRename.title"), text("label.mediaTitle"), was.title,
+            synapsys::ui::askForText(context_.page, text("dialog.mediaRename.title"), text("label.mediaTitle"), was.title,
                                      [this, itemId, channelId, was](const QString& typed) {
                 const QString title = typed.simplified().left(media::kMaxTitleChars);
                 if (title.isEmpty() || title == was.title) return;
@@ -786,7 +767,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
                 now.title = title;
                 const QString sealed = seal(channelId, QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
                 if (sealed.isEmpty()) return;
-                send(MAGIC_MSG_EDIT, QJsonObject{ {"messageId", itemId}, {"channelId", channelId}, {"content", sealed} });
+                context_.send(MAGIC_MSG_EDIT, QJsonObject{ {"messageId", itemId}, {"channelId", channelId}, {"content", sealed} });
             });
         });
     }
@@ -804,8 +785,8 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("action.mediaDelete"), this, [this, itemId] {
             const QString channelId = channel_;
-            synapsys::ui::askToConfirm(page_, text("dialog.mediaDelete.title"), text("label.mediaDeleteBody"), [this, itemId, channelId] {
-                send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", itemId}, {"channelId", channelId} });
+            synapsys::ui::askToConfirm(context_.page, text("dialog.mediaDelete.title"), text("label.mediaDeleteBody"), [this, itemId, channelId] {
+                context_.send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", itemId}, {"channelId", channelId} });
             });
         }), u"del");
     }
@@ -815,10 +796,10 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
 }
 
 void MediaController::pickFiles() {
-    if (!mediaOpen()) return;
-    const quint64 channel = session_->currentChannelId();
-    if (!session_->canIn(channel, model::CreateMedia) || !session_->canIn(channel, model::AttachFiles)) {
-        prompts_->warn(text("messageBox.mediaFailed.title"), messageController_->getErrorMessage(QStringLiteral("FORBIDDEN")));
+    if (!isOpen()) return;
+    const quint64 channel = context_.session->currentChannelId();
+    if (!context_.session->canIn(channel, model::CreateMedia) || !context_.session->canIn(channel, model::AttachFiles)) {
+        context_.prompts->warn(text("messageBox.mediaFailed.title"), context_.messages->getErrorMessage(QStringLiteral("FORBIDDEN")));
         return;
     }
 
@@ -826,7 +807,7 @@ void MediaController::pickFiles() {
     QSettings settings;
     const QString start = settings.value(QStringLiteral("composer/attachDir"),
         QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
-    const QStringList paths = QFileDialog::getOpenFileNames(page_->window(), text("dialog.mediaPick.title"), start,
+    const QStringList paths = QFileDialog::getOpenFileNames(context_.page->window(), text("dialog.mediaPick.title"), start,
         text("dialog.mediaPick.filter") + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif *.mp4 *.m4v *.mov *.webm *.mkv *.avi *.ogv"
                                                           " *.ogg *.opus *.oga *.flac *.mp3 *.wav *.m4a);;")
             + QCoreApplication::translate("ComposerAttachments", "dialog.attachImage.filter")
@@ -834,7 +815,7 @@ void MediaController::pickFiles() {
             + QCoreApplication::translate("ComposerAttachments", "dialog.attachFiles.filterVideos")
             + QStringLiteral(" (*.mp4 *.m4v *.mov *.webm *.mkv *.avi *.ogv);;")
             + text("dialog.mediaPick.filterSounds") + QStringLiteral(" (*.ogg *.opus *.oga *.flac *.mp3 *.wav *.m4a)"));
-    if (paths.isEmpty() || !mediaOpen()) return;
+    if (paths.isEmpty() || !isOpen()) return;
     settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(paths.first()).absolutePath());
 
     auto* dialog = new MediaUploadDialog(paths);
@@ -847,7 +828,7 @@ void MediaController::pickFiles() {
         uploadsTotal_ += int(kept.size());
         nextUpload();
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void MediaController::nextUpload() {
@@ -886,7 +867,7 @@ void MediaController::finishUpload() {
     const bool picture = files.isEmpty() && pictures.size() == 1;
     if (!video && !sound && !picture) {
         files_->clear();
-        prompts_->warn(text("messageBox.mediaFailed.title"), text("label.mediaNotMedia").arg(QFileInfo(current_.path).fileName()));
+        context_.prompts->warn(text("messageBox.mediaFailed.title"), text("label.mediaNotMedia").arg(QFileInfo(current_.path).fileName()));
         nextUpload();
         return;
     }
@@ -899,10 +880,10 @@ void MediaController::finishUpload() {
 }
 
 void MediaController::addLink() {
-    if (!mediaOpen()) return;
-    if (!session_->canIn(session_->currentChannelId(), model::CreateMedia)) return;
+    if (!isOpen()) return;
+    if (!context_.session->canIn(context_.session->currentChannelId(), model::CreateMedia)) return;
     if (link_) {
-        prompts_->info(text("messageBox.mediaBusy.title"), text("label.mediaLinkBusy"));
+        context_.prompts->info(text("messageBox.mediaBusy.title"), text("label.mediaLinkBusy"));
         return;
     }
 
@@ -923,7 +904,7 @@ void MediaController::addLink() {
         }
         fetcher_->fetch(link);
     });
-    synapsys::ui::Overlay::open(dialog, page_->window());
+    synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void MediaController::sendPlainLink() {
@@ -947,36 +928,36 @@ void MediaController::sendItem(const QString& channelId, const QString& kind, co
     words.body = markupText;
     const QString sealed = seal(channelId, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
     if (sealed.isEmpty()) {
-        prompts_->warn(text("messageBox.mediaFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+        context_.prompts->warn(text("messageBox.mediaFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
         return;
     }
 
     QJsonObject request{ {"content", sealed}, {"channelId", channelId}, {"kind", media::kMedia}, {"media", kind},
                          {"attachments", QJsonArray::fromStringList(attachmentIds)} };
-    send(MAGIC_CHAT_SEND, request);
+    context_.send(MAGIC_CHAT_SEND, request);
 }
 
 void MediaController::refreshStatus() {
-    if (!page_) return;
+    if (!context_.page) return;
 
     QString words;
     if (uploadsTotal_ > 0) words = text("label.mediaUploading").arg(std::min(uploadsDone_ + 1, uploadsTotal_)).arg(uploadsTotal_);
     else if (link_) words = text("label.mediaAddingLink");
-    page_->mediaView()->setStatus(words);
+    context_.page->mediaView()->setStatus(words);
 }
 
 void MediaController::askAlbums() {
-    if (!channel_.isEmpty()) send(MAGIC_MEDIA_ALBUMS, { {"channelId", channel_} });
+    if (!channel_.isEmpty()) context_.send(MAGIC_MEDIA_ALBUMS, { {"channelId", channel_} });
 }
 
 void MediaController::openAlbum(const QString& albumId) {
-    if (albumId.isEmpty() || !mediaOpen()) return;
+    if (albumId.isEmpty() || !isOpen()) return;
     openAlbum_ = albumId;
-    send(MAGIC_MEDIA_ALBUM, { {"albumId", albumId} });
+    context_.send(MAGIC_MEDIA_ALBUM, { {"albumId", albumId} });
 }
 
 bool MediaController::mayEditAlbum(quint64 makerId) const {
-    return makerId == static_cast<quint64>(session_->user().userId()) || session_->canIn(channel_.toULongLong(), model::ManageMedia);
+    return makerId == static_cast<quint64>(context_.session->user().userId()) || context_.session->canIn(channel_.toULongLong(), model::ManageMedia);
 }
 
 void MediaController::showAlbums(const QJsonObject& obj) {
@@ -987,7 +968,7 @@ void MediaController::showAlbums(const QJsonObject& obj) {
         a.id = o["id"].toString();
         a.name = unseal(channel_, o["name"].toString());
         a.makerId = o["makerId"].toString().toULongLong();
-        a.maker = uiController_->getMessageModel()->nameForUserId(a.makerId);
+        a.maker = context_.ui->getMessageModel()->nameForUserId(a.makerId);
         a.coverId = o["coverId"].toString();
         a.cover = albumCover(o);
         a.count = o["count"].toInt();
@@ -1000,7 +981,7 @@ void MediaController::showAlbums(const QJsonObject& obj) {
     }
     mayCreateAlbum_ = obj["mayCreate"].toBool();
 
-    MediaView* view = page_->mediaView();
+    MediaView* view = context_.page->mediaView();
     view->albumGrid()->setAlbums(albums_, mayCreateAlbum_);
     QVector<MediaAlbum> others;
     for (const MediaAlbum& a : std::as_const(albums_))
@@ -1011,11 +992,11 @@ void MediaController::showAlbums(const QJsonObject& obj) {
 void MediaController::showAlbum(const QJsonObject& obj) {
     const QJsonObject album = obj["album"].toObject();
     const QString albumId = obj["status"].toString() == QLatin1String("success") ? album["id"].toString() : obj["albumId"].toString();
-    if (albumId != openAlbum_ || !mediaOpen()) return;
+    if (albumId != openAlbum_ || !isOpen()) return;
 
     if (obj["status"].toString() != QLatin1String("success")) {
         openAlbum_.clear();
-        prompts_->warn(text("messageBox.albumFailed.title"), messageController_->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+        context_.prompts->warn(text("messageBox.albumFailed.title"), context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
         return;
     }
     if (album["channelId"].toString() != channel_) return;
@@ -1042,7 +1023,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
     shown.id = albumId;
     shown.name = unseal(channel_, album["name"].toString());
     shown.makerId = album["makerId"].toString().toULongLong();
-    shown.maker = uiController_->getMessageModel()->nameForUserId(shown.makerId);
+    shown.maker = context_.ui->getMessageModel()->nameForUserId(shown.makerId);
     shown.coverId = album["coverId"].toString();
     shown.cover = albumCover(album);
     shown.count = int(albumItems_.size());
@@ -1053,8 +1034,8 @@ void MediaController::showAlbum(const QJsonObject& obj) {
         if (i.kind == MediaView::Kind::Link) ++shown.links;
     }
 
-    MediaView* view = page_->mediaView();
-    view->albumPage()->setAlbum(shown, albumItems_, albumMayEdit_, session_->canIn(channel_.toULongLong(), model::CreateMedia));
+    MediaView* view = context_.page->mediaView();
+    view->albumPage()->setAlbum(shown, albumItems_, albumMayEdit_, context_.session->canIn(channel_.toULongLong(), model::CreateMedia));
     QVector<MediaAlbum> others;
     for (const MediaAlbum& a : std::as_const(albums_))
         if (a.id != albumId) others.append(a);
@@ -1065,16 +1046,16 @@ void MediaController::showAlbum(const QJsonObject& obj) {
 }
 
 void MediaController::editAlbum(const QJsonObject& request) {
-    send(MAGIC_MEDIA_ALBUM_EDIT, request);
+    context_.send(MAGIC_MEDIA_ALBUM_EDIT, request);
 }
 
 void MediaController::pickForAlbum(const QString& albumId, const QStringList& first) {
-    if (!mediaOpen() || !session_->canIn(channel_.toULongLong(), model::CreateMedia)) return;
+    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateMedia)) return;
 
     // Made from one item: named, and made, with it alone.
     if (albumId.isEmpty() && !first.isEmpty()) {
         const QString channelId = channel_;
-        synapsys::ui::askForText(page_, text("dialog.albumNew.title"), text("label.albumName"), QString(),
+        synapsys::ui::askForText(context_.page, text("dialog.albumNew.title"), text("label.albumName"), QString(),
                                  [this, channelId, first](const QString& typed) {
             const QString name = typed.simplified().left(media::kMaxAlbumNameChars);
             const QString sealed = name.isEmpty() ? QString() : seal(channelId, name);
@@ -1105,15 +1086,15 @@ void MediaController::pickForAlbum(const QString& albumId, const QStringList& fi
         const QString sealed = seal(channelId, dialog->name());
         if (!sealed.isEmpty()) editAlbum({ {"op", "create"}, {"channelId", channelId}, {"name", sealed}, {"itemIds", ids} });
     });
-    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, context_.page->window());
     askPickerPage();
 }
 
 void MediaController::showCoverMenu(const QPoint& at) {
-    if (!mediaOpen() || openAlbum_.isEmpty() || !page_) return;
+    if (!isOpen() || openAlbum_.isEmpty() || !context_.page) return;
 
     // One of its own with a picture, as before; any picture of the channel; one from the device; or its gradient.
-    synapsys::ui::Menu menu(page_);
+    synapsys::ui::Menu menu(context_.page);
     QMenu* own = menu.addMenu(text("action.albumCoverFromAlbum"));
     for (const MediaView::Item& i : std::as_const(albumItems_)) {
         if (i.picture.id.isEmpty()) continue;
@@ -1124,7 +1105,7 @@ void MediaController::showCoverMenu(const QPoint& at) {
     }
     if (own->isEmpty()) own->addAction(text("label.albumNoPictures"))->setEnabled(false);
     menu.addAction(synapsys::ui::menuIcon(u"image"), text("action.albumCoverFromChannel"), this, &MediaController::pickCoverPicture);
-    if (session_->canIn(channel_.toULongLong(), model::AttachFiles))
+    if (context_.session->canIn(channel_.toULongLong(), model::AttachFiles))
         menu.addAction(synapsys::ui::menuIcon(u"upload"), text("action.albumCoverFromDevice"), this, [this] {
             pickCoverFile(CoverJob{ channel_, openAlbum_, QString() });
         });
@@ -1136,7 +1117,7 @@ void MediaController::showCoverMenu(const QPoint& at) {
 }
 
 void MediaController::pickCoverPicture() {
-    if (!mediaOpen() || openAlbum_.isEmpty()) return;
+    if (!isOpen() || openAlbum_.isEmpty()) return;
     if (picker_) picker_->reject();
 
     // The channel's pictures, a page at a time, one to tick.
@@ -1152,13 +1133,13 @@ void MediaController::pickCoverPicture() {
         const QStringList picked = dialog->picked();
         if (picked.size() == 1) editAlbum({ {"op", "cover"}, {"albumId", albumId}, {"itemId", picked.first()} });
     });
-    synapsys::ui::Overlay::openSelfTitled(dialog, page_->window());
+    synapsys::ui::Overlay::openSelfTitled(dialog, context_.page->window());
     askPickerPage();
 }
 
 void MediaController::pickCoverFile(const CoverJob& job) {
-    if (!mediaOpen() || coverJob_) {
-        if (coverJob_) prompts_->info(text("messageBox.mediaBusy.title"), text("label.mediaCoverBusy"));
+    if (!isOpen() || coverJob_) {
+        if (coverJob_) context_.prompts->info(text("messageBox.mediaBusy.title"), text("label.mediaCoverBusy"));
         return;
     }
 
@@ -1166,7 +1147,7 @@ void MediaController::pickCoverFile(const CoverJob& job) {
     QSettings settings;
     const QString start = settings.value(QStringLiteral("composer/attachDir"),
                                          QStandardPaths::writableLocation(QStandardPaths::PicturesLocation)).toString();
-    const QString path = QFileDialog::getOpenFileName(page_, text("dialog.coverFile.title"), start,
+    const QString path = QFileDialog::getOpenFileName(context_.page, text("dialog.coverFile.title"), start,
                                                       text("label.coverFileFilter") + QStringLiteral(" (*.png *.jpg *.jpeg *.webp *.gif *.bmp)"));
     if (path.isEmpty()) return;
     settings.setValue(QStringLiteral("composer/attachDir"), QFileInfo(path).absolutePath());
@@ -1191,7 +1172,7 @@ void MediaController::finishCover() {
     const QStringList ids = coverPicture_->attachmentIds();
     if (pictures.size() != 1 || ids.size() != 1 || job.channelId != channel_) {
         coverPicture_->clear();
-        prompts_->warn(text("messageBox.mediaFailed.title"), text("label.coverNotPicture"));
+        context_.prompts->warn(text("messageBox.mediaFailed.title"), text("label.coverNotPicture"));
         return;
     }
 
@@ -1200,7 +1181,7 @@ void MediaController::finishCover() {
         const QString sealed = seal(job.channelId, markup::withAttachments(pictures, QString()));
         if (sealed.isEmpty() || sealed.size() > media::kMaxSealedAlbumCover) {
             coverPicture_->clear();
-            prompts_->warn(text("messageBox.mediaFailed.title"), messageController_->getErrorMessage(QStringLiteral("ACTION_FAILED")));
+            context_.prompts->warn(text("messageBox.mediaFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
         }
         editAlbum({ {"op", "cover"}, {"albumId", job.albumId}, {"attachmentId", ids.first()}, {"picture", sealed} });
@@ -1215,7 +1196,7 @@ void MediaController::setSoundCover(const QString& itemId, const Attachment& cov
     if (!it) return;
 
     // Its words again: the sound's cover now this picture, or none; the one it had let go of.
-    const media::MediaText was = utils::cards::mediaOf(messageController_->decryptForDisplay(*it));
+    const media::MediaText was = utils::cards::mediaOf(context_.messages->decryptForDisplay(*it));
     QVector<FileAttachment> files = markup::files(was.body);
     QVector<Attachment> pictures = markup::attachments(was.body);
     QString old;
@@ -1236,7 +1217,7 @@ void MediaController::setSoundCover(const QString& itemId, const Attachment& cov
     QJsonObject request{ {"messageId", itemId}, {"channelId", it->channelId()}, {"content", sealed} };
     if (!blob.isEmpty()) request["attachments"] = QJsonArray{ blob };
     if (!old.isEmpty() && old != cover.id) request["dropAttachments"] = QJsonArray{ old };
-    send(MAGIC_MSG_EDIT, request);
+    context_.send(MAGIC_MSG_EDIT, request);
 }
 
 Attachment MediaController::albumCover(const QJsonObject& summary) const {
@@ -1245,7 +1226,7 @@ Attachment MediaController::albumCover(const QJsonObject& summary) const {
         model::Message m;
         m.setChannelId(channel_);
         m.setContent(sealed);
-        const QVector<Attachment> found = markup::attachments(messageController_->decryptForDisplay(m).content());
+        const QVector<Attachment> found = markup::attachments(context_.messages->decryptForDisplay(m).content());
         if (!found.isEmpty()) return found.first();
     }
 
@@ -1259,17 +1240,17 @@ void MediaController::askPickerPage() {
     if (!picker_ || channel_.isEmpty()) return;
     QJsonObject request{ {"channelId", channel_}, {"filter", pickerFilter_}, {"ref", kPickerRef} };
     if (!pickerBefore_.isEmpty()) request["before"] = pickerBefore_;
-    send(MAGIC_MEDIA_LIST, request);
+    context_.send(MAGIC_MEDIA_LIST, request);
 }
 
 void MediaController::showAlbumItemMenu(const QString& itemId, const QPoint& at) {
     const int at0 = int(std::find_if(albumItems_.cbegin(), albumItems_.cend(), [&itemId](const MediaView::Item& i) { return i.id == itemId; })
                         - albumItems_.cbegin());
-    if (at0 >= albumItems_.size() || !page_) return;
+    if (at0 >= albumItems_.size() || !context_.page) return;
     const QString albumId = openAlbum_;
 
-    synapsys::ui::Menu menu(page_);
-    menu.addAction(text("action.albumOpenItem"), this, [this, itemId] { page_->mediaView()->openItem(itemId); });
+    synapsys::ui::Menu menu(context_.page);
+    menu.addAction(text("action.albumOpenItem"), this, [this, itemId] { context_.page->mediaView()->openItem(itemId); });
     if (!albumItems_.at(at0).picture.id.isEmpty())
         menu.addAction(text("action.albumMakeCover"), this, [this, albumId, itemId] {
             editAlbum({ {"op", "cover"}, {"albumId", albumId}, {"itemId", itemId} });
@@ -1314,23 +1295,23 @@ void MediaController::playAlbum(const QString& itemId, bool shuffle) {
 
     // Shuffled from wherever chance starts it.
     if (shuffle) start = int(QRandomGenerator::global()->bounded(int(queue.size())));
-    page_->sounds()->play(queue, start, shuffle);
+    context_.page->sounds()->play(queue, start, shuffle);
 }
 
 void MediaController::placeSounds() {
-    if (!page_) return;
+    if (!context_.page) return;
 
     // Where it plays from: its channel, or the conversation a card of it is in.
-    const SoundQueue* sounds = page_->sounds();
+    const SoundQueue* sounds = context_.page->sounds();
     const SoundQueue::Entry* playing = sounds->current();
-    const QString here = session_->currentDmPeerId().isEmpty() ? QString::number(session_->currentChannelId()) : QString();
+    const QString here = context_.session->currentDmPeerId().isEmpty() ? QString::number(context_.session->currentChannelId()) : QString();
     const bool home = playing && !playing->channelId.isEmpty() && playing->channelId == here;
 
     // A video does not go along; away, the sound has its bar in the sidebar, unless a card shows it.
-    page_->sounds()->setAway(playing && !home);
-    const bool inGallery = home && mediaOpen();
-    page_->mediaView()->setDockShown(playing && inGallery);
-    page_->sideDock()->setVisible(playing && !inGallery && !page_->soundInCard());
+    context_.page->sounds()->setAway(playing && !home);
+    const bool inGallery = home && isOpen();
+    context_.page->mediaView()->setDockShown(playing && inGallery);
+    context_.page->sideDock()->setVisible(playing && !inGallery && !context_.page->soundInCard());
 }
 
 QString MediaController::unseal(const QString& channelId, const QString& sealed) const {
@@ -1338,17 +1319,12 @@ QString MediaController::unseal(const QString& channelId, const QString& sealed)
     m.setChannelId(channelId);
     m.setContent(sealed);
     // A name any member who may make albums chose: no bidi or invisible characters in it.
-    return synapsys::text::displayName(messageController_->decryptForDisplay(m).content(), media::kMaxAlbumNameChars);
+    return synapsys::text::displayName(context_.messages->decryptForDisplay(m).content(), media::kMaxAlbumNameChars);
 }
 
 QString MediaController::seal(const QString& channelId, const QString& plain) const {
-    if (!messageController_->hasChannelKey(channelId)) return {};
-    return QString::fromStdString(NCCrypt(messageController_->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
-}
-
-void MediaController::send(quint32 magic, const QJsonObject& request) {
-    if (!socketManager_->isConnected()) return;
-    socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+    if (!context_.messages->hasChannelKey(channelId)) return {};
+    return QString::fromStdString(NCCrypt(context_.messages->getChannelKey(channelId)).msgEncrypt(plain.toStdString()));
 }
 
 }

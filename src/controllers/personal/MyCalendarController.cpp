@@ -173,10 +173,7 @@ void MyCalendarController::connectSignals() {
     });
     auto step = [this](int direction) {
         if (!isOpen()) return;
-        if (direction == 0) anchor_ = QDate::currentDate();
-        else if (mode_ == CalendarView::Mode::Month) anchor_ = QDate(anchor_.year(), anchor_.month(), 1).addMonths(direction);
-        else if (mode_ == CalendarView::Mode::Week) anchor_ = anchor_.addDays(7 * direction);
-        else anchor_ = anchor_.addDays(direction * (CalendarView::span(mode_, anchor_).first.daysTo(CalendarView::span(mode_, anchor_).second) + 1));
+        anchor_ = CalendarView::stepped(mode_, anchor_, direction);
         refreshBar();
         refreshView();
     };

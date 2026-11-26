@@ -814,7 +814,7 @@ void AppController::connectSignals() {
                                                              threadController_, this);
     channelViewersController_->connectSignals();
 
-    cardController_ = new CardController(mainWindow, uiController, messageController, socketManager, session_, prompts_, this);
+    cardController_ = new CardController(feature_, mainWindow, this);
     cardController_->addList(uiController->getMessageModel(), ui->listMessages->ownDelegate());
     cardController_->addList(threadController_->model(),
                              uiController->chatPage()->threadPanel()->view()->ownDelegate());
@@ -844,15 +844,13 @@ void AppController::connectSignals() {
     docsController_->connectSignals();
     connect(messageController, &MessageController::attachmentLimitReceived, docsController_, &DocsController::setMaxFileBytes);
 
-    listController_ = new ListController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                         threadController_, notificationController_, prompts_, this);
+    listController_ = new ListController(feature_, threadController_, notificationController_, this);
     listController_->connectSignals();
     // A channel message into a list, and back from the item to the message.
     connect(uiController, &UiController::addToListRequested, listController_, &ListController::addFromMessage);
     connect(listController_, &ListController::messageRequested, channelController_, &ChannelController::openMessage);
 
-    mediaController_ = new MediaController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                           attachmentTransfer_, threadController_, reactionController_, prompts_, this);
+    mediaController_ = new MediaController(feature_, attachmentTransfer_, threadController_, reactionController_, this);
     mediaController_->connectSignals();
     connect(mediaController_, &MediaController::openChannelRequested, this, &AppController::openChannel);
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
@@ -1389,16 +1387,13 @@ void AppController::connectSignals() {
         [this](const QString& notebookId, const QString& noteId) { notesController_->openAt(notebookId, noteId); });
     connect(uiController, &UiController::noteToCalendarRequested, myCalendarController_, &MyCalendarController::newFromNote);
 
-    schedulingController_ = new SchedulingController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                                     calendarController_, notificationController_, prompts_, this);
+    schedulingController_ = new SchedulingController(feature_, calendarController_, notificationController_, this);
     schedulingController_->connectSignals();
 
-    rulesController_ = new RulesController(uiController->chatPage(), uiController, messageController, socketManager, session_,
-                                           prompts_, this);
+    rulesController_ = new RulesController(feature_, this);
     rulesController_->connectSignals();
 
-    rolesChannelController_ = new RolesChannelController(uiController->chatPage(), messageController, socketManager, session_,
-                                                         prompts_, this);
+    rolesChannelController_ = new RolesChannelController(feature_, this);
     rolesChannelController_->connectSignals();
 
     templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
