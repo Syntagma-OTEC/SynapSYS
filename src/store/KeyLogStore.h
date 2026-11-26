@@ -26,6 +26,8 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include "src/crypto/KeyLog.h"
 
 #include <QByteArray>
@@ -43,7 +45,7 @@ namespace synapsys::network {
      * @class KeyLogStore
      * @brief The account's key log state on this device.
      */
-    class KeyLogStore : public QObject {
+    class KeyLogStore : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -108,16 +110,6 @@ namespace synapsys::network {
         static KeyLogStore& instance();
 
         /** @brief Opens the account's store; what it held is read once. */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the account's state and its key. */
-        void close();
-
-        /** @brief The master key was replaced (17c): saved under the new one from now on. */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether an account is open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return The latest head held for @p serverKey, if any. */
         std::optional<keylog::SignedHead> head(const QByteArray& serverKey) const;
@@ -223,12 +215,12 @@ namespace synapsys::network {
         void unprovenChanged();
 
     private:
-        KeyLogStore() = default;
+        KeyLogStore();
 
-        void save() const;
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
 
-        QString accountId_;
-        QByteArray masterKey_;
         QByteArray serverKey_;                         ///< What head_ was verified under.
         std::optional<keylog::SignedHead> head_;
         QList<Contradiction> contradictions_;

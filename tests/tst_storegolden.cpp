@@ -1,0 +1,102 @@
+/**
+ * @file tst_storegolden.cpp
+ * @brief Each account store opens a file in today's format and saves back the same bytes; it builds on older trees too.
+ * @author SashexSRB
+ */
+#include <QtTest>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSettings>
+#include <QStandardPaths>
+#include <sodium.h>
+
+#define private public
+#define protected public
+#include "src/store/FavouriteChannels.h"
+#include "src/store/FirstContactStore.h"
+#include "src/store/KeyLogStore.h"
+#include "src/store/MemberNotes.h"
+#include "src/store/NotifySettings.h"
+#include "src/store/PlexusPeersStore.h"
+#include "src/store/SavedMessages.h"
+#undef protected
+#undef private
+#include "src/vault/LocalVault.h"
+
+using namespace synapsys::network;
+
+class TestStoreGolden : public QObject {
+    Q_OBJECT
+
+    const QString kAccount = QStringLiteral("ACC0000000000000000000000000000E");
+    QByteArray key_;
+
+    // Sealed as today's code seals it, opened and saved by the store under test: the plaintext comes back byte for byte.
+    template <class Store> void roundTrip(Store& store, const QString& path, const QJsonObject& today) {
+        QFile::remove(path);
+        LocalVault::writeJsonAtomically(path, LocalVault::seal(key_, QJsonDocument(today).toJson(QJsonDocument::Compact)));
+        store.open(kAccount, key_);
+        QVERIFY(store.isOpen());
+        store.save();
+        const QByteArray saved = LocalVault::open(key_, LocalVault::readJson(path));
+        QCOMPARE(QString::fromUtf8(saved), QString::fromUtf8(QJsonDocument(today).toJson(QJsonDocument::Compact)));
+        store.close();
+        QFile::remove(path);
+    }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(sodium_init() >= 0);
+        QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QDir().mkpath(LocalVault::dataDir());
+        key_ = QByteArray(32, '\0');
+        randombytes_buf(key_.data(), static_cast<size_t>(key_.size()));
+        QSettings().remove(QStringLiteral("announcements/notify"));
+    }
+
+    void favouriteChannels() {
+        roundTrip(FavouriteChannels::instance(), FavouriteChannels::pathFor(kAccount),
+                  QJsonObject{ { "channels", QJsonArray{ "101", "202" } } });
+    }
+
+    void memberNotes() {
+        roundTrip(MemberNotes::instance(), MemberNotes::pathFor(kAccount),
+                  QJsonObject{ { "notes", QJsonObject{ { "20", "met at the workshop" }, { "21", "plays bass" } } } });
+    }
+
+    void notifySettings() {
+        roundTrip(NotifySettings::instance(), NotifySettings::pathFor(kAccount),
+                  QJsonObject{ { "places", QJsonArray{ QJsonObject{ { "k", "c101" }, { "l", 3 }, { "e", true } } } } });
+    }
+
+    void savedMessages() {
+        const QJsonObject entry{ { "dm", false }, { "place", "101" }, { "message", "5001" }, { "authorId", "20" },
+                                 { "author", "Ana" }, { "where", "general" }, { "text", "hello" },
+                                 { "sent", "1700000000000" }, { "saved", "1700000001000" }, { "remind", "0" }, { "reminded", false } };
+        roundTrip(SavedMessages::instance(), SavedMessages::pathFor(kAccount), QJsonObject{ { "saved", QJsonArray{ entry } } });
+    }
+
+    void firstContact() {
+        roundTrip(FirstContactStore::instance(), FirstContactStore::pathFor(kAccount),
+                  QJsonObject{ { "hints", QJsonArray{ "20", "21" } }, { "verifiedOnly", true }, { "held", QJsonArray{} } });
+    }
+
+    void keyLog() {
+        roundTrip(KeyLogStore::instance(), KeyLogStore::pathFor(kAccount),
+                  QJsonObject{ { "contradictions", QJsonArray{} }, { "gossip", QJsonArray{} }, { "unproven", QJsonArray{} },
+                               { "resolved", QJsonArray{} } });
+    }
+
+    void plexusPeers() {
+        QByteArray serverKey(32, '\0');
+        randombytes_buf(serverKey.data(), static_cast<size_t>(serverKey.size()));
+        const QJsonObject server{ { "key", QString::fromLatin1(serverKey.toBase64()) }, { "alias", "kestrel" } };
+        roundTrip(PlexusPeersStore::instance(), PlexusPeersStore::pathFor(kAccount),
+                  QJsonObject{ { "servers", QJsonArray{ server } }, { "names", QJsonArray{} }, { "superseded", QJsonArray{} } });
+    }
+};
+
+QTEST_GUILESS_MAIN(TestStoreGolden)
+#include "tst_storegolden.moc"

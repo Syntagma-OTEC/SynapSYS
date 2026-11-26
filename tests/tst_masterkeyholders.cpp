@@ -82,26 +82,37 @@ private slots:
         }
     }
 
-    // A store that keeps the key (a replaceKey(newKey) member) and is missing from the list would keep sealing
-    // under the old key: the list in MasterKeyHolders.cpp names every one of them.
-    void everyHolderIsOnTheList() {
+    // A store that keeps the key either derives SealedAccountStore and adds itself to SealedStores in its own file,
+    // or keeps its own replaceKey(newKey) and is named in MasterKeyHolders.cpp: none keeps sealing under the old key.
+    void everyHolderIsReached() {
         const QString src = QStringLiteral(SYNAPSYS_CLIENT_SOURCE_DIR) + QStringLiteral("/src");
         QFile list(src + QStringLiteral("/vault/MasterKeyHolders.cpp"));
         QVERIFY(list.open(QIODevice::ReadOnly));
         const QString listed = QString::fromUtf8(list.readAll());
 
         static const QRegularExpression holder(QStringLiteral("void\\s+replaceKey\\s*\\(\\s*const QByteArray&\\s*newKey\\s*\\)"));
-        int holders = 0;
+        int sealed = 0, own = 0;
         for (QDirIterator it(src, { QStringLiteral("*.h") }, QDir::Files, QDirIterator::Subdirectories); it.hasNext();) {
             const QFileInfo header(it.next());
             QFile f(header.absoluteFilePath());
-            if (!f.open(QIODevice::ReadOnly) || !holder.match(QString::fromUtf8(f.readAll())).hasMatch()) continue;
-            ++holders;
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            const QString text = QString::fromUtf8(f.readAll());
             const QString name = header.completeBaseName();
-            QVERIFY2(listed.contains(name + QStringLiteral("::instance().replaceKey(newKey)")),
-                     qPrintable(name + QStringLiteral(" keeps the master key but is not in MasterKeyHolders.cpp")));
+            if (text.contains(QStringLiteral(": public SealedAccountStore"))) {
+                QFile impl(header.absolutePath() + QLatin1Char('/') + name + QStringLiteral(".cpp"));
+                QVERIFY(impl.open(QIODevice::ReadOnly));
+                QVERIFY2(QString::fromUtf8(impl.readAll()).contains(QStringLiteral("SealedStores::add(")),
+                         qPrintable(name + QStringLiteral(" is a SealedAccountStore that does not add itself to SealedStores")));
+                ++sealed;
+            } else if (holder.match(text).hasMatch() && name != QStringLiteral("SealedAccountStore")) {
+                QVERIFY2(listed.contains(name + QStringLiteral("::instance().replaceKey(newKey)")),
+                         qPrintable(name + QStringLiteral(" keeps the master key but is not in MasterKeyHolders.cpp")));
+                ++own;
+            }
         }
-        QVERIFY(holders >= 9);
+        QVERIFY(sealed >= 7);
+        QVERIFY(own >= 2);
+        QVERIFY(listed.contains(QStringLiteral("SealedStores::replaceKeyAll(newKey)")));
     }
 };
 

@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QObject>
 #include <QString>
@@ -22,7 +24,7 @@ namespace synapsys::network {
      * @class FavouriteChannels
      * @brief The open account's favourite channels, by id, in the order they are shown.
      */
-    class FavouriteChannels : public QObject {
+    class FavouriteChannels : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -37,19 +39,11 @@ namespace synapsys::network {
          * @param accountId The account.
          * @param masterKey Its master key; the list stays closed without one.
          */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the list and the key, at logout. */
-        void close();
 
         /**
          * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
          * @param newKey The master key that replaced the one this was opened with.
          */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether a list is open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return The channel ids, in order. */
         const QStringList& ids() const { return ids_; }
@@ -81,13 +75,12 @@ namespace synapsys::network {
         void changed();
 
     private:
-        FavouriteChannels() = default;
+        FavouriteChannels();
 
-        /** @brief Seals and writes the list. */
-        void save() const;
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
 
-        QString accountId_;
-        QByteArray masterKey_;
         QStringList ids_;
     };
 }

@@ -66,6 +66,7 @@
 #include "src/store/GifFavorites.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
+#include "src/store/SealedAccountStore.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/NotifySettings.h"
 #include "src/store/BlockedUsers.h"
@@ -403,17 +404,11 @@ void AppController::connectSignals() {
         synapsys::utils::AttachmentImages::instance().setDmAccount(session_->dmAccountId());
         synapsys::utils::AttachmentFiles::instance().setDmAccount(session_->dmAccountId());
 
-        // Favourite GIFs are sealed under the same key as DM history.
+        // Sealed under the same key as DM history.
         network::GifFavorites::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        network::FavouriteChannels::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        network::NotifySettings::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        network::MemberNotes::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        network::SavedMessages::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        network::FirstContactStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
+        network::SealedStores::openAll(session_->dmAccountId(), session_->dmMasterKey());
         // Blocks of addresses nobody was found at: this device's alone, kept sealed with the rest.
         network::BlockedUsers::instance().openLocal(session_->dmAccountId(), session_->dmMasterKey());
-        network::KeyLogStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
-        network::PlexusPeersStore::instance().open(session_->dmAccountId(), session_->dmMasterKey());
         if (dmMessageController_) dmMessageController_->loadSendStates();
         if (keyLogController_) keyLogController_->storeOpened();
         if (hubController_) hubController_->identityReady();
@@ -1702,18 +1697,12 @@ void AppController::leaveServer(bool toSignIn) {
     synapsys::utils::AttachmentImages::instance().clear();
     synapsys::utils::AttachmentFiles::instance().clear();
     network::GifFavorites::instance().close();
-    network::FavouriteChannels::instance().close();
-    network::NotifySettings::instance().close();
-    network::MemberNotes::instance().close();
-    network::SavedMessages::instance().close();
-    network::FirstContactStore::instance().close();
-    network::PlexusPeersStore::instance().close();
+    network::SealedStores::closeAll();
     if (dmMessageController_) dmMessageController_->forgetSendStates();
     messageController->clearPlexusParked();
     if (hubController_) hubController_->onSignedOut();
     if (firstContactController_) firstContactController_->reset();
     if (keyLogController_) keyLogController_->reset();
-    network::KeyLogStore::instance().close();
     network::BlockedUsers::instance().clear();
     network::BlockedUsers::instance().closeLocal();
     uiController->getMessageModel()->clear();

@@ -9,8 +9,6 @@
 #include "src/model/Ids.h"
 #include "src/vault/LocalVault.h"
 
-#include <sodium.h>
-
 #include <QDebug>
 #include <QFile>
 #include <QJsonDocument>
@@ -18,49 +16,29 @@
 
 namespace synapsys::network {
 
+MemberNotes::MemberNotes() : SealedAccountStore(&MemberNotes::pathFor) {}
+
 MemberNotes& MemberNotes::instance() {
     static MemberNotes notes;
     return notes;
 }
 
-void MemberNotes::open(const QString& accountId, const QByteArray& masterKey) {
-    close();
-    if (masterKey.isEmpty() || pathFor(accountId).isEmpty()) return;
+namespace {
+    const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return MemberNotes::instance(); });
+}
 
-    accountId_ = accountId;
-    masterKey_ = masterKey;
+void MemberNotes::readPlain(const QJsonObject& file) {
+    const QJsonObject saved = file.value("notes").toObject();
 
-    const QString path = pathFor(accountId);
-    if (!QFile::exists(path)) return;
-
-    try {
-        const QJsonObject envelope = LocalVault::readJson(path);
-        QByteArray plain = envelope.contains("cipher") ? LocalVault::open(masterKey_, envelope) : QByteArray();
-        const QJsonObject saved = QJsonDocument::fromJson(plain).object().value("notes").toObject();
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-
-        // Read as if typed again: a file changed by hand gives no more than the editor would.
-        for (auto it = saved.constBegin(); it != saved.constEnd() && notes_.size() < kMaxEntries; ++it) {
-            const QString text = cleaned(it.value().toString());
-            if (model::ids::isUserId(it.key()) && !text.isEmpty()) notes_.insert(it.key(), text);
-        }
-    } catch (const std::exception& e) {
-        qWarning() << "MemberNotes: could not open the saved notes:" << e.what();
+    // Read as if typed again: a file changed by hand gives no more than the editor would.
+    for (auto it = saved.constBegin(); it != saved.constEnd() && notes_.size() < kMaxEntries; ++it) {
+        const QString text = cleaned(it.value().toString());
+        if (model::ids::isUserId(it.key()) && !text.isEmpty()) notes_.insert(it.key(), text);
     }
 }
 
-void MemberNotes::close() {
-    accountId_.clear();
-    if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_.clear();
+void MemberNotes::clearState() {
     notes_.clear();
-}
-
-void MemberNotes::replaceKey(const QByteArray& newKey) {
-    if (!isOpen() || newKey.isEmpty()) return;
-
-    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
 bool MemberNotes::setNote(const QString& userId, const QString& text) {
@@ -96,21 +74,11 @@ QString MemberNotes::cleaned(const QString& text) {
     return out;
 }
 
-void MemberNotes::save() const {
-    if (!isOpen()) return;
+QJsonObject MemberNotes::writePlain() const {
+    QJsonObject notes;
+    for (auto it = notes_.constBegin(); it != notes_.constEnd(); ++it) notes.insert(it.key(), it.value());
 
-    // Losing a save costs a note, not a message, so it is not fatal.
-    try {
-        QJsonObject notes;
-        for (auto it = notes_.constBegin(); it != notes_.constEnd(); ++it) notes.insert(it.key(), it.value());
-
-        QByteArray plain = QJsonDocument(QJsonObject{ {"notes", notes} }).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey_, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId_), envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "MemberNotes: could not save the notes:" << e.what();
-    }
+    return QJsonObject{ {"notes", notes} };
 }
 
 QString MemberNotes::pathFor(const QString& accountId) {

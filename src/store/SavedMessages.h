@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QObject>
 #include <QSet>
@@ -25,7 +27,7 @@ namespace synapsys::network {
      * @class SavedMessages
      * @brief The open account's saved messages, the last saved first.
      */
-    class SavedMessages : public QObject {
+    class SavedMessages : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -67,19 +69,11 @@ namespace synapsys::network {
          * @param accountId The account.
          * @param masterKey Its master key; the list stays closed without one.
          */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the list and the key, at logout. */
-        void close();
 
         /**
          * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
          * @param newKey The master key that replaced the one this was opened with.
          */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether a list is open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return The entries, the last saved first. */
         const QVector<Entry>& entries() const { return entries_; }
@@ -124,18 +118,17 @@ namespace synapsys::network {
         void changed();
 
     private:
-        SavedMessages() = default;
+        SavedMessages();
+
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
 
         /** @brief An entry as it may be kept: ids that are ids, texts cut to the limits; false for one that is not. */
         static bool cleaned(Entry& entry);
 
-        /** @brief Seals and writes the list. */
-        void save() const;
-
         void reindex();
 
-        QString accountId_;
-        QByteArray masterKey_;
         QVector<Entry> entries_;
         QSet<QString> messageIds_;
     };

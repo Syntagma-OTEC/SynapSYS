@@ -48,9 +48,15 @@ namespace {
     constexpr int kDisplayNameMax = 32;
 }
 
+PlexusPeersStore::PlexusPeersStore() : SealedAccountStore(&PlexusPeersStore::pathFor) {}
+
 PlexusPeersStore& PlexusPeersStore::instance() {
     static PlexusPeersStore store;
     return store;
+}
+
+namespace {
+    const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return PlexusPeersStore::instance(); });
 }
 
 QList<PlexusPeersStore::Server> PlexusPeersStore::parsePeers(const QJsonArray& servers) {
@@ -95,60 +101,12 @@ QList<PlexusPeersStore::Server> PlexusPeersStore::parsePeers(const QJsonArray& s
 
 void PlexusPeersStore::open(const QString& accountId, const QByteArray& masterKey) {
     // What came before the account opened (a PEERS answer) is kept and merged.
+    if (masterKey.isEmpty() && !isOpen()) return;
     const QHash<QString, Server> before = servers_;
     const bool hadFetch = fetched_;
     const QString was = accountId_;
-    if (!was.isEmpty()) close();
-    if (masterKey.isEmpty() || pathFor(accountId).isEmpty()) return;
-
-    accountId_ = accountId;
-    masterKey_ = QByteArray(masterKey.constData(), masterKey.size());
-
-    const QString path = pathFor(accountId);
-    if (QFile::exists(path)) {
-        try {
-            const QJsonObject envelope = LocalVault::readJson(path);
-            QByteArray plain = envelope.contains("cipher") ? LocalVault::open(masterKey_, envelope) : QByteArray();
-            const QJsonObject saved = QJsonDocument::fromJson(plain).object();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-
-            // Only what is shaped right, no more than the limits.
-            for (const QJsonValue& v : saved.value("servers").toArray()) {
-                if (servers_.size() >= kMaxServers) break;
-                const QJsonObject o = v.toObject();
-                Server s;
-                s.key = keyOf(o.value("key"));
-                s.alias = o.value("alias").toString();
-                if (s.key.isEmpty() || !peer::isAlias(s.alias)) continue;
-                s.tag = peer::tagOfServerKey(s.key);
-                s.fingerprint = peer::fingerprintOf(s.key);
-                s.name = text::serverName(o.value("name").toString().left(4 * text::kServerNameMax));
-                s.iconHash = pictureHash(o.value("icon").toString());
-                if (servers_.contains(s.tag)) continue;
-                servers_.insert(s.tag, s);
-                order_.append(s.tag);
-            }
-            for (const QJsonValue& v : saved.value("superseded").toArray()) {
-                const QString tag = v.toString();
-                if (model::ids::isTag(tag) && !superseded_.contains(tag) && superseded_.size() < kMaxServers) superseded_.append(tag);
-            }
-            for (const QJsonValue& v : saved.value("names").toArray()) {
-                if (names_.size() >= kMaxNames) break;
-                const QJsonObject o = v.toObject();
-                const QString peerKey = o.value("peer").toString();
-                const QString name = o.value("name").toString();
-                if (!peer::isRemote(peerKey) || !utils::isValidUsername(name) || names_.contains(peerKey)) continue;
-                names_.insert(peerKey, name);
-                nameOrder_.append(peerKey);
-
-                const Profile profile{ text::displayName(o.value("displayName").toString().left(4 * kDisplayNameMax), kDisplayNameMax),
-                                       pictureHash(o.value("avatar").toString()) };
-                if (!profile.displayName.isEmpty() || !profile.avatarHash.isEmpty()) profiles_.insert(peerKey, profile);
-            }
-        } catch (const std::exception& e) {
-            qWarning() << "PlexusPeersStore: could not open the saved state:" << e.what();
-        }
-    }
+    SealedAccountStore::open(accountId, masterKey);
+    if (!isOpen()) return;
 
     // Heard on this connection before the account opened: the newer word.
     if (was.isEmpty() || was == accountId) {
@@ -161,10 +119,43 @@ void PlexusPeersStore::open(const QString& accountId, const QByteArray& masterKe
     emit namesChanged();
 }
 
-void PlexusPeersStore::close() {
-    accountId_.clear();
-    if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_.clear();
+void PlexusPeersStore::readPlain(const QJsonObject& saved) {
+    // Only what is shaped right, no more than the limits.
+    for (const QJsonValue& v : saved.value("servers").toArray()) {
+        if (servers_.size() >= kMaxServers) break;
+        const QJsonObject o = v.toObject();
+        Server s;
+        s.key = keyOf(o.value("key"));
+        s.alias = o.value("alias").toString();
+        if (s.key.isEmpty() || !peer::isAlias(s.alias)) continue;
+        s.tag = peer::tagOfServerKey(s.key);
+        s.fingerprint = peer::fingerprintOf(s.key);
+        s.name = text::serverName(o.value("name").toString().left(4 * text::kServerNameMax));
+        s.iconHash = pictureHash(o.value("icon").toString());
+        if (servers_.contains(s.tag)) continue;
+        servers_.insert(s.tag, s);
+        order_.append(s.tag);
+    }
+    for (const QJsonValue& v : saved.value("superseded").toArray()) {
+        const QString tag = v.toString();
+        if (model::ids::isTag(tag) && !superseded_.contains(tag) && superseded_.size() < kMaxServers) superseded_.append(tag);
+    }
+    for (const QJsonValue& v : saved.value("names").toArray()) {
+        if (names_.size() >= kMaxNames) break;
+        const QJsonObject o = v.toObject();
+        const QString peerKey = o.value("peer").toString();
+        const QString name = o.value("name").toString();
+        if (!peer::isRemote(peerKey) || !utils::isValidUsername(name) || names_.contains(peerKey)) continue;
+        names_.insert(peerKey, name);
+        nameOrder_.append(peerKey);
+
+        const Profile profile{ text::displayName(o.value("displayName").toString().left(4 * kDisplayNameMax), kDisplayNameMax),
+                               pictureHash(o.value("avatar").toString()) };
+        if (!profile.displayName.isEmpty() || !profile.avatarHash.isEmpty()) profiles_.insert(peerKey, profile);
+    }
+}
+
+void PlexusPeersStore::clearState() {
     const bool had = !servers_.isEmpty() || !names_.isEmpty();
     servers_.clear();
     order_.clear();
@@ -177,13 +168,6 @@ void PlexusPeersStore::close() {
 
     emit serversChanged();
     emit namesChanged();
-}
-
-void PlexusPeersStore::replaceKey(const QByteArray& newKey) {
-    if (!isOpen() || newKey.isEmpty()) return;
-
-    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
 void PlexusPeersStore::insert(const Server& s) {
@@ -335,9 +319,7 @@ QString PlexusPeersStore::shownName(const QString& peerKey) const {
     return QCoreApplication::translate("PlexusPeersStore", "label.oldServerKey").arg(shown);
 }
 
-void PlexusPeersStore::save() const {
-    if (!isOpen()) return;
-
+QJsonObject PlexusPeersStore::writePlain() const {
     QJsonArray servers;
     for (const QString& tag : order_) {
         const Server s = servers_.value(tag);
@@ -355,17 +337,7 @@ void PlexusPeersStore::save() const {
         names.append(o);
     }
 
-    // Losing a save costs a name shown as a number until the server says it again, never a message.
-    try {
-        QByteArray plain = QJsonDocument(QJsonObject{ { "servers", servers }, { "names", names },
-                                                      { "superseded", QJsonArray::fromStringList(superseded_) } })
-                               .toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey_, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId_), envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "PlexusPeersStore: could not save:" << e.what();
-    }
+    return QJsonObject{ { "servers", servers }, { "names", names }, { "superseded", QJsonArray::fromStringList(superseded_) } };
 }
 
 QString PlexusPeersStore::pathFor(const QString& accountId) {

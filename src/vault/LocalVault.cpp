@@ -1172,6 +1172,22 @@ QJsonObject LocalVault::readJson(const QString& path) {
     return QJsonDocument::fromJson(raw).object();
 }
 
+QJsonObject LocalVault::readSealedJson(const QString& path, const QByteArray& key) {
+    const QJsonObject envelope = readJson(path);
+    if (!envelope.contains("cipher")) return {};
+    QByteArray plain = open(key, envelope);
+    const QJsonObject json = QJsonDocument::fromJson(plain).object();
+    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    return json;
+}
+
+void LocalVault::writeSealedJson(const QString& path, const QByteArray& key, const QJsonObject& json) {
+    QByteArray plain = QJsonDocument(json).toJson(QJsonDocument::Compact);
+    const QJsonObject envelope = seal(key, plain);
+    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    writeJsonAtomically(path, envelope);
+}
+
 void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj) {
     const QMutexLocker locked(&fileLock(path));
     QDir().mkpath(QFileInfo(path).absolutePath());

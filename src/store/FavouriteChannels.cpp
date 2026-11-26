@@ -9,8 +9,6 @@
 #include "src/model/Ids.h"
 #include "src/vault/LocalVault.h"
 
-#include <sodium.h>
-
 #include <QDebug>
 #include <QFile>
 #include <QJsonArray>
@@ -20,54 +18,34 @@
 
 namespace synapsys::network {
 
+FavouriteChannels::FavouriteChannels() : SealedAccountStore(&FavouriteChannels::pathFor) {}
+
 FavouriteChannels& FavouriteChannels::instance() {
     static FavouriteChannels list;
     return list;
 }
 
-void FavouriteChannels::open(const QString& accountId, const QByteArray& masterKey) {
-    close();
-    if (masterKey.isEmpty() || pathFor(accountId).isEmpty()) return;
+namespace {
+    const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return FavouriteChannels::instance(); });
+}
 
-    accountId_ = accountId;
-    masterKey_ = masterKey;
+void FavouriteChannels::readPlain(const QJsonObject& file) {
+    const QJsonArray saved = file.value("channels").toArray();
 
-    const QString path = pathFor(accountId);
-    if (QFile::exists(path)) {
-        try {
-            const QJsonObject envelope = LocalVault::readJson(path);
-            QByteArray plain = envelope.contains("cipher") ? LocalVault::open(masterKey_, envelope) : QByteArray();
-            const QJsonArray saved = QJsonDocument::fromJson(plain).object().value("channels").toArray();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-
-            // Only ids, each once, no more than the limit: a file changed by hand is read no further.
-            for (const QJsonValue& v : saved) {
-                const QString id = v.toString();
-                if (ids_.size() >= kMaxEntries) break;
-                if (model::ids::isDecimalId(id) && !ids_.contains(id)) ids_.append(id);
-            }
-        } catch (const std::exception& e) {
-            qWarning() << "FavouriteChannels: could not open the saved list:" << e.what();
-        }
+    // Only ids, each once, no more than the limit: a file changed by hand is read no further.
+    for (const QJsonValue& v : saved) {
+        const QString id = v.toString();
+        if (ids_.size() >= kMaxEntries) break;
+        if (model::ids::isDecimalId(id) && !ids_.contains(id)) ids_.append(id);
     }
 
     emit changed();
 }
 
-void FavouriteChannels::close() {
+void FavouriteChannels::clearState() {
     const bool had = !ids_.isEmpty();
-    accountId_.clear();
-    if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_.clear();
     ids_.clear();
     if (had) emit changed();
-}
-
-void FavouriteChannels::replaceKey(const QByteArray& newKey) {
-    if (!isOpen() || newKey.isEmpty()) return;
-
-    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
 bool FavouriteChannels::add(const QString& channelId) {
@@ -97,18 +75,9 @@ void FavouriteChannels::reorder(const QStringList& order) {
     emit changed();
 }
 
-void FavouriteChannels::save() const {
-    if (!isOpen()) return;
+QJsonObject FavouriteChannels::writePlain() const {
 
-    // Losing a save costs the list's order, not a message, so it is not fatal.
-    try {
-        QByteArray plain = QJsonDocument(QJsonObject{ {"channels", QJsonArray::fromStringList(ids_)} }).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey_, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId_), envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "FavouriteChannels: could not save the list:" << e.what();
-    }
+    return QJsonObject{ {"channels", QJsonArray::fromStringList(ids_)} };
 }
 
 QString FavouriteChannels::pathFor(const QString& accountId) {

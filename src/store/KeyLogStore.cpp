@@ -7,8 +7,6 @@
 #include "KeyLogStore.h"
 #include "src/vault/LocalVault.h"
 
-#include <sodium.h>
-
 #include <QDateTime>
 #include <QDebug>
 #include <QFile>
@@ -83,122 +81,110 @@ QJsonObject KeyLogStore::Contradiction::toEvidence() const {
     return out;
 }
 
+KeyLogStore::KeyLogStore() : SealedAccountStore(&KeyLogStore::pathFor) {}
+
 KeyLogStore& KeyLogStore::instance() {
     static KeyLogStore store;
     return store;
 }
 
-void KeyLogStore::open(const QString& accountId, const QByteArray& masterKey) {
-    close();
-    if (masterKey.isEmpty() || pathFor(accountId).isEmpty()) return;
+namespace {
+    const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return KeyLogStore::instance(); });
+}
 
-    accountId_ = accountId;
-    masterKey_ = QByteArray(masterKey.constData(), masterKey.size());
+void KeyLogStore::readPlain(const QJsonObject& saved) {
+    // Only what is shaped right, no more than the limits: a file changed by hand is read no further.
+    serverKey_ = keyOf(saved.value("server"));
+    if (!serverKey_.isEmpty()) head_ = keylog::SignedHead::fromJson(saved.value("head"));
+    if (!head_) serverKey_.clear();
 
-    const QString path = pathFor(accountId);
-    if (QFile::exists(path)) {
-        try {
-            const QJsonObject envelope = LocalVault::readJson(path);
-            QByteArray plain = envelope.contains("cipher") ? LocalVault::open(masterKey_, envelope) : QByteArray();
-            const QJsonObject saved = QJsonDocument::fromJson(plain).object();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    for (const QJsonValue& v : saved.value("contradictions").toArray()) {
+        if (contradictions_.size() >= kMaxContradictions) break;
+        const QJsonObject o = v.toObject();
+        Contradiction c;
+        c.serverKey = keyOf(o.value("server"));
+        const auto held = keylog::SignedHead::fromJson(o.value("held"));
+        const auto other = keylog::SignedHead::fromJson(o.value("other"));
+        const auto reason = reasonOf(o.value("reason").toString());
+        if (c.serverKey.isEmpty() || !held || !other || !reason) continue;
+        c.held = *held;
+        c.other = *other;
+        c.reason = *reason;
+        c.id = keylog::contradictionId(c.held, c.other);
+        if (o.value("id").toString() != c.id) continue;
 
-            // Only what is shaped right, no more than the limits: a file changed by hand is read no further.
-            serverKey_ = keyOf(saved.value("server"));
-            if (!serverKey_.isEmpty()) head_ = keylog::SignedHead::fromJson(saved.value("head"));
-            if (!head_) serverKey_.clear();
-
-            for (const QJsonValue& v : saved.value("contradictions").toArray()) {
-                if (contradictions_.size() >= kMaxContradictions) break;
-                const QJsonObject o = v.toObject();
-                Contradiction c;
-                c.serverKey = keyOf(o.value("server"));
-                const auto held = keylog::SignedHead::fromJson(o.value("held"));
-                const auto other = keylog::SignedHead::fromJson(o.value("other"));
-                const auto reason = reasonOf(o.value("reason").toString());
-                if (c.serverKey.isEmpty() || !held || !other || !reason) continue;
-                c.held = *held;
-                c.other = *other;
-                c.reason = *reason;
-                c.id = keylog::contradictionId(c.held, c.other);
-                if (o.value("id").toString() != c.id) continue;
-
-                const QJsonArray proof = o.value("proof").toArray();
-                bool shaped = proof.size() <= keylog::kMaxProofHashes;
-                for (const QJsonValue& h : proof) {
-                    const QByteArray hash = QByteArray::fromBase64(h.toString().toLatin1());
-                    shaped = shaped && hash.size() == keylog::kHashBytes;
-                    if (shaped) c.proof << hash;
-                }
-                c.viaUserId = o.value("via").toString();
-                if (!shaped || (!c.viaUserId.isEmpty() && !LocalVault::isPeerId(c.viaUserId))) continue;
-                c.foundMs = o.value("at").toString().toLongLong();
-                contradictions_.append(c);
-            }
-
-            for (const QJsonValue& v : saved.value("gossip").toArray()) {
-                if (gossipOrder_.size() >= kMaxGossip) break;
-                const QJsonObject o = v.toObject();
-                const QString peer = o.value("peer").toString();
-                keylog::GossipSent sent;
-                sent.size = o.value("size").toString().toULongLong();
-                sent.root = QByteArray::fromBase64(o.value("root").toString().toLatin1());
-                sent.atMs = o.value("at").toString().toLongLong();
-                if (!LocalVault::isPeerId(peer) || gossip_.contains(peer) || sent.size == 0 || sent.root.size() != keylog::kHashBytes)
-                    continue;
-
-                // The head waiting for its proof told besides, when there was one; older files have none.
-                if (o.contains("xsize")) {
-                    sent.extraSize = o.value("xsize").toString().toULongLong();
-                    sent.extraRoot = QByteArray::fromBase64(o.value("xroot").toString().toLatin1());
-                    if (sent.extraSize == 0 || sent.extraRoot.size() != keylog::kHashBytes) continue;
-                }
-                gossip_.insert(peer, sent);
-                gossipOrder_.append(peer);
-            }
-
-            // Heads waiting for their proof belong to the head held: none without one.
-            for (const QJsonValue& v : saved.value("unproven").toArray()) {
-                if (!head_ || unproven_.size() >= kMaxUnprovenKept) break;
-                const QJsonObject o = v.toObject();
-                const auto head = keylog::SignedHead::fromJson(o.value("head"));
-                if (!head || sameTree(*head, *head_)) continue;
-                if (std::any_of(unproven_.cbegin(), unproven_.cend(), [&](const Unproven& u) { return sameTree(u.head, *head); }))
-                    continue;
-                Unproven u;
-                u.head = *head;
-                u.firstMs = o.value("first").toString().toLongLong();
-                u.failures = std::clamp(o.value("failures").toInt(), 0, kMaxFailures);
-                u.nextMs = o.value("next").toString().toLongLong();
-                unproven_.append(u);
-            }
-
-            // Linked servers' heads (17g-2): one per key, never this connection's own.
-            for (const QJsonValue& v : saved.value("remote").toArray()) {
-                if (remote_.size() >= kMaxRemote) break;
-                const QJsonObject o = v.toObject();
-                const QByteArray key = keyOf(o.value("server"));
-                if (key.isEmpty() || remote_.contains(key)) continue;
-                QList<keylog::SignedHead> heads;
-                QJsonArray saved = o.value("heads").toArray();
-                if (saved.isEmpty() && o.contains("head")) saved.append(o.value("head"));
-                for (const QJsonValue& h : saved) {
-                    const auto head = keylog::SignedHead::fromJson(h);
-                    if (head && head->verify(key) && heads.size() < kMaxRemoteHeads) heads.append(*head);
-                }
-                if (heads.isEmpty()) continue;
-                remote_.insert(key, heads);
-                remoteOrder_.append(key);
-            }
-
-            for (const QJsonValue& v : saved.value("resolved").toArray()) {
-                if (resolved_.size() >= kMaxResolved) break;
-                const QString id = v.toString();
-                if (isContradictionId(id) && !resolved_.contains(id)) resolved_.append(id);
-            }
-        } catch (const std::exception& e) {
-            qWarning() << "KeyLogStore: could not open the saved state:" << e.what();
+        const QJsonArray proof = o.value("proof").toArray();
+        bool shaped = proof.size() <= keylog::kMaxProofHashes;
+        for (const QJsonValue& h : proof) {
+            const QByteArray hash = QByteArray::fromBase64(h.toString().toLatin1());
+            shaped = shaped && hash.size() == keylog::kHashBytes;
+            if (shaped) c.proof << hash;
         }
+        c.viaUserId = o.value("via").toString();
+        if (!shaped || (!c.viaUserId.isEmpty() && !LocalVault::isPeerId(c.viaUserId))) continue;
+        c.foundMs = o.value("at").toString().toLongLong();
+        contradictions_.append(c);
+    }
+
+    for (const QJsonValue& v : saved.value("gossip").toArray()) {
+        if (gossipOrder_.size() >= kMaxGossip) break;
+        const QJsonObject o = v.toObject();
+        const QString peer = o.value("peer").toString();
+        keylog::GossipSent sent;
+        sent.size = o.value("size").toString().toULongLong();
+        sent.root = QByteArray::fromBase64(o.value("root").toString().toLatin1());
+        sent.atMs = o.value("at").toString().toLongLong();
+        if (!LocalVault::isPeerId(peer) || gossip_.contains(peer) || sent.size == 0 || sent.root.size() != keylog::kHashBytes)
+            continue;
+
+        // The head waiting for its proof told besides, when there was one; older files have none.
+        if (o.contains("xsize")) {
+            sent.extraSize = o.value("xsize").toString().toULongLong();
+            sent.extraRoot = QByteArray::fromBase64(o.value("xroot").toString().toLatin1());
+            if (sent.extraSize == 0 || sent.extraRoot.size() != keylog::kHashBytes) continue;
+        }
+        gossip_.insert(peer, sent);
+        gossipOrder_.append(peer);
+    }
+
+    // Heads waiting for their proof belong to the head held: none without one.
+    for (const QJsonValue& v : saved.value("unproven").toArray()) {
+        if (!head_ || unproven_.size() >= kMaxUnprovenKept) break;
+        const QJsonObject o = v.toObject();
+        const auto head = keylog::SignedHead::fromJson(o.value("head"));
+        if (!head || sameTree(*head, *head_)) continue;
+        if (std::any_of(unproven_.cbegin(), unproven_.cend(), [&](const Unproven& u) { return sameTree(u.head, *head); }))
+            continue;
+        Unproven u;
+        u.head = *head;
+        u.firstMs = o.value("first").toString().toLongLong();
+        u.failures = std::clamp(o.value("failures").toInt(), 0, kMaxFailures);
+        u.nextMs = o.value("next").toString().toLongLong();
+        unproven_.append(u);
+    }
+
+    // Linked servers' heads: one per key, never this connection's own.
+    for (const QJsonValue& v : saved.value("remote").toArray()) {
+        if (remote_.size() >= kMaxRemote) break;
+        const QJsonObject o = v.toObject();
+        const QByteArray key = keyOf(o.value("server"));
+        if (key.isEmpty() || remote_.contains(key)) continue;
+        QList<keylog::SignedHead> heads;
+        QJsonArray saved = o.value("heads").toArray();
+        if (saved.isEmpty() && o.contains("head")) saved.append(o.value("head"));
+        for (const QJsonValue& h : saved) {
+            const auto head = keylog::SignedHead::fromJson(h);
+            if (head && head->verify(key) && heads.size() < kMaxRemoteHeads) heads.append(*head);
+        }
+        if (heads.isEmpty()) continue;
+        remote_.insert(key, heads);
+        remoteOrder_.append(key);
+    }
+
+    for (const QJsonValue& v : saved.value("resolved").toArray()) {
+        if (resolved_.size() >= kMaxResolved) break;
+        const QString id = v.toString();
+        if (isContradictionId(id) && !resolved_.contains(id)) resolved_.append(id);
     }
 
     emit headChanged();
@@ -206,11 +192,8 @@ void KeyLogStore::open(const QString& accountId, const QByteArray& masterKey) {
     emit unprovenChanged();
 }
 
-void KeyLogStore::close() {
+void KeyLogStore::clearState() {
     const bool had = head_.has_value() || !contradictions_.isEmpty() || !unproven_.isEmpty();
-    accountId_.clear();
-    if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_.clear();
     serverKey_.clear();
     head_.reset();
     contradictions_.clear();
@@ -225,13 +208,6 @@ void KeyLogStore::close() {
     emit headChanged();
     emit contradictionsChanged();
     emit unprovenChanged();
-}
-
-void KeyLogStore::replaceKey(const QByteArray& newKey) {
-    if (!isOpen() || newKey.isEmpty()) return;
-
-    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
 std::optional<keylog::SignedHead> KeyLogStore::head(const QByteArray& serverKey) const {
@@ -421,9 +397,7 @@ void KeyLogStore::makeDue() {
     if (changed) save();
 }
 
-void KeyLogStore::save() const {
-    if (!isOpen()) return;
-
+QJsonObject KeyLogStore::writePlain() const {
     QJsonArray contradictions;
     for (const Contradiction& c : contradictions_) {
         contradictions.append(QJsonObject{ { "id", c.id },
@@ -471,16 +445,7 @@ void KeyLogStore::save() const {
         root["head"] = head_->toJson();
     }
 
-    // Losing a save costs a head checked again, or a conversation told again; a contradiction found
-    // again is kept again.
-    try {
-        QByteArray plain = QJsonDocument(root).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey_, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId_), envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "KeyLogStore: could not save:" << e.what();
-    }
+    return root;
 }
 
 QString KeyLogStore::pathFor(const QString& accountId) {

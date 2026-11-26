@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QJsonObject>
 #include <QList>
@@ -32,7 +34,7 @@ namespace synapsys::network {
      * @class FirstContactStore
      * @brief The account's first-contact state on this device.
      */
-    class FirstContactStore : public QObject {
+    class FirstContactStore : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -75,16 +77,6 @@ namespace synapsys::network {
         static FirstContactStore& instance();
 
         /** @brief Opens the account's store; what it held is read once. */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the account's state and its key. */
-        void close();
-
-        /** @brief The master key was replaced (17c): saved under the new one from now on. */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether an account is open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return Whether the unverified banner was dismissed for a conversation. */
         bool hintDismissed(const QString& peerUserId) const { return hints_.contains(peerUserId); }
@@ -148,12 +140,12 @@ namespace synapsys::network {
         void heldChanged();
 
     private:
-        FirstContactStore() = default;
+        FirstContactStore();
 
-        void save() const;
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
 
-        QString accountId_;
-        QByteArray masterKey_;
         QSet<QString> hints_;
         QList<QString> hintOrder_;   ///< Dismissal order, for kMaxHints.
         bool verifiedOnly_ = false;

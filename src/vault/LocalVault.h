@@ -626,6 +626,12 @@ namespace synapsys::network {
          */
         static QJsonObject readJson(const QString& path);
 
+        /** @return The JSON a file sealed under @p key holds; empty for no file or one without a cipher; throws when it does not open. */
+        static QJsonObject readSealedJson(const QString& path, const QByteArray& key);
+
+        /** @brief Seals @p json under @p key, wipes the plaintext and writes it atomically; throws when it cannot. */
+        static void writeSealedJson(const QString& path, const QByteArray& key, const QJsonObject& json);
+
         /**
          * @brief The lock a file is written under.
          *

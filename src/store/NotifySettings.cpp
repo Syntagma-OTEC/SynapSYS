@@ -8,8 +8,6 @@
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
 
-#include <sodium.h>
-
 #include <QDateTime>
 #include <QDebug>
 #include <QFile>
@@ -60,7 +58,11 @@ NotifySettings& NotifySettings::instance() {
     return settings;
 }
 
-NotifySettings::NotifySettings() {
+namespace {
+    const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return NotifySettings::instance(); });
+}
+
+NotifySettings::NotifySettings() : SealedAccountStore(&NotifySettings::pathFor) {
     expiry_ = new QTimer(this);
     expiry_->setSingleShot(true);
     connect(expiry_, &QTimer::timeout, this, [this] {
@@ -84,42 +86,26 @@ void NotifySettings::setClockForTests(qint64 ms) {
     sweep();
 }
 
-void NotifySettings::open(const QString& accountId, const QByteArray& masterKey) {
-    close();
-    if (masterKey.isEmpty() || pathFor(accountId).isEmpty()) return;
+void NotifySettings::readPlain(const QJsonObject& file) {
+    const QJsonArray saved = file.value("places").toArray();
 
-    accountId_ = accountId;
-    masterKey_ = masterKey;
+    // Only what a place can be, each once, no more than the limit: a file changed by hand is read no further.
+    for (const QJsonValue& v : saved) {
+        if (places_.size() >= kMaxEntries) break;
+        const QJsonObject o = v.toObject();
+        const QString key = o.value("k").toString();
+        if (key.size() < 2 || !QStringLiteral("ckd").contains(key.at(0))
+            || !(isId(key.mid(1)) || (key.at(0) == QLatin1Char('d') && peer::isRemote(key.mid(1)))))
+            continue;
 
-    const QString path = pathFor(accountId);
-    if (QFile::exists(path)) {
-        try {
-            const QJsonObject envelope = LocalVault::readJson(path);
-            QByteArray plain = envelope.contains("cipher") ? LocalVault::open(masterKey_, envelope) : QByteArray();
-            const QJsonArray saved = QJsonDocument::fromJson(plain).object().value("places").toArray();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-
-            // Only what a place can be, each once, no more than the limit: a file changed by hand is read no further.
-            for (const QJsonValue& v : saved) {
-                if (places_.size() >= kMaxEntries) break;
-                const QJsonObject o = v.toObject();
-                const QString key = o.value("k").toString();
-                if (key.size() < 2 || !QStringLiteral("ckd").contains(key.at(0))
-                    || !(isId(key.mid(1)) || (key.at(0) == QLatin1Char('d') && peer::isRemote(key.mid(1)))))
-                    continue;
-
-                Settings p;
-                const int level = o.value("l").toInt();
-                if (level < 0 || level > static_cast<int>(Level::Nothing)) continue;
-                p.level = static_cast<Level>(level);
-                p.ignoreEveryone = o.value("e").toBool();
-                const double until = o.value("m").toDouble();
-                p.mutedUntilMs = until == kForever ? kForever : until > 0 && until < 1e15 ? static_cast<qint64>(until) : 0;
-                if (!p.isDefault()) places_.insert(key, p);
-            }
-        } catch (const std::exception& e) {
-            qWarning() << "NotifySettings: could not open the saved settings:" << e.what();
-        }
+        Settings p;
+        const int level = o.value("l").toInt();
+        if (level < 0 || level > static_cast<int>(Level::Nothing)) continue;
+        p.level = static_cast<Level>(level);
+        p.ignoreEveryone = o.value("e").toBool();
+        const double until = o.value("m").toDouble();
+        p.mutedUntilMs = until == kForever ? kForever : until > 0 && until < 1e15 ? static_cast<qint64>(until) : 0;
+        if (!p.isDefault()) places_.insert(key, p);
     }
 
     takeOldAnnouncementChoices();
@@ -127,21 +113,11 @@ void NotifySettings::open(const QString& accountId, const QByteArray& masterKey)
     emit changed();
 }
 
-void NotifySettings::close() {
+void NotifySettings::clearState() {
     const bool had = !places_.isEmpty();
-    accountId_.clear();
-    if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_.clear();
     places_.clear();
     expiry_->stop();
     if (had) emit changed();
-}
-
-void NotifySettings::replaceKey(const QByteArray& newKey) {
-    if (!isOpen() || newKey.isEmpty()) return;
-
-    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
 void NotifySettings::takeOldAnnouncementChoices() {
@@ -291,26 +267,16 @@ void NotifySettings::sweep() {
     expiry_->start(static_cast<int>(std::clamp<qint64>(next - now + 50, 50, kLongestWait)));
 }
 
-void NotifySettings::save() const {
-    if (!isOpen()) return;
-
-    // Losing a save costs a mute or a level, not a message, so it is not fatal.
-    try {
-        QJsonArray list;
-        for (auto it = places_.constBegin(); it != places_.constEnd(); ++it) {
-            QJsonObject o{ {"k", it.key()}, {"l", static_cast<int>(it->level)} };
-            if (it->ignoreEveryone) o["e"] = true;
-            if (it->mutedUntilMs != 0) o["m"] = static_cast<double>(it->mutedUntilMs);
-            list.append(o);
-        }
-
-        QByteArray plain = QJsonDocument(QJsonObject{ {"places", list} }).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey_, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId_), envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "NotifySettings: could not save the settings:" << e.what();
+QJsonObject NotifySettings::writePlain() const {
+    QJsonArray list;
+    for (auto it = places_.constBegin(); it != places_.constEnd(); ++it) {
+        QJsonObject o{ {"k", it.key()}, {"l", static_cast<int>(it->level)} };
+        if (it->ignoreEveryone) o["e"] = true;
+        if (it->mutedUntilMs != 0) o["m"] = static_cast<double>(it->mutedUntilMs);
+        list.append(o);
     }
+
+    return QJsonObject{ {"places", list} };
 }
 
 QString NotifySettings::pathFor(const QString& accountId) {

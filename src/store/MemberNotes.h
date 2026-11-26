@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QHash>
 #include <QObject>
@@ -20,7 +22,7 @@ namespace synapsys::network {
      * @class MemberNotes
      * @brief The open account's notes, by user id.
      */
-    class MemberNotes : public QObject {
+    class MemberNotes : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -38,19 +40,11 @@ namespace synapsys::network {
          * @param accountId The account.
          * @param masterKey Its master key; the notes stay closed without one.
          */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the notes and the key, at logout. */
-        void close();
 
         /**
          * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
          * @param newKey The master key that replaced the one this was opened with.
          */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether notes are open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return The note about @p userId, empty if there is none. */
         QString note(const QString& userId) const { return notes_.value(userId); }
@@ -77,13 +71,12 @@ namespace synapsys::network {
         void changed(const QString& userId);
 
     private:
-        MemberNotes() = default;
+        MemberNotes();
 
-        /** @brief Seals and writes the notes. */
-        void save() const;
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
 
-        QString accountId_;
-        QByteArray masterKey_;
         QHash<QString, QString> notes_;
     };
 }

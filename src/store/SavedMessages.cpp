@@ -10,8 +10,6 @@
 #include "src/model/Ids.h"
 #include "src/content/TextSanitize.h"
 
-#include <sodium.h>
-
 #include <QDateTime>
 #include <QDebug>
 #include <QFile>
@@ -64,60 +62,40 @@ namespace {
     }
 }
 
+SavedMessages::SavedMessages() : SealedAccountStore(&SavedMessages::pathFor) {}
+
 SavedMessages& SavedMessages::instance() {
     static SavedMessages list;
     return list;
 }
 
-void SavedMessages::open(const QString& accountId, const QByteArray& masterKey) {
-    close();
-    if (masterKey.isEmpty() || pathFor(accountId).isEmpty()) return;
+namespace {
+    const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return SavedMessages::instance(); });
+}
 
-    accountId_ = accountId;
-    masterKey_ = masterKey;
+void SavedMessages::readPlain(const QJsonObject& file) {
+    const QJsonArray saved = file.value("saved").toArray();
 
-    const QString path = pathFor(accountId);
-    if (QFile::exists(path)) {
-        try {
-            const QJsonObject envelope = LocalVault::readJson(path);
-            QByteArray plain = envelope.contains("cipher") ? LocalVault::open(masterKey_, envelope) : QByteArray();
-            const QJsonArray saved = QJsonDocument::fromJson(plain).object().value("saved").toArray();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    // Only entries that are entries, each once, no more than the limit: a file changed by hand is read no further.
+    QSet<QString> keys;
+    for (const QJsonValue& v : saved) {
+        if (entries_.size() >= kMaxEntries) break;
 
-            // Only entries that are entries, each once, no more than the limit: a file changed by hand is read no further.
-            QSet<QString> keys;
-            for (const QJsonValue& v : saved) {
-                if (entries_.size() >= kMaxEntries) break;
-
-                Entry e = fromJson(v.toObject());
-                if (!cleaned(e) || keys.contains(e.key())) continue;
-                keys.insert(e.key());
-                entries_.append(e);
-            }
-        } catch (const std::exception& e) {
-            qWarning() << "SavedMessages: could not open the saved list:" << e.what();
-        }
+        Entry e = fromJson(v.toObject());
+        if (!cleaned(e) || keys.contains(e.key())) continue;
+        keys.insert(e.key());
+        entries_.append(e);
     }
 
     reindex();
     emit changed();
 }
 
-void SavedMessages::close() {
+void SavedMessages::clearState() {
     const bool had = !entries_.isEmpty();
-    accountId_.clear();
-    if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_.clear();
     entries_.clear();
     messageIds_.clear();
     if (had) emit changed();
-}
-
-void SavedMessages::replaceKey(const QByteArray& newKey) {
-    if (!isOpen() || newKey.isEmpty()) return;
-
-    sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
-    masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
 const SavedMessages::Entry* SavedMessages::find(const QString& key) const {
@@ -212,20 +190,11 @@ void SavedMessages::reindex() {
     for (const Entry& e : entries_) messageIds_.insert(e.messageId);
 }
 
-void SavedMessages::save() const {
-    if (!isOpen()) return;
+QJsonObject SavedMessages::writePlain() const {
+    QJsonArray list;
+    for (const Entry& e : entries_) list.append(toJson(e));
 
-    // Losing a save costs what was saved since, not a message, so it is not fatal.
-    try {
-        QJsonArray list;
-        for (const Entry& e : entries_) list.append(toJson(e));
-        QByteArray plain = QJsonDocument(QJsonObject{ {"saved", list} }).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey_, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId_), envelope);
-    } catch (const std::exception& e) {
-        qWarning() << "SavedMessages: could not save the list:" << e.what();
-    }
+    return QJsonObject{ {"saved", list} };
 }
 
 QString SavedMessages::pathFor(const QString& accountId) {

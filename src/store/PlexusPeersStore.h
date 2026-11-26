@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QHash>
 #include <QJsonArray>
@@ -36,7 +38,7 @@ namespace synapsys::network {
      * @class PlexusPeersStore
      * @brief Linked servers by tag, fingerprint and alias; names of their people.
      */
-    class PlexusPeersStore : public QObject {
+    class PlexusPeersStore : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -91,16 +93,7 @@ namespace synapsys::network {
         static QList<Server> parsePeers(const QJsonArray& servers);
 
         /** @brief Opens the account's store; what it held is merged with what is in memory. */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the account's state and its key (the servers in memory too). */
-        void close();
-
-        /** @brief The master key was replaced (17c): saved under the new one from now on. */
-        void replaceKey(const QByteArray& newKey);
-
-        /** @return Whether an account is open. */
-        bool isOpen() const { return !accountId_.isEmpty(); }
+        void open(const QString& accountId, const QByteArray& masterKey) override;
 
         /**
          * @brief Takes a PEERS answer: these are linked now, every other server known is not.
@@ -177,13 +170,14 @@ namespace synapsys::network {
         void serverKeyChanged(const QString& oldTag, const QString& alias);
 
     private:
-        PlexusPeersStore() = default;
+        PlexusPeersStore();
+
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
 
         void insert(const Server& s);
-        void save() const;
 
-        QString accountId_;
-        QByteArray masterKey_;
         QHash<QString, Server> servers_;   ///< By tag.
         QStringList order_;                ///< Tags, oldest heard first, for kMaxServers.
         QHash<QString, QString> names_;    ///< Remote store key -> username.

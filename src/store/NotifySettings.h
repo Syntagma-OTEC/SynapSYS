@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include "SealedAccountStore.h"
+
 #include <QByteArray>
 #include <QHash>
 #include <QObject>
@@ -27,7 +29,7 @@ namespace synapsys::network {
      * @class NotifySettings
      * @brief The open account's notification settings per place, by id.
      */
-    class NotifySettings : public QObject {
+    class NotifySettings : public SealedAccountStore {
         Q_OBJECT
 
     public:
@@ -74,18 +76,11 @@ namespace synapsys::network {
          * @param accountId Whose; empty or a missing key leaves it closed.
          * @param masterKey The key they are sealed under.
          */
-        void open(const QString& accountId, const QByteArray& masterKey);
-
-        /** @brief Forgets the open account's settings (they stay saved). */
-        void close();
 
         /**
          * @brief Seals under @p newKey from now on, the old key wiped; for a rotation (LocalVault::beginRotation).
          * @param newKey The master key that replaced the one this was opened with.
          */
-        void replaceKey(const QByteArray& newKey);
-
-        bool isOpen() const { return !accountId_.isEmpty(); }
 
         /** @return A place's own settings; the defaults when it has none. */
         Settings place(Kind kind, const QString& id) const;
@@ -138,8 +133,11 @@ namespace synapsys::network {
     private:
         NotifySettings();
 
+        void readPlain(const QJsonObject& saved) override;
+        QJsonObject writePlain() const override;
+        void clearState() override;
+
         static QString keyOf(Kind kind, const QString& id);
-        void save() const;
 
         /** @brief Drops mutes that ended; arms the timer for the next one. */
         void sweep();
@@ -147,8 +145,6 @@ namespace synapsys::network {
         /** @brief Moves the old per-device announcement choices in, once. */
         void takeOldAnnouncementChoices();
 
-        QString accountId_;
-        QByteArray masterKey_;
         QHash<QString, Settings> places_;
         QTimer* expiry_ = nullptr;
         qint64 clock_ = 0;
