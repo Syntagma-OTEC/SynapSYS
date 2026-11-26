@@ -1,6 +1,7 @@
 #include "ReflexPages.h"
 #include "ValueEntryDelegate.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/controllers/reflex/ReflexController.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Style.h"
@@ -56,12 +57,6 @@ namespace synapsys::ui::reflexes {
             body->setSpacing(8);
             if (!heading.isEmpty()) body->addWidget(plain(heading, "reflexPanelHeading", f));
             return f;
-        }
-
-        QLabel* chip(const QString& words, const QString& tone, QWidget* parent) {
-            QLabel* c = plain(words, "reflexChip", parent);
-            c->setProperty("tone", tone);
-            return c;
         }
 
         /** @brief The page's top: back to the editor, and what the page is of. */
@@ -206,7 +201,9 @@ namespace synapsys::ui::reflexes {
             if (state == QLatin1String("waiting") || state == QLatin1String("failed")) stateText = stateText.arg(place);
             if (state == QLatin1String("skipped"))
                 stateText = stateText.arg(runReasonText(run.value("reason").toString(), run.value("args").toObject(), names_));
-            h->addWidget(chip(stateText, state, head));
+            using synapsys::ui::Tone;
+            h->addWidget(synapsys::ui::Chip::status(stateText, state == QLatin1String("done") ? Tone::Success
+                                                    : state == QLatin1String("failed") ? Tone::Danger : Tone::Quiet, head));
             for (QLabel* l : head->findChildren<QLabel*>()) l->setAttribute(Qt::WA_TransparentForMouseEvents);
             connect(head, &QPushButton::clicked, this, [this, id] {
                 open_ = open_ == id ? QString() : id;
@@ -627,7 +624,7 @@ namespace synapsys::ui::reflexes {
             const QString who = names_.member ? names_.member(version.value("saver").toString().toULongLong()) : QString();
             top->addWidget(plain(QStringLiteral("%1 · %2").arg(whenText(static_cast<qint64>(version.value("at").toDouble())), who),
                                  "reflexRowMeta", row), 1);
-            if (version.value("current").toBool()) top->addWidget(chip(text("label.current"), QString(), row));
+            if (version.value("current").toBool()) top->addWidget(synapsys::ui::Chip::status(text("label.current"), synapsys::ui::Tone::Quiet, row));
             rv->addLayout(top);
             rv->addWidget(plain(changesText(version.value("changes").toArray()), "reflexRowWhat", row, true));
             for (QLabel* l : row->findChildren<QLabel*>()) l->setAttribute(Qt::WA_TransparentForMouseEvents);

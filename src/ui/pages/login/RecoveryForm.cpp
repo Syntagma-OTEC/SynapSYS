@@ -1,6 +1,7 @@
 #include "RecoveryForm.h"
 #include "LoginFields.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/widgets/PasswordChecklist.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/base/PlainText.h"
@@ -44,15 +45,11 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     auto* chips = new QHBoxLayout;
     chips->setSpacing(6);
 
-    byCode_ = new QPushButton(this);
-    byPhrase_ = new QPushButton(this);
+    byCode_ = synapsys::ui::Chip::choice(QString(), this);
+    byPhrase_ = synapsys::ui::Chip::choice(QString(), this);
     methods_ = new QButtonGroup(this);
-    for (QPushButton* chip : { byCode_, byPhrase_ }) {
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
-        chips->addWidget(chip, 1);
-    }
+    chips->addWidget(byCode_, 1);
+    chips->addWidget(byPhrase_, 1);
 
     methods_->addButton(byCode_, kByCode);
     methods_->addButton(byPhrase_, kByPhrase);

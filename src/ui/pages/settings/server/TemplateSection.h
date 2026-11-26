@@ -25,7 +25,7 @@
 
 namespace synapsys::network { class TemplateFetcher; }
 namespace synapsys::session { class ClientSession; }
-namespace synapsys::ui { class SettingsCard; class SettingsRow; }
+namespace synapsys::ui { class Chip; class SettingsCard; class SettingsRow; }
 
 class QCheckBox;
 class QComboBox;
@@ -114,8 +114,8 @@ private:
         QWidget* row = nullptr;
         QCheckBox* box = nullptr;
         QComboBox* kind = nullptr;
-        QLabel* info = nullptr;
-        QLabel* warn = nullptr;
+        synapsys::ui::Chip* info = nullptr;
+        synapsys::ui::Chip* warn = nullptr;
     };
 
     /**
@@ -169,9 +169,6 @@ private:
 
     /** @return The options the plan is made with. */
     synapsys::templates::Options options() const;
-
-    /** @return A small rounded label: muted, warning or danger. */
-    QLabel* chip(const QString& text, const char* tone, QWidget* parent) const;
 
     synapsys::session::ClientSession* session_;
     QStandardItemModel* channels_;

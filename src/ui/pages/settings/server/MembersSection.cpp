@@ -1,4 +1,5 @@
 #include "MembersSection.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/theme/Typography.h"
 
 #include "src/model/Role.h"
@@ -233,10 +234,7 @@ QWidget* MembersSection::buildListPane() {
         MemberFilterProxy::Filter::All, MemberFilterProxy::Filter::Online,
         MemberFilterProxy::Filter::Staff, MemberFilterProxy::Filter::Banned };
     for (auto f : filters) {
-        auto* chip = new QPushButton(chipRow);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
+        auto* chip = synapsys::ui::Chip::choice(QString(), chipRow);
         chip->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         chips_->addButton(chip, static_cast<int>(f));
         chipLayout->addWidget(chip);

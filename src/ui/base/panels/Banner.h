@@ -14,8 +14,14 @@ class QPushButton;
 
 namespace synapsys::ui {
 
-    /** @brief A banner's look: its ground, edge, words and icon colors (the "tone" style property). */
-    enum class Tone { Quiet, Info, Warning, Danger };
+    /** @brief A banner's or a chip's look: its ground, edge, words and icon colors (the "tone" style property). */
+    enum class Tone { Quiet, Info, Warning, Danger, Success };
+
+    /** @return @p tone's name in the style sheet. */
+    inline const char* toneName(Tone tone) {
+        constexpr const char* kNames[] = { "quiet", "info", "warning", "danger", "success" };
+        return kNames[static_cast<int>(tone)];
+    }
 
     /** @brief The banner skeleton; whoever shows it sets its look, words and buttons. */
     class Banner : public QFrame {

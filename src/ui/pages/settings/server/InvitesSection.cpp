@@ -1,4 +1,5 @@
 #include "InvitesSection.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/theme/Typography.h"
 
 #include "src/prefs/DateTimeFormat.h"
@@ -48,15 +49,6 @@ namespace {
         row->setLineAlignment(Qt::AlignVCenter);
         return row;
     }
-
-    /** @brief A chip of a group of lengths, one checked at a time. */
-    QPushButton* chip(const QString& text, QWidget* parent) {
-        auto* chip = new QPushButton(text, parent);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
-        return chip;
-    }
 }
 
 InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
@@ -88,7 +80,7 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
         {1440, tr("button.pause24Hours")}, {0, tr("button.pauseUntilResumed")},
     };
     for (const auto& [minutes, text] : pauseLengths) {
-        QPushButton* length = chip(text, pauseChips);
+        QPushButton* length = synapsys::ui::Chip::choice(text, pauseChips);
         pauseLengths_->addButton(length, minutes);
         pauseChips->addWidget(length);
     }
@@ -140,7 +132,7 @@ InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
         {168, tr("button.invite1Week")}, {720, tr("button.invite30Days")}, {kCustom, tr("button.inviteCustom")},
     };
     for (const auto& [hours, text] : lengths) {
-        QPushButton* length = chip(text, chips);
+        QPushButton* length = synapsys::ui::Chip::choice(text, chips);
         lengths_->addButton(length, hours);
         chips->addWidget(length);
     }

@@ -1,4 +1,5 @@
 #include "RolesView.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -291,9 +292,9 @@ void RolesView::rebuild() {
         name->ensurePolished();
         name->setFullText(g.name.toUpper());
         name->setToolTip(synapsys::ui::plainToolTip(g.name));
-        auto* chip = plain(g.mode == rm::Mode::One ? phrase("label.rolesModeOne")
-                           : g.mode == rm::Mode::UpTo ? phrase("label.rolesModeUpTo").arg(g.max) : phrase("label.rolesModeMany"),
-                           "rolesModeChip", box, false);
+        auto* chip = synapsys::ui::Chip::status(g.mode == rm::Mode::One ? phrase("label.rolesModeOne")
+                                                : g.mode == rm::Mode::UpTo ? phrase("label.rolesModeUpTo").arg(g.max) : phrase("label.rolesModeMany"),
+                                                synapsys::ui::Tone::Quiet, box);
         Shown shown;
         shown.status = plain(QString(), "rolesGroupStatus", box, false);
         head->addWidget(name, 0);

@@ -6,6 +6,7 @@
 
 #include "NotifyDialog.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/theme/ThemeColors.h"
 #include "NotifyMenus.h"
 
@@ -79,10 +80,7 @@ NotifyDialog::NotifyDialog(NotifySettings::Kind kind, const QString& id, const Q
     mute_ = new QButtonGroup(this);
     mute_->setExclusive(true);
     auto addChip = [&](const QString& text, int id) {
-        auto* chip = new QPushButton(text, this);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
+        auto* chip = synapsys::ui::Chip::choice(text, this);
         mute_->addButton(chip, id);
         chips->addWidget(chip);
         return chip;

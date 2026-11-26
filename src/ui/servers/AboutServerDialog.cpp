@@ -1,5 +1,6 @@
 #include "AboutServerDialog.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/rows/ServerIcon.h"
 
@@ -16,7 +17,7 @@ namespace {
     }
 
     /** @brief One row of the APOPTOSIS card: what, what it means, and a chip saying how it stands. */
-    QWidget* row(const QString& title, const QString& hint, const QString& chip, const char* chipKind, bool first,
+    QWidget* row(const QString& title, const QString& hint, const QString& chip, synapsys::ui::Tone tone, bool first,
                  QWidget* parent) {
         auto* w = new QFrame(parent);
         w->setObjectName("aboutRow");
@@ -37,10 +38,7 @@ namespace {
         h->addLayout(words, 1);
 
         if (!chip.isEmpty()) {
-            auto* c = new QLabel(chip, w);
-            c->setObjectName("codesChip");
-            c->setProperty("kind", QString::fromLatin1(chipKind));
-            h->addWidget(c, 0, Qt::AlignVCenter);
+            h->addWidget(synapsys::ui::Chip::status(chip, tone, w), 0, Qt::AlignVCenter);
         }
         return w;
     }
@@ -95,12 +93,12 @@ AboutServerDialog::AboutServerDialog(const Info& info, QWidget* parent) : QDialo
     heading->setObjectName("aboutCardHeading");
     c->addWidget(heading);
     if (info.codes == 1) {
-        c->addWidget(row(text("label.codes"), text("label.codesArmed"), text("chip.armed"), "on", true, card));
-        c->addWidget(row(text("label.unreached"), text("label.unreachedHint"), QString(), "", false, card));
+        c->addWidget(row(text("label.codes"), text("label.codesArmed"), text("chip.armed"), synapsys::ui::Tone::Info, true, card));
+        c->addWidget(row(text("label.unreached"), text("label.unreachedHint"), QString(), synapsys::ui::Tone::Quiet, false, card));
     } else if (info.codes == 0) {
-        c->addWidget(row(text("label.off"), text("label.offHint"), text("chip.off"), "off", true, card));
+        c->addWidget(row(text("label.off"), text("label.offHint"), text("chip.off"), synapsys::ui::Tone::Quiet, true, card));
     } else {
-        c->addWidget(row(text("label.unknown"), text("label.unknownHint"), QString(), "", true, card));
+        c->addWidget(row(text("label.unknown"), text("label.unknownHint"), QString(), synapsys::ui::Tone::Quiet, true, card));
     }
     v->addWidget(card);
 

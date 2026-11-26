@@ -1,5 +1,6 @@
 #include "TemplateSection.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/model/ChannelTypeInfo.h"
 #include "src/model/Role.h"
 #include "src/network/TemplateFetcher.h"
@@ -612,8 +613,10 @@ void TemplateSection::fillPreview() {
         h->addWidget(name);
 
         auto* chips = chipBox(row.row);
-        row.info = chip(QString(), "muted", chips);
-        row.warn = chip(QString(), "warn", chips);
+        row.info = synapsys::ui::Chip::status(QString(), synapsys::ui::Tone::Quiet, chips);
+        row.warn = synapsys::ui::Chip::status(QString(), synapsys::ui::Tone::Warning, chips);
+        row.info->hide();
+        row.warn->hide();
         chips->layout()->addWidget(row.info);
         chips->layout()->addWidget(row.warn);
         h->addStretch(1);
@@ -678,11 +681,11 @@ void TemplateSection::fillPreview() {
 
         auto* chips = chipBox(row);
         QLayout* chipRow = chips->layout();
-        if (templates::rolePermissions(draft_, role) & Administrator) chipRow->addWidget(chip(tr("label.templateChipAdministrator"), "danger", chips));
-        if (role.renamed) chipRow->addWidget(chip(tr("label.templateChipRenamed").arg(role.sourceName), "warn", chips));
-        if (role.divider) chipRow->addWidget(chip(tr("label.templateChipDivider"), "muted", chips));
-        if (role.dividerLike) chipRow->addWidget(chip(tr("label.templateChipDividerLike").arg(role.dividerName), "muted", chips));
-        if (role.hoist) chipRow->addWidget(chip(tr("label.templateChipHoist"), "muted", chips));
+        if (templates::rolePermissions(draft_, role) & Administrator) chipRow->addWidget(synapsys::ui::Chip::status(tr("label.templateChipAdministrator"), synapsys::ui::Tone::Danger, chips));
+        if (role.renamed) chipRow->addWidget(synapsys::ui::Chip::status(tr("label.templateChipRenamed").arg(role.sourceName), synapsys::ui::Tone::Warning, chips));
+        if (role.divider) chipRow->addWidget(synapsys::ui::Chip::status(tr("label.templateChipDivider"), synapsys::ui::Tone::Quiet, chips));
+        if (role.dividerLike) chipRow->addWidget(synapsys::ui::Chip::status(tr("label.templateChipDividerLike").arg(role.dividerName), synapsys::ui::Tone::Quiet, chips));
+        if (role.hoist) chipRow->addWidget(synapsys::ui::Chip::status(tr("label.templateChipHoist"), synapsys::ui::Tone::Quiet, chips));
         h->addStretch(1);
         addChipFlow(rowLayout, h, name, chips, { box, dot });
 
@@ -707,14 +710,6 @@ void TemplateSection::fillPreview() {
 
     filling_ = false;
     refresh();
-}
-
-QLabel* TemplateSection::chip(const QString& text, const char* tone, QWidget* parent) const {
-    auto* label = synapsys::ui::plainLabel(new QLabel(text, parent));
-    label->setObjectName("templateChip");
-    label->setProperty("tone", QString::fromLatin1(tone));
-    label->setVisible(!text.isEmpty());
-    return label;
 }
 
 templates::Options TemplateSection::options() const {
@@ -769,7 +764,7 @@ void TemplateSection::refresh() {
             }
             if (categoryOn && item.include && item.type == ChannelType::Rules) ++rulesChannels;
         }
-        row.info->setText(info.join(QStringLiteral(" · ")));
+        row.info->setText(synapsys::ui::literalMnemonic(info.join(QStringLiteral(" · "))));
         row.info->setVisible(!info.isEmpty());
 
         const bool posts = !item.isCategory() && categoryOn && item.include

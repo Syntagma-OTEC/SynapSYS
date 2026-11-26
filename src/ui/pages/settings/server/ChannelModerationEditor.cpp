@@ -1,5 +1,6 @@
 #include "ChannelModerationEditor.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/model/Role.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/base/TimeText.h"
@@ -83,10 +84,7 @@ ChannelModerationEditor::ChannelModerationEditor(synapsys::session::ClientSessio
     until_ = new QButtonGroup(this);
     for (int minutes : kLockChoices) {
         const QString text = minutes == 0 ? tr("button.lockUntilUnlocked") : synapsys::ui::TimeText::shortLength(minutes * 60000);
-        auto* chip = new QPushButton(text, chips);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
+        auto* chip = synapsys::ui::Chip::choice(text, chips);
         until_->addButton(chip, minutes);
         chipFlow->addWidget(chip);
     }

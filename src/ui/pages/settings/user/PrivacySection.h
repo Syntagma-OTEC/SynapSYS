@@ -21,6 +21,7 @@ class QPushButton;
 class QVBoxLayout;
 
 namespace synapsys::ui {
+    class Chip;
     class SettingsCard;
     class SettingsRow;
 
@@ -111,7 +112,7 @@ namespace synapsys::ui {
         QFrame* apoptosisAdvice_ = nullptr;
         QLabel* apoptosisAdviceText_ = nullptr;
         SettingsCard* apoptosisGroup_ = nullptr;
-        QLabel* armedChip_ = nullptr;
+        Chip* armedChip_ = nullptr;
         SettingsRow* armedRow_ = nullptr;
         SettingsRow* ownRow_ = nullptr;
         SettingsRow* newRow_ = nullptr;

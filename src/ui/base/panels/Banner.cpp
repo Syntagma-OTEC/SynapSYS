@@ -19,8 +19,7 @@
 namespace synapsys::ui {
 
 namespace {
-    constexpr const char* kToneNames[] = { "quiet", "info", "warning", "danger" };
-    constexpr const char* kIconInks[] = { "text-muted", "chip-on-text", "warning-icon", "danger" };
+    constexpr const char* kIconInks[] = { "text-muted", "chip-on-text", "warning-icon", "danger", "status-online" };
 }
 
 Banner::Banner(const QString& objectName, QWidget* parent) : QFrame(parent) {
@@ -58,7 +57,7 @@ void Banner::setLook(Tone tone, QStringView icon, int iconSize) {
     icon_->setFixedSize(iconSize, iconSize);
 
     // The parts too, so each rule can name its part and tone.
-    const char* name = kToneNames[static_cast<int>(tone)];
+    const char* name = toneName(tone);
     setStyleProperty(this, "tone", name);
     for (QWidget* part : findChildren<QWidget*>()) setStyleProperty(part, "tone", name);
     paintIcon();

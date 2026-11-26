@@ -1421,7 +1421,7 @@ void TestPages::recoveryByPhraseChecksThePhrase() {
 
     QPushButton* chip = nullptr;
     for (auto* b : form->findChildren<QPushButton*>())
-        if (b->property("class") == "chip" && !b->isChecked()) chip = b;
+        if (b->objectName() == QLatin1String("chip") && !b->isChecked()) chip = b;
     QVERIFY(chip);
     QTest::mouseClick(chip, Qt::LeftButton);
 

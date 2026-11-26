@@ -1,4 +1,5 @@
 #include "ReflexesSection.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/BoldSafe.h"
 
@@ -58,15 +59,6 @@ namespace {
     private:
         std::function<void()> open_;
     };
-
-    /** @brief A chip of the list, its tone setting its colours. */
-    QLabel* chip(const QString& text, const QString& tone, QWidget* parent) {
-        auto* l = new QLabel(text, parent);
-        l->setObjectName(QStringLiteral("reflexChip"));
-        l->setProperty("tone", tone);
-        l->setTextFormat(Qt::PlainText);
-        return l;
-    }
 }
 
 ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session::ClientSession* session, QWidget* parent)
@@ -341,11 +333,8 @@ QWidget* ReflexesSection::buildList() {
     auto* filters = new FlowRow(page, 6);
     filters->setObjectName(QStringLiteral("reflexFilters"));
     for (QPushButton** b : { &allChip_, &eventsChip_, &commandsChip_, &actionsChip_, &schedulesChip_ }) {
-        *b = new QPushButton(page);
-        (*b)->setProperty("class", "chip");
-        (*b)->setCheckable(true);
+        *b = synapsys::ui::Chip::choice(QString(), page);
         (*b)->setAutoExclusive(true);
-        (*b)->setCursor(Qt::PointingHandCursor);
         connect(*b, &QPushButton::clicked, this, &ReflexesSection::filterRows);
         filters->addWidget(*b);
     }
@@ -533,8 +522,9 @@ void ReflexesSection::showRows() {
         title->setObjectName(QStringLiteral("reflexRowName"));
         title->setTextFormat(Qt::PlainText);
         flow->addWidget(title);
-        flow->addWidget(chip(rx::kindLabel(kind), QString(), line));
-        if (!pause.isEmpty()) flow->addWidget(chip(pause, rx::pauseEndsByItself(r) ? QStringLiteral("warn") : QStringLiteral("stop"), line));
+        flow->addWidget(synapsys::ui::Chip::status(rx::kindLabel(kind), synapsys::ui::Tone::Quiet, line));
+        if (!pause.isEmpty())
+            flow->addWidget(synapsys::ui::Chip::status(pause, rx::pauseEndsByItself(r) ? synapsys::ui::Tone::Warning : synapsys::ui::Tone::Danger, line));
         middle->addWidget(line);
 
         auto* summary = new ElidedLabel(row);

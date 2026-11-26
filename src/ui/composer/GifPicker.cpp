@@ -1,4 +1,5 @@
 #include "GifPicker.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "src/store/GifFavorites.h"
@@ -324,14 +325,10 @@ GifPicker::GifPicker(GifService* gifs, QWidget* parent)
 {
     resize(420, 480);
 
-    favoritesChip_ = new QPushButton(tr("label.favorites"), this);
-    trendingChip_ = new QPushButton(tr("label.trending"), this);
-    for (QPushButton* chip : { favoritesChip_, trendingChip_ }) {
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
-        chip->setFocusPolicy(Qt::NoFocus);
-    }
+    favoritesChip_ = synapsys::ui::Chip::choice(tr("label.favorites"), this);
+    trendingChip_ = synapsys::ui::Chip::choice(tr("label.trending"), this);
+    favoritesChip_->setFocusPolicy(Qt::NoFocus);
+    trendingChip_->setFocusPolicy(Qt::NoFocus);
 
     grid_ = new GifGrid(this);
 

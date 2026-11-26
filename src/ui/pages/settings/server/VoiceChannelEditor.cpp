@@ -1,5 +1,6 @@
 #include "VoiceChannelEditor.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/widgets/FlowLayout.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/pages/settings/SettingsCard.h"
@@ -33,10 +34,7 @@ VoiceChannelEditor::VoiceChannelEditor(QWidget* parent) : QWidget(parent) {
     bitrate_ = new QButtonGroup(this);
     bitrate_->setExclusive(true);
     for (const int kbps : kBitrates) {
-        auto* chip = new QPushButton(tr("label.voiceKbps").arg(kbps), chips);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
+        auto* chip = synapsys::ui::Chip::choice(tr("label.voiceKbps").arg(kbps), chips);
         bitrate_->addButton(chip, kbps);
         flow->addWidget(chip);
     }
@@ -69,10 +67,7 @@ VoiceChannelEditor::VoiceChannelEditor(QWidget* parent) : QWidget(parent) {
     videoCap_->setExclusive(true);
     const QString capNames[] = { tr("label.streamCap720p30"), tr("label.streamCap1080p30"), tr("label.streamCap1080p60") };
     for (int i = 0; i < 3; ++i) {
-        auto* chip = new QPushButton(capNames[i], caps);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
+        auto* chip = synapsys::ui::Chip::choice(capNames[i], caps);
         videoCap_->addButton(chip, i);
         capFlow->addWidget(chip);
     }

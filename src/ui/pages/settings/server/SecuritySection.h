@@ -13,9 +13,8 @@
 
 #include <QWidget>
 
-class QLabel;
-
 namespace synapsys::ui {
+    class Chip;
     class SettingsRow;
 }
 
@@ -36,6 +35,6 @@ private:
     void refreshStatus();
 
     synapsys::ui::SettingsRow* statusRow_ = nullptr;
-    QLabel* statusChip_ = nullptr;
+    synapsys::ui::Chip* statusChip_ = nullptr;
     bool armed_ = false;
 };

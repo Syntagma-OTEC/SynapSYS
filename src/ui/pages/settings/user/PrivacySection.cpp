@@ -5,6 +5,7 @@
  */
 
 #include "PrivacySection.h"
+#include "src/ui/base/widgets/Chip.h"
 #include "src/ui/base/Avatars.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/pages/settings/SettingsCard.h"
@@ -88,8 +89,7 @@ PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(k
 
     // The account's Apoptosis Code: whether it is armed here, and the ways to change it.
     apoptosisGroup_ = new SettingsCard(this);
-    armedChip_ = new QLabel(apoptosisGroup_);
-    armedChip_->setObjectName(QStringLiteral("codesChip"));
+    armedChip_ = synapsys::ui::Chip::status(QString(), synapsys::ui::Tone::Quiet, apoptosisGroup_);
     armedRow_ = apoptosisGroup_->addRow(armedChip_);
     chooseOwn_ = settingsButton("primary", apoptosisGroup_);
     ownRow_ = apoptosisGroup_->addRow(chooseOwn_);
@@ -290,7 +290,7 @@ void PrivacySection::refreshApoptosis() {
     apoptosisGroup_->setTitle(tr("label.groupApoptosis"), tr("label.groupApoptosisHint"));
 
     armedChip_->setText(armed_ ? tr("chip.armed") : tr("chip.notArmed"));
-    synapsys::ui::setStyleProperty(armedChip_, "kind", armed_ ? QStringLiteral("on") : QStringLiteral("off"));
+    armedChip_->setTone(armed_ ? synapsys::ui::Tone::Info : synapsys::ui::Tone::Quiet);
     armedRow_->setText(tr("label.apoptosisHere"),
                                                   armed_ ? tr("label.apoptosisArmedHint") : tr("label.apoptosisOffHint"));
 

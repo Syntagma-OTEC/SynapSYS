@@ -3904,18 +3904,6 @@ QLabel#rolesGroupName {
     background: transparent;
 }
 
-QLabel#rolesModeChip {
-    background-color: @hover-surface@;
-    color: @text-primary@;
-    border: 1px solid @border-hover@;
-    border-radius: 10px;
-    padding: 0px 8px;
-    min-height: 18px;
-    max-height: 18px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
-}
-
 QLabel#rolesGroupStatus {
     color: @text-muted@;
     font-size: @type-meta-size@;
@@ -4141,27 +4129,6 @@ QLabel#gifStatus,
 QLabel#memberNote,
 QLabel#memberEmpty {
     color: @text-faint@;
-}
-
-QPushButton[class="chip"] {
-    background-color: transparent;
-    color: @text-muted@;
-    border: 1px solid @border@;
-    border-radius: 10px;
-    padding: 3px 12px;
-    min-height: 16px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
-}
-
-QPushButton[class="chip"]:hover {
-    background-color: @hover-surface@;
-}
-
-QPushButton[class="chip"]:checked {
-    background-color: @accent@;
-    border-color: @accent@;
-    color: @selected-text@;
 }
 
 QHeaderView::section {
@@ -4618,15 +4585,6 @@ QFrame#settingsCard QLabel#memberName {
     font-weight: @type-heading-weight@;
 }
 
-QWidget#memberChips QPushButton[class="chip"] {
-    padding: 3px 8px;
-}
-
-QFrame#settingsCard QPushButton[class="chip"] {
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
-
 QFrame#settingsCard QWidget#settingsRow[newest="true"] {
     background-color: @hover-surface@;
 }
@@ -4673,10 +4631,6 @@ QFrame#settingsCard QLineEdit[number="true"]:focus {
     min-height: 30px;
     max-height: 30px;
     padding: 0 10px;
-}
-
-QFrame#settingsCard QLabel#templateChip[tone="muted"] {
-    background-color: @hover-surface@;
 }
 
 QFrame#settingsCard QLabel#templateDot[tone="muted"] {
@@ -5071,27 +5025,6 @@ QLabel#templateFooter {
     color: @text-primary@;
 }
 
-QLabel#templateChip {
-    color: @text-muted@;
-    background-color: @hover-surface@;
-    border-radius: 9px;
-    padding: 1px 7px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
-}
-
-QLabel#templateChip[tone="warn"] {
-    color: @status-idle@;
-    background-color: transparent;
-    border: 1px solid @status-idle@;
-}
-
-QLabel#templateChip[tone="danger"] {
-    color: @danger@;
-    background-color: transparent;
-    border: 1px solid @danger@;
-}
-
 QLabel#templateDot {
     background-color: @text-muted@;
     border-radius: 3px;
@@ -5290,35 +5223,6 @@ QLabel#aboutRowHint {
     color: @text-muted@;
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;
-}
-
-/* Held at 22 px whatever the font, so the 11 px radius is always half of
-   it: Qt draws square corners when a radius is more than half the height. */
-QLabel#codesChip {
-    border-radius: 11px;
-    padding: 0 9px;
-    min-height: 20px;
-    max-height: 20px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
-}
-
-QLabel#codesChip[kind="on"] {
-    background-color: @chip-on-surface@;
-    color: @chip-on-text@;
-    border: 1px solid @chip-on-border@;
-}
-
-QLabel#codesChip[kind="off"] {
-    background-color: @hover-surface@;
-    color: @text-primary@;
-    border: 1px solid @border-hover@;
-}
-
-QLabel#codesChip[kind="danger"] {
-    background-color: @chip-danger-surface@;
-    color: @chip-danger-text@;
-    border: 1px solid @chip-danger-border@;
 }
 
 /* The Apoptosis Code step: what it does, the code, and the notes around it. */
@@ -5604,7 +5508,6 @@ QLabel#reflexRowRuns {
     color: @text-primary@;
 }
 
-QLabel#reflexChip,
 QLabel#reflexKind {
     background-color: @hover-surface@;
     color: @text-muted@;
@@ -5613,16 +5516,6 @@ QLabel#reflexKind {
     padding: 1px 7px;
     font-size: @type-badge-size@;
     font-weight: @type-badge-weight@;
-}
-
-QLabel#reflexChip[tone="warn"] {
-    color: @status-idle@;
-    border-color: @status-idle@;
-}
-
-QLabel#reflexChip[tone="stop"] {
-    color: @danger@;
-    border-color: @danger@;
 }
 
 QLabel#reflexNoteDot {
@@ -6069,25 +5962,6 @@ QPushButton#reflexHistoryHead {
     padding: 0px;
     min-height: 22px;
     text-align: left;
-}
-
-QLabel#reflexChip[tone="done"] {
-    color: @status-online@;
-    border-color: @status-online@;
-}
-
-QLabel#reflexChip[tone="waiting"] {
-    color: @text-primary@;
-}
-
-QLabel#reflexChip[tone="failed"] {
-    color: @danger@;
-    border-color: @danger@;
-}
-
-QLabel#reflexChip[tone="skipped"],
-QLabel#reflexChip[tone="stopped"] {
-    color: @text-faint@;
 }
 
 /* A test: a line per part, a mark for how it would go, a message as it would read. */
@@ -6537,15 +6411,6 @@ QFrame#settingsCard QLabel#deviceName {
     font-weight: @type-heading-weight@;
 }
 
-QFrame#settingsCard QLabel#deviceThisPill {
-    background-color: @border-hover@;
-    color: @text-bright@;
-    border-radius: 4px;
-    padding: 0 6px;
-    font-size: @type-badge-size@;
-    font-weight: @type-badge-weight@;
-}
-
 QFrame#settingsCard QLabel#deviceSub,
 QFrame#settingsCard QLabel#devicesHint {
     color: @text-muted@;
@@ -6623,30 +6488,79 @@ QWidget#newMessageChips {
     background: transparent;
 }
 
-QPushButton#chip,
-QPushButton#chip:focus {
-    background-color: @bg-elevated@;
+/* Every chip: a choice, a server, a status. 26 px (a status 20), round ends, Badge words. */
+QPushButton#chip {
+    background-color: transparent;
+    color: @text-muted@;
     border: 1px solid @border@;
     border-radius: 13px;
-    padding: 0;
-    min-height: 0;
+    padding: 0px 12px;
+    min-height: 0px;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
 }
 
-QPushButton#chip:hover,
-QPushButton#chip[on="true"] {
+QPushButton#chip[picture="true"] {
+    padding: 0px;
+}
+
+QPushButton#chip:hover {
     background-color: @hover-surface@;
-    border: 1px solid @text-disabled@;
+}
+
+QPushButton#chip:checked,
+QPushButton#chip[on="true"] {
+    background-color: @accent@;
+    border-color: @accent@;
+    color: @selected-text@;
 }
 
 QPushButton#chip:focus {
     border: 2px solid @accent-hover@;
 }
 
+QPushButton#chip[status="true"] {
+    border-radius: 10px;
+    padding: 0px 8px;
+}
+
+QPushButton#chip[tone="quiet"] {
+    background-color: @hover-surface@;
+    border-color: transparent;
+    color: @text-primary@;
+}
+
+QPushButton#chip[tone="info"] {
+    background-color: @chip-on-surface@;
+    border-color: @chip-on-border@;
+    color: @chip-on-text@;
+}
+
+QPushButton#chip[tone="warning"] {
+    border-color: @status-idle@;
+    color: @status-idle@;
+}
+
+QPushButton#chip[tone="danger"] {
+    background-color: @chip-danger-surface@;
+    border-color: @chip-danger-border@;
+    color: @chip-danger-text@;
+}
+
+QPushButton#chip[tone="success"] {
+    border-color: @status-online@;
+    color: @status-online@;
+}
+
 QLabel#chipText {
     background: transparent;
     color: @text-primary@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
+    font-size: @type-badge-size@;
+    font-weight: @type-badge-weight@;
+}
+
+QPushButton#chip[on="true"] QLabel#chipText {
+    color: @selected-text@;
 }
 
 QFrame#newMessageIdentity {

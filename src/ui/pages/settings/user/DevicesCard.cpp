@@ -1,5 +1,6 @@
 #include "DevicesCard.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/controllers/devices/DevicesController.h"
 #include "src/controllers/devices/LinkController.h"
 #include "src/sync/SyncLogController.h"
@@ -298,10 +299,7 @@ void DevicesCard::rebuild() {
             top->addWidget(name, device.thisDevice ? 0 : 1);
         }
         if (device.thisDevice && !editing) {
-            auto* pill = new QLabel(cardText("label.thisDevice"), row);
-            pill->setObjectName("deviceThisPill");
-            pill->setFixedHeight(18);
-            top->addWidget(pill, 0, Qt::AlignVCenter);
+            top->addWidget(synapsys::ui::Chip::status(cardText("label.thisDevice"), synapsys::ui::Tone::Quiet, row), 0, Qt::AlignVCenter);
         }
         if (!editing && device.thisDevice) top->addStretch(1);
         words->addLayout(top);

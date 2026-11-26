@@ -1,5 +1,6 @@
 #include "TimeoutDialog.h"
 
+#include "src/ui/base/widgets/Chip.h"
 #include "src/model/Role.h"
 #include "src/prefs/DateTimeFormat.h"
 
@@ -36,10 +37,7 @@ TimeoutDialog::TimeoutDialog(const QString& shownName, QWidget* parent) : QDialo
         {synapsys::model::kTimeoutMaxSeconds, tr("button.timeout28Days")},
     };
     for (const auto& [seconds, text] : lengths) {
-        auto* chip = new QPushButton(text, this);
-        chip->setProperty("class", "chip");
-        chip->setCheckable(true);
-        chip->setCursor(Qt::PointingHandCursor);
+        auto* chip = synapsys::ui::Chip::choice(text, this);
         lengths_->addButton(chip, seconds);
         chips->addWidget(chip);
     }
