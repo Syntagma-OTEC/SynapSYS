@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include <QWidget>
+#include "src/ui/base/panels/SettingsSection.h"
 
 #include <functional>
 
@@ -30,9 +30,11 @@ namespace synapsys::ui { class SettingsCard; }
  * @class InvitesSection
  * @brief Asks how long a code should last, then lists the codes the server minted.
  */
-class InvitesSection : public QWidget {
+class InvitesSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
+    QString intro() const override { return tr("label.inviteSingleUse"); }
+
     /**
      * @brief Builds the section.
      * @param parent Parent widget.
@@ -81,7 +83,7 @@ public:
     void onPauseFailed(const QString& error);
 
     /** @brief The connection ended: a request on its way gets no answer, so its button is let go again. */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
 signals:
     /**

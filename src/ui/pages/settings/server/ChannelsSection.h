@@ -24,11 +24,11 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
 #include "src/ui/sidebar/ChannelTreeRoles.h"
-
-#include <QWidget>
 
 #include <QStandardItemModel>
 #include <QColor>
@@ -60,7 +60,7 @@ class ChannelsSection;
  * @class ChannelsSection
  * @brief Edits the channel tree and submits the result as one batch.
  */
-class ChannelsSection : public QWidget
+class ChannelsSection : public synapsys::ui::SettingsSection
 {
     Q_OBJECT
 
@@ -82,7 +82,7 @@ public:
     VoiceChannelEditor* voiceEditor() const { return voice_; }
 
     /** @return Whether there are changes not yet sent: in the tree, its permissions, or the Overview's moderation. */
-    bool hasUnsavedChanges() const;
+    bool hasUnsavedChanges() const override;
 
     /**
      * @brief Whether an item may be moved under a parent.
@@ -130,7 +130,7 @@ public:
      * What the server holds is shown again, as after a refused batch, and the
      * changes kept here for the tree are dropped; nothing is told it failed.
      */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
     /**
      * @brief Selects a category or channel, as if it had been clicked.

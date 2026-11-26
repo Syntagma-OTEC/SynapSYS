@@ -137,7 +137,7 @@ namespace {
 }
 
 MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent)
-    : QWidget(parent), model_(model), session_(session), currentUserId_(session->user().userId())
+    : SettingsSection(parent), model_(model), session_(session), currentUserId_(session->user().userId())
 {
     setObjectName("membersSection");
     setMinimumHeight(460);

@@ -6,9 +6,9 @@
 
 #pragma once
 
-#include "src/store/NotifySettings.h"
+#include "src/ui/base/panels/SettingsSection.h"
 
-#include <QWidget>
+#include "src/store/NotifySettings.h"
 
 #include <functional>
 
@@ -28,7 +28,7 @@ namespace synapsys::ui {
      * @class NotificationsSection
      * @brief The Notifications page of the user settings; all of it kept on this device.
      */
-    class NotificationsSection : public QWidget {
+    class NotificationsSection : public SettingsSection {
         Q_OBJECT
 
     public:
@@ -43,7 +43,7 @@ namespace synapsys::ui {
         /** @brief The two columns (settings, muted list), for the page to stack when narrow. */
         QBoxLayout* columns() const { return columns_; }
 
-        void retranslate();
+        void retranslate() override;
 
     private:
         void rebuildMuted();

@@ -22,7 +22,7 @@
 #include <QVBoxLayout>
 
 PlexusTabs::PlexusTabs(PlexusSection* links, HubSection* hubs, QWidget* parent)
-    : QWidget(parent), linksPage_(links), hubsPage_(hubs) {
+    : SettingsSection(parent), linksPage_(links), hubsPage_(hubs) {
     setObjectName(QStringLiteral("plexusTabs"));
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
@@ -123,4 +123,17 @@ void PlexusTabs::changeEvent(QEvent* event) {
         refreshCounts();
     }
     if (event) QWidget::changeEvent(event);
+}
+
+void PlexusTabs::retranslate() {
+    linksPage_->retranslate();
+}
+
+void PlexusTabs::onConnectionEnded() {
+    linksPage_->onConnectionEnded();
+    hubsPage_->onConnectionEnded();
+}
+
+QString PlexusTabs::intro() const {
+    return linksPage_->countText();
 }

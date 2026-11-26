@@ -16,7 +16,8 @@
 
 #pragma once
 
-#include <QWidget>
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QHash>
 #include <QJsonObject>
 #include <QVector>
@@ -43,7 +44,7 @@ class ToggleSwitch;
  * @class RolesSection
  * @brief Role editor over the session's role list.
  */
-class RolesSection : public QWidget {
+class RolesSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     /**

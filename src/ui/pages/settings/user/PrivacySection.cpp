@@ -64,7 +64,7 @@ namespace {
     }
 }
 
-PrivacySection::PrivacySection(QWidget* parent) : QWidget(parent), shownLimit_(kPage) {
+PrivacySection::PrivacySection(QWidget* parent) : SettingsSection(parent), shownLimit_(kPage) {
     setObjectName(QStringLiteral("privacySection"));
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);

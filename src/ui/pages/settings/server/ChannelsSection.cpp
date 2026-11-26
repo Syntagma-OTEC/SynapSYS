@@ -349,7 +349,7 @@ void ChannelsSection::buildEditor() {
 
 ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session,
                                  AdminUserModel* members, QWidget *parent)
-    : QWidget(parent)
+    : SettingsSection(parent)
     , ui(new Ui::ChannelsSection)
     , sourceModel(sourceModelPtr)
     , session_(session)

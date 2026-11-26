@@ -176,7 +176,7 @@ namespace {
 }
 
 RolesSection::RolesSection(synapsys::session::ClientSession* session, QWidget* parent)
-    : QWidget(parent), session_(session)
+    : SettingsSection(parent), session_(session)
 {
     setObjectName("rolesSection");
     setMinimumHeight(480);

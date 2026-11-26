@@ -58,7 +58,7 @@ namespace {
     }
 }
 
-LimitsSection::LimitsSection(QWidget* parent) : QWidget(parent) {
+LimitsSection::LimitsSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName("limitsSection");
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);

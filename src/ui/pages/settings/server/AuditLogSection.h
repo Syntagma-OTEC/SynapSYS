@@ -13,12 +13,13 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QDate>
 #include <QHash>
 #include <QJsonObject>
 #include <QStringList>
 #include <QVector>
-#include <QWidget>
 
 class QAbstractItemModel;
 class QBoxLayout;
@@ -31,7 +32,7 @@ class QVBoxLayout;
  * @class AuditLogSection
  * @brief Pages through the audit log, as the server sends it.
  */
-class AuditLogSection : public QWidget
+class AuditLogSection : public synapsys::ui::SettingsSection
 {
     Q_OBJECT
 
@@ -142,7 +143,7 @@ private:
     void updateStatus();
 
     /** @brief Sets every string. */
-    void retranslate();
+    void retranslate() override;
 
     QAbstractItemModel* members_ = nullptr;
 

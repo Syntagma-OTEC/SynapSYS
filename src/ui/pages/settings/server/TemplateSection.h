@@ -16,12 +16,13 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include "src/model/ChannelType.h"
 #include "src/model/Template.h"
 #include "src/content/TemplateImport.h"
 
 #include <QVector>
-#include <QWidget>
 
 namespace synapsys::network { class TemplateFetcher; }
 namespace synapsys::session { class ClientSession; }
@@ -43,11 +44,13 @@ class ToggleSwitch;
  * @class TemplateSection
  * @brief Reads a template, previews it and asks for the import.
  */
-class TemplateSection : public QWidget
+class TemplateSection : public synapsys::ui::SettingsSection
 {
     Q_OBJECT
 
 public:
+    QString intro() const override { return tr("label.templateIntro"); }
+
     /** @brief Where the last step's links lead. */
     enum class Next { Members, Channels, Invites };
 
@@ -165,7 +168,7 @@ private:
     /** @brief Back to the first step, emptied. */
     void reset();
 
-    void retranslate();
+    void retranslate() override;
 
     /** @return The options the plan is made with. */
     synapsys::templates::Options options() const;

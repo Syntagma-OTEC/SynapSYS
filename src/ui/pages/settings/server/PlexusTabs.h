@@ -7,8 +7,9 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QSizePolicy>
-#include <QWidget>
 
 class QPushButton;
 class QStackedWidget;
@@ -19,7 +20,7 @@ class HubSection;
  * @class PlexusTabs
  * @brief The links and the hubs, one at a time.
  */
-class PlexusTabs : public QWidget {
+class PlexusTabs : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     /** @param links The links page. @param hubs The hubs page. Both are taken over. */
@@ -33,6 +34,10 @@ public:
 
     /** @brief The tabs' counts again. */
     void refreshCounts();
+
+    void retranslate() override;
+    void onConnectionEnded() override;
+    QString intro() const override;
 
     QPushButton* linksTab() const { return links_; }
     QPushButton* hubsTab() const { return hubs_; }

@@ -301,9 +301,7 @@ private:
     QLineEdit*      displayNameEdit_ = nullptr;
     QLabel*         displayNameNote_ = nullptr;
 
-    /** @brief The headings and sections of the list, by number. */
-    int userHeading_       = -1;
-    int appHeading_        = -1;
+    /** @brief The sections of the list, by number. */
     int profileSection_    = -1;
     int securitySection_   = -1;
     int privacySection_    = -1;
@@ -383,9 +381,6 @@ private:
 
     /** @brief BLOCKED ADDRESSES under Requests from other servers (17g-3b): linked servers' people blocked, with Unblock. */
     void rebuildPlexusBlocked();
-
-    /** @brief Sets the line under each section's title. */
-    void refreshIntros();
 
     /** @brief Takes what the profile fields hold now as what is saved. */
     void takeProfileBaseline();

@@ -33,6 +33,8 @@ class QVBoxLayout;
 
 namespace synapsys::ui {
 
+    class SettingsSection;
+
     class PageShade;
 
     /**
@@ -56,25 +58,22 @@ namespace synapsys::ui {
          */
         void setNavHeader(QWidget* header);
 
-        /**
-         * @brief Adds a heading over the sections added after it.
-         * @param text The heading, already translated.
-         * @param title true for the name the whole list is about, as a server's, drawn larger and as it is written.
-         * @return Its number, for setHeadingText().
-         */
-        int addHeading(const QString& text, bool title = false);
+        /** @brief Adds a heading over the sections added after it; @p key is translated in the page's context, now and on a language switch. */
+        void addHeading(const char* key);
 
         /**
          * @brief Adds a section, listed under the last heading.
          *
          * The first one added is shown first.
          *
-         * @param content What it shows; the page takes ownership of it.
-         * @param title Its name in the list and its heading when shown, already translated.
+         * @param content What it shows; the page takes ownership of it. A SettingsSection is retranslated, asked for
+         *        unsaved changes and told when the connection ends, by the page.
+         * @param key Its name in the list and its heading when shown, a key in the page's context.
          * @param icon The icon beside its name in the list, by name (see iconPath()); empty for none.
+         * @param introKey The line under its title, a key in the page's context, when the section has no intro().
          * @return Its number, for setSectionTitle() and setCurrentSection().
          */
-        int addSection(QWidget* content, const QString& title, const QString& icon = {});
+        int addSection(QWidget* content, const char* key, const QString& icon = {}, const char* introKey = nullptr);
 
         /**
          * @brief Sets the line under the title that says what a section is for.
@@ -92,8 +91,14 @@ namespace synapsys::ui {
          */
         void setSectionWide(int section);
 
-        /** @brief Says the search field's words again in the current language. */
-        void retranslateSearch();
+        /** @brief Says the search field, the headings, the titles and the intros again in the current language; each SettingsSection retranslates. */
+        void retranslateNav();
+
+        /** @return Whether any SettingsSection holds edits not saved yet. */
+        bool hasUnsavedChanges() const;
+
+        /** @brief Tells every SettingsSection the connection ended. */
+        void onConnectionEnded();
 
         /**
          * @brief Puts a row's panes one under the other while the sections are narrower than @p below.
@@ -117,13 +122,6 @@ namespace synapsys::ui {
          * @return The button, owned by the page; connect to its clicked().
          */
         QPushButton* addAction(const QString& text, bool destructive = false);
-
-        /**
-         * @brief Renames a heading, as after a language switch.
-         * @param heading Its number, from addHeading().
-         * @param text The heading.
-         */
-        void setHeadingText(int heading, const QString& text);
 
         /**
          * @brief Renames a section, in the list and in the heading if it is shown.
@@ -285,6 +283,23 @@ namespace synapsys::ui {
 
         /** @brief See currentSection(). */
         int current_ = -1;
+
+        /** @brief Each heading's key, by number. */
+        QVector<const char*> headingKeys_;
+
+        /** @brief What each section is retranslated and asked from, by number. */
+        struct SectionKeys {
+            const char* title = nullptr;
+            const char* intro = nullptr;
+            SettingsSection* part = nullptr;
+        };
+        QVector<SectionKeys> keys_;
+
+        /** @return @p key in the page's own context. */
+        QString pageText(const char* key) const;
+
+        /** @brief Sets a section's intro: its own words, or its intro key's. */
+        void refreshIntro(int section);
     };
 
 }

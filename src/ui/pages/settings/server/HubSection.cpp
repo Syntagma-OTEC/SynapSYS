@@ -78,7 +78,7 @@ namespace {
     }
 }
 
-HubSection::HubSection(QWidget* parent) : QWidget(parent) {
+HubSection::HubSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName(QStringLiteral("hubSection"));
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);

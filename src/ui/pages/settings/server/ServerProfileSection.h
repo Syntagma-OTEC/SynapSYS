@@ -6,9 +6,10 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QJsonObject>
 #include <QPixmap>
-#include <QWidget>
 
 class QLabel;
 class QLineEdit;
@@ -27,7 +28,7 @@ namespace synapsys::ui { class SaveBar; }
  * is sent and makes the picture itself; what it then tells everyone comes
  * back here through setProfile(), and that is what the fields show.
  */
-class ServerProfileSection : public QWidget {
+class ServerProfileSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 
 public:
@@ -54,13 +55,13 @@ public:
     void onRefused(const QString& error);
 
     /** @brief The connection ended: a save on its way gets no answer. */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
     /** @return Whether something is changed and not saved. */
-    bool hasUnsavedChanges() const;
+    bool hasUnsavedChanges() const override;
 
     /** @brief Says it again in the current language. */
-    void retranslate();
+    void retranslate() override;
 
 signals:
     /** @brief Save changes: {name?, motd?, picture? ("" to remove), still? (with a GIF)}. */

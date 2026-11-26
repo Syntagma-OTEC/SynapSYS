@@ -241,19 +241,20 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     updateProfilePicturePreview();
 
     // What belongs to the account, then what belongs to this device.
-    userHeading_     = addHeading(tr("label.navUserSettings"));
-    profileSection_  = addSection(ui->profileSection, tr("label.tabProfile"), QStringLiteral("user"));
-    securitySection_ = addSection(ui->securitySection, tr("label.tabSecurity"), QStringLiteral("lock"));
+    addHeading(QT_TR_NOOP("label.navUserSettings"));
+    profileSection_  = addSection(ui->profileSection, QT_TR_NOOP("label.tabProfile"), QStringLiteral("user"), QT_TR_NOOP("label.introProfile"));
+    securitySection_ = addSection(ui->securitySection, QT_TR_NOOP("label.tabSecurity"), QStringLiteral("lock"), QT_TR_NOOP("label.introSecurity"));
     privacy_         = new synapsys::ui::PrivacySection(this);
-    privacySection_  = addSection(privacy_, tr("label.tabPrivacy"), QStringLiteral("shield"));
-    appHeading_      = addHeading(tr("label.navAppSettings"));
-    displaySection_  = addSection(displayContent_, tr("label.tabDisplay"), QStringLiteral("image"));
-    chatSection_     = addSection(chatContent_, tr("label.tabChat"), QStringLiteral("dm"));
+    privacySection_  = addSection(privacy_, QT_TR_NOOP("label.tabPrivacy"), QStringLiteral("shield"), QT_TR_NOOP("label.introPrivacy"));
+    addHeading(QT_TR_NOOP("label.navAppSettings"));
+    displaySection_  = addSection(displayContent_, QT_TR_NOOP("label.tabDisplay"), QStringLiteral("image"), QT_TR_NOOP("label.introDisplay"));
+    chatSection_     = addSection(chatContent_, QT_TR_NOOP("label.tabChat"), QStringLiteral("dm"), QT_TR_NOOP("label.introChat"));
     notifications_   = new synapsys::ui::NotificationsSection(this);
-    notificationsSection_ = addSection(notifications_, tr("label.tabNotifications"), QStringLiteral("bell"));
+    notificationsSection_ = addSection(notifications_, QT_TR_NOOP("label.tabNotifications"), QStringLiteral("bell"),
+                                       QT_TR_NOOP("label.introNotifications"));
     voice_           = new synapsys::ui::VoiceSection(this);
-    voiceSection_    = addSection(voice_, tr("label.tabVoice"), QStringLiteral("mic"));
-    aboutSection_    = addSection(aboutContent_, tr("label.tabAbout"), QStringLiteral("info"));
+    voiceSection_    = addSection(voice_, QT_TR_NOOP("label.tabVoice"), QStringLiteral("mic"));
+    aboutSection_    = addSection(aboutContent_, QT_TR_NOOP("label.tabAbout"), QStringLiteral("info"), QT_TR_NOOP("label.introAbout"));
 
     // The password rules follow the width Security's scroll area has.
     for (QObject* up = ui->securitySection->parent(); up; up = up->parent()) {
@@ -286,7 +287,6 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     connect(privacy_, &synapsys::ui::PrivacySection::removeExtraRequested, this, [this] {
         Overlay::openSelfTitled(new CodePasswordDialog(CodePasswordDialog::Change::RemoveExtra, this->socketManager, auth_), this);
     });
-    refreshIntros();
 
 
     addSeparator();
@@ -327,9 +327,8 @@ void UserSettingsPage::holdPictureFields() {
 void UserSettingsPage::retranslate() {
     ui->retranslateUi(form_);
     refreshFormCards();
-    refreshIntros();
+    retranslateNav();
     profileBar_->retranslate();
-    retranslateSearch();
 
     changeBannerButton_->setText(tr("label.changeBannerButton"));
     removeBannerButton_->setText(tr("label.removeBannerButton"));
@@ -342,17 +341,6 @@ void UserSettingsPage::retranslate() {
     displayNameNote_->setText(tr("label.displayNameNote"));
     holdPictureFields();
 
-    setHeadingText(userHeading_, tr("label.navUserSettings"));
-    setHeadingText(appHeading_, tr("label.navAppSettings"));
-    setSectionTitle(profileSection_, tr("label.tabProfile"));
-    setSectionTitle(securitySection_, tr("label.tabSecurity"));
-    setSectionTitle(privacySection_, tr("label.tabPrivacy"));
-    privacy_->retranslate();
-    setSectionTitle(displaySection_, tr("label.tabDisplay"));
-    setSectionTitle(chatSection_, tr("label.tabChat"));
-    setSectionTitle(notificationsSection_, tr("label.tabNotifications"));
-    setSectionTitle(voiceSection_, tr("label.tabVoice"));
-    setSectionTitle(aboutSection_, tr("label.tabAbout"));
 
     refreshAboutText();
     disconnectButton_->setText(tr("button.navDisconnect"));
@@ -378,8 +366,6 @@ void UserSettingsPage::retranslate() {
     timeBox_->setItemText(0, tr("label.time24h"));
     timeBox_->setItemText(1, tr("label.time12h"));
     displayNote_->setText(tr("label.displayDeviceOnly"));
-
-    notifications_->retranslate();
 
     previewGroup_->setTitle(tr("label.groupLinkPreviews"));
     previewRow_->setText(tr("label.linkPreviewsEnabled"), tr("label.linkPreviewsNote"));
@@ -1547,16 +1533,6 @@ void UserSettingsPage::refreshFormCards() {
     plexusLinked_->setAccessibleName(tr("label.plexusRequestsLinked"));
     plexusFriends_->setAccessibleName(tr("label.plexusRequestsFriends"));
     plexusOff_->setAccessibleName(tr("label.plexusRequestsOff"));
-}
-
-void UserSettingsPage::refreshIntros() {
-    setSectionIntro(profileSection_, tr("label.introProfile"));
-    setSectionIntro(securitySection_, tr("label.introSecurity"));
-    setSectionIntro(privacySection_, tr("label.introPrivacy"));
-    setSectionIntro(displaySection_, tr("label.introDisplay"));
-    setSectionIntro(chatSection_, tr("label.introChat"));
-    setSectionIntro(notificationsSection_, tr("label.introNotifications"));
-    setSectionIntro(aboutSection_, tr("label.introAbout"));
 }
 
 void UserSettingsPage::takeProfileBaseline() {

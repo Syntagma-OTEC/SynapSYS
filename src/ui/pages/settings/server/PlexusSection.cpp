@@ -166,7 +166,7 @@ namespace {
     }
 }
 
-PlexusSection::PlexusSection(QWidget* parent) : QWidget(parent) {
+PlexusSection::PlexusSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName("plexusSection");
 
     auto* column = new QVBoxLayout(this);

@@ -103,7 +103,7 @@ private:
     double threshold_ = -50.0;
 };
 
-VoiceSection::VoiceSection(QWidget* parent) : QWidget(parent) {
+VoiceSection::VoiceSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName(QStringLiteral("voiceSection"));
     const voice::VoiceOptions options = voice::settings::options();
 

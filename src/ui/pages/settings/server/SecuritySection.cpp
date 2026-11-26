@@ -8,7 +8,7 @@
 
 using synapsys::ui::SettingsCard;
 
-SecuritySection::SecuritySection(QWidget* parent) : QWidget(parent) {
+SecuritySection::SecuritySection(QWidget* parent) : SettingsSection(parent) {
     setObjectName("securitySection");
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);

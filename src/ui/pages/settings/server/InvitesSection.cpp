@@ -51,7 +51,7 @@ namespace {
     }
 }
 
-InvitesSection::InvitesSection(QWidget* parent) : QWidget(parent) {
+InvitesSection::InvitesSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName("invitesSection");
 
     auto* v = new QVBoxLayout(this);

@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include "src/model/ChannelType.h"
 
 #include "ReflexPages.h"
@@ -17,7 +19,6 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
-#include <QWidget>
 
 class QBoxLayout;
 class QLabel;
@@ -31,7 +32,7 @@ namespace synapsys::controller { class ReflexController; }
 
 namespace synapsys::session { class ClientSession; }
 
-class ReflexesSection : public QWidget {
+class ReflexesSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     ReflexesSection(QStandardItemModel* channels, synapsys::session::ClientSession* session, QWidget* parent = nullptr);
@@ -46,10 +47,9 @@ public:
     void setController(synapsys::controller::ReflexController* controller);
 
     /** @return Whether leaving now would lose changes made in the editor. */
-    bool hasUnsavedChanges() const;
+    bool hasUnsavedChanges() const override;
 
-    /** @return What reflexes are, in a line: the page's intro, under its title. */
-    static QString introText();
+    QString intro() const override;
 
 public slots:
     void onList(const QJsonArray& reflexes, bool pausedAll, int limit);
@@ -62,7 +62,7 @@ public slots:
     void onActionFailed(const QString& error);
 
     /** @brief The connection ended: a save on its way gets no answer, so the editor is let go again. */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
 signals:
     void requestList();

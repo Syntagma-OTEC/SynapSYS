@@ -86,28 +86,27 @@ ServerSettingsPage::ServerSettingsPage(const QString& serverName, QStandardItemM
     stackWhenNarrow(static_cast<QBoxLayout*>(roles_->layout()), kPanesSideBySide);
     stackWhenNarrow(static_cast<QBoxLayout*>(members_->layout()), kPanesSideBySide);
 
-    // Grouped by what they are about: the server as a whole, people, channels, automation, safety.
-    serverHeading_   = addHeading(tr("label.navGroupServer"));
-    profileSection_  = addSection(profile_, tr("label.navServerProfile"), QStringLiteral("id"));
-    templateSection_ = addSection(templates_, tr("label.navTemplate"), QStringLiteral("export"));
-    peopleHeading_   = addHeading(tr("label.navGroupPeople"));
-    membersSection_  = addSection(members_, tr("label.navMembers"), QStringLiteral("members"));
-    rolesSection_    = addSection(roles_, tr("label.navRoles"), QStringLiteral("roles"));
-    invitesSection_  = addSection(invites_, tr("label.navInvites"), QStringLiteral("ticket"));
-    channelsHeading_ = addHeading(tr("label.navGroupChannels"));
-    channelsSection_ = addSection(channels_, tr("label.navChannels"), QStringLiteral("channel-types/text"));
-    expressionsSection_ = addSection(expressions_, tr("label.navExpressions"), QStringLiteral("react"));
-    automationHeading_ = addHeading(tr("label.navGroupAutomation"));
-    reflexesSection_ = addSection(reflexes_, tr("label.navReflexes"), QStringLiteral("bolt"));
+    // Grouped by what they are about: the server as a whole, people, channels, automation, network, safety.
+    addHeading(QT_TR_NOOP("label.navGroupServer"));
+    profileSection_  = addSection(profile_, QT_TR_NOOP("label.navServerProfile"), QStringLiteral("id"), QT_TR_NOOP("label.introServerProfile"));
+    templateSection_ = addSection(templates_, QT_TR_NOOP("label.navTemplate"), QStringLiteral("export"));
+    addHeading(QT_TR_NOOP("label.navGroupPeople"));
+    membersSection_  = addSection(members_, QT_TR_NOOP("label.navMembers"), QStringLiteral("members"), QT_TR_NOOP("label.introMembers"));
+    rolesSection_    = addSection(roles_, QT_TR_NOOP("label.navRoles"), QStringLiteral("roles"), QT_TR_NOOP("label.introRoles"));
+    invitesSection_  = addSection(invites_, QT_TR_NOOP("label.navInvites"), QStringLiteral("ticket"));
+    addHeading(QT_TR_NOOP("label.navGroupChannels"));
+    channelsSection_ = addSection(channels_, QT_TR_NOOP("label.navChannels"), QStringLiteral("channel-types/text"), QT_TR_NOOP("label.introChannels"));
+    expressionsSection_ = addSection(expressions_, QT_TR_NOOP("label.navExpressions"), QStringLiteral("react"));
+    addHeading(QT_TR_NOOP("label.navGroupAutomation"));
+    reflexesSection_ = addSection(reflexes_, QT_TR_NOOP("label.navReflexes"), QStringLiteral("bolt"));
     // The servers this one is linked with: a wide table, given all the room beside the list.
-    networkHeading_  = addHeading(tr("label.navGroupNetwork"));
-    plexusSection_   = addSection(plexusTabs_, tr("label.navPlexus"), QStringLiteral("plexus"));
+    addHeading(QT_TR_NOOP("label.navGroupNetwork"));
+    plexusSection_   = addSection(plexusTabs_, QT_TR_NOOP("label.navPlexus"), QStringLiteral("plexus"));
     setSectionWide(plexusSection_);
-    safetyHeading_   = addHeading(tr("label.navGroupSafety"));
-    securitySection_ = addSection(security_, tr("label.navSecurity"), QStringLiteral("lock"));
-    auditLogSection_ = addSection(auditLog_, tr("label.navAuditLog"), QStringLiteral("history"));
-    limitsSection_   = addSection(limits_, tr("label.navLimits"), QStringLiteral("database"));
-    refreshIntros();
+    addHeading(QT_TR_NOOP("label.navGroupSafety"));
+    securitySection_ = addSection(security_, QT_TR_NOOP("label.navSecurity"), QStringLiteral("lock"), QT_TR_NOOP("label.introSecurity"));
+    auditLogSection_ = addSection(auditLog_, QT_TR_NOOP("label.navAuditLog"), QStringLiteral("history"), QT_TR_NOOP("label.introAuditLog"));
+    limitsSection_   = addSection(limits_, QT_TR_NOOP("label.navLimits"), QStringLiteral("database"));
 
     connect(channels_, &ChannelsSection::requestChannelUpdate, this, &ServerSettingsPage::requestChannelUpdate);
     connect(roles_, &RolesSection::requestRoleManage, this, &ServerSettingsPage::requestRoleManage);
@@ -161,16 +160,6 @@ bool ServerSettingsPage::updatePermissions() {
     return hasVisibleSection();
 }
 
-void ServerSettingsPage::onConnectionEnded() {
-    channels_->onConnectionEnded();
-    invites_->onConnectionEnded();
-    limits_->onConnectionEnded();
-    reflexes_->onConnectionEnded();
-    plexus_->onConnectionEnded();
-    hubs_->onConnectionEnded();
-    profile_->onConnectionEnded();
-}
-
 void ServerSettingsPage::setServerProfile(const QString& name, const QString& motd, const QString& stillBase64,
                                           const QString& gifBase64) {
     profile_->setProfile(name, motd, stillBase64, gifBase64);
@@ -219,8 +208,7 @@ void ServerSettingsPage::showSection(Section section) {
 }
 
 bool ServerSettingsPage::canClose() {
-    if (leaveConfirmed_ || !(channels_->hasUnsavedChanges() || roles_->hasUnsavedChanges() || reflexes_->hasUnsavedChanges()
-                             || limits_->hasUnsavedChanges() || profile_->hasUnsavedChanges())) return true;
+    if (leaveConfirmed_ || !hasUnsavedChanges()) return true;
 
     synapsys::ui::askToConfirm(this, tr("messageBox.unsavedChanges.title"), tr("messageBox.unsavedChanges.body"), [this] {
         leaveConfirmed_ = true;
@@ -230,46 +218,6 @@ bool ServerSettingsPage::canClose() {
 }
 
 void ServerSettingsPage::retranslate() {
-    setSectionTitle(channelsSection_, tr("label.navChannels"));
-    setSectionTitle(rolesSection_, tr("label.navRoles"));
-    setSectionTitle(membersSection_, tr("label.navMembers"));
-    setSectionTitle(invitesSection_, tr("label.navInvites"));
-    setSectionTitle(reflexesSection_, tr("label.navReflexes"));
-    setSectionTitle(plexusSection_, tr("label.navPlexus"));
-    plexus_->retranslate();
-    setSectionTitle(auditLogSection_, tr("label.navAuditLog"));
-    setSectionTitle(expressionsSection_, tr("label.navExpressions"));
-    setSectionTitle(limitsSection_, tr("label.navLimits"));
-    setSectionTitle(securitySection_, tr("label.navSecurity"));
-    setSectionTitle(templateSection_, tr("label.navTemplate"));
-    setSectionTitle(profileSection_, tr("label.navServerProfile"));
-    profile_->retranslate();
-
-    setHeadingText(peopleHeading_, tr("label.navGroupPeople"));
-    setHeadingText(channelsHeading_, tr("label.navGroupChannels"));
-    setHeadingText(automationHeading_, tr("label.navGroupAutomation"));
-    setHeadingText(networkHeading_, tr("label.navGroupNetwork"));
-    setHeadingText(safetyHeading_, tr("label.navGroupSafety"));
-    setHeadingText(serverHeading_, tr("label.navGroupServer"));
     subtitle_->setText(tr("label.serverSettingsSubtitle"));
-    refreshIntros();
-    retranslateSearch();
-}
-
-void ServerSettingsPage::refreshIntros() {
-    // The sections that say what they are for themselves keep their own line.
-    setSectionIntro(membersSection_, tr("label.introMembers"));
-    setSectionIntro(rolesSection_, tr("label.introRoles"));
-    setSectionIntro(channelsSection_, tr("label.introChannels"));
-    setSectionIntro(auditLogSection_, tr("label.introAuditLog"));
-    setSectionIntro(reflexesSection_, ReflexesSection::introText());
-    setSectionIntro(plexusSection_, plexus_->countText());
-    setSectionIntro(securitySection_, tr("label.introSecurity"));
-    setSectionIntro(profileSection_, tr("label.introServerProfile"));
-
-    // Pages that said what they are for in a line of their own say it here, in their own words.
-    setSectionIntro(invitesSection_, QCoreApplication::translate("InvitesSection", "label.inviteSingleUse"));
-    setSectionIntro(expressionsSection_, QCoreApplication::translate("ExpressionsSection", "label.expressionsIntro"));
-    setSectionIntro(limitsSection_, QCoreApplication::translate("LimitsSection", "label.limitsIntro"));
-    setSectionIntro(templateSection_, QCoreApplication::translate("TemplateSection", "label.templateIntro"));
+    retranslateNav();
 }

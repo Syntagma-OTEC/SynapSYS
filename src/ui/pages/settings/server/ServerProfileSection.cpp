@@ -77,7 +77,7 @@ namespace {
     }
 }
 
-ServerProfileSection::ServerProfileSection(QWidget* parent) : QWidget(parent) {
+ServerProfileSection::ServerProfileSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName(QStringLiteral("serverProfileSection"));
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);

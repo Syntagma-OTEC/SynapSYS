@@ -16,10 +16,11 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include "src/model/Expressions.h"
 
 #include <QJsonObject>
-#include <QWidget>
 
 #include <functional>
 
@@ -35,9 +36,11 @@ namespace synapsys::ui { class SettingsCard; }
  * @class ExpressionsSection
  * @brief The server's emoji and stickers: a card of each, with what can be done to them.
  */
-class ExpressionsSection : public QWidget {
+class ExpressionsSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
+    QString intro() const override { return tr("label.expressionsIntro"); }
+
     using NameForId = std::function<QString(quint64)>;
 
     /** @param session Whose limits say how many there may be. */

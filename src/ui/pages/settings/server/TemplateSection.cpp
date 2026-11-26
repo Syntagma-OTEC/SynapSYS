@@ -124,7 +124,7 @@ namespace {
 }
 
 TemplateSection::TemplateSection(synapsys::session::ClientSession* session, QStandardItemModel* channels, QWidget* parent)
-    : QWidget(parent), session_(session), channels_(channels) {
+    : SettingsSection(parent), session_(session), channels_(channels) {
     setObjectName("templateSection");
 
     // Before the steps: the text box's handlers reach it.

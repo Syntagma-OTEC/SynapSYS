@@ -1,8 +1,8 @@
 #pragma once
 
-#include <QVector>
+#include "src/ui/base/panels/SettingsSection.h"
 
-#include <QWidget>
+#include <QVector>
 
 #include <functional>
 
@@ -31,7 +31,7 @@ namespace synapsys::ui {
      * Camera comes with streaming channels (14f); whisper, broadcast and
      * priority keys with rooms (14d).
      */
-    class VoiceSection : public QWidget {
+    class VoiceSection : public SettingsSection {
         Q_OBJECT
 
     public:
@@ -44,7 +44,7 @@ namespace synapsys::ui {
          */
         void attach(voice::VoiceEngine* engine, std::function<void()> apply);
 
-        void retranslate();
+        void retranslate() override;
 
     protected:
         void showEvent(QShowEvent* event) override;

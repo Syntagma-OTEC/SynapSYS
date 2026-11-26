@@ -17,12 +17,13 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QJsonObject>
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
 #include <QVector>
-#include <QWidget>
 
 class ElidedLabel;
 class QDialog;
@@ -37,7 +38,7 @@ class QVBoxLayout;
  * @class PlexusSection
  * @brief The links to other servers, as the server keeps them.
  */
-class PlexusSection : public QWidget {
+class PlexusSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     /** @brief A link's state, as the page shows it. */
@@ -95,7 +96,7 @@ public:
     void onFrame(quint32 magic, const QJsonObject& obj);
 
     /** @brief The connection ended: what was asked gets no answer, and the list is asked for again once back. */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
     /** @brief "4 of 64 links", for the line under the section's title; empty before the list came. */
     QString countText() const;
@@ -104,7 +105,7 @@ public:
     void setHomeName(const QString& home);
 
     /** @brief Says its words again in the current language. */
-    void retranslate();
+    void retranslate() override;
 
     /** @return The links as last shown. */
     const QVector<Link>& links() const { return links_; }

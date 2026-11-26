@@ -12,9 +12,9 @@
 
 #pragma once
 
-#include <QSet>
+#include "src/ui/base/panels/SettingsSection.h"
 
-#include <QWidget>
+#include <QSet>
 
 #include <functional>
 
@@ -44,7 +44,7 @@ namespace synapsys::ui {
  * @class MembersSection
  * @brief Lists every account and offers the actions the actor's role allows.
  */
-class MembersSection : public QWidget {
+class MembersSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     /**

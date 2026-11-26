@@ -198,7 +198,7 @@ namespace {
 }
 
 AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
-    : QWidget(parent), members_(members) {
+    : SettingsSection(parent), members_(members) {
     setObjectName("auditLogSection");
 
     auto* v = new QVBoxLayout(this);

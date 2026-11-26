@@ -5,8 +5,9 @@
  */
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QJsonObject>
-#include <QWidget>
 
 #include <functional>
 
@@ -32,7 +33,7 @@ namespace synapsys::ui {
      * The list is the server's, as BlockedUsers holds it, and follows it as it
      * changes on any device; names and pictures come from the member list.
      */
-    class PrivacySection : public QWidget {
+    class PrivacySection : public SettingsSection {
         Q_OBJECT
 
     public:
@@ -52,7 +53,7 @@ namespace synapsys::ui {
         void setLookup(Lookup lookup);
 
         /** @brief Says everything again in the current language. */
-        void retranslate();
+        void retranslate() override;
 
         /**
          * @brief Shows the account's Apoptosis Code as the server last said, and whether the server arms it.

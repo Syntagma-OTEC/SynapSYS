@@ -65,13 +65,6 @@ public:
     bool updatePermissions();
 
     /**
-     * @brief The connection ended: what the sections sent and waited on gets no answer, so each is let go again.
-     *
-     * Their pages are kept open across a reconnect.
-     */
-    void onConnectionEnded();
-
-    /**
      * @brief Renames the header over the list.
      * @param serverName The server's name.
      */
@@ -214,16 +207,6 @@ private:
     /** @brief Draws the badge again, for a new name, picture or screen. */
     void refreshBadge();
 
-    /** @brief The headings the sections are grouped under. */
-    int peopleHeading_     = -1;
-    int channelsHeading_   = -1;
-    int automationHeading_ = -1;
-    int networkHeading_    = -1;
-    int safetyHeading_     = -1;
-    int serverHeading_     = -1;
-
-    /** @brief Sets the line under the title of the sections that have no intro of their own. */
-    void refreshIntros();
     int channelsSection_ = -1;
     int rolesSection_    = -1;
     int membersSection_  = -1;

@@ -806,7 +806,7 @@ namespace {
     class TestSettings : public SettingsPage {
     public:
         TestSettings() : SettingsPage("settings") {
-            user = addHeading("User settings");
+            addHeading("User settings");
             profileField = new QLineEdit;
             profile = addSection(profileField, "Profile");
 
@@ -814,13 +814,13 @@ namespace {
             tall->setMinimumHeight(3000);
             security = addSection(tall, "Security");
 
-            app = addHeading("App settings");
+            addHeading("App settings");
             display = addSection(new QLabel("Display"), "Display");
 
             addSeparator();
             disconnect = addAction("Disconnect");
         }
-        int user, app, profile, security, display;
+        int profile, security, display;
         QLineEdit* profileField;
         QWidget* tall;
         QPushButton* disconnect;
@@ -876,13 +876,15 @@ void TestPages::settingsRenamesForALanguageSwitch() {
     pages->open(page);
     page->setSectionTitle(page->profile, "Profil");
     page->setSectionTitle(page->display, "Anzeige");
-    page->setHeadingText(page->user, "Benutzereinstellungen");
-
     QCOMPARE(page->title(), QString("Profil"));
     QVERIFY(entry(page, "Anzeige"));
 
+    // A language switch reads every title and heading again from its key.
+    page->retranslateNav();
+    QCOMPARE(page->title(), QString("Profile"));
+    QVERIFY(entry(page, "Display"));
     bool headed = false;
-    for (auto* l : page->findChildren<QLabel*>("navHeading")) headed |= l->text() == "Benutzereinstellungen";
+    for (auto* l : page->findChildren<QLabel*>("navHeading")) headed |= l->text() == "User settings";
     QVERIFY(headed);
 }
 
@@ -1768,7 +1770,8 @@ void TestPages::settingsHeadingsAreText() {
     // A heading can be a server's name.
     auto* page = new SettingsPage("settings", Scope::Session);
     const QString name = QStringLiteral("<img src=\"file:///etc/passwd\">Syntagma");
-    const int heading = page->addHeading(name);
+    static const QByteArray key = name.toUtf8();  // Keys live as long as the page, as literals do.
+    page->addHeading(key.constData());
     page->addSection(new QWidget, "Overview");
 
     pages->open(page);
@@ -1777,8 +1780,8 @@ void TestPages::settingsHeadingsAreText() {
         QCOMPARE(l->text(), name);
     }
 
-    page->setHeadingText(heading, QStringLiteral("<b>Other</b>"));
-    QCOMPARE(page->findChild<QLabel*>("navHeading")->text(), QString("<b>Other</b>"));
+    page->retranslateNav();
+    QCOMPARE(page->findChild<QLabel*>("navHeading")->textFormat(), Qt::PlainText);
     QCOMPARE(page->findChild<QLabel*>("pageTitle")->textFormat(), Qt::PlainText);
 }
 

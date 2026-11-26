@@ -11,14 +11,14 @@
 
 #pragma once
 
-#include <QWidget>
+#include "src/ui/base/panels/SettingsSection.h"
 
 namespace synapsys::ui {
     class Chip;
     class SettingsRow;
 }
 
-class SecuritySection : public QWidget {
+class SecuritySection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     /**

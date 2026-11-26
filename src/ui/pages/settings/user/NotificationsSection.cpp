@@ -60,7 +60,7 @@ namespace {
     }
 }
 
-NotificationsSection::NotificationsSection(QWidget* parent) : QWidget(parent) {
+NotificationsSection::NotificationsSection(QWidget* parent) : SettingsSection(parent) {
     setObjectName(QStringLiteral("notificationsSection"));
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);

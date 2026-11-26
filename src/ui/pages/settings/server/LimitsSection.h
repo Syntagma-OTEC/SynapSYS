@@ -11,9 +11,10 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include <QHash>
 #include <QJsonObject>
-#include <QWidget>
 
 class QLabel;
 class QLineEdit;
@@ -29,9 +30,11 @@ namespace synapsys::ui {
  * @class LimitsSection
  * @brief One row per server setting: what it is, its default, and a number; one save bar for all of them.
  */
-class LimitsSection : public QWidget {
+class LimitsSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
+    QString intro() const override { return tr("label.limitsIntro"); }
+
     /**
      * @brief Builds the section, waiting for the server's settings.
      * @param parent Parent widget.
@@ -55,10 +58,10 @@ public:
      *
      * What was typed stays in its fields; saving it again sends it again.
      */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
     /** @return Whether a value differs from the saved one, for leaving the page. */
-    bool hasUnsavedChanges() const;
+    bool hasUnsavedChanges() const override;
 
     /** @brief Whether the user is the owner: what lets reflexes make channels is theirs alone to change. */
     void setOwner(bool owner);

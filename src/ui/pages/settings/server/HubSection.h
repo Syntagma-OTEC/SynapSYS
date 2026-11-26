@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "src/ui/base/panels/SettingsSection.h"
+
 #include "src/network/wire/HubWire.h"
 
 #include <QDialog>
@@ -20,7 +22,6 @@
 #include <QPointer>
 #include <QSet>
 #include <QStringList>
-#include <QWidget>
 
 #include <functional>
 
@@ -37,7 +38,7 @@ class HubMoveDialog;
  * @class HubSection
  * @brief The Hubs tab of Settings › Plexus.
  */
-class HubSection : public QWidget {
+class HubSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     explicit HubSection(QWidget* parent = nullptr);
@@ -49,7 +50,7 @@ public:
     void onFrame(quint32 magic, const QJsonObject& obj);
 
     /** @brief The connection ended: what is shown may be stale, asked for again when shown. */
-    void onConnectionEnded();
+    void onConnectionEnded() override;
 
     /** @brief This server's name, for its own rows. */
     void setHomeName(const QString& home);

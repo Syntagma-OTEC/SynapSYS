@@ -1,4 +1,5 @@
 #include "SettingsPage.h"
+#include "src/ui/base/panels/SettingsSection.h"
 
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Style.h"
@@ -191,7 +192,7 @@ SettingsPage::SettingsPage(const QString& key, Scope scope, QWidget* parent)
         }
         openFirstFound();
     });
-    retranslateSearch();
+    retranslateNav();
 
     auto* side = new QWidget;
     side->setObjectName("pageNavSide");
@@ -234,27 +235,25 @@ void SettingsPage::setNavHeader(QWidget* header) {
     navSideLayout_->insertWidget(0, header);
 }
 
-int SettingsPage::addHeading(const QString& text, bool title) {
-    // A heading can be a server's own name: shown as it is, never as markup.
-    auto* heading = synapsys::ui::plainLabel(new QLabel(text, nav_));
-    heading->setObjectName(title ? "navTitle" : "navHeading");
+void SettingsPage::addHeading(const char* key) {
+    auto* heading = synapsys::ui::plainLabel(new QLabel(pageText(key), nav_));
+    heading->setObjectName("navHeading");
 
-    // Group headings in capitals, written in sentence case; a name stays as it is written.
-    if (!title) {
-        QFont capitals = heading->font();
-        capitals.setCapitalization(QFont::AllUppercase);
-        heading->setFont(capitals);
-    }
+    // In capitals, written in sentence case.
+    QFont capitals = heading->font();
+    capitals.setCapitalization(QFont::AllUppercase);
+    heading->setFont(capitals);
 
     // Space above every heading but a first one.
     if (navLayout_->count() > 0) navLayout_->addSpacing(kHeadingAbove);
     navLayout_->addWidget(heading);
     headings_.append(heading);
-    return headings_.size() - 1;
+    headingKeys_.append(key);
 }
 
-int SettingsPage::addSection(QWidget* content, const QString& title, const QString& icon) {
+int SettingsPage::addSection(QWidget* content, const char* key, const QString& icon, const char* introKey) {
     BusyScope::breathe();
+    const QString title = pageText(key);
     // Each section scrolls by itself, so a tall one never pushes the page out of the window.
     auto* scroll = new QScrollArea(stack_);
     scroll->setObjectName("pageSection");
@@ -317,6 +316,8 @@ int SettingsPage::addSection(QWidget* content, const QString& title, const QStri
     listed_.append(true);
     headingOf_.append(headings_.size() - 1);
     intros_.append(intro);
+    keys_.append({ key, introKey, qobject_cast<SettingsSection*>(content) });
+    refreshIntro(section);
 
     if (current_ < 0) setCurrentSection(section);
     return section;
@@ -338,10 +339,6 @@ QPushButton* SettingsPage::addAction(const QString& text, bool destructive) {
     button->setProperty("destructive", destructive);
     navLayout_->addWidget(button);
     return button;
-}
-
-void SettingsPage::setHeadingText(int heading, const QString& text) {
-    if (heading >= 0 && heading < headings_.size()) headings_[heading]->setText(text);
 }
 
 void SettingsPage::setSectionTitle(int section, const QString& title) {
@@ -382,10 +379,36 @@ void SettingsPage::setSectionIntro(int section, const QString& text) {
     intros_[section]->setVisible(!text.isEmpty());
 }
 
-void SettingsPage::retranslateSearch() {
+void SettingsPage::retranslateNav() {
     searchTexts_.clear();
     search_->setPlaceholderText(QCoreApplication::translate("SettingsPage", "placeholder.searchSettings"));
     search_->setAccessibleName(search_->placeholderText());
+
+    for (int heading = 0; heading < headings_.size(); ++heading) headings_[heading]->setText(pageText(headingKeys_[heading]));
+    for (int section = 0; section < keys_.size(); ++section) {
+        if (keys_[section].part) keys_[section].part->retranslate();
+        setSectionTitle(section, pageText(keys_[section].title));
+        refreshIntro(section);
+    }
+}
+
+bool SettingsPage::hasUnsavedChanges() const {
+    return std::any_of(keys_.cbegin(), keys_.cend(), [](const SectionKeys& k) { return k.part && k.part->hasUnsavedChanges(); });
+}
+
+void SettingsPage::onConnectionEnded() {
+    for (const SectionKeys& k : std::as_const(keys_))
+        if (k.part) k.part->onConnectionEnded();
+}
+
+QString SettingsPage::pageText(const char* key) const {
+    return QCoreApplication::translate(metaObject()->className(), key);
+}
+
+void SettingsPage::refreshIntro(int section) {
+    const SectionKeys& k = keys_.at(section);
+    const QString own = k.part ? k.part->intro() : QString();
+    setSectionIntro(section, !own.isEmpty() ? own : k.intro ? pageText(k.intro) : QString());
 }
 
 QString SettingsPage::searchableText(const QWidget* widget) {

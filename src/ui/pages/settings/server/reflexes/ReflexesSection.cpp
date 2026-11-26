@@ -62,7 +62,7 @@ namespace {
 }
 
 ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session::ClientSession* session, QWidget* parent)
-    : QWidget(parent), channels_(channels), session_(session) {
+    : SettingsSection(parent), channels_(channels), session_(session) {
     setObjectName(QStringLiteral("reflexesSection"));
 
     auto* v = new QVBoxLayout(this);
@@ -82,7 +82,7 @@ ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session
     bv->setSpacing(10);
 
     // The two things done from here, in the tabs' row, left of the search. What reflexes
-    // are is the page's intro line, under its title, as on every other page (introText()).
+    // are is the page's intro line, under its title, as on every other page (intro()).
     auto* actions = new QWidget(browse_);
     actions->setObjectName(QStringLiteral("reflexTopActions"));
     auto* actionRow = new QHBoxLayout(actions);
@@ -316,7 +316,7 @@ bool ReflexesSection::hasUnsavedChanges() const {
     return pages_->currentWidget() != browse_ && editor_->dirty();
 }
 
-QString ReflexesSection::introText() {
+QString ReflexesSection::intro() const {
     return rx::text("label.sectionIntro");
 }
 
