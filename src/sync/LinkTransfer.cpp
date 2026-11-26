@@ -2,6 +2,7 @@
 #include "src/crypto/SecretWipe.h"
 
 #include "src/crypto/DeviceIdentity.h"
+#include "src/store/SealedAccountStore.h"
 #include "src/vault/LocalVault.h"
 #include "src/shared/SecureProtocol.h"
 #include "SyncItems.h"
@@ -121,15 +122,11 @@ std::optional<LinkTransfer::Kind> LinkTransfer::kindOf(const QString& name, cons
 
     // The account id is 32 upper-case hex digits (checked): safe inside a pattern.
     const QString a = accountId;
-    static const QString perAccount = QStringLiteral(
-        "dm_peers|dm_unread|saved_messages|member_notes|favourite_channels|notify_settings|read_state|plexus_peers|friends");
-
     if (name == QStringLiteral("dm_identity_%1.json").arg(a)) return Kind::Identity;
     if (name == QStringLiteral("dm_account_keys_%1.json").arg(a)) return Kind::AccountKeys;
 
-    const QRegularExpression store(QStringLiteral("\\A(?:%1)_%2\\.json\\z").arg(perAccount, a));
     const QRegularExpression perPeer(QStringLiteral("\\A(?:dm_history|dm_conv)_%1_(?:[0-9]{1,20}|r[0-9a-f]{32}-[0-9]{1,20})\\.json\\z").arg(a));
-    if (store.match(name).hasMatch() || perPeer.match(name).hasMatch()) return Kind::Store;
+    if (SealedStores::linkFiles(a).contains(name) || perPeer.match(name).hasMatch()) return Kind::Store;
 
     const QRegularExpression gif(QStringLiteral("\\Agifs/%1/(?:index|[0-9a-f]{64})\\.json\\z").arg(a));
     if (gif.match(name).hasMatch()) return Kind::Gif;

@@ -69,6 +69,9 @@ namespace synapsys::controller {
         /** @brief Opens the account's record (its vault is open). */
         void open();
 
+        /** @return The file @p accountId's friends record is sealed in. */
+        static QString pathFor(const QString& accountId);
+
         /** @brief Forgets everything in memory (sign-out); offline goes to those this account shared with first. */
         void close();
 

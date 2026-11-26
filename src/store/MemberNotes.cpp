@@ -16,7 +16,7 @@
 
 namespace synapsys::network {
 
-MemberNotes::MemberNotes() : SealedAccountStore(&MemberNotes::pathFor) {}
+MemberNotes::MemberNotes() : SealedAccountStore({ &MemberNotes::pathFor, true }) {}
 
 MemberNotes& MemberNotes::instance() {
     static MemberNotes notes;

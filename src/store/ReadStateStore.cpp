@@ -1,10 +1,11 @@
 #include "ReadStateStore.h"
+#include "SealedAccountStore.h"
 
 #include "src/model/Ids.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/vault/LocalVault.h"
 
 #include <QDebug>
-#include <QFile>
 #include <QJsonObject>
 
 namespace synapsys::network {
@@ -13,12 +14,14 @@ QString ReadStateStore::pathFor(const QString& accountId) {
     return LocalVault::accountFile(QStringLiteral("read_state_"), accountId);
 }
 
+namespace {
+    const bool kLinked = SealedStores::addFile({ &ReadStateStore::pathFor, true });
+}
+
 ReadStateStore::ReadStateStore(const QString& accountId)
     : path_(pathFor(accountId))
 {
-    if (!QFile::exists(path_)) return;
-
-    const QJsonObject channels = LocalVault::readJson(path_).value("channels").toObject();
+    const QJsonObject channels = synapsys::utils::DevicePrivateFile::read(path_).object().value("channels").toObject();
     for (auto it = channels.constBegin(); it != channels.constEnd() && positions_.size() < kMaxChannels; ++it) {
         const QString id = it.value().toString();
         if (model::ids::isDecimalId(it.key()) && model::ids::isDecimalId(id)) positions_.insert(it.key(), id);
@@ -72,11 +75,8 @@ void ReadStateStore::save() const {
     root["channels"] = channels;
 
     // Losing a save costs a badge that comes back, not data, so it is not fatal.
-    try {
-        LocalVault::writeJsonAtomically(path_, root);
-    } catch (const std::exception& e) {
-        qWarning() << "ReadStateStore: could not save read positions:" << e.what();
-    }
+    if (!synapsys::utils::DevicePrivateFile::write(path_, QJsonDocument(root)))
+        qWarning() << "ReadStateStore: could not save read positions";
 }
 
 }

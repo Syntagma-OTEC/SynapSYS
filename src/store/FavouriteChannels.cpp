@@ -18,7 +18,7 @@
 
 namespace synapsys::network {
 
-FavouriteChannels::FavouriteChannels() : SealedAccountStore(&FavouriteChannels::pathFor) {}
+FavouriteChannels::FavouriteChannels() : SealedAccountStore({ &FavouriteChannels::pathFor, true }) {}
 
 FavouriteChannels& FavouriteChannels::instance() {
     static FavouriteChannels list;

@@ -12,6 +12,20 @@
 #include <QtEndian>
 #include <sodium.h>
 
+#include "src/controllers/friends/DmFriendsController.h"
+#include "src/store/DmUnreadStore.h"
+#include "src/store/FavouriteChannels.h"
+#include "src/store/FirstContactStore.h"
+#include "src/store/GifFavorites.h"
+#include "src/store/KeyLogStore.h"
+#include "src/store/LocalBlocks.h"
+#include "src/store/MemberNotes.h"
+#include "src/store/NotifySettings.h"
+#include "src/store/PlexusPeersStore.h"
+#include "src/store/ReadStateStore.h"
+#include "src/store/SavedMessages.h"
+#include "src/store/SealedAccountStore.h"
+#include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/sync/LinkTransfer.h"
 #include "src/vault/LocalVault.h"
 
@@ -185,6 +199,22 @@ private slots:
     void cleanupTestCase() {
         LocalVault::eraseAccount(kAccount);
         LocalVault::eraseAccount(kOther);
+    }
+
+    // Opt-in per store: of every per-account file on the registry, a link carries exactly these.
+    void theLinkCarriesExactlyTheseStores() {
+        using namespace synapsys::network;
+        for (auto pathFor : { &DmPeerIdentityStore::pathFor, &DmUnreadStore::pathFor, &SavedMessages::pathFor,
+                              &MemberNotes::pathFor, &FavouriteChannels::pathFor, &NotifySettings::pathFor,
+                              &ReadStateStore::pathFor, &PlexusPeersStore::pathFor, &synapsys::controller::DmFriendsController::pathFor,
+                              &FirstContactStore::pathFor, &KeyLogStore::pathFor, &LocalBlocks::pathFor, &GifFavorites::pathFor })
+            QVERIFY(!pathFor(kAccount).isEmpty());
+
+        QSet<QString> expected;
+        for (const char* stem : { "dm_peers", "dm_unread", "saved_messages", "member_notes", "favourite_channels",
+                                  "notify_settings", "read_state", "plexus_peers", "friends" })
+            expected.insert(QStringLiteral("%1_%2.json").arg(QLatin1String(stem), kAccount));
+        QCOMPARE(SealedStores::linkFiles(kAccount), expected);
     }
 
     void onlyTheAllowedFilesAreExported() {

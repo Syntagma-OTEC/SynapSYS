@@ -1,16 +1,12 @@
 #include "ServerManager.h"
 #include "src/platform/AppPaths.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/content/TextSanitize.h"
 
-#include <QDir>
-#include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 #include <QUuid>
 
-#include <algorithm>
 #include <algorithm>
 
 using synapsys::utils::appDataDir;
@@ -121,10 +117,7 @@ QString ServerManager::defaultPath() {
 }
 
 void ServerManager::load() {
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return;
-
-    QJsonArray arr = QJsonDocument::fromJson(f.readAll()).array();
+    const QJsonArray arr = synapsys::utils::DevicePrivateFile::read(path).array();
     for (const auto& v : arr) {
         QJsonObject o = v.toObject();
         model::SavedServer s;
@@ -155,11 +148,7 @@ void ServerManager::save() const {
         arr.append(o);
     }
 
-    // Whole or not at all, and the owner's alone.
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly)) return;
-    f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-    if (f.commit()) synapsys::utils::makePrivateFile(path);
+    synapsys::utils::DevicePrivateFile::write(path, QJsonDocument(arr));
 }
 
 } // namespace synapsys::network

@@ -19,7 +19,8 @@ namespace {
     QString filePath(const QString& dir, const QString& hash) { return dir + QLatin1Char('/') + hash + QStringLiteral(".json"); }
 }
 
-GifFavorites::GifFavorites() : SealedAccountStore(&GifFavorites::pathFor) {
+// Not a link file: its folder travels as LinkTransfer's Gif kind.
+GifFavorites::GifFavorites() : SealedAccountStore({ &GifFavorites::pathFor, false }) {
     files_.setMaxCost(32 * 1024);
 }
 

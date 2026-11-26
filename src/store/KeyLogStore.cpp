@@ -81,7 +81,7 @@ QJsonObject KeyLogStore::Contradiction::toEvidence() const {
     return out;
 }
 
-KeyLogStore::KeyLogStore() : SealedAccountStore(&KeyLogStore::pathFor) {}
+KeyLogStore::KeyLogStore() : SealedAccountStore({ &KeyLogStore::pathFor, false }) {}
 
 KeyLogStore& KeyLogStore::instance() {
     static KeyLogStore store;

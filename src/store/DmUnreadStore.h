@@ -82,12 +82,7 @@ namespace synapsys::network {
         static void save(const QString& ownAccountId, const QByteArray& masterKey, const QHash<QString, int>& counts,
                          const Extra& extra = {});
 
-    private:
-        /**
-         * @brief Where an account's counts live.
-         * @param ownAccountId The local account.
-         * @return The file path.
-         */
+        /** @return The file @p ownAccountId's unread counts live in. */
         static QString pathFor(const QString& ownAccountId);
     };
 

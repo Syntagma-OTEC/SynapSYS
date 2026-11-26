@@ -1,11 +1,10 @@
 #include "DmPeerIdentityStore.h"
 
+#include "src/store/SealedAccountStore.h"
 #include "src/vault/LocalVault.h"
 #include "src/shared/IdentityFingerprint.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/shared/UsernamePolicy.h"
-
-#include <sodium.h>
 
 #include <QDateTime>
 #include <QDebug>
@@ -36,12 +35,8 @@ namespace {
     QJsonObject readPeers(const QString& path, const QByteArray& masterKey) {
         if (!QFile::exists(path)) return QJsonObject();
 
-        const QJsonObject envelope = LocalVault::readJson(path);
-        if (!envelope.contains("cipher")) return QJsonObject();
-
-        QByteArray plain;
         try {
-            plain = LocalVault::open(masterKey, envelope);
+            return LocalVault::readSealed(path, masterKey).object();
         } catch (const std::exception& e) {
             // Bit rot, or somebody's hand: kept apart, as set-aside stores are,
             // rather than lost, and not a reason for every sign-in to fail.
@@ -52,17 +47,6 @@ namespace {
             g_peersDamaged = true;
             return QJsonObject();
         }
-
-        QJsonObject peers = QJsonDocument::fromJson(plain).object();
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        return peers;
-    }
-
-    void writePeers(const QString& path, const QByteArray& masterKey, const QJsonObject& peers) {
-        QByteArray plain = QJsonDocument(peers).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(path, envelope);
     }
 }
 
@@ -117,7 +101,7 @@ void DmPeerIdentityStore::pin(const QString& ownAccountId,
         entry["devices"] = previous["devices"];
 
     peers[peerUserId] = entry;
-    writePeers(path, masterKey, peers);
+    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 DmPeerIdentityStore::PeerIdentity DmPeerIdentityStore::load(const QString& ownAccountId,
@@ -169,7 +153,7 @@ void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
     }
     peers[peerUserId] = entry;
 
-    writePeers(path, masterKey, peers);
+    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 void DmPeerIdentityStore::setLinkServer(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
@@ -185,7 +169,7 @@ void DmPeerIdentityStore::setLinkServer(const QString& ownAccountId, const QStri
     if (!entry["verified"].toBool(false) || entry["linkServerFp"].toString() == serverFpHex) return;
     entry["linkServerFp"] = serverFpHex;
     peers[peerUserId] = entry;
-    writePeers(path, masterKey, peers);
+    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 bool DmPeerIdentityStore::nameTakenByAnother(const QString& ownAccountId, const QString& peerUserId,
@@ -217,7 +201,7 @@ void DmPeerIdentityStore::noteName(const QString& ownAccountId, const QString& p
     if (entry.value("name").toString() == name) return;
     entry["name"] = name;
     peers[peerUserId] = entry;
-    writePeers(path, masterKey, peers);
+    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 QString DmPeerIdentityStore::safetyNumber(const crypto::DmAddress& own,
@@ -293,11 +277,15 @@ void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const 
 
     if (entry.isEmpty()) peers.remove(userId);
     else peers[userId] = entry;
-    writePeers(path, masterKey, peers);
+    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 QString DmPeerIdentityStore::pathFor(const QString& ownAccountId) {
     return LocalVault::accountFile(QStringLiteral("dm_peers_"), ownAccountId);
+}
+
+namespace {
+    const bool kLinked = SealedStores::addFile({ &DmPeerIdentityStore::pathFor, true });
 }
 
 } // namespace synapsys::network

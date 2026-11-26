@@ -20,7 +20,7 @@ namespace {
     constexpr int kKeyBytes = 32;
 }
 
-FirstContactStore::FirstContactStore() : SealedAccountStore(&FirstContactStore::pathFor) {}
+FirstContactStore::FirstContactStore() : SealedAccountStore({ &FirstContactStore::pathFor, false }) {}
 
 FirstContactStore& FirstContactStore::instance() {
     static FirstContactStore store;

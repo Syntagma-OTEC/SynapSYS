@@ -22,6 +22,8 @@
 #include "src/store/NotifySettings.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/SavedMessages.h"
+#include "src/store/ServerManager.h"
+#include "src/store/ServerTrustStore.h"
 #if __has_include("src/store/LocalBlocks.h")
 #include "src/store/LocalBlocks.h"
 #endif
@@ -129,6 +131,32 @@ private slots:
         const QJsonObject entry{ { "hash", QString(64, QLatin1Char('a')) }, { "name", "wave" }, { "width", 120 },
                                  { "height", 80 }, { "added", qint64(1700000000000) }, { "source", "" } };
         roundTrip(GifStore::instance(), GifStore::pathFor(kAccount), QJsonArray{ entry });
+    }
+
+    // The plain files kept before sign-in: read and written back byte for byte, and the owner's alone.
+    void plainServerFiles() {
+        const QString pins = LocalVault::dataDir() + QStringLiteral("/golden_known_servers.json");
+        const QString saved = LocalVault::dataDir() + QStringLiteral("/golden_saved_servers.json");
+        const QByteArray pinsToday = QJsonDocument(QJsonObject{ { "srv1", QString::fromLatin1(QByteArray(32, '\x07').toBase64()) } })
+                                         .toJson(QJsonDocument::Compact);
+        const QJsonObject server{ { "id", "s1" }, { "name", "Home" }, { "host", "chat.example.org" }, { "port", 7777 },
+                                  { "icon", "" }, { "apoptosis", true } };
+        const QByteArray savedToday = QJsonDocument(QJsonArray{ server }).toJson(QJsonDocument::Compact);
+        for (const auto& [path, today] : { std::pair{ pins, pinsToday }, std::pair{ saved, savedToday } }) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write(today) == today.size());
+        }
+
+        ServerTrustStore(pins).forget(QStringLiteral("none"));
+        ServerManager(saved).remove(QStringLiteral("none"));
+
+        for (const auto& [path, today] : { std::pair{ pins, pinsToday }, std::pair{ saved, savedToday } }) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), today);
+            QCOMPARE(QFile::permissions(path) & ~(QFile::ReadUser | QFile::WriteUser), QFile::ReadOwner | QFile::WriteOwner);
+            QFile::remove(path);
+        }
     }
 
     void localBlocks() {

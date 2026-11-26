@@ -15,6 +15,7 @@
 #include "src/crypto/ContactLink.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/vault/LocalVault.h"
+#include "src/store/SealedAccountStore.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/session/ClientSession.h"
@@ -239,13 +240,10 @@ void DmFriendsController::open() {
     account_ = account;
     store_.clear();
 
-    const QString path = network::LocalVault::accountFile(QStringLiteral("friends_"), account_);
+    const QString path = pathFor(account_);
     if (!path.isEmpty() && QFile::exists(path)) {
         try {
-            const QJsonObject envelope = network::LocalVault::readJson(path);
-            QByteArray plain = envelope.contains("cipher") ? network::LocalVault::open(session_->dmMasterKey(), envelope) : QByteArray();
-            const QJsonObject record = QJsonDocument::fromJson(plain).object();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+            const QJsonObject record = network::LocalVault::readSealed(path, session_->dmMasterKey()).object();
             if (!store_.load(record)) qWarning() << "Friends: the saved list is not one; starting empty";
         } catch (const std::exception& e) {
             qWarning() << "Friends: could not open the saved list:" << e.what();
@@ -279,15 +277,20 @@ void DmFriendsController::close() {
     emit changed();
 }
 
+QString DmFriendsController::pathFor(const QString& accountId) {
+    return network::LocalVault::accountFile(QStringLiteral("friends_"), accountId);
+}
+
+namespace {
+    const bool kLinked = network::SealedStores::addFile({ &DmFriendsController::pathFor, true });
+}
+
 void DmFriendsController::save() const {
     if (account_.isEmpty() || session_->dmAccountId() != account_ || session_->dmMasterKey().isEmpty()) return;
 
     // A lost save costs a change the sync log still has; not fatal.
     try {
-        QByteArray plain = QJsonDocument(store_.toJson()).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = network::LocalVault::seal(session_->dmMasterKey(), plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        network::LocalVault::writeJsonAtomically(network::LocalVault::accountFile(QStringLiteral("friends_"), account_), envelope);
+        network::LocalVault::writeSealed(pathFor(account_), session_->dmMasterKey(), QJsonDocument(store_.toJson()));
     } catch (const std::exception& e) {
         qWarning() << "Friends: could not save the list:" << e.what();
     }

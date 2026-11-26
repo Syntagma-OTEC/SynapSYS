@@ -3,17 +3,18 @@
 #include "src/vault/LocalVault.h"
 
 #include <QDebug>
+#include <QFileInfo>
 #include <QVector>
 
 #include <sodium.h>
 
 namespace synapsys::network {
 
-SealedAccountStore::SealedAccountStore(QString (*pathFor)(const QString& accountId)) : pathFor_(pathFor) {}
+SealedAccountStore::SealedAccountStore(StorePolicy policy) : policy_(policy) {}
 
 void SealedAccountStore::open(const QString& accountId, const QByteArray& masterKey) {
     close();
-    const QString path = pathFor_(accountId);
+    const QString path = policy_.pathFor(accountId);
     if (masterKey.isEmpty() || path.isEmpty()) return;
 
     accountId_ = accountId;
@@ -47,7 +48,7 @@ void SealedAccountStore::save() const {
     if (!isOpen()) return;
 
     try {
-        LocalVault::writeSealed(pathFor_(accountId_), masterKey_, writePlain());
+        LocalVault::writeSealed(policy_.pathFor(accountId_), masterKey_, writePlain());
     } catch (const std::exception& e) {
         qWarning() << metaObject()->className() << "could not be saved:" << e.what();
     }
@@ -60,11 +61,33 @@ namespace {
         static QVector<SealedAccountStore& (*)()> stores;
         return stores;
     }
+
+    QVector<StorePolicy>& files() {
+        static QVector<StorePolicy> others;
+        return others;
+    }
 }
 
 bool add(SealedAccountStore& (*instance)()) {
     all().append(instance);
     return true;
+}
+
+bool addFile(StorePolicy policy) {
+    files().append(policy);
+    return true;
+}
+
+QSet<QString> linkFiles(const QString& accountId) {
+    QVector<StorePolicy> policies = files();
+    for (auto instance : std::as_const(all())) policies.append(instance().policy());
+
+    QSet<QString> names;
+    for (const StorePolicy& p : std::as_const(policies)) {
+        const QString path = p.linkExport ? p.pathFor(accountId) : QString();
+        if (!path.isEmpty()) names.insert(QFileInfo(path).fileName());
+    }
+    return names;
 }
 
 void openAll(const QString& accountId, const QByteArray& masterKey) {

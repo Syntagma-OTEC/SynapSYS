@@ -62,7 +62,7 @@ namespace {
     const bool kSealed = SealedStores::add([]() -> SealedAccountStore& { return NotifySettings::instance(); });
 }
 
-NotifySettings::NotifySettings() : SealedAccountStore(&NotifySettings::pathFor) {
+NotifySettings::NotifySettings() : SealedAccountStore({ &NotifySettings::pathFor, true }) {
     expiry_ = new QTimer(this);
     expiry_->setSingleShot(true);
     connect(expiry_, &QTimer::timeout, this, [this] {

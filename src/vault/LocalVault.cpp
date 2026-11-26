@@ -2,6 +2,7 @@
 #include "src/crypto/SecretWipe.h"
 #include "src/model/PeerRef.h"
 #include "src/platform/AppPaths.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/shared/LoginCredential.h"
 
 #include <sodium.h>
@@ -11,7 +12,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QCryptographicHash>
-#include <QSaveFile>
 #include <QRegularExpression>
 #include <QDateTime>
 #include <QDebug>
@@ -1165,11 +1165,7 @@ QString LocalVault::vaultPathFor(const QString& accountId) {
 }
 
 QJsonObject LocalVault::readJson(const QString& path) {
-    QFile f(path);
-    if (!f.exists() || !f.open(QIODevice::ReadOnly)) return QJsonObject();
-    const QByteArray raw = f.readAll();
-    f.close();
-    return QJsonDocument::fromJson(raw).object();
+    return synapsys::utils::DevicePrivateFile::read(path).object();
 }
 
 QJsonDocument LocalVault::readSealed(const QString& path, const QByteArray& key) {
@@ -1190,18 +1186,8 @@ void LocalVault::writeSealed(const QString& path, const QByteArray& key, const Q
 
 void LocalVault::writeJsonAtomically(const QString& path, const QJsonObject& obj) {
     const QMutexLocker locked(&fileLock(path));
-    QDir().mkpath(QFileInfo(path).absolutePath());
-
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly))
-        throw std::runtime_error("Failed to open for writing: " + path.toStdString());
-
-    f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
-    if (!f.commit())
+    if (!synapsys::utils::DevicePrivateFile::write(path, QJsonDocument(obj)))
         throw std::runtime_error("Failed to write: " + path.toStdString());
-
-    // Sealed or not, nothing under the data directory is anyone else's to read.
-    QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
 }
 
 QRecursiveMutex& LocalVault::fileLock(const QString& path) {
@@ -1252,11 +1238,8 @@ std::optional<QJsonObject> LocalVault::openedCopy(const QString& path, const QBy
     QJsonObject file;
     {
         const QMutexLocker locked(&fileLock(path));
-        QFile f(path);
-        if (!f.exists() || !f.open(QIODevice::ReadOnly)) return std::nullopt;
-        QJsonParseError error{};
-        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &error);
-        if (error.error != QJsonParseError::NoError || !doc.isObject()) return std::nullopt;
+        const QJsonDocument doc = synapsys::utils::DevicePrivateFile::read(path);
+        if (!doc.isObject()) return std::nullopt;
         file = doc.object();
     }
 
@@ -1500,6 +1483,7 @@ QStringList LocalVault::storeFilesFor(const QString& accountId, bool setAsideCop
 
         // First contact: banners dismissed, the verified-only setting, requests held.
         QStringLiteral("first_contact_%1.json").arg(accountId),
+        QStringLiteral("blocked_local_%1.json").arg(accountId),
 
         // The key log: the latest head verified, contradictions found, heads told.
         QStringLiteral("key_log_%1.json").arg(accountId),

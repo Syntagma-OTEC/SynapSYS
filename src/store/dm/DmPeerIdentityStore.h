@@ -255,13 +255,10 @@ namespace synapsys::network {
         static void setDeviceListEntry(const QString& ownAccountId, const QString& userId,
                                        const QByteArray& masterKey, const QJsonObject& devices);
 
-    private:
-        /**
-         * @brief Where this account's pinned peers are stored.
-         * @param ownAccountId The local account.
-         * @return Absolute path to the sealed file.
-         */
+        /** @return The file @p ownAccountId's pinned peers are sealed in. */
         static QString pathFor(const QString& ownAccountId);
+
+    private:
     };
 
 }

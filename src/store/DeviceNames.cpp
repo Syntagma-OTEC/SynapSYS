@@ -3,8 +3,6 @@
 #include "src/crypto/DeviceIdentity.h"
 #include "src/vault/LocalVault.h"
 
-#include <sodium.h>
-
 #include <QDebug>
 #include <QFile>
 #include <QJsonDocument>
@@ -18,15 +16,13 @@ QMap<QString, DeviceNames::Entry> DeviceNames::load(const QString& accountId, co
     const QString path = pathFor(accountId);
     if (path.isEmpty() || !QFile::exists(path)) return out;
 
-    QByteArray plain;
+    QJsonObject obj;
     try {
-        plain = LocalVault::open(masterKey, LocalVault::readJson(path));
+        obj = LocalVault::readSealed(path, masterKey).object().value("devices").toObject();
     } catch (const std::exception& e) {
         qWarning() << "Device names could not be opened:" << e.what();
         return out;
     }
-    const QJsonObject obj = QJsonDocument::fromJson(plain).object().value("devices").toObject();
-    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
     for (auto it = obj.constBegin(); it != obj.constEnd() && out.size() < kMaxEntries; ++it) {
         if (!model::ids::isDeviceId(it.key())) continue;
@@ -50,13 +46,9 @@ bool DeviceNames::store(const QString& accountId, const QByteArray& masterKey, c
         devices.insert(it.key(), e);
     }
 
-    QByteArray plain = QJsonDocument(QJsonObject{ {"devices", devices} }).toJson(QJsonDocument::Compact);
     try {
-        const QJsonObject sealed = LocalVault::seal(masterKey, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(path, sealed);
+        LocalVault::writeSealed(path, masterKey, QJsonDocument(QJsonObject{ {"devices", devices} }));
     } catch (const std::exception& e) {
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         qWarning() << "Device names could not be written:" << e.what();
         return false;
     }

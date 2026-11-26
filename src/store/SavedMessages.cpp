@@ -62,7 +62,7 @@ namespace {
     }
 }
 
-SavedMessages::SavedMessages() : SealedAccountStore(&SavedMessages::pathFor) {}
+SavedMessages::SavedMessages() : SealedAccountStore({ &SavedMessages::pathFor, true }) {}
 
 SavedMessages& SavedMessages::instance() {
     static SavedMessages list;

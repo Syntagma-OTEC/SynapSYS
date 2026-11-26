@@ -129,15 +129,13 @@ AccountKeys::Keys AccountKeys::load(const QString& accountId, const QByteArray& 
     const QString path = pathFor(accountId);
     if (path.isEmpty() || !QFile::exists(path)) return {};
 
-    QByteArray plain;
+    QJsonObject obj;
     try {
-        plain = LocalVault::open(masterKey, LocalVault::readJson(path));
+        obj = LocalVault::readSealed(path, masterKey).object();
     } catch (const std::exception& e) {
         qWarning() << "Account keys could not be opened:" << e.what();
         return {};
     }
-    const QJsonObject obj = QJsonDocument::fromJson(plain).object();
-    synapsys::crypto::wipeOwned(plain);
 
     std::optional<Keys> keys = fromJson(obj);
     if (!keys) return Keys{};
@@ -332,13 +330,9 @@ bool AccountKeys::store(const QString& accountId, const QByteArray& masterKey, c
 
     QJsonObject obj = toJson(keys, true);
     if (!keys.unacked.isEmpty()) obj["unacked"] = QJsonArray::fromStringList(keys.unacked);
-    QByteArray plain = QJsonDocument(obj).toJson(QJsonDocument::Compact);
     try {
-        const QJsonObject sealed = LocalVault::seal(masterKey, plain);
-        synapsys::crypto::wipeOwned(plain);
-        LocalVault::writeJsonAtomically(pathFor(accountId), sealed);
+        LocalVault::writeSealed(pathFor(accountId), masterKey, QJsonDocument(obj));
     } catch (const std::exception& e) {
-        synapsys::crypto::wipeOwned(plain);
         qWarning() << "Account keys could not be written:" << e.what();
         return false;
     }

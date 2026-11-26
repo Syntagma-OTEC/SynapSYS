@@ -1,7 +1,7 @@
 #include "DmUnreadStore.h"
+#include "SealedAccountStore.h"
 #include "src/vault/LocalVault.h"
 
-#include <sodium.h>
 #include <QDebug>
 #include <QFile>
 #include <QJsonArray>
@@ -17,12 +17,7 @@ namespace {
     QJsonObject openFile(const QString& path, const QByteArray& masterKey) {
         if (masterKey.isEmpty() || !QFile::exists(path)) return {};
         try {
-            const QJsonObject envelope = LocalVault::readJson(path);
-            if (!envelope.contains("cipher")) return {};
-            QByteArray plain = LocalVault::open(masterKey, envelope);
-            const QJsonObject obj = QJsonDocument::fromJson(plain).object();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-            return obj;
+            return LocalVault::readSealed(path, masterKey).object();
         } catch (const std::exception& e) {
             qWarning() << "DmUnreadStore: could not open saved counts:" << e.what();
             return {};
@@ -85,10 +80,7 @@ void DmUnreadStore::save(const QString& ownAccountId, const QByteArray& masterKe
 
     // Losing a save costs a badge, not a message, so it is not fatal.
     try {
-        QByteArray plain = QJsonDocument(obj).toJson(QJsonDocument::Compact);
-        const QJsonObject envelope = LocalVault::seal(masterKey, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(ownAccountId), envelope);
+        LocalVault::writeSealed(pathFor(ownAccountId), masterKey, QJsonDocument(obj));
     } catch (const std::exception& e) {
         qWarning() << "DmUnreadStore: could not save counts:" << e.what();
     }
@@ -109,6 +101,10 @@ int DmUnreadStore::readUpTo(Extra& extra, const QString& peerUserId, int count, 
 
 QString DmUnreadStore::pathFor(const QString& ownAccountId) {
     return LocalVault::accountFile(QStringLiteral("dm_unread_"), ownAccountId);
+}
+
+namespace {
+    const bool kLinked = SealedStores::addFile({ &DmUnreadStore::pathFor, true });
 }
 
 }

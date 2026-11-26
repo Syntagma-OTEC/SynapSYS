@@ -48,7 +48,7 @@ namespace {
     constexpr int kDisplayNameMax = 32;
 }
 
-PlexusPeersStore::PlexusPeersStore() : SealedAccountStore(&PlexusPeersStore::pathFor) {}
+PlexusPeersStore::PlexusPeersStore() : SealedAccountStore({ &PlexusPeersStore::pathFor, true }) {}
 
 PlexusPeersStore& PlexusPeersStore::instance() {
     static PlexusPeersStore store;

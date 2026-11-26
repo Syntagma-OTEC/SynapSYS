@@ -9,7 +9,7 @@
 
 namespace synapsys::network {
 
-LocalBlocks::LocalBlocks() : SealedAccountStore(&LocalBlocks::pathFor) {}
+LocalBlocks::LocalBlocks() : SealedAccountStore({ &LocalBlocks::pathFor, false }) {}
 
 LocalBlocks& LocalBlocks::instance() {
     static LocalBlocks blocks;

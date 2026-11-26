@@ -222,14 +222,9 @@ bool DeviceIdentity::store(const QString& accountId, const QByteArray& masterKey
     QByteArray secretB64 = device.signSecretKey.toBase64();
     obj["signSecretKey"] = QString::fromLatin1(secretB64);
     sodium_memzero(secretB64.data(), static_cast<size_t>(secretB64.size()));
-    QByteArray plain = QJsonDocument(obj).toJson(QJsonDocument::Compact);
-
     try {
-        const QJsonObject sealed = LocalVault::seal(masterKey, plain);
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        LocalVault::writeJsonAtomically(pathFor(accountId), sealed);
+        LocalVault::writeSealed(pathFor(accountId), masterKey, QJsonDocument(obj));
     } catch (const std::exception& e) {
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         qWarning() << "Device file could not be written:" << e.what();
         return false;
     }

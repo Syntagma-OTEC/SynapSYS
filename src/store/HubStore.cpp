@@ -27,9 +27,7 @@ HubStore::Contents HubStore::load(const QString& accountId, const QByteArray& ma
     if (path.isEmpty() || masterKey.isEmpty() || !QFile::exists(path)) return out;
 
     try {
-        QByteArray plain = network::LocalVault::open(masterKey, network::LocalVault::readJson(path));
-        const QJsonObject root = QJsonDocument::fromJson(plain).object();
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        const QJsonObject root = network::LocalVault::readSealed(path, masterKey).object();
         out.reads = hubwire::readsFromJson(root.value(QLatin1String("reads")).toObject());
         out.waiting = hubwire::waitingFromJson(root.value(QLatin1String("waiting")).toArray());
         for (const QJsonValue& v : root.value(QLatin1String("unsend")).toArray()) {
