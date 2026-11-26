@@ -83,6 +83,9 @@ namespace synapsys::controller {
         /** @brief What is open changed: the list, its panel and "New post" come or go. */
         void placeChanged();
 
+        /** @brief New post, or New question in a Q&A forum, as the bar's red icon while no post is open. */
+        void showAction();
+
         /** @brief Asks for the first page of the list, as filtered now. */
         void requestList(int offset = 0);
 

@@ -206,10 +206,7 @@ void ForumController::connectSignals() {
     connect(threadController_, &ThreadController::openChanged, this, [this] {
         if (!forumOpen()) return;
 
-        // "New post" over the list, not over a post.
-        QPushButton* action = context_.page->channelBar()->actionButton();
-        if (ChannelBar::owns(action, kOwner))
-            action->setVisible(!threadController_->forumOpen() && context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts));
+        if (ChannelBar::owns(context_.page->channelBar()->actionButton(), kOwner)) showAction();
 
         const Message& open = threadController_->forumPost();
         context_.page->channelBar()->setTrail(threadController_->forumOpen()
@@ -284,8 +281,6 @@ void ForumController::connectSignals() {
 // --- Where the reader is ---------------------------------------------------------
 
 void ForumController::placeChanged() {
-    QPushButton* action = context_.page->channelBar()->actionButton();
-
     if (!forumOpen()) {
         context_.page->channelBar()->releaseButtons(kOwner);
         if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
@@ -295,7 +290,7 @@ void ForumController::placeChanged() {
         return;
     }
 
-    context_.page->channelBar()->showButton(action, u"plus", qa_ ? text("button.newQuestion") : text("button.newForumPost"), kOwner, context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts));
+    showAction();
     context_.page->setSidePanel(panel_);
 
     const QString channel = QString::number(context_.session->currentChannelId());
@@ -319,7 +314,7 @@ void ForumController::placeChanged() {
     // Its mode once its settings say.
     qa_ = false;
     threadController_->setForumAnswers(false);
-    action->setText(text("button.newForumPost"));
+    showAction();
 
     ForumView* view = context_.page->forumView();
     view->setAnswers(false);
@@ -443,9 +438,7 @@ void ForumController::showSettings(const QJsonObject& settings) {
     qa_ = settings["qa"].toBool();
     context_.page->forumView()->setAnswers(qa_);
     threadController_->setForumAnswers(qa_);
-    QPushButton* action = context_.page->channelBar()->actionButton();
-    if (ChannelBar::owns(action, kOwner))
-        action->setText(qa_ ? text("button.newQuestion") : text("button.newForumPost"));
+    if (ChannelBar::owns(context_.page->channelBar()->actionButton(), kOwner)) showAction();
 
     QVector<QPair<QString, QString>> tags;
     for (const auto& t : std::as_const(settings_.tags)) tags.append({ t.id, t.name });
@@ -961,6 +954,12 @@ void ForumController::extendReplyMenu(QMenu& menu, const QModelIndex& index) {
 void ForumController::send(quint32 magic, const QJsonObject& request) {
     if (!context_.socket->isConnected()) return;
     context_.socket->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
+}
+
+void ForumController::showAction() {
+    ChannelBar* bar = context_.page->channelBar();
+    bar->showButton(bar->actionButton(), u"plus", qa_ ? text("button.newQuestion") : text("button.newForumPost"), kOwner,
+                    !threadController_->forumOpen() && context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts));
 }
 
 }
