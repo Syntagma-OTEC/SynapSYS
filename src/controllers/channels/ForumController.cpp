@@ -439,7 +439,6 @@ void ForumController::fillPanel() {
 
     panel_->clear();
     panel_->setTitle(threadController_->forumOpen() ? text("label.panelPostTitle") : text("label.panelForumTitle"));
-    const quint64 channel = context_.session->currentChannelId();
 
     if (threadController_->forumOpen()) {
         // A post open: whether it is solved, who follows it, who wrote in it.
@@ -523,7 +522,7 @@ void ForumController::fillPanel() {
         if (!names.isEmpty()) tags->addWidget(plainLabel(text("label.tagsHint"), "sidePanelMuted", panel_));
 
         // Beside the title, as the inbox has Mark all read.
-        if (context_.session->canIn(channel, model::ManageChannels)) {
+        if (may(ChannelAction::ManageChannel)) {
             QPushButton* edit = panel_->addAction(text("button.panelEdit"));
             edit->setToolTip(text("button.editForumSettings"));
             connect(edit, &QPushButton::clicked, this, [this] {
@@ -558,8 +557,7 @@ void ForumController::fillPanel() {
 
 bool ForumController::mayManagePost(const Message& post) const {
     if (post.id().isEmpty()) return false;
-    return post.userId() == static_cast<quint64>(context_.session->user().userId())
-        || context_.session->canIn(context_.session->currentChannelId(), model::ManageForumPosts);
+    return post.userId() == static_cast<quint64>(context_.session->user().userId()) || may(ChannelAction::ManageItems);
 }
 
 // --- Opening a post ---------------------------------------------------------------
@@ -603,7 +601,7 @@ void ForumController::showPost(const QJsonObject& answer) {
 // --- Writing ------------------------------------------------------------------------
 
 void ForumController::newPost() {
-    if (!isOpen() || !context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts) || pending_) return;
+    if (!may(ChannelAction::CreateItems) || pending_) return;
 
     const QString channel = channel_;
     QVector<QPair<QString, QString>> tags;
@@ -743,10 +741,9 @@ void ForumController::showPostMenu(const QString& postId, const QPoint& globalPo
 void ForumController::refreshPostMenu() {
     auto* rows = context_.page->threadPanel()->view()->ownDelegate();
     const Message& post = threadController_->forumPost();
-    const quint64 channel = context_.session->currentChannelId();
     const bool shown = isOpen() && threadController_->forumOpen() && !post.id().isEmpty()
-        && (post.userId() == static_cast<quint64>(context_.session->user().userId()) || context_.session->canIn(channel, model::PinMessages)
-            || context_.session->canIn(channel, model::ManageForumPosts));
+        && (post.userId() == static_cast<quint64>(context_.session->user().userId()) || may(ChannelAction::Pin)
+            || may(ChannelAction::ManageItems));
 
     // The post's head is as tall as its row of chips, the button in it.
     rows->setForumMenu(shown);
@@ -757,15 +754,14 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
     if (!isOpen() || post.id().isEmpty()) return;
 
     const QString postId = post.id();
-    const quint64 channel = context_.session->currentChannelId();
     const bool own = post.userId() == static_cast<quint64>(context_.session->user().userId());
     const forum::PostState state = forum::PostState::fromJson(post.card());
     const bool pinned = state.pinned;
-    const bool moderates = context_.session->canIn(channel, model::ManageForumPosts);
+    const bool moderates = may(ChannelAction::ManageItems);
 
     synapsys::ui::Menu menu(context_.page);
     if (open) menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.openPost"), this, [this, postId] { openPost(postId); });
-    if (context_.session->canIn(channel, model::PinMessages))
+    if (may(ChannelAction::Pin))
         menu.addAction(synapsys::ui::menuIcon(u"pin"), pinned ? text("menu.unpinPost") : text("menu.pinPost"), this, [this, postId, pinned] {
             context_.send(MAGIC_PIN_SET, QJsonObject{ {"messageId", postId}, {"pinned", !pinned} });
         });
@@ -932,7 +928,7 @@ void ForumController::extendReplyMenu(QMenu& menu, const QModelIndex& index) {
 void ForumController::showAction() {
     ChannelBar* bar = context_.page->channelBar();
     bar->showButton(bar->actionButton(), u"plus", qa_ ? text("button.newQuestion") : text("button.newForumPost"), owner(),
-                    !threadController_->forumOpen() && context_.session->canIn(context_.session->currentChannelId(), model::CreateForumPosts));
+                    !threadController_->forumOpen() && may(ChannelAction::CreateItems));
 }
 
 }

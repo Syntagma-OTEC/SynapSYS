@@ -84,7 +84,7 @@ void RulesController::connectSignals() {
         if (!isOpen()) return;
 
         if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
-        context_.page->rulesView()->setEmpty(context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels));
+        context_.page->rulesView()->setEmpty(may(ChannelAction::ManageChannel));
     });
     connect(context_.messages, &MessageController::rulesSaved, this, [this](bool ok, const QString& error) {
         if (!ok) {
@@ -131,8 +131,7 @@ void RulesController::placeChanged() {
     QPushButton* action = context_.page->channelBar()->actionButton();
 
     // Those who manage the channel write the rules; the server gives them that, rules or no rules.
-    const bool mayEdit = context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels);
-    context_.page->channelBar()->showButton(action, u"edit", text("button.editRules"), owner(), mayEdit);
+    context_.page->channelBar()->showButton(action, u"edit", text("button.editRules"), owner(), may(ChannelAction::ManageChannel));
 
     // Asked once per opening; a change to them is told, and asked for then.
     if (askedFor_ == context_.session->currentChannelId()) return;
@@ -155,7 +154,7 @@ void RulesController::showRules(const QJsonObject& r) {
     state.agreed = std::max(0, r["agreedVersion"].toInt());
     context_.session->setRules(state);
 
-    const bool mayEdit = context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels);
+    const bool mayEdit = may(ChannelAction::ManageChannel);
     UiMessageModel* names = context_.ui->getMessageModel();
 
     // The words, opened with the channel's key.
@@ -218,7 +217,7 @@ void RulesController::showRules(const QJsonObject& r) {
 }
 
 void RulesController::edit() {
-    if (!isOpen() || !context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels)) return;
+    if (!may(ChannelAction::ManageChannel)) return;
 
     const QString channel = QString::number(context_.session->currentChannelId());
     auto* dialog = new RulesEditorDialog(words_);

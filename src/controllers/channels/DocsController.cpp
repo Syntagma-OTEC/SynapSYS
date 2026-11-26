@@ -118,10 +118,6 @@ void DocsController::setMaxFileBytes(qint64 bytes) {
     files_->setMaxFileBytes(bytes);
 }
 
-bool DocsController::canWrite() const {
-    return isOpen() && context_.session->canIn(context_.session->currentChannelId(), model::CreatePages);
-}
-
 void DocsController::connectSignals() {
     DocsView* view = context_.page->docsView();
     ChannelBar* bar = context_.page->channelBar();
@@ -180,7 +176,7 @@ void DocsController::connectSignals() {
     connect(view, &DocsView::newPageRequested, this, &DocsController::newPage);
     connect(view, &DocsView::pageMenuRequested, this, &DocsController::showPageMenu);
     connect(view, &DocsView::pageMoved, this, [this](const QString& id, const QString& parentId, int index) {
-        if (!canWrite()) return;
+        if (!may(ChannelAction::CreateItems)) return;
         if (parentId != QLatin1String("0") && depthOf(parentId) + 1 > docs::kMaxDepth) {
             context_.prompts->warn(text("messageBox.docsFailed.title"), context_.messages->getErrorMessage(QStringLiteral("TOO_DEEP")));
             return;
@@ -263,10 +259,8 @@ void DocsController::placeLeft() {
 }
 
 void DocsController::placeChanged() {
-    ChannelBar* bar = context_.page->channelBar();
-
     context_.page->setSidePanel(panel_);
-    context_.page->docsView()->setCanWrite(canWrite());
+    context_.page->docsView()->setCanWrite(may(ChannelAction::CreateItems));
 
     const QString channel = QString::number(context_.session->currentChannelId());
     if (channel == channel_) {
@@ -944,7 +938,7 @@ void DocsController::startEdit() {
 }
 
 void DocsController::newPage(const QString& parentId) {
-    if (!canWrite() || (!parentId.isEmpty() && parentId != QLatin1String("0") && !canEditPage(parentId))) return;
+    if (!may(ChannelAction::CreateItems) || (!parentId.isEmpty() && parentId != QLatin1String("0") && !canEditPage(parentId))) return;
     if (editing_) {
         leaveEditThen([this, parentId] { newPage(parentId); });
         return;
@@ -974,19 +968,19 @@ void DocsController::showNewPageDialog(const QJsonObject& answer) {
     }
 
     const QString parentId = newPageParent_;
-    auto* dialog = new DocsNewPageDialog(choices, context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels));
+    auto* dialog = new DocsNewPageDialog(choices, may(ChannelAction::ManageChannel));
     connect(dialog, &DocsNewPageDialog::deleteRequested, this, [this](const QString& id) {
         context_.send(MAGIC_DOCS_TEMPLATE_DELETE, QJsonObject{ {"templateId", id} });
     });
     connect(dialog, &QDialog::accepted, this, [this, dialog, parentId, channel = channel_] {
-        if (channel != channel_ || !canWrite()) return;
+        if (channel != channel_ || !may(ChannelAction::CreateItems)) return;
         startNewPage(parentId, dialog->chosen().body);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
 void DocsController::startNewPage(const QString& parentId, const QString& body) {
-    if (!canWrite() || editing_) return;
+    if (!may(ChannelAction::CreateItems) || editing_) return;
 
     draft_ = Draft{};
     draft_.channelId = channel_;
@@ -1177,7 +1171,6 @@ void DocsController::offerPageLinks(const QPoint& globalPos) {
 void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos) {
     if (!isOpen() || !pages_.contains(pageId)) return;
     const Page& p = pages_.value(pageId);
-    const quint64 channel = context_.session->currentChannelId();
 
     synapsys::ui::Menu menu(context_.page);
     menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.docsOpen"), this, [this, pageId] { openPage(pageId); });
@@ -1186,7 +1179,7 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
         menu.addAction(synapsys::ui::menuIcon(u"plus"), text("menu.docsNewInside"), this, [this, pageId] { newPage(pageId); });
 
     // Who may see it, for whoever manages the channel: opened first, the dialog then.
-    if (context_.session->canIn(channel, model::ManageChannels)) {
+    if (may(ChannelAction::ManageChannel)) {
         menu.addAction(synapsys::ui::menuIcon(u"lock"), text("menu.docsWhoCanSee"), this, [this, pageId] {
             if (pageId == open_ && accessKnown_) openAccessDialog();
             else {
@@ -1199,8 +1192,8 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
     }
     if (pageId == open_) menu.addAction(synapsys::ui::menuIcon(u"download"), text("menu.docsExport"), this, &DocsController::exportPage);
 
-    const bool creator = p.info.createdBy == static_cast<quint64>(context_.session->user().userId()) && canWrite();
-    if (creator || context_.session->canIn(channel, model::ManagePages)) {
+    const bool creator = p.info.createdBy == static_cast<quint64>(context_.session->user().userId()) && may(ChannelAction::CreateItems);
+    if (creator || may(ChannelAction::ManageItems)) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
             const int inside = int(subtreeOf(pageId).size()) - 1;
@@ -1221,7 +1214,7 @@ void DocsController::openHistory(int version) {
     if (history_) history_->close();
 
     const Page& p = pages_.value(open_);
-    auto* dialog = new DocsHistoryDialog(p.title, p.info.version, canWrite());
+    auto* dialog = new DocsHistoryDialog(p.title, p.info.version, may(ChannelAction::CreateItems));
     dialog->setProperty("startAt", version);
     history_ = dialog;
     historyPage_ = open_;
@@ -1272,8 +1265,7 @@ void DocsController::followLink(const QString& href, const QString& words) {
 // --- Comments and suggestions -------------------------------------------------------------
 
 bool DocsController::canComment() const {
-    return isOpen() && !open_.isEmpty() && pages_.contains(open_)
-        && context_.session->canIn(context_.session->currentChannelId(), model::SendMessages);
+    return !open_.isEmpty() && pages_.contains(open_) && may(ChannelAction::Post);
 }
 
 void DocsController::requestComments(const QString& after) {
@@ -1374,7 +1366,7 @@ void DocsController::refreshHighlights() {
 void DocsController::fillComments(QVBoxLayout* into) {
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const bool editor = canEditPage(open_);
-    const bool moderator = context_.session->canIn(context_.session->currentChannelId(), model::ManagePages);
+    const bool moderator = may(ChannelAction::ManageItems);
     UsersTreeModel* users = context_.ui->getUsersTreeModel();
 
     const auto entryOf = [&](const Talk& t) {
@@ -1573,11 +1565,11 @@ void DocsController::goToThread(const QString& id) {
 }
 
 bool DocsController::canEditPage(const QString& pageId) const {
-    return canWrite() && pages_.contains(pageId) && !pages_.value(pageId).info.readOnly;
+    return may(ChannelAction::CreateItems) && pages_.contains(pageId) && !pages_.value(pageId).info.readOnly;
 }
 
 void DocsController::openAccessDialog() {
-    if (!isOpen() || open_.isEmpty() || !accessKnown_ || !context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels)) return;
+    if (!isOpen() || open_.isEmpty() || !accessKnown_ || !may(ChannelAction::ManageChannel)) return;
 
     // Every role but the owner's, which holds everything wherever it is; @everyone first.
     QVector<QPair<quint64, QString>> roles{ { model::kEveryoneRoleId, QString() } };

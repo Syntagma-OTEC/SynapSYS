@@ -75,7 +75,7 @@ SchedulingController::SchedulingController(const ControllerContext& context, Cal
 }
 
 bool SchedulingController::mayAnswer() const {
-    return poll_ && poll_->open(QDateTime::currentMSecsSinceEpoch()) && context_.session->canIn(channel_.toULongLong(), model::SendMessages);
+    return poll_ && poll_->open(QDateTime::currentMSecsSinceEpoch()) && may(ChannelAction::Post);
 }
 
 void SchedulingController::connectSignals() {
@@ -346,8 +346,7 @@ void SchedulingController::refresh() {
 
     SchedulingView* view = context_.page->schedulingView();
     if (loaded_ && !poll_) {
-        view->showMessage(context_.session->canIn(channel_.toULongLong(), model::CreateEvents) ? text("label.schedulingNoPollCreate")
-                                                                                       : text("label.schedulingNoPoll"));
+        view->showMessage(may(ChannelAction::CreateItems) ? text("label.schedulingNoPollCreate") : text("label.schedulingNoPoll"));
     } else if (poll_) {
         view->showMessage(QString());
         view->setCounts(counts_, answered_);
@@ -366,8 +365,7 @@ void SchedulingController::refreshBar() {
 
     // "New poll" for whoever may start one, where the one there is may go.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    const bool mayStart = context_.session->canIn(channel_.toULongLong(), model::CreateEvents)
-                       && (!poll_ || !poll_->open(now) || mayChange_);
+    const bool mayStart = may(ChannelAction::CreateItems) && (!poll_ || !poll_->open(now) || mayChange_);
     bar->actionButton()->setVisible(mayStart);
 
     if (!poll_) {
@@ -495,7 +493,7 @@ void SchedulingController::refreshPanel() {
 // --- Asking --------------------------------------------------------------------------
 
 void SchedulingController::newPoll() {
-    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateEvents)) return;
+    if (!may(ChannelAction::CreateItems)) return;
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const bool replacing = poll_ && poll_->open(now);

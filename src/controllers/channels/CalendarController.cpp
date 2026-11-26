@@ -200,7 +200,7 @@ void CalendarController::connectSignals() {
     connect(view, &CalendarView::occurrenceContextRequested, this, &CalendarController::showEventMenu);
     connect(view, &CalendarView::dayContextRequested, this, &CalendarController::showDayMenu);
     connect(view, &CalendarView::dayActivated, this, [this](const QDate& day) {
-        if (isOpen() && context_.session->canIn(channel_.toULongLong(), model::CreateEvents)) newEvent(day);
+        if (isOpen() && may(ChannelAction::CreateItems)) newEvent(day);
     });
     connect(view, &CalendarView::dayMoreRequested, this, [this, bar](const QDate& day) {
         if (!isOpen()) return;
@@ -271,10 +271,10 @@ void CalendarController::placeChanged() {
     QPushButton* secondary = bar->secondaryButton();
 
     const quint64 channel = context_.session->currentChannelId();
-    bar->showButton(action, u"plus", text("button.calendarNewEvent"), owner(), context_.session->canIn(channel, model::CreateEvents));
+    bar->showButton(action, u"plus", text("button.calendarNewEvent"), owner(), may(ChannelAction::CreateItems));
 
     // Next to it, a quieter one: events from a calendar file.
-    bar->showButton(secondary, u"download", text("button.calendarImport"), owner(), context_.session->canIn(channel, model::CreateEvents));
+    bar->showButton(secondary, u"download", text("button.calendarImport"), owner(), may(ChannelAction::CreateItems));
     secondary->setEnabled(!import_.probing && !import_.running);
     action->setEnabled(!import_.running);
 
@@ -691,7 +691,6 @@ void CalendarController::refreshPanel() {
     if (it == events_.constEnd()) return;
 
     const Event& e = *it;
-    const quint64 channel = channel_.toULongLong();
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const events::EventText words = open_.loaded ? events::EventText::fromJson(
         QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object()) : events::EventText{};
@@ -725,7 +724,7 @@ void CalendarController::refreshPanel() {
     d.maybe = open_.counts[1];
     d.cant = open_.counts[2];
     d.mine = open_.mine;
-    d.mayAnswer = context_.session->canIn(channel, model::SendMessages) && open_.loaded;
+    d.mayAnswer = may(ChannelAction::Post) && open_.loaded;
 
     // What it asks, as this account answered it.
     bool specOk = false;
@@ -765,8 +764,8 @@ void CalendarController::refreshPanel() {
     d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
 
     d.reminder = reminderText(reminderFor(open_.eventId));
-    d.mayChange = (e.info.organizerId == me && context_.session->canIn(channel, model::CreateEvents))
-               || context_.session->canIn(channel, model::ManageEvents);
+    d.mayChange = (e.info.organizerId == me && may(ChannelAction::CreateItems))
+               || may(ChannelAction::ManageItems);
     d.mayReadAnswers = open_.mayReadAnswers;
 
     // Where, as a call with its way in; and how much its discussion has.
@@ -812,7 +811,7 @@ QString CalendarController::whenText(const events::EventInfo& e, qint64 occurren
 void CalendarController::answer(const QString& status, bool askAgain) {
     if (!isOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
     const auto it = events_.constFind(open_.eventId);
-    if (it == events_.constEnd() || !context_.session->canIn(channel_.toULongLong(), model::SendMessages)) return;
+    if (it == events_.constEnd() || !may(ChannelAction::Post)) return;
 
     const QString eventId = open_.eventId;
     const qint64 occurrence = open_.occurrence;
@@ -937,7 +936,7 @@ namespace {
 }
 
 void CalendarController::newEvent(const QDate& day, const QTime& time) {
-    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateEvents) || import_.running) return;
+    if (!isOpen() || !may(ChannelAction::CreateItems) || import_.running) return;
 
     // The hour that was pointed at; else the next whole hour today, or seven in the evening on another day; an hour long.
     EventDialog::Values start;
@@ -1053,7 +1052,7 @@ void CalendarController::editOpen() {
 }
 
 void CalendarController::showDayMenu(const QDate& day, const QTime& time, const QPoint& at) {
-    if (!isOpen() || !context_.page || !day.isValid() || !context_.session->canIn(channel_.toULongLong(), model::CreateEvents) || import_.running) return;
+    if (!isOpen() || !context_.page || !day.isValid() || !may(ChannelAction::CreateItems) || import_.running) return;
 
     QMenu menu(context_.page);
     QAction* create = menu.addAction(text("action.calendarNewEvent"));
@@ -1070,9 +1069,8 @@ void CalendarController::showEventMenu(const QString& eventId, qint64 occurrence
     if (it == events_.constEnd()) return;
 
     // A copy into My calendar for anyone; changing it only for whoever may.
-    const quint64 channel = channel_.toULongLong();
-    const bool mayChange = (it->info.organizerId == static_cast<quint64>(context_.session->user().userId()) && context_.session->canIn(channel, model::CreateEvents))
-                        || context_.session->canIn(channel, model::ManageEvents);
+    const bool mayChange = (it->info.organizerId == static_cast<quint64>(context_.session->user().userId()) && may(ChannelAction::CreateItems))
+                        || may(ChannelAction::ManageItems);
     const bool maySave = network::PersonalCalendar::instance().isOpen();
     if (!mayChange && !maySave) return;
 
@@ -1283,7 +1281,7 @@ EventDialog::Values CalendarController::valuesOf(const utils::ics::Imported& e) 
 }
 
 void CalendarController::importFile() {
-    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateEvents) || import_.probing || import_.running) return;
+    if (!isOpen() || !may(ChannelAction::CreateItems) || import_.probing || import_.running) return;
 
     const QString start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     const QString path = QFileDialog::getOpenFileName(context_.page->window(), text("dialog.calendarImport.title"), start,
@@ -1293,7 +1291,7 @@ void CalendarController::importFile() {
 }
 
 void CalendarController::importPath(const QString& path) {
-    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateEvents) || import_.probing || import_.running) return;
+    if (!isOpen() || !may(ChannelAction::CreateItems) || import_.probing || import_.running) return;
     if (!context_.socket->isConnected()) {
         context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
         return;

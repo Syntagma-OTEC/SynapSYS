@@ -127,7 +127,7 @@ void RolesChannelController::connectSignals() {
 }
 
 bool RolesChannelController::mayEdit() const {
-    return context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels) && context_.session->can(model::ManageRoles);
+    return may(ChannelAction::ManageChannel) && context_.session->can(model::ManageRoles);
 }
 
 QSet<quint64> RolesChannelController::held() const {

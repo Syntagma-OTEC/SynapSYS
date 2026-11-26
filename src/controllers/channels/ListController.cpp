@@ -235,14 +235,14 @@ void ListController::placeChanged() {
     QPushButton* action = bar->actionButton();
 
     const quint64 channel = context_.session->currentChannelId();
-    bar->showButton(action, u"plus", text("button.listNewItem"), owner(), context_.session->canIn(channel, model::CreateListItems));
+    bar->showButton(action, u"plus", text("button.listNewItem"), owner(), may(ChannelAction::CreateItems));
 
     const QString id = QString::number(channel);
     const int mode = modes_.value(id, 0);
     bar->setTabs({ text("tab.listBoard"), text("tab.listTable"), text("tab.listChecklist") }, mode,
                  { QStringLiteral("board"), QStringLiteral("table"), QStringLiteral("checklist") });
     context_.page->listView()->setMode(static_cast<ListView::Mode>(mode));
-    context_.page->listView()->setCanWrite(context_.session->canIn(channel, model::CreateListItems) || context_.session->canIn(channel, model::ManageListItems));
+    context_.page->listView()->setCanWrite(may(ChannelAction::CreateItems) || may(ChannelAction::ManageItems));
 
     if (id == channel_) {
         // Only what may be done here changed.
@@ -603,7 +603,6 @@ void ListController::refreshPictures() {
 void ListController::refreshPanel() {
     if (!context_.page || !isOpen()) return;
 
-    const quint64 channel = context_.session->currentChannelId();
 
     // An item open: it, beside the board.
     const auto it = items_.constFind(open_);
@@ -637,7 +636,7 @@ void ListController::refreshPanel() {
         d.voted = info.voted;
         d.comments = info.comments;
         d.mayChange = mayChange(info);
-        d.mayVote = context_.session->canIn(channel, model::SendMessages);
+        d.mayVote = may(ChannelAction::Post);
         d.mayComment = d.mayVote;
 
         // What happened to it, in words, newest first.
@@ -690,7 +689,7 @@ void ListController::refreshPanel() {
     labelsSection->addWidget(plainLabel(labelNames.isEmpty() ? text("label.listNoLabels") : labelNames.join(QStringLiteral(" · ")),
                                         labelNames.isEmpty() ? "sidePanelMuted" : "sidePanelText", summary_));
     // Beside the title, as the inbox has Mark all read.
-    if (context_.session->canIn(channel, model::ManageChannels)) {
+    if (may(ChannelAction::ManageChannel)) {
         QPushButton* edit = summary_->addAction(text("button.panelEdit"));
         edit->setToolTip(text("button.listEditSettings"));
         connect(edit, &QPushButton::clicked, this, &ListController::editSettings);
@@ -716,7 +715,7 @@ void ListController::openItem(const QString& itemId) {
 }
 
 void ListController::newItem(const QString& columnId) {
-    if (!context_.page || !isOpen() || !context_.session->canIn(context_.session->currentChannelId(), model::CreateListItems)) return;
+    if (!context_.page || !isOpen() || !may(ChannelAction::CreateItems)) return;
 
     ListItemDialog::Choices choices;
     for (const auto& c : columns()) choices.columns.append({ c.id, c.name });
@@ -800,7 +799,7 @@ void ListController::editItem() {
 }
 
 void ListController::editSettings() {
-    if (!context_.page || !isOpen() || !context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels)) return;
+    if (!context_.page || !isOpen() || !may(ChannelAction::ManageChannel)) return;
 
     // What it has: its own, or the four it started with, named in this language.
     lists::SettingsText current = settings_;
@@ -874,7 +873,7 @@ void ListController::addFromMessage(quint64 listId, const QString& channelId, co
 }
 
 void ListController::requestTemplates() {
-    if (!context_.page || !isOpen() || !context_.session->canIn(context_.session->currentChannelId(), model::ManageChannels)) return;
+    if (!context_.page || !isOpen() || !may(ChannelAction::ManageChannel)) return;
     templatesAsked_ = true;
     context_.send(MAGIC_LIST_TEMPLATES, QJsonObject{ {"channelId", channel_} });
 }
@@ -917,8 +916,7 @@ void ListController::showTemplates(const QJsonObject& answer) {
 }
 
 void ListController::applyTemplate(const QJsonObject& content) {
-    const quint64 channel = context_.session->currentChannelId();
-    if (!isOpen() || !context_.session->canIn(channel, model::ManageChannels)) return;
+    if (!isOpen() || !may(ChannelAction::ManageChannel)) return;
 
     // Each column takes the id of the one in its place, so items stay put; labels are new.
     lists::SettingsText next;
@@ -942,7 +940,7 @@ void ListController::applyTemplate(const QJsonObject& content) {
 
     // The samples, sealed like any item, nothing ticked.
     QJsonArray items;
-    const bool mayAdd = context_.session->canIn(channel, model::CreateListItems);
+    const bool mayAdd = may(ChannelAction::CreateItems);
     for (const QJsonValue& v : content["items"].toArray()) {
         if (!mayAdd) break;
         const QJsonObject s = v.toObject();
@@ -967,7 +965,7 @@ void ListController::applyTemplate(const QJsonObject& content) {
 
 void ListController::saveTemplate() {
     const quint64 channel = context_.session->currentChannelId();
-    if (!context_.page || !isOpen() || !context_.session->canIn(channel, model::ManageChannels)) return;
+    if (!context_.page || !isOpen() || !may(ChannelAction::ManageChannel)) return;
 
     auto* dialog = new ListTemplateSaveDialog(context_.ui->getMessageModel()->nameForChannelId(channel), int(items_.size()));
     const QString channelId = channel_;
@@ -1023,12 +1021,11 @@ void ListController::openComments() {
 // --- Helpers ---------------------------------------------------------------------
 
 bool ListController::mayChange(const lists::ItemInfo& item) const {
-    const quint64 channel = context_.session->currentChannelId();
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
-    if (context_.session->canIn(channel, model::ManageListItems)) return true;
+    if (may(ChannelAction::ManageItems)) return true;
 
     const bool own = item.createdBy == me || item.assignee == me;
-    return own && (context_.session->canIn(channel, model::CreateListItems) || context_.session->canIn(channel, model::SendMessages));
+    return own && (may(ChannelAction::CreateItems) || may(ChannelAction::Post));
 }
 
 QString ListController::unwrap(const QString& sealed) const {

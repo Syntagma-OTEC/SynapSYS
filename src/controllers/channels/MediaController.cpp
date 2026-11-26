@@ -441,14 +441,14 @@ void MediaController::placeChanged() {
     QPushButton* secondary = bar->secondaryButton();
 
     const quint64 channel = context_.session->currentChannelId();
-    const bool mayAdd = context_.session->canIn(channel, model::CreateMedia);
+    const bool mayAdd = may(ChannelAction::CreateItems);
     bar->showButton(action, u"upload", text("button.mediaUpload"), owner(), mayAdd);
     bar->showButton(secondary, u"link", text("button.mediaAddLink"), owner(), mayAdd);
     MediaView::showFiltersIn(bar, filter_);
 
     MediaView* view = context_.page->mediaView();
     view->setOwnUserId(static_cast<quint64>(context_.session->user().userId()));
-    view->setCanReact(context_.session->canIn(channel, model::SendMessages));
+    view->setCanReact(may(ChannelAction::Post));
 
     const QString id = QString::number(channel);
     if (id == channel_) {
@@ -674,7 +674,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
 
     // Its maker changes its title or deletes it; a moderator deletes it.
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
-    item.mayChange = sealed.userId() == me || context_.session->canIn(channel_.toULongLong(), model::ManageMedia);
+    item.mayChange = sealed.userId() == me || may(ChannelAction::ManageItems);
     return item;
 }
 
@@ -731,12 +731,12 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
     const model::Message sealed = *it;
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const bool own = sealed.userId() == me;
-    const bool manage = context_.session->canIn(channel_.toULongLong(), model::ManageMedia);
+    const bool manage = may(ChannelAction::ManageItems);
 
     synapsys::ui::Menu menu(context_.page);
 
     // A sound into an album this account may change, or a new one with it: albums hold tracks only.
-    if (sealed.target() == QLatin1String("audio") && context_.session->canIn(channel_.toULongLong(), model::CreateMedia)) {
+    if (sealed.target() == QLatin1String("audio") && may(ChannelAction::CreateItems)) {
         QMenu* into = menu.addMenu(text("action.mediaAddToAlbum"));
         for (const MediaAlbum& a : std::as_const(albums_)) {
             if (!mayEditAlbum(a.makerId)) continue;
@@ -796,8 +796,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
 
 void MediaController::pickFiles() {
     if (!isOpen()) return;
-    const quint64 channel = context_.session->currentChannelId();
-    if (!context_.session->canIn(channel, model::CreateMedia) || !context_.session->canIn(channel, model::AttachFiles)) {
+    if (!may(ChannelAction::CreateItems) || !may(ChannelAction::Attach)) {
         context_.prompts->warn(text("messageBox.mediaFailed.title"), context_.messages->getErrorMessage(QStringLiteral("FORBIDDEN")));
         return;
     }
@@ -879,8 +878,7 @@ void MediaController::finishUpload() {
 }
 
 void MediaController::addLink() {
-    if (!isOpen()) return;
-    if (!context_.session->canIn(context_.session->currentChannelId(), model::CreateMedia)) return;
+    if (!may(ChannelAction::CreateItems)) return;
     if (link_) {
         context_.prompts->info(text("messageBox.mediaBusy.title"), text("label.mediaLinkBusy"));
         return;
@@ -956,7 +954,7 @@ void MediaController::openAlbum(const QString& albumId) {
 }
 
 bool MediaController::mayEditAlbum(quint64 makerId) const {
-    return makerId == static_cast<quint64>(context_.session->user().userId()) || context_.session->canIn(channel_.toULongLong(), model::ManageMedia);
+    return makerId == static_cast<quint64>(context_.session->user().userId()) || may(ChannelAction::ManageItems);
 }
 
 void MediaController::showAlbums(const QJsonObject& obj) {
@@ -1034,7 +1032,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
     }
 
     MediaView* view = context_.page->mediaView();
-    view->albumPage()->setAlbum(shown, albumItems_, albumMayEdit_, context_.session->canIn(channel_.toULongLong(), model::CreateMedia));
+    view->albumPage()->setAlbum(shown, albumItems_, albumMayEdit_, may(ChannelAction::CreateItems));
     QVector<MediaAlbum> others;
     for (const MediaAlbum& a : std::as_const(albums_))
         if (a.id != albumId) others.append(a);
@@ -1049,7 +1047,7 @@ void MediaController::editAlbum(const QJsonObject& request) {
 }
 
 void MediaController::pickForAlbum(const QString& albumId, const QStringList& first) {
-    if (!isOpen() || !context_.session->canIn(channel_.toULongLong(), model::CreateMedia)) return;
+    if (!may(ChannelAction::CreateItems)) return;
 
     // Made from one item: named, and made, with it alone.
     if (albumId.isEmpty() && !first.isEmpty()) {
@@ -1104,7 +1102,7 @@ void MediaController::showCoverMenu(const QPoint& at) {
     }
     if (own->isEmpty()) own->addAction(text("label.albumNoPictures"))->setEnabled(false);
     menu.addAction(synapsys::ui::menuIcon(u"image"), text("action.albumCoverFromChannel"), this, &MediaController::pickCoverPicture);
-    if (context_.session->canIn(channel_.toULongLong(), model::AttachFiles))
+    if (may(ChannelAction::Attach))
         menu.addAction(synapsys::ui::menuIcon(u"upload"), text("action.albumCoverFromDevice"), this, [this] {
             pickCoverFile(CoverJob{ channel_, openAlbum_, QString() });
         });

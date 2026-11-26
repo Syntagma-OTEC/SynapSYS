@@ -1,5 +1,6 @@
 #include "ChannelTypeController.h"
 
+#include "src/controllers/sources/ChannelSources.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/chat/ChannelBar.h"
 #include "src/ui/pages/chat/ChatPage.h"
@@ -13,6 +14,10 @@ bool ChannelTypeController::isOpen() const {
     const quint64 channel = context_.session->currentChannelId();
     return context_.page && context_.session->currentDmPeerId().isEmpty() && channel != 0 && context_.session->threadParent(channel) == 0
         && context_.session->channelType(channel) == type_;
+}
+
+bool ChannelTypeController::may(ChannelAction action) const {
+    return isOpen() && context_.sources->can(action);
 }
 
 void ChannelTypeController::watchPlace() {

@@ -16,6 +16,7 @@ quint64 HomeChannelSource::permissionFor(ChannelAction action, model::ChannelTyp
         case ChannelAction::Attach:              return model::AttachFiles;
         case ChannelAction::Pin:                 return model::PinMessages;
         case ChannelAction::ManageMessages:      return model::ManageMessages;
+        case ChannelAction::CreateItems:         return model::createPermission(type);
         case ChannelAction::ManageItems:         return model::managePermission(type);
         case ChannelAction::CreateAnnouncements: return model::CreateAnnouncements;
         case ChannelAction::ManageAnnouncements: return model::ManageAnnouncements;

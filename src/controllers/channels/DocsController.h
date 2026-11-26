@@ -201,9 +201,6 @@ namespace synapsys::controller {
         /** @return Every page as somewhere a new page may go: id and title, indented by depth. */
         QVector<QPair<QString, QString>> placesForNewPage() const;
 
-        /** @return Whether this account writes in the open channel. */
-        bool canWrite() const;
-
         /** @return @p plain sealed under @p channelId's key; empty without one. */
 
         /** @return @p sealed as words; "could not be read" when it does not open. */

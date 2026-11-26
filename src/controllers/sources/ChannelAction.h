@@ -13,6 +13,7 @@ namespace synapsys::controller {
         Attach,                ///< Attach files to them.
         Pin,                   ///< Pin and unpin messages.
         ManageMessages,        ///< Delete or settle other people's messages.
+        CreateItems,           ///< Start an item; what that takes depends on the channel's type.
         ManageItems,           ///< Change or delete other people's items; what that takes depends on the channel's type.
         CreateAnnouncements,   ///< Post announcements.
         ManageAnnouncements,   ///< Change or delete other people's announcements.

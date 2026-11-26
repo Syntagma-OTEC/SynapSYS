@@ -46,6 +46,7 @@ bool HubChannelSource::can(ChannelAction action) const {
         case ChannelAction::MuteMembers:         return call && me >= hubwire::Rank::Moderator;
 
         // Not in hubs: no items, whispering, deafening others, moving between rooms or rooms of one's own.
+        case ChannelAction::CreateItems:
         case ChannelAction::ManageItems:
         case ChannelAction::Whisper:
         case ChannelAction::DeafenMembers:
