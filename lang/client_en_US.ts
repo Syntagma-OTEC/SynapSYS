@@ -24492,10 +24492,6 @@ Reached at %2</translation>
             <translation>Your server stopped its members joining this hub.</translation>
         </message>
         <message>
-            <source>label.hubsNote</source>
-            <translation>Hubs %1 takes part in. Each one is stored on its host.</translation>
-        </message>
-        <message>
             <source>action.hubLeave</source>
             <translation>Leave hub</translation>
         </message>
@@ -24636,10 +24632,6 @@ Reached at %2</translation>
         <message>
             <source>placeholder.hubAdminsOnly</source>
             <translation>Only hub admins post in #%1</translation>
-        </message>
-        <message>
-            <source>label.hubStoredOn</source>
-            <translation>Stored on %1</translation>
         </message>
         <message>
             <source>placeholder.hubMessageOffline</source>
@@ -24836,14 +24828,6 @@ Reached at %2</translation>
         <message>
             <source>error.hubBlockFailed</source>
             <translation>The server did not block them (%1).</translation>
-        </message>
-        <message>
-            <source>label.hubFilesStoredOn</source>
-            <translation>Files up to %1 MB · Stored on %2</translation>
-        </message>
-        <message>
-            <source>label.hubFilesHostOffline</source>
-            <translation>Files up to %1 MB · Host offline</translation>
         </message>
         <message>
             <source>error.hubFileTooLarge</source>

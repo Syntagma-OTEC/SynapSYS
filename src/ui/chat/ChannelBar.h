@@ -307,9 +307,6 @@ private:
     /** @brief Shows New message when it is wanted and the Friends page's header is not up. */
     void refreshNewMessage();
 
-    /** @brief Paints the hub chip from @p x to @p right (17g-5). */
-    void paintHubChip(QPainter& p, int x, int right) const;
-
     QString hubName_;          ///< setHub(): the hub.
     QString hubHost_;          ///< setHub(): its host's name.
     QByteArray hubHostKey_;    ///< setHub(): its host's key.
@@ -323,9 +320,6 @@ private:
 
     /** @brief Shows or hides a hub channel's buttons (Pinned, Threads, Hub info), unchecked when they go. */
     void setHubButtons(bool shown);
-
-    /** @brief Paints the "Carried by" chip from @p x to @p right, on the bar's middle line. */
-    void paintCarriedBy(QPainter& p, int x, int right) const;
 
     QString carriedHome_;     ///< setCarriedBy(): this server's name.
     QString carriedAlias_;    ///< setCarriedBy(): their server's alias; empty for no chip.

@@ -118,9 +118,28 @@ bool ChannelTreeView::offersCreate(const QModelIndex& index) const {
     return createTest_ && index.isValid() && !index.parent().isValid() && createTest_(index);
 }
 
-QRect ChannelTreeView::createRect(const QModelIndex& category) const {
-    const QRect row = visualRect(category);
+QRect ChannelTreeView::createBox(const QRect& row) {
     return QRect(row.right() - 6 - kCreateEdge + 1, row.top() + (row.height() - kCreateEdge) / 2, kCreateEdge, kCreateEdge);
+}
+
+void ChannelTreeView::paintCreate(QPainter* painter, const QRect& box, bool lit) {
+    const auto& theme = synapsys::theme::ThemeColors::instance();
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(theme.color(lit ? QStringLiteral("border-hover") : QStringLiteral("border")));
+    painter->drawRoundedRect(QRectF(box), 5, 5);
+    // Drawn, not an icon scaled down: two whole-pixel strokes, exactly in the middle.
+    const QPointF mid = QRectF(box).center();
+    const qreal arm = kCreateGlyph / 2.0 - 1;
+    painter->setPen(QPen(theme.color(QStringLiteral("text-bright")), 2, Qt::SolidLine, Qt::RoundCap));
+    painter->drawLine(QPointF(mid.x() - arm, mid.y()), QPointF(mid.x() + arm, mid.y()));
+    painter->drawLine(QPointF(mid.x(), mid.y() - arm), QPointF(mid.x(), mid.y() + arm));
+    painter->restore();
+}
+
+QRect ChannelTreeView::createRect(const QModelIndex& category) const {
+    return createBox(visualRect(category));
 }
 
 bool ChannelTreeView::showsCreate(const QModelIndex& category) const {
@@ -264,23 +283,8 @@ void ChannelTreeView::drawRow(QPainter* painter,
 
     // A category's "+", while the row is pointed at; lit when the pointer is on the "+" itself.
     if (isCategory && showsCreate(index)) {
-        const auto& theme = synapsys::theme::ThemeColors::instance();
-        const QRect plus = createRect(index);
-        const bool lit = plus.contains(viewport()->mapFromGlobal(QCursor::pos()));
-
-        painter->save();
         painter->setOpacity(opacity);
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(theme.color(lit ? QStringLiteral("border-hover") : QStringLiteral("border")));
-        painter->drawRoundedRect(QRectF(plus), 5, 5);
-        // Drawn, not an icon scaled down: two whole-pixel strokes, exactly in the middle.
-        const QPointF mid = QRectF(plus).center();
-        const qreal arm = kCreateGlyph / 2.0 - 1;
-        painter->setPen(QPen(theme.color(QStringLiteral("text-bright")), 2, Qt::SolidLine, Qt::RoundCap));
-        painter->drawLine(QPointF(mid.x() - arm, mid.y()), QPointF(mid.x() + arm, mid.y()));
-        painter->drawLine(QPointF(mid.x(), mid.y() - arm), QPointF(mid.x(), mid.y() + arm));
-        painter->restore();
+        paintCreate(painter, createRect(index), createRect(index).contains(viewport()->mapFromGlobal(QCursor::pos())));
     }
 
     painter->setOpacity(opacity);

@@ -24492,10 +24492,6 @@ Erreicht unter %2</translation>
             <translation>Dein Server lässt seine Mitglieder diesem Hub nicht mehr beitreten.</translation>
         </message>
         <message>
-            <source>label.hubsNote</source>
-            <translation>Hubs, an denen %1 teilnimmt. Jeder ist auf seinem Host gespeichert.</translation>
-        </message>
-        <message>
             <source>action.hubLeave</source>
             <translation>Hub verlassen</translation>
         </message>
@@ -24636,10 +24632,6 @@ Erreicht unter %2</translation>
         <message>
             <source>placeholder.hubAdminsOnly</source>
             <translation>Nur Hub-Admins posten in #%1</translation>
-        </message>
-        <message>
-            <source>label.hubStoredOn</source>
-            <translation>Gespeichert auf %1</translation>
         </message>
         <message>
             <source>placeholder.hubMessageOffline</source>
@@ -24836,14 +24828,6 @@ Erreicht unter %2</translation>
         <message>
             <source>error.hubBlockFailed</source>
             <translation>Der Server hat die Person nicht blockiert (%1).</translation>
-        </message>
-        <message>
-            <source>label.hubFilesStoredOn</source>
-            <translation>Dateien bis %1 MB · Gespeichert auf %2</translation>
-        </message>
-        <message>
-            <source>label.hubFilesHostOffline</source>
-            <translation>Dateien bis %1 MB · Host offline</translation>
         </message>
         <message>
             <source>error.hubFileTooLarge</source>

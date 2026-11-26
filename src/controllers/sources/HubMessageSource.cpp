@@ -748,22 +748,18 @@ std::optional<MessageSource::Prompt> HubMessageSource::prompt(bool thread, qint6
     const Channel* c = hubs_->channel(hubs_->openHub(), hubs_->openChannel());
     if (!h || !c || (thread && hubs_->openThreadRoot().isEmpty())) return std::nullopt;
 
-    // Files while the hub's cap allows them: "Files up to N MB" with the host's name, as a remote DM says its cap.
-    const QString host = hubs_->hostName(*h);
+    // Only a host that is down is said under the box: who stores the hub is said once, in the members column.
     const bool mayPost = hubs_->mayPost(h->key(), c->id);
     const qint64 cap = thread || mayPost ? maxFileBytes(home) : 0;
-    const int mb = cap > 0 ? int(std::max<qint64>(1, cap / (1024 * 1024))) : 0;
-    const QString filesHere = mb > 0 ? text("label.hubFilesStoredOn").arg(QString::number(mb), host) : QString();
-    const QString offline = mb > 0 ? text("label.hubFilesHostOffline").arg(mb) : text("label.hubHostOfflineShort");
+    const QString offline = h->up ? QString() : text("label.hubHostOfflineShort");
 
     // One call each: names holding "%2" stay names. Replies pause too while the hub moves.
     if (thread)
-        return Prompt{ h->moving ? text("placeholder.hubMoving").arg(h->name) : text("placeholder.hubReplyInThread"),
-                       h->up ? filesHere : offline, false, !h->moving, cap };
-    if (h->moving) return Prompt{ text("placeholder.hubMoving").arg(h->name), text("label.hubStoredOn").arg(host), false, false, cap };
-    if (!mayPost) return Prompt{ text("placeholder.hubAdminsOnly").arg(c->name), text("label.hubStoredOn").arg(host), false, false, cap };
-    if (!h->up) return Prompt{ text("placeholder.hubMessageOffline").arg(c->name, host), offline, true, true, cap };
-    return Prompt{ text("placeholder.hubMessage").arg(c->name, h->name), mb > 0 ? filesHere : text("label.hubStoredOn").arg(host), false, true, cap };
+        return Prompt{ h->moving ? text("placeholder.hubMoving").arg(h->name) : text("placeholder.hubReplyInThread"), offline, !h->up, !h->moving, cap };
+    if (h->moving) return Prompt{ text("placeholder.hubMoving").arg(h->name), {}, false, false, cap };
+    if (!mayPost) return Prompt{ text("placeholder.hubAdminsOnly").arg(c->name), {}, false, false, cap };
+    if (!h->up) return Prompt{ text("placeholder.hubMessageOffline").arg(c->name, hubs_->hostName(*h)), offline, true, true, cap };
+    return Prompt{ text("placeholder.hubMessage").arg(c->name, h->name), {}, false, true, cap };
 }
 
 qint64 HubMessageSource::maxFileBytes(qint64 home) const {

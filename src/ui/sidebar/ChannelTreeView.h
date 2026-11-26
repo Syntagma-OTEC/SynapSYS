@@ -108,6 +108,12 @@ public:
     /** @brief The room a category's "+" takes at the right of its row, with the gap before it. */
     static constexpr int kCreateRoom = 18 + 6 + 4;
 
+    /** @return Where a category's "+" stands in its row's box @p row. */
+    static QRect createBox(const QRect& row);
+
+    /** @brief Paints a category's "+" in @p box, @p lit while the pointer is on it. */
+    static void paintCreate(QPainter* painter, const QRect& box, bool lit);
+
 signals:
     /**
      * @brief The "+" of a category was used.

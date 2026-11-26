@@ -78,6 +78,10 @@ public:
     /** @return Where a category's badge (CategoryBadgeRole) stands in its row; empty for none. */
     static QRect categoryBadgeBox(const QRect& row, const QModelIndex& category);
 
+    /** @brief A category's header: @p name in @p ink from @p inset, its chevron after it, @p reserved kept clear at the right. */
+    static void paintCategoryHeader(QPainter* painter, const QRect& row, int inset, const QString& name, bool open,
+                                    const QColor& ink, const QFont& base, int reserved);
+
     /** @brief A channel's glyph, at 100 % text. */
     static constexpr int kChannelGlyphSize = 16;
 
@@ -101,21 +105,6 @@ protected:
     void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override;
 
 private:
-    /**
-     * @brief A category's header as every channel list draws it: the
-     *        name, small and muted, from @p inset, then the chevron 4 px after it, down while open, right while folded.
-     * @param painter The row's painter.
-     * @param row The header's box; the name is centred in its height.
-     * @param inset From the box's left edge to the name.
-     * @param name The words, elided to fit.
-     * @param open Whether the category is open.
-     * @param ink The words' and the chevron's colour.
-     * @param base The font the header's is made from.
-     * @param reserved Kept clear at the box's right end (a "+", a badge).
-     */
-    static void paintCategoryHeader(QPainter* painter, const QRect& row, int inset, const QString& name, bool open,
-                                    const QColor& ink, const QFont& base, int reserved);
-
     /** @return Where a channel row's glyph stands in the row's box (its fill's): 8 px in, centered. */
     static QRect channelGlyphBox(const QRect& box);
 

@@ -1881,17 +1881,6 @@ QWidget#notebookPanel QListWidget#notebookCards::item {
 }
 
 
-QToolButton#personalAdd {
-    border: none;
-    border-radius: 6px;
-    padding: 3px;
-    background-color: transparent;
-}
-
-QToolButton#personalAdd:hover {
-    background-color: @hover-surface@;
-}
-
 /* A streaming channel's panel: its pages and what is painted on them lie on it. */
 QStackedWidget#streamPages,
 QScrollArea#streamOutsideScroll,
@@ -3354,6 +3343,10 @@ QFrame#mediaDock[inSidebar="true"] QPushButton#mediaDockPlay {
 
 QFrame#mediaDock > QLabel,
 QFrame#mediaDock > QSlider {
+    background: transparent;
+}
+
+QWidget#mediaCover {
     background: transparent;
 }
 
@@ -7505,7 +7498,6 @@ QFrame#hubsPage {
 QFrame#hubsPage QWidget#hubsRows,
 QFrame#hubsPage QWidget#hubsOthers,
 QFrame#hubsPage QLabel,
-QFrame#hubsPage QFrame#hubsFoot,
 QFrame#hubsPage QFrame#hubJoinCard QWidget {
     background: transparent;
 }
@@ -7515,11 +7507,6 @@ QFrame#hubsPage QTreeView#hubTree {
     border: none;
     border-radius: 0px;
     padding: 0px;
-}
-
-QFrame#hubsPage QFrame#hubsFoot {
-    border: none;
-    border-top: 1px solid @border@;
 }
 
 QLabel#hubsHeading {
@@ -7540,8 +7527,7 @@ QLabel#hubJoinCardName {
     font-weight: @type-label-weight@;
 }
 
-QLabel#hubJoinCardLine,
-QLabel#hubsNote {
+QLabel#hubJoinCardLine {
     color: @text-muted@;
     font-size: @type-fine-size@;
     font-weight: @type-fine-weight@;

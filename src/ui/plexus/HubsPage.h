@@ -134,7 +134,5 @@ private:
     QStandardItemModel* model_ = nullptr;
     QWidget* othersBox_ = nullptr;
     QVBoxLayout* othersLayout_ = nullptr;
-    QLabel* note_ = nullptr;
-    QLabel* noteIcon_ = nullptr;
     bool filling_ = false;   ///< fillTree() at work: its expands and folds are not the user's.
 };

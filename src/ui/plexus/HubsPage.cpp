@@ -57,7 +57,7 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
     setAttribute(Qt::WA_StyledBackground, true);
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
-    // The rows scroll, the note stays at the foot; the tree's rows keep 4 px of their own from the sides.
+    // The rows scroll; the tree's rows keep 4 px of their own from the sides.
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(4, 4, 4, 8);
     v->setSpacing(0);
@@ -130,26 +130,6 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
     rowsLayout_->addStretch(1);
     scroll_->setWidget(rows_);
     v->addWidget(scroll_, 1);
-
-    // The note: the triquetra 14 px and the words, 10 px 6 px 2 px in, a line over it.
-    auto* footBox = new QHBoxLayout;
-    footBox->setContentsMargins(4, 0, 4, 0);
-    auto* foot = new QFrame(this);
-    foot->setObjectName(QStringLiteral("hubsFoot"));
-    auto* footRow = new QHBoxLayout(foot);
-    footRow->setContentsMargins(6, 10, 6, 2);
-    footRow->setSpacing(8);
-    noteIcon_ = new QLabel(foot);
-    noteIcon_->setFixedSize(14, 16);
-    noteIcon_->setAlignment(Qt::AlignHCenter | Qt::AlignBottom);
-    note_ = synapsys::ui::plainLabel(new QLabel(foot));
-    note_->setObjectName(QStringLiteral("hubsNote"));
-    note_->setWordWrap(true);
-    note_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    footRow->addWidget(noteIcon_, 0, Qt::AlignTop);
-    footRow->addWidget(note_, 1);
-    footBox->addWidget(foot);
-    v->addLayout(footBox);
 
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, &HubsPage::rebuild);
     rebuild();
@@ -278,10 +258,6 @@ void HubsPage::rebuild() {
     }
     othersBox_->setVisible(!others_.isEmpty());
 
-    noteIcon_->setPixmap(synapsys::ui::iconPixmap(u"plexus", 14, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
-                                                  devicePixelRatioF()));
-    // One call: a server name holding "%2" stays a name.
-    note_->setText(wordsOf("label.hubsNote").arg(serverName_));
     if (scroll_->verticalScrollBar()) scroll_->verticalScrollBar()->setValue(scrolled);
 }
 

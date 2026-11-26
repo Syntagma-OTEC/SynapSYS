@@ -25,6 +25,7 @@
 #include <QToolButton>
 
 #include <algorithm>
+#include <array>
 
 namespace {
     constexpr int kPad   = 14;
@@ -81,6 +82,83 @@ namespace {
     private:
         bool marked_ = false;
     };
+    /** @brief One of a Plexus line's names, after its server's badge if the face has a name. */
+    struct PlexusName {
+        QString text;
+        synapsys::ui::ServerFace badge;
+    };
+
+    /** @brief Paints the triquetra and @p pattern (%1, %2 the names) from @p x to @p right, 6 px each side of a badge. */
+    void paintPlexusLine(QPainter& p, const QWidget& bar, int x, int right, const QString& pattern, const std::array<PlexusName, 2>& names) {
+        const auto& colors = synapsys::theme::ThemeColors::instance();
+        const QColor muted = colors.color(QStringLiteral("text-muted"));
+        const QFont meta = synapsys::theme::textFont(synapsys::theme::Text::Meta, bar.font());
+        const QFontMetrics fm(meta);
+        const int mid = bar.height() / 2;
+        constexpr int kIcon = 14, kBadge = 16, kGap = 6;
+
+        if (x + kIcon > right) return;
+        p.drawPixmap(QPoint(x, mid - kIcon / 2), synapsys::ui::iconPixmap(u"plexus", kIcon, colors.color(QStringLiteral("chip-on-text")),
+                                                                         bar.devicePixelRatioF()));
+        x += kIcon + kGap;
+
+        // The words around the names as the language puts them; the spaces before a badge give way to its gap.
+        struct Piece { QString text; const PlexusName* name = nullptr; };
+        QList<Piece> pieces;
+        int from = 0;
+        for (int i = 0; i + 1 < pattern.size(); ++i) {
+            const QChar which = pattern.at(i + 1);
+            if (pattern.at(i) != QLatin1Char('%') || (which != QLatin1Char('1') && which != QLatin1Char('2'))) continue;
+            const PlexusName& name = names[which == QLatin1Char('1') ? 0 : 1];
+            QString before = pattern.mid(from, i - from);
+            while (!name.badge.name.isEmpty() && before.endsWith(QLatin1Char(' '))) before.chop(1);
+            if (!before.isEmpty()) pieces.append({ before });
+            pieces.append({ name.text, &name });
+            from = ++i + 1;
+        }
+        if (from < pattern.size()) pieces.append({ pattern.mid(from) });
+
+        // Too long for the room: the words after the last name go first, then the rest is cut with an ellipsis.
+        const auto width = [&](const Piece& piece) {
+            return fm.horizontalAdvance(piece.text) + (piece.name && !piece.name->badge.name.isEmpty() ? kGap + kBadge + kGap : 0);
+        };
+        int total = 0;
+        for (const Piece& piece : std::as_const(pieces)) total += width(piece);
+        if (x + total > right && pieces.size() > 1 && !pieces.last().name) pieces.removeLast();
+        const QString ellipsis(QChar(0x2026));
+        const int ellipsisWidth = fm.horizontalAdvance(ellipsis);
+
+        p.setFont(meta);
+        p.setPen(muted);
+        QChar last;
+        const auto drawWords = [&](const QString& words) {
+            p.drawText(QRect(x, 0, fm.horizontalAdvance(words) + 1, bar.height()), Qt::AlignLeft | Qt::AlignVCenter, words);
+            x += fm.horizontalAdvance(words);
+            last = words.isEmpty() ? last : words.back();
+        };
+        for (const Piece& piece : std::as_const(pieces)) {
+            if (piece.name && !piece.name->badge.name.isEmpty()) {
+                // The gaps are measured from the letters' ink, not their advances.
+                if (&piece != &pieces.first()) x += kGap - qRound(std::max(0.0, QFontMetricsF(meta).rightBearing(last)));
+                // A badge only with room for it and at least an ellipsis after it.
+                if (x + kBadge + kGap + ellipsisWidth > right) {
+                    if (x + ellipsisWidth <= right) drawWords(ellipsis);
+                    return;
+                }
+                synapsys::ui::servericon::paint(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), piece.name->badge, 4);
+                x += kBadge + kGap - (piece.text.isEmpty() ? 0 : qRound(std::max(0.0, QFontMetricsF(meta).leftBearing(piece.text.front()))));
+                p.setFont(meta);
+                p.setPen(muted);
+            }
+            if (x + fm.horizontalAdvance(piece.text) <= right) {
+                drawWords(piece.text);
+                continue;
+            }
+            const QString cut = fm.elidedText(piece.text, Qt::ElideRight, right - x);
+            drawWords(cut.isEmpty() || cut == ellipsis ? (x + ellipsisWidth <= right ? ellipsis : QString()) : cut);
+            return;
+        }
+    }
 }
 
 ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
@@ -677,62 +755,6 @@ QString ChannelBar::hubChipText() const {
     return QCoreApplication::translate("ChannelBar", "label.hubHostedOn").arg(hubName_, hubHost_);
 }
 
-void ChannelBar::paintHubChip(QPainter& p, int x, int right) const {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QFont meta = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
-    const QFontMetrics fm(meta);
-    const int mid = height() / 2;
-    constexpr int kIcon = 14, kBadge = 16, kGap = 6;
-
-    // The triquetra, then "<hub> · hosted on", the host's badge and its name, cut short where the room ends.
-    if (x + kIcon > right) return;
-    p.drawPixmap(QPoint(x, mid - kIcon / 2), synapsys::ui::iconPixmap(u"plexus", kIcon, colors.color(QStringLiteral("chip-on-text")),
-                                                                     devicePixelRatioF()));
-    x += kIcon + kGap;
-
-    // The words around the two names as the language puts them: %1 the hub, %2 the host with its badge.
-    const QString pattern = QCoreApplication::translate("ChannelBar", "label.hubHostedOn");
-    struct Piece { QString text; bool host = false; };
-    QList<Piece> pieces;
-    int from = 0;
-    for (int i = 0; i + 1 < pattern.size(); ++i) {
-        if (pattern.at(i) != QLatin1Char('%') || (pattern.at(i + 1) != QLatin1Char('1') && pattern.at(i + 1) != QLatin1Char('2'))) continue;
-        if (i > from) pieces.append({ pattern.mid(from, i - from), false });
-        pieces.append({ pattern.at(i + 1) == QLatin1Char('1') ? hubName_ : hubHost_, pattern.at(i + 1) == QLatin1Char('2') });
-        from = i + 2;
-        ++i;
-    }
-    if (from < pattern.size()) pieces.append({ pattern.mid(from), false });
-
-    const QString ellipsis(QChar(0x2026));
-    const int ellipsisWidth = fm.horizontalAdvance(ellipsis);
-    p.setFont(meta);
-    p.setPen(colors.color(QStringLiteral("text-muted")));
-    const auto drawWords = [&](const QString& words) {
-        p.drawText(QRect(x, 0, fm.horizontalAdvance(words) + 1, height()), Qt::AlignLeft | Qt::AlignVCenter, words);
-        x += fm.horizontalAdvance(words);
-    };
-    for (const Piece& piece : std::as_const(pieces)) {
-        if (piece.host) {
-            if (x + kBadge + 4 + ellipsisWidth > right) {
-                if (x + ellipsisWidth <= right) drawWords(ellipsis);
-                return;
-            }
-            synapsys::ui::servericon::paint(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), { hubHost_, hubHostKey_, {}, hubHostIcon_ }, 4);
-            x += kBadge + kGap;
-            p.setFont(meta);
-            p.setPen(colors.color(QStringLiteral("text-muted")));
-        }
-        if (x + fm.horizontalAdvance(piece.text) <= right) {
-            drawWords(piece.text);
-            continue;
-        }
-        const QString cut = fm.elidedText(piece.text, Qt::ElideRight, right - x);
-        drawWords(cut.isEmpty() || cut == ellipsis ? (x + ellipsisWidth <= right ? ellipsis : QString()) : cut);
-        return;
-    }
-}
-
 void ChannelBar::setCarriedBy(const QString& home, const QString& alias) {
     if (home == carriedHome_ && alias == carriedAlias_) return;
     carriedHome_ = home;
@@ -757,72 +779,6 @@ void ChannelBar::setInfoButton(bool shown) {
     if (shown == info_->isVisible()) return;
     info_->setVisible(shown);
     refit();
-}
-
-void ChannelBar::paintCarriedBy(QPainter& p, int x, int right) const {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QFont meta = synapsys::theme::textFont(synapsys::theme::Text::Meta, font());
-    const QFontMetrics fm(meta);
-    const int mid = height() / 2;
-    constexpr int kIcon = 14, kBadge = 16, kGap = 6;
-
-    // The triquetra, then the words with each server's badge before its name, cut short where the room ends.
-    if (x + kIcon > right) return;
-    p.drawPixmap(QPoint(x, mid - kIcon / 2), synapsys::ui::iconPixmap(u"plexus", kIcon, colors.color(QStringLiteral("chip-on-text")),
-                                                                     devicePixelRatioF()));
-    x += kIcon + kGap;
-
-    // The words around the two names, as the language puts them: "%1" and "%2" where the badges and names go.
-    const QString pattern = QCoreApplication::translate("ChannelBar", "label.carriedBy");
-    struct Piece { QString text; QString server; };
-    QList<Piece> pieces;
-    int from = 0;
-    for (int i = 0; i + 1 < pattern.size(); ++i) {
-        if (pattern.at(i) != QLatin1Char('%') || (pattern.at(i + 1) != QLatin1Char('1') && pattern.at(i + 1) != QLatin1Char('2'))) continue;
-        if (i > from) pieces.append({ pattern.mid(from, i - from), QString() });
-        pieces.append({ QString(), pattern.at(i + 1) == QLatin1Char('1') ? carriedHome_ : carriedAlias_ });
-        from = i + 2;
-        ++i;
-    }
-    if (from < pattern.size()) pieces.append({ pattern.mid(from), QString() });
-
-    // Too long for the room: the words after the last name go first (" · end-to-end encrypted"), then what still does
-    // not fit is cut with an ellipsis; never cut off without one.
-    const auto runWidth = [&](const QList<Piece>& run) {
-        int w = 0;
-        for (const Piece& piece : run) w += piece.server.isNull() ? fm.horizontalAdvance(piece.text) : kBadge + 4 + fm.horizontalAdvance(piece.server);
-        return w;
-    };
-    if (x + runWidth(pieces) > right && pieces.size() > 1 && pieces.last().server.isNull()) pieces.removeLast();
-    const QString ellipsis(QChar(0x2026));
-    const int ellipsisWidth = fm.horizontalAdvance(ellipsis);
-
-    p.setFont(meta);
-    p.setPen(colors.color(QStringLiteral("text-muted")));
-    const auto drawWords = [&](const QString& words) {
-        p.drawText(QRect(x, 0, fm.horizontalAdvance(words) + 1, height()), Qt::AlignLeft | Qt::AlignVCenter, words);
-        x += fm.horizontalAdvance(words);
-    };
-    for (const Piece& piece : std::as_const(pieces)) {
-        if (!piece.server.isNull()) {
-            // A badge only with room for it and at least an ellipsis after it.
-            if (x + kBadge + 4 + ellipsisWidth > right) {
-                if (x + ellipsisWidth <= right) drawWords(ellipsis);
-                return;
-            }
-            synapsys::ui::servericon::paint(&p, QRectF(x, mid - kBadge / 2, kBadge, kBadge), synapsys::ui::servericon::linked(piece.server), 4);
-            x += kBadge + 4;
-            p.setPen(colors.color(QStringLiteral("text-muted")));
-        }
-        const QString words = piece.server.isNull() ? piece.text : piece.server;
-        if (x + fm.horizontalAdvance(words) <= right) {
-            drawWords(words);
-            continue;
-        }
-        const QString cut = fm.elidedText(words, Qt::ElideRight, right - x);
-        drawWords(cut.isEmpty() || cut == ellipsis ? (x + ellipsisWidth <= right ? ellipsis : QString()) : cut);
-        return;
-    }
 }
 
 void ChannelBar::setNotebook(const QString& name, const QString& note) {
@@ -1075,9 +1031,12 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
 
         // A linked server's person: the servers that carry the conversation, in what is left.
         if (shows_ == Shows::Hub) {
-            paintHubChip(p, line + 1 + kSeparatorGap, right);
+            paintPlexusLine(p, *this, line + 1 + kSeparatorGap, right, QCoreApplication::translate("ChannelBar", "label.hubHostedOn"),
+                            { { { hubName_, {} }, { hubHost_, { hubHost_, hubHostKey_, {}, hubHostIcon_ } } } });
         } else if (carried) {
-            paintCarriedBy(p, line + 1 + kSeparatorGap, right);
+            paintPlexusLine(p, *this, line + 1 + kSeparatorGap, right, QCoreApplication::translate("ChannelBar", "label.carriedBy"),
+                            { { { carriedHome_, synapsys::ui::servericon::linked(carriedHome_) },
+                                { carriedAlias_, synapsys::ui::servericon::linked(carriedAlias_) } } });
         } else if (noted) {
             // The note in what is left, muted.
             const int from = line + 1 + kSeparatorGap;

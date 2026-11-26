@@ -5,7 +5,7 @@
  */
 
 #include "PersonalList.h"
-#include "src/theme/DisplayPrefs.h"
+#include "CategoryHeading.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/theme/WallpaperSurface.h"
@@ -19,7 +19,6 @@
 #include <QPainter>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
-#include <QToolButton>
 #include <QTreeView>
 #include <QVBoxLayout>
 
@@ -27,8 +26,7 @@ namespace {
 
     /** @brief A notebook's row, as the board draws it: 32 px, its icon, its name, its count at the end. */
     constexpr int kRowHeight = 32;
-    /** @brief A heading as a channel category's row: its height, and its name's way in. */
-    constexpr int kCategoryHeight = 24;
+    /** @brief A channel category's name's way in. */
     constexpr int kCategoryInset = 8;
     constexpr int kGlyph = 16;
     constexpr int kInset = 12;   // a channel row's glyph: its padding past the chosen mark
@@ -159,21 +157,8 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     v->setSpacing(2);
 
     // NOTEBOOKS, and the way to make one.
-    auto* head = new QHBoxLayout;
-    head->setContentsMargins(kCategoryInset, 0, 4, 0);
-    head->setSpacing(4);
-    heading_ = new QLabel(this);
-    heading_->setObjectName(QStringLiteral("personalHeading"));
-    heading_->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
-    add_ = new QToolButton(this);
-    add_->setObjectName(QStringLiteral("personalAdd"));
-    add_->setIcon(synapsys::ui::themedIcon(u"plus"));
-    add_->setIconSize(QSize(14, 14));
-    add_->setAutoRaise(true);
-    add_->setCursor(Qt::PointingHandCursor);
-    head->addWidget(heading_, 1);
-    head->addWidget(add_);
-    v->addLayout(head);
+    heading_ = new CategoryHeading(this);
+    v->addWidget(heading_);
 
     model_ = new QStandardItemModel(this);
     view_ = new QTreeView(this);
@@ -201,10 +186,7 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     v->addWidget(empty_);
 
     // CALENDAR: My calendar, and the next few events under it.
-    calendarHeading_ = new QLabel(this);
-    calendarHeading_->setObjectName(QStringLiteral("personalHeading"));
-    calendarHeading_->setContentsMargins(kCategoryInset, 0, 0, 0);
-    calendarHeading_->setFixedHeight(synapsys::theme::DisplayPrefs::textPx(kCategoryHeight));
+    calendarHeading_ = new CategoryHeading(this);
     v->addWidget(calendarHeading_);
 
     calendarModel_ = new QStandardItemModel(this);
@@ -244,7 +226,9 @@ PersonalList::PersonalList(QWidget* parent) : QFrame(parent) {
     footRow->addWidget(note_, 1);
     v->addWidget(foot);
 
-    connect(add_, &QToolButton::clicked, this, [this] { emit addMenuRequested(add_->mapToGlobal(QPoint(0, add_->height()))); });
+    connect(heading_, &CategoryHeading::addClicked, this, &PersonalList::addMenuRequested);
+    connect(heading_, &CategoryHeading::toggled, this, &PersonalList::refreshEmpty);
+    connect(calendarHeading_, &CategoryHeading::toggled, calendarView_, &QWidget::setVisible);
     connect(view_, &QTreeView::clicked, this, [this](const QModelIndex& index) {
         emit notebookActivated(index.data(IdRole).toString());
     });
@@ -280,10 +264,9 @@ void PersonalList::setCurrent(const QString& notebookId) {
 
 void PersonalList::setState(bool locked) {
     locked_ = locked;
-    add_->setEnabled(!locked);
     // My calendar is sealed with the notes: shut with them.
     calendarHeading_->setVisible(!locked);
-    calendarView_->setVisible(!locked);
+    calendarView_->setVisible(!locked && calendarHeading_->isOpen());
     refreshEmpty();
 }
 
@@ -319,12 +302,10 @@ void PersonalList::setUpcoming(const QVector<Upcoming>& upcoming) {
 }
 
 void PersonalList::retranslate() {
-    heading_->setText(tr("label.notebooksHeading"));
-    calendarHeading_->setText(tr("label.calendarHeading"));
+    heading_->setName(tr("label.notebooksHeading"));
+    calendarHeading_->setName(tr("label.calendarHeading"));
     calendarModel_->item(0)->setText(tr("label.myCalendar"));
     calendarModel_->item(0)->setToolTip(QString());
-    add_->setToolTip(tr("button.newNotebook"));
-    add_->setAccessibleName(tr("button.newNotebook"));
     note_->setText(tr("label.personalOnDevice"));
     refreshEmpty();
 }
@@ -339,7 +320,8 @@ void PersonalList::refitNotebooks() {
 void PersonalList::refreshEmpty() {
     refitNotebooks();
     const bool none = model_->rowCount() == 0;
-    view_->setVisible(!none);
-    empty_->setVisible(none);
+    view_->setVisible(!none && heading_->isOpen());
+    empty_->setVisible(none && heading_->isOpen());
+    heading_->setAddTip(locked_ ? QString() : tr("button.newNotebook"));
     empty_->setText(locked_ ? tr("label.notesLockedElsewhere") : tr("label.noNotebooks"));
 }

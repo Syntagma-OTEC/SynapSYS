@@ -96,6 +96,7 @@ namespace {
     class Thumb : public QWidget {
     public:
         Thumb(const MediaView::Item& item, QWidget* parent) : QWidget(parent), picture_(item.picture), kind_(item.kind), seed_(item.sound.id) {
+            setObjectName(QStringLiteral("mediaCover"));
             setFixedSize(kThumb, kThumb);
             QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
                 if (id == picture_.id) update();
@@ -139,6 +140,7 @@ namespace {
 class MediaAlbumCover : public QWidget {
 public:
     MediaAlbumCover(int side, int radius, QWidget* parent) : QWidget(parent), radius_(radius) {
+        setObjectName(QStringLiteral("mediaCover"));
         setFixedSize(side, side);
         setAttribute(Qt::WA_TransparentForMouseEvents);
         QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {

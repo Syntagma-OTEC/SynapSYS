@@ -11,9 +11,9 @@
 #include <QPoint>
 #include <QVector>
 
+class CategoryHeading;
 class QLabel;
 class QStandardItemModel;
-class QToolButton;
 class QTreeView;
 
 /**
@@ -84,13 +84,12 @@ private:
     /** @brief Fits the notebooks' list to its rows, so CALENDAR follows them. */
     void refitNotebooks();
 
-    QLabel* heading_ = nullptr;
-    QToolButton* add_ = nullptr;
+    CategoryHeading* heading_ = nullptr;
     QTreeView* view_ = nullptr;
     QStandardItemModel* model_ = nullptr;
     QLabel* empty_ = nullptr;
     QLabel* note_ = nullptr;
-    QLabel* calendarHeading_ = nullptr;
+    CategoryHeading* calendarHeading_ = nullptr;
     QTreeView* calendarView_ = nullptr;
     QStandardItemModel* calendarModel_ = nullptr;
     bool locked_ = false;
