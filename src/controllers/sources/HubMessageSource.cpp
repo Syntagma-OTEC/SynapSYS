@@ -390,19 +390,18 @@ quint64 HubMessageSource::authorOf(const QString& key, const QString& fp, const 
     a.pictureHash = card ? card->avatarHash : QString();
     if (!fp.isEmpty()) {
         a.server = hubs_->serverName(key, fp);
-        a.address = username + QLatin1Char('@') + a.server;
         a.serverKey = hubs_->serverKeyOf(key, fp);
         a.iconHash = hubs_->serverIconOf(key, fp);
     }
     const Rank rank = hubs_->rankOf(key, fp, userId);
-    if (rank >= Rank::Admin) a.tag = text("label.hubAdmin");
-    else if (rank == Rank::Moderator) a.tag = text("label.hubModerator");
+    if (rank >= Rank::Admin) a.crown = UiMessageDelegate::RemoteAuthor::Crown::Gold;
+    else if (rank == Rank::Moderator) a.crown = UiMessageDelegate::RemoteAuthor::Crown::Silver;
     authors_.insert(n, a);
 
     // Whom this account blocked: this server's people by id, others by their server's remote key.
     blockKeys_.insert(n, fp.isEmpty() ? userId : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(key, fp)), userId));
     // One's own username as it is (edit and delete are offered on it); another server's person's with their server.
-    names_.insert(n, fp.isEmpty() ? username : a.address);
+    names_.insert(n, fp.isEmpty() ? username : username + QLatin1Char('@') + a.server);
     shown_.insert(n, a.name);
     if (card) hubs_->wantPicture(key, *card);
     return n;

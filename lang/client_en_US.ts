@@ -24646,10 +24646,6 @@ Reached at %2</translation>
             <translation>Message #%1 · %2</translation>
         </message>
         <message>
-            <source>label.hubAdmin</source>
-            <translation>hub admin</translation>
-        </message>
-        <message>
             <source>label.hubWhyNoCard</source>
             <translation>Every hub post is signed by its author, and their server vouches for that key with a member card. %2 sent no card for %1, so this post cannot be checked and is not shown.</translation>
         </message>
@@ -24744,10 +24740,6 @@ Reached at %2</translation>
         <message>
             <source>messageBox.hubLeave.body</source>
             <translation>Your posts stay on %1.</translation>
-        </message>
-        <message>
-            <source>label.hubModerator</source>
-            <translation>hub moderator</translation>
         </message>
         <message>
             <source>label.hubYouModerator</source>

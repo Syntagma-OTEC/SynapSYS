@@ -2651,29 +2651,29 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
         painter->drawText(textX, headerBaselineY, drawnName);
 
+        constexpr int kBadge = 16;
         int tsX = textX + boldMetrics.horizontalAdvance(drawnName) + usernameTimestampGap;
+        int crownX = textX + boldMetrics.horizontalAdvance(drawnName) + 6;
         if (remote && !(remote->hub && remote->server.isEmpty())) {
-            constexpr int kBadge = 16;
-            const int x = textX + boldMetrics.horizontalAdvance(drawnName) + 6;
             const int top = headerBaselineY - boldMetrics.ascent() + (boldMetrics.height() - kBadge) / 2;
-            synapsys::ui::servericon::paint(painter, QRectF(x, top, kBadge, kBadge),
+            synapsys::ui::servericon::paint(painter, QRectF(crownX, top, kBadge, kBadge),
                                             remote->hub ? synapsys::ui::ServerFace{ remote->server, remote->serverKey, {}, remote->iconHash }
                                                         : synapsys::ui::servericon::linked(remote->server), 4);
             painter->setFont(smallFont);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
-            painter->drawText(x + kBadge + 4, headerBaselineY, remote->address);
-            tsX = x + kBadge + 4 + smallMetrics.horizontalAdvance(remote->address) + 6;
+            crownX += kBadge + 4;
+            painter->drawText(crownX, headerBaselineY, remote->address);
+            tsX = crownX + smallMetrics.horizontalAdvance(remote->address) + 6;
             painter->setFont(boldFont);
         }
 
-        // A hub's word after the name, in the informational color.
-        if (remote && !remote->tag.isEmpty()) {
-            const QFont tagFont = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, smallFont);
-            painter->setFont(tagFont);
-            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("chip-on-text")));
-            painter->drawText(tsX, headerBaselineY, remote->tag);
-            tsX += QFontMetrics(tagFont).horizontalAdvance(remote->tag) + 6;
-            painter->setFont(boldFont);
+        // A hub's rank: a filled crown of the badge's size, gold for admins, silver for moderators; 4 px after the badge.
+        if (remote && remote->crown != RemoteAuthor::Crown::None) {
+            const QColor tone = synapsys::theme::ThemeColors::instance().color(
+                remote->crown == RemoteAuthor::Crown::Gold ? QStringLiteral("crown-gold") : QStringLiteral("crown-silver"));
+            painter->drawPixmap(crownX, headerBaselineY - boldMetrics.ascent() + (boldMetrics.height() - kBadge) / 2,
+                                synapsys::ui::iconPixmap(u"crown", kBadge, tone, painter->device()->devicePixelRatioF()));
+            tsX = crownX + kBadge + usernameTimestampGap;
         }
 
         // A reflex's post says so beside its name, drawn here and never taken from its text.

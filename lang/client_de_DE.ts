@@ -24646,10 +24646,6 @@ Erreicht unter %2</translation>
             <translation>Nachricht an #%1 · %2</translation>
         </message>
         <message>
-            <source>label.hubAdmin</source>
-            <translation>Hub-Admin</translation>
-        </message>
-        <message>
             <source>label.hubWhyNoCard</source>
             <translation>Jeder Hub-Beitrag ist von seinem Autor signiert, und dessen Server bürgt mit einer Mitgliedskarte für den Schlüssel. %2 hat keine Karte für %1 geschickt, also kann dieser Beitrag nicht geprüft werden und wird nicht angezeigt.</translation>
         </message>
@@ -24744,10 +24740,6 @@ Erreicht unter %2</translation>
         <message>
             <source>messageBox.hubLeave.body</source>
             <translation>Deine Beiträge bleiben auf %1.</translation>
-        </message>
-        <message>
-            <source>label.hubModerator</source>
-            <translation>Hub-Moderator</translation>
         </message>
         <message>
             <source>label.hubYouModerator</source>

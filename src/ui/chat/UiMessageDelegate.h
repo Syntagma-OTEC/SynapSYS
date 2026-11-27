@@ -38,7 +38,7 @@ public:
     /** @return What "Remind them" says: itself, or how long ago they were reminded. */
     QString remindText(const QModelIndex& index) const;
 
-    /** @brief A linked server's person as the author of a message: their name, then their server's badge and name@alias. */
+    /** @brief A linked server's person as the author of a message: their name, their server's badge, then name@alias or a hub crown. */
     struct RemoteAuthor {
         QString name;      ///< Their display name, else their username ("#<userId>" while not known), drawn bold.
         QString address;   ///< name@alias, drawn after the badge.
@@ -47,7 +47,7 @@ public:
         bool hub = false;    ///< A Plexus Hub author: the badge in the hub palette (D11); no badge for this server's people.
         QByteArray serverKey; ///< Hub: their server's key, for the badge's color.
         QString iconHash;    ///< Hub: their server's icon; empty for the letter.
-        QString tag;         ///< Hub: a word after the name, as "hub admin"; empty for none.
+        enum class Crown { None, Gold, Silver } crown = Crown::None; ///< Hub: gold for its admins and owner, silver for its moderators.
     };
 
     /** @brief Where a message's author is looked up as a linked server's person (by its model number); empty for none. */
