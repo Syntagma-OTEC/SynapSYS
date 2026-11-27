@@ -2,6 +2,11 @@
  * @file CallComparePanel.h
  * @brief "Compare safety words" beside a DM call's faces.
  * @author SashexSRB
+ *
+ * Opened from the call's controls; the other side's call view opens the
+ * same panel (one DM control, DmControl::encodeVerifyCall()). They match
+ * marks the conversation verified on this side; They differ says not to trust
+ * it and changes nothing.
  */
 
 #pragma once

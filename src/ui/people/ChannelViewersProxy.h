@@ -2,6 +2,12 @@
  * @file ChannelViewersProxy.h
  * @brief The members list as one channel shows it: only those who can see it.
  * @author SashexSRB
+ *
+ * Sits between UsersTreeModel and the members list. The server says who can
+ * see the open channel (MAGIC_CHANNEL_VIEWERS_RESPONSE): everyone, only some,
+ * or everyone but some. The groups stay as the model files them; their
+ * counts are of the members shown. The model itself keeps every member, so
+ * a card or a mention still finds someone who cannot see the channel.
  */
 
 #pragma once

@@ -2,6 +2,12 @@
  * @file RecoveryForm.h
  * @brief The login page's form for recovering an account, by backup code or by seed phrase.
  * @author SashexSRB
+ *
+ * Both methods take the account id and a new password; one adds a backup
+ * code, the other the seed phrase, which is checked here before anything is
+ * sent. The keypair is derived locally and SocketManager runs the challenge
+ * exchange. Like the registration form, it keeps what was typed until the
+ * recovery has gone through.
  */
 
 #pragma once

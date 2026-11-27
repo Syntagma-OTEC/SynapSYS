@@ -2,6 +2,16 @@
  * @file ThreadController.h
  * @brief Threads: the ones under their channels in the tree, the open one beside its channel, starting and keeping them.
  * @author SashexSRB
+ *
+ * The server says which threads the tree shows with the tree, and how each
+ * one changes as it does. One thread at a time is open, in the right-hand
+ * column, while its channel is open in the middle: its messages come and go
+ * as a channel's do, under the thread's id, and its composer writes there.
+ * A message that started one carries a chip under it that opens it.
+ *
+ * Nothing a thread says is taken on trust: a thread is kept only under a
+ * channel the tree carries, what may be done in it is what its channel
+ * allows, and its name is cut to the longest a name may be.
  */
 
 #pragma once

@@ -2,6 +2,12 @@
  * @file OwnerSetupPage.h
  * @brief The owner's first sign-in, after the password: the recovery details, then the Apoptosis Code.
  * @author SashexSRB
+ *
+ * The same card a new account gets in the login page, on the same glow, for
+ * the owner, whose setup goes on after signing in. Like the login page's step
+ * it cannot be closed by Esc or a click, only by Next once everything is
+ * saved, and it outlasts the login, so a dropped connection cannot take the
+ * codes away.
  */
 
 #pragma once

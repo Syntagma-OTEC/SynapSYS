@@ -1,6 +1,6 @@
 /**
  * @file VoiceRoomDialog.h
- * @brief A voice channel room's settings, for a new room or one that is there (board VCVoiceRoom).
+ * @brief A voice channel room's settings, for a new room or one that is there.
  */
 
 #pragma once

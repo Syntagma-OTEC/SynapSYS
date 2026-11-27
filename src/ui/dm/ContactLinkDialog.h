@@ -2,6 +2,13 @@
  * @file ContactLinkDialog.h
  * @brief Opening a contact link: "Message robin?", or why not.
  * @author SashexSRB
+ *
+ * Opens at once, while the person's keys are fetched and checked, and shows
+ * the outcome in place: the keys match the link (send a request, verified
+ * from the first message), they do not (a red pop-up; nothing is sent), the
+ * server's key is not the link's, the person is on another server, there is
+ * nobody by that name. The names come from the link and the server: shown as
+ * text only.
  */
 
 #pragma once

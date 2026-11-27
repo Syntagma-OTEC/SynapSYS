@@ -1,6 +1,6 @@
 /**
  * @file MembersPanel.h
- * @brief The members column: the users tree, and around it what a place says of its members (board HubChannel: a head with how many, a note and an action at the foot), or in its place what still works while they are out of reach (board HubOffline).
+ * @brief The members column: the users tree, and around it what a place says of its members (a head with how many, a note and an action at the foot), or in its place what still works while they are out of reach.
  * @author SashexSRB
  */
 

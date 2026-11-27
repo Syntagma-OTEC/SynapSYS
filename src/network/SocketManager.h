@@ -2,6 +2,10 @@
  * @file SocketManager.h
  * @brief The client's one connection to a server: handshake, framing, reconnect.
  * @author SashexSRB
+ *
+ * Owns the socket, the SecureLayer that encrypts everything on it, and every
+ * request the client can make. Incoming frames are decrypted here and handed
+ * to MessageController, which decides what they mean.
  */
 
 #pragma once

@@ -2,6 +2,9 @@
  * @file ServerListController.h
  * @brief Owns the saved-server list, trust decisions, and connection probing.
  * @author SashexSRB
+ *
+ * Owns the ServerManager outright: the single place server identity and trust
+ * state lives.
  */
 
 #pragma once

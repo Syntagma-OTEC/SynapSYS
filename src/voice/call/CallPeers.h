@@ -2,6 +2,15 @@
  * @file CallPeers.h
  * @brief Who is who in a DM call with someone on a linked server, and where such a call can live.
  * @author SashexSRB
+ *
+ * A call lives on one server's LiveKit. People there are "u<id>" (a channel's call) or "u<id>.<device>" (a DM call,
+ * one identity per device), and a linked server's person is "r<serverTag>-<userId>.<slot>": their DM store key
+ * (PeerRef.h) and a slot of 32 hex digits for the call and device. Hosted by the peer's server, its own people's
+ * "u<id>" are that server's people, so they read as remote keys under its tag.
+ *
+ * The engine and the call views name people by number, as the message models do (peer::numericId()): a userId for
+ * someone here, the top bit set for someone on a linked server. These functions turn an identity into that store key
+ * and number, strictly: anything not shaped exactly so is nobody (0).
  */
 
 #pragma once

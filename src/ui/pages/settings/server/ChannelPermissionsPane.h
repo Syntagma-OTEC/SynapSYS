@@ -2,6 +2,14 @@
  * @file ChannelPermissionsPane.h
  * @brief The Permissions tab of a channel or category in the server settings.
  * @author SashexSRB
+ *
+ * Shows one set of overwrites as the Channels section holds it, unsaved
+ * changes included, and says what the user asks to change; the section
+ * decides, records it and shows the result here again. For a channel: whether
+ * it follows its category, and the button to make it follow again; for a
+ * category: which of its channels follow it. Then the private switch, who
+ * may still see it, and every role and member the set says something about,
+ * each with a deny, inherit and allow switch per permission.
  */
 
 #pragma once

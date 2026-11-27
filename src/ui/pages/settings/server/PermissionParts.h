@@ -2,6 +2,9 @@
  * @file PermissionParts.h
  * @brief The small painted parts the permission pages are built of: glyphs, dots, round buttons, boxes and labels.
  * @author SashexSRB
+ *
+ * Shared by the Permissions tab of Channels settings and the private box the
+ * Create channel pop-up shows, so both look the same.
  */
 
 #pragma once

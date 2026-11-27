@@ -2,6 +2,12 @@
  * @file ForcePasswordPage.h
  * @brief The password change an account has to make before it can do anything else.
  * @author SashexSRB
+ *
+ * Shown after login when the server says the account must set its own
+ * password, which is the case for the owner account the server creates on
+ * its first run. It takes the whole window and cannot be closed: the way out
+ * without a new password is to disconnect, since the server refuses
+ * everything else anyway.
  */
 
 #pragma once

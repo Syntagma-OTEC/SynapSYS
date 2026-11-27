@@ -2,6 +2,11 @@
  * @file ShareContactDialog.h
  * @brief "Share your contact": one's contact link as text and as a QR code.
  * @author SashexSRB
+ *
+ * The link holds no secret: it pins this account's DM identity and the
+ * server's, so whoever opens it starts a conversation verified from the first
+ * message. Opened from the profile menu and from Settings › Privacy, as an
+ * in-app pop-up (Overlay::open()).
  */
 
 #pragma once

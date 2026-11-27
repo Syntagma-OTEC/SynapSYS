@@ -2,6 +2,10 @@
  * @file PasswordChecklist.h
  * @brief The rules a new password is held to, ticked off as it is typed.
  * @author SashexSRB
+ *
+ * One list for every place a password is chosen, so the rules read the same
+ * wherever they are met: registration, the settings, a new owner's first
+ * password and recovery. The rules themselves are PasswordPolicy's.
  */
 
 #pragma once

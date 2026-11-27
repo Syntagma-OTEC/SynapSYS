@@ -1,7 +1,33 @@
 /**
  * @file LinkController.h
- * @brief Linking a new device to the account, from either side.
+ * @brief Linking a new device to the account, from either side (linked devices).
  * @author SashexSRB
+ *
+ * The new device (signed in with the password, not on the account's list)
+ * shows six words and waits (LINK_WAIT). A device already linked types them
+ * and joins (LINK_JOIN); the server pairs the two and relays opaque payloads
+ * between them (LINK_MSG, at most 8 unacknowledged each way). Over that:
+ *
+ *   1. both send a CPace share (crypto/CPace.h), keyed by the words and the
+ *      link's sid; both derive the same ISK only if the words match;
+ *   2. both send a confirmation tag; a wrong tag means the words did not
+ *      match: the link ends (MISMATCH) and the new device shows new words;
+ *   3. the old device shows the new one's platform and asks for a name;
+ *      accept() sends "go" and streams the account's stores (LinkTransfer),
+ *      deny() ends the link (DENIED);
+ *   4. the new device writes every item under its own master key;
+ *   5. the old device signs the list one version up with the new device on
+ *      it and publishes it; the server ends the link (LINKED) and tells the
+ *      account's devices; the new device reads the identity it was sent and
+ *      names itself again (DmIdentityController::reloadAfterLink()), now linked.
+ *
+ * Handshake payloads are compact JSON {t: "share"|"tag"|"go", ...}; after
+ * "go" every payload is a LinkTransfer stream message. Every payload is
+ * acknowledged at once. Words are good for one try: any failure on the new
+ * device brings new words.
+ *
+ * No UI of its own: the LinkNewDevice page and the LinkTypeWords pop-up code
+ * against this API.
  */
 
 #pragma once

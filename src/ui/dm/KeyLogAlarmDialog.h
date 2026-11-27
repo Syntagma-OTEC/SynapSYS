@@ -1,7 +1,18 @@
 /**
  * @file KeyLogAlarmDialog.h
- * @brief The key log banner's Details: both signed heads, "Copy proof", "Mark as resolved"; or why the log cannot be verified.
+ * @brief The key log banner's Details: both signed heads, "Copy proof", "Mark as resolved"; or why the log
+ *        cannot be verified.
  * @author SashexSRB
+ *
+ * An in-app pop-up (Overlay::open()) over the red banner of KeyLogAlarm. It
+ * shows the two heads the server signed that cannot both be true, and copies
+ * the evidence as JSON (KeyLogStore::Contradiction::toEvidence()) for the
+ * server's owner, or anyone, to check. Nothing is sent anywhere by it. Once
+ * the server's owner explained it, "Mark as resolved" (confirmed in a second
+ * pop-up) clears that one contradiction on this device.
+ *
+ * Over the amber banner instead: the head held and the one that waited too
+ * long for its proof, and what that means.
  */
 
 #pragma once

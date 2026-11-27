@@ -1,6 +1,6 @@
 /**
  * @file VoiceChannelEditor.h
- * @brief Channels settings › a voice channel › Voice: its sound quality and how its rooms go (board VCVoiceRoom).
+ * @brief Channels settings › a voice channel › Voice: its sound quality and how its rooms go.
  */
 
 #pragma once

@@ -2,6 +2,13 @@
  * @file AppLockController.h
  * @brief The app lock: at the start of a remembered sign-in, and after the idle time.
  * @author SashexSRB
+ *
+ * Optional, per account on this device (User Settings › Privacy). It asks
+ * for the account's password and checks it by opening the vault's password
+ * wrap, so it is a real lock: with it on, a remembered sign-in keeps no key
+ * that opens the vault without the password (AuthController). Locked while
+ * signed in, the session goes on behind the lock, and desktop notifications
+ * are held.
  */
 
 #pragma once

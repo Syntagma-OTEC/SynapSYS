@@ -2,6 +2,16 @@
  * @file DeviceRemoval.h
  * @brief Whether this device was removed from its account, and what it does with what it holds.
  * @author SashexSRB
+ *
+ * The server saying "unlinked", or ending the connection with DEVICE_REMOVED,
+ * is only the server's word. What it holds for the account is erased only
+ * when the account's own identity key says so: a list it signed, newer than
+ * the last one this device was on, without this device. Anything less (a
+ * list signed by another key after a Start over elsewhere, one that cannot
+ * be fetched or does not verify, one no newer) moves the files aside into
+ * quarantine instead, deleting nothing.
+ *
+ * Pure: the caller fetches and verifies, this decides.
  */
 
 #pragma once

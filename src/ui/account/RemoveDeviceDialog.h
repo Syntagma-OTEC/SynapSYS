@@ -1,7 +1,17 @@
 /**
  * @file RemoveDeviceDialog.h
- * @brief "Remove <device>?": what removing a device does, and the password it takes.
+ * @brief "Remove <device>?": what removing a device does, and the password it takes (linked devices).
  * @author SashexSRB
+ *
+ * The password makes the backup codes anew on the server before anything is
+ * removed, so a wrong one removes nothing and says so here. Once the codes
+ * are made, the new backup codes page opens behind the pop-up, saying the
+ * removed device knew the old codes' key; the pop-up closes when the device
+ * is off the list, or says why it is not.
+ *
+ * The same password step, with words of its own, also finishes a removal a
+ * recovery began to make room and makes new codes after Start over:
+ * the caller says what the credential is for, and calls finish() or refused().
  */
 
 #pragma once

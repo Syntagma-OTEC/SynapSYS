@@ -1,7 +1,12 @@
 /**
  * @file DmWire.h
- * @brief The protocol-54 DM frames as the client reads and writes them.
+ * @brief The protocol-54 DM frames as the client reads and writes them (linked devices).
  * @author SashexSRB
+ *
+ * Pure functions, no state: a frame's JSON in, a checked struct out, or the
+ * other way round. Every field is checked for shape here (ids, key sizes,
+ * base64), so the controllers only ever see well-formed values; whether a
+ * key or a signature is the right one is for the crypto to say.
  */
 
 #pragma once

@@ -2,6 +2,10 @@
  * @file CreateChannelDialog.h
  * @brief Asks what kind of channel to make, and what to call it.
  * @author SashexSRB
+ *
+ * One card per kind that can be made, with what it is for; the kind is kept
+ * for good once the channel is made. Under the name, when offered, the
+ * Private switch and who may still see it, as Channels settings has them.
  */
 
 #pragma once

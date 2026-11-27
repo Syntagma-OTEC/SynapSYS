@@ -2,6 +2,16 @@
  * @file RolesSection.h
  * @brief The server settings section for creating, editing, ordering and deleting roles.
  * @author SashexSRB
+ *
+ * The roles on the left, highest first; the selected one's name, colour,
+ * flags and permissions on the right. What the section offers follows the
+ * rules the server enforces: a role above the actor's own top is read-only,
+ * the owner role always is, @everyone keeps its name and only ever changes
+ * permissions, and a permission the actor does not hold cannot be handed out.
+ *
+ * Dividers sit among the roles as headings: a divider has only a name, and
+ * the editor shows how it heads the roles below it on member cards. A role
+ * made to look like one, before there were dividers, can be turned into one.
  */
 
 #pragma once

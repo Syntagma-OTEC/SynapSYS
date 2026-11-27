@@ -2,6 +2,15 @@
  * @file ServerAddress.h
  * @brief A server's address as the user types it, and the order its DNS service records are tried in.
  * @author SashexSRB
+ *
+ * One field holds the whole address: a name or an IP address, with a port or
+ * without one. Without one, the port is automatic: a name is looked up for a
+ * _synapsys._tcp service record, which names the host and port to use, and
+ * falls back to the name itself on kDefaultPort; an IP address goes straight
+ * to kDefaultPort. With one, the address is used as it is, as before.
+ *
+ * DNS is not trusted for who the server is: the identity key pinned for the
+ * saved server is checked on every connection, wherever DNS pointed it.
  */
 
 #pragma once

@@ -2,6 +2,12 @@
  * @file OwnerWelcomePage.h
  * @brief What a new server's owner sees once the password is their own.
  * @author SashexSRB
+ *
+ * A server starts with one account, its owner's, and little else: no
+ * invite, so nobody can join, one channel and the built-in roles. This page
+ * says what there is to do and takes the owner to each place it is done.
+ * It follows the forced password change and the recovery details it issues,
+ * once.
  */
 
 #pragma once

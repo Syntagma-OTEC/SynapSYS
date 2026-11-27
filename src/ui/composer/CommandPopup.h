@@ -2,6 +2,11 @@
  * @file CommandPopup.h
  * @brief The list over the composer when a message starts with "/": the commands the user may use here.
  * @author SashexSRB
+ *
+ * Each row has a mark, the command's name, what it does and the options it
+ * asks for. The composer keeps the keys: up and down choose, Tab or Enter
+ * picks, Escape closes. What it lists came from the server, which lists only
+ * what this user may use in this channel; every word is drawn as plain text.
  */
 #pragma once
 
