@@ -205,9 +205,6 @@ private:
     /** @brief Sends a block or an unblock of a server by its fingerprint (wire form), its buttons held until the answer. */
     void sendServerBlock(const QString& fingerprint, bool blocked);
 
-    /** @brief Copies this server's fingerprint and says so on the button for a moment. */
-    void copyOwnFingerprint();
-
     /** @return The link of that name, or null. */
     const Link* linkNamed(const QString& alias) const;
 

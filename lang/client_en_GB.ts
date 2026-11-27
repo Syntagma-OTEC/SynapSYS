@@ -23826,6 +23826,10 @@ Reached at %2</translation>
             <translation>Copied</translation>
         </message>
         <message>
+            <source>tooltip.plexusClickToCopy</source>
+            <translation>Click to copy</translation>
+        </message>
+        <message>
             <source>label.plexusOwnNote</source>
             <translation>· The link comes up once both sides added each other.</translation>
         </message>

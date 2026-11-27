@@ -23826,6 +23826,10 @@ Erreicht unter %2</translation>
             <translation>Kopiert</translation>
         </message>
         <message>
+            <source>tooltip.plexusClickToCopy</source>
+            <translation>Zum Kopieren klicken</translation>
+        </message>
+        <message>
             <source>label.plexusOwnNote</source>
             <translation>· Die Verbindung steht, sobald beide Seiten einander hinzugefügt haben.</translation>
         </message>

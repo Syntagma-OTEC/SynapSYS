@@ -88,6 +88,16 @@ namespace {
     /** @brief How long Copy says Copied. */
     constexpr int kCopiedMs = 1500;
 
+    /** @brief Copies @p text; @p shows says Copied for a moment, then its words again. */
+    template <typename Shows>
+    void copyWithFeedback(Shows* shows, const QString& text) {
+        QApplication::clipboard()->setText(text);
+        const QString copied = PlexusSection::tr("button.plexusCopied"), before = shows->text();
+        if (before == copied) return;
+        shows->setText(copied);
+        QTimer::singleShot(kCopiedMs, shows, [shows, before] { shows->setText(before); });
+    }
+
     /** @return The server's text as it is shown: no controls, at most @p max code points. */
     QString clean(const QString& text, qsizetype max) {
         return synapsys::text::leftCodePoints(synapsys::text::withoutControls(text), max).trimmed();
@@ -152,6 +162,30 @@ namespace {
         b->setCursor(Qt::PointingHandCursor);
         b->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         return b;
+    }
+
+    /** @brief A blocked server's or person's line in @p list: the name with @p tip, @p fingerprint when given, and Unblock. */
+    QPushButton* blockedLine(QVBoxLayout* list, QWidget* panel, const QString& shown, const QString& tip, const QString& fingerprint, bool busy) {
+        auto* line = new QWidget(panel);
+        auto* h = new QHBoxLayout(line);
+        h->setContentsMargins(0, 0, 0, 0);
+        h->setSpacing(8);
+
+        auto* name = new ElidedLabel(line);
+        name->setObjectName("plexusPanelText");
+        name->setFullText(shown);
+        name->setToolTip(synapsys::ui::plainToolTip(tip));
+        h->addWidget(name, 1);
+        if (!fingerprint.isEmpty()) {
+            QLabel* fp = label(fingerprint, "plexusPanelFingerprint", line);
+            fp->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
+            h->addWidget(fp);
+        }
+        QPushButton* unblock = rowButton(PlexusSection::tr("button.plexusUnblock"), "plexusAction", line);
+        unblock->setEnabled(!busy);
+        h->addWidget(unblock);
+        list->addWidget(line);
+        return unblock;
     }
 
     /** @brief Holds a widget to a width, or lets it go again with 0. */
@@ -279,7 +313,7 @@ void PlexusSection::buildOwnCard(QVBoxLayout* column) {
     names->addWidget(ownName_);
     top->addLayout(names, 1);
     copy_ = rowButton(QString(), "plexusAction", ownCard_);
-    connect(copy_, &QPushButton::clicked, this, &PlexusSection::copyOwnFingerprint);
+    connect(copy_, &QPushButton::clicked, this, [this] { if (!ownFingerprint_.isEmpty()) copyWithFeedback(copy_, ownFingerprint_); });
     top->addWidget(copy_, 0, Qt::AlignVCenter);
     v->addLayout(top);
 
@@ -467,6 +501,8 @@ void PlexusSection::resizeEvent(QResizeEvent* event) {
 
 bool PlexusSection::eventFilter(QObject* watched, QEvent* event) {
     if (event->type() == QEvent::Resize && watched != this) QTimer::singleShot(0, this, &PlexusSection::fitToWidth);
+    if (auto* cell = qobject_cast<QLabel*>(watched); cell && event->type() == QEvent::MouseButtonRelease && cell->property("copies").isValid())
+        copyWithFeedback(cell, cell->property("copies").toString());
     return QWidget::eventFilter(watched, event);
 }
 
@@ -619,16 +655,16 @@ void PlexusSection::placeRow(Row& row, bool wide) {
         g->setColumnStretch(3, 1);
         row.queued->setText(row.queuedWide);
     } else {
-        // Narrow: the server and its buttons, the state under them, then its fingerprint, features and queue.
+        // Narrow: the server and its buttons, the state under them, then its fingerprint and queue, its features last.
         for (QWidget* w : std::initializer_list<QWidget*>{ row.server, row.fingerprint, row.features, row.queued, row.actions })
             holdWidth(w, 0);
         g->addWidget(row.server, 0, 0, 1, 3);
         g->addWidget(row.actions, 0, 3);
         g->addWidget(row.state, 1, 0, 1, 4);
         // The queue to the right end, under the buttons too: its line asks no width of the buttons' column.
-        g->addWidget(row.fingerprint, 2, 0);
-        g->addWidget(row.features, 2, 1);
+        g->addWidget(row.fingerprint, 2, 0, 1, 2);
         g->addWidget(row.queued, 2, 2, 1, 2);
+        g->addWidget(row.features, 3, 0, 1, 4);
         g->setColumnStretch(2, 1);
         row.queued->setText(row.queuedNarrow);
     }
@@ -1060,18 +1096,21 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
     names->addWidget(row.host);
     serverRow->addLayout(names, 1);
 
-    // Its fingerprint, short; while a new key waits, the new one's, marked.
+    // Its fingerprint, short; while a new key waits, the new one's, marked. A click copies it whole.
     const bool keyChanged = keyPending(link);
-    const QString shownFingerprint = keyChanged
-        ? tr("label.plexusNewKey").arg(plexus::fingerprintShown(link.pendingFingerprint, kShortGroups - 1))
-        : plexus::fingerprintShown(link.fingerprint, kShortGroups);
+    const QString& key = keyChanged ? link.pendingFingerprint : link.fingerprint;
+    const QString shownFingerprint = keyChanged ? tr("label.plexusNewKey").arg(plexus::fingerprintShown(key, kShortGroups - 1))
+                                               : plexus::fingerprintShown(key, kShortGroups);
     row.fingerprint = label(shownFingerprint, "plexusFingerprint", row.widget);
     row.fingerprint->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
     row.fingerprint->setProperty("keyChanged", keyChanged);
-    row.fingerprint->setToolTip(synapsys::ui::plainToolTip(
-        plexus::fingerprintShown(keyChanged ? link.pendingFingerprint : link.fingerprint)));
+    row.fingerprint->setProperty("copies", plexus::fingerprintWire(key));
+    row.fingerprint->setCursor(Qt::PointingHandCursor);
+    row.fingerprint->installEventFilter(this);
+    row.fingerprint->setToolTip(synapsys::ui::plainToolTip(plexus::fingerprintShown(key) + QLatin1Char('\n') + tr("tooltip.plexusClickToCopy")));
 
-    row.features = label(link.features.isEmpty() ? QStringLiteral("—") : link.features.join(QStringLiteral(" · ")),
+    row.features = label(link.features.isEmpty() ? QStringLiteral("—")
+                                                 : link.features.join(QStringLiteral("\u00A0· ")).replace(QLatin1Char('/'), QStringLiteral("/\u2060")),
                          "plexusFeatures", row.widget);
     row.features->setWordWrap(true);
 
@@ -1185,68 +1224,33 @@ void PlexusSection::refresh() {
                                                         + groups.mid(kOwnGroups).join(QLatin1Char(' ')));
     ownCard_->setVisible(!ownFingerprint_.isEmpty());
 
-    // The blocked servers, each with Unblock; "None" while there are none.
+    // The blocked servers, then the blocked remote users: each with Unblock, "None" while there are none.
     synapsys::ui::clearLayout(blockedList_);
     blockedHeading_->setText(tr("label.plexusBlockedHeading").arg(blocked_.size()).toUpper());
     if (blocked_.isEmpty()) blockedList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", blockedPanel_));
     for (const BlockedServer& server : std::as_const(blocked_)) {
-        auto* line = new QWidget(blockedPanel_);
-        auto* h = new QHBoxLayout(line);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->setSpacing(8);
-
-        auto* name = new ElidedLabel(line);
-        name->setObjectName("plexusPanelText");
-        name->setFullText(server.alias.isEmpty() ? plexus::fingerprintShown(server.fingerprint, kShortGroups) : server.alias);
-        name->setToolTip(synapsys::ui::plainToolTip(plexus::fingerprintShown(server.fingerprint)));
-        h->addWidget(name, 1);
-        if (!server.alias.isEmpty()) {
-            QLabel* fp = label(plexus::fingerprintShown(server.fingerprint, kShortGroups), "plexusPanelFingerprint", line);
-            fp->setFont(synapsys::theme::monospaceFont(Text::FinePrint));
-            h->addWidget(fp);
-        }
-
-        const QString wire = plexus::fingerprintWire(server.fingerprint);
-        QPushButton* unblock = rowButton(tr("button.plexusUnblock"), "plexusAction", line);
-        unblock->setEnabled(!busyBlocked_.contains(wire));
+        const QString wire = plexus::fingerprintWire(server.fingerprint), cut = plexus::fingerprintShown(server.fingerprint, kShortGroups);
+        QPushButton* unblock = blockedLine(blockedList_, blockedPanel_, server.alias.isEmpty() ? cut : server.alias,
+                                           plexus::fingerprintShown(server.fingerprint), server.alias.isEmpty() ? QString() : cut, busyBlocked_.contains(wire));
         connect(unblock, &QPushButton::clicked, this, [this, wire, unblock] {
             unblock->setEnabled(false);
             sendServerBlock(wire, false);
         });
-        h->addWidget(unblock);
-        blockedList_->addWidget(line);
     }
-
-    // The blocked remote users, each with Unblock; "None" while there are none.
     synapsys::ui::clearLayout(usersList_);
     usersHeading_->setText(tr("label.plexusUsersHeading").arg(blockedUsers_.size()).toUpper());
     userBlock_->setEnabled(loaded_ && !links_.isEmpty());
     serverBlock_->setEnabled(loaded_);
     if (blockedUsers_.isEmpty()) usersList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", usersPanel_));
     for (const BlockedUser& user : std::as_const(blockedUsers_)) {
-        auto* line = new QWidget(usersPanel_);
-        auto* h = new QHBoxLayout(line);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->setSpacing(8);
-
-        auto* name = new ElidedLabel(line);
-        name->setObjectName("plexusPanelText");
-        name->setFullText(blockedUserShown(user));
-        name->setToolTip(synapsys::ui::plainToolTip(blockedUserShown(user) + QLatin1Char('\n') + plexus::fingerprintShown(user.fingerprint)));
-        h->addWidget(name, 1);
-
-        const QString wire = plexus::fingerprintWire(user.fingerprint);
-        const QString busyKey = wire + QLatin1Char('/') + user.userId;
-        QPushButton* unblock = rowButton(tr("button.plexusUnblock"), "plexusAction", line);
-        unblock->setEnabled(!busyUsers_.contains(busyKey));
-        const QString userId = user.userId;
+        const QString wire = plexus::fingerprintWire(user.fingerprint), busyKey = wire + QLatin1Char('/') + user.userId, userId = user.userId;
+        QPushButton* unblock = blockedLine(usersList_, usersPanel_, blockedUserShown(user),
+                                           blockedUserShown(user) + QLatin1Char('\n') + plexus::fingerprintShown(user.fingerprint), QString(), busyUsers_.contains(busyKey));
         connect(unblock, &QPushButton::clicked, this, [this, wire, userId, busyKey, unblock] {
             busyUsers_.insert(busyKey);
             unblock->setEnabled(false);
             emit requestPlexus(MAGIC_PLEXUS_USER_BLOCK, QJsonObject{ { "fingerprint", wire }, { "userId", userId }, { "blocked", false } });
         });
-        h->addWidget(unblock);
-        usersList_->addWidget(line);
     }
 
     // A pop-up about a link that is gone, or whose new key is not the one it shows, closes.
@@ -1322,9 +1326,3 @@ void PlexusSection::openServerBlock(const QString& alias) {
     synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
 
-void PlexusSection::copyOwnFingerprint() {
-    if (ownFingerprint_.isEmpty()) return;
-    QApplication::clipboard()->setText(ownFingerprint_);
-    copy_->setText(tr("button.plexusCopied"));
-    QTimer::singleShot(kCopiedMs, copy_, [this] { copy_->setText(tr("button.plexusCopy")); });
-}
