@@ -2,6 +2,7 @@
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/pages/settings/SettingsCard.h"
 #include "src/prefs/VoiceSettings.h"
@@ -322,13 +323,7 @@ void VoiceSection::store() {
 
 void VoiceSection::rebuildWhisperKeys() {
     QLayout* rows = whisperRows_->layout();
-    while (QLayoutItem* item = rows->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(rows);
     whisperKeys_.clear();
 
     // A key with no key yet is kept until it gets one; whisperKeys() leaves it out when read back.

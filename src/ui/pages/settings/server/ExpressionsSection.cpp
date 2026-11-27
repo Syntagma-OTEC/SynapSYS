@@ -217,13 +217,7 @@ void ExpressionsSection::setUploaderNames(NameForId uploader) {
 
 void ExpressionsSection::rebuild() {
     for (FlowRow* grid : { emoji_.grid, stickers_.grid })
-        while (QLayoutItem* item = grid->layout()->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
+        synapsys::ui::clearLayout(grid->layout());
 
     auto& catalog = ExpressionCatalog::instance();
     missingPicture_ = false;

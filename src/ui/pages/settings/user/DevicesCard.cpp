@@ -17,6 +17,7 @@
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/Style.h"
 
 #include <cmath>
 
@@ -237,13 +238,7 @@ void DevicesCard::rebuild() {
     if (editor_) editText_ = editor_->text();
 
     // The old rows go at once from the layout, and are deleted once nothing of theirs runs.
-    while (QLayoutItem* item = rows_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(rows_);
     editor_.clear();
 
     const QList<DevicesController::Device> devices = devices_ ? devices_->devices() : QList<DevicesController::Device>();

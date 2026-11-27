@@ -33,6 +33,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
+namespace synapsys::ui { class ServerIcon; }
 
 /** @brief The links to other servers, as the server keeps them. */
 class PlexusSection : public synapsys::ui::SettingsSection {
@@ -258,6 +259,7 @@ private:
     QLabel* formError_ = nullptr;
     QPushButton* addButton_ = nullptr;
     QFrame* ownCard_ = nullptr;
+    synapsys::ui::ServerIcon* ownIcon_ = nullptr;
     QLabel* ownTitle_ = nullptr;
     ElidedLabel* ownName_ = nullptr;
     QLabel* ownFingerprintText_ = nullptr;

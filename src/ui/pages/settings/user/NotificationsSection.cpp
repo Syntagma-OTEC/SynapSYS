@@ -16,6 +16,7 @@
 #include "src/theme/ThemeColors.h"
 
 #include "src/ui/base/widgets/ToggleSwitch.h"
+#include "src/ui/base/Style.h"
 #include <QAbstractButton>
 #include <QCoreApplication>
 #include <QGroupBox>
@@ -243,13 +244,7 @@ void NotificationsSection::retranslate() {
 void NotificationsSection::rebuildMuted() {
     // Rebuilt whole: a few rows, on a change that is rare. Later, not now: the change may come
     // from a row's own button, still in its click.
-    while (QLayoutItem* item = mutedLayout_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(mutedLayout_);
 
     const QVector<NotifySettings::Entry> entries = NotifySettings::instance().entries();
     int muted = 0;

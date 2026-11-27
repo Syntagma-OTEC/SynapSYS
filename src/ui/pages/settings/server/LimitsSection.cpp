@@ -2,6 +2,7 @@
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/pages/settings/SettingsCard.h"
+#include "src/ui/base/Style.h"
 
 #include <optional>
 #include <utility>
@@ -141,20 +142,8 @@ void LimitsSection::onSettings(const QJsonObject& settings) {
 }
 
 void LimitsSection::rebuild(const QJsonObject& settings) {
-    while (QLayoutItem* item = rowsLayout_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
-    while (QLayoutItem* item = reflexRowsLayout_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(rowsLayout_);
+    synapsys::ui::clearLayout(reflexRowsLayout_);
     boxes_.clear();
     reflexSwitch_ = nullptr;
     saved_.clear();

@@ -4115,8 +4115,12 @@ QLabel#memberEmpty {
     color: @text-faint@;
 }
 
+QHeaderView {
+    background-color: transparent;
+}
+
 QHeaderView::section {
-    background-color: @bar@;
+    background-color: transparent;
     color: @text-muted@;
     padding: 8px 10px;
     border: none;
@@ -4138,7 +4142,7 @@ QHeaderView::section:last {
 }
 
 QTableCornerButton::section {
-    background-color: @bar@;
+    background-color: transparent;
     border: none;
 }
 
@@ -4911,8 +4915,8 @@ QPushButton[class="link"]:focus {
     background: transparent;
     border: none;
     color: @text-muted@;
-    padding: 4px 2px;
-    min-height: 0;
+    padding: 0 2px;
+    min-height: 29px;
 }
 
 QPushButton[class="link"]:hover {
@@ -6485,7 +6489,7 @@ QPushButton#chip {
     border: 1px solid @border@;
     border-radius: 13px;
     padding: 0px 12px;
-    min-height: 0px;
+    min-height: 24px;
     font-size: @type-label-size@;
     font-weight: @type-label-weight@;
 }

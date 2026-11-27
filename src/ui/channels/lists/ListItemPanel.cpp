@@ -5,6 +5,7 @@
 #include "src/model/Lists.h"
 
 #include "src/theme/ThemeColors.h"
+#include "src/ui/base/Style.h"
 
 #include <QCalendarWidget>
 #include <QCheckBox>
@@ -50,17 +51,6 @@ namespace {
         b->setObjectName(QStringLiteral("sidePanelLink"));
         b->setCursor(Qt::PointingHandCursor);
         return b;
-    }
-
-    /** @brief Clears a layout's rows, later: one of them may be what is being clicked. */
-    void clearLater(QVBoxLayout* rows) {
-        while (QLayoutItem* item = rows->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
     }
 
     /** @brief How many of what happened to an item show before the rest is scrolled to. */
@@ -349,7 +339,7 @@ void ListItemPanel::setData(const Data& data) {
     source_->setVisible(!data.source.isEmpty());
 
     // Its subtasks, each with a way to remove it for whoever may change the item.
-    clearLater(checklistRows_);
+    synapsys::ui::clearLayout(checklistRows_);
     const int done = int(std::count(data.checks.begin(), data.checks.end(), true));
     checklistHeading_->setText(data.checklist.isEmpty() ? text("label.listSubtasks")
                                                         : text("label.listSubtasksCount").arg(done).arg(data.checklist.size()));
@@ -389,7 +379,7 @@ void ListItemPanel::setData(const Data& data) {
     checklist_->setVisible(!data.checklist.isEmpty() || addSubtask_->isVisibleTo(checklist_));
 
     // What happened to it.
-    clearLater(activityRows_);
+    synapsys::ui::clearLayout(activityRows_);
     for (const QString& line : data.activity) activityRows_->addWidget(plainLabel(line, "sidePanelMuted", activityScroll_->widget()));
     activityScroll_->setVisible(!data.activity.isEmpty());
     activityScroll_->verticalScrollBar()->setValue(0);

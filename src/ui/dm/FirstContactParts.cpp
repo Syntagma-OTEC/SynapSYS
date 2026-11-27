@@ -7,6 +7,7 @@
 #include "FirstContactParts.h"
 
 #include "src/theme/Typography.h"
+#include "src/ui/base/Style.h"
 
 #include <qrcodegen.hpp>
 
@@ -70,13 +71,7 @@ void SafetyWordsGrid::rebuild() {
     auto* grid = static_cast<QGridLayout*>(layout());
 
     // Out of the grid at once, not when deleted: until then the grid would be measured with them.
-    while (QLayoutItem* item = grid->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(grid);
     wordLabels_.clear();
 
     for (int i = 0; i < words_.size(); ++i) {

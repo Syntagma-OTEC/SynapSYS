@@ -352,13 +352,7 @@ QColor MemberCardView::roleColour() const {
 void MemberCardView::rebuildPills() {
     // Taken out at once and deleted later: this may run from a click on one of them.
     QLayout* groups = pills_->layout();
-    while (QLayoutItem* item = groups->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(groups);
 
     QVector<RoleDef> roles = session_->roles();
     std::sort(roles.begin(), roles.end(), [](const RoleDef& a, const RoleDef& b) { return a.position > b.position; });

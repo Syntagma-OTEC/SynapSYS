@@ -2,6 +2,7 @@
 #include "src/ui/base/PlainText.h"
 
 #include "src/theme/WallpaperSurface.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QLabel>
@@ -17,17 +18,6 @@ namespace {
         l->setTextFormat(Qt::PlainText);
         l->setWordWrap(true);
         return l;
-    }
-
-    /** @brief Clears a layout's rows, later: one of them may be what is being clicked. */
-    void clearLater(QVBoxLayout* rows) {
-        while (QLayoutItem* item = rows->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
     }
 }
 
@@ -78,7 +68,7 @@ SchedulingPanel::SchedulingPanel(QWidget* parent) : SidePanel(parent) {
 
 void SchedulingPanel::setData(const Data& data) {
     // The best times: the first a card of its own, outlined, with its way to the calendar.
-    clearLater(bestRows_);
+    synapsys::ui::clearLayout(bestRows_);
     for (int i = 0; i < data.best.size(); ++i) {
         const bool first = i == 0;
         auto* card = new QWidget(bestBox_);
@@ -127,7 +117,7 @@ void SchedulingPanel::setData(const Data& data) {
     setTabVisible(results_, data.hasPoll);
 
     // Each earlier poll, its title over how it ended.
-    clearLater(pastRows_);
+    synapsys::ui::clearLayout(pastRows_);
     for (const Past& p : data.past) {
         auto* row = new QWidget(pastBox_);
         row->setObjectName(QStringLiteral("sidePanelSection"));

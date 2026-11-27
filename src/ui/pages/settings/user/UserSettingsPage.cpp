@@ -40,6 +40,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/i18n/TranslationManager.h"
 #include "src/ui/pages/settings/LicenseTexts.h"
+#include "src/ui/base/Style.h"
 
 #include <QApplication>
 #include <functional>
@@ -1430,13 +1431,7 @@ void UserSettingsPage::addFormCards() {
 
 void UserSettingsPage::rebuildPlexusBlocked() {
     if (!plexusBlockedRows_) return;
-    while (QLayoutItem* item = plexusBlockedRows_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(plexusBlockedRows_);
 
     // Newest first; name@alias as their server told it (cleaned when it was taken), "#id@alias" before that.
     const auto& blocks = synapsys::network::BlockedUsers::instance();

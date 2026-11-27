@@ -7,6 +7,7 @@
 #include "src/ui/people/RolePill.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/ui/pages/settings/server/SubjectPicker.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QHBoxLayout>
@@ -140,13 +141,7 @@ void ThreadAudienceChips::openPicker() {
 
 void ThreadAudienceChips::rebuild() {
     QLayout* flow = pills_->layout();
-    while (QLayoutItem* item = flow->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(flow);
 
     // Roles first, as the picker lists them, then people; one gone from the server is left out.
     for (quint64 id : std::as_const(roles_)) {

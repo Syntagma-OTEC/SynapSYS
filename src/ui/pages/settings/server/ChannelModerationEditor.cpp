@@ -9,6 +9,7 @@
 #include "src/ui/people/RolePill.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/Style.h"
 
 #include <QAbstractButton>
 #include <QButtonGroup>
@@ -259,13 +260,7 @@ void ChannelModerationEditor::saved(bool ok) {
 
 void ChannelModerationEditor::rebuildPills() {
     QLayout* flow = pills_->layout();
-    while (QLayoutItem* item = flow->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(flow);
     if (!session_) return;
 
     for (quint64 id : exempt_) {

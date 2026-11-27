@@ -8,6 +8,7 @@
 
 #include "src/theme/ThemeColors.h"
 
+#include <QLayout>
 #include <QStyle>
 #include <QWidget>
 
@@ -26,6 +27,16 @@ void setStyleProperty(QWidget* widget, const char* name, const QVariant& value) 
     if (widget->property(name) == value) return;
     widget->setProperty(name, value);
     repolish(widget);
+}
+
+void clearLayout(QLayout* layout) {
+    while (QLayoutItem* item = layout->takeAt(0)) {
+        if (QWidget* w = item->widget()) {
+            w->hide();
+            w->deleteLater();
+        }
+        delete item;
+    }
 }
 
 }

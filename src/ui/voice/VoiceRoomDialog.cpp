@@ -7,6 +7,7 @@
 #include "src/ui/people/RolePicker.h"
 #include "src/ui/people/RolePill.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
+#include "src/ui/base/Style.h"
 
 #include <QButtonGroup>
 #include <QFrame>
@@ -117,13 +118,7 @@ public:
 private:
     void rebuild() {
         QLayout* flow = pills_->layout();
-        while (QLayoutItem* item = flow->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
+        synapsys::ui::clearLayout(flow);
         if (session_) {
             for (quint64 id : std::as_const(fixed_)) {
                 const auto role = session_->role(id);

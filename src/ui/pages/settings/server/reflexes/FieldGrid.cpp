@@ -1,4 +1,5 @@
 #include "FieldGrid.h"
+#include "src/ui/base/Style.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -242,13 +243,7 @@ namespace synapsys::ui::reflexes {
     }
 
     void FieldGrid::clear() {
-        while (QLayoutItem* item = grid_->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
+        synapsys::ui::clearLayout(grid_);
     }
 
     void FieldGrid::setFieldLabel(QWidget* control, const QString& label) {

@@ -13,6 +13,7 @@
 #include "src/model/PeerRef.h"
 #include "src/prefs/DateTimeFormat.h"
 #include "src/content/TextSanitize.h"
+#include "src/ui/base/Style.h"
 
 #include <algorithm>
 
@@ -265,6 +266,8 @@ void PlexusSection::buildOwnCard(QVBoxLayout* column) {
 
     auto* top = new QHBoxLayout;
     top->setSpacing(12);
+    ownIcon_ = new synapsys::ui::ServerIcon(kBadge, kBadgeRadius, ownCard_);
+    top->addWidget(ownIcon_, 0, Qt::AlignVCenter);
     auto* names = new QVBoxLayout;
     names->setSpacing(2);
     ownTitle_ = label(QString(), "plexusCardTitle", ownCard_);
@@ -909,6 +912,7 @@ QString PlexusSection::userBlockErrorText(const QString& code, const QString& al
 void PlexusSection::setHomeName(const QString& home) {
     if (home_ == home) return;
     home_ = home;
+    ownIcon_->setServer({ home_, synapsys::ui::servericon::own().key });
     ownName_->setFullText(home_);
     ownName_->setToolTip(synapsys::ui::plainToolTip(home_));
     ownName_->setVisible(!home_.isEmpty());
@@ -1182,13 +1186,7 @@ void PlexusSection::refresh() {
     ownCard_->setVisible(!ownFingerprint_.isEmpty());
 
     // The blocked servers, each with Unblock; "None" while there are none.
-    while (QLayoutItem* item = blockedList_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(blockedList_);
     blockedHeading_->setText(tr("label.plexusBlockedHeading").arg(blocked_.size()).toUpper());
     if (blocked_.isEmpty()) blockedList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", blockedPanel_));
     for (const BlockedServer& server : std::as_const(blocked_)) {
@@ -1220,13 +1218,7 @@ void PlexusSection::refresh() {
     }
 
     // The blocked remote users, each with Unblock; "None" while there are none.
-    while (QLayoutItem* item = usersList_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(usersList_);
     usersHeading_->setText(tr("label.plexusUsersHeading").arg(blockedUsers_.size()).toUpper());
     userBlock_->setEnabled(loaded_ && !links_.isEmpty());
     serverBlock_->setEnabled(loaded_);

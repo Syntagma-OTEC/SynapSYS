@@ -1,6 +1,6 @@
 /**
  * @file Style.h
- * @brief Theme colours by name, and the style sheet applied again after a property it reads changes.
+ * @brief Theme colours by name, the style sheet applied again after a property it reads changes, a layout emptied.
  * @author SashexSRB
  */
 
@@ -9,6 +9,7 @@
 #include <QColor>
 #include <QVariant>
 
+class QLayout;
 class QWidget;
 
 namespace synapsys::ui {
@@ -21,4 +22,7 @@ namespace synapsys::ui {
 
     /** @brief Sets a property the style sheet reads and repolishes, only when the value changes. */
     void setStyleProperty(QWidget* widget, const char* name, const QVariant& value);
+
+    /** @brief Empties @p layout: its widgets hidden at once and deleted later, its items deleted. */
+    void clearLayout(QLayout* layout);
 }

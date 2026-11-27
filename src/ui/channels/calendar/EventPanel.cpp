@@ -34,17 +34,6 @@ namespace {
         b->setCursor(Qt::PointingHandCursor);
         return b;
     }
-
-    /** @brief Clears a layout's rows, later: one of them may be what is being clicked. */
-    void clearLater(QVBoxLayout* rows) {
-        while (QLayoutItem* item = rows->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
-    }
 }
 
 /** @brief The first few going, a row each: their picture, or their initial on their color, and their name. */
@@ -339,7 +328,7 @@ void EventPanel::setData(const Data& data) {
         }
 
         // What it asks, as this account answered it, once it is coming.
-        clearLater(answerRows_);
+        synapsys::ui::clearLayout(answerRows_);
         for (const auto& [question, answer] : data.answers) {
             answerRows_->addWidget(plainLabel(question, "sidePanelMuted", answersBox_));
             answerRows_->addWidget(plainLabel(answer.isEmpty() ? text("label.eventNoAnswer") : answer, "sidePanelText", answersBox_));

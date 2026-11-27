@@ -22,6 +22,7 @@
 #include "src/store/AvatarStore.h"
 #include "src/ui/base/Menu.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/ui/base/Style.h"
 
 #include <QBoxLayout>
 #include <QComboBox>
@@ -1521,13 +1522,7 @@ bool ReflexEditor::stepsMake() const {
 
 void ReflexEditor::refreshValues() {
     QLayout* list = valuesHolder_->layout();
-    while (QLayoutItem* item = list->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(list);
 
     const auto [forms, presser] = stepsAsk();
     valuesShown_ = qMakePair(forms, presser);

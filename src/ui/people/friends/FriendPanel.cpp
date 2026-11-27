@@ -13,6 +13,7 @@
 #include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/content/TextSanitize.h"
+#include "src/ui/base/Style.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -222,13 +223,7 @@ void FriendPanel::refresh() {
 
     // YOU SHARE: the hubs in common; a line when there are none.
     hubsHead_->setText(text("label.youShare"));
-    while (QLayoutItem* item = hubsLines_->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(hubsLines_);
     const QColor hubInk = synapsys::theme::ThemeColors::instance().color(QStringLiteral("chip-on-text"));
     for (const QString& hub : std::as_const(hubs_)) {
         auto* line = new QWidget(hubsCard_);

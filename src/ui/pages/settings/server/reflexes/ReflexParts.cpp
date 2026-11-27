@@ -395,13 +395,7 @@ namespace synapsys::ui::reflexes {
     void IdPills::rebuild() {
         rebuildQueued_ = false;
         QLayout* flow = layout();
-        while (QLayoutItem* item = flow->takeAt(0)) {
-            if (QWidget* w = item->widget()) {
-                w->hide();
-                w->deleteLater();
-            }
-            delete item;
-        }
+        synapsys::ui::clearLayout(flow);
 
         // Roles in their own colour, as the member card shows them; channels plain.
         QHash<quint64, quint32> colours;

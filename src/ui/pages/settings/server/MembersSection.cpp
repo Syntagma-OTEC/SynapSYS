@@ -512,13 +512,7 @@ void MembersSection::refreshRoles(const AdminUserEntry& e) {
 
     // Taken out at once and deleted later: this can run from a click on one of them.
     QLayout* groups = roleChips_->layout();
-    while (QLayoutItem* item = groups->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(groups);
 
     const QString whyNot = !session_->can(ManageRoles) ? tr("reason.noPermission") : tr("reason.outranked");
 

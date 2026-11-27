@@ -468,13 +468,7 @@ void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int lim
 
 void ReflexesSection::showRows() {
     QLayout* list = rows_->layout();
-    while (QLayoutItem* item = list->takeAt(0)) {
-        if (QWidget* w = item->widget()) {
-            w->hide();
-            w->deleteLater();
-        }
-        delete item;
-    }
+    synapsys::ui::clearLayout(list);
     listed_.clear();
 
     // Every row built once per list; the search and the chips only show and hide them.
