@@ -7,6 +7,7 @@
 
 #include "src/theme/WallpaperSurface.h"
 #include "src/prefs/DateTimeFormat.h"
+#include "src/model/Lists.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -920,4 +921,102 @@ void CalendarView::showModesIn(ChannelBar* bar, Mode mode) {
     const auto word = [](const char* key) { return QCoreApplication::translate("CalendarController", key); };
     bar->setTabs({ word("tab.calendarMonth"), word("tab.calendarWeek"), word("tab.calendarAgenda") }, int(mode),
                  { QStringLiteral("calendar"), QStringLiteral("week"), QStringLiteral("list") });
+}
+
+QPair<qint64, qint64> CalendarView::spanMs(Mode mode, const QDate& anchor) {
+    // A day more each side: a day-long event made where the day starts sooner or later still shows on its day.
+    const auto [first, last] = span(mode, anchor);
+    const qint64 from = QDateTime(first.addDays(-1), QTime(0, 0)).toMSecsSinceEpoch();
+    const qint64 to = QDateTime(last.addDays(2), QTime(0, 0)).toMSecsSinceEpoch();
+    return { std::max<qint64>(0, from), to };
+}
+
+QString CalendarView::spanText(Mode mode, const QDate& anchor) {
+    const QLocale locale;
+    if (mode == Mode::Month) return locale.standaloneMonthName(anchor.month()) + QLatin1Char(' ') + QString::number(anchor.year());
+
+    // "17 – 23 October 2026", "28 September – 4 October 2026", "28 December 2026 – 3 January 2027".
+    const auto [first, last] = span(mode, anchor);
+    const QString full = QStringLiteral("d MMMM yyyy");
+    if (first == last) return locale.toString(first, full);
+    if (first.year() != last.year()) return locale.toString(first, full) + QStringLiteral(" – ") + locale.toString(last, full);
+    if (first.month() != last.month())
+        return locale.toString(first, QStringLiteral("d MMMM")) + QStringLiteral(" – ") + locale.toString(last, full);
+    return QString::number(first.day()) + QStringLiteral(" – ") + locale.toString(last, full);
+}
+
+QDate CalendarView::firstNewDay(Mode mode, const QDate& anchor) {
+    const auto [first, last] = span(mode, anchor);
+    const QDate today = QDate::currentDate();
+    return today >= first && today <= last ? today : (mode == Mode::Month ? QDate(anchor.year(), anchor.month(), 1) : first);
+}
+
+QString CalendarView::whenText(const synapsys::model::events::EventInfo& e, qint64 occurrence) {
+    const QLocale locale;
+    const QString dayFormat = QStringLiteral("dddd d MMMM");
+    const qint64 end = occurrence + std::max<qint64>(0, e.endMs - e.startMs);
+
+    // A day-long one by its days where it was made.
+    if (e.allDay) {
+        const QTimeZone zone = zoneOf(e);
+        const QDate first = QDateTime::fromMSecsSinceEpoch(occurrence, zone).date();
+        const QDate last = end > occurrence ? QDateTime::fromMSecsSinceEpoch(end - 1, zone).date() : first;
+        const QString allDay = QCoreApplication::translate("CalendarView", "label.calendarAllDay");
+        if (first == last) return locale.toString(first, dayFormat) + QStringLiteral(" · ") + allDay;
+        return locale.toString(first, dayFormat) + QStringLiteral(" – ") + locale.toString(last, dayFormat);
+    }
+
+    // Anything else in this device's time.
+    const QDateTime from = QDateTime::fromMSecsSinceEpoch(occurrence);
+    const QDateTime to = QDateTime::fromMSecsSinceEpoch(end);
+    const QString fromTime = DateTimeFormat::instance().formatTime(from.time());
+    const QString toTime = DateTimeFormat::instance().formatTime(to.time());
+    if (from.date() == to.date() || (to.time() == QTime(0, 0) && from.date().addDays(1) == to.date()))
+        return locale.toString(from.date(), dayFormat) + QStringLiteral(" · ") + fromTime + QStringLiteral("–") + toTime;
+    return locale.toString(from.date(), dayFormat) + QLatin1Char(' ') + fromTime + QStringLiteral(" – ")
+         + locale.toString(to.date(), dayFormat) + QLatin1Char(' ') + toTime;
+}
+
+QTimeZone CalendarView::zoneOf(const synapsys::model::events::EventInfo& e) {
+    // Only a name in a zone's shape reaches the time zone database.
+    if (!synapsys::model::events::isZone(e.zone)) return QTimeZone::systemTimeZone();
+    const QTimeZone zone(e.zone.toUtf8());
+    return zone.isValid() ? zone : QTimeZone::systemTimeZone();
+}
+
+QString CalendarView::deviceZone() {
+    const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+    return synapsys::model::events::isZone(zone) ? zone : QStringLiteral("UTC");
+}
+
+QString CalendarView::occurrenceKey(const QString& eventId, qint64 start) {
+    return eventId + QLatin1Char('|') + QString::number(start);
+}
+
+QString CalendarView::reminderText(int minutes) {
+    const char* context = "CalendarController";
+    switch (minutes) {
+        case 0:    return QCoreApplication::translate("MyCalendarController", "label.reminderAtStart");
+        case 15:   return QCoreApplication::translate(context, "label.calendarReminder15");
+        case 60:   return QCoreApplication::translate(context, "label.calendarReminder60");
+        case 1440: return QCoreApplication::translate(context, "label.calendarReminder1440");
+        default:   return QCoreApplication::translate(context, "label.calendarNoReminder");
+    }
+}
+
+CalendarView::Occurrence CalendarView::occurrence(const synapsys::model::events::EventInfo& e, const QString& id,
+                                                  const QString& title, qint64 start) {
+    Occurrence o;
+    o.eventId = id;
+    o.start = start;
+    o.end = start + std::max<qint64>(0, e.endMs - e.startMs);
+    o.allDay = e.allDay;
+    o.title = title;
+    o.colour = QColor(synapsys::model::lists::colourOf(e.colour));
+
+    // A day-long one on its days where it was made; anything else on the days it covers here.
+    const QTimeZone zone = e.allDay ? zoneOf(e) : QTimeZone::systemTimeZone();
+    o.firstDay = QDateTime::fromMSecsSinceEpoch(o.start, zone).date();
+    o.lastDay = o.end > o.start ? QDateTime::fromMSecsSinceEpoch(o.end - 1, zone).date() : o.firstDay;
+    return o;
 }

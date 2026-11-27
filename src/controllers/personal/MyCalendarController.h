@@ -85,9 +85,6 @@ private:
     /** @brief The open event's reminder, picked from a menu at @p at, as a calendar channel's is. */
     void pickReminder(const QPoint& at);
 
-    /** @return "Reminder 1 hour before", as a calendar channel's panel says it; "No reminder" for none. */
-    static QString reminderWords(int minutes);
-
     /** @brief My calendar's ⋯: import, export, and the copies of each server's events. */
     void fillMenu(QMenu* menu);
     void importFile();
@@ -110,10 +107,7 @@ private:
     /** @return Whether @p e is a copy whose event its server deleted, and not kept as one's own since. */
     static bool deletedOnServer(const network::PersonalCalendar::Event& e);
 
-    QPair<qint64, qint64> spanMs() const;
-    QString spanText() const;
     CalendarView::Occurrence occurrenceOf(const network::PersonalCalendar::Event& e, qint64 start) const;
-    QString whenText(const network::PersonalCalendar::Event& e, qint64 occurrence) const;
     QString bylineOf(const network::PersonalCalendar::Event& e) const;
 
     /** @return The next occurrences from now, soonest first. */

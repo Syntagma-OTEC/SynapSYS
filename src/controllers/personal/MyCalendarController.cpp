@@ -67,30 +67,8 @@ namespace {
     /** @brief How far ahead what comes next is looked for. */
     constexpr qint64 kUpcomingWindowMs = 400LL * 24 * 3600 * 1000;
 
-    QTimeZone zoneOf(const PersonalCalendar::Event& e) {
-        const QTimeZone zone = ev::isZone(e.zone) ? QTimeZone(e.zone.toUtf8()) : QTimeZone();
-        return zone.isValid() ? zone : QTimeZone::systemTimeZone();
-    }
-
-    QString deviceZone() {
-        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
-        return ev::isZone(zone) ? zone : QStringLiteral("UTC");
-    }
-
     QString calendarText(const char* key) { return QCoreApplication::translate("CalendarController", key); }
 
-    /** @return "17 – 23 October 2026", "28 September – 4 October 2026", "28 December 2026 – 3 January 2027". */
-    QString rangeText(const QDate& first, const QDate& last) {
-        const QLocale locale;
-        if (first == last) return locale.toString(first, QStringLiteral("d MMMM yyyy"));
-        if (first.year() != last.year())
-            return locale.toString(first, QStringLiteral("d MMMM yyyy")) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
-        if (first.month() != last.month())
-            return locale.toString(first, QStringLiteral("d MMMM")) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
-        return QString::number(first.day()) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
-    }
-
-    QString occurrenceKey(const QString& eventId, qint64 start) { return eventId + QLatin1Char('|') + QString::number(start); }
 }
 
 MyCalendarController::MyCalendarController(session::ClientSession* session, MessageController* messageController,
@@ -182,10 +160,7 @@ void MyCalendarController::connectSignals() {
     connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
         if (!isOpen() || !ChannelBar::owns(bar->actionButton(), kOwner)) return;
-        // Today, if it is shown; the first day of what is shown otherwise.
-        const auto [first, last] = CalendarView::span(mode_, anchor_);
-        const QDate today = QDate::currentDate();
-        newEvent(today >= first && today <= last ? today : (mode_ == CalendarView::Mode::Month ? QDate(anchor_.year(), anchor_.month(), 1) : first));
+        newEvent(CalendarView::firstNewDay(mode_, anchor_));
     });
 
     // The view.
@@ -309,41 +284,13 @@ void MyCalendarController::placeChanged(bool open) {
     refreshPanel();
 }
 
-QPair<qint64, qint64> MyCalendarController::spanMs() const {
-    // A day more each side: a day-long event made where the day starts sooner or later still shows on its day.
-    const auto [first, last] = CalendarView::span(mode_, anchor_);
-    const qint64 from = QDateTime(first.addDays(-1), QTime(0, 0)).toMSecsSinceEpoch();
-    const qint64 to = QDateTime(last.addDays(2), QTime(0, 0)).toMSecsSinceEpoch();
-    return { std::max<qint64>(0, from), to };
-}
-
-QString MyCalendarController::spanText() const {
-    const auto [first, last] = CalendarView::span(mode_, anchor_);
-    if (mode_ == CalendarView::Mode::Month) {
-        const QLocale locale;
-        return locale.standaloneMonthName(anchor_.month()) + QLatin1Char(' ') + QString::number(anchor_.year());
-    }
-    return rangeText(first, last);
-}
-
 void MyCalendarController::refreshBar() {
     if (!isOpen()) return;
-    uiController_->chatPage()->channelBar()->setNavigator(spanText());
+    uiController_->chatPage()->channelBar()->setNavigator(CalendarView::spanText(mode_, anchor_));
 }
 
 CalendarView::Occurrence MyCalendarController::occurrenceOf(const PersonalCalendar::Event& e, qint64 start) const {
-    CalendarView::Occurrence o;
-    o.eventId = e.id;
-    o.start = start;
-    o.end = start + std::max<qint64>(0, e.endMs - e.startMs);
-    o.allDay = e.allDay;
-    o.title = e.title;
-    o.colour = QColor(model::lists::colourOf(e.colour));
-
-    // A day-long one on its days where it was made; anything else on the days it covers here.
-    const QTimeZone zone = e.allDay ? zoneOf(e) : QTimeZone::systemTimeZone();
-    o.firstDay = QDateTime::fromMSecsSinceEpoch(o.start, zone).date();
-    o.lastDay = o.end > o.start ? QDateTime::fromMSecsSinceEpoch(o.end - 1, zone).date() : o.firstDay;
+    CalendarView::Occurrence o = CalendarView::occurrence(e.info(), e.id, e.title, start);
 
     // A copy of a server's event: that server's square before it.
     if (e.source.value("kind").toString() == QLatin1String("server")) {
@@ -354,7 +301,7 @@ CalendarView::Occurrence MyCalendarController::occurrenceOf(const PersonalCalend
 
 void MyCalendarController::refreshView() {
     if (!isOpen()) return;
-    const auto [from, to] = spanMs();
+    const auto [from, to] = CalendarView::spanMs(mode_, anchor_);
     QVector<CalendarView::Occurrence> items;
     for (const PersonalCalendar::Event& e : PersonalCalendar::instance().events())
         for (qint64 start : ev::occurrences(e.info(), from, to))
@@ -364,32 +311,6 @@ void MyCalendarController::refreshView() {
     view->setOccurrences(items, anchor_);
     view->setSelected(openId_, openOccurrence_);
     view->showMessage(QString());
-}
-
-QString MyCalendarController::whenText(const PersonalCalendar::Event& e, qint64 occurrence) const {
-    const QLocale locale;
-    const QString dayFormat = QStringLiteral("dddd d MMMM");
-    const qint64 end = occurrence + std::max<qint64>(0, e.endMs - e.startMs);
-
-    // A day-long one by its days where it was made.
-    if (e.allDay) {
-        const QTimeZone zone = zoneOf(e);
-        const QDate first = QDateTime::fromMSecsSinceEpoch(occurrence, zone).date();
-        const QDate last = end > occurrence ? QDateTime::fromMSecsSinceEpoch(end - 1, zone).date() : first;
-        const QString allDay = QCoreApplication::translate("CalendarView", "label.calendarAllDay");
-        if (first == last) return locale.toString(first, dayFormat) + QStringLiteral(" · ") + allDay;
-        return locale.toString(first, dayFormat) + QStringLiteral(" – ") + locale.toString(last, dayFormat);
-    }
-
-    // Anything else in this device's time.
-    const QDateTime from = QDateTime::fromMSecsSinceEpoch(occurrence);
-    const QDateTime to = QDateTime::fromMSecsSinceEpoch(end);
-    const QString fromTime = DateTimeFormat::instance().formatTime(from.time());
-    const QString toTime = DateTimeFormat::instance().formatTime(to.time());
-    if (from.date() == to.date() || (to.time() == QTime(0, 0) && from.date().addDays(1) == to.date()))
-        return locale.toString(from.date(), dayFormat) + QStringLiteral(" · ") + fromTime + QStringLiteral("–") + toTime;
-    return locale.toString(from.date(), dayFormat) + QLatin1Char(' ') + fromTime + QStringLiteral(" – ")
-         + locale.toString(to.date(), dayFormat) + QLatin1Char(' ') + toTime;
 }
 
 QString MyCalendarController::bylineOf(const PersonalCalendar::Event& e) const {
@@ -434,7 +355,7 @@ void MyCalendarController::refreshUpcoming() {
     for (const auto& [id, start] : upcoming(3)) {
         const PersonalCalendar::Event* e = PersonalCalendar::instance().event(id);
         if (!e) continue;
-        const QDate day = e->allDay ? QDateTime::fromMSecsSinceEpoch(start, zoneOf(*e)).date() : QDateTime::fromMSecsSinceEpoch(start).date();
+        const QDate day = e->allDay ? QDateTime::fromMSecsSinceEpoch(start, CalendarView::zoneOf(e->info())).date() : QDateTime::fromMSecsSinceEpoch(start).date();
         const QString title = e->allDay ? e->title
                                         : DateTimeFormat::instance().formatTime(QDateTime::fromMSecsSinceEpoch(start).time())
                                               + QLatin1Char(' ') + e->title;
@@ -456,11 +377,11 @@ void MyCalendarController::refreshPanel() {
     }
 
     EventPanel::Data d;
-    d.when = whenText(*e, openOccurrence_).toUpper();
+    d.when = CalendarView::whenText(e->info(), openOccurrence_).toUpper();
     d.title = e->title;
     d.byline = bylineOf(*e);
     d.description = e->description;
-    d.reminder = reminderWords(e->reminder);
+    d.reminder = CalendarView::reminderText(e->reminder);
     d.mayChange = true;
     d.deleteText = text("button.deleteEvent");
 
@@ -511,16 +432,6 @@ QString MyCalendarController::changeWords(const PersonalCalendar::Event& e, cons
     if (pending.value("title").toString() != was.value("title").toString())
         return text("label.changedTitle").arg(server, pending.value("title").toString());
     return text("label.changedOther").arg(server);
-}
-
-QString MyCalendarController::reminderWords(int minutes) {
-    switch (minutes) {
-        case 0:    return QCoreApplication::translate("MyCalendarController", "label.reminderAtStart");
-        case 15:   return calendarText("label.calendarReminder15");
-        case 60:   return calendarText("label.calendarReminder60");
-        case 1440: return calendarText("label.calendarReminder1440");
-        default:   return calendarText("label.calendarNoReminder");
-    }
 }
 
 void MyCalendarController::pickReminder(const QPoint& at) {
@@ -624,7 +535,7 @@ void MyCalendarController::editOpen() {
     v.place = e->place;
     v.allDay = e->allDay;
     if (e->allDay) {
-        const QTimeZone zone = zoneOf(*e);
+        const QTimeZone zone = CalendarView::zoneOf(e->info());
         v.start = QDateTime(QDateTime::fromMSecsSinceEpoch(e->startMs, zone).date(), QTime(0, 0));
         v.end = QDateTime(QDateTime::fromMSecsSinceEpoch(e->endMs, zone).date(), QTime(0, 0));
     } else {
@@ -632,7 +543,7 @@ void MyCalendarController::editOpen() {
         v.end = QDateTime::fromMSecsSinceEpoch(e->endMs);
     }
     v.repeat = e->repeat;
-    if (e->untilMs > 0) v.until = QDateTime::fromMSecsSinceEpoch(e->untilMs, zoneOf(*e)).date();
+    if (e->untilMs > 0) v.until = QDateTime::fromMSecsSinceEpoch(e->untilMs, CalendarView::zoneOf(e->info())).date();
     v.colour = e->colour;
     v.reminder = e->reminder;
 
@@ -663,7 +574,7 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
     e.description = v.description;
     e.place = v.place;
     e.allDay = v.allDay;
-    e.zone = deviceZone();
+    e.zone = CalendarView::deviceZone();
     const QTimeZone zone(e.zone.toUtf8());
     if (v.allDay) {
         e.startMs = QDateTime(v.start.date(), QTime(0, 0), zone).toMSecsSinceEpoch();
@@ -778,7 +689,7 @@ void MyCalendarController::exportEvents(bool all) {
         file.startMs = e.startMs;
         file.endMs = e.endMs;
         file.allDay = e.allDay;
-        file.zone = zoneOf(e).id();
+        file.zone = CalendarView::zoneOf(e.info()).id();
         file.repeat = e.repeat;
         file.untilMs = e.untilMs;
         out.append(file);
@@ -848,7 +759,7 @@ void MyCalendarController::importPath(const QString& path) {
     for (const PersonalCalendar::Event& e : calendar.events()) existing.insert(e.title.simplified().toLower() + QLatin1Char('|') + QString::number(e.startMs));
 
     // Each as an event to make here, and what it is, to pick from.
-    const QString zone = deviceZone();
+    const QString zone = CalendarView::deviceZone();
     QVector<PersonalCalendar::Event> made;
     QVector<IcsImportDialog::Row> rows;
     for (const utils::ics::Imported& in : parsed.events) {
@@ -868,7 +779,7 @@ void MyCalendarController::importPath(const QString& path) {
 
         IcsImportDialog::Row row;
         row.title = e.title;
-        row.when = whenText(e, e.startMs);
+        row.when = CalendarView::whenText(e.info(), e.startMs);
         if (e.repeat != ev::Repeat::None) {
             PersonalCalendar::Event repeating;
             repeating.repeat = e.repeat;
@@ -951,12 +862,12 @@ void MyCalendarController::scheduleReminders() {
             timer->setInterval(static_cast<int>(std::min<qint64>(at - now, kReminderWindowMs)));
             const QString id = e.id;
             connect(timer, &QTimer::timeout, this, [this, timer, id, start, at] {
-                timers_.remove(occurrenceKey(id, start));
+                timers_.remove(CalendarView::occurrenceKey(id, start));
                 timer->deleteLater();
                 remind(id, start);
                 PersonalCalendar::instance().setRemindedUntil(at);
             });
-            timers_.insert(occurrenceKey(id, start), timer);
+            timers_.insert(CalendarView::occurrenceKey(id, start), timer);
             timer->start();
         }
     }
@@ -970,7 +881,7 @@ bool MyCalendarController::deletedOnServer(const PersonalCalendar::Event& e) {
 void MyCalendarController::remind(const QString& eventId, qint64 occurrence) {
     const PersonalCalendar::Event* e = PersonalCalendar::instance().event(eventId);
     if (!e) return;
-    notifications_->onMyEventStarting(e->title, whenText(*e, occurrence));
+    notifications_->onMyEventStarting(e->title, CalendarView::whenText(e->info(), occurrence));
 }
 
 }

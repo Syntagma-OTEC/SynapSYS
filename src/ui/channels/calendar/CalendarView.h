@@ -6,11 +6,13 @@
 
 #pragma once
 
+#include "src/model/Events.h"
 #include "src/ui/base/rows/ServerIcon.h"
 
 #include <QColor>
 #include <QDate>
 #include <QString>
+#include <QTimeZone>
 #include <QVector>
 #include <QWidget>
 
@@ -97,6 +99,33 @@ public:
 
     /** @return The first day of the week @p day is in, as this device's locale has weeks start. */
     static QDate weekStart(const QDate& day);
+
+    /** @return The span to ask for around a view of @p mode at @p anchor, in ms: a day more each side. */
+    static QPair<qint64, qint64> spanMs(Mode mode, const QDate& anchor);
+
+    /** @return The bar's words for that view: "October 2026", "17 – 23 October 2026". */
+    static QString spanText(Mode mode, const QDate& anchor);
+
+    /** @return The day a new event starts on: today when shown, else the first day shown (a month's first). */
+    static QDate firstNewDay(Mode mode, const QDate& anchor);
+
+    /** @return When @p occurrence of @p e happens, in words: a day-long one by its days where it was made. */
+    static QString whenText(const synapsys::model::events::EventInfo& e, qint64 occurrence);
+
+    /** @return The zone @p e is counted in here: its own when this device knows it, this device's otherwise. */
+    static QTimeZone zoneOf(const synapsys::model::events::EventInfo& e);
+
+    /** @return This device's zone by name; UTC when the calendar knows none by its name. */
+    static QString deviceZone();
+
+    /** @return The key of @p eventId's occurrence at @p start. */
+    static QString occurrenceKey(const QString& eventId, qint64 start);
+
+    /** @return "Reminder 15 minutes before" and the like; "No reminder" for none. */
+    static QString reminderText(int minutes);
+
+    /** @return @p e's occurrence at @p start as drawn, as @p id and @p title; what is the caller's own it adds. */
+    static Occurrence occurrence(const synapsys::model::events::EventInfo& e, const QString& id, const QString& title, qint64 start);
 
 signals:
     /** @brief An occurrence was clicked. */

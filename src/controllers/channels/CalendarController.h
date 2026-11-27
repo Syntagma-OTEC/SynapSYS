@@ -204,20 +204,8 @@ namespace synapsys::controller {
         /** @brief Stops the timers of @p channelId, or of one event in it. */
         void dropTimers(const QString& channelId, const QString& eventId = QString());
 
-        /** @return The words for a reminder: "Reminder 1 hour before", or "No reminder". */
-        static QString reminderText(int minutes);
-
-        /** @return The span shown, as instants: from its first day's start to after its last day. */
-        QPair<qint64, qint64> spanMs() const;
-
-        /** @return The span shown, as the bar's navigator says it: "October 2026", "12 – 18 October 2026". */
-        QString spanText() const;
-
         /** @return An event's occurrence, as the views show it. */
         CalendarView::Occurrence occurrenceOf(const Event& e, qint64 start) const;
-
-        /** @return "Saturday 17 October · 19:00–22:00" */
-        QString whenText(const model::events::EventInfo& e, qint64 occurrence) const;
 
         /** @return @p sealed as words, under @p channelId (the calendar shown's when empty); "could not be read" when it does not open. */
         QString unwrap(const QString& sealed, const QString& channelId = QString()) const;

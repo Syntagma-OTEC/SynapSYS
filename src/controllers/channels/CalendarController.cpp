@@ -76,29 +76,6 @@ namespace {
     constexpr int kPeopleShown = 8;
 
     constexpr qint64 kDayMs = 24ll * 3600 * 1000;
-
-    QString occurrenceKey(const QString& eventId, qint64 occurrence) {
-        return eventId + QLatin1Char('|') + QString::number(occurrence);
-    }
-
-    /** @return The zone an event is counted in here: its own, when this device knows it; this device's otherwise. */
-    QTimeZone zoneOf(const events::EventInfo& e) {
-        // Only a name in a zone's shape reaches the time zone database.
-        if (!events::isZone(e.zone)) return QTimeZone::systemTimeZone();
-        const QTimeZone zone(e.zone.toUtf8());
-        return zone.isValid() ? zone : QTimeZone::systemTimeZone();
-    }
-
-    /** @return "17 – 23 October 2026", "28 September – 4 October 2026", "28 December 2026 – 3 January 2027". */
-    QString rangeText(const QDate& first, const QDate& last) {
-        const QLocale locale;
-        if (first == last) return locale.toString(first, QStringLiteral("d MMMM yyyy"));
-        if (first.year() != last.year())
-            return locale.toString(first, QStringLiteral("d MMMM yyyy")) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
-        if (first.month() != last.month())
-            return locale.toString(first, QStringLiteral("d MMMM")) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
-        return QString::number(first.day()) + QStringLiteral(" – ") + locale.toString(last, QStringLiteral("d MMMM yyyy"));
-    }
 }
 
 CalendarController::CalendarController(const ControllerContext& context, NotificationController* notifications, QObject* parent)
@@ -189,10 +166,7 @@ void CalendarController::connectSignals() {
     connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
         if (!ChannelBar::owns(bar->actionButton(), owner())) return;
 
-        // Today, if it is shown; the first day of what is shown otherwise.
-        const auto [first, last] = CalendarView::span(mode_, anchor_);
-        const QDate today = QDate::currentDate();
-        newEvent(today >= first && today <= last ? today : (mode_ == CalendarView::Mode::Month ? QDate(anchor_.year(), anchor_.month(), 1) : first));
+        newEvent(CalendarView::firstNewDay(mode_, anchor_));
     });
 
     // The view.
@@ -305,30 +279,13 @@ void CalendarController::placeChanged() {
 
 void CalendarController::refreshBar() {
     if (!context_.page || !isOpen()) return;
-    context_.page->channelBar()->setNavigator(spanText());
-}
-
-QString CalendarController::spanText() const {
-    const auto [first, last] = CalendarView::span(mode_, anchor_);
-    if (mode_ == CalendarView::Mode::Month) {
-        const QLocale locale;
-        return locale.standaloneMonthName(anchor_.month()) + QLatin1Char(' ') + QString::number(anchor_.year());
-    }
-    return rangeText(first, last);
-}
-
-QPair<qint64, qint64> CalendarController::spanMs() const {
-    // A day more each side: a day-long event made where the day starts sooner or later still shows on its day.
-    const auto [first, last] = CalendarView::span(mode_, anchor_);
-    const qint64 from = QDateTime(first.addDays(-1), QTime(0, 0)).toMSecsSinceEpoch();
-    const qint64 to = QDateTime(last.addDays(2), QTime(0, 0)).toMSecsSinceEpoch();
-    return { std::max<qint64>(0, from), to };
+    context_.page->channelBar()->setNavigator(CalendarView::spanText(mode_, anchor_));
 }
 
 void CalendarController::requestSpan() {
     if (channel_.isEmpty() || !context_.socket->isConnected()) return;
 
-    const auto [from, to] = spanMs();
+    const auto [from, to] = CalendarView::spanMs(mode_, anchor_);
     asked_ = channel_ + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to);
     context_.send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", channel_}, {"from", from}, {"to", to} });
 }
@@ -397,7 +354,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             open_.replies = info.threadId != 0 ? std::max(0, obj["threadReplies"].toInt()) : -1;
 
             // What the views show of it follows what is known now.
-            const QString key = occurrenceKey(id, open_.occurrence);
+            const QString key = CalendarView::occurrenceKey(id, open_.occurrence);
             counts_.insert(key, { open_.counts[0], open_.counts[1], open_.counts[2] });
             if (open_.mine.isEmpty()) mine_.remove(key);
             else mine_.insert(key, open_.mine);
@@ -514,14 +471,14 @@ void CalendarController::showSpan(const QJsonObject& answer) {
     for (const QJsonValue& v : answer["rsvps"].toArray()) {
         if (counts_.size() >= events::kMaxEvents * 4) break;
         const QJsonObject c = v.toObject();
-        counts_.insert(occurrenceKey(c["eventId"].toString(), c["occurrence"].toInteger()),
+        counts_.insert(CalendarView::occurrenceKey(c["eventId"].toString(), c["occurrence"].toInteger()),
                        { c["going"].toInt(), c["maybe"].toInt(), c["cant"].toInt() });
     }
 
     for (const QJsonValue& v : answer["mine"].toArray()) {
         if (mine_.size() >= events::kMaxEvents * 4) break;
         const QJsonObject m = v.toObject();
-        mine_.insert(occurrenceKey(m["eventId"].toString(), m["occurrence"].toInteger()), m["status"].toString());
+        mine_.insert(CalendarView::occurrenceKey(m["eventId"].toString(), m["occurrence"].toInteger()), m["status"].toString());
     }
 
     // The event it was opened for, once its span is here.
@@ -590,7 +547,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
     if (change == QLatin1String("rsvp") && here) {
         const QString id = update["eventId"].toString();
         const qint64 occurrence = update["occurrence"].toInteger();
-        const QString key = occurrenceKey(id, occurrence);
+        const QString key = CalendarView::occurrenceKey(id, occurrence);
         const QString status = update["status"].toString();
         const QString userId = update["userId"].toString();
         counts_.insert(key, { update["going"].toInt(), update["maybe"].toInt(), update["cant"].toInt() });
@@ -616,20 +573,8 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
 // --- Drawing ----------------------------------------------------------------------
 
 CalendarView::Occurrence CalendarController::occurrenceOf(const Event& e, qint64 start) const {
-    CalendarView::Occurrence o;
-    o.eventId = QString::number(e.info.id);
-    o.start = start;
-    o.end = start + std::max<qint64>(0, e.info.endMs - e.info.startMs);
-    o.allDay = e.info.allDay;
-    o.title = e.title;
-    o.colour = QColor(lists::colourOf(e.info.colour));
-
-    // A day-long one on its days where it was made; anything else on the days it covers here.
-    const QTimeZone zone = e.info.allDay ? zoneOf(e.info) : QTimeZone::systemTimeZone();
-    o.firstDay = QDateTime::fromMSecsSinceEpoch(o.start, zone).date();
-    o.lastDay = o.end > o.start ? QDateTime::fromMSecsSinceEpoch(o.end - 1, zone).date() : o.firstDay;
-
-    const QString key = occurrenceKey(o.eventId, start);
+    CalendarView::Occurrence o = CalendarView::occurrence(e.info, QString::number(e.info.id), e.title, start);
+    const QString key = CalendarView::occurrenceKey(o.eventId, start);
     o.going = counts_.value(key).value(0);
     o.mine = mine_.value(key);
 
@@ -646,7 +591,7 @@ CalendarView::Occurrence CalendarController::occurrenceOf(const Event& e, qint64
 void CalendarController::refreshView() {
     if (!context_.page || !isOpen()) return;
 
-    const auto [from, to] = spanMs();
+    const auto [from, to] = CalendarView::spanMs(mode_, anchor_);
     QVector<CalendarView::Occurrence> items;
     for (const Event& e : std::as_const(events_))
         for (qint64 start : events::occurrences(e.info, from, to))
@@ -675,9 +620,9 @@ void CalendarController::openOccurrence(const QString& eventId, qint64 occurrenc
         open_ = Open();
         open_.eventId = eventId;
         open_.occurrence = occurrence;
-        const QVector<int> counts = counts_.value(occurrenceKey(eventId, occurrence));
+        const QVector<int> counts = counts_.value(CalendarView::occurrenceKey(eventId, occurrence));
         for (int i = 0; i < 3; ++i) open_.counts[i] = counts.value(i);
-        open_.mine = mine_.value(occurrenceKey(eventId, occurrence));
+        open_.mine = mine_.value(CalendarView::occurrenceKey(eventId, occurrence));
     }
     context_.page->calendarView()->setSelected(eventId, occurrence);
     refreshPanel();
@@ -696,7 +641,7 @@ void CalendarController::refreshPanel() {
         QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object()) : events::EventText{};
 
     EventPanel::Data d;
-    d.when = whenText(e.info, open_.occurrence).toUpper();
+    d.when = CalendarView::whenText(e.info, open_.occurrence).toUpper();
     d.title = e.title;
     d.loading = !open_.loaded;
     d.description = words.description;
@@ -763,7 +708,7 @@ void CalendarController::refreshPanel() {
     }
     d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
 
-    d.reminder = reminderText(reminderFor(open_.eventId));
+    d.reminder = CalendarView::reminderText(reminderFor(open_.eventId));
     d.mayChange = (e.info.organizerId == me && may(ChannelAction::CreateItems))
                || may(ChannelAction::ManageItems);
     d.mayReadAnswers = open_.mayReadAnswers;
@@ -778,32 +723,6 @@ void CalendarController::refreshPanel() {
     }
     d.replies = e.info.threadId != 0 ? std::max(0, open_.replies) : -1;
     panel_->setData(d);
-}
-
-QString CalendarController::whenText(const events::EventInfo& e, qint64 occurrence) const {
-    const QLocale locale;
-    const QString dayFormat = QStringLiteral("dddd d MMMM");
-    const qint64 end = occurrence + std::max<qint64>(0, e.endMs - e.startMs);
-
-    // A day-long one by its days where it was made.
-    if (e.allDay) {
-        const QTimeZone zone = zoneOf(e);
-        const QDate first = QDateTime::fromMSecsSinceEpoch(occurrence, zone).date();
-        const QDate last = end > occurrence ? QDateTime::fromMSecsSinceEpoch(end - 1, zone).date() : first;
-        const QString allDay = QCoreApplication::translate("CalendarView", "label.calendarAllDay");
-        if (first == last) return locale.toString(first, dayFormat) + QStringLiteral(" · ") + allDay;
-        return locale.toString(first, dayFormat) + QStringLiteral(" – ") + locale.toString(last, dayFormat);
-    }
-
-    // Anything else in this device's time.
-    const QDateTime from = QDateTime::fromMSecsSinceEpoch(occurrence);
-    const QDateTime to = QDateTime::fromMSecsSinceEpoch(end);
-    const QString fromTime = DateTimeFormat::instance().formatTime(from.time());
-    const QString toTime = DateTimeFormat::instance().formatTime(to.time());
-    if (from.date() == to.date() || (to.time() == QTime(0, 0) && from.date().addDays(1) == to.date()))
-        return locale.toString(from.date(), dayFormat) + QStringLiteral(" · ") + fromTime + QStringLiteral("–") + toTime;
-    return locale.toString(from.date(), dayFormat) + QLatin1Char(' ') + fromTime + QStringLiteral(" – ")
-         + locale.toString(to.date(), dayFormat) + QLatin1Char(' ') + toTime;
 }
 
 // --- Answering --------------------------------------------------------------------
@@ -989,8 +908,7 @@ void CalendarController::openNewEvent(const QString& channelId, const EventDialo
     dialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
         QJsonObject request{ {"channelId", channelId} };
-        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
-        if (!fillRequest(request, dialog->values(), events::isZone(zone) ? zone : QStringLiteral("UTC"),
+        if (!fillRequest(request, dialog->values(), CalendarView::deviceZone(),
                          [this, channelId](const QString& plain) { return context_.messages->wrap(channelId, plain); })) {
             context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
@@ -1008,7 +926,7 @@ void CalendarController::editOpen() {
     // As it is, its times in this device's time; a day-long one on its days.
     const events::EventInfo info = it->info;
     const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
-    const QTimeZone zone = zoneOf(info);
+    const QTimeZone zone = CalendarView::zoneOf(info);
 
     EventDialog::Values was;
     was.title = it->title;
@@ -1212,7 +1130,7 @@ void CalendarController::exportOpen() {
     file.startMs = it->info.startMs;
     file.endMs = it->info.endMs;
     file.allDay = it->info.allDay;
-    file.zone = zoneOf(it->info).id();
+    file.zone = CalendarView::zoneOf(it->info).id();
     file.repeat = it->info.repeat;
     file.untilMs = it->info.untilMs;
 
@@ -1248,12 +1166,6 @@ namespace {
     constexpr int kMostFailuresShown = 5;
     constexpr int kMostRateRetries = 5;
 
-    /** @return The zone events are written in when the file named none: this device's. */
-    QString deviceZone() {
-        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
-        return events::isZone(zone) ? zone : QStringLiteral("UTC");
-    }
-
     /** @return How an event is told apart from another: its title, whatever the case, and when it starts. */
     QString sameness(const QString& title, qint64 startMs) {
         return title.simplified().toLower() + QLatin1Char('|') + QString::number(startMs);
@@ -1261,7 +1173,7 @@ namespace {
 
     /** @return The instant an imported event starts, as it is written when made. */
     qint64 startOf(const utils::ics::Imported& e) {
-        if (e.allDay) return QDateTime(e.start.date(), QTime(0, 0), QTimeZone(deviceZone().toUtf8())).toMSecsSinceEpoch();
+        if (e.allDay) return QDateTime(e.start.date(), QTime(0, 0), QTimeZone(CalendarView::deviceZone().toUtf8())).toMSecsSinceEpoch();
         return e.start.toMSecsSinceEpoch();
     }
 }
@@ -1404,11 +1316,11 @@ void CalendarController::showImport() {
         // When, as an event's panel says it, and how it repeats.
         events::EventInfo shown;
         shown.startMs = startOf(e);
-        shown.endMs = e.allDay ? QDateTime(e.end.date(), QTime(0, 0), QTimeZone(deviceZone().toUtf8())).toMSecsSinceEpoch()
+        shown.endMs = e.allDay ? QDateTime(e.end.date(), QTime(0, 0), QTimeZone(CalendarView::deviceZone().toUtf8())).toMSecsSinceEpoch()
                                : e.end.toMSecsSinceEpoch();
         shown.allDay = e.allDay;
-        shown.zone = deviceZone();
-        row.when = whenText(shown, shown.startMs);
+        shown.zone = CalendarView::deviceZone();
+        row.when = CalendarView::whenText(shown, shown.startMs);
         switch (e.repeat) {
             case events::Repeat::Daily:    row.when += QStringLiteral(" · ") + text("label.calendarRepeatsDaily"); break;
             case events::Repeat::Weekly:   row.when += QStringLiteral(" · ") + text("label.calendarRepeatsWeekly"); break;
@@ -1482,7 +1394,7 @@ void CalendarController::importStep() {
 
     // Sealed for the calendar the file was read for, whichever is open now.
     const utils::ics::Imported& e = import_.events.at(index);
-    const QString zone = events::isZone(e.zone) ? e.zone : deviceZone();
+    const QString zone = events::isZone(e.zone) ? e.zone : CalendarView::deviceZone();
     QJsonObject request{ {"channelId", import_.channel} };
     if (!fillRequest(request, valuesOf(e), zone, [this](const QString& plain) { return context_.messages->wrap(import_.channel, plain); })) {
         import_.failures.append(valuesOf(e).title + QStringLiteral(": ") + text("label.icsNotMade"));
@@ -1597,22 +1509,13 @@ void CalendarController::setReminder(const QString& channelId, const QString& ev
     else settings.setValue(key, channelId + QLatin1Char(':') + QString::number(minutes));
 }
 
-QString CalendarController::reminderText(int minutes) {
-    switch (minutes) {
-        case 15:   return text("label.calendarReminder15");
-        case 60:   return text("label.calendarReminder60");
-        case 1440: return text("label.calendarReminder1440");
-        default:   return text("label.calendarNoReminder");
-    }
-}
-
 void CalendarController::pickReminder(const QPoint& at) {
     if (!isOpen() || open_.eventId.isEmpty() || !context_.page) return;
 
     const int now = reminderFor(open_.eventId);
     QMenu menu(context_.page);
     auto choice = [&](int minutes) {
-        QAction* a = menu.addAction(minutes < 0 ? text("action.calendarNoReminder") : reminderText(minutes));
+        QAction* a = menu.addAction(minutes < 0 ? text("action.calendarNoReminder") : CalendarView::reminderText(minutes));
         a->setCheckable(true);
         a->setChecked(minutes == now);
         a->setData(minutes);
@@ -1700,7 +1603,7 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
         if (minutes < 0) continue;
 
         for (qint64 occurrence : events::occurrences(info, now, now + kReminderAheadMs + kDayMs, 8)) {
-            const QString told = occurrenceKey(eventId, occurrence);
+            const QString told = CalendarView::occurrenceKey(eventId, occurrence);
             if (occurrence <= now || told_.contains(told)) continue;
 
             // Due now (the client was not running when it was): told at once; otherwise when it is.
@@ -1715,7 +1618,7 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
                 if (told_.contains(told) || reminderFor(QString::number(info.id)) < 0) return;
                 told_.insert(told);
                 notifications_->onEventStarting(channelId, synapsys::text::displayName(unwrap(info.title, channelId), events::kMaxTitleChars),
-                                                whenText(info, occurrence));
+                                                CalendarView::whenText(info, occurrence));
             });
             timers_.insert(key, timer);
             timer->start();
