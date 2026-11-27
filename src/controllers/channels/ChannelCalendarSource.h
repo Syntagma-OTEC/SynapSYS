@@ -1,36 +1,22 @@
 /**
- * @file CalendarController.h
- * @brief Calendar channels: their month, week and agenda, an event open beside them, answering it, and reminders.
+ * @file ChannelCalendarSource.h
+ * @brief Calendar channels as a CalendarSource: events sealed under the channel's key, answers, reminders kept on this device alone.
  * @author SashexSRB
- *
- * An event's title and words are sealed under the channel's key, and opened
- * here; when it happens is the server's to list. What is shown is the span
- * the view covers, asked for again as it moves. Answering an event that asks
- * something asks it first; the written answers are sealed too.
- *
- * Reminders are this device's alone: which events to remind of, and how long
- * before, are kept here and never sent. While the client runs it looks at
- * the next two days of the calendars it has reminders in, and tells of each
- * occurrence at its time.
  */
 
 #pragma once
 
 #include "ChannelTypeController.h"
+#include "src/controllers/sources/CalendarSource.h"
 
 #include "src/model/Events.h"
-#include "src/ui/channels/calendar/CalendarView.h"
-#include "src/ui/channels/calendar/EventDialog.h"
 #include "src/content/IcsImport.h"
 
-#include <QDate>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
-#include <QObject>
 #include <QPointer>
 #include <QSet>
-#include <QString>
 
 #include <functional>
 
@@ -40,19 +26,17 @@ class QTimer;
 
 namespace synapsys::controller {
 
+    class CalendarController;
     class NotificationController;
     class ReminderClock;
     class ThreadController;
     class VoiceController;
 
-    /**
-     * @class CalendarController
-     * @brief Drives a calendar's views, its open event, writing events, answering them, and reminders.
-     */
-    class CalendarController : public ChannelTypeController {
+    /** @brief A calendar channel for the one calendar controller: its events, writing and answering them, and reminders. */
+    class ChannelCalendarSource : public ChannelTypeController, public CalendarSource {
         Q_OBJECT
     public:
-        CalendarController(const ControllerContext& context, NotificationController* notifications, QObject* parent = nullptr);
+        ChannelCalendarSource(const ControllerContext& context, NotificationController* notifications, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -64,14 +48,27 @@ namespace synapsys::controller {
         void setVoice(VoiceController* voice);
         void setThreads(ThreadController* threads) { threads_ = threads; }
 
-        /**
-         * @brief Which server this is, for copies of its events in My calendar.
-         * @param server Gives "serverId", "server" (its name) and "serverIcon" (small, still, base64); empty while on none.
-         */
+        /** @brief Which server this is, for copies in My calendar: "serverId", "server" and "serverIcon" (small, still, base64). */
         void setServerInfo(std::function<QJsonObject()> server) { server_ = std::move(server); }
 
         /** @brief Shows an event of a calendar channel about to open (or open): its month, the occurrence open beside it. */
         void openEvent(const QString& channelId, const QString& eventId, qint64 occurrence);
+
+        bool isShown() const override { return isOpen(); }
+        QVector<CalendarView::Occurrence> occurrences(qint64 fromMs, qint64 toMs) const override;
+        void viewChanged(CalendarView::Mode mode, qint64 fromMs, qint64 toMs) override;
+        void opened(const QString& eventId, qint64 occurrence) override;
+        bool fillPanel(const QString& eventId, qint64 occurrence, EventPanel::Data& d) const override;
+        bool mayCreate() const override;
+        void create(EventDialog::Values start) override;
+        bool mayChange(const QString& eventId) const override;
+        void edit(const QString& eventId) override;
+        QPair<QString, QString> deleteQuestion(const QString& eventId) const override;
+        void remove(const QString& eventId) override;
+        int reminder(const QString& eventId) const override { return reminderFor(eventId); }
+        void setReminder(const QString& eventId, int minutes) override;
+        QVector<int> reminderChoices() const override;
+        void addMenuItems(const QString& eventId, QMenu& menu) override;
 
     private:
 
@@ -99,9 +96,6 @@ namespace synapsys::controller {
         void placeChanged() override;
         void placeLeft() override;
 
-        /** @brief The bar's navigator and tabs as the view stands. */
-        void refreshBar();
-
         /** @brief Asks for the span the view shows. */
         void requestSpan();
 
@@ -117,17 +111,9 @@ namespace synapsys::controller {
         /** @brief Draws the views again from what is known. */
         void refreshView();
 
-        /** @brief Opens an occurrence in the panel; an empty id closes it. */
-        void openOccurrence(const QString& eventId, qint64 occurrence);
-
-        /** @brief The panel, as the open occurrence stands. */
-        void refreshPanel();
-
         /** @brief Says whether this account is going: asking first what the event asks, if it asks. */
         void answer(const QString& status, bool askAgain);
 
-        /** @brief Asks for a new event, on @p day (at @p time, when one is given); or for changes to the open one. */
-        void newEvent(const QDate& day, const QTime& time = QTime());
         void editOpen();
 
         /** @brief Asks for a new event in @p channelId, as @p start has it. */
@@ -135,15 +121,6 @@ namespace synapsys::controller {
 
         /** @return The channels an event may be in. */
         EventDialog::Choices placeChoices() const;
-
-        /** @brief Right-clicked on a day: New event, written in for that day (and hour). */
-        void showDayMenu(const QDate& day, const QTime& time, const QPoint& at);
-
-        /** @brief Right-clicked: Edit and Delete for an event this account may change; the event is opened first. */
-        void showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at);
-
-        /** @brief Cancels the open event, once that is confirmed. */
-        void deleteOpen();
 
         /** @brief Everyone's answers to the open occurrence, for whoever may read them. */
         void readAnswers();
@@ -180,9 +157,6 @@ namespace synapsys::controller {
 
         /** @return An imported event as the event dialog writes one. */
         EventDialog::Values valuesOf(const utils::ics::Imported& e) const;
-
-        /** @brief This device's reminder for the open event: picked from a menu at @p at. */
-        void pickReminder(const QPoint& at);
 
         /** @brief Looks at the next two days of every calendar with a reminder in it. */
         void checkReminders();
@@ -226,6 +200,7 @@ namespace synapsys::controller {
         NotificationController* notifications_;
 
         EventPanel* panel_ = nullptr;
+        CalendarController* calendar_ = nullptr;
         VoiceController* voice_ = nullptr;
         ThreadController* threads_ = nullptr;
         QPointer<EventDialog> dialog_;   ///< The event being written, told of rooms as they become known.
@@ -233,8 +208,6 @@ namespace synapsys::controller {
 
         /** @brief The calendar shown, how, and from which day. */
         QString channel_;
-        CalendarView::Mode mode_ = CalendarView::Mode::Month;
-        QDate anchor_;
         QHash<QString, int> modes_;
         QString asked_;                ///< The span last asked for, so a late answer is let go.
 

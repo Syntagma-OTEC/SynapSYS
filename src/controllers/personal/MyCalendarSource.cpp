@@ -1,10 +1,11 @@
 /**
- * @file MyCalendarController.cpp
- * @brief Implementation of MyCalendarController.h.
+ * @file MyCalendarSource.cpp
+ * @brief Implementation of MyCalendarSource.h.
  * @author SashexSRB
  */
 
-#include "MyCalendarController.h"
+#include "MyCalendarSource.h"
+#include "src/controllers/calendar/CalendarController.h"
 #include "ReminderClock.h"
 #include "src/controllers/chat/MessageController.h"
 #include "NotificationController.h"
@@ -14,7 +15,6 @@
 #include "src/ui/base/Menu.h"
 #include "src/store/PersonalNotes.h"
 #include "src/content/MessageMarkup.h"
-#include "src/ui/channels/calendar/EventPanel.h"
 #include "src/ui/chat/ChannelBar.h"
 #include "src/ui/sidebar/PersonalList.h"
 #include "src/ui/dm/DmConversationsView.h"
@@ -72,7 +72,7 @@ namespace {
 
 }
 
-MyCalendarController::MyCalendarController(session::ClientSession* session, MessageController* messageController,
+MyCalendarSource::MyCalendarSource(session::ClientSession* session, MessageController* messageController,
                                            UiController* uiController, NotificationController* notifications, Ui::ChatPage* ui,
                                            QObject* parent)
     : QObject(parent), session_(session), messageController_(messageController), uiController_(uiController),
@@ -81,24 +81,25 @@ MyCalendarController::MyCalendarController(session::ClientSession* session, Mess
     panel_ = new EventPanel(nullptr, true);
     uiController_->chatPage()->addSidePanel(panel_);
 
+    calendar_ = new CalendarController(this, uiController_->chatPage(), uiController_->chatPage()->myCalendarView(), panel_, kOwner, this);
     reschedule_ = new QTimer(this);
     reschedule_->setInterval(30 * 60 * 1000);
     clock_ = new ReminderClock(this);
 }
 
-QString MyCalendarController::text(const char* key) const {
+QString MyCalendarSource::text(const char* key) const {
     return QCoreApplication::translate("MyCalendarController", key);
 }
 
-bool MyCalendarController::isOpen() const {
+bool MyCalendarSource::isShown() const {
     return session_->myCalendarOpen();
 }
 
-void MyCalendarController::connectSignals() {
+void MyCalendarSource::connectSignals() {
     auto& calendar = PersonalCalendar::instance();
     ChatPage* page = uiController_->chatPage();
     ChannelBar* bar = page->channelBar();
-    CalendarView* view = page->myCalendarView();
+    calendar_->connectSignals();
 
     // Its events changed, or it was opened or locked with the notes. Once for however many changed together:
     // a server's changes to many saved copies come one by one.
@@ -106,21 +107,18 @@ void MyCalendarController::connectSignals() {
     refreshSoon_->setSingleShot(true);
     refreshSoon_->setInterval(0);
     connect(refreshSoon_, &QTimer::timeout, this, [this] {
-        const PersonalCalendar::Event* open = openId_.isEmpty() ? nullptr : PersonalCalendar::instance().event(openId_);
-        if (!open) {
-            openId_.clear();
-            openOccurrence_ = 0;
-        } else if (!ev::isOccurrence(open->info(), openOccurrence_)) {
-            // Moved (a change taken from its server, an edit): the open occurrence follows it.
-            openOccurrence_ = open->startMs;
-        }
-        refreshView();
-        refreshPanel();
+        const QString id = calendar_->openId();
+        const PersonalCalendar::Event* open = id.isEmpty() ? nullptr : PersonalCalendar::instance().event(id);
+        if (!open) calendar_->select(QString(), 0);
+        // Moved (a change taken from its server, an edit): the open occurrence follows it.
+        else if (!ev::isOccurrence(open->info(), calendar_->openOccurrence())) calendar_->select(id, open->startMs);
+        calendar_->refreshView();
+        calendar_->refreshPanel();
         refreshUpcoming();
         scheduleReminders();
     });
     connect(&calendar, &PersonalCalendar::changed, refreshSoon_, qOverload<>(&QTimer::start));
-    connect(session_, &session::ClientSession::myCalendarOpenChanged, this, &MyCalendarController::placeChanged);
+    connect(session_, &session::ClientSession::myCalendarOpenChanged, this, &MyCalendarSource::placeChanged);
 
     // A disk that would not take the calendar: said once a run; it stays in memory and is tried again.
     connect(&calendar, &PersonalCalendar::writeFailed, this, [this] {
@@ -132,82 +130,39 @@ void MyCalendarController::connectSignals() {
 
     // The session gone: off the screen, nothing left open, as if it had been left.
     connect(session_, &session::ClientSession::cleared, this, [this] {
-        openId_.clear();
-        openOccurrence_ = 0;
+        calendar_->select(QString(), 0);
         placeChanged(false);
     });
 
     // In the Personal tab: My calendar, and the next few under it.
     PersonalList* list = page->personalList();
     connect(list, &PersonalList::myCalendarActivated, this, [this] { open(); });
-    connect(list, &PersonalList::upcomingActivated, this, &MyCalendarController::open);
+    connect(list, &PersonalList::upcomingActivated, this, &MyCalendarSource::open);
     connect(notifications_, &NotificationController::openMyCalendarRequested, this, [this] { open(); });
 
-    // The bar: the views, stepping through them, and "New event".
-    connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
-        if (!isOpen()) return;
-        mode_ = static_cast<CalendarView::Mode>(std::clamp(index, 0, 2));
-        uiController_->chatPage()->myCalendarView()->setMode(mode_);
-        refreshBar();
-        refreshView();
-    });
-    auto step = [this](int direction) {
-        if (!isOpen()) return;
-        anchor_ = CalendarView::stepped(mode_, anchor_, direction);
-        refreshBar();
-        refreshView();
-    };
-    connect(bar, &ChannelBar::navigatePrevious, this, [step] { step(-1); });
-    connect(bar, &ChannelBar::navigateNext, this, [step] { step(1); });
-    connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
-    connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (!isOpen() || !ChannelBar::owns(bar->actionButton(), kOwner)) return;
-        newEvent(CalendarView::firstNewDay(mode_, anchor_));
-    });
-
-    // The view.
-    connect(view, &CalendarView::occurrenceActivated, this, &MyCalendarController::select);
-    connect(view, &CalendarView::occurrenceContextRequested, this, &MyCalendarController::showEventMenu);
-    connect(view, &CalendarView::dayContextRequested, this, &MyCalendarController::showDayMenu);
-    connect(view, &CalendarView::dayActivated, this, [this](const QDate& day) { if (isOpen()) newEvent(day); });
-    connect(view, &CalendarView::dayMoreRequested, this, [this, bar](const QDate& day) {
-        if (!isOpen()) return;
-        // That day's week, where all of it shows.
-        mode_ = CalendarView::Mode::Week;
-        anchor_ = day;
-        CalendarView::showModesIn(bar, mode_);
-        uiController_->chatPage()->myCalendarView()->setMode(mode_);
-        refreshBar();
-        refreshView();
-    });
-
     // The panel.
-    connect(panel_, &EventPanel::closeRequested, this, [this] { select(QString(), 0); });
-    connect(panel_, &EventPanel::editRequested, this, &MyCalendarController::editOpen);
-    connect(panel_, &EventPanel::deleteRequested, this, &MyCalendarController::deleteOpen);
-    connect(panel_, &EventPanel::reminderRequested, this, &MyCalendarController::pickReminder);
     connect(panel_, &EventPanel::exportRequested, this, [this] { exportEvents(false); });
-    connect(bar, &ChannelBar::myCalendarMenuOpening, this, &MyCalendarController::fillMenu);
+    connect(bar, &ChannelBar::myCalendarMenuOpening, this, &MyCalendarSource::fillMenu);
 
     // Where a copy came from: the way back, and a change seen there.
     connect(panel_, &EventPanel::openOnServerRequested, this, [this] {
-        const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
+        const PersonalCalendar::Event* e = PersonalCalendar::instance().event(calendar_->openId());
         if (!e || !openOnServer_) return;
         const QJsonObject& s = e->source;
         if (mayOpen_ && mayOpen_(s.value("serverId").toString(), s.value("channelId").toString()))
-            openOnServer_(s.value("channelId").toString(), s.value("eventId").toString(), openOccurrence_);
+            openOnServer_(s.value("channelId").toString(), s.value("eventId").toString(), calendar_->openOccurrence());
     });
     // A change its server made that does not make a whole event (a hostile server's, out of every bound): told,
     // and the copy kept as it is.
     connect(panel_, &EventPanel::updateRequested, this, [this] {
-        if (PersonalCalendar::instance().resolveChange(openId_, true) != PersonalCalendar::Result::Invalid) return;
-        PersonalCalendar::instance().resolveChange(openId_, false);
+        if (PersonalCalendar::instance().resolveChange(calendar_->openId(), true) != PersonalCalendar::Result::Invalid) return;
+        PersonalCalendar::instance().resolveChange(calendar_->openId(), false);
         synapsys::ui::showNotice(uiController_->chatPage(), synapsys::ui::Notice::Warning, text("messageBox.calendarRefused.title"),
                                  text("messageBox.changeNotTaken.body"));
     });
-    connect(panel_, &EventPanel::keepMineRequested, this, [this] { PersonalCalendar::instance().resolveChange(openId_, false); });
+    connect(panel_, &EventPanel::keepMineRequested, this, [this] { PersonalCalendar::instance().resolveChange(calendar_->openId(), false); });
     connect(panel_, &EventPanel::fromNoteRequested, this, [this] {
-        const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
+        const PersonalCalendar::Event* e = PersonalCalendar::instance().event(calendar_->openId());
         if (e && openNote_) openNote_(e->source.value("notebookId").toString(), e->source.value("noteId").toString());
     });
 
@@ -220,7 +175,7 @@ void MyCalendarController::connectSignals() {
     connect(reschedule_, &QTimer::timeout, this, [this] {
         scheduleReminders();
         refreshUpcoming();
-        refreshPanel();
+        calendar_->refreshPanel();
     });
     reschedule_->start();
 
@@ -228,7 +183,7 @@ void MyCalendarController::connectSignals() {
     scheduleReminders();
 }
 
-void MyCalendarController::setWaysBack(std::function<bool(const QString&, const QString&)> mayOpen,
+void MyCalendarSource::setWaysBack(std::function<bool(const QString&, const QString&)> mayOpen,
                                        std::function<void(const QString&, const QString&, qint64)> openOnServer,
                                        std::function<void(const QString&, const QString&)> openNote) {
     mayOpen_ = std::move(mayOpen);
@@ -236,7 +191,7 @@ void MyCalendarController::setWaysBack(std::function<bool(const QString&, const 
     openNote_ = std::move(openNote);
 }
 
-void MyCalendarController::open(const QString& eventId, qint64 occurrence) {
+void MyCalendarSource::open(const QString& eventId, qint64 occurrence) {
     if (!PersonalCalendar::instance().isOpen()) return;
     ChatPage* page = uiController_->chatPage();
 
@@ -248,17 +203,16 @@ void MyCalendarController::open(const QString& eventId, qint64 occurrence) {
     messageController_->setCurrentChannelId(QString());
     session_->setMyCalendarOpen(true);
     page->showMyCalendar();
+    placeChanged(true);
 
     // At the occurrence asked for, open beside it.
     if (!eventId.isEmpty() && PersonalCalendar::instance().event(eventId)) {
-        anchor_ = QDateTime::fromMSecsSinceEpoch(occurrence).date();
-        openId_ = eventId;
-        openOccurrence_ = occurrence;
+        calendar_->showAt(calendar_->mode(), QDateTime::fromMSecsSinceEpoch(occurrence).date());
+        calendar_->select(eventId, occurrence);
     }
-    placeChanged(true);
 }
 
-void MyCalendarController::placeChanged(bool open) {
+void MyCalendarSource::placeChanged(bool open) {
     ChatPage* page = uiController_->chatPage();
     ChannelBar* bar = page->channelBar();
 
@@ -269,58 +223,38 @@ void MyCalendarController::placeChanged(bool open) {
         return;
     }
 
-    if (!anchor_.isValid()) anchor_ = QDate::currentDate();
     page->personalList()->setCurrent(QString());
     page->personalList()->setCalendarChosen(true);
 
     // The bar as a calendar's, once whatever else reacts to the place changing has.
     const auto setUp = [this] {
-        if (!isOpen()) return;
+        if (!isShown()) return;
         ChannelBar* bar = uiController_->chatPage()->channelBar();
         bar->setMyCalendar(text("label.myCalendar"));
-        CalendarView::showModesIn(bar, mode_);
         bar->showButton(bar->actionButton(), u"plus", calendarText("button.calendarNewEvent"), kOwner);
         bar->actionButton()->setEnabled(true);
-        uiController_->chatPage()->myCalendarView()->setMode(mode_);
-        refreshBar();
+        calendar_->showAt(calendar_->mode(), calendar_->anchor());
     };
     setUp();
     QMetaObject::invokeMethod(this, setUp, Qt::QueuedConnection);
-
-    refreshView();
-    refreshPanel();
+    calendar_->refreshPanel();
 }
 
-void MyCalendarController::refreshBar() {
-    if (!isOpen()) return;
-    uiController_->chatPage()->channelBar()->setNavigator(CalendarView::spanText(mode_, anchor_));
-}
-
-CalendarView::Occurrence MyCalendarController::occurrenceOf(const PersonalCalendar::Event& e, qint64 start) const {
-    CalendarView::Occurrence o = CalendarView::occurrence(e.info(), e.id, e.title, start);
-
-    // A copy of a server's event: that server's square before it.
-    if (e.source.value("kind").toString() == QLatin1String("server")) {
-        o.server = { e.source.value("server").toString(), {}, e.source.value("serverIcon").toString(), {} };
-    }
-    return o;
-}
-
-void MyCalendarController::refreshView() {
-    if (!isOpen()) return;
-    const auto [from, to] = CalendarView::spanMs(mode_, anchor_);
+QVector<CalendarView::Occurrence> MyCalendarSource::occurrences(qint64 fromMs, qint64 toMs) const {
     QVector<CalendarView::Occurrence> items;
     for (const PersonalCalendar::Event& e : PersonalCalendar::instance().events())
-        for (qint64 start : ev::occurrences(e.info(), from, to))
-            items.append(occurrenceOf(e, start));
+        for (qint64 start : ev::occurrences(e.info(), fromMs, toMs)) {
+            CalendarView::Occurrence o = CalendarView::occurrence(e.info(), e.id, e.title, start);
 
-    CalendarView* view = uiController_->chatPage()->myCalendarView();
-    view->setOccurrences(items, anchor_);
-    view->setSelected(openId_, openOccurrence_);
-    view->showMessage(QString());
+            // A copy of a server's event: that server's square before it.
+            if (e.source.value("kind").toString() == QLatin1String("server"))
+                o.server = { e.source.value("server").toString(), {}, e.source.value("serverIcon").toString(), {} };
+            items.append(o);
+        }
+    return items;
 }
 
-QString MyCalendarController::bylineOf(const PersonalCalendar::Event& e) const {
+QString MyCalendarSource::bylineOf(const PersonalCalendar::Event& e) const {
     // Where, and how often.
     QStringList byline;
     if (!e.place.isEmpty()) byline << e.place;
@@ -335,7 +269,7 @@ QString MyCalendarController::bylineOf(const PersonalCalendar::Event& e) const {
     return byline.join(QStringLiteral(" · "));
 }
 
-QString MyCalendarController::shortDay(const QDate& day) {
+QString MyCalendarSource::shortDay(const QDate& day) {
     const QDate today = QDate::currentDate();
     if (day == today) return QCoreApplication::translate("MyCalendarController", "label.today");
     if (day == today.addDays(1)) return QCoreApplication::translate("MyCalendarController", "label.tomorrow");
@@ -344,7 +278,7 @@ QString MyCalendarController::shortDay(const QDate& day) {
     return locale.toString(day, QStringLiteral("d MMM"));
 }
 
-QVector<QPair<QString, qint64>> MyCalendarController::upcoming(int most) const {
+QVector<QPair<QString, qint64>> MyCalendarSource::upcoming(int most) const {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     QVector<QPair<qint64, QString>> found;
     for (const PersonalCalendar::Event& e : PersonalCalendar::instance().events())
@@ -357,7 +291,7 @@ QVector<QPair<QString, qint64>> MyCalendarController::upcoming(int most) const {
     return out;
 }
 
-void MyCalendarController::refreshUpcoming() {
+void MyCalendarSource::refreshUpcoming() {
     QVector<PersonalList::Upcoming> rows;
     for (const auto& [id, start] : upcoming(3)) {
         const PersonalCalendar::Event* e = PersonalCalendar::instance().event(id);
@@ -373,22 +307,14 @@ void MyCalendarController::refreshUpcoming() {
     uiController_->chatPage()->personalList()->setUpcoming(rows);
 }
 
-void MyCalendarController::refreshPanel() {
-    // Beside the calendar only while an event is open, as a calendar channel's.
-    ChatPage* page = uiController_->chatPage();
-    const PersonalCalendar::Event* e = openId_.isEmpty() ? nullptr : PersonalCalendar::instance().event(openId_);
-    if (!e || !isOpen()) {
-        if (page->sidePanel() == panel_) page->setSidePanel(nullptr);
-        refreshUpcoming();
-        return;
-    }
+bool MyCalendarSource::fillPanel(const QString& eventId, qint64 occurrence, EventPanel::Data& d) const {
+    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(eventId);
+    if (!e) return false;
 
-    EventPanel::Data d;
-    d.when = CalendarView::whenText(e->info(), openOccurrence_).toUpper();
+    d.when = CalendarView::whenText(e->info(), occurrence).toUpper();
     d.title = e->title;
     d.byline = bylineOf(*e);
     d.description = e->description;
-    d.reminder = CalendarView::reminderText(e->reminder);
     d.mayChange = true;
     d.deleteText = text("button.deleteEvent");
 
@@ -417,12 +343,10 @@ void MyCalendarController::refreshPanel() {
         d.fromNote = s.value("notebook").toString()
                    + (at > 0 ? QStringLiteral(" · ") + QLocale().toString(QDateTime::fromMSecsSinceEpoch(at).date(), QStringLiteral("d MMM")) : QString());
     }
-    panel_->setData(d);
-    if (page->sidePanel() != panel_) page->setSidePanel(panel_);
-    refreshUpcoming();
+    return true;
 }
 
-QString MyCalendarController::changeWords(const PersonalCalendar::Event& e, const QJsonObject& pending) const {
+QString MyCalendarSource::changeWords(const PersonalCalendar::Event& e, const QJsonObject& pending) const {
     // What became different, as briefly as it can be said: the first of title, time and repeat that differs.
     const QString server = e.source.value("server").toString();
     const QJsonObject was = e.source.value("snap").toObject();
@@ -441,52 +365,29 @@ QString MyCalendarController::changeWords(const PersonalCalendar::Event& e, cons
     return text("label.changedOther").arg(server);
 }
 
-void MyCalendarController::pickReminder(const QPoint& at) {
-    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
-    if (!e) return;
-    const QString id = e->id;
-    const int current = e->reminder;
-
-    // The same choices as the dialog's, the one now ticked.
-    synapsys::ui::Menu menu(uiController_->chatPage());
-    for (int minutes : PersonalCalendar::kReminders) {
-        const char* key = minutes < 0 ? "label.reminderNone" : minutes == 0 ? "label.reminderAtStart" : minutes == 15 ? "label.reminder15"
-                        : minutes == 60 ? "label.reminder60" : "label.reminderDay";
-        QAction* choice = menu.addAction(QCoreApplication::translate("EventDialog", key), this, [id, minutes] {
-            PersonalCalendar::Event changed;
-            if (const PersonalCalendar::Event* was = PersonalCalendar::instance().event(id)) changed = *was;
-            else return;
-            changed.reminder = minutes;
-            PersonalCalendar::instance().update(changed);
-        });
-        choice->setCheckable(true);
-        choice->setChecked(minutes == current);
-    }
-    menu.exec(at);
+int MyCalendarSource::reminder(const QString& eventId) const {
+    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(eventId);
+    return e ? e->reminder : -1;
 }
 
-void MyCalendarController::select(const QString& eventId, qint64 occurrence) {
-    openId_ = eventId;
-    openOccurrence_ = occurrence;
-    if (isOpen()) uiController_->chatPage()->myCalendarView()->setSelected(openId_, openOccurrence_);
-    refreshPanel();
+void MyCalendarSource::setReminder(const QString& eventId, int minutes) {
+    const PersonalCalendar::Event* was = PersonalCalendar::instance().event(eventId);
+    if (!was) return;
+    PersonalCalendar::Event changed = *was;
+    changed.reminder = minutes;
+    PersonalCalendar::instance().update(changed);
 }
 
-void MyCalendarController::newEvent(const QDate& day, const QTime& time) {
-    if (dialog_ || !PersonalCalendar::instance().isOpen()) return;
+QVector<int> MyCalendarSource::reminderChoices() const {
+    return QVector<int>(std::begin(PersonalCalendar::kReminders), std::end(PersonalCalendar::kReminders));
+}
 
-    // The hour that was pointed at; else the next whole hour today, or seven in the evening on another day; an hour long.
-    EventDialog::Values start;
-    const QDateTime now = QDateTime::currentDateTime();
-    if (time.isValid())
-        start.start = QDateTime(day, time);
-    else if (day == now.date() && now.time().hour() < 23)
-        start.start = QDateTime(day, QTime(now.time().hour() + 1, 0));
-    else
-        start.start = QDateTime(day, QTime(19, 0));
-    start.end = start.start.addSecs(3600);
+bool MyCalendarSource::mayCreate() const {
+    return !dialog_ && PersonalCalendar::instance().isOpen();
+}
+
+void MyCalendarSource::create(EventDialog::Values start) {
     start.reminder = 60;
-
     EventDialog::Choices choices;
     choices.personal = true;
     auto* dialog = new EventDialog(choices, start, false);
@@ -495,7 +396,7 @@ void MyCalendarController::newEvent(const QDate& day, const QTime& time) {
     ui::Overlay::open(dialog, uiController_->chatPage());
 }
 
-void MyCalendarController::newFromNote(const QString& notebookId, const QString& noteId) {
+void MyCalendarSource::newFromNote(const QString& notebookId, const QString& noteId) {
     using network::PersonalNotes;
     const PersonalNotes::Notebook* notebook = PersonalNotes::instance().notebook(notebookId);
     if (!notebook || dialog_ || !PersonalCalendar::instance().isOpen()) return;
@@ -532,8 +433,8 @@ void MyCalendarController::newFromNote(const QString& notebookId, const QString&
     ui::Overlay::open(dialog, uiController_->chatPage());
 }
 
-void MyCalendarController::editOpen() {
-    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
+void MyCalendarSource::edit(const QString& eventId) {
+    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(eventId);
     if (!e || dialog_) return;
 
     EventDialog::Values v;
@@ -563,7 +464,7 @@ void MyCalendarController::editOpen() {
     ui::Overlay::open(dialog, uiController_->chatPage());
 }
 
-void MyCalendarController::save(const QString& id, const EventDialog::Values& v) {
+void MyCalendarSource::save(const QString& id, const EventDialog::Values& v) {
     auto& calendar = PersonalCalendar::instance();
     PersonalCalendar::Event e;
     if (!id.isEmpty()) {
@@ -614,45 +515,24 @@ void MyCalendarController::save(const QString& id, const EventDialog::Values& v)
     // The one just written, open beside the calendar, on its first day.
     const QString shown = id.isEmpty() ? added : id;
     if (const PersonalCalendar::Event* kept = calendar.event(shown)) {
-        anchor_ = QDateTime::fromMSecsSinceEpoch(kept->startMs).date();
-        select(shown, kept->startMs);
-        refreshBar();
-        refreshView();
+        calendar_->showAt(calendar_->mode(), QDateTime::fromMSecsSinceEpoch(kept->startMs).date());
+        calendar_->select(shown, kept->startMs);
     }
 }
 
-void MyCalendarController::deleteOpen() {
-    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
-    if (!e) return;
-    const QString id = e->id;
-    synapsys::ui::askToConfirm(uiController_->chatPage(), text("messageBox.deleteEvent.title"),
-                               text("messageBox.deleteEvent.body").arg(e->title), [this, id] {
-        if (PersonalCalendar::instance().remove(id) == PersonalCalendar::Result::Ok && openId_ == id) select(QString(), 0);
-    });
+QPair<QString, QString> MyCalendarSource::deleteQuestion(const QString& eventId) const {
+    const PersonalCalendar::Event* e = PersonalCalendar::instance().event(eventId);
+    if (!e) return {};
+    return { text("messageBox.deleteEvent.title"), text("messageBox.deleteEvent.body").arg(e->title) };
 }
 
-void MyCalendarController::showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at) {
-    if (!isOpen() || !PersonalCalendar::instance().event(eventId)) return;
-
-    // What is pointed at is what the panel shows, and what the menu is for.
-    select(eventId, occurrence);
-    synapsys::ui::Menu menu(uiController_->chatPage());
-    menu.addAction(synapsys::ui::menuIcon(u"edit"), calendarText("action.calendarEdit"), this, &MyCalendarController::editOpen);
-    menu.addSeparator();
-    synapsys::ui::Menu::markDanger(menu.addAction(calendarText("action.calendarDelete"), this, &MyCalendarController::deleteOpen), u"del");
-    menu.exec(at);
+void MyCalendarSource::remove(const QString& eventId) {
+    if (PersonalCalendar::instance().remove(eventId) == PersonalCalendar::Result::Ok && calendar_->openId() == eventId) calendar_->select(QString(), 0);
 }
 
-void MyCalendarController::showDayMenu(const QDate& day, const QTime& time, const QPoint& at) {
-    if (!isOpen() || !day.isValid()) return;
-    synapsys::ui::Menu menu(uiController_->chatPage());
-    menu.addAction(synapsys::ui::menuIcon(u"plus"), calendarText("action.calendarNewEvent"), this, [this, day, time] { newEvent(day, time); });
-    menu.exec(at);
-}
-
-void MyCalendarController::fillMenu(QMenu* menu) {
-    if (!isOpen()) return;
-    menu->addAction(synapsys::ui::menuIcon(u"upload"), text("action.importCalendar"), this, &MyCalendarController::importFile);
+void MyCalendarSource::fillMenu(QMenu* menu) {
+    if (!isShown()) return;
+    menu->addAction(synapsys::ui::menuIcon(u"upload"), text("action.importCalendar"), this, &MyCalendarSource::importFile);
     QAction* out = menu->addAction(synapsys::ui::menuIcon(u"download"), text("action.exportCalendar"), this, [this] { exportEvents(true); });
     out->setEnabled(!PersonalCalendar::instance().events().isEmpty());
 
@@ -672,7 +552,7 @@ void MyCalendarController::fillMenu(QMenu* menu) {
         remove->addAction(synapsys::ui::Menu::fitted(*remove, name), this, [this, id, name] { removeServer(id, name); });
 }
 
-void MyCalendarController::removeServer(const QString& serverId, const QString& name) {
+void MyCalendarSource::removeServer(const QString& serverId, const QString& name) {
     int count = 0;
     for (const PersonalCalendar::Event& e : PersonalCalendar::instance().events())
         if (e.source.value("kind").toString() == QLatin1String("server") && e.source.value("serverId").toString() == serverId) ++count;
@@ -682,12 +562,12 @@ void MyCalendarController::removeServer(const QString& serverId, const QString& 
     });
 }
 
-void MyCalendarController::exportEvents(bool all) {
+void MyCalendarSource::exportEvents(bool all) {
     auto& calendar = PersonalCalendar::instance();
     QVector<utils::ics::Event> out;
     QString name;
     for (const PersonalCalendar::Event& e : calendar.events()) {
-        if (!all && e.id != openId_) continue;
+        if (!all && e.id != calendar_->openId()) continue;
         utils::ics::Event file;
         file.uid = QStringLiteral("%1@synapsys-personal").arg(e.id);
         file.title = e.title;
@@ -720,14 +600,14 @@ void MyCalendarController::exportEvents(bool all) {
                                  calendarText("label.calendarExportFailed").arg(file.errorString()));
 }
 
-void MyCalendarController::importFile() {
+void MyCalendarSource::importFile() {
     const QString path = QFileDialog::getOpenFileName(uiController_->chatPage()->window(), calendarText("dialog.calendarImport.title"),
                                                       QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
                                                       calendarText("dialog.calendarExport.filter") + QStringLiteral(" (*.ics)"));
     if (!path.isEmpty()) importPath(path);
 }
 
-void MyCalendarController::importPath(const QString& path) {
+void MyCalendarSource::importPath(const QString& path) {
     auto& calendar = PersonalCalendar::instance();
     if (!calendar.isOpen()) return;
     auto warn = [this](const QString& why) {
@@ -826,7 +706,7 @@ void MyCalendarController::importPath(const QString& path) {
     ui::Overlay::open(dialog, uiController_->chatPage()->window());
 }
 
-void MyCalendarController::scheduleReminders() {
+void MyCalendarSource::scheduleReminders() {
     clock_->drop(QString());
     auto& calendar = PersonalCalendar::instance();
     if (!calendar.isOpen()) return;
@@ -863,12 +743,12 @@ void MyCalendarController::scheduleReminders() {
     }
 }
 
-bool MyCalendarController::deletedOnServer(const PersonalCalendar::Event& e) {
+bool MyCalendarSource::deletedOnServer(const PersonalCalendar::Event& e) {
     const QJsonObject& s = e.source;
     return s.value("kind").toString() == QLatin1String("server") && s.value("gone").toBool() && !s.value("kept").toBool();
 }
 
-void MyCalendarController::remind(const QString& eventId, qint64 occurrence) {
+void MyCalendarSource::remind(const QString& eventId, qint64 occurrence) {
     const PersonalCalendar::Event* e = PersonalCalendar::instance().event(eventId);
     if (!e) return;
     notifications_->onMyEventStarting(e->title, CalendarView::whenText(e->info(), occurrence));

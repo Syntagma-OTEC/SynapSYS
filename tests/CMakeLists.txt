@@ -200,6 +200,8 @@ set_tests_properties(tst_favouritechannels PROPERTIES ENVIRONMENT "QT_QPA_PLATFO
 synapsys_add_test(tst_notifysettings)
 synapsys_add_test(tst_savedmessages)
 synapsys_add_test(tst_reminderclock)
+synapsys_add_test(tst_calendarsources)
+target_compile_definitions(tst_calendarsources PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 synapsys_add_test(tst_blockedusers)
 # The stores that keep a copy of the master key all get the rotated one (P01).
 synapsys_add_test(tst_masterkeyholders)

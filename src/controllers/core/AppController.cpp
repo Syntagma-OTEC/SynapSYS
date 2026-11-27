@@ -36,7 +36,7 @@
 #include "src/ui/pages/settings/user/VoiceSection.h"
 #include "src/controllers/voice/VoiceCues.h"
 #include "src/controllers/personal/NotesController.h"
-#include "src/controllers/personal/MyCalendarController.h"
+#include "src/controllers/personal/MyCalendarSource.h"
 #include "src/store/PersonalNotes.h"
 #include "src/controllers/servers/ServerSwitchController.h"
 #include "src/ui/servers/ServerColumn.h"
@@ -788,8 +788,8 @@ void AppController::connectSignals() {
     savedController_->connectSignals();
 
     // My calendar, beside the notes in the Personal tab.
-    myCalendarController_ = new MyCalendarController(session_, messageController, uiController, notificationController_, ui, this);
-    myCalendarController_->connectSignals();
+    myCalendarSource_ = new MyCalendarSource(session_, messageController, uiController, notificationController_, ui, this);
+    myCalendarSource_->connectSignals();
 
     // A message saved to a notebook keeps the server it was on, by its place in the server list and its name.
     notesController_->setSources(savedController_, [this]() -> NotesController::Server {
@@ -1348,14 +1348,14 @@ void AppController::connectSignals() {
         });
     });
 
-    calendarController_ = new CalendarController(feature_, notificationController_, this);
-    calendarController_->connectSignals();
-    calendarController_->setVoice(voiceController_);
-    calendarController_->setThreads(threadController_);
+    calendarSource_ = new ChannelCalendarSource(feature_, notificationController_, this);
+    calendarSource_->connectSignals();
+    calendarSource_->setVoice(voiceController_);
+    calendarSource_->setThreads(threadController_);
 
     // Which server this is, for copies of its events in My calendar: its icon made small once, not per look.
     auto icons = std::make_shared<QPair<QString, QString>>();
-    calendarController_->setServerInfo([this, icons]() -> QJsonObject {
+    calendarSource_->setServerInfo([this, icons]() -> QJsonObject {
         model::SavedServer server;
         if (!socketManager->isConnected() || !serverListController_->serverManager().find(socketManager->connectedServerId(), server))
             return {};
@@ -1365,7 +1365,7 @@ void AppController::connectSignals() {
     });
 
     // From My calendar back to where a copy came from: that server's calendar channel, or the note.
-    myCalendarController_->setWaysBack(
+    myCalendarSource_->setWaysBack(
         [this](const QString& serverId, const QString& channelId) {
             const quint64 channel = channelId.toULongLong();
             return socketManager->isConnected() && socketManager->connectedServerId() == serverId && channel != 0
@@ -1373,13 +1373,13 @@ void AppController::connectSignals() {
         },
         [this](const QString& channelId, const QString& eventId, qint64 occurrence) {
             uiController->chatPage()->sidebarSwitch()->setPage(SidebarSwitch::Page::Channels);
-            calendarController_->openEvent(channelId, eventId, occurrence);
+            calendarSource_->openEvent(channelId, eventId, occurrence);
             openChannel(channelId);
         },
         [this](const QString& notebookId, const QString& noteId) { notesController_->openAt(notebookId, noteId); });
-    connect(uiController, &UiController::noteToCalendarRequested, myCalendarController_, &MyCalendarController::newFromNote);
+    connect(uiController, &UiController::noteToCalendarRequested, myCalendarSource_, &MyCalendarSource::newFromNote);
 
-    schedulingController_ = new SchedulingController(feature_, calendarController_, notificationController_, this);
+    schedulingController_ = new SchedulingController(feature_, calendarSource_, notificationController_, this);
     schedulingController_->connectSignals();
 
     rulesController_ = new RulesController(feature_, this);

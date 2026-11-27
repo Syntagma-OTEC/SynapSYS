@@ -18,7 +18,7 @@ class QPushButton;
 
 /**
  * @class IcsImportDialog
- * @brief Shows the events of a file, each with a box; CalendarController makes the ones left ticked.
+ * @brief Shows the events of a file, each with a box; ChannelCalendarSource makes the ones left ticked.
  */
 class IcsImportDialog : public QDialog {
     Q_OBJECT

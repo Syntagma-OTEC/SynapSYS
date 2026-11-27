@@ -56,7 +56,7 @@
 #include "src/controllers/channels/DocsController.h"
 #include "src/controllers/channels/ForumController.h"
 #include "src/controllers/channels/ListController.h"
-#include "src/controllers/channels/CalendarController.h"
+#include "src/controllers/channels/ChannelCalendarSource.h"
 #include "src/controllers/channels/MediaController.h"
 #include "src/controllers/voice/VoiceController.h"
 #include "src/controllers/voice/StreamViewController.h"
@@ -88,7 +88,7 @@ QT_END_NAMESPACE
 namespace synapsys::controller {
 
 class NotesController;
-class MyCalendarController;
+class MyCalendarSource;
 class HubController;
 class HubUiController;
 class ServerSwitchController;
@@ -375,7 +375,7 @@ private:
 
     /** @brief The notebooks kept on this device: the Personal tab and a notebook in the message list. */
     NotesController* notesController_ = nullptr;
-    MyCalendarController* myCalendarController_ = nullptr;
+    MyCalendarSource* myCalendarSource_ = nullptr;
 
     /** @brief Drives login, registration and recovery. */
     AuthController*       authController_       = nullptr;
@@ -465,7 +465,7 @@ private:
 
     /** @brief Says how a lookup on a linked server went, unless it opened the conversation. */
     void showRemoteLookup(const QString& address, int status);
-    CalendarController*     calendarController_     = nullptr;
+    ChannelCalendarSource*     calendarSource_     = nullptr;
     SchedulingController*   schedulingController_   = nullptr;
     RulesController*        rulesController_        = nullptr;
     RolesChannelController* rolesChannelController_ = nullptr;

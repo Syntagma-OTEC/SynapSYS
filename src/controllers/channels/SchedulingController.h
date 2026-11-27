@@ -32,7 +32,7 @@ class QTimer;
 
 namespace synapsys::controller {
 
-    class CalendarController;
+    class ChannelCalendarSource;
     class NotificationController;
 
     /**
@@ -42,7 +42,7 @@ namespace synapsys::controller {
     class SchedulingController : public ChannelTypeController {
         Q_OBJECT
     public:
-        SchedulingController(const ControllerContext& context, CalendarController* calendar, NotificationController* notifications, QObject* parent = nullptr);
+        SchedulingController(const ControllerContext& context, ChannelCalendarSource* calendar, NotificationController* notifications, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
@@ -91,7 +91,7 @@ namespace synapsys::controller {
         QString unwrap(const QString& sealed, const QString& channelId) const;
         QString nameOf(quint64 userId) const;
 
-        CalendarController*     calendar_;
+        ChannelCalendarSource*     calendar_;
         NotificationController* notifications_;
 
         SchedulingPanel* panel_ = nullptr;

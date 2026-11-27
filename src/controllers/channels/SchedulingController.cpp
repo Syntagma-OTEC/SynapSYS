@@ -1,6 +1,6 @@
 #include "SchedulingController.h"
 
-#include "CalendarController.h"
+#include "ChannelCalendarSource.h"
 #include "src/controllers/chat/MessageController.h"
 #include "src/controllers/personal/NotificationController.h"
 #include "src/controllers/core/UiController.h"
@@ -60,7 +60,7 @@ namespace {
     }
 }
 
-SchedulingController::SchedulingController(const ControllerContext& context, CalendarController* calendar, NotificationController* notifications, QObject* parent)
+SchedulingController::SchedulingController(const ControllerContext& context, ChannelCalendarSource* calendar, NotificationController* notifications, QObject* parent)
     : ChannelTypeController(context, model::ChannelType::Scheduling, "scheduling", parent), calendar_(calendar), notifications_(notifications) {
     Q_ASSERT(calendar_ && notifications_);
 

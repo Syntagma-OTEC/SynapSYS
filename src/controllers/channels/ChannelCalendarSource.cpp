@@ -1,4 +1,5 @@
-#include "CalendarController.h"
+#include "ChannelCalendarSource.h"
+#include "src/controllers/calendar/CalendarController.h"
 #include "src/controllers/personal/ReminderClock.h"
 
 #include "src/controllers/chat/MessageController.h"
@@ -15,8 +16,6 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/channels/calendar/EventDialog.h"
-#include "src/ui/channels/calendar/EventPanel.h"
 #include "src/ui/channels/calendar/IcsImportDialog.h"
 #include "src/ui/channels/cards/CardDialogs.h"
 #include "src/ui/chat/ChannelBar.h"
@@ -79,13 +78,13 @@ namespace {
     constexpr qint64 kDayMs = 24ll * 3600 * 1000;
 }
 
-CalendarController::CalendarController(const ControllerContext& context, NotificationController* notifications, QObject* parent)
+ChannelCalendarSource::ChannelCalendarSource(const ControllerContext& context, NotificationController* notifications, QObject* parent)
     : ChannelTypeController(context, model::ChannelType::Calendar, "calendar", parent), notifications_(notifications) {
     Q_ASSERT(context_.page && context_.ui && context_.messages && context_.socket && context_.session && notifications_ && context_.prompts);
 
     panel_ = new EventPanel(context_.page);
     context_.page->addSidePanel(panel_);
-    anchor_ = QDate::currentDate();
+    calendar_ = new CalendarController(this, context_.page, context_.page->calendarView(), panel_, owner(), this);
 
     checkTimer_ = new QTimer(this);
     checkTimer_->setInterval(kReminderCheckMs);
@@ -98,9 +97,10 @@ CalendarController::CalendarController(const ControllerContext& context, Notific
     importTimer_->setSingleShot(true);
 }
 
-void CalendarController::connectSignals() {
+void ChannelCalendarSource::connectSignals() {
     CalendarView* view = context_.page->calendarView();
     ChannelBar* bar = context_.page->channelBar();
+    calendar_->connectSignals();
 
     // After the channel is open and its bar says so.
     watchPlace();
@@ -110,7 +110,7 @@ void CalendarController::connectSignals() {
         events_.clear();
         counts_.clear();
         mine_.clear();
-        open_ = Open();
+        calendar_->select(QString(), 0);
         clock_->drop(QString());
         told_.clear();
         remindersAsked_.clear();
@@ -123,18 +123,17 @@ void CalendarController::connectSignals() {
         tick_->stop();
         if (context_.page) context_.page->calendarView()->setSoon({});
         if (answersDialog_) answersDialog_->close();
-        if (context_.page && context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
     });
 
     // Reminders: soon after the server says what this account may do, and every so often after.
     connect(context_.session, &session::ClientSession::permissionsChanged, this, [this] {
         if (!checkTimer_->isActive()) {
             checkTimer_->start();
-            QTimer::singleShot(0, this, &CalendarController::checkReminders);
+            QTimer::singleShot(0, this, &ChannelCalendarSource::checkReminders);
         }
     });
-    connect(checkTimer_, &QTimer::timeout, this, &CalendarController::checkReminders);
-    connect(checkSoon_, &QTimer::timeout, this, &CalendarController::checkReminders);
+    connect(checkTimer_, &QTimer::timeout, this, &ChannelCalendarSource::checkReminders);
+    connect(checkSoon_, &QTimer::timeout, this, &ChannelCalendarSource::checkReminders);
     connect(clock_, &ReminderClock::due, this, [this](const QString& key, const QVariant& event) {
         const events::EventInfo info = events::EventInfo::fromJson(event.toJsonObject());
         const QString channelId = key.section(QLatin1Char('|'), 0, 0);
@@ -145,26 +144,7 @@ void CalendarController::connectSignals() {
                                         CalendarView::whenText(info, key.section(QLatin1Char('|'), -1).toLongLong()));
     });
 
-    // The bar: the views, stepping through them, and "New event".
-    connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
-        if (!isOpen()) return;
-
-        mode_ = static_cast<CalendarView::Mode>(std::clamp(index, 0, 2));
-        modes_.insert(channel_, index);
-        context_.page->calendarView()->setMode(mode_);
-        refreshBar();
-        requestSpan();
-    });
-    auto step = [this](int direction) {
-        if (!isOpen()) return;
-
-        anchor_ = CalendarView::stepped(mode_, anchor_, direction);
-        refreshBar();
-        requestSpan();
-    };
-    connect(bar, &ChannelBar::navigatePrevious, this, [step] { step(-1); });
-    connect(bar, &ChannelBar::navigateNext, this, [step] { step(1); });
-    connect(bar, &ChannelBar::navigateToday, this, [step] { step(0); });
+    // The bar: events from a calendar file.
     connect(bar->secondaryButton(), &QPushButton::clicked, this, [this, bar] {
         if (ChannelBar::owns(bar->secondaryButton(), owner())) importFile();
     });
@@ -173,45 +153,16 @@ void CalendarController::connectSignals() {
         if (import_.probing) showImport();
         else importStep();
     });
-    connect(bar->actionButton(), &QPushButton::clicked, this, [this, bar] {
-        if (!ChannelBar::owns(bar->actionButton(), owner())) return;
-
-        newEvent(CalendarView::firstNewDay(mode_, anchor_));
-    });
-
-    // The view.
-    connect(view, &CalendarView::occurrenceActivated, this, &CalendarController::openOccurrence);
-    connect(view, &CalendarView::occurrenceContextRequested, this, &CalendarController::showEventMenu);
-    connect(view, &CalendarView::dayContextRequested, this, &CalendarController::showDayMenu);
-    connect(view, &CalendarView::dayActivated, this, [this](const QDate& day) {
-        if (isOpen() && may(ChannelAction::CreateItems)) newEvent(day);
-    });
-    connect(view, &CalendarView::dayMoreRequested, this, [this, bar](const QDate& day) {
-        if (!isOpen()) return;
-
-        // That day's week, where all of it shows.
-        mode_ = CalendarView::Mode::Week;
-        modes_.insert(channel_, int(mode_));
-        anchor_ = day;
-        CalendarView::showModesIn(bar, mode_);
-        context_.page->calendarView()->setMode(mode_);
-        refreshBar();
-        requestSpan();
-    });
 
     // The open occurrence's panel.
-    connect(panel_, &EventPanel::closeRequested, this, [this] { openOccurrence(QString(), 0); });
     connect(panel_, &EventPanel::rsvpRequested, this, [this](const QString& status) { answer(status, false); });
     connect(panel_, &EventPanel::changeAnswersRequested, this, [this] { answer(open_.mine, true); });
-    connect(panel_, &EventPanel::reminderRequested, this, &CalendarController::pickReminder);
-    connect(panel_, &EventPanel::exportRequested, this, &CalendarController::exportOpen);
+    connect(panel_, &EventPanel::exportRequested, this, &ChannelCalendarSource::exportOpen);
     connect(panel_, &EventPanel::saveCopyRequested, this, [this] { saveCopy(open_.eventId); });
-    connect(panel_, &EventPanel::answersRequested, this, &CalendarController::readAnswers);
-    connect(panel_, &EventPanel::editRequested, this, &CalendarController::editOpen);
-    connect(panel_, &EventPanel::deleteRequested, this, &CalendarController::deleteOpen);
+    connect(panel_, &EventPanel::answersRequested, this, &ChannelCalendarSource::readAnswers);
     connect(panel_, &EventPanel::joinRequested, this, [this] { join(open_.eventId, open_.occurrence); });
-    connect(panel_, &EventPanel::discussRequested, this, &CalendarController::discuss);
-    connect(view, &CalendarView::joinRequested, this, &CalendarController::join);
+    connect(panel_, &EventPanel::discussRequested, this, &ChannelCalendarSource::discuss);
+    connect(view, &CalendarView::joinRequested, this, &ChannelCalendarSource::join);
 
     // The ways in open a little before an event and close when it ends: looked at again every half minute while a calendar is open.
     tick_ = new QTimer(this);
@@ -219,17 +170,17 @@ void CalendarController::connectSignals() {
     connect(tick_, &QTimer::timeout, this, [this] {
         if (!isOpen()) return;
         refreshView();
-        refreshPanel();
+        calendar_->refreshPanel();
     });
 
     // A picture fetched for someone going: the panel drawn again.
     if (UsersTreeModel* users = context_.ui->getUsersTreeModel()) {
         connect(users, &QStandardItemModel::dataChanged, this, [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
-            if (!open_.eventId.isEmpty() && (roles.isEmpty() || roles.contains(UsersTreeModel::AvatarBase64Role))) refreshPanel();
+            if (!open_.eventId.isEmpty() && (roles.isEmpty() || roles.contains(UsersTreeModel::AvatarBase64Role))) calendar_->refreshPanel();
         });
     }
 
-    connect(context_.messages, &MessageController::eventFrame, this, &CalendarController::handleFrame);
+    connect(context_.messages, &MessageController::eventFrame, this, &ChannelCalendarSource::handleFrame);
     connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
         if (isOpen()) requestSpan();
         if (isOpen() && !open_.eventId.isEmpty())
@@ -240,16 +191,15 @@ void CalendarController::connectSignals() {
 
 // --- Where the reader is ---------------------------------------------------------
 
-void CalendarController::placeLeft() {
-    if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
+void ChannelCalendarSource::placeLeft() {
+    calendar_->select(QString(), 0);
     channel_.clear();
     asked_.clear();
-    open_ = Open();
     tick_->stop();
     context_.page->calendarView()->setSoon({});
 }
 
-void CalendarController::placeChanged() {
+void ChannelCalendarSource::placeChanged() {
     ChannelBar* bar = context_.page->channelBar();
     QPushButton* action = bar->actionButton();
     QPushButton* secondary = bar->secondaryButton();
@@ -263,46 +213,33 @@ void CalendarController::placeChanged() {
     action->setEnabled(!import_.running);
 
     const QString id = QString::number(channel);
-    mode_ = static_cast<CalendarView::Mode>(std::clamp(modes_.value(id, 0), 0, 2));
-    CalendarView::showModesIn(bar, mode_);
-    context_.page->calendarView()->setMode(mode_);
+    const auto mode = static_cast<CalendarView::Mode>(std::clamp(modes_.value(id, 0), 0, 2));
 
+    // Only what may be done here changed; or another calendar: from today, nothing open, or at the event it was opened for.
     if (id == channel_) {
-        // Only what may be done here changed.
-        refreshBar();
-        refreshView();
-        refreshPanel();
+        calendar_->showAt(mode, calendar_->anchor());
+        calendar_->refreshPanel();
         return;
     }
-
-    // Another calendar: from today, nothing open; or at the event it was opened for.
     channel_ = id;
-    anchor_ = showChannel_ == id ? QDateTime::fromMSecsSinceEpoch(showOccurrence_).date() : QDate::currentDate();
     events_.clear();
     counts_.clear();
     mine_.clear();
-    openOccurrence(QString(), 0);
-    context_.page->calendarView()->setOccurrences({}, anchor_);
-    refreshBar();
-    requestSpan();
+    calendar_->select(QString(), 0);
+    calendar_->showAt(mode, showChannel_ == id ? QDateTime::fromMSecsSinceEpoch(showOccurrence_).date() : QDate::currentDate());
 }
 
-void CalendarController::refreshBar() {
-    if (!context_.page || !isOpen()) return;
-    context_.page->channelBar()->setNavigator(CalendarView::spanText(mode_, anchor_));
-}
-
-void CalendarController::requestSpan() {
+void ChannelCalendarSource::requestSpan() {
     if (channel_.isEmpty() || !context_.socket->isConnected()) return;
 
-    const auto [from, to] = CalendarView::spanMs(mode_, anchor_);
+    const auto [from, to] = CalendarView::spanMs(calendar_->mode(), calendar_->anchor());
     asked_ = channel_ + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to);
     context_.send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", channel_}, {"from", from}, {"to", to} });
 }
 
 // --- What the server says ------------------------------------------------------------
 
-void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
     if (!context_.page) return;
     const bool ok = obj["status"].toString() == QLatin1String("success");
     const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
@@ -334,7 +271,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!ok) {
                 if (obj["eventId"].toString() != open_.eventId) break;
                 // Gone, or no longer to be seen: the panel goes with it.
-                openOccurrence(QString(), 0);
+                calendar_->select(QString(), 0);
                 context_.prompts->warn(text("messageBox.calendarFailed.title"), error);
                 break;
             }
@@ -369,7 +306,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (open_.mine.isEmpty()) mine_.remove(key);
             else mine_.insert(key, open_.mine);
             refreshView();
-            refreshPanel();
+            calendar_->refreshPanel();
 
             // Edit chosen from the menu while this was on its way.
             if (editWhenLoaded_ == id) {
@@ -460,7 +397,7 @@ void CalendarController::handleFrame(quint32 magic, const QJsonObject& obj) {
     }
 }
 
-void CalendarController::showSpan(const QJsonObject& answer) {
+void ChannelCalendarSource::showSpan(const QJsonObject& answer) {
     if (!isOpen() || answer["channelId"].toString() != channel_) return;
 
     // The open event stays known while its panel shows, wherever the view has moved.
@@ -497,7 +434,7 @@ void CalendarController::showSpan(const QJsonObject& answer) {
         const qint64 occurrence = showOccurrence_;
         showChannel_.clear();
         showEvent_.clear();
-        openOccurrence(event, occurrence);
+        calendar_->select(event, occurrence);
     }
 
     // What My calendar's copies of these events should know of them now.
@@ -507,7 +444,7 @@ void CalendarController::showSpan(const QJsonObject& answer) {
     refreshView();
 }
 
-void CalendarController::applyUpdate(const QJsonObject& update) {
+void ChannelCalendarSource::applyUpdate(const QJsonObject& update) {
     const QString channelId = update["channelId"].toString();
     const QString change = update["change"].toString();
     const bool here = isOpen() && channelId == channel_;
@@ -534,7 +471,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
 
         // Open: its words may have changed too; an occurrence no longer there closes.
         if (!events::isOccurrence(info, open_.occurrence)) {
-            openOccurrence(QString(), 0);
+            calendar_->select(QString(), 0);
             return;
         }
         context_.send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", id}, {"occurrence", open_.occurrence} });
@@ -549,7 +486,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
         if (!here) return;
 
         events_.remove(id);
-        if (id == open_.eventId) openOccurrence(QString(), 0);
+        if (id == open_.eventId) calendar_->select(QString(), 0);
         refreshView();
         return;
     }
@@ -574,7 +511,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
             open_.going.removeAll(userId);
             if (status == QLatin1String("going") && open_.going.size() < events::kMaxNamed) open_.going.append(userId);
             if (userId == QString::number(context_.session->user().userId())) open_.mine = status;
-            refreshPanel();
+            calendar_->refreshPanel();
         }
         refreshView();
     }
@@ -582,7 +519,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
 
 // --- Drawing ----------------------------------------------------------------------
 
-CalendarView::Occurrence CalendarController::occurrenceOf(const Event& e, qint64 start) const {
+CalendarView::Occurrence ChannelCalendarSource::occurrenceOf(const Event& e, qint64 start) const {
     CalendarView::Occurrence o = CalendarView::occurrence(e.info, QString::number(e.info.id), e.title, start);
     const QString key = CalendarView::occurrenceKey(o.eventId, start);
     o.going = counts_.value(key).value(0);
@@ -598,30 +535,28 @@ CalendarView::Occurrence CalendarController::occurrenceOf(const Event& e, qint64
     return o;
 }
 
-void CalendarController::refreshView() {
-    if (!context_.page || !isOpen()) return;
-
-    const auto [from, to] = CalendarView::spanMs(mode_, anchor_);
+QVector<CalendarView::Occurrence> ChannelCalendarSource::occurrences(qint64 fromMs, qint64 toMs) const {
     QVector<CalendarView::Occurrence> items;
     for (const Event& e : std::as_const(events_))
-        for (qint64 start : events::occurrences(e.info, from, to))
+        for (qint64 start : events::occurrences(e.info, fromMs, toMs))
             items.append(occurrenceOf(e, start));
+    return items;
+}
 
-    CalendarView* view = context_.page->calendarView();
-    view->setOccurrences(items, anchor_);
-    view->setSelected(open_.eventId, open_.occurrence);
-    view->showMessage(QString());
-    refreshSoon(items);
+void ChannelCalendarSource::viewChanged(CalendarView::Mode mode, qint64, qint64) {
+    modes_.insert(channel_, int(mode));
+    requestSpan();
+}
+
+void ChannelCalendarSource::refreshView() {
+    if (!context_.page || !isOpen()) return;
+    refreshSoon(calendar_->refreshView());
     if (!tick_->isActive()) tick_->start();
 }
 
-void CalendarController::openOccurrence(const QString& eventId, qint64 occurrence) {
-    if (!context_.page) return;
-
-    if (eventId.isEmpty() || !isOpen()) {
+void ChannelCalendarSource::opened(const QString& eventId, qint64 occurrence) {
+    if (eventId.isEmpty()) {
         open_ = Open();
-        if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);
-        context_.page->calendarView()->setSelected(QString(), 0);
         return;
     }
 
@@ -634,23 +569,18 @@ void CalendarController::openOccurrence(const QString& eventId, qint64 occurrenc
         for (int i = 0; i < 3; ++i) open_.counts[i] = counts.value(i);
         open_.mine = mine_.value(CalendarView::occurrenceKey(eventId, occurrence));
     }
-    context_.page->calendarView()->setSelected(eventId, occurrence);
-    refreshPanel();
-    context_.page->setSidePanel(panel_);
     context_.send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence} });
 }
 
-void CalendarController::refreshPanel() {
-    if (!context_.page || !isOpen() || open_.eventId.isEmpty()) return;
-    const auto it = events_.constFind(open_.eventId);
-    if (it == events_.constEnd()) return;
+bool ChannelCalendarSource::fillPanel(const QString& eventId, qint64, EventPanel::Data& d) const {
+    const auto it = events_.constFind(eventId);
+    if (it == events_.constEnd() || eventId != open_.eventId) return false;
 
     const Event& e = *it;
     const quint64 me = static_cast<quint64>(context_.session->user().userId());
     const events::EventText words = open_.loaded ? events::EventText::fromJson(
         QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object()) : events::EventText{};
 
-    EventPanel::Data d;
     d.when = CalendarView::whenText(e.info, open_.occurrence).toUpper();
     d.title = e.title;
     d.loading = !open_.loaded;
@@ -718,7 +648,6 @@ void CalendarController::refreshPanel() {
     }
     d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
 
-    d.reminder = CalendarView::reminderText(reminderFor(open_.eventId));
     d.mayChange = (e.info.organizerId == me && may(ChannelAction::CreateItems))
                || may(ChannelAction::ManageItems);
     d.mayReadAnswers = open_.mayReadAnswers;
@@ -732,12 +661,12 @@ void CalendarController::refreshPanel() {
         d.mayJoin = voice_ && context_.session->canIn(e.info.placeChannelId, model::Connect);
     }
     d.replies = e.info.threadId != 0 ? std::max(0, open_.replies) : -1;
-    panel_->setData(d);
+    return true;
 }
 
 // --- Answering --------------------------------------------------------------------
 
-void CalendarController::answer(const QString& status, bool askAgain) {
+void ChannelCalendarSource::answer(const QString& status, bool askAgain) {
     if (!isOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
     const auto it = events_.constFind(open_.eventId);
     if (it == events_.constEnd() || !may(ChannelAction::Post)) return;
@@ -794,7 +723,7 @@ void CalendarController::answer(const QString& status, bool askAgain) {
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
-void CalendarController::readAnswers() {
+void ChannelCalendarSource::readAnswers() {
     if (!isOpen() || open_.eventId.isEmpty() || !open_.loaded || !open_.mayReadAnswers) return;
     const auto it = events_.constFind(open_.eventId);
     if (it == events_.constEnd()) return;
@@ -864,23 +793,15 @@ namespace {
     }
 }
 
-void CalendarController::newEvent(const QDate& day, const QTime& time) {
-    if (!isOpen() || !may(ChannelAction::CreateItems) || import_.running) return;
+bool ChannelCalendarSource::mayCreate() const {
+    return isOpen() && may(ChannelAction::CreateItems) && !import_.running;
+}
 
-    // The hour that was pointed at; else the next whole hour today, or seven in the evening on another day; an hour long.
-    EventDialog::Values start;
-    const QDateTime now = QDateTime::currentDateTime();
-    if (time.isValid())
-        start.start = QDateTime(day, time);
-    else if (day == now.date() && now.time().hour() < 23)
-        start.start = QDateTime(day, QTime(now.time().hour() + 1, 0));
-    else
-        start.start = QDateTime(day, QTime(19, 0));
-    start.end = start.start.addSecs(3600);
+void ChannelCalendarSource::create(EventDialog::Values start) {
     openNewEvent(channel_, start);
 }
 
-void CalendarController::newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end) {
+void ChannelCalendarSource::newEventIn(quint64 channelId, const QString& title, const QDateTime& start, const QDateTime& end) {
     if (!context_.page || context_.session->channelType(channelId) != model::ChannelType::Calendar || context_.session->threadParent(channelId) != 0
         || !context_.session->canIn(channelId, model::CreateEvents) || import_.running)
         return;
@@ -892,7 +813,7 @@ void CalendarController::newEventIn(quint64 channelId, const QString& title, con
     openNewEvent(QString::number(channelId), values);
 }
 
-EventDialog::Choices CalendarController::placeChoices() const {
+EventDialog::Choices ChannelCalendarSource::placeChoices() const {
     EventDialog::Choices choices;
     for (quint64 id : context_.session->channelIds()) {
         if (context_.session->threadParent(id) != 0 || !context_.session->canIn(id, model::ViewChannel)) continue;
@@ -913,7 +834,7 @@ EventDialog::Choices CalendarController::placeChoices() const {
     return choices;
 }
 
-void CalendarController::openNewEvent(const QString& channelId, const EventDialog::Values& start) {
+void ChannelCalendarSource::openNewEvent(const QString& channelId, const EventDialog::Values& start) {
     auto* dialog = new EventDialog(placeChoices(), start, false);
     dialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
@@ -928,7 +849,7 @@ void CalendarController::openNewEvent(const QString& channelId, const EventDialo
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
-void CalendarController::editOpen() {
+void ChannelCalendarSource::editOpen() {
     if (!isOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
     const auto it = events_.constFind(open_.eventId);
     if (it == events_.constEnd()) return;
@@ -979,77 +900,46 @@ void CalendarController::editOpen() {
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
-void CalendarController::showDayMenu(const QDate& day, const QTime& time, const QPoint& at) {
-    if (!isOpen() || !context_.page || !day.isValid() || !may(ChannelAction::CreateItems) || import_.running) return;
-
-    QMenu menu(context_.page);
-    QAction* create = menu.addAction(text("action.calendarNewEvent"));
-    const QString channelId = channel_;
-
-    // For the calendar it was opened in: another may be open by the time it closes.
-    if (menu.exec(at) == create && isOpen() && channel_ == channelId) newEvent(day, time);
-}
-
-void CalendarController::showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at) {
-    if (!isOpen() || !context_.page) return;
-
+bool ChannelCalendarSource::mayChange(const QString& eventId) const {
     const auto it = events_.constFind(eventId);
-    if (it == events_.constEnd()) return;
-
-    // A copy into My calendar for anyone; changing it only for whoever may.
-    const bool mayChange = (it->info.organizerId == static_cast<quint64>(context_.session->user().userId()) && may(ChannelAction::CreateItems))
-                        || may(ChannelAction::ManageItems);
-    const bool maySave = network::PersonalCalendar::instance().isOpen();
-    if (!mayChange && !maySave) return;
-
-    // What is pointed at is what the panel shows, and what the two are for.
-    openOccurrence(eventId, occurrence);
-
-    QMenu menu(context_.page);
-    QAction* save = maySave ? menu.addAction(text("action.calendarSaveCopy")) : nullptr;
-    if (save && mayChange) menu.addSeparator();
-    QAction* edit = mayChange ? menu.addAction(text("action.calendarEdit")) : nullptr;
-    QAction* remove = mayChange ? menu.addAction(text("action.calendarDelete")) : nullptr;
-    QAction* picked = menu.exec(at);
-
-    // For the one it was opened for: another may be open by the time it closes.
-    if (!picked || !isOpen() || open_.eventId != eventId) return;
-
-    if (picked == save) {
-        saveCopy(eventId);
-    } else if (picked == remove) {
-        deleteOpen();
-    } else if (picked == edit) {
-        if (open_.loaded) editOpen();
-        else editWhenLoaded_ = eventId;
-    }
+    return it != events_.constEnd()
+        && ((it->info.organizerId == static_cast<quint64>(context_.session->user().userId()) && may(ChannelAction::CreateItems))
+            || may(ChannelAction::ManageItems));
 }
 
-void CalendarController::deleteOpen() {
-    if (!isOpen() || open_.eventId.isEmpty()) return;
-    const auto it = events_.constFind(open_.eventId);
-    if (it == events_.constEnd()) return;
+void ChannelCalendarSource::addMenuItems(const QString& eventId, QMenu& menu) {
+    // A copy into My calendar, for anyone.
+    if (events_.contains(eventId) && network::PersonalCalendar::instance().isOpen())
+        menu.addAction(text("action.calendarSaveCopy"), this, [this, eventId] { if (open_.eventId == eventId) saveCopy(eventId); });
+}
 
+void ChannelCalendarSource::edit(const QString& eventId) {
+    // Its words are in its details: once they are here.
+    if (open_.eventId == eventId && open_.loaded) editOpen();
+    else editWhenLoaded_ = eventId;
+}
+
+QPair<QString, QString> ChannelCalendarSource::deleteQuestion(const QString& eventId) const {
+    const auto it = events_.constFind(eventId);
+    if (it == events_.constEnd()) return {};
     const bool repeats = it->info.repeat != events::Repeat::None;
-    synapsys::ui::askToConfirm(context_.page->window(), text("dialog.calendarDelete.title"),
-                               text(repeats ? "label.calendarDeleteSeries" : "label.calendarDeleteBody").arg(it->title),
-                               [this, id = open_.eventId] { context_.send(MAGIC_EVENT_DELETE, QJsonObject{ {"eventId", id} }); });
+    return { text("dialog.calendarDelete.title"), text(repeats ? "label.calendarDeleteSeries" : "label.calendarDeleteBody").arg(it->title) };
 }
 
-void CalendarController::openEvent(const QString& channelId, const QString& eventId, qint64 occurrence) {
+void ChannelCalendarSource::remove(const QString& eventId) {
+    context_.send(MAGIC_EVENT_DELETE, QJsonObject{ {"eventId", eventId} });
+}
+
+void ChannelCalendarSource::openEvent(const QString& channelId, const QString& eventId, qint64 occurrence) {
     showChannel_ = channelId;
     showEvent_ = eventId;
     showOccurrence_ = occurrence;
 
     // Already open: to its month.
-    if (isOpen() && channel_ == channelId) {
-        anchor_ = QDateTime::fromMSecsSinceEpoch(occurrence).date();
-        refreshBar();
-        requestSpan();
-    }
+    if (isOpen() && channel_ == channelId) calendar_->showAt(calendar_->mode(), QDateTime::fromMSecsSinceEpoch(occurrence).date());
 }
 
-void CalendarController::noteForCopies(qint64 fromMs, qint64 toMs) {
+void ChannelCalendarSource::noteForCopies(qint64 fromMs, qint64 toMs) {
     if (!server_ || !network::PersonalCalendar::instance().isOpen()) return;
     const QString server = server_().value("serverId").toString();
     if (server.isEmpty()) return;
@@ -1063,7 +953,7 @@ void CalendarController::noteForCopies(qint64 fromMs, qint64 toMs) {
     calendar.noteServerSpan(server, channel_, fromMs, toMs, shown);
 }
 
-void CalendarController::saveCopy(const QString& eventId) {
+void ChannelCalendarSource::saveCopy(const QString& eventId) {
     auto& calendar = network::PersonalCalendar::instance();
     if (!isOpen() || !calendar.isOpen() || eventId.isEmpty()) return;
     const auto it = events_.constFind(eventId);
@@ -1072,7 +962,7 @@ void CalendarController::saveCopy(const QString& eventId) {
     // Its words are in its details: once they are here.
     if (open_.eventId != eventId || !open_.loaded) {
         saveWhenLoaded_ = eventId;
-        if (open_.eventId != eventId) openOccurrence(eventId, it->info.startMs);
+        if (open_.eventId != eventId) calendar_->select(eventId, it->info.startMs);
         return;
     }
 
@@ -1124,7 +1014,7 @@ void CalendarController::saveCopy(const QString& eventId) {
     QTimer::singleShot(3000, this, [this] { if (context_.page && isOpen()) context_.page->channelBar()->setNote(QString()); });
 }
 
-void CalendarController::exportOpen() {
+void ChannelCalendarSource::exportOpen() {
     if (!isOpen() || open_.eventId.isEmpty() || !open_.loaded) return;
     const auto it = events_.constFind(open_.eventId);
     if (it == events_.constEnd()) return;
@@ -1188,7 +1078,7 @@ namespace {
     }
 }
 
-EventDialog::Values CalendarController::valuesOf(const utils::ics::Imported& e) const {
+EventDialog::Values ChannelCalendarSource::valuesOf(const utils::ics::Imported& e) const {
     EventDialog::Values v;
     v.title = e.title.isEmpty() ? text("label.icsUntitled") : e.title;
     v.description = e.description;
@@ -1202,7 +1092,7 @@ EventDialog::Values CalendarController::valuesOf(const utils::ics::Imported& e) 
     return v;
 }
 
-void CalendarController::importFile() {
+void ChannelCalendarSource::importFile() {
     if (!isOpen() || !may(ChannelAction::CreateItems) || import_.probing || import_.running) return;
 
     const QString start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
@@ -1212,7 +1102,7 @@ void CalendarController::importFile() {
     if (!path.isEmpty()) importPath(path);
 }
 
-void CalendarController::importPath(const QString& path) {
+void ChannelCalendarSource::importPath(const QString& path) {
     if (!isOpen() || !may(ChannelAction::CreateItems) || import_.probing || import_.running) return;
     if (!context_.socket->isConnected()) {
         context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
@@ -1289,7 +1179,7 @@ void CalendarController::importPath(const QString& path) {
     importTimer_->start(kProbeWaitMs);
 }
 
-void CalendarController::probeAnswered(const QJsonObject& answer) {
+void ChannelCalendarSource::probeAnswered(const QJsonObject& answer) {
     const QString key = answer["channelId"].toString() + QLatin1Char('|') + QString::number(answer["from"].toInteger())
                       + QLatin1Char('|') + QString::number(answer["to"].toInteger());
     if (!import_.pending.remove(key)) return;
@@ -1304,7 +1194,7 @@ void CalendarController::probeAnswered(const QJsonObject& answer) {
     if (import_.pending.isEmpty()) showImport();
 }
 
-void CalendarController::showImport() {
+void ChannelCalendarSource::showImport() {
     if (!import_.probing) return;
     import_.probing = false;
     importTimer_->stop();
@@ -1381,7 +1271,7 @@ void CalendarController::showImport() {
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
 
-void CalendarController::importStep() {
+void ChannelCalendarSource::importStep() {
     if (!import_.running) return;
     import_.waiting = false;
 
@@ -1420,7 +1310,7 @@ void CalendarController::importStep() {
     context_.send(MAGIC_EVENT_CREATE, request);
 }
 
-void CalendarController::importAnswered(const QJsonObject& answer) {
+void ChannelCalendarSource::importAnswered(const QJsonObject& answer) {
     import_.waiting = false;
     const bool ok = answer["status"].toString() == QLatin1String("success");
     const QString code = answer["error"].toString();
@@ -1459,7 +1349,7 @@ void CalendarController::importAnswered(const QJsonObject& answer) {
     importTimer_->start(kImportPaceMs);
 }
 
-void CalendarController::finishImport(const QString& stoppedBecause) {
+void ChannelCalendarSource::finishImport(const QString& stoppedBecause) {
     importTimer_->stop();
     const int done = import_.done;
     const int asked = import_.queue.size();
@@ -1490,14 +1380,14 @@ void CalendarController::finishImport(const QString& stoppedBecause) {
 
 // --- Reminders ---------------------------------------------------------------------
 
-QString CalendarController::remindersGroup() const {
+QString ChannelCalendarSource::remindersGroup() const {
     const QString server = network::LocalVault::serverTag(context_.socket->currentServerIdentityKey());
     const qint64 userId = context_.session->user().userId();
     if (server.isEmpty() || userId == 0) return QString();
     return QStringLiteral("calendar/reminders/%1/%2").arg(server, QString::number(userId));
 }
 
-int CalendarController::reminderFor(const QString& eventId) const {
+int ChannelCalendarSource::reminderFor(const QString& eventId) const {
     const QString group = remindersGroup();
     if (group.isEmpty() || eventId.isEmpty()) return -1;
 
@@ -1509,7 +1399,7 @@ int CalendarController::reminderFor(const QString& eventId) const {
     return -1;
 }
 
-void CalendarController::setReminder(const QString& channelId, const QString& eventId, int minutes) {
+void ChannelCalendarSource::setReminder(const QString& channelId, const QString& eventId, int minutes) {
     const QString group = remindersGroup();
     if (group.isEmpty() || eventId.isEmpty() || eventId.toULongLong() == 0) return;
 
@@ -1519,33 +1409,20 @@ void CalendarController::setReminder(const QString& channelId, const QString& ev
     else settings.setValue(key, channelId + QLatin1Char(':') + QString::number(minutes));
 }
 
-void CalendarController::pickReminder(const QPoint& at) {
-    if (!isOpen() || open_.eventId.isEmpty() || !context_.page) return;
-
-    const int now = reminderFor(open_.eventId);
-    QMenu menu(context_.page);
-    auto choice = [&](int minutes) {
-        QAction* a = menu.addAction(minutes < 0 ? text("action.calendarNoReminder") : CalendarView::reminderText(minutes));
-        a->setCheckable(true);
-        a->setChecked(minutes == now);
-        a->setData(minutes);
-    };
-    choice(-1);
-    for (int minutes : kReminderChoices) choice(minutes);
-
-    // For the event it was opened for: another may be open by the time it closes.
-    const QString channelId = channel_;
-    const QString eventId = open_.eventId;
-    QAction* picked = menu.exec(at);
-    if (!picked || eventId != open_.eventId || channelId != channel_) return;
-
-    setReminder(channelId, eventId, picked->data().toInt());
-    clock_->drop(channelId + QLatin1Char('|') + eventId + QLatin1Char('|'));
-    refreshPanel();
+void ChannelCalendarSource::setReminder(const QString& eventId, int minutes) {
+    setReminder(channel_, eventId, minutes);
+    clock_->drop(channel_ + QLatin1Char('|') + eventId + QLatin1Char('|'));
+    calendar_->refreshPanel();
     checkRemindersSoon();
 }
 
-void CalendarController::checkReminders() {
+QVector<int> ChannelCalendarSource::reminderChoices() const {
+    QVector<int> choices{ -1 };
+    for (int minutes : kReminderChoices) choices.append(minutes);
+    return choices;
+}
+
+void ChannelCalendarSource::checkReminders() {
     const QString group = remindersGroup();
     if (group.isEmpty() || !context_.socket->isConnected()) return;
     checkSoon_->stop();
@@ -1582,11 +1459,11 @@ void CalendarController::checkReminders() {
     }
 }
 
-void CalendarController::checkRemindersSoon() {
+void ChannelCalendarSource::checkRemindersSoon() {
     checkSoon_->start();
 }
 
-void CalendarController::scheduleReminders(const QJsonObject& answer) {
+void ChannelCalendarSource::scheduleReminders(const QJsonObject& answer) {
     const QString channelId = answer["channelId"].toString();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     clock_->drop(channelId + QLatin1Char('|'));
@@ -1612,18 +1489,18 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
 
 // --- Helpers ------------------------------------------------------------------------
 
-QString CalendarController::unwrap(const QString& sealed, const QString& channelId) const {
+QString ChannelCalendarSource::unwrap(const QString& sealed, const QString& channelId) const {
     // Under the calendar shown, unless another is named.
     return context_.messages->unwrap(channelId.isEmpty() ? channel_ : channelId, sealed).value_or(text("label.calendarUnreadable"));
 }
 
-QString CalendarController::nameOf(quint64 userId) const {
+QString ChannelCalendarSource::nameOf(quint64 userId) const {
     if (userId == 0) return {};
     const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
     return name.isEmpty() ? text("label.calendarSomeone") : name;
 }
 
-void CalendarController::setVoice(VoiceController* voice) {
+void ChannelCalendarSource::setVoice(VoiceController* voice) {
     voice_ = voice;
 
     // Rooms known later: the dialog being written offers them, and the names shown follow.
@@ -1636,11 +1513,11 @@ void CalendarController::setVoice(VoiceController* voice) {
         }
         if (!isOpen()) return;
         refreshView();
-        refreshPanel();
+        calendar_->refreshPanel();
     });
 }
 
-QString CalendarController::callPlaceOf(const events::EventInfo& e) const {
+QString ChannelCalendarSource::callPlaceOf(const events::EventInfo& e) const {
     const quint64 channel = e.placeChannelId;
     if (channel == 0 || !context_.session->canIn(channel, model::ViewChannel)) return QString();
     const model::ChannelType type = context_.session->channelType(channel);
@@ -1657,11 +1534,11 @@ QString CalendarController::callPlaceOf(const events::EventInfo& e) const {
     return name;
 }
 
-bool CalendarController::joinOpen(qint64 start, qint64 end, qint64 nowMs) {
+bool ChannelCalendarSource::joinOpen(qint64 start, qint64 end, qint64 nowMs) {
     return nowMs >= start - events::kJoinEarlyMs && nowMs < std::max(end, start + 60 * 1000);
 }
 
-void CalendarController::join(const QString& eventId, qint64 occurrence) {
+void ChannelCalendarSource::join(const QString& eventId, qint64 occurrence) {
     const auto it = events_.constFind(eventId);
     if (it == events_.constEnd() || !voice_ || callPlaceOf(it->info).isEmpty()) return;
 
@@ -1680,7 +1557,7 @@ void CalendarController::join(const QString& eventId, qint64 occurrence) {
     voice_->moveTo(e.placeChannelId, room);
 }
 
-void CalendarController::discuss() {
+void ChannelCalendarSource::discuss() {
     if (!isOpen() || open_.eventId.isEmpty() || !threads_) return;
     const auto it = events_.constFind(open_.eventId);
     if (it == events_.constEnd()) return;
@@ -1694,7 +1571,7 @@ void CalendarController::discuss() {
     context_.send(MAGIC_EVENT_THREAD, QJsonObject{ {"eventId", open_.eventId}, {"name", name} });
 }
 
-void CalendarController::refreshSoon(const QVector<CalendarView::Occurrence>& items) {
+void ChannelCalendarSource::refreshSoon(const QVector<CalendarView::Occurrence>& items) {
     // The nearest one this account said it goes to, or may, that happens in a call and may be joined now.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const CalendarView::Occurrence* soonest = nullptr;

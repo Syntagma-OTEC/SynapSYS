@@ -1,27 +1,17 @@
 /**
- * @file MyCalendarController.h
- * @brief My calendar on screen: its views, the event open beside them, writing events, and their reminders.
- *
- * The views and the dialog are a calendar channel's; the events are
- * network::PersonalCalendar's, on this device alone. Nothing here sends
- * anything anywhere. Reminders come as a calendar channel's do, and one that
- * fell while the app was closed comes once at the next start.
- *
+ * @file MyCalendarSource.h
+ * @brief My calendar as a CalendarSource: written, kept and reminded of on this device alone; nothing here sends anything.
  * @author SashexSRB
  */
 
 #pragma once
 
+#include "src/controllers/sources/CalendarSource.h"
 #include "src/store/PersonalCalendar.h"
-#include "src/ui/channels/calendar/CalendarView.h"
-#include "src/ui/channels/calendar/EventDialog.h"
 
-#include <QDate>
 #include <QJsonObject>
-#include <QObject>
 #include <QPointer>
 #include <QSet>
-#include <QString>
 
 #include <functional>
 
@@ -33,20 +23,18 @@ namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::controller {
 
+class CalendarController;
 class MessageController;
 class NotificationController;
 class ReminderClock;
 class UiController;
 
-/**
- * @class MyCalendarController
- * @brief Drives My calendar: the Personal tab's calendar rows, its views, its panel, its events and reminders.
- */
-class MyCalendarController : public QObject {
+/** @brief My calendar as a CalendarSource: the Personal tab's calendar rows, its events, copies and reminders. */
+class MyCalendarSource : public QObject, public CalendarSource {
     Q_OBJECT
 
 public:
-    MyCalendarController(session::ClientSession* session, MessageController* messageController, UiController* uiController,
+    MyCalendarSource(session::ClientSession* session, MessageController* messageController, UiController* uiController,
                          NotificationController* notifications, Ui::ChatPage* ui, QObject* parent = nullptr);
 
     /** @brief Follows the calendar, the bar, the views and the session. Call once. */
@@ -55,35 +43,30 @@ public:
     /** @brief Shows My calendar in the middle, an occurrence of an event open beside it if one is named. */
     void open(const QString& eventId = QString(), qint64 occurrence = 0);
 
-    /**
-     * @brief The way back to where a copy came from.
-     * @param mayOpen Whether this is on that server, and may see that channel.
-     * @param openOnServer Opens that calendar channel at the event.
-     * @param openNote Shows a notebook at a note.
-     */
     /** @brief "Add to my calendar" from a note: the dialog, filled from the note, the event remembering it. */
     void newFromNote(const QString& notebookId, const QString& noteId);
 
+    /** @brief The ways back to where a copy came from: may it be opened, open it on its server, show its note. */
     void setWaysBack(std::function<bool(const QString& serverId, const QString& channelId)> mayOpen,
                      std::function<void(const QString& channelId, const QString& eventId, qint64 occurrence)> openOnServer,
                      std::function<void(const QString& notebookId, const QString& noteId)> openNote);
 
-private:
-    bool isOpen() const;
-    void placeChanged(bool open);
-    void refreshBar();
-    void refreshView();
-    void refreshPanel();
-    void refreshUpcoming();
-    void select(const QString& eventId, qint64 occurrence);
-    void newEvent(const QDate& day, const QTime& time = QTime());
-    void editOpen();
-    void deleteOpen();
-    void showEventMenu(const QString& eventId, qint64 occurrence, const QPoint& at);
-    void showDayMenu(const QDate& day, const QTime& time, const QPoint& at);
+    bool isShown() const override;
+    QVector<CalendarView::Occurrence> occurrences(qint64 fromMs, qint64 toMs) const override;
+    bool fillPanel(const QString& eventId, qint64 occurrence, EventPanel::Data& d) const override;
+    bool mayCreate() const override;
+    void create(EventDialog::Values start) override;
+    bool mayChange(const QString& eventId) const override { return network::PersonalCalendar::instance().event(eventId); }
+    void edit(const QString& eventId) override;
+    QPair<QString, QString> deleteQuestion(const QString& eventId) const override;
+    void remove(const QString& eventId) override;
+    int reminder(const QString& eventId) const override;
+    void setReminder(const QString& eventId, int minutes) override;
+    QVector<int> reminderChoices() const override;
 
-    /** @brief The open event's reminder, picked from a menu at @p at, as a calendar channel's is. */
-    void pickReminder(const QPoint& at);
+private:
+    void placeChanged(bool open);
+    void refreshUpcoming();
 
     /** @brief My calendar's ⋯: import, export, and the copies of each server's events. */
     void fillMenu(QMenu* menu);
@@ -107,7 +90,6 @@ private:
     /** @return Whether @p e is a copy whose event its server deleted, and not kept as one's own since. */
     static bool deletedOnServer(const network::PersonalCalendar::Event& e);
 
-    CalendarView::Occurrence occurrenceOf(const network::PersonalCalendar::Event& e, qint64 start) const;
     QString bylineOf(const network::PersonalCalendar::Event& e) const;
 
     /** @return The next occurrences from now, soonest first. */
@@ -124,12 +106,8 @@ private:
     NotificationController* notifications_ = nullptr;
     Ui::ChatPage* ui_ = nullptr;
     EventPanel* panel_ = nullptr;
+    CalendarController* calendar_ = nullptr;
     QPointer<EventDialog> dialog_;
-
-    CalendarView::Mode mode_ = CalendarView::Mode::Month;
-    QDate anchor_;
-    QString openId_;              ///< The event open in the panel; empty for none.
-    qint64 openOccurrence_ = 0;
 
     ReminderClock* clock_ = nullptr;   ///< "event|occurrence" -> when to remind of it.
     std::function<bool(const QString&, const QString&)> mayOpen_;
