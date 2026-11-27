@@ -317,7 +317,6 @@ namespace synapsys::network::keylog {
     // --- The right edge, as appends grow it ---------------------------------
 
     /**
-     * @struct Frontier
      * @brief The tree's right edge: its size and the roots of its perfect subtrees, largest first.
      *
      * One peak per set bit of the size. Enough to append a leaf and to work

@@ -107,7 +107,7 @@ namespace {
             // the identity perhaps, opens under the key it names.
             LocalVault::holdKeys(out.masterKey, out.oldKeys);
 
-            // Backup codes wrapped the master key until 17d-3; they open the code key on the server now.
+            // Backup codes once wrapped the master key; they open the code key on the server now.
             if (const int dropped = LocalVault::dropBackupCodeWraps(accountId); dropped > 0)
                 qInfo() << "DM: removed" << dropped << "backup-code wrap(s) of the local key from before recovery on any device";
 

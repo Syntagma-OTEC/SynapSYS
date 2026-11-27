@@ -21,7 +21,7 @@ namespace synapsys::ui::cover {
 
     /**
      * @return The same number for the same @p seed on every device and every run: FNV-1a over its UTF-16,
-     * mixed again, so seeds a character apart (an album's "1" and "2") land far apart.
+     *         mixed again, so seeds a character apart (an album's "1" and "2") land far apart.
      */
     inline uint32_t seedHash(const QString& seed) {
         uint32_t h = 2166136261u;

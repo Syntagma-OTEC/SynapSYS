@@ -1,6 +1,6 @@
 /**
  * @file RemoveDeviceDialog.h
- * @brief "Remove <device>?": what removing a device does, and the password it takes (linked devices, 17d).
+ * @brief "Remove <device>?": what removing a device does, and the password it takes.
  * @author SashexSRB
  */
 

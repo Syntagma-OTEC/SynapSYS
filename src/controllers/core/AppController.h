@@ -132,8 +132,8 @@ public:
 
     /**
      * @return The lead line of a codes page that is neither a plain removal's nor a plain recovery's:
-     * a device taken off to make room (with the spent code, after B), or Start over; empty otherwise.
-     * Asking clears what it says.
+     *         a device taken off to make room (with the spent code, after B), or Start over; empty otherwise.
+     *         Asking clears what it says.
      */
     QString codesLeadLine();
 
@@ -227,7 +227,7 @@ private:
     /**
      * @brief Opens About this server for the chosen one.
      * @param signedIn From the server header: what the session knows. Otherwise from the register screen,
-     * with what was saved of the server at its last handshake.
+     *        with what was saved of the server at its last handshake.
      */
     void showAboutServer(bool signedIn);
 

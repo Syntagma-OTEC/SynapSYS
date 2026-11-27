@@ -16,10 +16,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class ReadStateStore
-     * @brief The newest message read, per channel, for one account.
-     */
+    /** @brief The newest message read, per channel, for one account. */
     class ReadStateStore {
     public:
         /**

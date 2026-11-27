@@ -60,13 +60,13 @@ namespace synapsys::utils::DmHistoryMode {
         PeerKeepsNothing, ///< The other side keeps nothing it sends, though this side would.
         Pinned,           ///< Someone pinned a message.
         Call,             ///< A call ended, was missed, declined or not answered; the line says which.
-        DeviceAdded,      ///< The other person added a device (linked devices, 17d); safety words unchanged.
+        DeviceAdded,      ///< The other person added a device (linked devices); safety words unchanged.
         DeviceRemoved,    ///< The other person removed a device.
-        VerifiedByLink,   ///< This side opened the other's contact link and the keys matched (17b).
-        ServerKeyChanged, ///< The linked server the other person is on took a new key; this conversation was with the old (17g-2).
-        PeerForgotten,    ///< The other person's account is gone on their linked server; the conversation is closed (17g-3).
-        ServerBlocked,    ///< This server's operator blocked the other person; the conversation is closed (17g-3).
-        LinkKeyOld        ///< The other person was verified by a contact link for their server's old key (17g-3b).
+        VerifiedByLink,   ///< This side opened the other's contact link and the keys matched.
+        ServerKeyChanged, ///< The linked server the other person is on took a new key; this conversation was with the old.
+        PeerForgotten,    ///< The other person's account is gone on their linked server; the conversation is closed.
+        ServerBlocked,    ///< This server's operator blocked the other person; the conversation is closed.
+        LinkKeyOld        ///< The other person was verified by a contact link for their server's old key.
     };
 
     /** @brief What to do in answer to one input. */

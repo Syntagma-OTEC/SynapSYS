@@ -32,7 +32,6 @@
 namespace synapsys::network {
 
     /**
-     * @class DmSessionStore
      * @brief Seals, reopens and deletes the ratchet state of each device session.
      *
      * GUI thread for everything but load() and store(), which may run on a
@@ -40,10 +39,7 @@ namespace synapsys::network {
      */
     class DmSessionStore {
     public:
-        /**
-         * @struct Session
-         * @brief Everything kept about one device session between messages.
-         */
+        /** @brief Everything kept about one device session between messages. */
         struct Session {
             crypto::DmRatchet::State ratchet; ///< The ratchet, mid-conversation.
 
@@ -187,10 +183,7 @@ namespace synapsys::network {
          */
         static QStringList peers(const QString& ownAccountId);
 
-        /**
-         * @brief The devices of a peer a session is stored with.
-         * @return Their ids, sorted.
-         */
+        /** @brief The devices of a peer a session is stored with. @return Their ids, sorted. */
         static QStringList devices(const QString& ownAccountId, const QString& peerUserId);
 
         /**
@@ -259,20 +252,13 @@ namespace synapsys::network {
          */
         static void closeAll();
 
-        /**
-         * @brief Deletes one device session (the device was removed from the peer's list).
-         */
+        /** @brief Deletes one device session (the device was removed from the peer's list). */
         static void remove(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId);
 
-        /**
-         * @brief Deletes every device session with the peer, ending the conversation's ability to decrypt.
-         */
+        /** @brief Deletes every device session with the peer, ending the conversation's ability to decrypt. */
         static void removeAll(const QString& ownAccountId, const QString& peerUserId);
 
-        /**
-         * @struct FirstPart
-         * @brief What a request to one device of a linked server's person sends with the first message (17g-2).
-         */
+        /** @brief What a request to one device of a linked server's person sends with the first message. */
         struct FirstPart {
             QString deviceId;
             QByteArray ephemeralPublicKey;   ///< X25519, 32 bytes.
@@ -285,7 +271,7 @@ namespace synapsys::network {
          * @brief Keeps, sealed, the requests a found lookup made ready, until the first message carries them: the
          *        sessions are stored at once, so after a restart the first message still goes as DM_REQUEST with
          *        `first`, never as an ordinary send. File "dm_first_<account>_<peer>.json".
-         * @param quiet A friend request's (17h): no row while it waits, after a restart too.
+         * @param quiet A friend request's: no row while it waits, after a restart too.
          */
         static void storePendingFirst(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
                                       const QList<FirstPart>& parts, bool sent = false, bool quiet = false);
@@ -313,10 +299,7 @@ namespace synapsys::network {
         static constexpr int kFormatVersion = 3;
 
     private:
-        /**
-         * @brief Where this device session's file lives.
-         * @return Absolute path to the sealed file, empty when an id is malformed.
-         */
+        /** @brief Where this device session's file lives. @return Absolute path to the sealed file, empty when an id is malformed. */
         static QString pathFor(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId);
     };
 

@@ -1,6 +1,6 @@
 /**
  * @file SyncLogController.h
- * @brief The account's sync log on this device: what it writes, what it reads, and what it hands a sibling (17d-2).
+ * @brief The account's sync log on this device: what it writes, what it reads, and what it hands a sibling.
  * @author SashexSRB
  *
  * Every linked device appends sealed entries to the account's log on the
@@ -177,7 +177,7 @@ public:
     bool gapsVisible() const { return gapsVisible_; }
     /** @return Whether a whole read of the log finished since start (a recovering device's restore is done then). */
     bool hasReadOnce() const { return readOnce_; }
-    /** @return The rows this device could not open, by seq, with when it first met each (17d-3). */
+    /** @return The rows this device could not open, by seq, with when it first met each. */
     const QMap<qint64, qint64>& unreadableRows() const { return unreadable_; }
 
     /** @brief For the UI harness: shows the state as given, without a server. */
@@ -220,13 +220,13 @@ public slots:
 
     /**
      * @brief Start over on this device: the server's log goes with it, so does what was kept of it. Also
-     *        before a recovery with a backup code adds this device (17d-3): it reads the log from its start.
+     *        before a recovery with a backup code adds this device: it reads the log from its start.
      */
     void forgetLog();
 
     /**
      * @brief The account's list a recovery with a backup code was checked against, when it took a device off
-     *        to make room (17d-3).
+     *        to make room.
      *
      * The list this device joins no longer has that device, yet it was on a verified list: what it wrote
      * counts as any removed device's does. A seed (takeSeed()) of those devices, none removed: the one
@@ -235,7 +235,7 @@ public slots:
     void takeRecoveryList(const QStringList& deviceIds);
 
     /**
-     * @brief Who wrote to the log, as the keyring wrap or the link transfer says it (SyncGate::Seed, 17d-3).
+     * @brief Who wrote to the log, as the keyring wrap or the link transfer says it (SyncGate::Seed).
      *
      * A device that joins after a removal cannot learn the removed device from the list it joins;
      * the seed names it, with where it was removed, so its earlier rows count here as on any device
@@ -249,13 +249,13 @@ public slots:
     QJsonObject gateSeed() const;
 
     /**
-     * @brief The account keys here changed (a sibling's account-keys marker, 17d-3): rows that did not open
+     * @brief The account keys here changed (a sibling's account-keys marker): rows that did not open
      *        are read again from the first of them.
      */
     void onKeysChanged();
 
     /**
-     * @brief Another of the account's devices holds no SK of @p version either (its keys-none marker, 17d-3):
+     * @brief Another of the account's devices holds no SK of @p version either (its keys-none marker):
      *        rows under it may go Stale (SyncGate::goesStale()) even when it is newer than the ring here.
      */
     void onKeysAbsent(quint32 version);
@@ -267,7 +267,7 @@ signals:
     /** @brief A gap opened or closed. */
     void gapsChanged(bool visible);
     /**
-     * @brief How far the first whole read since start is (17d-3: a recovering device's progress).
+     * @brief How far the first whole read since start is.
      * @param bytesRead Bytes of entries read so far.
      * @param bytesTotal What the log holds on the server, entries and pinned files (0 when not known).
      */
@@ -295,8 +295,8 @@ private:
         QByteArray link;
         qint64 blobBytes = 0;
         bool rejected = false;         ///< Did not open or check: skipped (its counter stays missing).
-        bool unopened = false;         ///< No SK held here opens it (17d-3: counted toward the week's rule).
-        bool missingSk = false;        ///< No SK of its version is held here at all (17d-3: asked of a sibling).
+        bool unopened = false;         ///< No SK held here opens it.
+        bool missingSk = false;        ///< No SK of its version is held here at all.
         quint32 rowSkv = 0;            ///< The version the row names, opened or not.
         bool ahead = false;            ///< Stamped more than a day ahead: its link counts, its content does not.
     };

@@ -1,6 +1,6 @@
 /**
  * @file CPace.h
- * @brief Password-authenticated key exchange over ristretto255, for linking a device (17d).
+ * @brief Password-authenticated key exchange over ristretto255, for linking a device.
  * @author SashexSRB
  *
  * The new device shows six words; the user types them on a device already
@@ -26,10 +26,7 @@
 
 namespace synapsys::crypto {
 
-    /**
-     * @class CPace
-     * @brief One run of the exchange, for one side. Not reusable: start() once, finish() once.
-     */
+    /** @brief One run of the exchange, for one side. Not reusable: start() once, finish() once. */
     class CPace {
     public:
         /** @brief Which side of the link this is; the shares are ordered by it. */

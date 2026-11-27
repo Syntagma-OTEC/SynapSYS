@@ -15,10 +15,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class IDmKeyStore
-     * @brief Read access to this account's prekey private keys.
-     */
+    /** @brief Read access to this account's prekey private keys. */
     class IDmKeyStore {
     public:
         /** @brief Virtual, because implementations are owned through this type. */

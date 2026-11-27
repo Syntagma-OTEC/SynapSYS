@@ -359,7 +359,7 @@ void DmSessionController::declineHeld(const QString& userId) {
     if (!held) return;
     store.drop(userId);
 
-    // From a linked server, Delete is silent (17g-2a decision 13): the home server drops its row and relays
+    // From a linked server, Delete is silent: the home server drops its row and relays
     // nothing, so the sender never learns it was seen.
     socketManager_->sendDmRequestReject(userId, held->fromDeviceId);
     if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestAnswered(userId, false));
@@ -893,7 +893,7 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
     // A device session from a linked server's person only for a conversation held here; any other is a request,
     // held like one.
     if (r.device && network::peer::isRemote(fromUserId) && !dmconv::exists(session_->dmAccountId(), fromUserId, ownUserId())) {
-        // ... except while this account's own request to them is out (another own device sent it, 17g-3 E2E) or the
+        // ... except while this account's own request to them is out (another own device sent it) or the
         // home server closed the conversation here: then it is kept until their accept makes the conversation, and
         // completed then, as on a first acceptance. Never a Requests card (nor a hidden row) for it.
         if (!pendingOutgoingDmRequests_.contains(fromUserId)) restorePendingFirst(fromUserId);
@@ -1450,7 +1450,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
 
     // A linked server's person accepted a request another own device sent, and this device holds none of it (its
     // peer-pending word missed, or came after the sync log made the conversation): the conversation starts here as on
-    // a first acceptance, and this device sets up its own sessions with their devices (17g-3 E2E).
+    // a first acceptance, and this device sets up its own sessions with their devices.
     const QString account = session_->dmAccountId();
     if (plexuspeople::acceptWithoutRequestHere(network::peer::isRemote(fromUserId), network::peer::isUnanswered(fromUserId),
                                                dmconv::exists(account, fromUserId, ownUserId()), DmSessionStore::existsAny(account, fromUserId),
@@ -1488,7 +1488,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
             refreshVerifiedBadge(fromUserId);
         }
 
-        // One's other devices: the request is over there too (they hold it as pending, 17g-2b).
+        // One's other devices: the request is over there too (they hold it as pending).
         if (p.remote && network::peer::isRemote(fromUserId)) emit remotePendingChanged(fromUserId, false);
         emit conversationSessionStateChanged(fromUserId, DmConversationsModel::SessionState::Active);
         emit dmSessionEstablished(fromUserId, p.ephemeral);
@@ -1801,7 +1801,7 @@ void DmSessionController::clearPendingRequests() {
     unlistedSessions_.clear();
 }
 
-// --- Linked servers (Plexus, 17g-2) ---
+// --- Linked servers (Plexus) ---
 
 void DmSessionController::lookupRemote(const QString& name, const QString& alias) {
     askRemote(name, alias, QByteArray(), QByteArray());
@@ -1927,8 +1927,8 @@ void DmSessionController::onPlexusLookupAnswered(const QJsonObject& obj) {
         return;
     }
 
-    // Not found opens the same pending conversation a found one does (the client never tells: 17g-2a decision 12,
-    // 17g-2b); the others are said.
+    // Not found opens the same pending conversation a found one does (the client never tells);
+    // the others are said.
     if (l.status == dmwire::Lookup::Status::NotFound) {
         setUpUnanswered(asked.name, asked.alias);
         return;
@@ -2133,7 +2133,7 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle, bool quiet) 
         return;
     }
 
-    // Talked to already, or a request on its way: that conversation (a friend request goes in it, 17h).
+    // Talked to already, or a request on its way: that conversation (a friend request goes in it).
     if (dmconv::exists(account, peer, ownUserId()) || pendingOutgoingDmRequests_.contains(peer)) {
         if (quiet) friendDone(dmwire::Lookup::Status::Found, peer);
         else emit conversationOpenRequested(peer);
@@ -2266,7 +2266,7 @@ bool DmSessionController::sendRemoteFirst(const QString& peer, const QJsonObject
         return false;
     }
 
-    // Sent, kept as sent (with the device requests, for a Retry of the first message, 17g-2b): an accept after a
+    // Sent, kept as sent (with the device requests, for a Retry of the first message): an accept after a
     // restart still completes it, and the row stays a request till then.
     QList<DmSessionStore::FirstPart> kept;
     for (auto part = it->remoteParts.constBegin(); part != it->remoteParts.constEnd(); ++part)
@@ -2451,7 +2451,7 @@ void DmSessionController::previewHeld(const QString& userId, const QByteArray& d
     if (!opened || utils::DmControl::isMarker(opened->body) || !network::peer::isRemote(userId)) {
         if (opened) sodium_memzero(opened->body.data(), static_cast<size_t>(opened->body.size()) * sizeof(QChar));
 
-        // Someone here (17h review L1): a first message that opened and is no friend request is not kept (no preview,
+        // Someone here: a first message that opened and is no friend request is not kept (no preview,
         // nothing read on accepting); the request stays an ordinary held one. One that could not be opened is kept, as
         // it may still be one.
         if (opened && !friendRequest && !network::peer::isRemote(userId)) {

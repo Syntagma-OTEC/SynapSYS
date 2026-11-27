@@ -105,7 +105,7 @@ namespace synapsys::utils::AudioSniff {
 
     /**
      * @return How long an ID3v2 tag at the start of @p head is, its header and
-     * footer counted; 0 for none, -1 for one that is not well formed.
+     *         footer counted; 0 for none, -1 for one that is not well formed.
      */
     inline qint64 leadingTag(const QByteArray& head) {
         if (head.size() < 10 || !head.startsWith("ID3")) return 0;

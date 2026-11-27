@@ -1,6 +1,6 @@
 /**
  * @file DeviceIdentity.h
- * @brief This device's id, name and platform for one account (linked devices, 17d).
+ * @brief This device's id, name and platform for one account (linked devices).
  * @author SashexSRB
  *
  * Every device an account runs on has a key of its own (Ed25519), made once,
@@ -28,19 +28,13 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DeviceIdentity
-     * @brief Loads, creates and renames the device file of an account.
-     */
+    /** @brief Loads, creates and renames the device file of an account. */
     class DeviceIdentity {
     public:
         /** @brief Longest device name, in characters. */
         static constexpr int kMaxNameLength = 64;
 
-        /**
-         * @struct Device
-         * @brief What the device file holds.
-         */
+        /** @brief What the device file holds. */
         struct Device {
             QString deviceId;        ///< 32 lower-case hex digits, deviceIdFor(signPublicKey).
             QString name;            ///< What the user calls this device; may be empty.
@@ -98,15 +92,10 @@ namespace synapsys::network {
          */
         static bool setName(const QString& accountId, const QByteArray& masterKey, const QString& name);
 
-        /**
-         * @brief Deletes the device file (Start over, or a removed device erasing its material).
-         */
+        /** @brief Deletes the device file (Start over, or a removed device erasing its material). */
         static void remove(const QString& accountId);
 
-        /**
-         * @brief The platform this build runs on, from QSysInfo.
-         * @return "linux", "windows", "macos" or "other".
-         */
+        /** @brief The platform this build runs on, from QSysInfo. @return "linux", "windows", "macos" or "other". */
         static QString currentPlatform();
 
         /**

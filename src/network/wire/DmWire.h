@@ -1,6 +1,6 @@
 /**
  * @file DmWire.h
- * @brief The protocol-54 DM frames as the client reads and writes them (linked devices, 17d).
+ * @brief The protocol-54 DM frames as the client reads and writes them.
  * @author SashexSRB
  */
 
@@ -35,8 +35,8 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @return Whether @p id names a person: a userId of this server, or the store key of someone on a linked
-     * server (PeerRef.h). Frames from linked servers have their ids turned into store keys by normalize()
-     * before anything reads them; nothing else ever is one.
+     *         server (PeerRef.h). Frames from linked servers have their ids turned into store keys by normalize()
+     *         before anything reads them; nothing else ever is one.
      */
     inline bool isPeer(const QString& id) {
         return network::peer::isKey(id);
@@ -156,7 +156,7 @@ namespace synapsys::controller::dmwire {
      * @param messageId For an edit, the message it changes; empty for a send.
      * @param sendId For someone on a linked server: the send's id the status names; empty otherwise.
      * @param files For someone on a linked server: the attachment ids its server pushes before it; only with a
-     * send id, never more than 10, left out when empty.
+     *        send id, never more than 10, left out when empty.
      */
     inline QJsonObject envelope(const QString& toUserId, qint64 timestampMs, const crypto::DmMessageCrypto::Encrypted& body,
                                 const QJsonArray& keys, quint32 listVersion, quint32 ownListVersion,
@@ -314,7 +314,7 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief Whether a list answer is the server's: its signature verifies under @p serverKey, and its
-     * `log` proves the list in the key log under a head signed by the same key.
+     *        `log` proves the list in the key log under a head signed by the same key.
      *
      * One without the proof, or with a bad one, is refused as one with a bad signature is.
      */
@@ -427,7 +427,7 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief Addresses an outgoing frame to a person: the userId into @p userField, and for someone on a linked
-     * server their server's fingerprint into @p serverField. A local frame keeps its pre-60 shape exactly.
+     *        server their server's fingerprint into @p serverField. A local frame keeps its pre-60 shape exactly.
      * @param obj The frame; changed in place.
      * @param peerKey The person's store key.
      * @param fingerprint Their server's fingerprint (64 hex) when they are remote; ignored for a local key.
@@ -464,8 +464,8 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief The first message a request to someone on a linked server carries (DM_REQUEST.first): DM_MESSAGE_SEND's
-     * envelope without its recipient. Their server hands each device of theirs its own key; the home server
-     * makes the copies for one's own other devices, once per send id.
+     *        envelope without its recipient. Their server hands each device of theirs its own key; the home server
+     *        makes the copies for one's own other devices, once per send id.
      * @param sendId The send's id.
      * @param timestampMs The send time.
      * @param body The sealed body.
@@ -527,9 +527,9 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief What a held request's preview shows of its first message (board PlexusRequest: "Links and pictures stay
-     * hidden until you accept"): pictures and videos as @p picture, files and sounds as @p file, link cards,
-     * replies and forwards left out, mentions as "@" / "#", control characters gone, one line, at most
-     * @p maxChars. A link typed in the text stays text (the row draws it plain, never clickable).
+     *        hidden until you accept"): pictures and videos as @p picture, files and sounds as @p file, link cards,
+     *        replies and forwards left out, mentions as "@" / "#", control characters gone, one line, at most
+     *        @p maxChars. A link typed in the text stays text (the row draws it plain, never clickable).
      */
     inline QString previewText(const QString& body, const QString& picture, const QString& file, int maxChars) {
         static const QRegularExpression token(QStringLiteral("<(img|video|file|audio|link|reply|fwd|sticker):[^<>\\n]*>"));

@@ -168,7 +168,7 @@ public:
 
     /**
      * @brief Shows or hides the gap banner over a kept conversation: entries of another
-     * device of the account the server has not handed over yet. Never closes the composer.
+     *        device of the account the server has not handed over yet. Never closes the composer.
      */
     void setSyncGapShown(bool shown);
 

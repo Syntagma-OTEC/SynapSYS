@@ -51,7 +51,7 @@ namespace {
     /**
      * @return A post's text from a frame as it came, at most kTextMax UTF-16 units as the server and the composer count
      *; anything longer is refused whole, never cut (the text is signed: a cut one could not
-     * verify, and a longer one costs memory and layout in every list it is held in).
+     *         verify, and a longer one costs memory and layout in every list it is held in).
      */
     QString textOf(const QJsonValue& v) {
         if (!v.isString()) return {};
@@ -976,7 +976,7 @@ QJsonObject opBody(const WaitingOp& op) {
 }
 
 namespace {
-    /** @return Whether a protocol 65 act read back has the fields its op needs (the 17g-5 ones are checked by the caller). */
+    /** @return Whether a protocol 65 act read back has the fields its op needs (the first ones are checked by the caller). */
     bool waitingShapeOk(const WaitingOp& op) {
         if (!op.files.isEmpty() && op.op != QLatin1String("post") && op.op != QLatin1String("edit") && op.op != QLatin1String("reply"))
             return false;

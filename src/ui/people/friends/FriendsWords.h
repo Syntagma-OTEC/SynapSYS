@@ -56,8 +56,8 @@ namespace synapsys::ui::friends {
 
     /**
      * @return The line under a friend's name: their presence here ("Online", "Idle", "Offline"); for a linked server's
-     * friend, whether they share it ("Away · shares their status with you", "basalt · status not shared"); or
-     * what keeps them out of reach ("kestrel is not linked any more", "quarry changed its key · …", "Account gone").
+     *         friend, whether they share it ("Away · shares their status with you", "basalt · status not shared"); or
+     *         what keeps them out of reach ("kestrel is not linked any more", "quarry changed its key · …", "Account gone").
      */
     QString subLine(const Friend& f);
 

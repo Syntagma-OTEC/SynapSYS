@@ -304,7 +304,7 @@ std::optional<SyncKeys::Family> SyncKeys::family(const QString& key) {
         case Family::Verified:
         case Family::Agree:
         case Family::Hint:
-            // A DM peer: on this server, or on a linked one (PeerRef.h, 17g-2).
+            // A DM peer: on this server, or on a linked one (PeerRef.h).
             if (!isDecimal(a) && !peer::isRemote(a)) return std::nullopt;
             break;
         case Family::DevName:

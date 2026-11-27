@@ -41,7 +41,7 @@ public:
      * @param text The message, already translated; empty for the spinner alone.
      * @param delayMs How long to wait first.
      * @param fadeIn Whether it fades in over what it covers, or is there at once,
-     * for a target that must never be seen before it is ready.
+     *        for a target that must never be seen before it is ready.
      */
     void start(const QString& text, int delayMs = 250, bool fadeIn = true);
 

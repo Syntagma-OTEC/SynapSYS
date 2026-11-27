@@ -40,7 +40,7 @@ namespace synapsys::voice {
      * unanswered and never counts against kMaxConnections; with it, the token
      * is taken off again before the request goes upstream.
      *
-     * Home mode (17g-4, openHome()): a DM call hosted by a linked server. There
+     * Home mode (openHome()): a DM call hosted by a linked server. There
      * is no upstream to dial: each connection the SDK makes becomes one channel
      * of PLEXUS_CALL_TUNNEL frames to the home server (conn 1 to 4), which
      * carries it over the link to the host's LiveKit. The request head is

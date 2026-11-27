@@ -58,7 +58,7 @@ public:
 
     /**
      * @brief Draws a thread's row as a line from its channel turning into its name, and a channel with
-     * threads with the start of that line; anything else as the theme does.
+     *        threads with the start of that line; anything else as the theme does.
      */
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
@@ -81,8 +81,8 @@ private:
 
     /**
      * @brief A channel's row as every channel list draws it, over its
-     * fill: the glyph 8 px into the row's box, the name 8 px after it, elided 8 px (plus @p reserved) before the
-     * box's right end.
+     *        fill: the glyph 8 px into the row's box, the name 8 px after it, elided 8 px (plus @p reserved) before the
+     *        box's right end.
      * @param painter The row's painter.
      * @param box The row's box, as its fill or its chosen mark covers it.
      * @param glyph The channel's kind, kChannelGlyph px.
@@ -108,7 +108,7 @@ private:
 
     /**
      * @brief A category's row is shorter than a channel's, its name centred in it; a voice
-     * channel with people in its call is taller, by the row of their faces.
+     *        channel with people in its call is taller, by the row of their faces.
      */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 

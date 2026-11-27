@@ -55,7 +55,7 @@ namespace synapsys::controller {
 
         /**
          * @brief A list's columns, in order, as ids and names, for picking one in a trigger or a step: asked of the
-         * server, opened with the list's key, and handed to @p done; nothing if it cannot be read.
+         *        server, opened with the list's key, and handed to @p done; nothing if it cannot be read.
          */
         void listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done);
 
@@ -84,7 +84,7 @@ namespace synapsys::controller {
 
         /**
          * @return The commands the user may use in a channel, as last heard; asks again when it is
-         * older than half a minute, and commandsReceived() tells when the answer is in.
+         *         older than half a minute, and commandsReceived() tells when the answer is in.
          */
         QJsonArray commands(quint64 channelId);
 

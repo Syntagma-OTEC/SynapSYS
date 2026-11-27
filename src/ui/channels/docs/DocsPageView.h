@@ -82,7 +82,7 @@ public:
 
     /**
      * @brief What selected text offers besides copying: a comment, if @p comment; and when @p suggesting, a
-     * suggested change too, offered as soon as text is selected.
+     *        suggested change too, offered as soon as text is selected.
      */
     void setCommenting(bool comment, bool suggesting);
 

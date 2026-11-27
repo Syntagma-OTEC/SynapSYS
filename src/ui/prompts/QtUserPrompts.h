@@ -78,10 +78,10 @@ private:
      * @brief Shows a question and waits for its answer.
      * @param dialog The question; deleted with its overlay.
      * @param wire Connects whatever reads the answer, given the object to use as
-     * the connections' context: it lives exactly as long as the wait, so
-     * nothing connected through it can outlive the caller's frame.
+     *        the connections' context: it lives exactly as long as the wait, so
+     *        nothing connected through it can outlive the caller's frame.
      * @return What the dialog finished with: the button for a QMessageBox, Accepted
-     * or Rejected otherwise; 0 when dismissed or not shown.
+     *         or Rejected otherwise; 0 when dismissed or not shown.
      */
     int ask(QDialog* dialog, const std::function<void(QObject* context)>& wire = {});
 

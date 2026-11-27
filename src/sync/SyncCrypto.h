@@ -1,6 +1,6 @@
 /**
  * @file SyncCrypto.h
- * @brief Keys, seal and tag of the account's sync log entries (linked devices, 17d-2).
+ * @brief Keys, seal and tag of the account's sync log entries (linked devices).
  * @author SashexSRB
  *
  * Every key comes from the account's sync key SK (AccountKeys.h) of the
@@ -49,10 +49,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class SyncCrypto
-     * @brief KDFs, seal/open, tag and padding buckets of the sync log; stateless.
-     */
+    /** @brief KDFs, seal/open, tag and padding buckets of the sync log; stateless. */
     class SyncCrypto {
     public:
         /** @brief Size of every key and hash, in bytes. */
@@ -94,10 +91,7 @@ namespace synapsys::network {
         /** @return Whether @p kind is one of the four kinds. */
         static bool isKind(int kind);
 
-        /**
-         * @struct Envelope
-         * @brief What the seal binds besides the plaintext: the server-visible fields of the row.
-         */
+        /** @brief What the seal binds besides the plaintext: the server-visible fields of the row. */
         struct Envelope {
             QByteArray serverKey;        ///< The pinned identity key of the account's server.
             QString userId;              ///< The account, as its decimal id.

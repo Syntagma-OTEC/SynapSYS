@@ -1,6 +1,6 @@
 /**
  * @file FirstContactParts.h
- * @brief The pieces first contact (Phase 17b-1) shows in more than one place: the words grid and the QR code.
+ * @brief The pieces first contact shows in more than one place: the words grid and the QR code.
  * @author SashexSRB
  */
 

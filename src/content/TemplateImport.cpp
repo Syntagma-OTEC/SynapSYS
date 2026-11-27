@@ -116,7 +116,7 @@ namespace {
 
     /**
      * @return @p text as the server will keep it: on one line, without controls or invisible format
-     * characters (bidirectional overrides, zero-width joiners), cut to @p max; counts a cut in @p shortened.
+     *         characters (bidirectional overrides, zero-width joiners), cut to @p max; counts a cut in @p shortened.
      */
     QString cleaned(const QString& text, int max, int& shortened) {
         QString out = synapsys::text::withoutControls(text).simplified();
@@ -140,7 +140,7 @@ namespace {
 
     /**
      * @return Whether two sets say the same about the same roles, in any order, looking only at the
-     * bits of @p meaningful: an entry that says nothing there is as good as none.
+     *         bits of @p meaningful: an entry that says nothing there is as good as none.
      */
     bool sameIn(const QVector<tmpl::PlanOverwrite>& a, const QVector<tmpl::PlanOverwrite>& b, quint64 meaningful) {
         const auto said = [meaningful](const QVector<tmpl::PlanOverwrite>& list) {
@@ -300,7 +300,7 @@ namespace {
     /** @brief Reads a SynapSYS template: a plan as the server takes one, checked as strictly, and its forums. */
     /**
      * @brief Puts a Roles page's role references through @p to; one it gives nothing for leaves the page, a group
-     * left with none goes, and an "up to" that no longer holds back becomes "any of them".
+     *        left with none goes, and an "up to" that no longer holds back becomes "any of them".
      * @param check Whether it must read as a page the server takes; roles named by reference never do.
      * @return The page, or empty when it is not one or nothing is left of it.
      */

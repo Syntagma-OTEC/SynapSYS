@@ -35,10 +35,7 @@
 
 namespace synapsys::crypto {
 
-    /**
-     * @class FileCrypto
-     * @brief Seals and opens file blobs, a segment at a time.
-     */
+    /** @brief Seals and opens file blobs, a segment at a time. */
     class FileCrypto {
     public:
         /** @brief Plain bytes per segment; the last may be shorter. */
@@ -53,10 +50,7 @@ namespace synapsys::crypto {
         /** @brief Length of a key. */
         static constexpr int kKeyBytes = 32;
 
-        /**
-         * @brief Told how far a seal or an open has got.
-         * @return false to stop it.
-         */
+        /** @brief Told how far a seal or an open has got. @return false to stop it. */
         using Progress = std::function<bool(qint64 done, qint64 total)>;
 
         /** @return A new random key. */
@@ -124,7 +118,6 @@ namespace synapsys::crypto {
     };
 
     /**
-     * @class SealedFileReader
      * @brief Reads a sealed file on disk as the plain file it holds.
      *
      * Random access and read-only: a read decrypts the segments it touches,
@@ -139,7 +132,6 @@ namespace synapsys::crypto {
          * @brief Sets the reader up; nothing is read until it is opened.
          * @param path The sealed file.
          * @param key Its key.
-         * @param parent Owner.
          */
         SealedFileReader(const QString& path, const QByteArray& key, QObject* parent = nullptr);
 

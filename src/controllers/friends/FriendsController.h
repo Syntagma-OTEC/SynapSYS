@@ -1,20 +1,20 @@
 /**
  * @file FriendsController.h
- * @brief Friends (Phase 17h): mutual friends on this server and across Plexus, kept only on this account's devices.
+ * @brief Friends: mutual friends on this server and across Plexus, kept only on this account's devices.
  * @author SashexSRB
  *
  * - A friend request and its answer are sealed DM message kinds on the ordinary DM path (this server's DMs, or a
- * linked server's through Plexus), so the request gate and "Requests from other servers" cover them. Accepting
- * pins both sides' keys as a contact link does; compared safety words mark the friend Verified.
+ *   linked server's through Plexus), so the request gate and "Requests from other servers" cover them. Accepting
+ *   pins both sides' keys as a contact link does; compared safety words mark the friend Verified.
  * - The list (friends, pending both ways, nicknames, status sharing) lives in the sealed sync log as one friends
- * record, so every linked device has it and no server learns it.
+ *   record, so every linked device has it and no server learns it.
  * - A friend's messages land in DMs, never in Requests; "Only friends" lets friend requests through and nothing else.
- * The client applies both itself: servers only see ordinary DMs.
+ *   The client applies both itself: servers only see ordinary DMs.
  * - Presence: friends on this server show the presence the server already shares. A friend on another server shows
- * online, away or offline only when they turned sharing on for this account (sealed presence messages, each valid for
- * a while; none fresh means offline). Sharing is off for every friend until turned on, per friend.
+ *   online, away or offline only when they turned sharing on for this account (sealed presence messages, each valid for
+ *   a while; none fresh means offline). Sharing is off for every friend until turned on, per friend.
  * - Remove friend is silent; Block also removes the friendship. A friend whose server is no longer linked, or whose
- * account is gone, stays listed with that state until removed.
+ *   account is gone, stays listed with that state until removed.
  *
  * The UI (Friends page, Add friend pop-up, sidebar entry, context menus) only uses this class's public interface.
  */
@@ -151,7 +151,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The friend key of a person as the DM code names them (a store key: a userId here, or "r<tag>-<userId>"
-         * for a linked server's person): "<fp>/<userId>"; empty when their server is not known.
+         *        for a linked server's person): "<fp>/<userId>"; empty when their server is not known.
          */
         virtual QString keyOfPeer(const QString& peerKey) const { Q_UNUSED(peerKey) return QString(); }
 

@@ -328,7 +328,7 @@ public:
 
     /**
      * @brief Answers mode, for a question and answer forum's post: every reply is an answer that
-     * stands on its own, under no day, and says its votes (AnswerVotesRole).
+     *        stands on its own, under no day, and says its votes (AnswerVotesRole).
      */
     void setAnswers(bool on);
 

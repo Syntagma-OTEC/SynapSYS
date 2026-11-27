@@ -1,6 +1,6 @@
 /**
  * @file AccountKeys.h
- * @brief The account's sync key and code key, shared by its devices (linked devices, 17d).
+ * @brief The account's sync key and code key, shared by its devices (linked devices).
  * @author SashexSRB
  *
  * SK (sync key) and CK (code key) are 32 random bytes each, made by the
@@ -10,16 +10,16 @@
  * for the first device's). Two different pairs of one version settle on the
  * one whose BLAKE2b-256 over sk || ck is lower, on every device alike. The
  * device that made a pair sends it to the others until each acknowledges it
- * (unacked, kept with the pair, never sent). 17d-1 keeps and moves them; the sync log (17d-2) and server-held
- * code wraps (17d-3) are what use them.
+ * (unacked, kept with the pair, never sent). Linking keeps and moves them; the sync log and server-held
+ * code wraps are what use them.
  *
- * Keyring (17d-2): every SK the device ever held stays, so sync log entries
+ * Keyring: every SK the device ever held stays, so sync log entries
  * sealed under an older one (their skv) still open. The file holds the current
- * pair at the top level, as 17d-1 wrote it, and the older SKs under "ring":
+ * pair at the top level, as older files have it, and the older SKs under "ring":
  *
  *   {sk, ck, version, unacked?, ring?: [{sk, version}, ...]}   newest first
  *
- * A 17d-1 file (no ring) reads unchanged. replace() moves the current SK into
+ * An older file (no ring) reads unchanged. replace() moves the current SK into
  * the ring; import() keeps the held ring and adds the SK it replaces, and of
  * two pairs of one version the one not kept goes in too (an entry sealed
  * under it still opens: sksFor()). The link transfer sends the file as it is
@@ -43,10 +43,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class AccountKeys
-     * @brief Creates, loads, replaces and imports the account keys.
-     */
+    /** @brief Creates, loads, replaces and imports the account keys. */
     class AccountKeys {
     public:
         /** @brief Size of each key, in bytes. */
@@ -55,19 +52,13 @@ namespace synapsys::network {
         /** @brief Most older SKs kept (one per device removal; far more than an account sees). */
         static constexpr int kMaxRing = 256;
 
-        /**
-         * @struct OldSk
-         * @brief An SK the account held before, by the version it had.
-         */
+        /** @brief An SK the account held before, by the version it had. */
         struct OldSk {
             QByteArray sk;        ///< 32 bytes.
             quint32 version = 0;  ///< From 1.
         };
 
-        /**
-         * @struct Keys
-         * @brief One generation of the pair. Wipe with wipe() when done.
-         */
+        /** @brief One generation of the pair. Wipe with wipe() when done. */
         struct Keys {
             QByteArray sk;        ///< Sync key, 32 bytes.
             QByteArray ck;        ///< Code key, 32 bytes.
@@ -100,10 +91,7 @@ namespace synapsys::network {
          */
         static Keys create(const QString& accountId, const QByteArray& masterKey);
 
-        /**
-         * @brief The stored pair.
-         * @return It, or an invalid one when absent, damaged or under another key.
-         */
+        /** @brief The stored pair. @return It, or an invalid one when absent, damaged or under another key. */
         static Keys load(const QString& accountId, const QByteArray& masterKey);
 
         /**
@@ -122,7 +110,7 @@ namespace synapsys::network {
                             const QStringList& unacked = {});
 
         /**
-         * @brief The pair replace() would make, without storing it (17d-3: the codes wrap it before it is kept).
+         * @brief The pair replace() would make, without storing it.
          *
          * A device removal makes the new backup codes first, and they carry
          * wraps of the new code key: the pair is made here, wrapped, and
@@ -143,10 +131,7 @@ namespace synapsys::network {
          */
         static bool install(const QString& accountId, const QByteArray& masterKey, const Keys& keys);
 
-        /**
-         * @brief A device says it holds the pair of @p version: it is sent to it no more.
-         * @return Whether anything changed.
-         */
+        /** @brief A device says it holds the pair of @p version: it is sent to it no more. @return Whether anything changed. */
         static bool acknowledge(const QString& accountId, const QByteArray& masterKey, const QString& deviceId,
                                 quint32 version);
 
@@ -173,7 +158,7 @@ namespace synapsys::network {
          * a ring that comes with @p keys (fromJson() of toJson(keys, true)).
          *
          * @param ringGrew Set to whether the device holds an SK it did not hold before (a new pair, or
-         *        the ring of an older one): entries that did not open may now (17d-3). May be nullptr.
+         *        the ring of an older one): entries that did not open may now. May be nullptr.
          * @return true when the device now holds a pair of that version (taken or kept);
          *         false when the pair is invalid, older, or could not be written.
          */

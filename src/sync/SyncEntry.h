@@ -1,6 +1,6 @@
 /**
  * @file SyncEntry.h
- * @brief One entry of the account's sync log, its clock and its item keys (linked devices, 17d-2).
+ * @brief One entry of the account's sync log, its clock and its item keys (linked devices).
  * @author SashexSRB
  *
  * An entry is what one device wrote about one item, sealed by SyncCrypto. Its
@@ -53,10 +53,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @struct Hlc
-     * @brief A hybrid logical clock value: {ms, n, d}.
-     */
+    /** @brief A hybrid logical clock value: {ms, n, d}. */
     struct Hlc {
         qint64 ms = 0;   ///< Wall time in ms, never behind the last value seen.
         quint32 n = 0;   ///< Counter within one ms.
@@ -78,10 +75,7 @@ namespace synapsys::network {
         bool operator<(const Hlc& o) const { return compare(*this, o) < 0; }
     };
 
-    /**
-     * @class HlcClock
-     * @brief One device's clock: hands out values that only go up (unless the last ran far ahead, see tick()).
-     */
+    /** @brief One device's clock: hands out values that only go up (unless the last ran far ahead, see tick()). */
     class HlcClock {
     public:
         /** @param deviceId This device (32 lower-case hex). */
@@ -121,10 +115,7 @@ namespace synapsys::network {
         Hlc last_;
     };
 
-    /**
-     * @class SyncEntry
-     * @brief The plaintext of one log entry: parse, serialize, hash, compare.
-     */
+    /** @brief The plaintext of one log entry: parse, serialize, hash, compare. */
     class SyncEntry {
     public:
         /** @brief Size of the previous-entry hash, in bytes. */
@@ -133,10 +124,7 @@ namespace synapsys::network {
         /** @brief Largest counter (JSON carries integers exactly up to 2^53). */
         static constexpr quint64 kMaxCounter = 9007199254740992ULL;
 
-        /**
-         * @struct Head
-         * @brief Where one writing device's chain stands: its last counter and that entry's hash.
-         */
+        /** @brief Where one writing device's chain stands: its last counter and that entry's hash. */
         struct Head {
             quint64 c = 0;    ///< 0 for nothing yet.
             QByteArray hash;  ///< BLAKE2b-256 of entry c's plaintext; empty while c is 0.
@@ -145,10 +133,7 @@ namespace synapsys::network {
             bool operator!=(const Head& o) const { return !(*this == o); }
         };
 
-        /**
-         * @struct Draft
-         * @brief What to write, before a chain gives it a counter: key, value, kind and once.
-         */
+        /** @brief What to write, before a chain gives it a counter: key, value, kind and once. */
         struct Draft {
             QString key;
             QJsonValue value;                               ///< Null deletes.
@@ -212,10 +197,7 @@ namespace synapsys::network {
 
     };
 
-    /**
-     * @namespace SyncKeys
-     * @brief Item keys: build, check, take apart.
-     */
+    /** @brief Item keys: build, check, take apart. */
     namespace SyncKeys {
 
         /** @brief The key families; see the file comment. */
@@ -236,10 +218,7 @@ namespace synapsys::network {
         /** @return Whether @p key is valid and of a message family. */
         bool isMessageKey(const QString& key);
 
-        /**
-         * @struct MessageRef
-         * @brief The conversation and message a message key names.
-         */
+        /** @brief The conversation and message a message key names. */
         struct MessageRef {
             Family family = Family::Msg;
             QString peerUserId;

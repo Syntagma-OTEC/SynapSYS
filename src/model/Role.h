@@ -116,7 +116,7 @@ namespace synapsys::model {
         ShareScreen         = 1ull << 45,  ///< Show a screen or a window in a streaming channel.
         Camera              = 1ull << 46,  ///< Show one's camera in a streaming channel.
 
-        // Threads (Phase 15i): moderating them, apart from their messages.
+        // Threads: moderating them, apart from their messages.
         ManagePublicThreads = 1ull << 47,  ///< Lock, archive, rename, delete and turn into a forum post other people's threads.
         ManagePrivateThreads = 1ull << 48, ///< See every private thread, choose who is in it, and moderate it as the above.
     };

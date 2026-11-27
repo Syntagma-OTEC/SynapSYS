@@ -58,7 +58,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Whether a conversation may take this forward: never one the home server closed; a linked
-         * server's person only while files go to them and each file fits their cap.
+         *        server's person only while files go to them and each file fits their cap.
          * @param check Given the person's store key and the sizes of the files the forward carries (none for words).
          */
         void setDmTargetCheck(std::function<bool(const QString& peer, const QVector<qint64>& fileSizes)> check) {

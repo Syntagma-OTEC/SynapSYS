@@ -26,10 +26,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class VaultRotation
-     * @brief Runs a rotation's sealing on a thread of its own.
-     */
+    /** @brief Runs a rotation's sealing on a thread of its own. */
     class VaultRotation {
     public:
         /**

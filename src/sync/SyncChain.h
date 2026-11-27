@@ -1,6 +1,6 @@
 /**
  * @file SyncChain.h
- * @brief Per writing device, how far its entries have been read, and what is missing (linked devices, 17d-2).
+ * @brief Per writing device, how far its entries have been read, and what is missing (linked devices).
  * @author SashexSRB
  *
  * Every device numbers its own entries from 1 and links each to the one
@@ -46,10 +46,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class SyncChain
-     * @brief Heads, runs and gaps of every writing device the reader has heard of.
-     */
+    /** @brief Heads, runs and gaps of every writing device the reader has heard of. */
     class SyncChain {
     public:
         using Head = SyncEntry::Head;
@@ -71,10 +68,7 @@ namespace synapsys::network {
             Rejected    ///< Does not fit the chain (or is malformed); skip it.
         };
 
-        /**
-         * @struct Range
-         * @brief Missing counters of one device, both ends included.
-         */
+        /** @brief Missing counters of one device, both ends included. */
         struct Range {
             quint64 from = 0;
             quint64 to = 0;
@@ -82,10 +76,7 @@ namespace synapsys::network {
             bool operator==(const Range& o) const { return from == o.from && to == o.to; }
         };
 
-        /**
-         * @struct Run
-         * @brief Entries of one device read past a hole: counters from..to, the first one's p, the last one's hash.
-         */
+        /** @brief Entries of one device read past a hole: counters from..to, the first one's p, the last one's hash. */
         struct Run {
             quint64 from = 0;
             quint64 to = 0;

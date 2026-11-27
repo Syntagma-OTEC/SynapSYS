@@ -20,16 +20,10 @@
 #include <QtGlobal>
 
 namespace synapsys::network {
-    /**
-     * @class PrekeyService
-     * @brief Generates, stores and rotates the prekeys other users hand shake against.
-     */
+    /** @brief Generates, stores and rotates the prekeys other users hand shake against. */
     class PrekeyService {
     public:
-        /**
-         * @struct SignedPrekey
-         * @brief A medium-term prekey, signed by the account's identity.
-         */
+        /** @brief A medium-term prekey, signed by the account's identity. */
         struct SignedPrekey {
             qint64 keyId = 0;        ///< Identifies this prekey to the server and to peers.
             QByteArray publicKey;    ///< X25519 public half, published in the bundle.
@@ -45,20 +39,14 @@ namespace synapsys::network {
             QStringList answered;
         };
 
-        /**
-         * @struct OneTimePrekey
-         * @brief A prekey consumed by a single incoming handshake.
-         */
+        /** @brief A prekey consumed by a single incoming handshake. */
         struct OneTimePrekey {
             qint64 keyId = 0;      ///< Identifies this prekey to the server and to peers.
             QByteArray publicKey;  ///< X25519 public half, published in the bundle.
             QByteArray privateKey; ///< X25519 private half, never leaves the device.
         };
 
-        /**
-         * @struct PrekeyBundle
-         * @brief Everything this account keeps on disk about its own prekeys.
-         */
+        /** @brief Everything this account keeps on disk about its own prekeys. */
         struct PrekeyBundle {
             SignedPrekey currentSpk;                ///< The signed prekey in use.
             SignedPrekey previousSpk;               ///< The one it replaced, still inside its grace period.

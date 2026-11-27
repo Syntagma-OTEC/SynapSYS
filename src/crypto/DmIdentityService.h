@@ -23,16 +23,10 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DmIdentityService
-     * @brief Generates, seals and reopens one account's DM identity.
-     */
+    /** @brief Generates, seals and reopens one account's DM identity. */
     class DmIdentityService {
     public:
-        /**
-         * @struct Identity
-         * @brief Both identity keypairs of one account.
-         */
+        /** @brief Both identity keypairs of one account. */
         struct Identity {
             QByteArray dhPublicKey;    ///< X25519 public half, uploaded to the server.
             QByteArray dhPrivateKey;   ///< X25519 private half, never leaves the device.
@@ -69,7 +63,7 @@ namespace synapsys::network {
         static Identity generateAndStore(const QString& accountId, const QByteArray& masterKey);
 
         /**
-         * @brief Seals a given identity to disk, in place of any there (17d-3: one recovered by a backup code).
+         * @brief Seals a given identity to disk, in place of any there.
          *
          * Overwrites, as generateAndStore() does: callers check that it is not another identity first.
          *

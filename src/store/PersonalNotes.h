@@ -24,10 +24,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class PersonalNotes
-     * @brief The device's notebooks and their notes; one for the whole app.
-     */
+    /** @brief The device's notebooks and their notes; one for the whole app. */
     class PersonalNotes : public QObject {
         Q_OBJECT
 

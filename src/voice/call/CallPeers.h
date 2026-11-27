@@ -43,9 +43,9 @@ namespace synapsys::voice {
          * @brief The store key behind a LiveKit identity.
          * @param identity "u<id>", "u<id>.<device>" or "r<tag>-<id>.<slot>".
          * @param hostTag The hosting server's tag when it is the peer's (its "u" people are remote then); empty when
-         * this server hosts, or in any call that is not across servers.
+         *        this server hosts, or in any call that is not across servers.
          * @param ownTag This server's tag as the host names it, in a hub call hosted elsewhere: this server's
-         * own people come as "r<ownTag>-<id>.<slot>" there and are this server's ids here; empty otherwise.
+         *        own people come as "r<ownTag>-<id>.<slot>" there and are this server's ids here; empty otherwise.
          * @return Their store key; empty for anything else (a remote identity without its slot is nobody too).
          */
         inline QString keyOfIdentity(const QString& identity, const QString& hostTag = {}, const QString& ownTag = {}) {
@@ -95,7 +95,7 @@ namespace synapsys::voice {
 
         /**
          * @brief The caller's choice: its own server when it has voice and the peer's server a relay, else the peer's
-         * when it hosts and the own server has a relay, else no call at all.
+         *        when it hosts and the own server has a relay, else no call at all.
          * @param own What the caller's server offers (login profile).
          * @param theirs What the peer's server offers to this one (PEERS).
          */

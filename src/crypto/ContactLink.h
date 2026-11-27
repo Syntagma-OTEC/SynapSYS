@@ -1,6 +1,6 @@
 /**
  * @file ContactLink.h
- * @brief Contact links, identity fingerprints and safety words (Phase 17b-1).
+ * @brief Contact links, identity fingerprints and safety words.
  * @author SashexSRB
  *
  * A first conversation cannot be verified from nothing: the server hands
@@ -9,10 +9,10 @@
  * is and pins both their DM identity and the server's identity. Two forms,
  * both read forever:
  *
- *     synapsys://<host[:port]>/u/<username>#<identity fp>.<server fp>     (17b: by address)
- *     synapsys://dm/<username>@<label>#<identity fp>.<server fp>          (17g-3b: by server key)
+ *     synapsys://<host[:port]>/u/<username>#<identity fp>.<server fp>
+ *     synapsys://dm/<username>@<label>#<identity fp>.<server fp>
  *
- * The second is what is made since 17g-3b. Its label is only a hint for
+ * The second is what is made now. Its label is only a hint for
  * people reading it (alias rules: PeerRef.h isAlias()); which server the
  * person is on is the server fingerprint alone: this client's home server,
  * or a server it links with, under whatever alias it has here.
@@ -43,10 +43,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @struct ContactLink
-     * @brief A parsed contact link.
-     */
+    /** @brief A parsed contact link. */
     struct ContactLink {
         /** @brief Bytes in each fingerprint. */
         static constexpr int kFingerprintBytes = 16;
@@ -59,8 +56,8 @@ namespace synapsys::network {
 
         /** @brief Which form a link has. */
         enum class Form {
-            Address,  ///< synapsys://<host[:port]>/u/<username>#… (17b).
-            Server    ///< synapsys://dm/<username>@<label>#… (17g-3b).
+            Address,  ///< synapsys://<host[:port]>/u/<username>#….
+            Server    ///< synapsys://dm/<username>@<label>#….
         };
 
         Form form = Form::Address; ///< Its form; text() writes it back in the same one.
@@ -118,7 +115,7 @@ namespace synapsys::network {
 
         /** @brief Where a link's person is, by its server part alone. */
         enum class LinkRoute {
-            Home,       ///< This client's home server: the 17b flow.
+            Home,       ///< This client's home server: the first contact flow.
             Linked,     ///< A server this one links with (dm, log not forked): the remote flow under its alias.
             NotLinked   ///< Neither: "<home> isn't linked with a server called <label>."
         };

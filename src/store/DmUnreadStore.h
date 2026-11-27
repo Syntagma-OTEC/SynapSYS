@@ -16,10 +16,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DmUnreadStore
-     * @brief Unread count per peer, for one account.
-     */
+    /** @brief Unread count per peer, for one account. */
     class DmUnreadStore {
     public:
         /** @brief The last message read in a conversation: its sender's timestamp and its id. */

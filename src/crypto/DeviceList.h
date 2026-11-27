@@ -1,6 +1,6 @@
 /**
  * @file DeviceList.h
- * @brief An account's signed list of devices, and the last verified list of each person (linked devices, 17d).
+ * @brief An account's signed list of devices, and the last verified list of each person (linked devices).
  * @author SashexSRB
  *
  * The list is the set of devices an account runs on, at a version that only
@@ -29,10 +29,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DeviceList
-     * @brief One version of an account's device list, with its signature.
-     */
+    /** @brief One version of an account's device list, with its signature. */
     class DeviceList {
     public:
         /** @brief Most devices one account may have (the server may allow fewer). */
@@ -80,7 +77,7 @@ namespace synapsys::network {
                     const QString& userId) const;
 
         /**
-         * @brief Whether a backup code's recovery may add a device to this list (17d-3), before anything is written.
+         * @brief Whether a backup code's recovery may add a device to this list, before anything is written.
          *
          * Signed by the identity the code's keyring brought, and no older
          * than the keys it brought (they came with a list of their version).
@@ -95,9 +92,7 @@ namespace synapsys::network {
             return version >= keysVersion && verify(identitySignPublicKey, serverIdentityKey, userId);
         }
 
-        /**
-         * @brief The list as frames carry it: {version, devices: [ids], signature: base64}.
-         */
+        /** @brief The list as frames carry it: {version, devices: [ids], signature: base64}. */
         QJsonObject toJson() const;
 
         /**
@@ -110,17 +105,12 @@ namespace synapsys::network {
          */
         static std::optional<DeviceList> fromJson(const QJsonObject& obj);
 
-        /**
-         * @brief Ids sorted the one way lists are signed (byte order), duplicates kept.
-         */
+        /** @brief Ids sorted the one way lists are signed (byte order), duplicates kept. */
         static QStringList sorted(QStringList ids);
 
         // --- The last verified list of each person ----------------------------------
 
-        /**
-         * @struct Update
-         * @brief What remember() made of a list.
-         */
+        /** @brief What remember() made of a list. */
         struct Update {
             enum class Status {
                 First,     ///< Nothing was held for this person; now this is.
@@ -156,22 +146,14 @@ namespace synapsys::network {
         static Update remember(const QString& ownAccountId, const QString& userId,
                                const QByteArray& masterKey, const DeviceList& verified);
 
-        /**
-         * @brief The last list kept for @p userId.
-         * @return It, or nothing when none is kept (or what is kept is malformed).
-         */
+        /** @brief The last list kept for @p userId. @return It, or nothing when none is kept (or what is kept is malformed). */
         static std::optional<DeviceList> cached(const QString& ownAccountId, const QString& userId,
                                                 const QByteArray& masterKey);
 
-        /**
-         * @brief Drops the list kept for @p userId (their identity key changed, or Start over for self).
-         */
+        /** @brief Drops the list kept for @p userId (their identity key changed, or Start over for self). */
         static void forget(const QString& ownAccountId, const QString& userId, const QByteArray& masterKey);
 
-        /**
-         * @struct Room
-         * @brief Whether a device joining a full list takes another's place (17d-3 recovery), and whose.
-         */
+        /** @brief Whether a device joining a full list takes another's place (recovery), and whose. */
         struct Room {
             bool needed = false;   ///< The list is full: one device goes for the one joining.
             bool possible = true;  ///< One can go: the list is exactly full and holds another device.

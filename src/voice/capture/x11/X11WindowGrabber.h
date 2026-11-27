@@ -25,7 +25,7 @@ namespace synapsys::voice {
 
         /**
          * @return The window's content now, 32-bit RGB; valid until the next grab(). Null when the
-         * window is gone or not shown (another workspace, minimized).
+         *         window is gone or not shown (another workspace, minimized).
          */
         QImage grab();
 

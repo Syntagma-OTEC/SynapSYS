@@ -1,6 +1,6 @@
 /**
  * @file SyncSnapshot.h
- * @brief Folds the sync log into snapshot pages, and back (linked devices, 17d-2).
+ * @brief Folds the sync log into snapshot pages, and back (linked devices).
  * @author SashexSRB
  *
  * Compaction replaces the log up to a seq by snapshot pages (kind 3): the
@@ -48,10 +48,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class SyncSnapshot
-     * @brief Fold, unfold and trim of a compaction's state; stateless but for the page Writer.
-     */
+    /** @brief Fold, unfold and trim of a compaction's state; stateless but for the page Writer. */
     class SyncSnapshot {
     public:
         /** @brief Version in every page. */
@@ -68,19 +65,13 @@ namespace synapsys::network {
 
         using Run = SyncChain::Run;
 
-        /**
-         * @struct Record
-         * @brief An item's last write: its clock and value (null: deleted).
-         */
+        /** @brief An item's last write: its clock and value (null: deleted). */
         struct Record {
             Hlc t;
             QJsonValue value;
         };
 
-        /**
-         * @struct State
-         * @brief What a snapshot holds.
-         */
+        /** @brief What a snapshot holds. */
         struct State {
             QMap<QString, Record> records;           ///< By item key (SyncKeys).
             QMap<QString, SyncEntry::Head> heads;    ///< Every writing device's hole-free head at fold time.
@@ -90,10 +81,7 @@ namespace synapsys::network {
             QString compactionId;                    ///< The server's id of the compaction (32 hex).
         };
 
-        /**
-         * @struct Page
-         * @brief One page as read: which it is, and its records in page order.
-         */
+        /** @brief One page as read: which it is, and its records in page order. */
         struct Page {
             QString compactionId;
             int index = -1;
@@ -106,7 +94,6 @@ namespace synapsys::network {
         };
 
         /**
-         * @class Writer
          * @brief Records in, pages out, one page held at a time.
          *
          * Page 0's heads and runs and the compaction id come at the start;
@@ -152,10 +139,7 @@ namespace synapsys::network {
             QString error_;
         };
 
-        /**
-         * @brief Puts a write into a state when it is later than what is there (last writer wins).
-         * @return Whether it was taken.
-         */
+        /** @brief Puts a write into a state when it is later than what is there (last writer wins). @return Whether it was taken. */
         static bool put(State& state, const QString& key, const Record& record);
 
         /** @return Where a key goes in the fold: 0 messages, 1 items, 2 edits, 3 deletions. */
@@ -186,10 +170,7 @@ namespace synapsys::network {
         /** @return The message key ("msg:<peer>:<id>") an edit or deletion key names; empty for any other. */
         static QString messageKeyOf(const QString& key);
 
-        /**
-         * @brief Drops every message whose deletion the state holds, with its edit; the deletion stays.
-         * @return The msg keys dropped.
-         */
+        /** @brief Drops every message whose deletion the state holds, with its edit; the deletion stays. @return The msg keys dropped. */
         static QStringList dropDeleted(State& state);
 
         /**

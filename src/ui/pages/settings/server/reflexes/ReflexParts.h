@@ -96,7 +96,7 @@ namespace synapsys::ui::reflexes {
 
     /**
      * @brief Fills a combo with channels to post in, and with the places a run has: the channel it is in, and the one an
-     * earlier step made. A channel is "123"; a place is "@here" or "@new".
+     *        earlier step made. A channel is "123"; a place is "@here" or "@new".
      * @param chosen A channel's id, or a place with its @.
      */
     void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen);
@@ -106,7 +106,7 @@ namespace synapsys::ui::reflexes {
 
     /**
      * @brief Roles chosen from a dropdown: a box that says which, and opens a list of ticks that stays open while
-     * several are picked. It never makes its row wider than the room there is.
+     *        several are picked. It never makes its row wider than the room there is.
      */
     class RoleSelect : public QComboBox {
         Q_OBJECT
@@ -164,7 +164,7 @@ namespace synapsys::ui::reflexes {
 
         /**
          * @brief What + does in place of its menu: @p open gets the button's rectangle (global) and what is listed
-         * already; whatever it picks goes in with addId().
+         *        already; whatever it picks goes in with addId().
          */
         void setCustomPicker(std::function<void(const QRect&, const QVector<quint64>&)> open);
 

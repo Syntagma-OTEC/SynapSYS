@@ -31,16 +31,10 @@ class QTimer;
 
 namespace synapsys::network {
 
-    /**
-     * @class DmHistoryStore
-     * @brief Reads and rewrites one conversation's sealed message history.
-     */
+    /** @brief Reads and rewrites one conversation's sealed message history. */
     class DmHistoryStore {
     public:
-        /**
-         * @struct MessageRecord
-         * @brief One direct message as it is kept on disk.
-         */
+        /** @brief One direct message as it is kept on disk. */
         struct MessageRecord {
             QString fromUserId;   ///< Sender's user id.
             QString toUserId;     ///< Recipient's user id.

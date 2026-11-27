@@ -30,8 +30,8 @@ namespace synapsys::controller {
     class FirstContactController;
 
     /**
-     * @brief Wires the boards' cross-server DM UI to the controllers 17g-2a built; holds no state of its own beyond
-     * which pop-up and panel are open.
+     * @brief Wires the boards' cross-server DM UI to the controllers; holds no state of its own beyond
+     *        which pop-up and panel are open.
      */
     class PlexusUiController : public QObject {
         Q_OBJECT
@@ -83,7 +83,7 @@ namespace synapsys::controller {
         /** @brief "Request settings" in the Requests view: User Settings › Privacy. */
         void requestSettingsWanted();
 
-        /** @brief A contact link was pasted into New message: the 17b link path. */
+        /** @brief A contact link was pasted into New message: the contact link path. */
         void contactLinkOpened(const QString& link);
 
         /** @brief Someone on this server was written to who is not a member here. */

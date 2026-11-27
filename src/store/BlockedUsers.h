@@ -23,10 +23,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class BlockedUsers
-     * @brief The open account's blocks, by user id, with when each was made.
-     */
+    /** @brief The open account's blocks, by user id, with when each was made. */
     class BlockedUsers : public QObject {
         Q_OBJECT
 

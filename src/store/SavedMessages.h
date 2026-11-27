@@ -23,10 +23,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class SavedMessages
-     * @brief The open account's saved messages, the last saved first.
-     */
+    /** @brief The open account's saved messages, the last saved first. */
     class SavedMessages : public SealedAccountStore {
         Q_OBJECT
 
@@ -40,10 +37,7 @@ namespace synapsys::network {
         /** @brief Most characters of a name or a place kept. */
         static constexpr int kMaxName = 200;
 
-        /**
-         * @struct Entry
-         * @brief One saved message. Every text is anyone's: shown as it is, never as markup.
-         */
+        /** @brief One saved message. Every text is anyone's: shown as it is, never as markup. */
         struct Entry {
             bool    dm = false;       ///< From a direct message.
             QString placeId;          ///< The channel or thread; for a DM, the other person's user id.

@@ -3,7 +3,7 @@
  * @brief Who a direct message is with: a person on this server, or one on a linked server (Plexus).
  * @author SashexSRB
  *
- * A person is (their server's identity key, their userId), as 17f binds it
+ * A person is (their server's identity key, their userId), as the server binds it
  * into every DM. Everything above the wire names a person by one string, the
  * store key: the userId alone for someone on this server, exactly as before,
  * and "r<serverTag>-<userId>" for someone on a linked server, where serverTag
@@ -91,7 +91,7 @@ namespace synapsys::network {
 
         /**
          * @return A fingerprint as the server wrote it (any case, groups apart by colons, spaces or dashes, or
-         * none) as 64 lower-case hex digits; empty when it is not one whole fingerprint.
+         *         none) as 64 lower-case hex digits; empty when it is not one whole fingerprint.
          */
         inline QString normalFingerprint(const QString& text) {
             if (text.size() > 96) return {};
@@ -157,7 +157,7 @@ namespace synapsys::network {
          * @brief The store key of an address no lookup found anyone at.
          *
          * The conversation opens as a found one does and its first message stays on this device, so the client never
-         * shows whether a name exists (17g-2a decision 12). Its userId is 2^63 or more (63 bits of BLAKE2b over the
+         * shows whether a name exists. Its userId is 2^63 or more (63 bits of BLAKE2b over the
          * tag and the name in lower case, the top bit set): never one a server gives (those stay below 2^63), and the
          * same each time the address is written to.
          * @return It; empty when the tag or the name is off.

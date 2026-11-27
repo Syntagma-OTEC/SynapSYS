@@ -6,9 +6,9 @@
  * Filters are written into the query as key:value, the value in quotes when
  * it has spaces in it:
  *
- * from:name written by that member mentions:name mentioning them
- * in:channel in that channel has:link|image|file|video
- * pinned:yes|no pinned or not before:/after:/during:date
+ *   from:name      written by that member      mentions:name  mentioning them
+ *   in:channel     in that channel             has:link|image|file|video
+ *   pinned:yes|no  pinned or not               before:/after:/during:date
  *
  * The same filter twice means either: from:a from:b is what a or b wrote.
  * Names are matched without regard to case, a whole name first and then the

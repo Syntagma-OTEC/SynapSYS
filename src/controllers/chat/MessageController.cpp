@@ -2116,13 +2116,13 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
         return false;
     }
 
-    // Names as the remote server gave them: shown as name@alias (no profile cache before 17g-3).
+    // Names as the remote server gave them: shown as name@alias.
     const QString name = obj.value("name").toString().isEmpty() ? obj.value("fromName").toString() : obj.value("name").toString();
     const QString who = obj.value("userId").toString().isEmpty() ? obj.value("fromUserId").toString() : obj.value("userId").toString();
     if (network::peer::isRemote(who) && utils::isValidUsername(name)) network::PlexusPeersStore::instance().noteName(who, name);
 
     // Keys and lists under that server's head: checked against what is held for it and the home server's view
-    // (17g-2a decision 9). A failed check is refused like a wrong key: as an answer that did not verify.
+    // A failed check is refused like a wrong key: as an answer that did not verify.
     const bool found = magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE
         ? dmwire::parseLookup(obj).status == dmwire::Lookup::Status::Found
         : isSuccessStatus(obj);
@@ -2174,7 +2174,7 @@ void MessageController::handlePlexusProfiles(quint32 magic, const QJsonObject& o
         if (!p.avatarHash.isEmpty()) pictures << p.avatarHash;
     }
 
-    // Their pictures as any member's: by hash, kept on disk by hash (the server rebuilt them, 17g-3 decision 6).
+    // Their pictures as any member's: by hash, kept on disk by hash (the server rebuilt them).
     if (!pictures.isEmpty()) requestPictures(pictures);
     emit plexusProfilesTaken(peers);
 }

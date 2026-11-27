@@ -787,7 +787,7 @@ QMenu* HubUiController::openMemberMenu(const QString& fp, const QString& userId,
         connect(ban, &QAction::triggered, this, [this, fp, userId] { confirmBan(fp, userId); });
         dangerous << ban;
     }
-    // This server's operator blocks a person of another server, linked or not (17g-6a E2E): Settings lists linked ones only.
+    // This server's operator blocks a person of another server, linked or not: Settings lists linked ones only.
     if (!fp.isEmpty() && isOperator_ && isOperator_() && plexusSend_) {
         // One call: a name holding "%2" stays a name.
         QAction* block = synapsys::ui::Menu::markDanger(menu->addAction(text("action.hubBlockOn").arg(hubs_->homeName())), u"block");

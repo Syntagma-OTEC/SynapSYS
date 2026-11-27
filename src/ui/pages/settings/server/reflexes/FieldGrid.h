@@ -36,7 +36,7 @@ namespace synapsys::ui::reflexes {
 
         /**
          * @brief Adds a checkbox. Beside fields it takes a cell, level with their boxes; otherwise it flows with the
-         * checkboxes next to it in one row, wrapping when the room runs out.
+         *        checkboxes next to it in one row, wrapping when the room runs out.
          */
         void addCheck(QWidget* widget);
 

@@ -66,7 +66,7 @@ namespace synapsys::ui {
 
     /**
      * @brief Holds a card's content: as large as it asks for while the window has room, given less while it
-     * can do with less, and scrolled only when it cannot.
+     *        can do with less, and scrolled only when it cannot.
      *
      * A scroll area otherwise asks for a size of its own choosing, and holds a content whose lines wrap to
      * the height they make: a dialog that could have given way, its own list shorter, would scroll as a

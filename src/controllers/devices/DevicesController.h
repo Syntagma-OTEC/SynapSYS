@@ -13,7 +13,7 @@
  * the server with it (BACKUP_REGENERATE; the codes page follows through
  * SocketManager::backupCodesIssued), then the list is published without the
  * device (the server ends its connection), and new account keys go to the
- * remaining devices as a sealed account-keys marker. Since 17d-3 the new
+ * remaining devices as a sealed account-keys marker. The new
  * pair is made before the codes, which wrap its code key and keyring; it is
  * stored once the server took them.
  *
@@ -104,11 +104,11 @@ public:
 
     /**
      * @return The device a removal under way is taking off the list (or whose codes are made again after
-     * it went: codesCleared); empty while none is.
+     *         it went: codesCleared); empty while none is.
      */
     QString removingDeviceId() const { return removing_.isEmpty() ? reissueFor_ : removing_; }
 
-    /** @return Whether that removal makes room for this device on a full list (17d-3, completeRemoval()). */
+    /** @return Whether that removal makes room for this device on a full list (completeRemoval()). */
     bool removingToMakeRoom() const { return roomMade_ && !removingDeviceId().isEmpty(); }
 
     /** @brief Forgets everything of the login that ended (list, removal under way). Call on logout. */

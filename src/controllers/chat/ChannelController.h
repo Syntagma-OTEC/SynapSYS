@@ -1,7 +1,7 @@
 /**
  * @file ChannelController.h
  * @brief Owns channel selection, history loading and pagination, and
- * channel-scoped message send, edit and delete, bulk operations included.
+ *        channel-scoped message send, edit and delete, bulk operations included.
  * @author SashexSRB
  *
  * State this controller does not own is reached by signal rather than by

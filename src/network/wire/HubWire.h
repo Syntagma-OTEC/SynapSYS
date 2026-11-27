@@ -334,7 +334,7 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return A refusal's word with a failed move's reason (protocol 68): MOVE_FAILED with reason refused, cancelled, stalled,
-     * limits, invalid or collision reads MOVE_FAILED_<REASON>; anything else as errorWord() of its error.
+     *         limits, invalid or collision reads MOVE_FAILED_<REASON>; anything else as errorWord() of its error.
      */
     QString moveErrorWord(const QJsonObject& obj);
 
@@ -351,14 +351,14 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return A page's hosts:[...] as read, oldest first: none when absent; nullopt when it is not a list, holds more than
-     * kFormerHostsMax or any entry is malformed (then nothing of it is believed).
+     *         kFormerHostsMax or any entry is malformed (then nothing of it is believed).
      */
     std::optional<QVector<FormerHost>> parseHosts(const QJsonValue& value);
 
     /**
      * @brief Checks a hub's former hosts' chain (decision M8): each fp is the fingerprint of its key, each sig is that
-     * key's over hubMovedMessage(key, hub, next key, time), each next names the following host's key and the last
-     * one the current host's.
+     *        key's over hubMovedMessage(key, hub, next key, time), each next names the following host's key and the last
+     *        one the current host's.
      * @param hub The hub (32 hex).
      * @param hosts The chain, oldest first.
      * @param currentKey The current host's key: this server's own for a hub hosted here, else its PEERS key.
@@ -393,7 +393,7 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return Whether one of rank @p me gives a member of rank @p target the rank @p to: admins make and unmake
-     * moderators, the owner admins too; never the owner's rank, never on an equal or higher rank.
+     *         moderators, the owner admins too; never the owner's rank, never on an equal or higher rank.
      */
     inline bool maySetRank(Rank me, Rank target, Rank to) {
         return me >= Rank::Admin && target < me && to < me && to != target && to != Rank::Owner;
@@ -412,7 +412,7 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return What a post's, reply's or edit's files add to its payload (protocol 66): nothing for none, else one 0x00
-     * byte and "<id>:<hash>\n" for each file in order.
+     *         byte and "<id>:<hash>\n" for each file in order.
      */
     QByteArray filesSection(const QVector<FileRef>& files);
 
@@ -420,20 +420,20 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return The id a file uploaded here is named by in a hub's post: the upload's own id on a hub hosted here
-     * (@p hostFp empty), else the id the host parks it under, parkedFileId(this server's fp, @p attachmentId).
-     * Empty when either is malformed.
+     *         (@p hostFp empty), else the id the host parks it under, parkedFileId(this server's fp, @p attachmentId).
+     *         Empty when either is malformed.
      */
     QString hostFileId(const QString& hostFp, const QString& homeFp, const QString& attachmentId);
 
     /**
      * @return The id this client keeps a hub's file under (its cache, its fetches): hex(BLAKE2b-128 of the hub, the host's
-     * id and the blob's hash), so a file is only ever the one blob its post signed, whatever another hub names.
+     *         id and the blob's hash), so a file is only ever the one blob its post signed, whatever another hub names.
      */
     QString localFileId(const QString& hubKey, const QString& id, const QString& hash);
 
     /**
      * @return A post's words as the client shows them: every file token's id swapped for its localFileId(); a token
-     * naming a file the post does not list gets zeros (never fetched).
+     *         naming a file the post does not list gets zeros (never fetched).
      */
     QString viewText(const QString& hubKey, const QString& text, const QVector<FileRef>& files);
 
@@ -441,7 +441,7 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return A mention of a hub member as a post carries it: "<@hub:<fp>/<userId>>", their home server's fingerprint as the
-     * wire writes it (never empty), so every member's client finds the same person; empty when either is not one.
+     *         wire writes it (never empty), so every member's client finds the same person; empty when either is not one.
      */
     QString personToken(const QString& wireFp, const QString& userId);
 
@@ -450,15 +450,15 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return @p typed with each "@name" of @p people and "#name" of @p channels (name -> token, as personToken() and
-     * channelToken() make them) turned into its token: the longest name first, ignoring case, only at a word's start
-     * and end, never inside a token.
+     *         channelToken() make them) turned into its token: the longest name first, ignoring case, only at a word's start
+     *         and end, never inside a token.
      */
     QString encodeMentions(const QString& typed, const QVector<QPair<QString, QString>>& people,
                            const QVector<QPair<QString, QString>>& channels);
 
     /**
      * @return @p text with every hub mention token replaced by what @p person (wire fingerprint, user id) or @p channel
-     * (channel id) returns for it; anything not a well-formed token is left as it is.
+     *         (channel id) returns for it; anything not a well-formed token is left as it is.
      */
     QString mapMentions(const QString& text, const std::function<QString(const QString&, const QString&)>& person,
                         const std::function<QString(const QString&)>& channel);
@@ -537,15 +537,15 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return Whether @p keySig is the host's signature over a sealed call key (hubCallKeyMessage(hostKey, hub, channel, callId,
-     * keyIndex, BLAKE2b-256(sealed))): the key is the host's, for this session, and not swapped on the way.
+     *         keyIndex, BLAKE2b-256(sealed))): the key is the host's, for this session, and not swapped on the way.
      */
     bool verifyCallKey(const QByteArray& hostKey, const QString& hub, const QString& channel, const QString& callId, int keyIndex,
                        const QByteArray& sealed, const QByteArray& keySig);
 
     /**
      * @return Whether a call key of index @p incoming replaces the one of index @p held (-1 for none): indexes move round a
-     * ring of kCallKeyRing, one step per new key, so a newer one is up to half the ring ahead; the same index, or
-     * one behind, is a late copy and changes nothing.
+     *         ring of kCallKeyRing, one step per new key, so a newer one is up to half the ring ahead; the same index, or
+     *         one behind, is a late copy and changes nothing.
      */
     inline bool takeCallKey(int held, int incoming) {
         if (incoming < 0 || incoming >= kCallKeyRing) return false;
@@ -587,15 +587,15 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return A HUB_SEARCH_RESPONSE as read: each post's channel from its own `channel`, else @p askedChannel (a search of
-     * one channel); a post with neither is left out (its signature names its channel).
+     *         one channel); a post with neither is left out (its signature names its channel).
      */
     SearchPage parseSearch(const QJsonObject& obj, const QString& askedChannel);
 
-    /** @return Whether @p op is an act a client signs (17g-5's and protocol 65's). */
+    /** @return Whether @p op is an act a client signs (posting and reacting, and protocol 65's). */
     bool isOp(const QString& op);
 
     /** @return Whether @p op is a member act on the whole hub: channel = hub, postId = opId (role, kick, ban, unban, channel;
-     * protocol 68: move, movecancel). */
+     *          protocol 68: move, movecancel). */
     bool isHubAct(const QString& op);
 
     /** @brief What one act is about. */
@@ -666,16 +666,16 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @brief Checks a post against every card held for its author (one per signing key the server kept): the post's
-     * act, its edit and its delete each against any card of the author that verifies under @p authorKey.
+     *        act, its edit and its delete each against any card of the author that verifies under @p authorKey.
      */
     Verdict verifyPost(const Post& post, const QByteArray& hostKey, const QString& hub, const QString& channel,
                        const QVector<Card>& cards, const ServerKey& authorKey);
 
     /**
      * @brief As above for a hub that may have moved (protocol 68): the post's act under the key of the host it names
-     * (host?), each card under its own, an edit or a delete under the one it names itself (edit.host, del.host), or
-     * naming none under the current host's or the post's. A post naming a host no verified chain vouches for fails
-     * (BadSignature).
+     *        (host?), each card under its own, an edit or a delete under the one it names itself (edit.host, del.host), or
+     *        naming none under the current host's or the post's. A post naming a host no verified chain vouches for fails
+     *        (BadSignature).
      */
     Verdict verifyPost(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
                        const QVector<Card>& cards, const ServerKey& authorKey);
@@ -686,25 +686,25 @@ namespace synapsys::controller::hubwire {
 
     /**
      * @return What a verdict of verifyPostKeys() depends on, as one BLAKE2b-256 digest: every signed field of the post and
-     * its edit and delete, their signatures, the hub and channel, the author's server key, @p signKeys in the order
-     * given and the host keys the post, edit and delete may bind. The same digest is the same verdict.
+     *         its edit and delete, their signatures, the hub and channel, the author's server key, @p signKeys in the order
+     *         given and the host keys the post, edit and delete may bind. The same digest is the same verdict.
      */
     QByteArray verdictKey(const Post& post, const HostKeys& hosts, const QString& hub, const QString& channel,
                           const QVector<QByteArray>& signKeys, const ServerKey& authorKey);
 
     /**
      * @brief A post as it may be shown, given the one held before (finding 10): a delete or edit that does not verify
-     * is not applied; the last verified words stay.
+     *        is not applied; the last verified words stay.
      * @param held The post held, with its verdict; nullopt for none.
      * @param fresh The post as it came, with its verdict.
      * @return The post to hold and its check; nullopt to drop it (a deleted post whose delete verifies, or a deleted one
-     * with nothing verified held).
+     *         with nothing verified held).
      */
     std::optional<std::pair<Post, Check>> merge(const std::optional<std::pair<Post, Check>>& held, const Post& fresh, const Verdict& verdict);
 
     /**
      * @return How a server is named in a hub when only the host vouches for it (finding 5): its alias, with the short form
-     * of its fingerprint after it when the alias is one this client already uses for another server.
+     *         of its fingerprint after it when the alias is one this client already uses for another server.
      * @param alias The host's alias for it.
      * @param fp Its fingerprint.
      * @param taken Names this client uses: its own server's, its links' aliases.
@@ -772,7 +772,7 @@ namespace synapsys::controller::hubwire {
         bool shown() const { return op == QLatin1String("post") || op == QLatin1String("reply"); }
     };
 
-    /** @return The payload @p op signs (header block of protocol 65; post, edit, react as in 17g-5). */
+    /** @return The payload @p op signs (header block of protocol 65; post, edit, react as before). */
     QByteArray payloadFor(const WaitingOp& op);
 
     /** @return The frame body of HUB_OP for @p op (the fields of the wire table in 17G6A-VECTORS.md). */

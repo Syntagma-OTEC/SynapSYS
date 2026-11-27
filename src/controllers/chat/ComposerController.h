@@ -75,7 +75,7 @@ public:
 
     /**
      * @brief How large a file a conversation with a linked server's person takes: 0 for none at all
-     * (plexuspeople::fileCapBytes(): their server's maxFileMb, the conversation open both ways).
+     *        (plexuspeople::fileCapBytes(): their server's maxFileMb, the conversation open both ways).
      * @param cap Given the person's store key and this server's limit.
      */
     void setRemoteFileCap(std::function<qint64(const QString& peer, qint64 homeBytes)> cap) { remoteCap_ = std::move(cap); }
@@ -100,7 +100,7 @@ public:
 
     /**
      * @brief Text as typed, made ready to send where this composer writes: mentions of
-     * people, roles and channels, and the server's emoji, turned into their tokens.
+     *        people, roles and channels, and the server's emoji, turned into their tokens.
      */
     QString encodeOutgoing(const QString& typed) const;
 
@@ -191,7 +191,7 @@ private:
 
     /**
      * @brief Whether files may go where this composer writes now, a linked server's person's conversation weighed
-     * by fileCapFor(); sets the attachment trays' limit to it.
+     *        by fileCapFor(); sets the attachment trays' limit to it.
      * @return false for a linked server's person who takes none: nothing is to be added.
      */
     bool prepareAttachTarget();

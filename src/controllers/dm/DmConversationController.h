@@ -35,10 +35,7 @@ namespace synapsys::controller {
 class MessageController;
 class UiController;
 
-/**
- * @class DmConversationController
- * @brief Owns the DM conversation list and current-conversation view state.
- */
+/** @brief Owns the DM conversation list and current-conversation view state. */
 class DmConversationController : public QObject {
     Q_OBJECT
 public:
@@ -62,7 +59,6 @@ public:
      * @param messageController Parses server frames and emits application events.
      * @param uiController Manages page switching and the UI models.
      * @param ui Qt Designer UI pointer for direct widget access.
-     * @param parent Qt parent object.
      */
     explicit DmConversationController(
         session::ClientSession* session,
@@ -75,23 +71,20 @@ public:
     /** @brief Connects the DM view's list signals and the roster. Call once. */
     void connectSignals();
 
-    /**
-     * @brief The model backing the conversation list.
-     * @return The model, owned by this controller.
-     */
+    /** @brief The model backing the conversation list. @return The model, owned by this controller. */
     DmConversationsModel* model() const { return model_; }
 
-    /** @brief Whether a request to a linked server's person went and is not answered yet (17g-2b): DmSessionController's. */
+    /** @brief Whether a request to a linked server's person went and is not answered yet: DmSessionController's. */
     void setRequestOutstanding(std::function<bool(const QString&)> outstanding) { requestOutstanding_ = std::move(outstanding); }
 
-    /** @brief Whether the composer may take files for a conversation (17g-3): ComposerController's rule, set by the app. */
+    /** @brief Whether the composer may take files for a conversation: ComposerController's rule, set by the app. */
     void setAttachmentsAllowed(std::function<bool(const QString&)> allowed) { attachmentsAllowed_ = std::move(allowed); }
 
-    /** @brief The largest file a conversation takes now, in bytes (ComposerController::fileCapFor()), for the composer's cap line (17g-3b). */
+    /** @brief The largest file a conversation takes now, in bytes (ComposerController::fileCapFor()), for the composer's cap line. */
     void setFileCap(std::function<qint64(const QString&)> cap) { fileCap_ = std::move(cap); }
 
     /**
-     * @brief The home server closed a conversation with a linked server's person (17g-3): its row stays while the
+     * @brief The home server closed a conversation with a linked server's person: its row stays while the
      *        app runs, its composer closed, until a new request or session opens it again.
      */
     void markClosed(const QString& peerUserId);
@@ -267,10 +260,7 @@ private:
     /** @brief See setExportNoticeSender(). */
     std::function<bool(const QString&)> exportNoticeSender_;
 
-    /**
-     * @struct PeerPresence
-     * @brief What the roster says about one peer.
-     */
+    /** @brief What the roster says about one peer. */
     struct PeerPresence {
         bool found = false;         ///< Whether the roster has an entry at all.
         bool online = false;        ///< Whether they are connected.

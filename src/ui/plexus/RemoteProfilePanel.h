@@ -1,6 +1,6 @@
 /**
  * @file RemoteProfilePanel.h
- * @brief A linked server's person's profile, beside their conversation (17g-2b, board PlexusDM's right panel).
+ * @brief A linked server's person's profile, beside their conversation.
  * @author SashexSRB
  */
 
@@ -14,7 +14,7 @@ class QPushButton;
 
 /**
  * @brief Their picture with their server's badge, name and name@alias; which server carries them and what it
- * sees; whether safety words were compared.
+ *        sees; whether safety words were compared.
  *
  * Display names and pictures from their profile. At its foot: "Copy contact link" once they are
  * verified (else a note saying to compare safety words first), and "Block name@alias" / "Unblock name@alias".

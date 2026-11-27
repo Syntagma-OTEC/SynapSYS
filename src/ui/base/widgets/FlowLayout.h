@@ -54,7 +54,7 @@ public:
 
     /**
      * @brief How each line sits: Qt::AlignRight packs it against the right edge, Qt::AlignVCenter
-     * centres each item on its line's height. Left and top, as before, by default.
+     *        centres each item on its line's height. Left and top, as before, by default.
      */
     void setLineAlignment(Qt::Alignment alignment) { lineAlignment_ = alignment; invalidate(); }
 

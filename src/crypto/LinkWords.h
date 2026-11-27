@@ -1,6 +1,6 @@
 /**
  * @file LinkWords.h
- * @brief The six words a new device shows to be linked (17d).
+ * @brief The six words a new device shows to be linked.
  * @author SashexSRB
  *
  * Six words from the BIP39 English list (Bip39.h): 66 bits, good for one
@@ -17,10 +17,7 @@
 
 namespace synapsys::crypto {
 
-    /**
-     * @class LinkWords
-     * @brief Makes, reads and checks link words.
-     */
+    /** @brief Makes, reads and checks link words. */
     class LinkWords {
     public:
         /** @brief How many words make one set. */
@@ -29,15 +26,10 @@ namespace synapsys::crypto {
         /** @return A fresh set of kWordCount random words. */
         static QStringList generate();
 
-        /**
-         * @brief One word however it was typed: trimmed and in lower case.
-         */
+        /** @brief One word however it was typed: trimmed and in lower case. */
         static QString normalizeWord(const QString& typed);
 
-        /**
-         * @brief Words however they were typed: trimmed, lower case, one word per entry
-         *        however the spaces fell, empty entries dropped.
-         */
+        /** @brief Words however they were typed: trimmed, lower case, one word per entry however the spaces fell, empty entries dropped. */
         static QStringList normalize(const QStringList& typed);
 
         /** @return Whether @p word (normalized first) is on the BIP39 English list. */

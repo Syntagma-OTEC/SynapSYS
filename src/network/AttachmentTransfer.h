@@ -97,7 +97,7 @@ namespace synapsys::network {
 
         /**
          * @brief Names a hub's file by the id this client keeps it under (hubwire::localFileId()): a fetch of that id goes
-         * to the hub with the host's id, and what comes is checked against the hash before anyone sees it.
+         *        to the hub with the host's id, and what comes is checked against the hash before anyone sees it.
          */
         void setHubFile(const QString& localId, const HubFile& file);
 
@@ -108,8 +108,8 @@ namespace synapsys::network {
         bool isHubFile(const QString& localId) const { return hubFiles_.contains(localId); }
 
         /**
-         * @brief Where a linked server's person's server fingerprint comes from, for an upload to them (17g-3,
-         * SocketManager::fingerprintOfPeer()); without it such an upload fails.
+         * @brief Where a linked server's person's server fingerprint comes from, for an upload to them (
+         *        SocketManager::fingerprintOfPeer()); without it such an upload fails.
          */
         void setFingerprintOf(std::function<QString(const QString& peerKey)> fingerprintOf) { fingerprintOf_ = std::move(fingerprintOf); }
 

@@ -2,7 +2,7 @@
  * @file PlexusDialogs.h
  * @brief The pop-ups of Server Settings › Plexus: comparing a linked server's new key, removing a link, and blocking
  * one remote user; blocking a server (a linked one, or by fingerprint), and the one yes-or-no
- * pop-up of the page's other destructive actions (Plexus and Hubs).
+ *        pop-up of the page's other destructive actions (Plexus and Hubs).
  * @author SashexSRB
  *
  * Both open over the main window with Overlay::open(), never as windows of

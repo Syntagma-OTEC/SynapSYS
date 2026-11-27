@@ -80,7 +80,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief Whether a forward may go to a conversation: never to one the home server closed; to a linked
-     * server's person with files only while they take files and every one fits their cap (fileCapBytes()).
+     *        server's person with files only while they take files and every one fits their cap (fileCapBytes()).
      * @param closed The home server closed it.
      * @param remote It is a linked server's person.
      * @param capBytes fileCapBytes() for them now.
@@ -95,7 +95,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief A message from a linked server's person with its ids turned into the ones this server parked its files
-     * under (peer::parkedFileId): no id it names reaches this server as it came.
+     *        under (peer::parkedFileId): no id it names reaches this server as it came.
      * @param markup The opened message.
      * @param fingerprint Their server's fingerprint; when it is not known every id becomes zeros.
      */
@@ -105,7 +105,7 @@ namespace synapsys::controller::plexuspeople {
         });
     }
 
-    /** @brief Why a send to a linked server's person was not sent, as its tooltip says it (17g-3 adds the file reasons). */
+    /** @brief Why a send to a linked server's person was not sent, as its tooltip says it. */
     enum class NotSent {
         Refused,       ///< Their server refused it (the code in brackets).
         FileMissing,   ///< FILE_MISSING: a file did not arrive whole there; Retry pushes it again.
@@ -172,8 +172,8 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief What a linked server's person sent, as this side keeps it: its attachment ids parked, its tokens
-     * neutral; an Edit marker's new text the same way. Every other marker is left as it is (none
-     * carries a message's text).
+     *        neutral; an Edit marker's new text the same way. Every other marker is left as it is (none
+     *        carries a message's text).
      */
     inline QString takeIncoming(const QString& body, const QString& fingerprint, const NeutralWords& words) {
         if (utils::DmControl::isMarker(body)) {
@@ -248,7 +248,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief Whom to ask about, server by server: remote people only (never an address nobody was found at), each
-     * once, at most kMaxProfilesPerFetch to a batch.
+     *        once, at most kMaxProfilesPerFetch to a batch.
      * @param peers Store keys, any kind.
      * @return (server tag, userIds) per batch, servers in the order they first appear.
      */
@@ -275,7 +275,7 @@ namespace synapsys::controller::plexuspeople {
 
     // --- Requests, device sessions and answers on one's other devices ------------------------
 
-    /** @brief What a held request's decline leaves of its row (17g-3 E2E). */
+    /** @brief What a held request's decline leaves of its row. */
     enum class AfterDecline {
         RemoveRow,     ///< No conversation here: the row goes.
         BackToActive   ///< A conversation here still: its row is Active again, never hidden by a forged or repeated request.
@@ -290,7 +290,7 @@ namespace synapsys::controller::plexuspeople {
     enum class DeviceRequestStep {
         Complete,  ///< A conversation here: the session is completed silently.
         Park,      ///< This account's request to them is out (another own device sent it): kept until their accept.
-        Hold       ///< Neither: held as a request, as any (17g-2a fix 8).
+        Hold       ///< Neither: held as a request, as any.
     };
 
     inline DeviceRequestStep deviceRequestStep(bool conversationHere, bool requestOutHere, bool closedHere) {

@@ -53,7 +53,7 @@ signals:
 protected:
     /**
      * @brief Two permissions to a row while the editor is wide enough for them, one otherwise;
-     * and a click on a permission's words ticks its box.
+     *        and a click on a permission's words ticks its box.
      */
     bool eventFilter(QObject* watched, QEvent* event) override;
 

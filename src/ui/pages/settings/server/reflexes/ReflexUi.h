@@ -227,7 +227,7 @@ namespace synapsys::ui::reflexes {
      * @param font The text's font; the chip is a little smaller.
      * @param ratio Device pixel ratio.
      * @param inText Drawn for a line of text set in @p font, mid-aligned: its label on that
-     * line's baseline. Otherwise the label sits in the middle of the picture.
+     *               line's baseline. Otherwise the label sits in the middle of the picture.
      */
     QPixmap valueChip(const QString& label, const QFont& font, qreal ratio, bool inText = false);
 }

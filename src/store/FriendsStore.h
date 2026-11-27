@@ -1,6 +1,6 @@
 /**
  * @file FriendsStore.h
- * @brief The friends record (Phase 17h): who this account's friends are, the requests both ways, and what it set for each.
+ * @brief The friends record: who this account's friends are, the requests both ways, and what it set for each.
  * @author SashexSRB
  *
  * Pure: no Qt objects, no files, no frames. DmFriendsController keeps one, seals it on the device and hands it to the
@@ -110,10 +110,7 @@ namespace synapsys::controller::friends {
     /** @return Whether entry @p a wins over @p b under the merge rule: the later t, else the larger canonical form. */
     bool wins(const Entry& a, const Entry& b);
 
-    /**
-     * @class FriendsStore
-     * @brief The record in memory, its changes checked against the limits.
-     */
+    /** @brief The record in memory, its changes checked against the limits. */
     class FriendsStore {
     public:
         /** @brief What a change came to. */
@@ -216,7 +213,6 @@ namespace synapsys::controller::friends {
     };
 
     /**
-     * @class PresenceBook
      * @brief Friends' presence as their sealed presence messages told it (other servers only), per sending device.
      *
      * Each message is good until its own until, never more than kValidMs past when it came. The shown presence is the
@@ -278,8 +274,7 @@ namespace synapsys::controller::friends {
     };
 
     /**
-     * @class PresencePacer
-     * @brief This device's presence sends, coalesced and paced (M3 of the 17h review).
+     * @brief This device's presence sends, coalesced and paced.
      *
      * Every presence is a DM, and the account's DMs share one budget on its server (CHAT_RATE_LIMIT, 30 per 10 s for all
      * its devices). So presence keeps to kPerWindow per kWindowMs per device, one at least kGapMs after the other, and
@@ -335,7 +330,6 @@ namespace synapsys::controller::friends {
     };
 
     /**
-     * @class OwnDevices
      * @brief The presence this account's other devices sent (their copies): which device refreshes it.
      *
      * Friends show the most present of an account's devices, so only the most present one needs to refresh (ties: the

@@ -16,10 +16,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class ServerTrustStore
-     * @brief Reads and writes the pinned identity key of every saved server.
-     */
+    /** @brief Reads and writes the pinned identity key of every saved server. */
     class ServerTrustStore {
     public:
         /**

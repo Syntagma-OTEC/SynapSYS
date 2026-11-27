@@ -1,6 +1,6 @@
 /**
  * @file DmConversations.h
- * @brief Whether a conversation exists on this device, since protocol 54 (linked devices, 17d).
+ * @brief Whether a conversation exists on this device, since protocol 54 (linked devices).
  * @author SashexSRB
  *
  * A conversation with a person used to be its one session file. Now it is a

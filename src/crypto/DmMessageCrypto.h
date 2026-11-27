@@ -34,26 +34,17 @@
 
 namespace synapsys::crypto {
 
-    /**
-     * @struct DmAddress
-     * @brief One party of a direct message, unique across servers, and the device it is on.
-     */
+    /** @brief One party of a direct message, unique across servers, and the device it is on. */
     struct DmAddress {
         QByteArray serverIdentityKey; ///< The Ed25519 identity key of the party's server.
         QString userId;               ///< The party's id on that server, as a decimal.
         QString deviceId = {};        ///< The party's device, 32 lower-case hex digits; unused by the body.
     };
 
-    /**
-     * @class DmMessageCrypto
-     * @brief Seals and opens the body of one direct message, and the key envelope of each device.
-     */
+    /** @brief Seals and opens the body of one direct message, and the key envelope of each device. */
     class DmMessageCrypto {
     public:
-        /**
-         * @struct Encrypted
-         * @brief One sealed part, as it travels.
-         */
+        /** @brief One sealed part, as it travels. */
         struct Encrypted {
             QByteArray ciphertext; ///< The sealed bytes, including the authentication tag.
             QByteArray nonce;      ///< The random nonce they were sealed with.

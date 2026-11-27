@@ -11,7 +11,7 @@
  * two recovery paths behave differently on purpose:
  *
  *   - PASSWORD wrap - the everyday one.
- *   - BACKUP wraps  - one per backup code, until 17d-3. The codes open the
+ *   - BACKUP wraps  - one per backup code, in older vaults. The codes open the
  *                     account's code key on the server now (CodeWraps.h),
  *                     never this master key; wraps left from before are
  *                     removed when the vault opens (dropBackupCodeWraps()).
@@ -21,8 +21,8 @@
  *                     is kept anywhere. Forgetting the login removes it, and
  *                     a password change leaves it as it is.
  *
- * The master key is replaced at every password change and when asked for
- * (Phase 17c): a new one is made, the old one is
+ * The master key is replaced at every password change and when asked for:
+ * a new one is made, the old one is
  * kept in the vault sealed under the new one, and every file is sealed again
  * under the new key in the background (VaultRotation). Each envelope names
  * the key it is sealed under ("kid"), so nothing waits for that: a file opens
@@ -60,17 +60,10 @@ class QRecursiveMutex;
 
 namespace synapsys::network {
 
-    /**
-     * @class LocalVault
-     * @brief Holds the master key every local DM store seals under, and the
-     *        envelope they all share.
-     */
+    /** @brief Holds the master key every local DM store seals under, and the envelope they all share. */
     class LocalVault {
     public:
-        /**
-         * @struct Unlocked
-         * @brief Outcome of opening an account's vault.
-         */
+        /** @brief Outcome of opening an account's vault. */
         struct Unlocked {
             /** @brief 32-byte master key. Every store seals under this. */
             QByteArray masterKey;
@@ -103,10 +96,7 @@ namespace synapsys::network {
             QList<QByteArray> oldKeys;
         };
 
-        /**
-         * @struct Rotation
-         * @brief A new master key, and the wrap that opens it.
-         */
+        /** @brief A new master key, and the wrap that opens it. */
         struct Rotation {
             /** @brief The new master key. */
             QByteArray newKey;
@@ -318,10 +308,7 @@ namespace synapsys::network {
         /** @brief Size of a device key, in bytes. */
         static constexpr int kDeviceKeyBytes = 32;
 
-        /**
-         * @brief A new random device key.
-         * @return kDeviceKeyBytes random bytes.
-         */
+        /** @brief A new random device key. @return kDeviceKeyBytes random bytes. */
         static QByteArray newDeviceKey();
 
         /**
@@ -394,7 +381,7 @@ namespace synapsys::network {
         // --- Backup-code wraps -------------------------------
 
         /**
-         * @brief Removes the backup-code wraps a vault from before 17d-3 holds.
+         * @brief Removes the backup-code wraps an older vault holds.
          *
          * The codes open the account's code key on the server now
          * (CodeWraps.h); a wrap of the master key under a code would only be
@@ -507,7 +494,7 @@ namespace synapsys::network {
 
         /**
          * @brief Whether a string names a DM peer: a user id as the server sends them (decimal digits), or the
-         *        store key of someone on a linked server, "r<serverTag>-<userId>" (PeerRef.h, 17g-2).
+         *        store key of someone on a linked server, "r<serverTag>-<userId>" (PeerRef.h).
          * @param userId The id.
          * @return true if it is shaped like one.
          */
@@ -603,10 +590,7 @@ namespace synapsys::network {
 
         // --- Paths and shared file handling -------------------------------------
 
-        /**
-         * @brief Directory the stores live in.
-         * @return Absolute path, created if it did not exist.
-         */
+        /** @brief Directory the stores live in. @return Absolute path, created if it did not exist. */
         static QString dataDir();
 
         /**
@@ -654,9 +638,7 @@ namespace synapsys::network {
          */
         static QStringList sealedFilesFor(const QString& accountId);
 
-        /**
-         * @brief What resealFile() did to one file.
-         */
+        /** @brief What resealFile() did to one file. */
         struct Resealed {
             int resealed = 0;   ///< Envelopes sealed again under the current key.
             int unreadable = 0; ///< Envelopes naming an old key that did not open under it.
@@ -738,9 +720,7 @@ namespace synapsys::network {
          */
         static QList<QByteArray> openOldKeys(const QJsonObject& entry, const QByteArray& key);
 
-        /**
-         * @brief A rotation entry: to @p newKey, holding @p oldKeys sealed under it.
-         */
+        /** @brief A rotation entry: to @p newKey, holding @p oldKeys sealed under it. */
         static QJsonObject makeRotationEntry(const QByteArray& newKey, const QList<QByteArray>& oldKeys);
 
         /**

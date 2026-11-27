@@ -48,10 +48,7 @@ class MessageController;
 class UiController;
 class IDmKeyStore;
 
-/**
- * @class DmSessionController
- * @brief Drives the DM handshake protocol and session lifecycle.
- */
+/** @brief Drives the DM handshake protocol and session lifecycle. */
 class DmSessionController : public QObject {
     Q_OBJECT
 public:
@@ -62,10 +59,7 @@ public:
      */
     void setGates(DmGates gates) { Q_ASSERT(gates.wired()); gates_ = std::move(gates); }
 
-    /**
-     * @struct PendingIncomingDmRequest
-     * @brief A request from a peer, held until the user answers it.
-     */
+    /** @brief A request from a peer, held until the user answers it. */
     struct PendingIncomingDmRequest {
         QString fromDeviceId;          ///< The device that asked.
         QByteArray ephemeralPublicKey; ///< The initiator's X3DH ephemeral key.
@@ -83,10 +77,7 @@ public:
         bool silent = false;           ///< Answered on another own device: completed, or dropped, without a word to the sender.
     };
 
-    /**
-     * @struct PendingOutgoingDmRequest
-     * @brief A request we sent, held until the peer accepts it.
-     */
+    /** @brief A request we sent, held until the peer accepts it. */
     struct PendingOutgoingDmRequest {
         /** @brief What one device's request holds until the person accepts. */
         struct Part {
@@ -128,7 +119,6 @@ public:
      * @param keyStore Where this account's prekey private keys are read from.
      * @param prompts How the user is asked questions.
      * @param ui Qt Designer UI pointer for direct widget access.
-     * @param parent Qt parent object.
      */
     explicit DmSessionController(
         session::ClientSession* session,
@@ -163,7 +153,7 @@ public:
 
     /**
      * @return Whether a conversation with @p peer is agreed here: one exists and no request of this account's to them is
-     *         still out (a friend request's sessions are made before the other side answers, 17h).
+     *         still out (a friend request's sessions are made before the other side answers).
      */
     bool conversationAgreed(const QString& peer);
 
@@ -209,9 +199,7 @@ public:
      */
     void prepareSessions(const QString& userId);
 
-    /**
-     * @brief Takes what is held about @p userId's devices as out of date: the next send fetches their bundle.
-     */
+    /** @brief Takes what is held about @p userId's devices as out of date: the next send fetches their bundle. */
     void invalidateSessions(const QString& userId);
 
     /**
@@ -812,7 +800,7 @@ private:
     /** @brief When this device canceled a request, by peer: an accept crossing the cancel is not taken. */
     QHash<QString, qint64> canceledAt_;
 
-    /** @brief Held requests not shown yet: their preview says whether they are friend requests (17h, settleHidden()). */
+    /** @brief Held requests not shown yet: their preview says whether they are friend requests (settleHidden()). */
     QSet<QString> hiddenHeld_;
 
     /** @brief Sessions for a friend request to someone on this server, made from a verified bundle. */

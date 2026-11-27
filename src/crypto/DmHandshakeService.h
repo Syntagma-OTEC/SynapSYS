@@ -22,25 +22,16 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DmHandshakeService
-     * @brief Verifies prekey bundles and derives the shared secret both sides start from.
-     */
+    /** @brief Verifies prekey bundles and derives the shared secret both sides start from. */
     class DmHandshakeService {
     public:
-        /**
-         * @struct HandshakeResult
-         * @brief What the initiator holds once it has run the handshake.
-         */
+        /** @brief What the initiator holds once it has run the handshake. */
         struct HandshakeResult {
             QByteArray sessionKey;         ///< 32-byte secret, derived via HKDF.
             QByteArray ephemeralPublicKey; ///< EK_A public half; must be sent to the responder.
         };
 
-        /**
-         * @struct VerifiedBundle
-         * @brief A person's bundle once every signature in it checked out.
-         */
+        /** @brief A person's bundle once every signature in it checked out. */
         struct VerifiedBundle {
             DeviceList list;                ///< Their device list, signed by signPublicKey.
             QList<DmDeviceBundle> devices;  ///< One part per listed device that has a signed prekey, sorted by id.

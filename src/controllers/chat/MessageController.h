@@ -162,7 +162,7 @@ namespace synapsys::controller {
          * @param askPeers Asks for the linked servers (MAGIC_PLEXUS_PEERS_FETCH).
          * @param checkProofs Checks an answer's proofs under a linked server's key (KeyLogController::takeRemote).
          * @param replay Reads a kept frame again under its own mailbox mark; whether a handler held it
-         * (SocketManager::replayMailboxFrame).
+         *        (SocketManager::replayMailboxFrame).
          */
         void setPlexusHooks(std::function<quint64()> hold, std::function<void(quint64)> release,
                             std::function<void()> askPeers,
@@ -314,7 +314,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Where the rules stand: with the login {channelId, version, requiredVersion, agreedVersion, mustAgree},
-         * or as they changed {channelId, version, requiredVersion}.
+         *        or as they changed {channelId, version, requiredVersion}.
          */
         void rulesStateReceived(const QJsonObject& state);
 
@@ -584,7 +584,7 @@ namespace synapsys::controller {
         /**
          * @brief The server answered a search.
          * @param answer The response as it came: requestId, and either total, more and messages
-         * (still sealed) or error and, while the index is built, progress.
+         *               (still sealed) or error and, while the index is built, progress.
          */
         void searchAnswered(const QJsonObject& answer);
 
@@ -657,7 +657,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The home server closed a conversation with a linked server's person: their account is gone
-         * there (END forgotten) or this server's operator blocked them (END by "server").
+         *        there (END forgotten) or this server's operator blocked them (END by "server").
          * @param peerUserId Their store key.
          * @param forgotten Gone there; else blocked by this server.
          */
@@ -667,7 +667,7 @@ namespace synapsys::controller {
 
         /**
          * @brief A device-list frame: MAGIC_DEVICE_HELLO_RESPONSE, _LIST_PUBLISH_RESPONSE,
-         * _LIST_FETCH_RESPONSE or the MAGIC_DEVICE_LIST_CHANGED push.
+         *        _LIST_FETCH_RESPONSE or the MAGIC_DEVICE_LIST_CHANGED push.
          * @param magic Which.
          * @param obj Its payload, status included.
          */
@@ -689,8 +689,8 @@ namespace synapsys::controller {
 
         /**
          * @brief A sync log frame: the answers to MAGIC_SYNC_APPEND, _READ, _COMPACT_BEGIN,
-         * _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
-         * and the relayed _PEER_MSG and _PEER_END.
+         *        _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
+         *        and the relayed _PEER_MSG and _PEER_END.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
@@ -698,7 +698,7 @@ namespace synapsys::controller {
 
         /**
          * @brief A Plexus frame for Server Settings › Plexus: the answers to MAGIC_PLEXUS_LINKS_FETCH,
-         * _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
+         *        _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
@@ -706,7 +706,7 @@ namespace synapsys::controller {
 
         /**
          * @brief A Plexus Hub frame (0x1D, protocol 64): every answer and push of the hubs and of
-         * Settings › Plexus › Hubs, as the server sent it; HubController and the settings page read it.
+         *        Settings › Plexus › Hubs, as the server sent it; HubController and the settings page read it.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
@@ -730,7 +730,7 @@ namespace synapsys::controller {
 
         /**
          * @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, its userId a store key, its proofs checked (status error
-         * UNTRUSTED when they failed); read with dmwire::parseLookup().
+         *        UNTRUSTED when they failed); read with dmwire::parseLookup().
          */
         void plexusLookupAnswered(const QJsonObject& obj);
 
@@ -751,7 +751,7 @@ namespace synapsys::controller {
 
         /**
          * @brief MAGIC_ERROR refusing a frame to someone on a linked server that names no send (a request, an
-         * answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.
+         *        answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.
          * @param peerUserId Their store key, when the refusal names them.
          * @param code The error.
          */
@@ -765,7 +765,7 @@ namespace synapsys::controller {
 
         /**
          * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
-         * KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
+         *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
          * @param code The code.
          * @param obj The whole payload (toUserId, refused, ...).
          */
@@ -798,7 +798,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Reads a frame that may be about someone on a linked server: its ids made store keys, its
-         * proofs checked, or kept until the server is known.
+         *        proofs checked, or kept until the server is known.
          * @return false when it is dropped or kept: no handler reads it now.
          */
         bool takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj);
@@ -812,7 +812,7 @@ namespace synapsys::controller {
     public:
         /**
          * @brief Which profiles are taken: @p pushed for PROFILE_CHANGED (only people with a conversation row),
-         * else a fetch's answer (only people asked about or with a row). Without it none is taken.
+         *        else a fetch's answer (only people asked about or with a row). Without it none is taken.
          */
         void setPlexusProfileFilter(std::function<bool(const QString& peer, bool pushed)> wanted) { profileWanted_ = std::move(wanted); }
 

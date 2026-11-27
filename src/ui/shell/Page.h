@@ -57,7 +57,7 @@ namespace synapsys::ui {
          * edge, and the close button goes to its right edge.
          *
          * @param full true to fill the window; false, the default, to centre
-         * them no wider than setContentMaximumWidth().
+         *        them no wider than setContentMaximumWidth().
          */
         void setFullWidth(bool full);
 

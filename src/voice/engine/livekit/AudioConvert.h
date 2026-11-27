@@ -34,7 +34,7 @@ namespace synapsys::voice::audio {
 
     /**
      * @brief A stereo float signal as the device takes it: left and right on the first two channels,
-     * their mean on a one-channel device, any further channels silent.
+     *        their mean on a one-channel device, any further channels silent.
      */
     QByteArray stereoToDevice(const float* left, const float* right, std::size_t n, const QAudioFormat& format);
 

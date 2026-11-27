@@ -50,7 +50,7 @@ namespace synapsys::controller {
 
     /**
      * @brief Shows HubController's state and passes on what is clicked and typed; holds only which pop-up is open,
-     * what is being edited, and whether the side panel is wanted.
+     *        what is being edited, and whether the side panel is wanted.
      */
     class HubMessageSource;
     class HubPinSource;
@@ -136,7 +136,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Opens a hub member's card beside @p anchor (global): this server's own card for its people, else the card
-         * with name@alias, Message (their server linked here) and Block.
+         *        with name@alias, Message (their server linked here) and Block.
          */
         void showCard(const QString& fp, const QString& userId, const QRect& anchor, bool leftOf = false);
 
@@ -158,7 +158,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
-         * widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
+         *        widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
          */
         void pageGone();
 

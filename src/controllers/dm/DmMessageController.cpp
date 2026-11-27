@@ -2251,7 +2251,7 @@ void DmMessageController::applyPeerDelete(const QString& fromUserId, const QStri
 int DmMessageController::adoptSyncedMessages(const QString& peerUserId, const QList<SyncedMessage>& messages) {
     const QString account = session_->dmAccountId();
     const QString own = ownUserId();
-    // Someone here, or on a linked server (a found person's, or an address nobody was found at, 17g-2b: the other
+    // Someone here, or on a linked server (a found person's, or an address nobody was found at, the other
     // device's conversation is this one's alike).
     if (account.isEmpty() || messages.isEmpty() || !network::peer::isKey(peerUserId) || peerUserId == own) return 0;
 

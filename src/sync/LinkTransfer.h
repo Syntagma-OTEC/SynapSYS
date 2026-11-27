@@ -1,6 +1,6 @@
 /**
  * @file LinkTransfer.h
- * @brief What a linked device hands a new one: the account's stores, sealed end to end (17d).
+ * @brief What a linked device hands a new one: the account's stores, sealed end to end.
  * @author SashexSRB
  *
  * Once the link exchange (CPace.h) has given both devices the same key (ISK)
@@ -26,7 +26,7 @@
  * {deviceId: platform}}, then, when the old device has one, "gate": who
  * wrote to the sync log (SyncGate::seedJson(), checked with parseSeed()),
  * so the new device takes the rows of devices removed before it came
- * (17d-3). Identity and account keys are required: the writer
+ *. Identity and account keys are required: the writer
  * fails without them and the reader refuses the end record unless both
  * came. Store items are
  * opened copies (LocalVault::openedCopy): every envelope opened, so the
@@ -66,10 +66,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class LinkTransfer
-     * @brief Framing, allow-list and file helpers of the link transfer; see Writer and Reader.
-     */
+    /** @brief Framing, allow-list and file helpers of the link transfer; see Writer and Reader. */
     class LinkTransfer {
     public:
         /** @brief Largest payload on the wire, in bytes. */
@@ -90,10 +87,7 @@ namespace synapsys::network {
         /** @brief What an item is. */
         enum class Kind { Identity, AccountKeys, Store, Gif, Devices, Gate };
 
-        /**
-         * @struct Header
-         * @brief Whose material it is; the reader refuses a transfer for anyone else.
-         */
+        /** @brief Whose material it is; the reader refuses a transfer for anyone else. */
         struct Header {
             QString accountId;  ///< 32 upper-case hex digits.
             QString userId;     ///< Decimal.
@@ -102,20 +96,14 @@ namespace synapsys::network {
             QString platform;   ///< That device's platform, as it said it.
         };
 
-        /**
-         * @struct Entry
-         * @brief One file to send.
-         */
+        /** @brief One file to send. */
         struct Entry {
             Kind kind = Kind::Store;
             QString name;          ///< Path relative to LocalVault::dataDir(), as kindOf() accepts it.
             qint64 sizeHint = 0;   ///< On-disk size, for progress only.
         };
 
-        /**
-         * @struct Item
-         * @brief One item as the reader hands it on.
-         */
+        /** @brief One item as the reader hands it on. */
         struct Item {
             Kind kind = Kind::Store;
             QString name;      ///< As sent; "devices" for the device names.
@@ -194,7 +182,6 @@ namespace synapsys::network {
         static QByteArray doneTag(const QByteArray& macKey, const QString& sid, const QString& deviceId);
 
         /**
-         * @class Writer
          * @brief The old device's side: produces the payloads, one at a time.
          *
          * Reads one file at a time through the store reader, so at most one
@@ -230,10 +217,7 @@ namespace synapsys::network {
             Writer(const Writer&) = delete;
             Writer& operator=(const Writer&) = delete;
 
-            /**
-             * @brief The next payload to send.
-             * @return At most kMaxPayloadBytes; empty once finished() or failed().
-             */
+            /** @brief The next payload to send. @return At most kMaxPayloadBytes; empty once finished() or failed(). */
             QByteArray next();
 
             /** @return Whether the last payload (TAG_FINAL) was produced. */
@@ -281,10 +265,7 @@ namespace synapsys::network {
             qint64 total_ = 0;
         };
 
-        /**
-         * @class Reader
-         * @brief The new device's side: consumes payloads and hands each item to a sink.
-         */
+        /** @brief The new device's side: consumes payloads and hands each item to a sink. */
         class Reader {
         public:
             /** @brief Takes one item (writes it); false aborts the transfer. */

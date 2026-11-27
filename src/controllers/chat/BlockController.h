@@ -34,7 +34,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Where a model's number for a linked server's person (peer::numericId()) turns back into their store
-         * key, for a card or menu that knows them only by it; empty when it is nobody known.
+         *        key, for a card or menu that knows them only by it; empty when it is nobody known.
          */
         void setRemoteKeyOf(std::function<QString(quint64)> keyOf) { remoteKeyOf_ = std::move(keyOf); }
 
@@ -47,7 +47,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The same by store key: someone here, or a linked server's person, whose block their home
-         * server keeps as any other. An address nobody was found at is blocked on this device only.
+         *        server keeps as any other. An address nobody was found at is blocked on this device only.
          * @param peerKey Who.
          * @param block Whether to block them.
          */

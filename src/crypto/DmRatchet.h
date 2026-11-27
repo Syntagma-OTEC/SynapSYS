@@ -43,10 +43,7 @@
 
 namespace synapsys::crypto {
 
-    /**
-     * @class DmRatchet
-     * @brief The Double Ratchet state machine: message keys in, message keys out.
-     */
+    /** @brief The Double Ratchet state machine: message keys in, message keys out. */
     class DmRatchet {
     public:
         /**
@@ -63,10 +60,7 @@ namespace synapsys::crypto {
             quint32    messageNumber       = 0; ///< Index of this message within its chain.
         };
 
-        /**
-         * @struct State
-         * @brief One conversation's ratchet, between messages.
-         */
+        /** @brief One conversation's ratchet, between messages. */
         struct State {
             QByteArray rootKey;           ///< Current root key, mixed forward on every DH step.
 
@@ -101,10 +95,7 @@ namespace synapsys::crypto {
              */
             QHash<QString, qint64> skippedAtMs;
 
-            /**
-             * @brief Whether this state was ever initialised.
-             * @return true if it holds a root key of the right size.
-             */
+            /** @brief Whether this state was ever initialised. @return true if it holds a root key of the right size. */
             bool isValid() const { return rootKey.size() == 32; }
         };
 

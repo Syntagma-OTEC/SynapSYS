@@ -733,7 +733,7 @@ void DmCallController::onVoiceRefused(const QString& peer, const QString& error,
 // --- What is shown ------------------------------------------------------------------
 
 QString DmCallController::nameOf(const QString& key) const {
-    // Someone on a linked server: "name@alias" as their server told it (17g-4 shows them in calls too).
+    // Someone on a linked server: "name@alias" as their server told it.
     if (peers::isRemote(key)) {
         const QString shown = network::PlexusPeersStore::instance().shownName(key);
         return shown.isEmpty() ? text("label.callSomeone") : shown;

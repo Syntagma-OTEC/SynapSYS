@@ -168,7 +168,7 @@ namespace synapsys::voice {
 
         /**
          * @brief While who hears this device is changing (a talk key went down or up): silence goes out,
-         * so nothing meant for some reaches the others.
+         *        so nothing meant for some reaches the others.
          */
         virtual void setWithheld(bool withheld) = 0;
 
@@ -261,7 +261,7 @@ namespace synapsys::voice {
 
         /**
          * @brief The microphone was taken back for the rest of the call: voice could not be sent at a
-         * constant bitrate, which would show anyone on the way when this device speaks.
+         *        constant bitrate, which would show anyone on the way when this device speaks.
          */
         void constantBitrateMissing();
 

@@ -104,7 +104,7 @@ namespace synapsys::network {
 
         /**
          * @brief Hands a frame kept aside (MessageController's frames waiting for the linked servers) to
-         * @p handle under its own mailbox mark, so a handler's holdMailboxFrame() holds that frame.
+         *        @p handle under its own mailbox mark, so a handler's holdMailboxFrame() holds that frame.
          * @param token What holdMailboxFrame() returned when it was kept aside; 0 for a frame from no mailbox.
          * @return Whether a handler held it: then the handler lets it go, and the token must not be released.
          */
@@ -143,14 +143,14 @@ namespace synapsys::network {
         /**
          * @brief Connects, runs the handshake, and then does @p action.
          * @param serverId Stable identifier for the saved-server entry, and the
-         * key into the local trust store.
+         *                 key into the local trust store.
          * @param host Hostname or address to connect to.
          * @param port Port to connect to.
          * @param action What to do once the handshake completes.
          * @param username The account name, if @p action needs one.
          * @param password The password as typed, if @p action needs one. It
-         * is turned into the credential once the server has proved
-         * which server it is, and wiped then.
+         *        is turned into the credential once the server has proved
+         *        which server it is, and wiped then.
          * @param inviteCode The invite code, if registration needs one.
          */
         void connectAndAuthenticate(const QString& serverId, const QString& host, quint16 port,
@@ -267,8 +267,8 @@ namespace synapsys::network {
 
         /**
          * @brief Sends a Plexus Hub request (0x1D): a member's (list, join, leave, history, members, act,
-         * unsend, avatar) or Settings › Plexus › Hubs' (fetch, new, invite, answer, withdraw, remove-server,
-         * close, may-join, channel). Anything else, and every server-to-server kind, is not sent.
+         *        unsend, avatar) or Settings › Plexus › Hubs' (fetch, new, invite, answer, withdraw, remove-server,
+         *        close, may-join, channel). Anything else, and every server-to-server kind, is not sent.
          * @param magic Which.
          * @param body Its payload, as the server reads it.
          * @return Whether it went: connected and one of those.
@@ -396,18 +396,18 @@ namespace synapsys::network {
          * @param toUserId The user to ask (oneself for one's own devices).
          * @param toDeviceId The device whose bundle part was used.
          * @param device true for a silent device session (an accepted conversation, or one's own
-         * devices); false for a person's request, which asks them.
+         *        devices); false for a person's request, which asks them.
          * @param ephemeralPublicKey Our X3DH ephemeral key.
          * @param spkKeyId The signed prekey of theirs we used.
          * @param hasOpk Whether a one-time prekey was used.
          * @param opkKeyId The one-time prekey used, if any.
          * @param ephemeral true if the conversation should keep no history.
          * @param first For a person's request to someone on a linked server: the first message
-         * (dmwire::firstMessage()); ignored for anyone else.
+         *        (dmwire::firstMessage()); ignored for anyone else.
          * @return Whether it went: false without a connection, or for a linked server not known.
          * @param replaces For a device session: this device held a session with that device when
-         * it built this one (it dropped a broken one), so the other side takes it over
-         * whatever it holds, rather than keeping both as when two setups cross.
+         *        it built this one (it dropped a broken one), so the other side takes it over
+         *        whatever it holds, rather than keeping both as when two setups cross.
          */
         bool sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
                            const QByteArray& ephemeralPublicKey, qint64 spkKeyId, bool hasOpk, qint64 opkKeyId,
@@ -438,7 +438,7 @@ namespace synapsys::network {
          * session alone cannot mint one. The codes are emitted through
          * backupCodesIssued() once the server has taken them.
          *
-         * Since 17d-3 each code wraps the account's code key, and the keyring
+         * Each code wraps the account's code key, and the keyring
          * goes with them (CodeWraps.h): the material is the one given, or
          * what setCodeMaterialSource() hands out now. Without any, the set
          * goes without wraps (an account with no device list yet).

@@ -1,6 +1,6 @@
 /**
  * @file RequestsView.h
- * @brief The Requests view (17g-2b, board PlexusRequest): one card per request held here, from this server or a linked one.
+ * @brief The Requests view: one card per request held here, from this server or a linked one.
  * @author SashexSRB
  */
 

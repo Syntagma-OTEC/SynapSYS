@@ -20,10 +20,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class FavouriteChannels
-     * @brief The open account's favourite channels, by id, in the order they are shown.
-     */
+    /** @brief The open account's favourite channels, by id, in the order they are shown. */
     class FavouriteChannels : public SealedAccountStore {
         Q_OBJECT
 

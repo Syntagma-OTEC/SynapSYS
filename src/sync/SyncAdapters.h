@@ -1,6 +1,6 @@
 /**
  * @file SyncAdapters.h
- * @brief The stores the sync log keeps in step between one's devices, each behind one face (17d-2).
+ * @brief The stores the sync log keeps in step between one's devices, each behind one face.
  * @author SashexSRB
  *
  * An adapter names the item keys of one store (a prefix of SyncKeys), says
@@ -21,7 +21,7 @@
  *   devname:<deviceId>       the account's device names   {n, p}
  *   verified:<userId>        safety words confirmed       {fp}: the pinned keys' fingerprint
  *   agree:<userId>           history agreement            {o, i, m}
- *   ident:dm                 the DM identity (17d-3)      {dh, sign}: never applied over another one held
+ *   ident:dm                 the DM identity      {dh, sign}: never applied over another one held
  *   read:channel:<id>, read:dm:<peer>, pin:<conv>:<msgId>: FunctionAdapter, over state the controllers hold.
  */
 
@@ -39,10 +39,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class SyncAdapter
-     * @brief One store as the sync log sees it.
-     */
+    /** @brief One store as the sync log sees it. */
     class SyncAdapter {
     public:
         /** @brief The account the stores are of. */
@@ -73,10 +70,7 @@ namespace synapsys::network {
         virtual void invalidate() {}
     };
 
-    /**
-     * @class CachedSyncAdapter
-     * @brief A store that takes decrypting files to read: read once, then again only when told it changed.
-     */
+    /** @brief A store that takes decrypting files to read: read once, then again only when told it changed. */
     class CachedSyncAdapter : public SyncAdapter {
     public:
         QMap<QString, QJsonValue> items(const Context& ctx, const QString& within) const final;
@@ -179,7 +173,7 @@ namespace synapsys::network {
     };
 
     /**
-     * @brief first_contact: hint:<userId> → true, the unverified banner dismissed for a conversation (17b).
+     * @brief first_contact: hint:<userId> → true, the unverified banner dismissed for a conversation.
      *
      * Read from FirstContactStore, which says when it changed; null shows the
      * banner again.
@@ -191,9 +185,7 @@ namespace synapsys::network {
         bool apply(const Context& ctx, const QString& key, const QJsonValue& value) override;
     };
 
-    /**
-     * @brief first_contact: pref:verifiedOnly → bool, "Only accept direct messages from verified contacts" (17b).
-     */
+    /** @brief first_contact: pref:verifiedOnly → bool, "Only accept direct messages from verified contacts". */
     class PrefAdapter : public SyncAdapter {
     public:
         QString prefix() const override { return QStringLiteral("pref:"); }
@@ -202,7 +194,7 @@ namespace synapsys::network {
     };
 
     /**
-     * @brief dm_identity: ident:dm → {dh, sign}, the identity's private keys (17d-3).
+     * @brief dm_identity: ident:dm → {dh, sign}, the identity's private keys.
      *
      * Every linked device writes it, so the log holds the identity a device
      * that recovers the account needs. Never applied over another identity

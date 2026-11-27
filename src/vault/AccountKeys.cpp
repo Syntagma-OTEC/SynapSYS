@@ -43,10 +43,7 @@ namespace {
     }
 }
 
-/**
- * @brief Adds an older SK to the ring of @p keys: not the current one, not twice, newest first.
- * @return Whether it was added.
- */
+/** @brief Adds an older SK to the ring of @p keys: not the current one, not twice, newest first. @return Whether it was added. */
 static bool addToRing(AccountKeys::Keys& keys, const QByteArray& sk, quint32 version) {
     if (sk.size() != AccountKeys::kKeyBytes || version < 1 || sameKey(sk, keys.sk)) return false;
     for (const AccountKeys::OldSk& old : keys.ring)

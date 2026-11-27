@@ -54,10 +54,7 @@ namespace synapsys::controller {
 
 class MessageController;
 
-/**
- * @class DmIdentityController
- * @brief Generates/loads DM identity + prekeys and keeps the prekey supply healthy.
- */
+/** @brief Generates/loads DM identity + prekeys and keeps the prekey supply healthy. */
 class DmIdentityController : public QObject, public IDmKeyStore {
     Q_OBJECT
 public:
@@ -75,7 +72,6 @@ public:
      * @param session The per-login session state.
      * @param messageController Parses server frames and emits application events.
      * @param socketManager The connection to the server.
-     * @param parent Qt parent object.
      */
     explicit DmIdentityController(
         session::ClientSession* session,
@@ -175,7 +171,7 @@ public slots:
      * that never comes (the connection ended) leaves both, and the next login
      * with a password keeps the one that password opens.
      *
-     * The backup codes stay: since 17d-3 they wrap the account's code key,
+     * The backup codes stay: they wrap the account's code key,
      * not this key.
      *
      * @param oldSecret The storage secret currently on the vault (unused: the
@@ -197,7 +193,7 @@ public slots:
     void replaceLocalKeys(const QString& storageSecret);
 
     /**
-     * @brief Supplies a fresh set of backup codes whose wraps of the code key did not go with them (17d-3).
+     * @brief Supplies a fresh set of backup codes whose wraps of the code key did not go with them.
      *
      * Registration and a recovery phrase's new set: the codes are held
      * until this device is linked and holds the code key (the first device
@@ -309,7 +305,7 @@ signals:
 
     /**
      * @brief Start over is through: this device's first list is taken, and it is the account's only one.
-     *        The server dropped the backup codes with it (17d-3): new ones are made now.
+     *        The server dropped the backup codes with it: new ones are made now.
      */
     void startedOver();
 
@@ -344,7 +340,7 @@ signals:
     void localKeysReplaced(bool ok, const QString& error);
 
     /**
-     * @brief Whether the account's backup codes wrap its code key on the server (17d-3).
+     * @brief Whether the account's backup codes wrap its code key on the server.
      *
      * From a linked HELLO answer that says so, a set of codes whose wraps
      * went, and Start over (the server drops them with the old keys).
@@ -454,10 +450,7 @@ private:
      */
     void giveUpAccountMaterial(bool erase);
 
-    /**
-     * @brief Takes up the identity on disk when it is not the one in the session (a link brought it).
-     * @return Whether it was replaced.
-     */
+    /** @brief Takes up the identity on disk when it is not the one in the session (a link brought it). @return Whether it was replaced. */
     bool reloadIdentityIfReplaced();
 
     /**
@@ -581,7 +574,7 @@ private:
     /** @brief See PasswordAnswer. */
     PasswordAnswer passwordAnswer_ = PasswordAnswer::None;
 
-    /** @brief The last fire-and-forget vault write on a worker (none since 17d-3; a password change still waits on it). */
+    /** @brief The last fire-and-forget vault write on a worker (none now; a password change still waits on it). */
     QFuture<void> vaultWork_;
 
     /** @brief Account the pending backup codes belong to. */

@@ -1,10 +1,10 @@
 /**
  * @file HubController.h
  * @brief Plexus Hub on the client: the hubs this member sees, the open hub channel's
- * history and live posts, its pins, threads and the open thread's replies, its members with their cards and ranks,
- * the acts this account signs (posts with files, replies, moderation, roles, channels, an owner's move), those still
- * waiting to send, a search of the open hub, what is unread, and a hub's move to another host (everything held for
- * it follows, old posts verify through the former hosts' chain).
+ *        history and live posts, its pins, threads and the open thread's replies, its members with their cards and ranks,
+ *        the acts this account signs (posts with files, replies, moderation, roles, channels, an owner's move), those still
+ *        waiting to send, a search of the open hub, what is unread, and a hub's move to another host (everything held for
+ *        it follows, old posts verify through the former hosts' chain).
  *
  * A client only talks to its home server, which forwards to a hub's host over the link (decision D7: events on the
  * live lane, acts and membership over the queue). Every post is checked here before it is shown (D5); acts are signed
@@ -59,7 +59,7 @@ namespace synapsys::controller {
             QHash<QString, hubwire::Rank> roles;     ///< memberKey() (fp empty for this server) -> owner, admin, moderator.
             QVector<hubwire::ServerEntry> servers;
             /** @brief Every card held per member (memberKey(), fp empty for this server): one per signing key, from the
-             * members list, history pages and events (left members' too), newest issuedAt per key. */
+             *         members list, history pages and events (left members' too), newest issuedAt per key. */
             QHash<QString, QVector<hubwire::Card>> cards;
             /** @brief Server keys from members' cards, for a server that left the hub: fp -> key, a few at most. */
             QHash<QString, QByteArray> leftKeys;
@@ -126,11 +126,11 @@ namespace synapsys::controller {
         QByteArray hostKey(const hubwire::Hub& hub) const;
 
         /** @return The host keys a hub's posts and cards may bind (protocol 68): the current host's and the former hosts' a
-         * verified chain vouched for. */
+         *          verified chain vouched for. */
         hubwire::HostKeys hostKeys(const QString& hubKey) const;
 
         /** @return The name of the server a moving hub goes to: this server's, a linked one's alias, else the frame's alias
-         * as a host-vouched name (vouchedName()). */
+         *          as a host-vouched name (vouchedName()). */
         QString moveTargetName(const hubwire::Hub& hub) const;
 
         /** @return This server's fingerprint. */
@@ -258,7 +258,7 @@ namespace synapsys::controller {
         /** @return Whether a hub's ranks are known here (a members page came, or is on its way). */
         bool ranksKnown(const QString& hubKey) const;
 
-        /** @brief Asks for a hub's first members page for its ranks alone, when they are not known (17g-6a review 4). */
+        /** @brief Asks for a hub's first members page for its ranks alone, when they are not known. */
         void fetchRanks(const QString& hubKey);
 
         /** @brief The members page beside the open channel shows: its list is asked for again when stale or not all in. */
@@ -374,7 +374,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Sends a failed post or reply again with its files uploaded anew: @p text names the new ids, @p files lists
-         * them (same blobs, so the same hashes); a new opId, signed again.
+         *        them (same blobs, so the same hashes); a new opId, signed again.
          */
         void retryWith(const QString& opId, const QString& text, const QVector<hubwire::FileRef>& files);
 
@@ -481,13 +481,13 @@ namespace synapsys::controller {
 
         /**
          * @brief A hub moved to another host (HUB_MOVED, or the list naming it under a new host with proof of the move):
-         * everything held for @p oldKey is held for @p newKey now.
+         *        everything held for @p oldKey is held for @p newKey now.
          */
         void hubMoved(const QString& oldKey, const QString& newKey);
 
         /**
          * @brief The owner's move was taken (HUB_OP_RESPONSE or HUB_OP_STATE stored): to @p targetFp (wire form), and the
-         * servers of the hub with no link to it, which leave the hub at the switch (empty for this server).
+         *        servers of the hub with no link to it, which leave the hub at the switch (empty for this server).
          */
         void moveStarted(const QString& hubKey, const QString& targetFp, const QStringList& unlinked);
 
@@ -508,17 +508,17 @@ namespace synapsys::controller {
 
         /**
          * @brief Re-keys everything held for (@p oldFp, @p hub) to (@p newFp, @p hub) (C1): the list's entry, members, read
-         * positions, reactions and pictures asked, waiting acts (those still on their way were signed for the old host:
-         * Not sent, MOVED, for Retry), the open channel (asked again: its posts verify through the new chain).
+         *        positions, reactions and pictures asked, waiting acts (those still on their way were signed for the old host:
+         *        Not sent, MOVED, for Retry), the open channel (asked again: its posts verify through the new chain).
          */
         void rekey(const QString& oldFp, const QString& hub, const QString& newFp, const QString& alias);
 
         /**
          * @brief Hubs the list names under another host than what is held (moved while away, or a MOVED answer): their
-         * holders follow, into a joined entry whose id no other host's joined entry has, but only on proof of the
-         * move: the list before said the hub was moving there, or the new host's verified
-         * chain names the old host. Otherwise the pair waits in pendingMoves_ for that chain (its members are asked
-         * for, whose page brings it) and is followed nowhere until then.
+         *        holders follow, into a joined entry whose id no other host's joined entry has, but only on proof of the
+         *        move: the list before said the hub was moving there, or the new host's verified
+         *        chain names the old host. Otherwise the pair waits in pendingMoves_ for that chain (its members are asked
+         *        for, whose page brings it) and is followed nowhere until then.
          */
         void adoptMoves(const QVector<hubwire::Hub>& before);
 
@@ -532,7 +532,7 @@ namespace synapsys::controller {
         void takeHosts(const QString& hubKey, const QJsonObject& obj);
 
         /** @brief A MOVED answer to one of this account's acts names where the hub went: the list is asked for, and held
-         * things follow when it names the hub there (adoptMoves(); the answer alone is the old host's word). */
+         *         things follow when it names the hub there (adoptMoves(); the answer alone is the old host's word). */
         void followMoved(const QString& hostFp, const QString& hub, const QJsonObject& obj);
 
         /** @brief The owner's move act stored: moveStarted() with the answer's unlinked servers. */
@@ -580,7 +580,7 @@ namespace synapsys::controller {
         void takeCards(const QString& hubKey, const QJsonArray& cards);
 
         /** @brief Sets "mine" on a post's reactions from this account's own acts, for a hub hosted elsewhere (the host
-         * says mine only to its own members). */
+         *         says mine only to its own members). */
         void markMine(hubwire::Post& post) const;
 
         /** @brief From an event, markMine(); from history, which of its reactions are this account's. */

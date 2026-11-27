@@ -40,9 +40,9 @@ namespace synapsys::session {
  * @brief Long-lived DM identity key material for the logged-in account.
  *
  * @warning The private key members and @ref ClientSession::dmMasterKey are
- * plain QByteArray and therefore implicitly shared and not reliably
- * zeroable. This struct exists so that replacing them with a
- * locked-page type later means changing one type.
+ *          plain QByteArray and therefore implicitly shared and not reliably
+ *          zeroable. This struct exists so that replacing them with a
+ *          locked-page type later means changing one type.
  */
 struct DmIdentity {
     QByteArray dhPublicKey;    ///< X25519 public half.
@@ -280,8 +280,8 @@ public:
 
     /**
      * @return Whether this account writes nowhere until it agrees to the rules, as the server holds it:
-     * there is a version to agree to that it can read and has not agreed to, and it neither
-     * owns the server nor manages its channels.
+     *         there is a version to agree to that it can read and has not agreed to, and it neither
+     *         owns the server nor manages its channels.
      */
     bool mustAgreeToRules() const {
         return rules_.required > 0 && rules_.agreed < rules_.required && !isOwner() && !can(model::ManageChannels)

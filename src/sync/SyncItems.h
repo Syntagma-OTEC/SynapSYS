@@ -1,6 +1,6 @@
 /**
  * @file SyncItems.h
- * @brief What the sync log's controller keeps between frames: link hashes, the item ledger, the writer (17d-2).
+ * @brief What the sync log's controller keeps between frames: link hashes, the item ledger, the writer.
  * @author SashexSRB
  *
  * Pure: no Qt objects, no files, no frames; SyncLogController drives them.
@@ -78,7 +78,6 @@ namespace synapsys::network {
     }
 
     /**
-     * @struct SyncGate
      * @brief Which writers' entries count.
      *
      * An entry counts only when its device was on a verified list of the
@@ -105,14 +104,14 @@ namespace synapsys::network {
             Removed,     ///< Not taken: its writer was removed before this seq (or it came from a sibling then).
             Refused,     ///< Not taken: an older SK where it may not be.
             Ahead,       ///< Stamped more than a day ahead: its link counts, its content does not.
-            Stale        ///< Unreadable here for kStaleAfterMs since first met (17d-3): a fold goes over it.
+            Stale        ///< Unreadable here for kStaleAfterMs since first met: a fold goes over it.
         };
 
         /** @brief A row this device cannot open is folded over this long after it first met it. */
         static constexpr qint64 kStaleAfterMs = 7LL * 24 * 60 * 60 * 1000;
 
         /**
-         * @brief Whether a row this device cannot open is folded over as Stale (17d-3).
+         * @brief Whether a row this device cannot open is folded over as Stale.
          *
          * Only an entry sealed under an SK version this device holds no key
          * of at all, and only when that version is one its ring should have
@@ -172,13 +171,12 @@ namespace synapsys::network {
         QJsonObject toJson() const;
         static SyncGate fromJson(const QJsonObject& obj);
 
-        // --- Seeds (17d-3) ---
+        // --- Seeds ---
 
         /** @brief Most devices a seed names: the keyring wrap and the link transfer carry one. */
         static constexpr int kMaxSeed = 256;
 
         /**
-         * @struct Seed
          * @brief Who wrote to the log, as a trusted source says: the keyring wrap (sealed under CK) or
          *        the link transfer (from an own device, under the link's key).
          */
@@ -206,8 +204,7 @@ namespace synapsys::network {
     };
 
     /**
-     * @class SyncUnknownHold
-     * @brief Rows of writers on no list, held through a device's first whole read from seq 0 (17d-3).
+     * @brief Rows of writers on no list, held through a device's first whole read from seq 0.
      *
      * A device that joins after a removal may meet the removed device's rows before it knows that
      * device was ever the account's (a seed still on its way). Its first read from the log's start
@@ -254,7 +251,6 @@ namespace synapsys::network {
     };
 
     /**
-     * @class SyncFoldLimit
      * @brief How far a fold's first pass goes: up to the row before the first one that does not count.
      *
      * The commit replaces every row up to where pass 1 stopped. A row the
@@ -266,7 +262,7 @@ namespace synapsys::network {
      * writer wrote after it was removed (dropped with the fold), and one
      * stamped too far ahead (its link is folded, its content is not), as
      * every reader takes them. Nor does a row this device has not been able
-     * to open for a week under an SK it lacks (17d-3, Stale: goesStale()):
+     * to open for a week under an SK it lacks (Stale: goesStale()):
      * its content and its link go, and the writer's chain keeps the hole,
      * which every reader sees.
      */
@@ -309,7 +305,6 @@ namespace synapsys::network {
     };
 
     /**
-     * @struct SyncCursor
      * @brief How far the log was asked for, and how far it was applied.
      *
      * The next READ starts after read(); the state file keeps saved(): never
@@ -350,10 +345,7 @@ namespace synapsys::network {
         qint64 held_ = 0;
     };
 
-    /**
-     * @class SyncLedger
-     * @brief Per item key the clock and value hash held here; the message keys seen.
-     */
+    /** @brief Per item key the clock and value hash held here; the message keys seen. */
     class SyncLedger {
     public:
         /** @brief Most items kept; past it new keys are neither logged nor taken. */
@@ -429,10 +421,7 @@ namespace synapsys::network {
         QHash<QString, QPair<Hlc, QJsonValue>> held_;   ///< Edits whose message is not here yet.
     };
 
-    /**
-     * @class SyncWriter
-     * @brief This device's drafts, numbered and linked as they are sealed; each frame's answer settled.
-     */
+    /** @brief This device's drafts, numbered and linked as they are sealed; each frame's answer settled. */
     class SyncWriter {
     public:
         /** @brief Most drafts waiting; the bootstrap waits past half of it, item changes past all of it. */

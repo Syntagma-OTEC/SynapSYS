@@ -1,6 +1,6 @@
 /**
  * @file NewMessageDialog.h
- * @brief New message (17g-2b, board PlexusNewDM): a name here, name@server for a linked server, or a contact link.
+ * @brief New message: a name here, name@server for a linked server, or a contact link.
  * @author SashexSRB
  */
 
@@ -38,7 +38,7 @@ public:
 
     /**
      * @brief How a pasted contact link's server is checked here: the link's label when its server part names
-     * no server this one is on or links with (the board's "not linked" line, Write held), else empty.
+     *        no server this one is on or links with (the board's "not linked" line, Write held), else empty.
      */
     void setLinkCheck(std::function<QString(const QString& link)> check) {
         linkCheck_ = std::move(check);
@@ -58,7 +58,7 @@ signals:
     /** @brief Write to name@alias on a linked server. */
     void writeRemote(const QString& name, const QString& alias);
 
-    /** @brief A contact link was pasted: the 17b link path checks it. */
+    /** @brief A contact link was pasted: the contact link path checks it. */
     void openLink(const QString& link);
 
 private:

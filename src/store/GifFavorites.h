@@ -25,18 +25,12 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class GifFavorites
-     * @brief Adds, lists and removes starred GIFs for the logged-in account.
-     */
+    /** @brief Adds, lists and removes starred GIFs for the logged-in account. */
     class GifFavorites : public SealedAccountStore {
         Q_OBJECT
 
     public:
-        /**
-         * @struct Entry
-         * @brief One starred GIF, without its bytes.
-         */
+        /** @brief One starred GIF, without its bytes. */
         struct Entry {
             QString hash;        ///< SHA-256 of the file, hex.
             QString name;        ///< File name it is sent under.

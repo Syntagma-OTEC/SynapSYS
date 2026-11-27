@@ -111,8 +111,8 @@ namespace synapsys::controller {
     public:
         /**
          * @brief Whether the forum open is in question and answer mode: a post's replies are then
-         * answers, all of them loaded (up to model::forum::kMaxOrderedAnswers) and put in order,
-         * the accepted one first. Changed while a post is open, its replies come again.
+         *        answers, all of them loaded (up to model::forum::kMaxOrderedAnswers) and put in order,
+         *        the accepted one first. Changed while a post is open, its replies come again.
          */
         void setForumAnswers(bool on);
 

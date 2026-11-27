@@ -28,7 +28,7 @@ namespace {
         return id.size() <= 20 && id.toULongLong(&ok) != 0 && ok && id == QString::number(id.toULongLong());
     }
 
-    /** @brief An id for @p kind: a person's may be a linked server's, by store key (PeerRef.h, 17g-2). */
+    /** @brief An id for @p kind: a person's may be a linked server's, by store key (PeerRef.h). */
     bool isIdFor(NotifySettings::Kind kind, const QString& id) {
         return isId(id) || (kind == NotifySettings::Kind::Dm && peer::isRemote(id));
     }

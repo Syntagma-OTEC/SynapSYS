@@ -1,6 +1,6 @@
 /**
  * @file CodeWraps.h
- * @brief What the backup codes wrap on the server: the code key, and under it the keyring (recovery on any device, 17d-3).
+ * @brief What the backup codes wrap on the server: the code key, and under it the keyring (recovery on any device).
  * @author SashexSRB
  *
  * A backup code recovers the account on any device, with its history: the

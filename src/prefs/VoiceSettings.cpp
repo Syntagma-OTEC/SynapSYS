@@ -83,7 +83,7 @@ namespace {
 
     /**
      * @brief Every person's entry, read once and kept in step by the setters: a call asks for each person's volume
-     * and Mute on every update, and a QSettings per question takes the settings lock and checks the file.
+     *        and Mute on every update, and a QSettings per question takes the settings lock and checks the file.
      */
     struct PeopleCache {
         QMutex mutex;

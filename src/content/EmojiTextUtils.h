@@ -1,5 +1,5 @@
 /**
- * @file EmojiTextUtils.h
+* @file EmojiTextUtils.h
  * @brief Finds the emoji runs in text, so they can be drawn in the emoji font.
  * @author SashexSRB
  */

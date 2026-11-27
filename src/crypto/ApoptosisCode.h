@@ -34,10 +34,7 @@ namespace synapsys::utils {
      */
     QString newApoptosisCode();
 
-    /**
-     * @struct CodeCheck
-     * @brief Which of the code rules a code meets, one by one, for a checklist.
-     */
+    /** @brief Which of the code rules a code meets, one by one, for a checklist. */
     struct CodeCheck {
         bool meetsRules   = false; ///< The password rules.
         bool notPassword  = false; ///< Not the password, in any case.

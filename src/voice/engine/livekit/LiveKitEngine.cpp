@@ -48,7 +48,7 @@ namespace synapsys::voice::lk {
 
 /**
  * @brief Takes the stream sound from PipeWire's thread and hands it to LiveKit from a thread of its own,
- * in 10 ms frames: PipeWire's graph never waits on the call.
+ *        in 10 ms frames: PipeWire's graph never waits on the call.
  */
 class SoundFeed {
 public:
@@ -143,7 +143,7 @@ namespace {
     /**
      * @return The number behind a LiveKit identity (CallPeers.h): "u<id>", "u<id>.<device>" in a direct-message call
      * (one identity per device, linked devices), or "r<tag>-<id>.<slot>" for a linked server's person;
-     * 0 for anything else. @p tags: the hosting server's tag when it is not this one, and this server's in a hub
+     *         0 for anything else. @p tags: the hosting server's tag when it is not this one, and this server's in a hub
      * call hosted elsewhere.
      */
     quint64 userOf(const std::string& whole, const callpeers::IdentityTags& tags) {

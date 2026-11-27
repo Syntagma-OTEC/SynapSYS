@@ -76,7 +76,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Takes pictures and videos only, for a reflex's post: anything else, or a picture too large to be
-         * shown as one, is refused rather than sent as a file.
+         *        shown as one, is refused rather than sent as a file.
          * @param only true for pictures and videos only.
          */
         void setPicturesAndVideosOnly(bool only) { picturesAndVideosOnly_ = only; }
@@ -123,7 +123,7 @@ namespace synapsys::controller {
 
         /**
          * @return For a hub's uploads (AttachmentTransfer::hubTarget()), the hash of each blob as sent by the server's id
-         * for it, which the post signs (protocol 66); empty for anything else.
+         *         for it, which the post signs (protocol 66); empty for anything else.
          */
         QHash<QString, QString> blobHashes() const;
 

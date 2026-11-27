@@ -1,22 +1,22 @@
 /**
  * @file DmFriendsController.h
- * @brief FriendsController over the DM path (Phase 17h): the record kept sealed on the device and in the sync log,
- * friend requests and answers as sealed DM markers, presence for friends on other servers.
+ * @brief FriendsController over the DM path: the record kept sealed on the device and in the sync log,
+ *        friend requests and answers as sealed DM markers, presence for friends on other servers.
  * @author SashexSRB
  *
  * - Add friend: someone here with no conversation gets a DM request carrying the friend request as its first message
- * (DmSessionController::startFriendRequest()); a linked server's person is looked up quietly and gets the same
- * (lookupRemoteForFriend()); anyone with a conversation gets the friend request inside it. No row and nothing opened
- * while it waits: it shows under Friends › Pending.
+ *   (DmSessionController::startFriendRequest()); a linked server's person is looked up quietly and gets the same
+ *   (lookupRemoteForFriend()); anyone with a conversation gets the friend request inside it. No row and nothing opened
+ *   while it waits: it shows under Friends › Pending.
  * - A friend request held under the gate is shown under Friends › Pending, never under Requests; Accept accepts the
- * held request (the conversation) and answers inside it once it is made. Ignore drops it without a word.
+ *   held request (the conversation) and answers inside it once it is made. Ignore drops it without a word.
  * - A friend's new conversation is accepted unasked; "Only friends" drops the rest of what linked servers' people send.
  * - The record (FriendsStore.h) is sealed in friends_<account>.json and goes to the sync log as friends:list, merged
- * per person: the later change wins.
+ *   per person: the later change wins.
  * - Presence for friends on other servers who share it (PresenceBook); this account's own sent as sealed presence
- * markers to the friends it shares with, on change, every 10 minutes, offline on a clean quit. Paced (PresencePacer:
- * at most 10 per 10 s per device, behind this device's other DMs) and refreshed by one device of the account's, the
- * most present (OwnDevices, learned from the other devices' copies).
+ *   markers to the friends it shares with, on change, every 10 minutes, offline on a clean quit. Paced (PresencePacer:
+ *   at most 10 per 10 s per device, behind this device's other DMs) and refreshed by one device of the account's, the
+ *   most present (OwnDevices, learned from the other devices' copies).
  */
 
 #pragma once

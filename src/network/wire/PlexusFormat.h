@@ -48,7 +48,7 @@ namespace synapsys::ui::plexus {
 
     /**
      * @return A fingerprint as it is shown: groups of four apart by spaces, the first @p groups of them and an
-     * ellipsis, or all of them for -1; empty when it is not one.
+     *         ellipsis, or all of them for -1; empty when it is not one.
      */
     inline QString fingerprintShown(const QString& text, int groups = -1) {
         const QStringList all = fingerprintGroups(text);
@@ -70,7 +70,7 @@ namespace synapsys::ui::plexus {
 
     /**
      * @return Whether @p address looks like host[:port] before the server checks it properly: no spaces, no
-     * scheme or path, a port from 1 to 65535 if there is one, an IPv6 address in brackets.
+     *         scheme or path, a port from 1 to 65535 if there is one, an IPv6 address in brackets.
      */
     inline bool plausibleAddress(const QString& address) {
         if (address.isEmpty() || address.size() > kAddressMaxLength) return false;

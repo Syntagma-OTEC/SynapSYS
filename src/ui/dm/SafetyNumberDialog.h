@@ -1,6 +1,6 @@
 /**
  * @file SafetyNumberDialog.h
- * @brief "Verify robin": a conversation's safety words, to compare out of band (board SafetyWords, Phase 17b-1).
+ * @brief "Verify robin": a conversation's safety words, to compare out of band.
  * @author SashexSRB
  *
  * Pinning catches a key that changes after you have talked to someone. It

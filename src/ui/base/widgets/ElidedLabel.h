@@ -18,7 +18,7 @@ class ElidedLabel : public QLabel {
 public:
     /**
      * @brief An empty label, its text always plain: it is cut by characters, which would break markup, and what
-     * it shows is usually someone's own words, as a name.
+     *        it shows is usually someone's own words, as a name.
      */
     explicit ElidedLabel(QWidget* parent = nullptr) : QLabel(parent) { setTextFormat(Qt::PlainText); }
 

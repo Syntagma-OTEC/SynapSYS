@@ -59,10 +59,7 @@ namespace synapsys::controller {
 class MessageController;
 class UiController;
 
-/**
- * @class DmMessageController
- * @brief Sends/receives/edits/deletes DM message content.
- */
+/** @brief Sends/receives/edits/deletes DM message content. */
 class DmMessageController : public QObject {
     Q_OBJECT
 public:
@@ -73,7 +70,6 @@ public:
      * @param uiController Manages page switching and the UI models.
      * @param socketManager The connection to the server.
      * @param prompts How the user is asked questions.
-     * @param parent Qt parent object.
      */
     explicit DmMessageController(
         session::ClientSession* session,
@@ -269,7 +265,7 @@ public slots:
     bool sendVerifyCall(const QString& peerUserId, const QString& nonce);
 
     /**
-     * @brief Sends a friend marker or a presence (17h, DmControl::encodeFriend() / encodePresence()), as a call signal:
+     * @brief Sends a friend marker or a presence (DmControl::encodeFriend() / encodePresence()), as a call signal:
      *        nothing shown either side. A friend request to someone whose request waits for its first message is that
      *        first message.
      * @return false when it is neither, or it could not be sealed.
@@ -317,7 +313,7 @@ public slots:
      */
     void recordLinkKeyOld(const QString& peerUserId);
 
-    /** @brief Forgets every send followed to @p peerUserId (a request canceled, 17g-3b). */
+    /** @brief Forgets every send followed to @p peerUserId (a request canceled). */
     void forgetSendsTo(const QString& peerUserId);
 
     /**
@@ -380,7 +376,7 @@ public slots:
 
 public:
     /**
-     * @brief Which conversations the home server closed (17g-3, DmConversationController::isClosed()): nothing more
+     * @brief Which conversations the home server closed (DmConversationController::isClosed()): nothing more
      *        goes to them from here, not a message, an edit, a reaction, a pin or a Retry.
      */
     void setGates(DmGates gates) { Q_ASSERT(gates.wired()); gates_ = std::move(gates); }
@@ -408,12 +404,12 @@ public:
 
     /**
      * @brief Retry under a message to a linked server's person that was refused or expired: sealed again
-     *        with the same message id and a new send id (17g-2a decision 8); a first message goes with its requests again.
+     *        with the same message id and a new send id; a first message goes with its requests again.
      * @return Whether it went on its way.
      */
     bool retrySend(const QString& peerUserId, const QString& messageId);
 
-    /** @brief Puts what is known of the sends to @p peerUserId into the open conversation's rows (opened again, 17g-2b). */
+    /** @brief Puts what is known of the sends to @p peerUserId into the open conversation's rows (opened again). */
     void showSendStates(const QString& peerUserId);
 
     /** @brief Reads the account's kept send states back, once its vault is open. */
@@ -423,7 +419,7 @@ public:
     void forgetSendStates();
 
     /**
-     * @brief Moves the kept first messages to addresses nobody was found at along their lifecycle (17g-2b,
+     * @brief Moves the kept first messages to addresses nobody was found at along their lifecycle (
      *        plexusui::unansweredState()): on every change of the linked servers, hourly, and when one is kept.
      */
     void tickUnanswered();
@@ -530,7 +526,7 @@ signals:
     void presenceReceived(const QString& peerUserId, const QString& deviceId, const QString& state, qint64 untilMs,
                           qint64 sentAtMs);
 
-    /** @brief Another device of one's own sent its presence to a friend (its copy, 17h): which of them refreshes it. */
+    /** @brief Another device of one's own sent its presence to a friend (its copy): which of them refreshes it. */
     void ownPresenceSeen(const QString& deviceId, const QString& state, qint64 untilMs);
 
     /** @brief Another device of one's own says a request to a linked server's person went (or ended). */
@@ -633,14 +629,14 @@ signals:
     void syncHeadReceived(const QString& deviceId, quint64 counter, const QByteArray& hash);
 
     /**
-     * @brief Another own device lacks the sync key of a version (keys-need marker, 17d-3).
+     * @brief Another own device lacks the sync key of a version (keys-need marker).
      * @param deviceId The device asking.
      * @param version The SK version it lacks.
      */
     void keysNeeded(const QString& deviceId, quint32 version);
 
     /**
-     * @brief Another device of one's own holds no SK of @p version either (its keys-none marker, 17d-3).
+     * @brief Another device of one's own holds no SK of @p version either (its keys-none marker).
      * @param deviceId The device that said so.
      * @param version The version.
      */

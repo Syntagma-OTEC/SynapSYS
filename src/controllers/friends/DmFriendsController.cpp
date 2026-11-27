@@ -124,14 +124,14 @@ void DmFriendsController::connectSignals() {
             const QString who = adds_.take(lookupKey);
             const QByteArray pin = linkPins_.take(lookupKey);
 
-            // A contact link's keys were not the ones found: nothing was pinned or set up (17h review M1).
+            // A contact link's keys were not the ones found: nothing was pinned or set up.
             if (status == DmSessionController::kFriendKeyMismatch) {
                 if (!who.isEmpty()) emit requestDone(who, QStringLiteral("key-mismatch"));
                 return;
             }
             const auto st = static_cast<dmwire::Lookup::Status>(status);
 
-            // Nobody by that name there: kept as a request out, as the client never tells (17g-2a decision 12).
+            // Nobody by that name there: kept as a request out, as the client never tells.
             if (st == dmwire::Lookup::Status::NotFound && server && utils::isValidUsername(name)) {
                 const FriendsStore::Result r = store_.addOutgoing(server->fingerprint, QLatin1Char('@') + name.toLower(), name,
                                                                   server->alias, nowMs());
@@ -213,7 +213,7 @@ void DmFriendsController::connectSignals() {
         if (!network::BlockedUsers::instance().isBlocked(peer)) return;
         const QString key = keyOfPeer(peer);
         const auto e = key.isEmpty() ? std::nullopt : store_.get(key);
-        // Nothing more goes to them, not even an offline (17h review M2).
+        // Nothing more goes to them, not even an offline.
         pacer_.drop(peer);
         sentState_.remove(peer);
         if (!e || e->state == State::Removed) return;
@@ -316,7 +316,7 @@ bool DmFriendsController::applyRecord(const QJsonValue& value) {
     const bool wasOnly = store_.onlyFriends();
 
     // Those this device shares its status with now: one that stops (sharing turned off, or removed, on another device)
-    // hears offline from here too, rather than this device's last word for up to 25 minutes (17h review L4).
+    // hears offline from here too, rather than this device's last word for up to 25 minutes.
     QHash<QString, QString> sharedWith;
     for (const Entry& e : store_.entries())
         if (e.state == State::Friend && e.shareMyStatus && !e.fp.isEmpty()) sharedWith.insert(e.key(), peerOf(e.fp, e.userId));
@@ -792,7 +792,7 @@ void DmFriendsController::remove(const QString& fp, const QString& userId) {
     if (store_.remove(key, nowMs()) != FriendsStore::Result::Ok) return;
     presence_.forget(key);
 
-    // This device's last word to them runs out at once rather than in 25 minutes (17h review L4).
+    // This device's last word to them runs out at once rather than in 25 minutes.
     stopSharingWith(peerOf(fp, userId));
     changedHere();
 }
@@ -904,7 +904,7 @@ void DmFriendsController::onFriendRequestHeld(const QString& peer, qint64 atMs) 
 
     // A friend, or a request out to them: accepted, its request read and answered once the conversation is made. With
     // a conversation here already, answered in it, and the held request goes: it never replaces the conversation
-    // unasked (17h review L3). Past the 1,000 friends nothing is answered (L2).
+    // unasked. Past the 1,000 friends nothing is answered.
     if (e && (e->state == State::Friend || e->state == State::Outgoing)) {
         if (e->state == State::Outgoing) {
             const FriendsStore::Result r = store_.makeFriend(w->fp, w->userId, w->username, w->alias, atMs, nowMs());

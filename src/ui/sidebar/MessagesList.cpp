@@ -22,7 +22,7 @@ MessagesList::MessagesList(DmConversationsView* conversations, QWidget* parent) 
     setAttribute(Qt::WA_StyledBackground, true);
     setProperty(synapsys::theme::WallpaperSurface::kPanelProperty, true);
 
-    // The board's nav: 8 px in, rows 2 px apart (New message is on the middle header since 17g-3b).
+    // The board's nav: 8 px in, rows 2 px apart (New message is on the middle header).
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(8, 8, 8, 8);
     v->setSpacing(2);

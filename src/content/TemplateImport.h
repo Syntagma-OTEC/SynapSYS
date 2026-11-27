@@ -5,12 +5,12 @@
  *
  * Two steps, with the owner in between:
  *
- * 1. read() takes the template JSON, untrusted, and makes a Draft: the
- * roles, categories and channels it holds, in the order they are shown,
- * each already given the SynapSYS kind it becomes. Kinds with no
- * counterpart are left out and counted.
- * 2. The owner unticks what they do not want and changes channel kinds;
- * plan() then turns what is left into a model::tmpl::Plan.
+ *  1. read() takes the template JSON, untrusted, and makes a Draft: the
+ *     roles, categories and channels it holds, in the order they are shown,
+ *     each already given the SynapSYS kind it becomes. Kinds with no
+ *     counterpart are left out and counted.
+ *  2. The owner unticks what they do not want and changes channel kinds;
+ *     plan() then turns what is left into a model::tmpl::Plan.
  *
  * The other app's permissions are a bitmask of its own. Those with a
  * counterpart here become it; content permissions follow from them per kind

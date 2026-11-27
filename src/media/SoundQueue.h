@@ -86,7 +86,7 @@ public:
 
     /**
      * @brief Whether the channel a video would play from is left: a video playing stops and the queue goes on to
-     * the next sound; while away, videos are passed over.
+     *        the next sound; while away, videos are passed over.
      */
     void setAway(bool away);
 

@@ -1,6 +1,6 @@
 /**
  * @file KeyLogController.h
- * @brief The key log checks over time (17b-2): heads kept, consistency asked, heads swapped, the alarm.
+ * @brief The key log checks over time: heads kept, consistency asked, heads swapped, the alarm.
  * @author SashexSRB
  *
  * Inclusion is checked where each key and list is accepted (DmWire.h,
@@ -55,10 +55,7 @@ namespace synapsys::controller {
     class DmMessageController;
     class DmConversationController;
 
-    /**
-     * @class KeyLogController
-     * @brief Follows the server's key log heads and raises the alarm on a contradiction.
-     */
+    /** @brief Follows the server's key log heads and raises the alarm on a contradiction. */
     class KeyLogController : public QObject {
         Q_OBJECT
     public:
@@ -121,7 +118,7 @@ namespace synapsys::controller {
         void gossipPass();
 
         /**
-         * @brief A server's head as a linked server's person holds it (17g-2b, "peer-head:"): checked against the head
+         * @brief A server's head as a linked server's person holds it: checked against the head
          *        held for that server (keylog::onPeerHeard()); a contradiction raises that server's alarm.
          */
         void onPeerHeard(const QString& peerUserId, const QString& payload);
@@ -130,7 +127,7 @@ namespace synapsys::controller {
         void onRemoteConsistency(const QByteArray& serverKey, const QJsonObject& answer);
 
         /**
-         * @brief Tells @p peerUserId's conversation this device's heads now, outside the daily gossip (17g-2b): the
+         * @brief Tells @p peerUserId's conversation this device's heads now, outside the daily gossip: the
          *        log head, or for a linked server's person the two peer heads.
          */
         void tellNow(const QString& peerUserId);
@@ -146,7 +143,7 @@ namespace synapsys::controller {
         bool admitHead(const network::keylog::SignedHead& head, const QByteArray& serverKey);
 
         /**
-         * @brief Checks an answer about someone on a linked server (17g-2a decision 9): its head against the one held
+         * @brief Checks an answer about someone on a linked server: its head against the one held
          *        for that server and the home server's view; holds the head when it passes.
          * @param serverKey The linked server's identity key.
          * @param answer The answer, as it came.
@@ -190,7 +187,7 @@ namespace synapsys::controller {
         bool ready() const;
         QByteArray serverKey() const;
         QString shownName(const QString& userId) const;
-        QByteArray linkedKeyOfOpen() const;                  ///< The open conversation's linked server key (17g-2); empty for a local one.
+        QByteArray linkedKeyOfOpen() const;                  ///< The open conversation's linked server key; empty for a local one.
         QString serverLabel(const QByteArray& key) const;    ///< A linked server as the alarm names it: its alias here.
 
         session::ClientSession* session_;

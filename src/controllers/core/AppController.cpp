@@ -520,7 +520,7 @@ void AppController::connectSignals() {
 
     // After a recovery the server holds no recovery key for the account, and
     // the old phrase and codes work no more. A login with the password issues
-    // new ones once the vault is open and this device has named itself (17d-3:
+    // new ones once the vault is open and this device has named itself (
     // the server notes which device wrote the codes, so removing that device
     // later drops them), or once the vault failed to open.
     auto provisionRecovery = [this] {

@@ -120,7 +120,7 @@ public:
 
     /**
      * @brief Draws a forum post's thread: its opening post under its tags and title,
-     * with how many replies under it, and the reply that solved it marked.
+     *        with how many replies under it, and the reply that solved it marked.
      */
     void setForumThread(bool forum) {
         if (forum == forumMode_) return;
@@ -144,7 +144,7 @@ public:
 
     /**
      * @brief A question and answer forum's post: each reply an answer in a card of its own, its
-     * votes in a column beside it, the accepted one marked as such.
+     *        votes in a column beside it, the accepted one marked as such.
      */
     void setForumAnswers(bool on) {
         if (on == forumAnswers_) return;
@@ -292,7 +292,7 @@ public:
 
     /**
      * @return Where the hover bar of the row at @p row lies, in viewport coordinates; empty unless
-     * that row is hovered and its bar shows. Part of it lies above the row.
+     *         that row is hovered and its bar shows. Part of it lies above the row.
      */
     QRect hoverBarRect(const QRect& row, const QModelIndex& index) const;
 

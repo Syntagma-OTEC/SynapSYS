@@ -28,10 +28,7 @@ namespace synapsys::utils {
     /** @brief Most characters a new password may have; past this, a paste went wrong. */
     inline constexpr int kPasswordMaxLength = 128;
 
-    /**
-     * @struct PasswordCheck
-     * @brief Which of the rules a password meets, one by one, for a checklist.
-     */
+    /** @brief Which of the rules a password meets, one by one, for a checklist. */
     struct PasswordCheck {
         bool longEnough   = false;  ///< At least kPasswordMinLength characters, at most kPasswordMaxLength.
         bool mixedCase    = false;  ///< An upper-case letter and a lower-case one.

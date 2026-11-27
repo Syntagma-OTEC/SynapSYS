@@ -46,7 +46,7 @@ public:
 
     /**
      * @brief Shows the Friends page's header: the friends glyph, @p title, a line, the tabs
-     * (Online · n / All · n / Pending · n) with @p current marked, and "Add friend" at the right end.
+     *        (Online · n / All · n / Pending · n) with @p current marked, and "Add friend" at the right end.
      */
     void setFriends(const QString& title, const QStringList& tabs, int current);
 
@@ -59,7 +59,7 @@ public:
     /**
      * @brief A Plexus Hub channel: its glyph and name, a line, then the triquetra and
      * "<hub> · hosted on [badge] <host>". No buttons of its own: the right column's controls act for a hub
-     * channel as for a home one.
+     *        channel as for a home one.
      * @param announcement An announcement channel's glyph instead of the text channel's.
      * @param channel The channel's name.
      * @param hub The hub's name.
@@ -107,7 +107,7 @@ public:
 
     /**
      * @brief Shows "New message" at the right end, or hides it. A primary
-     * button that never takes focus, so no ring stays after its pop-up closes.
+     *        button that never takes focus, so no ring stays after its pop-up closes.
      */
     void setNewMessageButton(bool shown);
     /** @return The "New message" button. */
@@ -117,7 +117,7 @@ public:
 
     /**
      * @brief Shows a place inside the open channel after its name, as "help / A post",
-     * the name leading back; empty for the channel itself.
+     *        the name leading back; empty for the channel itself.
      */
     void setTrail(const QString& place);
 
@@ -176,7 +176,7 @@ public:
 
     /**
      * @brief Offers views of the open channel to switch between, as "Board, Table, Checklist", @p current picked.
-     * Empty for none.
+     *        Empty for none.
      * @param icons Icons shown instead of the names, one per tab; the names are then their tooltips. Empty for text.
      */
     void setTabs(const QStringList& names, int current, const QStringList& icons = {});
@@ -186,7 +186,7 @@ public:
 
     /**
      * @brief Shows where in the open channel its reader is, after its name, as "wiki / Server setup / Docker":
-     * each place but the last leads there. Empty for none.
+     *        each place but the last leads there. Empty for none.
      */
     void setPath(const QStringList& places);
 

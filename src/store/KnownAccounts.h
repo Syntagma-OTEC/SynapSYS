@@ -21,10 +21,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class KnownAccounts
-     * @brief Remembers the account id of each user this device has logged in as.
-     */
+    /** @brief Remembers the account id of each user this device has logged in as. */
     class KnownAccounts {
     public:
         /** @brief What a login's account id is, against what was seen before. */
@@ -97,10 +94,7 @@ namespace synapsys::network {
          */
         static void forgetServer(const QString& serverTag);
 
-        /**
-         * @brief Where the record is kept.
-         * @return known_accounts.json in the data directory.
-         */
+        /** @brief Where the record is kept. @return known_accounts.json in the data directory. */
         static QString path();
     };
 

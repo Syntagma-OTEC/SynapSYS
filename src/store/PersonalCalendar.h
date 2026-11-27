@@ -26,10 +26,7 @@ class QTimer;
 
 namespace synapsys::network {
 
-    /**
-     * @class PersonalCalendar
-     * @brief The device's own events; one for the whole app.
-     */
+    /** @brief The device's own events; one for the whole app. */
     class PersonalCalendar : public QObject {
         Q_OBJECT
 

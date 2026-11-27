@@ -94,7 +94,7 @@ std::optional<ContactLink> ContactLink::parse(const QString& text) {
     if (!t.startsWith(kScheme, Qt::CaseInsensitive)) return std::nullopt;
     const QString rest = t.mid(kScheme.size());
 
-    // Told apart by the path's shape: "dm/" and no other '/' before the '#' is the Server form. A 17b link to a
+    // Told apart by the path's shape: "dm/" and no other '/' before the '#' is the Server form. An older link to a
     // host called "dm" has "/u/" after it, so it is never read as one.
     const qsizetype firstHash = rest.indexOf(QLatin1Char('#'));
     if (rest.startsWith(kServerPath) && firstHash > 0 && rest.left(firstHash).count(QLatin1Char('/')) == 1)

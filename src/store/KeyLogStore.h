@@ -1,6 +1,6 @@
 /**
  * @file KeyLogStore.h
- * @brief What the key log checks (17b-2) keep on the device: the latest head, contradictions, heads told.
+ * @brief What the key log checks keep on the device: the latest head, contradictions, heads told.
  * @author SashexSRB
  *
  * Sealed under the account's master key like the other small stores
@@ -41,10 +41,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class KeyLogStore
-     * @brief The account's key log state on this device.
-     */
+    /** @brief The account's key log state on this device. */
     class KeyLogStore : public SealedAccountStore {
         Q_OBJECT
 
@@ -64,7 +61,7 @@ namespace synapsys::network {
         /** @brief The most contradictions marked as resolved that are remembered; beyond it the oldest goes. */
         static constexpr int kMaxResolved = 64;
 
-        /** @brief The most linked servers whose head is held (17g-2); the oldest heard goes first beyond it. */
+        /** @brief The most linked servers whose head is held; the oldest heard goes first beyond it. */
         static constexpr int kMaxRemote = 128;
 
         /** @brief The last proven heads kept per linked server: answers to fetches asked at once prove from any of them. */
@@ -77,10 +74,7 @@ namespace synapsys::network {
             Range,  ///< The server said the larger one is beyond its log (OUT_OF_RANGE), though it signed it.
         };
 
-        /**
-         * @struct Contradiction
-         * @brief Two signed heads that cannot both be true, and how it was found.
-         */
+        /** @brief Two signed heads that cannot both be true, and how it was found. */
         struct Contradiction {
             QString id;                       ///< keylog::contradictionId() of the two heads.
             QByteArray serverKey;             ///< The identity key both verify under.
@@ -95,10 +89,7 @@ namespace synapsys::network {
             QJsonObject toEvidence() const;
         };
 
-        /**
-         * @struct Unproven
-         * @brief A head a key or list was taken under, not proven consistent with the one held yet.
-         */
+        /** @brief A head a key or list was taken under, not proven consistent with the one held yet. */
         struct Unproven {
             keylog::SignedHead head;
             qint64 firstMs = 0;   ///< When it was first kept.
@@ -118,7 +109,7 @@ namespace synapsys::network {
         void setHead(const QByteArray& serverKey, const keylog::SignedHead& head);
 
         /**
-         * @brief The head held for a linked server (17g-2): the largest one its answers proved, checked by
+         * @brief The head held for a linked server: the largest one its answers proved, checked by
          *        keylog::checkRemote() against the one before and the home server's view.
          * @param serverKey That server's identity key.
          */
@@ -147,16 +138,10 @@ namespace synapsys::network {
         /** @return Those of @p serverKey: they stand, and raise the alarm. */
         QList<Contradiction> standing(const QByteArray& serverKey) const;
 
-        /**
-         * @brief Keeps a contradiction, once.
-         * @return Whether it is new.
-         */
+        /** @brief Keeps a contradiction, once. @return Whether it is new. */
         bool addContradiction(const Contradiction& c);
 
-        /**
-         * @brief A contradiction no longer stands: a valid proof between its heads came.
-         * @return Whether one was kept under that id.
-         */
+        /** @brief A contradiction no longer stands: a valid proof between its heads came. @return Whether one was kept under that id. */
         bool resolve(const QString& id);
 
         /**
@@ -189,10 +174,7 @@ namespace synapsys::network {
          */
         bool addUnproven(const QByteArray& serverKey, const keylog::SignedHead& head, qint64 nowMs, bool force = false);
 
-        /**
-         * @brief A head no longer waits: proven, the head held now, or kept as a contradiction.
-         * @return Whether it waited.
-         */
+        /** @brief A head no longer waits: proven, the head held now, or kept as a contradiction. @return Whether it waited. */
         bool settle(const keylog::SignedHead& head);
 
         /** @brief A check of @p head failed: counted, and not asked again before keylog::retryDelayMs() is over. */
@@ -228,7 +210,7 @@ namespace synapsys::network {
         QStringList gossipOrder_;                      ///< Oldest told first, for kMaxGossip.
         QList<Unproven> unproven_;                     ///< Heads of serverKey_ waiting for their proof, oldest first.
         QStringList resolved_;                         ///< Contradictions marked as resolved, oldest first.
-        QHash<QByteArray, QList<keylog::SignedHead>> remote_; ///< Linked servers' last proven heads, by identity key (17g-2).
+        QHash<QByteArray, QList<keylog::SignedHead>> remote_; ///< Linked servers' last proven heads, by identity key.
         QList<QByteArray> remoteOrder_;                ///< Oldest heard first, for kMaxRemote.
     };
 

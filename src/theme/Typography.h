@@ -53,7 +53,7 @@ namespace synapsys::theme {
 
     /**
      * @return @p base in @p text's size and weight: the family and everything else of @p base kept.
-     * Body keeps @p base's own size, the app's.
+     *         Body keeps @p base's own size, the app's.
      */
     QFont textFont(Text text, const QFont& base);
 

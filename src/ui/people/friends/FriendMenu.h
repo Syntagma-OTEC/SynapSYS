@@ -47,7 +47,7 @@ namespace synapsys::ui::friends {
 
     /**
      * @brief The same for someone known by their conversation's key: a userId here, or a linked server's person's key
-     * (the alias and fingerprint come from the linked servers).
+     *        (the alias and fingerprint come from the linked servers).
      * @param username Their username, when the caller knows it; else taken from what the linked servers said.
      */
     inline bool addEntryForPeer(QMenu& menu, const QString& peerKey, const QString& username) {

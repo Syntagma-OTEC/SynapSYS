@@ -3,14 +3,14 @@
 // One device at a time (the server's lease). The fold reads the log twice,
 // page by page on a worker, and never holds more than a few pages of it:
 //
-//   pass 1  every entry and older snapshot page up to the end: items, edits
+//   pass 1 every entry and older snapshot page up to the end: items, edits
 //           and deletions folded as they come (small), messages only noted
 //           (where, how old, how large, which files), and every writer's
 //           entries run through a chain of the fold's own;
-//   then    what goes: messages deleted (their edits with them, the deletion
+//   then what goes: messages deleted (their edits with them, the deletion
 //           stays), every message when the switch went off here, the oldest
 //           past the cap; their files are let go of;
-//   pass 2  the log again up to where pass 1 stopped: each message kept is
+//   pass 2 the log again up to where pass 1 stopped: each message kept is
 //           written into pages as it comes (SyncSnapshot::Writer), then the
 //           items, edits and deletions; each full page goes up at once.
 //

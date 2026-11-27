@@ -58,7 +58,7 @@ public:
 
 /**
  * @brief "Move <hub> to another server": the server it goes to, what moving does, that servers without a link to
- * it leave the hub, and the hub's name typed to confirm; Move hub asks for it (moveRequested).
+ *        it leave the hub, and the hub's name typed to confirm; Move hub asks for it (moveRequested).
  */
 class HubMoveDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
@@ -101,7 +101,7 @@ private:
 
 /**
  * @brief A hosted hub's channels: add, rename, remove and move them, text, announcement, voice or streaming;
- * the host's operator also sets a streaming channel's most streams at once (HUB_CHANNEL settings).
+ *        the host's operator also sets a streaming channel's most streams at once (HUB_CHANNEL settings).
  */
 class HubChannelsDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
@@ -160,7 +160,7 @@ public:
 /**
  * @brief A hosted hub's ranks for the host's operator: the owner, admins, moderators and bans, each holder's
  * role menu and Remove role, Unban, and a member picked by name to give a role, or to remove from the hub or
- * ban. Sends HUB_ROLES, HUB_MEMBERS (paged) and HUB_ADMIN_ROLE through HubSection.
+ *        ban. Sends HUB_ROLES, HUB_MEMBERS (paged) and HUB_ADMIN_ROLE through HubSection.
  */
 class HubRolesDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT

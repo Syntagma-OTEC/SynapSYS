@@ -61,7 +61,7 @@ namespace synapsys::utils::docs {
 
     /**
      * @return The file @p key places: the first whose id starts with it. A key is at least
-     * model::docs::kMediaKeyChars long, so two files sharing one is next to never.
+     *         model::docs::kMediaKeyChars long, so two files sharing one is next to never.
      */
     const Media* find(const QVector<Media>& media, const QString& key);
 
@@ -91,7 +91,7 @@ namespace synapsys::utils::docs {
 
     /**
      * @brief What a comment says, sealed as one: its words, and for the first of a thread the text it is about,
-     * as the page showed it (block, where in its text, and the quote), and a suggestion's new text.
+     *        as the page showed it (block, where in its text, and the quote), and a suggestion's new text.
      */
     struct CommentWords {
         QString text;

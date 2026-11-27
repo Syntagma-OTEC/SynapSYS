@@ -230,8 +230,8 @@ int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
 namespace {
     /**
      * @return Where the hover bar's top lies over a message whose top is @p anchorTop: half the bar
-     * above the message, so it sits on the message's edge and off its words, and never above
-     * the list itself.
+     *         above the message, so it sits on the message's edge and off its words, and never above
+     *         the list itself.
      */
     int barTop(int anchorTop) {
         return std::max(anchorTop - UiMessageDelegate::hoverBarReach(), 1);

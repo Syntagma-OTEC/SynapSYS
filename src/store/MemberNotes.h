@@ -18,10 +18,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class MemberNotes
-     * @brief The open account's notes, by user id.
-     */
+    /** @brief The open account's notes, by user id. */
     class MemberNotes : public SealedAccountStore {
         Q_OBJECT
 

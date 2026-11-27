@@ -16,7 +16,7 @@
 
 /**
  * @brief What the streaming channel's painted parts share: sizes from the boards, the theme's colours,
- * the small pills and the LIVE mark (StreamPanel, StreamGrid).
+ *        the small pills and the LIVE mark (StreamPanel, StreamGrid).
  */
 namespace streampaint {
     // Boards VCStreamJoin and VCStream.

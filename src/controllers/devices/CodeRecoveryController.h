@@ -5,12 +5,12 @@
  *
  * Two ways in, one way through:
  *
- * A the login page's "Recover with a backup code" (password forgotten):
- * the recovery answer hands out the code's wrap; it is held here with
- * the code until the sign-in with the new password finds this device
- * unlinked (a new vault: the old one does not open with it), then:
- * B the link page's "Use a backup code" (password known, no other device
- * at hand): BACKUP_CODE_OPEN spends the code and hands out its wrap.
+ *   A  the login page's "Recover with a backup code" (password forgotten):
+ *      the recovery answer hands out the code's wrap; it is held here with
+ *      the code until the sign-in with the new password finds this device
+ *      unlinked (a new vault: the old one does not open with it), then:
+ *   B  the link page's "Use a backup code" (password known, no other device
+ *      at hand): BACKUP_CODE_OPEN spends the code and hands out its wrap.
  *
  * Then, on a worker: the code opens CK (CodeWraps::openCk), CK the keyring,
  * which holds the account keys with every SK and the DM identity. Here: the
@@ -34,7 +34,7 @@
  * is spent.
  *
  * Errors, as failed() says them: INVALID_CODE (wrong code), NO_WRAP (codes
- * from before 17d-3), RATE_LIMITED, NO_IDENT (the keyring holds no
+ * from before code keys), RATE_LIMITED, NO_IDENT (the keyring holds no
  * identity), BAD_WRAP (it does not open), BAD_LIST, DISCONNECTED, or the
  * server's code for a refused list.
  *
@@ -173,7 +173,7 @@ signals:
 
     /**
      * @brief A device was taken off the list to make room, and the rest of its removal wants the password
-     * (none at hand, or the one given was wrong): DevicesController::completeRemoval() with it.
+     *        (none at hand, or the one given was wrong): DevicesController::completeRemoval() with it.
      * @param deviceId The device taken off.
      */
     void roomPasswordWanted(const QString& deviceId);

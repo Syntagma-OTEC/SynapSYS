@@ -37,7 +37,7 @@ namespace synapsys::network {
     public:
         /**
          * @brief Most of a page that is read, enough for its head: some sites put megabytes of script
-         * in theirs before the preview's tags. Reading stops at the head's end.
+         *        in theirs before the preview's tags. Reading stops at the head's end.
          */
         static constexpr qint64 kMaxPageBytes = 2 * 1024 * 1024;
 

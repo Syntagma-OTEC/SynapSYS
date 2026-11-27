@@ -76,10 +76,7 @@ namespace {
         return reader.open(QIODevice::ReadOnly);
     }
 
-    /**
-     * @class Discard
-     * @brief Takes whatever is written and keeps none of it, for checking a file by opening it.
-     */
+    /** @brief Takes whatever is written and keeps none of it, for checking a file by opening it. */
     class Discard : public QIODevice {
     protected:
         qint64 readData(char*, qint64) override { return -1; }
@@ -237,7 +234,7 @@ void AttachmentFiles::fetch(const File& f, bool dm) {
     // held to what could have been sent: no more than the server takes, and
     // never more than the client fetches from anyone. Asking again will not
     // make it smaller. A hub's file was taken under its host's cap (a moved
-    // one under a former host's), not this server's (17g-6d).
+    // one under a former host's), not this server's.
     const bool hubFile = transfer_ && transfer_->isHubFile(f.id);
     const qint64 limit = serverMaxBytes_ > 0 && !hubFile ? std::min(serverMaxBytes_, kHardMaxBytes) : kHardMaxBytes;
     if (f.bytes < 0 || f.bytes > limit) {

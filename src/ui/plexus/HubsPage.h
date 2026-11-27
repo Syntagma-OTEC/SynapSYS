@@ -61,7 +61,7 @@ public:
         int members = 0;
         bool joining = false;     ///< Not joined: a join is on its way.
         bool mayJoin = true;      ///< Not joined: this server lets its members join.
-        bool mayEditChannels = false; ///< Joined: the viewer keeps its channels (hub admins and up, or the host's operator; 17g-6a).
+        bool mayEditChannels = false; ///< Joined: the viewer keeps its channels (hub admins and up, or the host's operator).
         bool mayMove = false;     ///< Joined: the viewer owns it and no move runs: "Move hub…".
         bool mayCancelMove = false; ///< Joined: the viewer owns it and a move runs: "Cancel move".
         QVector<Channel> channels;

@@ -46,10 +46,7 @@ namespace synapsys::network { class AttachmentTransfer; }
 
 namespace synapsys::utils {
 
-    /**
-     * @class AttachmentImages
-     * @brief Loads, caches and animates message images.
-     */
+    /** @brief Loads, caches and animates message images. */
     class AttachmentImages : public QObject {
         Q_OBJECT
 
@@ -59,19 +56,13 @@ namespace synapsys::utils {
         /** @brief How far along an image is. */
         enum class State { Loading, Ready, Failed };
 
-        /**
-         * @struct Frame
-         * @brief What to draw for an image right now.
-         */
+        /** @brief What to draw for an image right now. */
         struct Frame {
             State   state = State::Loading; ///< Whether there is a picture yet.
             QPixmap pixmap;                 ///< The picture, when ready, at the size asked for.
         };
 
-        /**
-         * @brief The process-wide instance.
-         * @return It.
-         */
+        /** @brief The process-wide instance. @return It. */
         static AttachmentImages& instance();
 
         /**
@@ -117,7 +108,7 @@ namespace synapsys::utils {
          */
         bool hasFailed(const Attachment& a) const { return foreignKey(a) || failed_.contains(slotOf(a)); }
 
-        /** @return Whether an image failed only because its hub's host is away (17g-6b): it loads when the host is back. */
+        /** @return Whether an image failed only because its hub's host is away: it loads when the host is back. */
         bool waitsForHost(const Attachment& a) const { return hostAway_.contains(slotOf(a)); }
 
         /**

@@ -1,6 +1,6 @@
 /**
  * @file DmConversationState.h
- * @brief What is agreed per conversation, apart from the ratchets of its device sessions (17d).
+ * @brief What is agreed per conversation, apart from the ratchets of its device sessions.
  * @author SashexSRB
  *
  * Since protocol 54 a conversation with a person is a set of device sessions,
@@ -22,16 +22,10 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DmConversationState
-     * @brief Seals, reopens and deletes a conversation's history agreement.
-     */
+    /** @brief Seals, reopens and deletes a conversation's history agreement. */
     class DmConversationState {
     public:
-        /**
-         * @struct State
-         * @brief The history agreement of one conversation.
-         */
+        /** @brief The history agreement of one conversation. */
         struct State {
             /**
              * @brief Whether what this side sends is written to disk.
@@ -67,10 +61,7 @@ namespace synapsys::network {
         /** @return Whether an agreement is stored for this conversation. */
         static bool exists(const QString& ownAccountId, const QString& peerUserId);
 
-        /**
-         * @brief Everyone the local account has a stored agreement with.
-         * @return Their user ids.
-         */
+        /** @brief Everyone the local account has a stored agreement with. @return Their user ids. */
         static QStringList peers(const QString& ownAccountId);
 
         /**

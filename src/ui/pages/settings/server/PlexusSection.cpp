@@ -94,7 +94,7 @@ namespace {
 
     /**
      * @return A time the server sent, as ms since the epoch: a number of ms or of seconds, a string of either,
-     * or an ISO date; 0 for none.
+     *         or an ISO date; 0 for none.
      */
     qint64 msFrom(const QJsonValue& value) {
         qint64 n = 0;

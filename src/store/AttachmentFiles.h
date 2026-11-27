@@ -39,10 +39,7 @@ namespace synapsys::network { class AttachmentTransfer; }
 
 namespace synapsys::utils {
 
-    /**
-     * @class AttachmentFiles
-     * @brief Fetches, keeps, saves and opens file and video attachments.
-     */
+    /** @brief Fetches, keeps, saves and opens file and video attachments. */
     class AttachmentFiles : public QObject {
         Q_OBJECT
 
@@ -57,10 +54,7 @@ namespace synapsys::utils {
             Failed   ///< Could not be had.
         };
 
-        /**
-         * @struct Status
-         * @brief What a card shows about a file.
-         */
+        /** @brief What a card shows about a file. */
         struct Status {
             State   state = State::Remote;
             qint64  received = 0;    ///< While loading: bytes so far.
@@ -182,7 +176,6 @@ namespace synapsys::utils {
          * @brief A reader of the decrypted file, for a player.
          * @param f The file; it must be Ready.
          * @param dm Whether it is in a DM.
-         * @param parent Owner of the reader.
          * @return The reader, open; null if the file is not here or does not open.
          */
         QIODevice* openReader(const File& f, bool dm, QObject* parent);
@@ -205,7 +198,7 @@ namespace synapsys::utils {
          */
         QString cachedPath(const QString& id) const { return existing(id, false); }
 
-        /** @return Whether a file failed only because its hub's host is away (17g-6b): it loads when the host is back. */
+        /** @return Whether a file failed only because its hub's host is away: it loads when the host is back. */
         bool waitsForHost(const File& f) const { return hostAway_.contains(slotOf(f)); }
 
         /** @brief Lets files that failed for want of a connection try again. */
@@ -245,7 +238,7 @@ namespace synapsys::utils {
         void saveFailed(const QString& attachmentId);
 
         /**
-         * @brief A file could not be saved because its hub's host is away (17g-6b): it can be saved once the host is back.
+         * @brief A file could not be saved because its hub's host is away: it can be saved once the host is back.
          * @param attachmentId The file.
          */
         void saveWaitsForHost(const QString& attachmentId);

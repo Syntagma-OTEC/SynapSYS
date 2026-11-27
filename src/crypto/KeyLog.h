@@ -95,10 +95,7 @@ namespace synapsys::network::keylog {
         }
     }
 
-    /**
-     * @struct SignedHead
-     * @brief A signed tree head: how many leaves, their root, when, and the server's signature.
-     */
+    /** @brief A signed tree head: how many leaves, their root, when, and the server's signature. */
     struct SignedHead {
         quint64 size = 0;         ///< Leaves in the log, at least 1.
         QByteArray root;          ///< The Merkle root, 32 bytes.
@@ -152,10 +149,7 @@ namespace synapsys::network::keylog {
         }
     };
 
-    /**
-     * @struct LogProof
-     * @brief A frame's `log`: where its leaf is, when it was logged, under which head, and the path.
-     */
+    /** @brief A frame's `log`: where its leaf is, when it was logged, under which head, and the path. */
     struct LogProof {
         quint64 index = 0;             ///< The leaf's place, from 0; below head.size.
         qint64 leafTimestampMs = 0;    ///< The leaf's own time, part of its bytes.
@@ -275,12 +269,9 @@ namespace synapsys::network::keylog {
         return verifyConsistency(older.size, newer.size, older.root, newer.root, hashes);
     }
 
-    // --- A linked server's answers (Plexus, 17g-2a decision 9) ------------------------------
+    // --- A linked server's answers (Plexus) -------------------------------------------------
 
-    /**
-     * @struct RemoteCheck
-     * @brief What checkRemote() found in an answer about someone on a linked server.
-     */
+    /** @brief What checkRemote() found in an answer about someone on a linked server. */
     struct RemoteCheck {
         enum class Result {
             Ok,        ///< The head is that server's, grows out of the one held and out of the home server's view.
@@ -476,15 +467,12 @@ namespace synapsys::network::keylog {
         return Heard::Ignore;
     }
 
-    // --- Peer heads (the DM control "peer-head:", 17g-2b) ------------------------------
+    // --- Peer heads (the DM control "peer-head:") ------------------------------
 
     /** @brief The longest "peer-head:" payload taken: a fingerprint and a head, about 560 base64 characters. */
     inline constexpr int kMaxPeerHeadChars = 800;
 
-    /**
-     * @struct PeerHead
-     * @brief A head of a named server's key log, as one side of a conversation with a linked server's person holds it.
-     */
+    /** @brief A head of a named server's key log, as one side of a conversation with a linked server's person holds it. */
     struct PeerHead {
         QString fingerprint;   ///< The server whose log it is: 64 lower-case hex digits (peer::fingerprintOf()).
         SignedHead head;

@@ -29,10 +29,10 @@ namespace synapsys::ui::avatar {
 
     /**
      * @return Who @p username is, @p size across and round: the picture in @p base64 once it is decoded,
-     * the one made for them while it is not and when there is none.
+     *         the one made for them while it is not and when there is none.
      * @param still Its first frame only, for an animated one.
      * @param key What the picture is kept under, where a name alone does not tell two apart (a reflex,
-     * a conversation); the username when empty.
+     *        a conversation); the username when empty.
      */
     QPixmap of(const QString& username, const QString& base64, int size, bool still = false, const QString& key = QString());
 }

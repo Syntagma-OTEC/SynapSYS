@@ -65,7 +65,7 @@ public:
 
     /**
      * @brief Whether the tabs above show this page's count while the page itself is hidden: it is asked for,
-     * and kept up to date, as if the page were shown.
+     *        and kept up to date, as if the page were shown.
      */
     void setCountWanted(bool wanted);
 

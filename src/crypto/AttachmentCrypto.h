@@ -16,16 +16,10 @@
 
 namespace synapsys::crypto {
 
-    /**
-     * @class AttachmentCrypto
-     * @brief Seals and opens attachment blobs.
-     */
+    /** @brief Seals and opens attachment blobs. */
     class AttachmentCrypto {
     public:
-        /**
-         * @struct Sealed
-         * @brief A file ready to upload.
-         */
+        /** @brief A file ready to upload. */
         struct Sealed {
             QByteArray key;  ///< 32 random bytes; goes into the message, nowhere else.
             QByteArray blob; ///< Nonce, then the sealed file.

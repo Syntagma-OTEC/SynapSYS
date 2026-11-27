@@ -577,7 +577,7 @@ namespace synapsys::utils::DmControl {
      * @brief Reads a decrypted message as a marker.
      * @param plaintext What arrived.
      * @return The marker, None for text; an unknown marker is also None,
-     * and is dropped rather than shown by the caller.
+     *         and is dropped rather than shown by the caller.
      */
     inline Kind parse(const QString& plaintext) {
         if (!plaintext.startsWith(kLead)) return Kind::None;

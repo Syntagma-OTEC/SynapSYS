@@ -39,7 +39,7 @@ namespace {
 
     /**
      * @brief What a remembered login holds: a resume token, and the device
-     * key that opens the vault's device wrap.
+     *        key that opens the vault's device wrap.
      *
      * Nothing derived from the password. Versions 2 and 3 held the storage
      * secret, and 2 the login credential too; they are read only to be

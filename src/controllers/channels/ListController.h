@@ -45,7 +45,7 @@ namespace synapsys::controller {
     public slots:
         /**
          * @brief Makes a channel message an item of list @p listId, in its first column: titled from its first line,
-         * its words as the description, and where it came from, all sealed under that list's key.
+         *        its words as the description, and where it came from, all sealed under that list's key.
          */
         void addFromMessage(quint64 listId, const QString& channelId, const QString& messageId, const QString& words);
 

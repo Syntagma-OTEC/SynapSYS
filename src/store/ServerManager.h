@@ -14,10 +14,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class ServerManager
-     * @brief Reads, edits and persists the saved-server list.
-     */
+    /** @brief Reads, edits and persists the saved-server list. */
     class ServerManager {
     public:
         /**
@@ -26,10 +23,7 @@ namespace synapsys::network {
          */
         explicit ServerManager(const QString& filePath = defaultPath());
 
-        /**
-         * @brief Every saved server, in the order they were added.
-         * @return A copy of the list.
-         */
+        /** @brief Every saved server, in the order they were added. @return A copy of the list. */
         QVector<model::SavedServer> servers() const { return servers_; }
 
         /**

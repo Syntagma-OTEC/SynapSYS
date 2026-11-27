@@ -34,10 +34,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DmPeerIdentityStore
-     * @brief Pins peers' identity keys and reports when one changes.
-     */
+    /** @brief Pins peers' identity keys and reports when one changes. */
     class DmPeerIdentityStore {
     public:
         /** @brief What a fetched bundle's identity keys look like against what we hold. */
@@ -47,10 +44,7 @@ namespace synapsys::network {
             Changed        ///< Different keys. Either they reinstalled, or this is an attack.
         };
 
-        /**
-         * @struct PeerIdentity
-         * @brief One peer's pinned keys and what is known about them.
-         */
+        /** @brief One peer's pinned keys and what is known about them. */
         struct PeerIdentity {
             QByteArray dhPublicKey;   ///< The peer's pinned X25519 identity key.
             QByteArray signPublicKey; ///< The peer's pinned Ed25519 identity key.
@@ -64,23 +58,20 @@ namespace synapsys::network {
              */
             bool verified = false;
 
-            /** @brief How it was verified (17b): "words", "call", "link"; empty when not said, or not verified. */
+            /** @brief How it was verified: "words", "call", "link"; empty when not said, or not verified. */
             QString verifiedBy;
 
             /** @brief When it was marked verified here, for "You verified robin on 12 Nov."; 0 when not known. */
             qint64 verifiedAtMs = 0;
 
             /**
-             * @brief The server part of the contact link that verified a linked server's person (17g-3b): 32 lower-case
+             * @brief The server part of the contact link that verified a linked server's person: 32 lower-case
              *        hex digits, the first half of their server's fingerprint; empty when not verified by such a link.
              *        Kept so a later key of their server is told apart from the one the link vouched for.
              */
             QString linkServerFp;
 
-            /**
-             * @brief Whether this entry holds a pinned identity at all.
-             * @return true if both keys are present.
-             */
+            /** @brief Whether this entry holds a pinned identity at all. @return true if both keys are present. */
             bool isValid() const { return !dhPublicKey.isEmpty() && !signPublicKey.isEmpty(); }
         };
 
@@ -166,7 +157,7 @@ namespace synapsys::network {
          * @param peerUserId The peer to mark.
          * @param masterKey The local account's master key.
          * @param verified Whether the safety number was confirmed.
-         * @param by How (17b): "words", "call" or "link"; kept with the time while verified.
+         * @param by How: "words", "call" or "link"; kept with the time while verified.
          */
         static void setVerified(const QString& ownAccountId,
                                 const QString& peerUserId,
@@ -175,7 +166,7 @@ namespace synapsys::network {
                                 const QString& by = QString());
 
         /**
-         * @brief Notes the server part of the contact link a person was verified by (17g-3b); dropped again with the
+         * @brief Notes the server part of the contact link a person was verified by; dropped again with the
          *        verification or a new key.
          * @param ownAccountId The local account.
          * @param peerUserId The pinned peer.

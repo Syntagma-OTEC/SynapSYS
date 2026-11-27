@@ -31,10 +31,10 @@ namespace synapsys::ui {
      * changed. The cover takes no input.
      *
      * @code
-     * {
-     * CrossFade fade(stack);
-     * stack->setCurrentWidget(next);
-     * }
+     *     {
+     *         CrossFade fade(stack);
+     *         stack->setCurrentWidget(next);
+     *     }
      * @endcode
      */
     class CrossFade {

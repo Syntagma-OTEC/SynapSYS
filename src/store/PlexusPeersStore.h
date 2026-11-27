@@ -1,6 +1,6 @@
 /**
  * @file PlexusPeersStore.h
- * @brief The servers this server links with, as this device last heard them (Plexus, 17g-2).
+ * @brief The servers this server links with, as this device last heard them (Plexus).
  * @author SashexSRB
  *
  * Filled from MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: each linked server's
@@ -15,7 +15,7 @@
  * tag, and its people new conversations (intended: the key changed).
  *
  * Also keeps the names of people on linked servers as their server told them,
- * for "name@alias", and since 17g-3 their display names and picture hashes.
+ * for "name@alias", and their display names and picture hashes.
  */
 
 #pragma once
@@ -34,10 +34,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class PlexusPeersStore
-     * @brief Linked servers by tag, fingerprint and alias; names of their people.
-     */
+    /** @brief Linked servers by tag, fingerprint and alias; names of their people. */
     class PlexusPeersStore : public SealedAccountStore {
         Q_OBJECT
 
@@ -45,16 +42,13 @@ namespace synapsys::network {
         /** @brief The most servers kept (linked or once linked); the oldest unlinked go first beyond it. */
         static constexpr int kMaxServers = 512;
 
-        /** @return Whether the server tagged @p tag was replaced by a new key for the same alias (17g-2). */
+        /** @return Whether the server tagged @p tag was replaced by a new key for the same alias. */
         bool superseded(const QString& tag) const { return superseded_.contains(tag); }
 
         /** @brief The most remote names kept; the oldest go first beyond it. */
         static constexpr int kMaxNames = 5000;
 
-        /**
-         * @struct Server
-         * @brief One server this one links (or linked) with.
-         */
+        /** @brief One server this one links (or linked) with. */
         struct Server {
             QString tag;            ///< peer::tagOfServerKey(key).
             QByteArray key;         ///< Its identity key, 32 bytes.
@@ -63,20 +57,17 @@ namespace synapsys::network {
             bool linked = false;    ///< In the last PEERS answer (not kept on disk: false until one comes).
             bool up = false;        ///< Its link is up now.
             bool dm = false;        ///< It carries DMs (feature dm/v1).
-            bool friends = false;   ///< It understands friend requests (feature friend/v1, 17h; PEERS `friends`, not kept on disk).
+            bool friends = false;   ///< It understands friend requests (feature friend/v1; PEERS `friends`, not kept on disk).
             bool logForked = false; ///< This server found its key log forked: no new keys from it.
-            QString name;           ///< The name it gives itself (PEERS `name`, cleaned); empty when not said (17g-3).
-            QString iconHash;       ///< Its icon's hash, fetched like avatars (PEERS `iconHash`); empty for none (17g-3).
+            QString name;           ///< The name it gives itself (PEERS `name`, cleaned); empty when not said.
+            QString iconHash;       ///< Its icon's hash, fetched like avatars (PEERS `iconHash`); empty for none.
             int maxFileMb = 0;      ///< Largest file it takes from here (PEERS `maxFileMb`, not kept on disk); 0 = no files.
                                     ///< While its link is down (PEERS says 0) the last cap said while up is kept.
-            bool callHost = false;  ///< A call with its people can live on its LiveKit (PEERS `calls.host`, 17g-4; not kept on disk).
+            bool callHost = false;  ///< A call with its people can live on its LiveKit (PEERS `calls.host`; not kept on disk).
             bool callRelay = false; ///< Its people's media can go through its relay to a call here (PEERS `calls.relay`).
         };
 
-        /**
-         * @struct Profile
-         * @brief A linked server's person's profile, as PROFILES_FETCH / PROFILE_CHANGED gave it (17g-3).
-         */
+        /** @brief A linked server's person's profile, as PROFILES_FETCH / PROFILE_CHANGED gave it. */
         struct Profile {
             QString displayName;    ///< Cleaned and capped; empty for none.
             QString avatarHash;     ///< 64 lower-case hex digits; empty for none.
@@ -126,7 +117,7 @@ namespace synapsys::network {
         Profile profileOf(const QString& peerKey) const { return profiles_.value(peerKey); }
 
         /**
-         * @brief Takes a remote person's profile (17g-3): their username as noteName() does, their display name and
+         * @brief Takes a remote person's profile: their username as noteName() does, their display name and
          *        picture hash.
          * @param peerKey Their remote store key.
          * @param username Their username (utils::isValidUsername()); the profile is not taken without one.
@@ -145,10 +136,7 @@ namespace synapsys::network {
          */
         void noteName(const QString& peerKey, const QString& name);
 
-        /**
-         * @brief How a person is shown when they are on a linked server: "name@alias".
-         * @return It, or empty for a local key.
-         */
+        /** @brief How a person is shown when they are on a linked server: "name@alias". @return It, or empty for a local key. */
         QString shownName(const QString& peerKey) const;
 
         /** @return Where an account's store is kept. */

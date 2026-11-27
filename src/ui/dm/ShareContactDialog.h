@@ -1,6 +1,6 @@
 /**
  * @file ShareContactDialog.h
- * @brief "Share your contact": one's contact link as text and as a QR code (board ShareContact, Phase 17b-1).
+ * @brief "Share your contact": one's contact link as text and as a QR code.
  * @author SashexSRB
  */
 

@@ -13,7 +13,7 @@ namespace synapsys::ui::avatar {
 namespace {
     /**
      * @brief The colors someone may be drawn on: as saturated as the theme's own, each dark enough
-     * for a white letter, none the accent red an owner's picture is.
+     *        for a white letter, none the accent red an owner's picture is.
      */
     const QColor kHues[] = {
         QColor(0x7f, 0x77, 0xdd), QColor(0x1d, 0x9e, 0x75), QColor(0xd8, 0x5a, 0x30), QColor(0xd4, 0x53, 0x7e),

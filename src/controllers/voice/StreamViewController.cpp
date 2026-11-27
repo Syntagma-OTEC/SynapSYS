@@ -41,7 +41,7 @@ namespace {
 
     /**
      * @return The picture size a tile of @p height needs. The small layer is a quarter of the
-     * pixels at a low bitrate, too soft for text: only tiles too small to read are given it.
+     *         pixels at a low bitrate, too soft for text: only tiles too small to read are given it.
      */
     voice::VideoSize sizeFor(int height) {
         return height < 180 ? voice::VideoSize::Small : voice::VideoSize::Full;

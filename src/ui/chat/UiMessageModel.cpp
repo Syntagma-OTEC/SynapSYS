@@ -50,7 +50,7 @@ namespace {
 
     /**
      * @brief The avatar cache files, read and written on worker threads one
-     * at a time: tens of megabytes, and a sync to disk, off the GUI thread.
+     *        at a time: tens of megabytes, and a sync to disk, off the GUI thread.
      */
     QMutex& avatarFileLock() {
         static QMutex lock;

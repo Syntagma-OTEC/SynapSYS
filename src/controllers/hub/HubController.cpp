@@ -981,7 +981,7 @@ Rank HubController::rankOf(const QString& key, const QString& fp, const QString&
     const MembersState& m = members(key);
     const QString mk = memberKey(ownOrFp(fp), userId);
     const Rank held = m.roles.value(mk, Rank::Member);
-    // admins (owner and admins) as 17g-5 said it: at least admin.
+    // admins (owner and admins) as the hub rules say: at least admin.
     return held < Rank::Admin && m.admins.contains(mk) ? Rank::Admin : held;
 }
 

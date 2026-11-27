@@ -60,7 +60,7 @@ public:
 
     /**
      * @brief A confirmation whose yes undoes something: the yes in the danger style, the safe answer in the
-     * neutral one, and the safe answer the default.
+     *        neutral one, and the safe answer the default.
      * @return true only if the user explicitly chose @p accept.
      */
     virtual bool confirmDanger(const QString& title, const QString& body, const QString& accept, const QString& reject) {

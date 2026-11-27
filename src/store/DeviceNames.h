@@ -1,6 +1,6 @@
 /**
  * @file DeviceNames.h
- * @brief What the account's other devices are called, and what they run on, as this device knows it (17d).
+ * @brief What the account's other devices are called, and what they run on, as this device knows it.
  * @author SashexSRB
  *
  * A device's own name and platform are in its device file (DeviceIdentity).
@@ -19,10 +19,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class DeviceNames
-     * @brief Loads and stores the names of the account's devices, by device id.
-     */
+    /** @brief Loads and stores the names of the account's devices, by device id. */
     class DeviceNames {
     public:
         /** @brief What is known of one device. */
@@ -34,10 +31,7 @@ namespace synapsys::network {
         /** @brief Most entries kept. */
         static constexpr int kMaxEntries = 16;
 
-        /**
-         * @brief The names kept.
-         * @return Them by device id; empty when none are kept or the file does not open.
-         */
+        /** @brief The names kept. @return Them by device id; empty when none are kept or the file does not open. */
         static QMap<QString, Entry> load(const QString& accountId, const QByteArray& masterKey);
 
         /**
@@ -46,10 +40,7 @@ namespace synapsys::network {
          */
         static bool store(const QString& accountId, const QByteArray& masterKey, const QMap<QString, Entry>& names);
 
-        /**
-         * @brief Sets one device's name, and its platform when given, keeping the rest.
-         * @return false when it could not be written.
-         */
+        /** @brief Sets one device's name, and its platform when given, keeping the rest. @return false when it could not be written. */
         static bool set(const QString& accountId, const QByteArray& masterKey, const QString& deviceId,
                         const QString& name, const QString& platform = QString());
 

@@ -179,7 +179,7 @@ namespace synapsys::utils::MessageMarkup {
 
     /**
      * @brief Every attachment id the tokens at the start of a message name: images, files, posters and covers, a
-     * preview's picture, in order, each once.
+     *        preview's picture, in order, each once.
      *
      * What a send to a linked server's person names as the files to push with it.
      *

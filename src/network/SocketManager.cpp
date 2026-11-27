@@ -2711,7 +2711,7 @@ bool SocketManager::addressFetch(QJsonObject& obj, const QString& peerKey) const
         return false;
     }
 
-    // From the size of that server's log this device holds, so its proofs need no round trip (17g-2a decision 9).
+    // From the size of that server's log this device holds, so its proofs need no round trip.
     if (peer::isRemote(peerKey)) {
         const auto held = KeyLogStore::instance().remoteHead(serverKeyOf(peerKey));
         obj["knownSize"] = static_cast<double>(held ? held->size : 0);

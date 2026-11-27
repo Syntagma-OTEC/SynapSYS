@@ -7,15 +7,15 @@
  * that made it answers that code with the template's JSON, without signing
  * in. The fetch is kept as narrow as it can be:
  *
- * - only the code is taken from what the owner pasted, and only letters and
- * digits make one: the address asked is always the service's own, fixed
- * here, never one that came in from outside;
- * - https only, certificates checked, TLS 1.2 or later; no redirect is
- * followed, no cookie sent or kept, nothing cached, no credentials;
- * - at most kMaxBytes read, counted as they arrive whatever the answer says
- * its length is, within a time limit;
- * - only a 200 answer carrying JSON is taken, and what it holds then goes
- * through templates::read() like any pasted text.
+ *  - only the code is taken from what the owner pasted, and only letters and
+ *    digits make one: the address asked is always the service's own, fixed
+ *    here, never one that came in from outside;
+ *  - https only, certificates checked, TLS 1.2 or later; no redirect is
+ *    followed, no cookie sent or kept, nothing cached, no credentials;
+ *  - at most kMaxBytes read, counted as they arrive whatever the answer says
+ *    its length is, within a time limit;
+ *  - only a 200 answer carrying JSON is taken, and what it holds then goes
+ *    through templates::read() like any pasted text.
  *
  * The SynapSYS server is never involved: it never contacts the service, and
  * the service never learns its address.

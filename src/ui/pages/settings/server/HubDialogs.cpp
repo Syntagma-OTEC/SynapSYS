@@ -370,7 +370,7 @@ bool HubBanDialog::removePosts() const {
     return removePosts_->isChecked();
 }
 
-// --- Block on this server (17g-6a E2E) -----------------------------------------------------------------------
+// --- Block on this server ---------------------------------------------------------------------------------------
 
 HubBlockDialog::HubBlockDialog(const QString& address, const QString& server, const QString& hub, bool hostedHere, QWidget* parent)
     : PopupDialog(QStringLiteral("hubBlockDialog"), tr("label.hubBlockTitle").arg(address, server), false, parent) {

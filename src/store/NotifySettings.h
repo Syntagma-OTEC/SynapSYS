@@ -25,10 +25,7 @@ class QTimer;
 
 namespace synapsys::network {
 
-    /**
-     * @class NotifySettings
-     * @brief The open account's notification settings per place, by id.
-     */
+    /** @brief The open account's notification settings per place, by id. */
     class NotifySettings : public SealedAccountStore {
         Q_OBJECT
 

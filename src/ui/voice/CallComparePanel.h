@@ -1,6 +1,6 @@
 /**
  * @file CallComparePanel.h
- * @brief "Compare safety words" beside a DM call's faces (board CallCompare, Phase 17b-1).
+ * @brief "Compare safety words" beside a DM call's faces.
  * @author SashexSRB
  */
 

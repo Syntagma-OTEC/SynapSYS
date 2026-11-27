@@ -1,6 +1,6 @@
 /**
  * @file SyncPeer.h
- * @brief The crypto of sibling catch-up: two of the account's devices swap log entries over the relay (17d-2).
+ * @brief The crypto of sibling catch-up: two of the account's devices swap log entries over the relay.
  * @author SashexSRB
  *
  * A returning device (the asker) and an online sibling (the giver) talk over
@@ -57,7 +57,6 @@
 namespace synapsys::network {
 
     /**
-     * @class SyncPeer
      * @brief One device's side of a catch-up session: handshake, then a stream each way.
      *
      * Not thread-safe; may run on a worker.
@@ -87,10 +86,7 @@ namespace synapsys::network {
             Failed      ///< Final; see error().
         };
 
-        /**
-         * @struct Entry
-         * @brief One entry as it travels: its kind and plaintext.
-         */
+        /** @brief One entry as it travels: its kind and plaintext. */
         struct Entry {
             SyncCrypto::Kind kind = SyncCrypto::Kind::Item;
             QByteArray plaintext;
@@ -118,10 +114,7 @@ namespace synapsys::network {
          */
         QByteArray hello();
 
-        /**
-         * @brief Takes the peer's hello.
-         * @return Whether it opened (the giver's must name this asker's nonce); false fails the session.
-         */
+        /** @brief Takes the peer's hello. @return Whether it opened (the giver's must name this asker's nonce); false fails the session. */
         bool acceptHello(const QByteArray& payload);
 
         /** @return The heads the peer sent in its hello (empty before). */
@@ -146,10 +139,7 @@ namespace synapsys::network {
         /** @return Whether next() has something to send. */
         bool hasPending() const;
 
-        /**
-         * @brief Consumes the peer's next stream payload, in order.
-         * @return The status after it; Failed is final.
-         */
+        /** @brief Consumes the peer's next stream payload, in order. @return The status after it; Failed is final. */
         Status consume(const QByteArray& payload);
 
         /** @return The entries received since the last call. */

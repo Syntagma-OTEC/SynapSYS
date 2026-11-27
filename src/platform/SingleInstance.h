@@ -1,6 +1,6 @@
 /**
  * @file SingleInstance.h
- * @brief Hands a synapsys:// link from a second start of the app to the one already running (Phase 17b-1).
+ * @brief Hands a synapsys:// link from a second start of the app to the one already running.
  * @author SashexSRB
  */
 
@@ -40,8 +40,8 @@ namespace synapsys::utils {
 
         /**
          * @return The channel's name: a socket path in the user's runtime folder named after the data folder (Unix),
-         * a pipe name made from the user's SID and the data folder (Windows); empty when there is no
-         * private place for it.
+         *         a pipe name made from the user's SID and the data folder (Windows); empty when there is no
+         *         private place for it.
          */
         static QString serverName();
 

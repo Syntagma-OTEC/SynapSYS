@@ -114,7 +114,7 @@ namespace synapsys::ui {
 
         /**
          * @brief Keeps the card inside the window: smaller margins in a small one, the content's own least
-         * size held to the room there is, and the rest scrolled.
+         *        size held to the room there is, and the rest scrolled.
          */
         void fitToWindow();
 

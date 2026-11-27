@@ -362,13 +362,13 @@ namespace synapsys::controller {
 
         /**
          * @brief The host or the home server refused something of a hub call (a ticket, a join, a stream, a moderation):
-         * nothing said yet; @p what is "ticket", "joined", "set" or "moderate".
+         *        nothing said yet; @p what is "ticket", "joined", "set" or "moderate".
          */
         void hubRefused(const HubCallPlace& place, const QString& what, const QString& error);
 
         /**
          * @brief The hub call this device was in ended without its asking (HUB_CALL_ENDED, PLEXUS_CALL_ENDED, a key that
-         * would not open): @p reason disconnected, left, banned, host, link, time, channel, relay or key.
+         *        would not open): @p reason disconnected, left, banned, host, link, time, channel, relay or key.
          */
         void hubCallEnded(const HubCallPlace& place, const QString& reason);
 
@@ -402,7 +402,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Takes a sealed key of the hub call when it is newer, signed by the host for this session and opens:
-         * Stale for a late copy or another session's, Failed for one that does not verify or open.
+         *        Stale for a late copy or another session's, Failed for one that does not verify or open.
          */
         KeyTake takeHubKey(const QJsonObject& obj);
 
@@ -470,7 +470,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The held talk keys changed: a press asks the server at once, a let-go once its
-         * last words are out (the push-to-talk release time).
+         *        last words are out (the push-to-talk release time).
          */
         void talkKeysChanged(bool released);
         void sendTalk();

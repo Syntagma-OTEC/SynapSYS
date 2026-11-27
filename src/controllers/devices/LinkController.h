@@ -1,6 +1,6 @@
 /**
  * @file LinkController.h
- * @brief Linking a new device to the account, from either side (linked devices, 17d).
+ * @brief Linking a new device to the account, from either side.
  * @author SashexSRB
  */
 
@@ -96,8 +96,8 @@ public:
 
     /**
      * @return Why the last link failed: WORDS_MISMATCH, DENIED, NO_PENDING_LINK, RATE_LIMITED, EXPIRED,
-     * REPLACED, GONE, RESET, TRANSFER_FAILED, TOO_MANY_DEVICES, PUBLISH_FAILED, NOT_LINKED,
-     * NOT_UNLINKED, INVALID_WORDS, DISCONNECTED, or a server reason (FLOW_CONTROL, TOO_LARGE, ...).
+     *         REPLACED, GONE, RESET, TRANSFER_FAILED, TOO_MANY_DEVICES, PUBLISH_FAILED, NOT_LINKED,
+     *         NOT_UNLINKED, INVALID_WORDS, DISCONNECTED, or a server reason (FLOW_CONTROL, TOO_LARGE, ...).
      */
     QString error() const { return error_; }
 

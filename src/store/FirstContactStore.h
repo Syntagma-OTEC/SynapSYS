@@ -1,6 +1,6 @@
 /**
  * @file FirstContactStore.h
- * @brief What first contact (Phase 17b-1) keeps on the device: dismissed banners, the verified-only setting, held requests.
+ * @brief What first contact keeps on the device: dismissed banners, the verified-only setting, held requests.
  * @author SashexSRB
  *
  * Sealed under the account's master key, like the other small stores
@@ -30,10 +30,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @class FirstContactStore
-     * @brief The account's first-contact state on this device.
-     */
+    /** @brief The account's first-contact state on this device. */
     class FirstContactStore : public SealedAccountStore {
         Q_OBJECT
 
@@ -45,7 +42,6 @@ namespace synapsys::network {
         static constexpr int kMaxHeld = 32;
 
         /**
-         * @struct HeldRequest
          * @brief A person's DM request held until they are verified.
          *
          * Only public values of the request: which of this device's prekeys
@@ -62,7 +58,7 @@ namespace synapsys::network {
             qint64 receivedMs = 0;        ///< When it came.
             bool ephemeral = false;       ///< They asked for no history: kept when it is accepted.
             bool replaces = false;        ///< It replaces a session its sender dropped (carried as it came).
-            QJsonObject first;            ///< From a linked server (17g-2): the first message as it came (dmwire::keptFirst()).
+            QJsonObject first;            ///< From a linked server: the first message as it came (dmwire::keptFirst()).
             QString preview;              ///< Its text, opened with this device's signed prekey alone; empty until then.
             bool firstTooLarge = false;   ///< It carried a first message too large to keep: the row says so.
         };
@@ -84,19 +80,13 @@ namespace synapsys::network {
         /** @return Every conversation whose banner is dismissed. */
         const QSet<QString>& dismissedHints() const { return hints_; }
 
-        /**
-         * @brief Dismisses the banner of a conversation, or shows it again.
-         * @return Whether anything changed.
-         */
+        /** @brief Dismisses the banner of a conversation, or shows it again. @return Whether anything changed. */
         bool setHintDismissed(const QString& peerUserId, bool dismissed);
 
         /** @return Whether requests from people not verified are held. */
         bool verifiedOnly() const { return verifiedOnly_; }
 
-        /**
-         * @brief Sets "Only accept direct messages from verified contacts".
-         * @return Whether it changed.
-         */
+        /** @brief Sets "Only accept direct messages from verified contacts". @return Whether it changed. */
         bool setVerifiedOnly(bool on);
 
         /** @return The requests held, oldest first. */
@@ -109,21 +99,18 @@ namespace synapsys::network {
         void hold(const HeldRequest& request);
 
         /**
-         * @brief Keeps the preview of a held request's first message (17g-2).
+         * @brief Keeps the preview of a held request's first message.
          * @return Whether a request with a first message was held from them.
          */
         bool setPreview(const QString& userId, const QString& preview);
 
-        /** @brief Marks a held request whose accept did not go through (17g-2): its row says to try again. In memory. */
+        /** @brief Marks a held request whose accept did not go through: its row says to try again. In memory. */
         void setAcceptFailed(const QString& userId, bool failed);
 
         /** @return Whether accepting the request held from @p userId failed the last time. */
         bool acceptFailed(const QString& userId) const { return acceptFailed_.contains(userId); }
 
-        /**
-         * @brief Lets the request held from a person go.
-         * @return Whether one was held.
-         */
+        /** @brief Lets the request held from a person go. @return Whether one was held. */
         bool drop(const QString& userId);
 
         /** @return Where an account's store is kept. */

@@ -1,6 +1,6 @@
 /**
  * @file ContactLinkDialog.h
- * @brief Opening a contact link: "Message robin?", or why not (board OpenContactLink, Phase 17b-1).
+ * @brief Opening a contact link: "Message robin?", or why not.
  * @author SashexSRB
  */
 

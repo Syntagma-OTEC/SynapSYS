@@ -50,8 +50,8 @@ public:
 
     /**
      * @brief A hub's voice channel: no rooms to click through, and the call is encrypted under the host's key,
-     * so the header drops the rooms hint and its pill names @p host ("Encrypted by basalt · 96 kbps"); empty: as a
-     * local channel.
+     *        so the header drops the rooms hint and its pill names @p host ("Encrypted by basalt · 96 kbps"); empty: as a
+     *        local channel.
      */
     void setEncryptedBy(const QString& host);
 

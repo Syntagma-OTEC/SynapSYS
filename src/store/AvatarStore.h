@@ -27,16 +27,10 @@
 
 namespace synapsys::utils {
 
-    /**
-     * @class AvatarStore
-     * @brief Holds avatar images on disk, named by the hash of their contents.
-     */
+    /** @brief Holds avatar images on disk, named by the hash of their contents. */
     class AvatarStore {
     public:
-        /**
-         * @brief The process-wide store.
-         * @return The single instance.
-         */
+        /** @brief The process-wide store. @return The single instance. */
         static AvatarStore& instance();
 
         /**
@@ -102,10 +96,7 @@ namespace synapsys::utils {
         /** @brief Private: the store is reached through instance(). */
         AvatarStore() = default;
 
-        /**
-         * @brief Creates the directory on first use and prunes it to budget.
-         * @return Absolute path to the avatar directory.
-         */
+        /** @brief Creates the directory on first use and prunes it to budget. @return Absolute path to the avatar directory. */
         QString directory();
 
         /**

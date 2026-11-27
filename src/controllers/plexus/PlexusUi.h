@@ -30,7 +30,7 @@ namespace synapsys::controller::plexusui {
             Empty,        ///< Nothing typed.
             Local,        ///< A name on this server.
             Remote,       ///< name@alias of a linked server.
-            ContactLink,  ///< A pasted contact link: the 17b link path checks it.
+            ContactLink,  ///< A pasted contact link: the contact link path checks it.
             NotLinked,    ///< name@alias of a server this one does not link with.
             Invalid,      ///< Anything else.
         };
@@ -44,7 +44,7 @@ namespace synapsys::controller::plexusui {
      * @param typed What is in it.
      * @param linkedAliases The aliases of the servers this one links with now.
      * @param linkedKnown Whether the linked servers were fetched at all; before that an alias is taken as linked
-     * (the lookup says otherwise, after waiting for them).
+     *        (the lookup says otherwise, after waiting for them).
      */
     inline To readTo(const QString& typed, const QStringList& linkedAliases, bool linkedKnown) {
         const QString text = typed.trimmed();
@@ -77,7 +77,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return What @p status leads to. Found and NotFound open the same pending conversation: for one not found the
-     * first message stays on this device as "Request sent", so the client never shows whether a name exists.
+     *         first message stays on this device as "Request sent", so the client never shows whether a name exists.
      */
     inline Opens afterLookup(dmwire::Lookup::Status status) {
         switch (status) {
@@ -116,7 +116,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @brief Where the kept first message to an address nobody was found at stands now: the lifecycle a found
-     * one's request has, taken only from the link's state and the clock, never from anything a server says.
+     *        one's request has, taken only from the link's state and the clock, never from anything a server says.
      *
      * Queued becomes Delivered once its server's link is up (at once, or at the next PEERS that says so), Expired after
      * kQueueLifeMs with the link down all along; anything else stays. A found request goes the same way: its server
@@ -240,7 +240,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether the profile panel offers "Copy contact link": only for a linked server's person (never an address
-     * nobody was found at) who is verified, so a link never turns keys taken on first use into a pin elsewhere.
+     *         nobody was found at) who is verified, so a link never turns keys taken on first use into a pin elsewhere.
      */
     inline bool copyLinkOffered(bool remote, bool unanswered, bool verified) {
         return remote && !unanswered && verified;
@@ -284,7 +284,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @brief What "Block a remote user" in Server Settings › Plexus sends (PLEXUS_USER_BLOCK): the server by its alias,
-     * the person by a name ("juno") or an id ("#4021"), as the console takes them.
+     *        the person by a name ("juno") or an id ("#4021"), as the console takes them.
      * @param alias The linked server picked.
      * @param typed The name or #id typed.
      * @param blocked true to block, false to unblock.
@@ -310,7 +310,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @brief The older of the two asked takes the answer: the server answers a connection's lookups in order, so a typed
-     * lookup and a link's of the same name on the same server never swap answers.
+     *        lookup and a link's of the same name on the same server never swap answers.
      * @param typedSeq When the typed one was asked; nothing when none is.
      * @param linkSeq When the link's was asked; nothing when none is.
      */
@@ -323,7 +323,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether a held request goes when blocks change: a linked server's person's, now blocked (here or on
-     * another device, one at a time or with the login's list), silently as Delete does.
+     *         another device, one at a time or with the login's list), silently as Delete does.
      */
     inline bool dropHeldOnBlock(bool remote, bool blocked, bool held) {
         return remote && blocked && held;
@@ -333,8 +333,8 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether canceling a request one sent tells the server (an END): a request to someone here (it may be out;
-     * an END with nothing to end tells nobody), or to a linked server's person once its first message went.
-     * An address nobody was found at, or a request still waiting for its first message, never reached anyone.
+     *         an END with nothing to end tells nobody), or to a linked server's person once its first message went.
+     *         An address nobody was found at, or a request still waiting for its first message, never reached anyone.
      */
     inline bool cancelSendsEnd(bool remote, bool unanswered, bool firstSent) {
         if (unanswered) return false;
@@ -359,7 +359,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether a NO_REQUEST answer drops the conversation an accept just made (protocol 62): only while that
-     * accept is in flight (sent from this device, within kAcceptInFlightMs); never an accepted conversation.
+     *         accept is in flight (sent from this device, within kAcceptInFlightMs); never an accepted conversation.
      * @param sentMs When this device sent its accept to that person; 0 when it sent none.
      */
     inline bool dropOnNoRequest(qint64 sentMs, qint64 nowMs) {
@@ -370,7 +370,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether a conversation is agreed: one is here and no request of one's own to the person is still out. A
-     * friend request's sessions are made before the other side answers, so "sessions here" alone says nothing.
+     *         friend request's sessions are made before the other side answers, so "sessions here" alone says nothing.
      */
     inline bool conversationAgreed(bool conversationHere, bool requestOut) {
         return conversationHere && !requestOut;
@@ -396,8 +396,8 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether canceling a friend request withdraws its DM request (cancelRequest(), an END once anything went):
-     * only a quiet one, which carried nothing else; one sent inside a conversation, or riding an ordinary request
-     * the user wrote, cannot be taken back and is only forgotten.
+     *         only a quiet one, which carried nothing else; one sent inside a conversation, or riding an ordinary request
+     *         the user wrote, cannot be taken back and is only forgotten.
      */
     inline bool friendCancelWithdraws(bool requestOut, bool quiet) {
         return requestOut && quiet;

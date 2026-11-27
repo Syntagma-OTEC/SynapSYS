@@ -817,7 +817,7 @@ void KeyLogController::gossipPass() {
     QStringList told;
     for (const QString& peer : peers) {
         // A linked server's person: their server's head as this device holds it, and this server's own, each
-        // named by its server ("peer-head:", 17g-2b), on the same once-a-day rule.
+        // named by its server ("peer-head:"), on the same once-a-day rule.
         if (network::peer::isRemote(peer)) {
             if (network::peer::isUnanswered(peer) || !dmconv::exists(account, peer, own)) continue;
             const QByteArray theirKey = socket_->serverKeyOf(peer);

@@ -32,7 +32,7 @@ public:
 
     /**
      * @brief Reads from the top, as a page does, rather than holding a short list against the bottom
-     * as a conversation does: a forum post with its replies.
+     *        as a conversation does: a forum post with its replies.
      */
     void setTopAligned(bool top);
 

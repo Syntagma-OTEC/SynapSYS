@@ -136,7 +136,7 @@ namespace synapsys::model {
 
         /**
          * @return Empty for a message; "pin" for the notice of a pin; "poll" or "form" for a card;
-         * "post", "forum" or "media" for an announcement, a forum post or a media item.
+         *         "post", "forum" or "media" for an announcement, a forum post or a media item.
          */
         QString kind() const { return kind_; }
 
@@ -187,7 +187,7 @@ namespace synapsys::model {
 
         /**
          * @brief What a copy made when a thread became a forum post says about it: {files} it left in the
-         * thread, and on the post {channelId, threadId, by} it came from. Empty for anything else.
+         *        thread, and on the post {channelId, threadId, by} it came from. Empty for anything else.
          */
         const QJsonObject& moved() const { return moved_; }
         void setMoved(const QJsonObject& moved) { moved_ = moved; }
