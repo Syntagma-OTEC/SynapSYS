@@ -508,20 +508,20 @@ void HubController::onHistory(const QJsonObject& obj) {
 
     const QJsonArray list = obj.value(QLatin1String("posts")).toArray();
     const qsizetype held = posts_.size();
-    qint64 pageOldest = 0;
+    qint64 pageOldest = qint64(obj.value(QLatin1String("oldest")).toDouble());
     int taken = 0;
     for (const QJsonValue& v : list) {
         if (++taken > kHistoryPage) break;
         if (auto p = parsePost(v.toObject())) {
-            if (pageOldest == 0 || p->seq < pageOldest) pageOldest = p->seq;
+            if (pageOldest <= 0 || p->seq < pageOldest) pageOldest = p->seq;
             takePost(std::move(*p), false);
         }
     }
     // A page older than the oldest held says whether there is more; the newest page only when nothing older is held.
     if (historyBefore_ != 0 || posts_.size() <= list.size()) more_ = obj.value(QLatin1String("more")).toBool();
 
-    // An older page of nothing but removed posts and replies shows nothing: the next one is asked for from the page's own
-    // oldest, or Load older would ask for the same page forever. A few pages at most.
+    // An older page of nothing but removed posts and replies, or of posts this server hid (it names its oldest), shows
+    // nothing: the next one is asked for from the page's oldest, or Load older would ask for the same page forever.
     if (historyBefore_ != 0 && more_ && posts_.size() == held && pageOldest > 0 && pageOldest < historyBefore_
         && ++emptyPages_ <= 20) {
         const Hub* h = hub(openHub_);
