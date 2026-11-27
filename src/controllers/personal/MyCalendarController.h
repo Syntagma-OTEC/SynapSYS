@@ -17,7 +17,6 @@
 #include "src/ui/channels/calendar/EventDialog.h"
 
 #include <QDate>
-#include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -36,6 +35,7 @@ namespace synapsys::controller {
 
 class MessageController;
 class NotificationController;
+class ReminderClock;
 class UiController;
 
 /**
@@ -131,7 +131,7 @@ private:
     QString openId_;              ///< The event open in the panel; empty for none.
     qint64 openOccurrence_ = 0;
 
-    QHash<QString, QTimer*> timers_;   ///< "event|occurrence" -> its reminder.
+    ReminderClock* clock_ = nullptr;   ///< "event|occurrence" -> when to remind of it.
     std::function<bool(const QString&, const QString&)> mayOpen_;
     std::function<void(const QString&, const QString&, qint64)> openOnServer_;
     std::function<void(const QString&, const QString&)> openNote_;

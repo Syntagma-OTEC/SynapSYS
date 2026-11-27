@@ -41,6 +41,7 @@ class QTimer;
 namespace synapsys::controller {
 
     class NotificationController;
+    class ReminderClock;
     class ThreadController;
     class VoiceController;
 
@@ -201,9 +202,6 @@ namespace synapsys::controller {
         /** @return Where this account's reminders on this server are kept; empty while that is not known. */
         QString remindersGroup() const;
 
-        /** @brief Stops the timers of @p channelId, or of one event in it. */
-        void dropTimers(const QString& channelId, const QString& eventId = QString());
-
         /** @return An event's occurrence, as the views show it. */
         CalendarView::Occurrence occurrenceOf(const Event& e, qint64 start) const;
 
@@ -260,8 +258,8 @@ namespace synapsys::controller {
         int answersOffset_ = 0;
         bool answersMore_ = false;
 
-        /** @brief Reminders: a timer per occurrence ("channel|event|occurrence"), those told of, and calendars being looked at. */
-        QHash<QString, QTimer*> timers_;
+        /** @brief Reminders: when each occurrence is due ("channel|event|occurrence"), those told of, calendars being looked at. */
+        ReminderClock* clock_ = nullptr;
         QSet<QString> told_;
         QSet<QString> remindersAsked_;
         QTimer* checkTimer_ = nullptr;

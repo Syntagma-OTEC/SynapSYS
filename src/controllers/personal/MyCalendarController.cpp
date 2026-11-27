@@ -5,6 +5,7 @@
  */
 
 #include "MyCalendarController.h"
+#include "ReminderClock.h"
 #include "src/controllers/chat/MessageController.h"
 #include "NotificationController.h"
 #include "src/controllers/core/UiController.h"
@@ -82,6 +83,7 @@ MyCalendarController::MyCalendarController(session::ClientSession* session, Mess
 
     reschedule_ = new QTimer(this);
     reschedule_->setInterval(30 * 60 * 1000);
+    clock_ = new ReminderClock(this);
 }
 
 QString MyCalendarController::text(const char* key) const {
@@ -207,6 +209,11 @@ void MyCalendarController::connectSignals() {
     connect(panel_, &EventPanel::fromNoteRequested, this, [this] {
         const PersonalCalendar::Event* e = PersonalCalendar::instance().event(openId_);
         if (e && openNote_) openNote_(e->source.value("notebookId").toString(), e->source.value("noteId").toString());
+    });
+
+    connect(clock_, &ReminderClock::due, this, [this](const QString& key, const QVariant& at) {
+        remind(key.section(QLatin1Char('|'), 0, -2), key.section(QLatin1Char('|'), -1).toLongLong());
+        PersonalCalendar::instance().setRemindedUntil(at.toLongLong());
     });
 
     // Every so often: the reminders ahead set, the rows' days kept true.
@@ -820,11 +827,7 @@ void MyCalendarController::importPath(const QString& path) {
 }
 
 void MyCalendarController::scheduleReminders() {
-    for (QTimer* t : std::as_const(timers_)) {
-        t->stop();
-        t->deleteLater();
-    }
-    timers_.clear();
+    clock_->drop(QString());
     auto& calendar = PersonalCalendar::instance();
     if (!calendar.isOpen()) return;
 
@@ -850,25 +853,12 @@ void MyCalendarController::scheduleReminders() {
     }
     calendar.setRemindedUntil(now);
 
-    // Those ahead, a timer each; none for a copy whose event its server deleted.
+    // Those ahead, one each; none for a copy whose event its server deleted.
     for (const PersonalCalendar::Event& e : calendar.events()) {
         if (e.reminder < 0 || deletedOnServer(e)) continue;
         const qint64 lead = qint64(e.reminder) * 60 * 1000;
         for (qint64 start : ev::occurrences(e.info(), now + lead, now + lead + kReminderWindowMs + 1)) {
-            const qint64 at = start - lead;
-            if (at <= now) continue;
-            auto* timer = new QTimer(this);
-            timer->setSingleShot(true);
-            timer->setInterval(static_cast<int>(std::min<qint64>(at - now, kReminderWindowMs)));
-            const QString id = e.id;
-            connect(timer, &QTimer::timeout, this, [this, timer, id, start, at] {
-                timers_.remove(CalendarView::occurrenceKey(id, start));
-                timer->deleteLater();
-                remind(id, start);
-                PersonalCalendar::instance().setRemindedUntil(at);
-            });
-            timers_.insert(CalendarView::occurrenceKey(id, start), timer);
-            timer->start();
+            if (start - lead > now) clock_->set(CalendarView::occurrenceKey(e.id, start), start - lead, start - lead);
         }
     }
 }

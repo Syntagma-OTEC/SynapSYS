@@ -94,21 +94,12 @@ namespace synapsys::network {
         /** @brief Takes a message off the list. */
         void remove(const QString& key);
 
-        /**
-         * @brief Sets when to be reminded of a message.
-         * @param key The entry.
-         * @param atMs When; 0 for never. A new time is shown again when it comes.
-         */
+        /** @brief Sets when @p key reminds, at @p atMs (0 for never); a new time is shown again when it comes. */
         void setReminder(const QString& key, qint64 atMs);
 
         /** @brief Marks a reminder as shown. */
         void markReminded(const QString& key);
 
-        /** @return The keys of reminders due by @p nowMs and not yet shown, the earliest first. */
-        QStringList due(qint64 nowMs) const;
-
-        /** @return When the next reminder not yet shown comes due; 0 for none. */
-        qint64 nextReminderMs() const;
 
         /** @return Where an account's list lives. */
         static QString pathFor(const QString& accountId);

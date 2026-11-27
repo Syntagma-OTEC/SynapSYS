@@ -199,6 +199,7 @@ target_link_libraries(tst_favouritechannels PRIVATE Qt6::Widgets Qt6::Svg)
 set_tests_properties(tst_favouritechannels PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 synapsys_add_test(tst_notifysettings)
 synapsys_add_test(tst_savedmessages)
+synapsys_add_test(tst_reminderclock)
 synapsys_add_test(tst_blockedusers)
 # The stores that keep a copy of the master key all get the rotated one (P01).
 synapsys_add_test(tst_masterkeyholders)

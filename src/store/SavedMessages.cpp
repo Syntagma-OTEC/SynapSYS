@@ -151,24 +151,6 @@ void SavedMessages::markReminded(const QString& key) {
     }
 }
 
-QStringList SavedMessages::due(qint64 nowMs) const {
-    QVector<const Entry*> ready;
-    for (const Entry& e : entries_)
-        if (e.remindMs > 0 && !e.reminded && e.remindMs <= nowMs) ready.append(&e);
-    std::sort(ready.begin(), ready.end(), [](const Entry* a, const Entry* b) { return a->remindMs < b->remindMs; });
-
-    QStringList keys;
-    for (const Entry* e : ready) keys << e->key();
-    return keys;
-}
-
-qint64 SavedMessages::nextReminderMs() const {
-    qint64 next = 0;
-    for (const Entry& e : entries_)
-        if (e.remindMs > 0 && !e.reminded && (next == 0 || e.remindMs < next)) next = e.remindMs;
-    return next;
-}
-
 bool SavedMessages::cleaned(Entry& e) {
     // Ids that are ids: a channel's message by its number, a DM's by its hex.
     const bool place = model::ids::isDecimalId(e.placeId);

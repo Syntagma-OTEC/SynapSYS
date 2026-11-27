@@ -23,7 +23,6 @@
 
 class ChatPage;
 class InboxPanel;
-class QTimer;
 class UiMessageModel;
 class UiMessageView;
 
@@ -35,6 +34,7 @@ namespace synapsys::controller {
     class ChannelController;
     class DmConversationController;
     class NotificationController;
+    class ReminderClock;
     class ThreadController;
     class UiController;
 
@@ -79,9 +79,6 @@ namespace synapsys::controller {
         /** @brief Fills the Saved page and its count from the list. */
         void refresh();
 
-        /** @brief Shows the reminders that are due, and sets the timer for the next. */
-        void remindDue();
-
         void jump(const QString& key);
         void remindAgain(const QString& key, const QPoint& at);
 
@@ -103,8 +100,7 @@ namespace synapsys::controller {
         session::ClientSession*   session_;
         ui::IUserPrompts*         prompts_;
         InboxPanel*               panel_;
-        QTimer*                   timer_ = nullptr;
-        bool                      reminding_ = false;
+        ReminderClock*            clock_ = nullptr;
     };
 
 }

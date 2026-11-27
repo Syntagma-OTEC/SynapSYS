@@ -8,6 +8,7 @@
 
 #include "src/controllers/chat/ChannelController.h"
 #include "NotificationController.h"
+#include "ReminderClock.h"
 #include "src/controllers/chat/ThreadController.h"
 #include "src/controllers/core/UiController.h"
 #include "src/controllers/dm/DmConversationController.h"
@@ -53,9 +54,6 @@ namespace {
 
     /** @brief Most characters of a saved message's words worked out for its copy. */
     constexpr int kExcerptChars = SavedMessages::kMaxText;
-
-    /** @brief The longest the timer waits before looking again; a QTimer cannot wait for weeks. */
-    constexpr qint64 kLongestWaitMs = 60 * 60 * 1000;
 
     /** @brief The next Monday after today, 09:00 local. */
     QDateTime nextMonday() {
@@ -119,14 +117,17 @@ SavedController::SavedController(ChatPage* page, UiController* uiController, Cha
     Q_ASSERT(page_ && uiController_ && channelController_ && threadController_ && dmConversations_ && notifications_
              && session_ && prompts_);
 
-    timer_ = new QTimer(this);
-    timer_->setSingleShot(true);
+    clock_ = new ReminderClock(this);
 }
 
 void SavedController::connectSignals() {
     auto& saved = SavedMessages::instance();
     connect(&saved, &SavedMessages::changed, this, &SavedController::refresh);
-    connect(timer_, &QTimer::timeout, this, &SavedController::remindDue);
+    connect(clock_, &ReminderClock::due, this, [this](const QString& key) {
+        auto& saved = SavedMessages::instance();
+        if (const SavedMessages::Entry* e = saved.find(key)) notifications_->onSavedReminder(e->author, e->text.simplified().left(200));
+        saved.markReminded(key);
+    });
 
     // From a message's menu, or Ctrl+S over one, in the channel's list or the thread's.
     connect(uiController_, &UiController::saveMessageRequested, this, [this](const QModelIndex& index) {
@@ -313,6 +314,7 @@ QString SavedController::reminderText(qint64 remindMs, qint64 nowMs) {
 void SavedController::refresh() {
     const auto& saved = SavedMessages::instance();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    clock_->drop(QString());
 
     QVector<SavedPanel::Item> items;
     items.reserve(saved.entries().size());
@@ -326,33 +328,12 @@ void SavedController::refresh() {
         item.remind = reminderText(e.remindMs, now);
         item.due = e.remindMs > 0 && e.remindMs <= now;
         items.append(item);
+        if (e.remindMs > 0 && !e.reminded) clock_->set(item.key, e.remindMs);
     }
     panel_->saved()->setItems(items);
     panel_->setSavedCount(static_cast<int>(items.size()));
 
     repaintLists();
-    remindDue();
-}
-
-void SavedController::remindDue() {
-    // Marking one shown saves the list and refreshes, which comes back here: once is enough.
-    if (reminding_) return;
-    timer_->stop();
-    auto& saved = SavedMessages::instance();
-    if (!saved.isOpen()) return;
-
-    // Each due one once, come due now or while the app was closed.
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    reminding_ = true;
-    for (const QString& key : saved.due(now)) {
-        if (const SavedMessages::Entry* e = saved.find(key))
-            notifications_->onSavedReminder(e->author, e->text.simplified().left(200));
-        saved.markReminded(key);
-    }
-    reminding_ = false;
-
-    if (const qint64 next = saved.nextReminderMs(); next > 0)
-        timer_->start(static_cast<int>(std::clamp<qint64>(next - now, 1000, kLongestWaitMs)));
 }
 
 void SavedController::jump(const QString& key) {

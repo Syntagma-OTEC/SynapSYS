@@ -1,4 +1,5 @@
 #include "CalendarController.h"
+#include "src/controllers/personal/ReminderClock.h"
 
 #include "src/controllers/chat/MessageController.h"
 #include "src/controllers/personal/NotificationController.h"
@@ -91,6 +92,7 @@ CalendarController::CalendarController(const ControllerContext& context, Notific
     checkSoon_ = new QTimer(this);
     checkSoon_->setSingleShot(true);
     checkSoon_->setInterval(kReminderSoonMs);
+    clock_ = new ReminderClock(this);
 
     importTimer_ = new QTimer(this);
     importTimer_->setSingleShot(true);
@@ -109,8 +111,7 @@ void CalendarController::connectSignals() {
         counts_.clear();
         mine_.clear();
         open_ = Open();
-        for (QTimer* t : std::as_const(timers_)) t->deleteLater();
-        timers_.clear();
+        clock_->drop(QString());
         told_.clear();
         remindersAsked_.clear();
         checkTimer_->stop();
@@ -134,6 +135,15 @@ void CalendarController::connectSignals() {
     });
     connect(checkTimer_, &QTimer::timeout, this, &CalendarController::checkReminders);
     connect(checkSoon_, &QTimer::timeout, this, &CalendarController::checkReminders);
+    connect(clock_, &ReminderClock::due, this, [this](const QString& key, const QVariant& event) {
+        const events::EventInfo info = events::EventInfo::fromJson(event.toJsonObject());
+        const QString channelId = key.section(QLatin1Char('|'), 0, 0);
+        const QString told = key.section(QLatin1Char('|'), 1);
+        if (told_.contains(told) || reminderFor(QString::number(info.id)) < 0) return;
+        told_.insert(told);
+        notifications_->onEventStarting(channelId, synapsys::text::displayName(unwrap(info.title, channelId), events::kMaxTitleChars),
+                                        CalendarView::whenText(info, key.section(QLatin1Char('|'), -1).toLongLong()));
+    });
 
     // The bar: the views, stepping through them, and "New event".
     connect(bar, &ChannelBar::tabClicked, this, [this](int index) {
@@ -509,7 +519,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
 
         // Its reminders follow its new times.
         if (reminderFor(id) >= 0) {
-            dropTimers(channelId, id);
+            clock_->drop(channelId + QLatin1Char('|') + id + QLatin1Char('|'));
             checkRemindersSoon();
         }
         if (!here || (!events_.contains(id) && events_.size() >= events::kMaxEvents)) return;
@@ -533,7 +543,7 @@ void CalendarController::applyUpdate(const QJsonObject& update) {
 
     if (change == QLatin1String("deleted")) {
         const QString id = update["eventId"].toString();
-        dropTimers(channelId, id);
+        clock_->drop(channelId + QLatin1Char('|') + id + QLatin1Char('|'));
         setReminder(channelId, id, -1);
         if (server_) network::PersonalCalendar::instance().noteServerGone(server_().value("serverId").toString(), id);
         if (!here) return;
@@ -1530,22 +1540,9 @@ void CalendarController::pickReminder(const QPoint& at) {
     if (!picked || eventId != open_.eventId || channelId != channel_) return;
 
     setReminder(channelId, eventId, picked->data().toInt());
-    dropTimers(channelId, eventId);
+    clock_->drop(channelId + QLatin1Char('|') + eventId + QLatin1Char('|'));
     refreshPanel();
     checkRemindersSoon();
-}
-
-void CalendarController::dropTimers(const QString& channelId, const QString& eventId) {
-    const QString prefix = channelId + QLatin1Char('|') + (eventId.isEmpty() ? QString() : eventId + QLatin1Char('|'));
-    for (auto it = timers_.begin(); it != timers_.end();) {
-        if (!it.key().startsWith(prefix)) {
-            ++it;
-            continue;
-        }
-        it.value()->stop();
-        it.value()->deleteLater();
-        it = timers_.erase(it);
-    }
 }
 
 void CalendarController::checkReminders() {
@@ -1592,7 +1589,7 @@ void CalendarController::checkRemindersSoon() {
 void CalendarController::scheduleReminders(const QJsonObject& answer) {
     const QString channelId = answer["channelId"].toString();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    dropTimers(channelId);
+    clock_->drop(channelId + QLatin1Char('|'));
 
     for (const QJsonValue& v : answer["events"].toArray()) {
         const events::EventInfo info = events::EventInfo::fromJson(v.toObject());
@@ -1608,20 +1605,7 @@ void CalendarController::scheduleReminders(const QJsonObject& answer) {
 
             // Due now (the client was not running when it was): told at once; otherwise when it is.
             const qint64 at = occurrence - qint64(minutes) * 60000;
-            if (at - now > kReminderAheadMs) continue;
-            auto* timer = new QTimer(this);
-            timer->setSingleShot(true);
-            timer->setInterval(int(std::max<qint64>(0, at - now)));
-            const QString key = channelId + QLatin1Char('|') + told;
-            connect(timer, &QTimer::timeout, this, [this, key, told, channelId, info, occurrence] {
-                if (QTimer* t = timers_.take(key)) t->deleteLater();
-                if (told_.contains(told) || reminderFor(QString::number(info.id)) < 0) return;
-                told_.insert(told);
-                notifications_->onEventStarting(channelId, synapsys::text::displayName(unwrap(info.title, channelId), events::kMaxTitleChars),
-                                                CalendarView::whenText(info, occurrence));
-            });
-            timers_.insert(key, timer);
-            timer->start();
+            if (at - now <= kReminderAheadMs) clock_->set(channelId + QLatin1Char('|') + told, at, v.toObject());
         }
     }
 }

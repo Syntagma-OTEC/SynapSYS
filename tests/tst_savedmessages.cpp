@@ -145,17 +145,15 @@ private slots:
         saved().setReminder(a.key(), kNow + 2 * kHour);
         saved().setReminder(b.key(), kNow + kHour);
 
-        QVERIFY(saved().due(kNow).isEmpty());
-        QCOMPARE(saved().nextReminderMs(), kNow + kHour);
-        QCOMPARE(saved().due(kNow + 3 * kHour), (QStringList{ b.key(), a.key() }));
+        QCOMPARE(saved().find(b.key())->remindMs, kNow + kHour);
 
         // Shown once, kept over a restart; a new time shows again.
         saved().markReminded(b.key());
         saved().close();
         saved().open(kAccount, key('a'));
-        QCOMPARE(saved().due(kNow + 3 * kHour), QStringList{ a.key() });
+        QVERIFY(saved().find(b.key())->reminded && !saved().find(a.key())->reminded);
         saved().setReminder(b.key(), kNow + 4 * kHour);
-        QCOMPARE(saved().due(kNow + 5 * kHour).size(), 2);
+        QVERIFY(!saved().find(b.key())->reminded);
 
         // A time no clock reaches is no reminder.
         saved().setReminder(a.key(), std::numeric_limits<qint64>::max());
