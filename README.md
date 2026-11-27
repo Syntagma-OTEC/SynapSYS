@@ -118,10 +118,12 @@ keys and local history — there is no server-side copy to restore from.
 src/
   app/             The entry point and the application object.
   controllers/     Application logic, by feature: core/ (AppController, the composition root),
-                   chat/, channels/, personal/, voice/, devices/, session/, dm/, plexus/,
-                   friends/, hub/, reflex/, servers/, and sources/ (what the chat views read).
+                   chat/, channels/, calendar/ (the one calendar controller), personal/, voice/,
+                   devices/, session/, dm/, plexus/, friends/, hub/, reflex/, servers/, and
+                   sources/ (what the chat views and the calendar read).
   content/         Text readers, writers and sanitizers: markup, ICS, transcripts, templates.
   crypto/          Ratchet, handshake, device identity, key log checks and wipe helpers.
+  i18n/            Loading the translations and switching the language.
   media/           Pictures, sound and video: probes, encoders, the avatar cache, inline video.
   network/         Sockets, the secure transport and uploads; wire/ parses DM, hub and link data.
   shared/          Wire and crypto contract files, byte-identical with the server repo.
@@ -130,13 +132,14 @@ src/
   session/         ClientSession - the single owner of per-login state.
   store/           Sealed local stores and files kept on disk; dm/ holds the DM ones.
   sync/            The device sync log, its catch-up and compaction, and the link transfer.
+  theme/           Colors, typography roles, the style sheet and the wallpaper.
   ui/              Widgets by feature: base/ (shared building blocks), shell/ (the window and
                    page framework), chat/, composer/, channels/, panels/, people/, dm/,
                    plexus/, sidebar/, servers/, voice/, media/, account/, notify/,
                    personal/, prompts/, and pages/ (chat, login, startup, settings).
   vault/           The master key, its wraps and their rotation.
   voice/           Calls: the engine, call identity and policy, X11 capture, the signalling tunnel.
-  model/           Shared data types (also mirrored in the server repo).
+  model/           Data types; the ones on the manifest are shared with the server repo.
 tests/             Qt Test suite, run via ctest.
 docs/              Build guide, privacy notice, licence terms, user security page and protocol.
 ```
