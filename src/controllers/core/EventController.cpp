@@ -442,7 +442,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
     QHash<QString, QString> channelNames;
     QHash<quint64, quint64> permissions;
-    QHash<quint64, model::ChannelType> types;
+    QMap<quint64, model::ChannelType> types;
     QHash<QString, QVector<model::Overwrite>> overwrites;
     QSet<quint64> ownSets;
     QHash<quint64, quint64> reflexMade;

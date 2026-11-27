@@ -884,10 +884,9 @@ void CalendarController::newEventIn(quint64 channelId, const QString& title, con
 
 EventDialog::Choices CalendarController::placeChoices() const {
     EventDialog::Choices choices;
-    UiMessageModel* names = context_.ui->getMessageModel();
     for (quint64 id : context_.session->channelIds()) {
         if (context_.session->threadParent(id) != 0 || !context_.session->canIn(id, model::ViewChannel)) continue;
-        const QString name = names->nameForChannelId(id);
+        const QString name = context_.ui->getMessageModel()->nameForChannelId(id);
         if (name.isEmpty()) continue;
         choices.places.append({ id, name });
 
@@ -900,6 +899,7 @@ EventDialog::Choices CalendarController::placeChoices() const {
             if (!r.temporary) rooms.append({ r.id, r.name });
         choices.rooms.insert(id, rooms);
     }
+    std::sort(choices.places.begin(), choices.places.end(), [](const auto& a, const auto& b) { return a.second.localeAwareCompare(b.second) < 0; });
     return choices;
 }
 

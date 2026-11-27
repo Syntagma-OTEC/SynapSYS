@@ -21,6 +21,7 @@
 #include <QByteArray>
 #include <QHash>
 #include <QList>
+#include <QMap>
 #include <QSet>
 #include <functional>
 
@@ -330,7 +331,7 @@ public:
     }
 
     /** @brief Records the kind of each channel, as the tree said. */
-    void setChannelTypes(const QHash<quint64, model::ChannelType>& types) { channelTypes_ = types; }
+    void setChannelTypes(const QMap<quint64, model::ChannelType>& types) { channelTypes_ = types; }
 
     /** @brief A channel's slow mode and lock, as the tree said. */
     struct ChannelModeration {
@@ -361,7 +362,7 @@ public:
     /** @brief Records this account's time-out, from the roster; tells permissionsChanged when it moves. */
     void setTimedOutUntil(qint64 untilMs);
 
-    /** @return The server's channels this account sees, threads aside, in no particular order. */
+    /** @return The server's channels this account sees, threads aside, oldest first. */
     QList<quint64> channelIds() const { return channelTypes_.keys(); }
 
     /** @brief Where the server's rules stand, and this account with them. */
@@ -435,14 +436,6 @@ public:
 
     /** @return The category a channel is in, as the tree said; 0 for one not known. */
     quint64 categoryOfChannel(quint64 channelId) const { return channelCategories_.value(channelId, 0); }
-
-    /**
-     * @brief The overwrites that apply in a channel: its category's while it is synced, else its own.
-     * @param channelId The channel.
-     */
-    QVector<model::Overwrite> effectiveOverwritesFor(quint64 channelId) const {
-        return channelSynced(channelId) ? overwritesFor(categoryOfChannel(channelId), true) : overwritesFor(channelId, false);
-    }
 
     /** @brief Key for the overwrite map. */
     static QString overwriteKey(quint64 targetId, bool category) {
@@ -730,7 +723,7 @@ private:
     QHash<quint64, quint64> channelPermissions_;
     QHash<quint64, ChannelModeration> moderation_; ///< Channels with a slow mode or a lock, from the tree.
     qint64 timedOutUntil_ = 0;                     ///< See timedOutUntil().
-    QHash<quint64, model::ChannelType> channelTypes_;
+    QMap<quint64, model::ChannelType> channelTypes_;
 
     /** @brief The channel of each thread known; see noteThread(). */
     QHash<quint64, quint64> threadParents_;
