@@ -416,14 +416,14 @@ QString DmSessionController::ownUserId() const {
 }
 
 void DmSessionController::requestStartDm(const QString& userId, const QString& username) {
-    Q_UNUSED(username)
-
-    if (dmconv::exists(session_->dmAccountId(), userId, ownUserId()) || pendingOutgoingDmRequests_.contains(userId)) {
-        emit conversationOpenRequested(userId);
+    // Someone on a linked server is asked for by name, as New message does: their server hands out no keys by number.
+    if (network::peer::isRemote(userId) && !dmconv::exists(session_->dmAccountId(), userId, ownUserId()) && !pendingOutgoingDmRequests_.contains(userId)) {
+        const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(userId));
+        const QString name = username.isEmpty() ? network::PlexusPeersStore::instance().nameOf(userId) : username;
+        if (server && !name.isEmpty()) lookupRemote(name, server->alias);
         return;
     }
 
-    // Saved history by default; either person can ask to stop saving it later.
     startDmRequest(userId, false);
 }
 
@@ -435,8 +435,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
         return;
     }
 
-    QString displayName = shownNameForUserId(targetUserId);
-    emit conversationUpsertRequested(targetUserId, displayName, DmConversationsModel::SessionState::Pending, ephemeral);
+    emit conversationUpsertRequested(targetUserId, shownNameForUserId(targetUserId), DmConversationsModel::SessionState::Pending, ephemeral);
     refreshVerifiedBadge(targetUserId);
 
     session_->setPendingOutgoingDmMode(targetUserId, ephemeral);
