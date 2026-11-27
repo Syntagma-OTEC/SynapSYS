@@ -2,10 +2,6 @@
  * @file ChosenRow.h
  * @brief How a list shows the row that is chosen: a quiet fill with the accent down one edge.
  * @author SashexSRB
- *
- * The look the settings list gives the section shown (template.qss, the
- * navItem rule), for rows a delegate draws by hand: the channel list, its
- * threads and the members beside the chat.
  */
 #pragma once
 
@@ -25,12 +21,7 @@ namespace synapsys::ui {
     inline constexpr qreal kChosenRadius = 6;
     inline constexpr qreal kChosenBarRadius = 2;
 
-    /**
-     * @brief Paints a row as chosen, under its words.
-     * @param painter The row's painter.
-     * @param row The row's box, as its fill should cover it.
-     * @param edge Where the accent goes.
-     */
+    /** @brief Paints a row as chosen, under its words. */
     inline void paintChosenRow(QPainter* painter, const QRectF& row, ChosenEdge edge = ChosenEdge::Left) {
         const auto& theme = synapsys::theme::ThemeColors::instance();
         const bool left = edge == ChosenEdge::Left;

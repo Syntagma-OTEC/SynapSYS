@@ -34,22 +34,13 @@ struct PostPublishing {
     bool confirm = false;                         ///< It asks its readers to press Got it, to start from.
 };
 
-/**
- * @class PostDialog
- * @brief A new post, or one being changed: now or later, here and in other channels.
- */
+/** @brief A new post, or one being changed: now or later, here and in other channels. */
 class PostDialog : public QDialog {
     Q_OBJECT
 public:
     using Publishing = PostPublishing;
 
-    /**
-     * @param title The title to start from; empty for a new post.
-     * @param body The body as it would be typed.
-     * @param hasCover Whether the post being changed has a cover, which stays unless taken off.
-     * @param editing Whether a post is being changed; its cover is then not replaced here.
-     * @param layout Where its cover goes, to start from.
-     */
+    /** @brief @p title: The title to start from; empty for a new post. */
     PostDialog(const QString& title, const QString& body, bool hasCover, bool editing,
                synapsys::model::posts::Layout layout = synapsys::model::posts::Layout::Banner,
                const Publishing& publishing = Publishing(), QWidget* parent = nullptr);

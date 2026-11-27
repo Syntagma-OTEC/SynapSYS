@@ -2,10 +2,6 @@
  * @file SocketManager.h
  * @brief The client's one connection to a server: handshake, framing, reconnect.
  * @author SashexSRB
- *
- * Owns the socket, the SecureLayer that encrypts everything on it, and every
- * request the client can make. Incoming frames are decrypted here and handed
- * to MessageController, which decides what they mean.
  */
 
 #pragma once
@@ -50,33 +46,17 @@ namespace synapsys::network {
         Probe               ///< Only learn what the server says of itself, then hang up, quietly.
     };
 
-    /**
-     * @class SocketManager
-     * @brief Connects to a server, keeps the session alive, and sends every request.
-     */
+    /** @brief Connects to a server, keeps the session alive, and sends every request. */
     class SocketManager : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the manager and wires it to the controller.
-         * @param messageController Where decrypted frames are delivered.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the manager and wires it to the controller. */
         explicit SocketManager(MessageController* messageController, QObject* parent);
 
         /** @brief Closes the socket and wipes the session keys. */
         ~SocketManager();
 
-        /**
-         * @brief Sends a registration request.
-         *
-         * Chooses the account's login salt, derives the credential from the
-         * password under this server's key, and makes the backup codes,
-         * of which the server is sent only the verifiers.
-         *
-         * @param username The account name to claim.
-         * @param password The password, exactly as typed.
-         */
+        /** @brief Sends a registration request. */
         void sendRegister(const QString& username, const QString& password);
 
         /**
@@ -100,25 +80,10 @@ namespace synapsys::network {
          */
         QString sessionResumeToken() const { return issuedResumeToken_.isEmpty() ? sessionResumeToken_ : issuedResumeToken_; }
 
-        /**
-         * @brief Whether the last login refused was refused for the moment only.
-         *
-         * A busy server, an address that has to wait, or sessions the server
-         * has not yet seen end: asking again later may work, so what a
-         * remembered login holds is kept.
-         */
+        /** @brief Whether the last login refused was refused for the moment only. */
         bool lastLoginRefusalPasses() const { return lastLoginRefusalPasses_; }
 
-        /**
-         * @brief Holds the frames received, in order, or lets them go on.
-         *
-         * For the vault being opened on a worker after a login: what arrives
-         * meanwhile is handled once the DM identity is up, as it would have
-         * been had the opening run on this thread. The end of the connection
-         * lets go of a hold.
-         *
-         * @param hold true to hold, false to drain what waits.
-         */
+        /** @brief Holds the frames received, in order, or lets them go on. */
         void holdFrames(bool hold);
 
         /**
@@ -134,15 +99,12 @@ namespace synapsys::network {
          */
         quint64 holdMailboxFrame();
 
-        /**
-         * @brief The frame held by holdMailboxFrame() is handled now: it may be acknowledged.
-         * @param token What holdMailboxFrame() returned; 0 does nothing.
-         */
+        /** @brief The frame held by holdMailboxFrame() is handled now: it may be acknowledged. */
         void releaseMailboxFrame(quint64 token);
 
         /**
-         * @brief Hands a frame kept aside (MessageController's frames waiting for the linked servers, 17g-2) to
-         *        @p handle under its own mailbox mark, so a handler's holdMailboxFrame() holds that frame.
+         * @brief Hands a frame kept aside (MessageController's frames waiting for the linked servers) to
+         * @p handle under its own mailbox mark, so a handler's holdMailboxFrame() holds that frame.
          * @param token What holdMailboxFrame() returned when it was kept aside; 0 for a frame from no mailbox.
          * @return Whether a handler held it: then the handler lets it go, and the token must not be released.
          */
@@ -159,18 +121,10 @@ namespace synapsys::network {
          */
         void setDmIdentityOpen(bool open) { dmIdentityOpen_ = open; }
 
-        /**
-         * @brief Shortens how long a connected server may stay silent before the sign-in is through.
-         * @param milliseconds The new wait; for tests, which cannot sit out the real one.
-         */
+        /** @brief Shortens how long a connected server may stay silent before the sign-in is through. */
         void setSetupSilenceMs(int milliseconds) { setupTimer_->setInterval(milliseconds); }
 
-        /**
-         * @brief Encrypts a body and writes it as one frame.
-         * @param magic The protocol identifier for the frame.
-         * @param plainBody The body to encrypt.
-         * @param layerFlags Which encryption layers to mark the frame with.
-         */
+        /** @brief Encrypts a body and writes it as one frame. */
         void sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 layerFlags = LAYER_AEAD);
 
         /**
@@ -189,14 +143,14 @@ namespace synapsys::network {
         /**
          * @brief Connects, runs the handshake, and then does @p action.
          * @param serverId Stable identifier for the saved-server entry, and the
-         *                 key into the local trust store.
+         * key into the local trust store.
          * @param host Hostname or address to connect to.
          * @param port Port to connect to.
          * @param action What to do once the handshake completes.
          * @param username The account name, if @p action needs one.
          * @param password The password as typed, if @p action needs one. It
-         *        is turned into the credential once the server has proved
-         *        which server it is, and wiped then.
+         * is turned into the credential once the server has proved
+         * which server it is, and wiped then.
          * @param inviteCode The invite code, if registration needs one.
          */
         void connectAndAuthenticate(const QString& serverId, const QString& host, quint16 port,
@@ -204,75 +158,27 @@ namespace synapsys::network {
                              const QString& username = {}, const QString& password = {},
                              const QString& inviteCode = {});
 
-        /**
-         * @brief Connects and logs in with a credential derived before, as a remembered login does.
-         * @param serverId Stable identifier for the saved-server entry.
-         * @param host Hostname or address to connect to.
-         * @param port Port to connect to.
-         * @param username The account name.
-         * @param credential The login credential.
-         */
+        /** @brief Connects and logs in with a credential derived before, as a remembered login does. */
         void connectWithCredential(const QString& serverId, const QString& host, quint16 port,
                                    const QString& username, const QString& credential);
 
-        /**
-         * @brief Connects and logs back in with a resume token, as a remembered login does.
-         * @param serverId Stable identifier for the saved-server entry.
-         * @param host Hostname or address to connect to.
-         * @param port Port to connect to.
-         * @param username The account name, for the retries that follow.
-         * @param token The resume token the last login handed out.
-         */
+        /** @brief Connects and logs back in with a resume token, as a remembered login does. */
         void connectWithResumeToken(const QString& serverId, const QString& host, quint16 port,
                                     const QString& username, const QString& token);
 
         /** @brief Closes the connection on purpose and stops retrying. */
         void disconnectFromServer();
 
-        /**
-         * @brief Tells the server this session is over, before disconnectFromServer().
-         *
-         * The server ends the session's chain of resume tokens, so the last
-         * one handed out logs nobody back in. For signing out; not for a
-         * session whose login is remembered, whose token is still needed.
-         */
+        /** @brief Tells the server this session is over, before disconnectFromServer(). */
         void sendLogout();
 
-        /**
-         * @brief Issues a new seed phrase and backup codes, if the login said they were due.
-         *
-         * Due when the account has no recovery key, as after a recovery, and
-         * the login was made with the password, whose credential is held for
-         * this alone until it is called. Answered by recoveryProvisioned().
-         *
-         * @return true if the request went out.
-         */
+        /** @brief Issues a new seed phrase and backup codes, if the login said they were due. @return true if the request went out. */
         bool provisionRecoveryIfDue();
 
-        /**
-         * @brief Sends a channel message.
-         * @param msg The message to send.
-         * @param attachmentIds The uploads its text names, listed in clear so the
-         *        server keeps them for as long as the message.
-         * @param forward For a forward (model/Forward.h), what it is a copy of: {messageId}, or {dm: true}.
-         */
+        /** @brief Sends a channel message. */
         void sendMessage(const Message& msg, const QStringList& attachmentIds = {}, const QJsonObject& forward = {});
 
-        /**
-         * @brief Sends a profile update.
-         * @param userId The account being updated.
-         * @param username The new username.
-         * @param currentHash The current password's credential; see AuthController::credentialsFor().
-         * @param newHash The new password's credential, empty to keep it.
-         * @param email The new email address.
-         * @param base64Image The new avatar, empty to keep the current one.
-         * @param bio The new bio, or nothing to leave it; empty clears it.
-         * @param bannerBase64 The new banner, empty to keep the current one.
-         * @param clearBanner true to remove the banner.
-         * @param customStatus The new custom status, or nothing to leave it; empty clears it.
-         * @param displayName The new display name, or nothing to leave it; empty clears it.
-         * @param clearAvatar true to remove the picture: one made of the initial stands for it.
-         */
+        /** @brief Sends a profile update. */
         void sendUpdateProfile(
             const QString& userId,
             const QString& username,
@@ -287,10 +193,7 @@ namespace synapsys::network {
             const std::optional<QString>& displayName = std::nullopt,
             bool clearAvatar = false);
 
-        /**
-         * @brief Whether the socket is open.
-         * @return true if connected.
-         */
+        /** @brief Whether the socket is open. @return true if connected. */
         bool isConnected() const;
 
         /**
@@ -301,19 +204,10 @@ namespace synapsys::network {
          */
         bool apoptosisArmed() const { return apoptosisArmed_; }
 
-        /**
-         * @brief The signed-in account's Apoptosis Code, as the server last said.
-         *
-         * {state: "code", "extra" or "none", own, usedMs}; empty before a login.
-         */
+        /** @brief The signed-in account's Apoptosis Code, as the server last said. */
         QJsonObject apoptosisState() const { return apoptosisState_; }
 
-        /**
-         * @brief Whether a credential is held for setting the account's first code.
-         *
-         * Held from a password login to an account with no code, or from the
-         * owner's first password, until the code is set; see sendApoptosisSet().
-         */
+        /** @brief Whether a credential is held for setting the account's first code. */
         bool holdsApoptosisCredential() const { return !apoptosisCredential_.isEmpty(); }
 
         /**
@@ -328,48 +222,16 @@ namespace synapsys::network {
         /** @brief Holds @p credential for setting the account's first code, as a new password's. */
         void holdApoptosisCredential(const QString& credential);
 
-        /**
-         * @brief Keeps a new account's Apoptosis Code for its first sign-in.
-         *
-         * Registration shows the code after the account is made, before
-         * anyone has signed in to it, so the code goes with the first login
-         * by password under the same name on this server. Only its
-         * credential is kept, in memory: closed before then, the app asks
-         * for a code again at that sign-in.
-         *
-         * @param code The code, generated or chosen.
-         * @param own Whether it was chosen.
-         */
+        /** @brief Keeps a new account's Apoptosis Code for its first sign-in. */
         void holdFirstLoginCode(const QString& code, bool own);
 
-        /**
-         * @brief Sets the signed-in account's Apoptosis Code.
-         *
-         * Sent from AuthController's credentials; answered by apoptosisAnswered().
-         *
-         * @param current The password's credential, or empty for the credential held; see holdsApoptosisCredential().
-         * @param code The code's credential.
-         * @param own Whether it was chosen.
-         */
+        /** @brief Sets the signed-in account's Apoptosis Code. */
         void sendApoptosisSet(const QString& current, const QString& code, bool own);
 
-        /**
-         * @brief Removes the extra sign-in a used code left; answered by apoptosisAnswered().
-         * @param current The password's credential.
-         */
+        /** @brief Removes the extra sign-in a used code left; answered by apoptosisAnswered(). */
         void sendApoptosisRemove(const QString& current);
 
-        /**
-         * @brief Sends a backup-code recovery request.
-         *
-         * The server is sent the code's verifier, not the code.
-         *
-         * @param serverId The saved-server entry the account is on.
-         * @param host Its address.
-         * @param port Its port.
-         * @param code The backup code the user supplied.
-         * @param newPassword The new password, exactly as typed.
-         */
+        /** @brief Sends a backup-code recovery request. */
         void sendBackupCodeRecovery(
             const QString& serverId, const QString& host, quint16 port,
             const QString& accountId,
@@ -377,14 +239,7 @@ namespace synapsys::network {
             const QString& newPassword
         );
 
-        /**
-         * @brief Starts seed-phrase recovery by asking for a challenge.
-         * @param serverId The saved-server entry the account is on.
-         * @param host Its address.
-         * @param port Its port.
-         * @param phrase The seed phrase, used to sign the challenge when it arrives.
-         * @param newPassword The new password, exactly as typed.
-         */
+        /** @brief Starts seed-phrase recovery by asking for a challenge. */
         void sendSeedPhraseRecoveryRequest(
             const QString& serverId, const QString& host, quint16 port,
             const QString& accountId,
@@ -392,20 +247,10 @@ namespace synapsys::network {
             const QString& newPassword
         );
 
-        /**
-         * @brief Sends a moderation or administration action.
-         * @param action What to do: kick, ban, unban, delete, add_role or remove_role.
-         * @param userId The account to act on.
-         * @param roleId The role, for add_role and remove_role.
-         */
+        /** @brief Sends a moderation or administration action. */
         void sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId = {});
 
-        /**
-         * @brief Times a member out.
-         * @param userId Who.
-         * @param seconds For how long; the server takes a minute to 28 days.
-         * @param reason Why, for the audit log; left out when empty.
-         */
+        /** @brief Times a member out. @p reason: Why, for the audit log; left out when empty. */
         void sendTimeout(const QString& userId, int seconds, const QString& reason);
 
         /** @brief Pauses or resumes invites: {action: pause, minutes} or {action: resume}. */
@@ -417,38 +262,23 @@ namespace synapsys::network {
         /** @brief Asks for the invite codes still waiting. */
         void sendInviteList();
 
-        /**
-         * @brief Sends a request of Server Settings › Plexus.
-         * @param magic MAGIC_PLEXUS_LINKS_FETCH, _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE or
-         *        _SERVER_BLOCK; anything else is not sent.
-         * @param body Its payload, as the server reads it.
-         */
+        /** @brief Sends a request of Server Settings › Plexus. */
         void sendPlexusRequest(quint32 magic, const QJsonObject& body);
 
         /**
-         * @brief Sends a Plexus Hub request (0x1D, 17g-5): a member's (list, join, leave, history, members, act,
-         *        unsend, avatar) or Settings › Plexus › Hubs' (fetch, new, invite, answer, withdraw, remove-server,
-         *        close, may-join, channel). Anything else, and every server-to-server kind, is not sent.
+         * @brief Sends a Plexus Hub request (0x1D): a member's (list, join, leave, history, members, act,
+         * unsend, avatar) or Settings › Plexus › Hubs' (fetch, new, invite, answer, withdraw, remove-server,
+         * close, may-join, channel). Anything else, and every server-to-server kind, is not sent.
          * @param magic Which.
          * @param body Its payload, as the server reads it.
          * @return Whether it went: connected and one of those.
          */
         bool sendHubRequest(quint32 magic, const QJsonObject& body);
 
-        /**
-         * @brief Sends one of a member's own Plexus DM frames.
-         * @param magic MAGIC_PLEXUS_PEERS_FETCH, _DM_LOOKUP, _REQUESTS_SET or _PROFILES_FETCH; anything else is not sent.
-         * @param body Its payload.
-         * @return Whether it went: false without a signed-in connection.
-         */
+        /** @brief Sends one of a member's own Plexus DM frames. @return Whether it went: false without a signed-in connection. */
         bool sendPlexusDmFrame(quint32 magic, const QJsonObject& body);
 
-        /**
-         * @brief The identity key every signature and proof about a DM peer is checked under.
-         * @param peerKey The peer's store key (PeerRef.h).
-         * @return This server's pinned key for someone here; for someone on a linked server, the key their server
-         *         was pinned by (PlexusPeersStore); empty when none is known.
-         */
+        /** @brief The identity key every signature and proof about a DM peer is checked under. */
         QByteArray serverKeyOf(const QString& peerKey) const;
 
         /** @return The fingerprint (64 hex) of a remote peer's server; empty for a local peer or an unknown server. */
@@ -457,80 +287,34 @@ namespace synapsys::network {
         /** @brief Withdraws an invite code nobody has used. */
         void sendInviteRevoke(const QString& code);
 
-        /**
-         * @brief Sends a role change: create, update, delete or reorder.
-         * @param body The request as the server reads it: action plus the fields it takes.
-         */
+        /** @brief Sends a role change: create, update, delete or reorder. */
         void sendRoleManage(const QJsonObject& body);
 
-        /**
-         * @brief Asks for a fresh single-use invite code.
-         * @param hours How long it should be redeemable for.
-         */
+        /** @brief Asks for a fresh single-use invite code. */
         void sendInviteCreate(int hours);
 
-        /**
-         * @brief Asks for a page of the audit log.
-         * @param query {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST.
-         */
+        /** @brief Asks for a page of the audit log. @p query: {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST. */
         void sendAuditLogRequest(const QJsonObject& query);
 
-        /**
-         * @brief Answers the prompt raised by newServerIdentityDiscovered().
-         *
-         * The answer counts only for the connection that asked: the question
-         * waits for a person, and by the time it is answered that connection
-         * may have dropped, or another may have begun.
-         *
-         * @param serverId The server the question was about.
-         * @param trust true to pin the key and continue, false to abort.
-         * @return true if the key was pinned and the handshake goes on.
-         */
+        /** @brief Answers the prompt raised by newServerIdentityDiscovered(). */
         bool confirmNewServerIdentity(const QString& serverId, bool trust);
 
-        /**
-         * @brief Drops a server's pinned identity key.
-         * @param serverId The saved-server entry's identifier.
-         */
+        /** @brief Drops a server's pinned identity key. */
         void forgetServerIdentity(const QString& serverId);
 
-        /**
-         * @brief Tells the server whether the user is typing.
-         * @param channelId The channel being typed in.
-         * @param isTyping true when typing starts, false when it stops.
-         */
+        /** @brief Tells the server whether the user is typing. */
         void sendTypingStatus(const QString& channelId, bool isTyping);
 
-        /**
-         * @brief Tells the server which channel this session shows, for the typing notices sent there.
-         * @param channelId The channel, or 0 for none: a conversation, or nothing open.
-         */
+        /** @brief Tells the server which channel this session shows, for the typing notices sent there. */
         void sendViewing(quint64 channelId);
 
-        /**
-         * @brief Asks who can see a channel, for the members list beside it.
-         * @param channelId The channel, or a thread, which the server answers for by its channel.
-         */
+        /** @brief Asks who can see a channel, for the members list beside it. */
         void sendChannelViewers(quint64 channelId);
 
-        /**
-         * @brief Uploads this account's DM public key.
-         * @param publicKeyHex The X25519 public key, hex encoded.
-         */
+        /** @brief Uploads this account's DM public key. */
         void uploadDmPublicKey(const QString& publicKeyHex);
 
-        /**
-         * @brief Uploads both halves of this account's DM identity.
-         *
-         * Taken only from the account's first device (no device list yet);
-         * with @p reset it is Start over: the server drops the list, every
-         * device's prekeys and mailboxes, ends the account's other
-         * connections, and answers MAGIC_DEVICE_HELLO_RESPONSE {state: first}.
-         *
-         * @param dhPublicKeyHex The X25519 public key, hex encoded.
-         * @param signPublicKey The Ed25519 public key.
-         * @param reset Start over (protocol 54).
-         */
+        /** @brief Uploads both halves of this account's DM identity. */
         void uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset = false);
 
         // --- Linked devices (protocol 54) -------------------------------------------
@@ -557,119 +341,54 @@ namespace synapsys::network {
         /** @return The account this connection logged in to, as its decimal id; empty before a login. */
         QString loggedInUserId() const { return loggedInUserId_; }
 
-        /**
-         * @brief Publishes the account's signed device list.
-         * @param list {version, devices, signature}, as DeviceList::toJson() makes it.
-         * @param removed The devices it drops, as the server requires them named.
-         * @param admit A backup code's admit token: the list on file plus this device, from an unlinked one.
-         */
+        /** @brief Publishes the account's signed device list. */
         void sendDeviceListPublish(const QJsonObject& list, const QStringList& removed = {},
                                    const QByteArray& admit = {});
 
-        /**
-         * @brief Asks for a user's device list (one's own included).
-         * @param userId Whose.
-         * @return false when nothing went (no signed-in connection): no answer follows then.
-         */
+        /** @brief Asks for a user's device list (one's own included). */
         bool requestDeviceList(const QString& userId);
 
-        /**
-         * @brief Opens a link as the device being linked: the account's one pending link.
-         * @param sid The link's session id (32 lower-case hex digits).
-         * @param platform This device's platform ("linux", "windows", "macos", "other").
-         */
+        /** @brief Opens a link as the device being linked: the account's one pending link. */
         void sendLinkWait(const QString& sid, const QString& platform);
 
         /** @brief Joins the account's pending link as a device already linked. */
         void sendLinkJoin();
 
-        /**
-         * @brief One payload over the paired link, an acknowledgement, or both.
-         * @param payload The bytes (empty for none); at most 192 KiB.
-         * @param ack How many payloads from the peer were received since the last acknowledgement (0 for none).
-         */
+        /** @brief One payload over the paired link, an acknowledgement, or both. */
         void sendLinkMessage(const QByteArray& payload, int ack = 0);
 
-        /**
-         * @brief Ends the link from this side.
-         * @param reason A short word in capitals, or empty.
-         */
+        /** @brief Ends the link from this side. @p reason: A short word in capitals, or empty. */
         void sendLinkEnd(const QString& reason = QString());
 
-        /**
-         * @brief A sync log frame: MAGIC_SYNC_APPEND, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*.
-         * @param magic Which; anything outside the sync range is not sent.
-         * @param obj Its payload (SyncWire builds them).
-         * @return Whether it went: false without a signed-in connection.
-         */
+        /** @brief A sync log frame: MAGIC_SYNC_APPEND, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*. */
         bool sendSyncFrame(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief A key log frame: MAGIC_KEYLOG_HEAD or MAGIC_KEYLOG_CONSISTENCY.
-         * @param magic Which; anything else is not sent.
-         * @param obj Its payload: {} or {from, to}.
-         * @return Whether it went: false without a signed-in connection.
-         */
+        /** @brief A key log frame: MAGIC_KEYLOG_HEAD or MAGIC_KEYLOG_CONSISTENCY. */
         bool sendKeyLogFrame(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief Publishes this account's prekeys.
-         * @param spk The signed prekey.
-         * @param opks The one-time prekeys to add to the pool.
-         * @param replace They are every one this device holds: the server drops the ones it had first.
-         */
+        /** @brief Publishes this account's prekeys. */
         void uploadPrekeys(const PrekeyService::SignedPrekey& spk, const QVector<PrekeyService::OneTimePrekey>& opks,
                            bool replace = false);
 
-        /**
-         * @brief Asks for another user's prekey bundle.
-         * @param userId The user to fetch for.
-         */
+        /** @brief Asks for another user's prekey bundle. */
         void requestPrekeyBundle(const QString& userId);
 
-        /**
-         * @brief Asks for another user's DM identity keys.
-         * @param userId The user to fetch for.
-         */
+        /** @brief Asks for another user's DM identity keys. */
         void requestDmIdentity(const QString& userId);
 
-        /**
-         * @brief Fetches the avatar images behind a list of hashes.
-         *
-         * Capped at the same batch limit the server enforces; anything beyond
-         * it would be dropped and asked for again on the next roster.
-         *
-         * @param hashes The content hashes the local store does not hold.
-         */
+        /** @brief Fetches the avatar images behind a list of hashes. */
         void requestAvatars(const QStringList& hashes);
 
-        /**
-         * @brief Whether a login has succeeded on this connection.
-         *
-         * Registration leaves the connection open but unauthenticated, so
-         * anything the server guards behind a login has to wait for this.
-         */
+        /** @brief Whether a login has succeeded on this connection. */
         bool loggedIn_ = false;
 
-        /**
-         * @brief Sends one sealed direct message, or an edit, in the protocol-54 shape.
-         * @param envelope As dmwire::envelope() builds it: toUserId, timestamp, body, keys,
-         *        listVersion, ownListVersion, and messageId for an edit.
-         * @param edit Whether it is an edit (MAGIC_DM_MESSAGE_EDIT).
-         * @return false when nothing went (no connection), so no answer will come.
-         */
+        /** @brief Sends one sealed direct message, or an edit, in the protocol-54 shape. */
         bool sendDmEnvelope(const QJsonObject& envelope, bool edit = false);
 
-        /**
-         * @brief Sets whether the server holds direct messages while offline.
-         * @param enabled true to keep the mailbox on.
-         */
+        /** @brief Sets whether the server holds direct messages while offline. */
         void sendDmMailboxPreference(bool enabled);
 
-        /**
-         * @brief Tells the server what this account shows of itself; see Presence.h.
-         * @param fields {choice} for a presence chosen, {away} for this device being left alone or not.
-         */
+        /** @brief Tells the server what this account shows of itself; see Presence.h. */
         void sendPresence(const QJsonObject& fields);
 
         /**
@@ -677,28 +396,24 @@ namespace synapsys::network {
          * @param toUserId The user to ask (oneself for one's own devices).
          * @param toDeviceId The device whose bundle part was used.
          * @param device true for a silent device session (an accepted conversation, or one's own
-         *        devices); false for a person's request, which asks them.
+         * devices); false for a person's request, which asks them.
          * @param ephemeralPublicKey Our X3DH ephemeral key.
          * @param spkKeyId The signed prekey of theirs we used.
          * @param hasOpk Whether a one-time prekey was used.
          * @param opkKeyId The one-time prekey used, if any.
          * @param ephemeral true if the conversation should keep no history.
          * @param first For a person's request to someone on a linked server: the first message
-         *        (dmwire::firstMessage()); ignored for anyone else.
+         * (dmwire::firstMessage()); ignored for anyone else.
          * @return Whether it went: false without a connection, or for a linked server not known.
          * @param replaces For a device session: this device held a session with that device when
-         *        it built this one (it dropped a broken one), so the other side takes it over
-         *        whatever it holds, rather than keeping both as when two setups cross.
+         * it built this one (it dropped a broken one), so the other side takes it over
+         * whatever it holds, rather than keeping both as when two setups cross.
          */
         bool sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,
                            const QByteArray& ephemeralPublicKey, qint64 spkKeyId, bool hasOpk, qint64 opkKeyId,
                            bool ephemeral, bool replaces = false, const QJsonObject& first = {});
 
-        /**
-         * @brief Accepts an incoming DM request.
-         * @param toUserId The user who asked.
-         * @param toDeviceId The device that asked.
-         */
+        /** @brief Accepts an incoming DM request. */
         void sendDmRequestAccept(const QString& toUserId, const QString& toDeviceId);
 
         /**
@@ -709,20 +424,10 @@ namespace synapsys::network {
          */
         void sendDmRequestReject(const QString& toUserId, const QString& toDeviceId, const QString& reason = QString());
 
-        /**
-         * @brief Closes a DM session.
-         * @param toUserId The other participant.
-         */
+        /** @brief Closes a DM session. */
         void sendDmSessionEnd(const QString& toUserId);
 
-        /**
-         * @brief Blocks or unblocks someone for this account.
-         *
-         * Answered with MAGIC_BLOCK_SET_RESPONSE; the change itself arrives as
-         * MAGIC_BLOCKS_CHANGED, on this device and every other one signed in.
-         * @param userId Who: a userId here, or a linked server's person's store key.
-         * @param blocked Whether to block them.
-         */
+        /** @brief Blocks or unblocks someone for this account. */
         void sendBlockSet(const QString& userId, bool blocked);
 
         /**
@@ -744,10 +449,7 @@ namespace synapsys::network {
         void sendBackupCodeRegenerate(const QString& currentHash,
                                       std::optional<CodeWraps::Material> material = std::nullopt);
 
-        /**
-         * @brief Where a fresh set of codes takes the code key and keyring it wraps.
-         * @param source Called on this thread when a set is made; nothing while there is none.
-         */
+        /** @brief Where a fresh set of codes takes the code key and keyring it wraps. */
         void setCodeMaterialSource(std::function<std::optional<CodeWraps::Material>()> source) {
             codeMaterial_ = std::move(source);
         }
@@ -758,12 +460,7 @@ namespace synapsys::network {
         /** @return The server's id of the last set of codes it took (CodeWraps::setIdOf()); empty before one. */
         QByteArray lastCodeSetId() const { return lastCodeSetId_; }
 
-        /**
-         * @brief Stores the wraps of a set made without them (registration, a recovery phrase's set): CODE_WRAPS_SET.
-         * @param wraps kSlots of {salt, blob}.
-         * @param keyring {version, blob}.
-         * @param setId The set they wrap, as lastCodeSetId() named it when the set was taken.
-         */
+        /** @brief Stores the wraps of a set made without them (registration, a recovery phrase's set): CODE_WRAPS_SET. */
         void sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId);
 
         /**
@@ -792,56 +489,22 @@ namespace synapsys::network {
         /** @brief Drops what takeLoginCredential() would hand out. */
         void forgetLoginCredential();
 
-        /**
-         * @brief Asks the server to delete this account.
-         *
-         * Taken on the current password like the other requests that cannot
-         * be undone. The answer is MAGIC_ACCOUNT_DELETE_RESPONSE; after a
-         * success the session is logged out.
-         *
-         * @param currentHash The current password's credential; see AuthController::credentialsFor().
-         * @param removeMessages Whether the account's channel messages go too.
-         * @param removeMetadata Whether nothing may be kept that names it.
-         */
+        /** @brief Asks the server to delete this account. */
         void sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata);
 
-        /**
-         * @brief Gives the account a new seed phrase and a fresh set of backup codes.
-         *
-         * Generates the phrase and a random salt here, derives the recovery
-         * keypair, and sends the public half with the salt, and the verifiers
-         * of a fresh set of backup codes. The server checks the password and
-         * stores all of it; the phrase and the codes are then emitted through
-         * recoveryProvisioned(). The owner account the server creates on its
-         * first run has neither until this runs; any account can use it to
-         * replace its phrase.
-         *
-         * @param currentHash The current password's credential; see AuthController::credentialsFor().
-         */
+        /** @brief Gives the account a new seed phrase and a fresh set of backup codes. */
         void sendRecoveryProvision(const QString& currentHash);
 
-        /**
-         * @brief The identity key of the server currently connected to.
-         * @return The key, or an empty array if there is no session.
-         */
+        /** @brief The identity key of the server currently connected to. @return The key, or an empty array if there is no session. */
         QByteArray currentServerIdentityKey() const;
 
         /** @return The saved-server entry of the current or last connection. */
         const QString& connectedServerId() const { return currentServerId; }
 
-        /**
-         * @brief Replaces how hosts are turned into endpoints; for tests.
-         * @param resolver The resolver, taken over by this object.
-         */
+        /** @brief Replaces how hosts are turned into endpoints; for tests. */
         void setEndpointResolver(EndpointResolver* resolver);
     signals:
-        /**
-         * @brief A registration completed and the account exists.
-         * @param user The new account.
-         * @param accountId The user-facing account id.
-         * @param backupCodes The backup codes made here, shown once.
-         * @param mnemonic The seed phrase, shown once.
-         */
+        /** @brief A registration completed and the account exists. */
         void registrationComplete(
             const User& user,
             const QString& accountId,
@@ -849,58 +512,25 @@ namespace synapsys::network {
             const QStringList& mnemonic
         );
 
-        /**
-         * @brief A new seed phrase and backup codes are in force for this account.
-         * @param backupCodes The backup codes made here, shown once.
-         * @param mnemonic The seed phrase, shown once.
-         */
+        /** @brief A new seed phrase and backup codes are in force for this account. */
         void recoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
 
-        /**
-         * @brief The server has taken a fresh set of backup codes in place of the old.
-         * @param backupCodes The codes made here, shown once.
-         */
+        /** @brief The server has taken a fresh set of backup codes in place of the old. */
         void backupCodesIssued(const QStringList& backupCodes);
 
-        /**
-         * @brief The server could not be reached, or dropped before login.
-         * @param message What to show the user.
-         */
+        /** @brief The server could not be reached, or dropped before login. */
         void serverUnreachable(const QString &message);
 
         /** @brief The connection is gone, closed by either side, whatever it was doing. */
         void connectionEnded();
 
-        /**
-         * @brief Every frame the ended connection delivered is handled, or dropped.
-         *
-         * After connectionEnded(): what the server answered on that connection
-         * before it dropped is handled in between. Nothing more comes for what
-         * was sent on it.
-         */
+        /** @brief Every frame the ended connection delivered is handled, or dropped. */
         void connectionFramesHandled();
 
-        /**
-         * @brief A connection reached a server, before its handshake.
-         *
-         * Where a saved server with an automatic port was found this time.
-         *
-         * @param serverId The saved-server entry's identifier.
-         * @param host The host connected to.
-         * @param port The port connected to.
-         */
+        /** @brief A connection reached a server, before its handshake. */
         void endpointReached(const QString& serverId, const QString& host, quint16 port);
 
-        /**
-         * @brief First-ever connection to this saved server.
-         *
-         * Show the fingerprint and call confirmNewServerIdentity() with the
-         * user's answer; the handshake is waiting on it.
-         *
-         * @param serverId The saved-server entry's identifier.
-         * @param serverName The name the server announced.
-         * @param fingerprint The identity key, formatted for comparison.
-         */
+        /** @brief First-ever connection to this saved server. */
         void newServerIdentityDiscovered(const QString& serverId, const QString& serverName, const QString& fingerprint);
 
         /**
@@ -913,68 +543,28 @@ namespace synapsys::network {
          */
         void serverIdentityQuestionWithdrawn(const QString& serverId);
 
-        /**
-         * @brief A trusted server presented a different identity key.
-         *
-         * The connection is already aborted by the time this is emitted.
-         *
-         * @param serverId The saved-server entry's identifier.
-         * @param oldFingerprint The pinned key.
-         * @param newFingerprint The key just presented.
-         */
+        /** @brief A trusted server presented a different identity key. */
         void serverIdentityChanged(const QString& serverId, const QString& oldFingerprint, const QString& newFingerprint);
 
-        /**
-         * @brief The server announced an icon for its saved entry.
-         * @param serverId The saved-server entry's identifier.
-         * @param iconBase64 The icon as base64.
-         */
+        /** @brief The server announced an icon for its saved entry. */
         void serverIconUpdated(const QString& serverId, const QString& iconBase64);
 
-        /**
-         * @brief The name a server signed in a handshake, cleaned, for its saved entry.
-         * @param serverId The saved-server entry's identifier.
-         * @param name The name, as shown.
-         */
+        /** @brief The name a server signed in a handshake, cleaned, for its saved entry. */
         void serverNameUpdated(const QString& serverId, const QString& name);
 
-        /**
-         * @brief What a server said of itself in a handshake, for its saved entry.
-         * @param serverId The saved-server entry's identifier.
-         * @param apoptosisArmed Whether its Apoptosis Codes are armed.
-         */
+        /** @brief What a server said of itself in a handshake, for its saved entry. */
         void serverDetailsUpdated(const QString& serverId, bool apoptosisArmed);
 
         /** @brief The signed-in account's Apoptosis Code changed, or was read at login; see apoptosisState(). */
         void apoptosisStateChanged(const QJsonObject& state);
 
-        /**
-         * @brief This device is to erase what it keeps for an account, before anything of it opens.
-         *
-         * The login just made was with the account's Apoptosis Code, or the
-         * account was erased from another device since this one last saw it.
-         * Emitted while the login's answer is still being read: whoever
-         * handles it erases there and then, and the login goes on as a
-         * first one on a new device.
-         *
-         * @param accountId The account.
-         * @param userId Its user id on this server.
-         * @param serverTag This server, as LocalVault names it.
-         * @param username The name the login was made with.
-         */
+        /** @brief This device is to erase what it keeps for an account, before anything of it opens. */
         void accountErasureDue(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
 
-        /**
-         * @brief A request about the Apoptosis Code was answered.
-         * @param ok Whether it was done.
-         * @param error What went wrong, translated; empty when ok.
-         */
+        /** @brief A request about the Apoptosis Code was answered. @p error: What went wrong, translated; empty when ok. */
         void apoptosisAnswered(bool ok, const QString& error);
 
-        /**
-         * @brief The server reported how many one-time prekeys are left.
-         * @param count Prekeys remaining in the pool.
-         */
+        /** @brief The server reported how many one-time prekeys are left. */
         void prekeyCountReceived(int count);
 
         /**
@@ -995,10 +585,7 @@ namespace synapsys::network {
         /** @brief Out of attempts. The session is over and the user has to log in again. */
         void reconnectAbandoned();
 
-        /**
-         * @brief The server would not take this session back. It is over, and
-         *        the token it would have come back with is good for nothing.
-         */
+        /** @brief The server would not take this session back. */
         void reconnectRefused();
 
     private:
@@ -1010,61 +597,23 @@ namespace synapsys::network {
         void credentialsFor(const QStringList& passwords, QObject* context,
                             std::function<void(QStringList)> done) const;
 
-        /**
-         * @brief Completes the handshake once the server is known and trusted:
-         *        requests may flow, and the pending action is taken.
-         */
+        /** @brief Completes the handshake once the server is known and trusted: requests may flow, and the pending action is taken. */
         void finishHandshake();
 
-        /**
-         * @brief Checks who the server says it is, and decides whether to go on.
-         *
-         * The answer to MAGIC_SERVER_INFO_REQUEST, the first frame of the
-         * session. Its signature covers this connection's handshake, so it
-         * also proves that the session key is shared with the holder of the
-         * identity key and nobody in between. Then as before: a pinned key
-         * must match, and a new one is put to the user.
-         *
-         * @param plain The decrypted MAGIC_SERVER_INFO.
-         */
+        /** @brief Checks who the server says it is, and decides whether to go on. */
         void onServerInfo(const QByteArray& plain);
 
-        /**
-         * @brief Everything connectAndAuthenticate does, minus disarming the retry.
-         *
-         * A retry reuses this so it does not cancel itself.
-         *
-         * @param serverId The saved-server entry's identifier.
-         * @param host Hostname or address to connect to.
-         * @param port Port to connect to.
-         * @param action What to do once the handshake completes.
-         * @param username The account name, if @p action needs one.
-         * @param password The password as typed, if @p action needs one and there is no @p credential.
-         * @param credential A credential derived before, for a remembered login or a retry.
-         * @param inviteCode The invite code, if registration needs one.
-         * @param resumeToken A resume token, which a login takes before anything else.
-         */
+        /** @brief Everything connectAndAuthenticate does, minus disarming the retry. */
         void beginConnection(const QString& serverId, const QString& host, quint16 port,
                              PostHandshakeAction action,
                              const QString& username, const QString& password,
                              const QString& credential, const QString& inviteCode,
                              const QString& resumeToken = {});
 
-        /**
-         * @brief Ends a retry the server answered with a refusal.
-         *
-         * A refusal that may pass, such as a busy server or a session the
-         * server has not yet noticed is gone, is tried again later. Any other
-         * ends the session.
-         *
-         * @param error The refusal's code.
-         */
+        /** @brief Ends a retry the server answered with a refusal. */
         void onReconnectLoginFailed(const QString& error);
 
-        /**
-         * @brief Derives the credential from the salt the server answered with, and logs in.
-         * @param plain The decrypted MAGIC_LOGIN_SALT_RESPONSE.
-         */
+        /** @brief Derives the credential from the salt the server answered with, and logs in. */
         void onLoginSalt(const QByteArray& plain);
 
         /** @brief Asks for the account's login salt, and with it whether a proof of work is wanted. */
@@ -1090,16 +639,10 @@ namespace synapsys::network {
         /** @brief Connects the socket to the endpoint at endpointIndex_. */
         void connectToEndpoint();
 
-        /**
-         * @brief Moves on to the next endpoint, if there is one.
-         * @return Whether one was left to try.
-         */
+        /** @brief Moves on to the next endpoint, if there is one. @return Whether one was left to try. */
         bool tryNextEndpoint();
 
-        /**
-         * @brief No endpoint could be reached: retries, or tells the user.
-         * @param detail What went wrong, for the log and the message.
-         */
+        /** @brief No endpoint could be reached: retries, or tells the user. */
         void connectionFailed(const QString& detail);
 
         /** @brief The server went quiet during setup: ends the attempt like an unreachable one. */
@@ -1108,30 +651,16 @@ namespace synapsys::network {
         /** @brief Called when a login succeeds; starts, or completes, a retry cycle. */
         void onLoginSucceeded();
 
-        /**
-         * @brief Queues the next attempt, backing off further each time.
-         *
-         * A no-op while a retry is already queued: one drop can raise both
-         * errorOccurred and disconnected, which would eat two backoff steps.
-         */
+        /** @brief Queues the next attempt, backing off further each time. */
         void scheduleReconnect();
 
         /** @brief Reconnects and logs back in with the stored credentials. */
         void attemptReconnect();
 
-        /**
-         * @brief Stops retrying and forgets the credentials that made it possible.
-         *
-         * Called on logout, on switching servers, and when the account is
-         * kicked, banned or deleted.
-         */
+        /** @brief Stops retrying and forgets the credentials that made it possible. */
         void disarmReconnect();
 
-        /**
-         * @brief Whether a dropped socket should be retried rather than reported.
-         *
-         * Only true between a successful login and an intentional disconnect.
-         */
+        /** @brief Whether a dropped socket should be retried rather than reported. */
         bool reconnectArmed_ = false;
 
         /** @brief The server ended the session (kicked, banned, deleted…): its closing the socket is no failure to report. */
@@ -1187,19 +716,10 @@ namespace synapsys::network {
         /** @brief Ceiling on the backoff, in milliseconds. */
         static constexpr int kMaxReconnectMs       = 30000;
 
-        /**
-         * @brief How long one endpoint may take to accept, when another waits behind it.
-         *
-         * Alone, an endpoint has the system's own time, as it always had.
-         */
+        /** @brief How long one endpoint may take to accept, when another waits behind it. */
         static constexpr int kEndpointConnectTimeoutMs = 8000;
 
-        /**
-         * @brief How long a connected server may stay silent before the sign-in is through.
-         *
-         * Long enough for the server's own password hashing; counted again
-         * from every read, and not while the user is asked about a new server.
-         */
+        /** @brief How long a connected server may stay silent before the sign-in is through. */
         static constexpr int kSetupSilenceMs = 30000;
 
         /** @brief Account being recovered, held until the handshake completes. */
@@ -1294,35 +814,13 @@ namespace synapsys::network {
         QByteArray lastCodeSetId_;
         QByteArray pendingSetId_;
 
-        /**
-         * @brief Checks the account a successful login names against the one known for the user.
-         *
-         * Remembers it when it is the same, or new and under the name the
-         * user logged in with. When the server names another one, ends the
-         * connection and answers the login with ACCOUNT_CHANGED instead; an
-         * account it cannot compare (no decimal user id, an account id not
-         * in the server's own shape) with BAD_ACCOUNT_ID.
-         *
-         * @param login The login's answer.
-         * @return false if the login was refused.
-         */
+        /** @brief Checks the account a successful login names against the one known for the user. */
         bool acceptLoginAccount(const QJsonObject& login);
 
-        /**
-         * @brief Signs the recovery challenge with the phrase, on a worker, and sends the answer.
-         *
-         * The pending phrase, password and account are taken from the members
-         * first; an answer for a connection that has ended is not sent.
-         *
-         * @param challengeObj The challenge frame's body.
-         */
+        /** @brief Signs the recovery challenge with the phrase, on a worker, and sends the answer. */
         void answerRecoveryChallenge(const QJsonObject& challengeObj);
 
-        /**
-         * @brief Derives the backup-code recovery request on a worker and sends it.
-         *
-         * Takes the pending account, code and password from the members first.
-         */
+        /** @brief Derives the backup-code recovery request on a worker and sends it. */
         void prepareBackupCodeRecovery();
 
         /**
@@ -1338,11 +836,7 @@ namespace synapsys::network {
          */
         bool acceptRegisteredAccount(const QByteArray& plain);
 
-        /**
-         * @brief Ends the connection and answers the login with a refusal.
-         * @param code The error code the login form shows.
-         * @return false, for the caller to return.
-         */
+        /** @brief Ends the connection and answers the login with a refusal. @return false, for the caller to return. */
         bool refuseLoginAccount(const QString& code);
 
         /**
@@ -1358,11 +852,7 @@ namespace synapsys::network {
          */
         void endBeforeSession(const QString& why, bool permanent = false);
 
-        /**
-         * @brief Whether a frame is only ever an answer to a request this client made.
-         * @param magic The frame's identifier.
-         * @return true for registration, recovery, new codes and recovery provisioning.
-         */
+        /** @brief Whether a frame is only ever an answer to a request this client made. */
         static bool answersAskedOnly(quint32 magic);
 
         /** @brief The answers of answersAskedOnly() a request on this connection waits for. */
@@ -1432,24 +922,14 @@ namespace synapsys::network {
         QByteArray rxBuffer;
 
 
-        /**
-         * @struct PendingFrame
-         * @brief One decrypted frame waiting to be handed to MessageController.
-         */
+        /** @brief One decrypted frame waiting to be handed to MessageController. */
         struct PendingFrame {
             quint32    magic;      ///< The frame's protocol identifier.
             QByteArray body;       ///< Its decrypted body.
             quint64    generation; ///< The connection it came on; see connectionGeneration_.
         };
 
-        /**
-         * @brief Frames decoded but not yet dispatched.
-         *
-         * Nothing is dispatched from inside the readyRead handler on purpose.
-         * QIODevice does not re-emit readyRead while a slot connected to it has
-         * re-entered the event loop, which QDialog::exec() does, so a handler
-         * that opened a modal used to stop the client reading the socket.
-         */
+        /** @brief Frames decoded but not yet dispatched. */
         QList<PendingFrame> pendingFrames_;
 
         /** @brief Bytes held in pendingFrames_, against kMaxPendingBytes. */
@@ -1529,20 +1009,10 @@ namespace synapsys::network {
         QElapsedTimer mailboxAckSince_;
         QTimer* mailboxAckTimer_ = nullptr;
 
-        /**
-         * @brief Queues a decoded frame and schedules a drain if needed.
-         * @param magic The frame's protocol identifier.
-         * @param body Its decrypted body.
-         * @return false if the queue is full, and the connection has to end.
-         */
+        /** @brief Queues a decoded frame and schedules a drain if needed. */
         bool queueFrame(quint32 magic, const QByteArray& body);
 
-        /**
-         * @brief Forgets a trust question still waiting for its answer.
-         *
-         * Called whenever the connection that asked it ends, so a late "trust"
-         * cannot pin a key on a connection that is no longer there.
-         */
+        /** @brief Forgets a trust question still waiting for its answer. */
         void abandonIdentityQuestion();
 
         /** @brief Hands queued frames to MessageController, in order. */
@@ -1597,10 +1067,7 @@ namespace synapsys::network {
             bool own = false;
         } firstLoginCode_;
 
-        /**
-         * @brief Reads the code's state, and whether to erase this device's copy, from a login's answer.
-         * @param login The answer, already known to be a success for the expected account.
-         */
+        /** @brief Reads the code's state, and whether to erase this device's copy, from a login's answer. */
         void onLoginApoptosis(const QJsonObject& login);
 
         /** @brief The connection is a Probe: a server that cannot be reached is not worth a warning. */

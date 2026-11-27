@@ -21,10 +21,7 @@ class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class RecoveryStep
- * @brief One card: what recovers the account, Save as .txt, the box and Next.
- */
+/** @brief One card: what recovers the account, Save as .txt, the box and Next. */
 class RecoveryStep : public synapsys::ui::StepCard {
     Q_OBJECT
 

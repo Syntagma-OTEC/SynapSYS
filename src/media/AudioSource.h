@@ -22,7 +22,6 @@ namespace synapsys::utils::AudioSource {
     /**
      * @brief Checks a sound and shows the player only the sound in it.
      * @param reader The plain file, open for reading; it must outlive what is returned.
-     * @param parent Owner of the device returned.
      * @return The device and its hint, or an empty device if the file is not a sound played here.
      */
     Opened open(QIODevice* reader, QObject* parent);

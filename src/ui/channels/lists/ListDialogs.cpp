@@ -462,10 +462,7 @@ lists::SettingsText ListSettingsDialog::settings() const {
 // --- Templates ---
 
 namespace {
-    /**
-     * @class TemplateTile
-     * @brief One template to pick: its name over what it holds; a right click offers to remove one that may be.
-     */
+    /** @brief One template to pick: its name over what it holds; a right click offers to remove one that may be. */
     class TemplateTile : public QPushButton {
     public:
         TemplateTile(const QString& name, const QString& detail, bool deletable, QWidget* parent)

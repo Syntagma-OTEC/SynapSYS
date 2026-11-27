@@ -2,10 +2,6 @@
  * @file ReflexesSection.h
  * @brief Server Settings › Reflexes: the server's reflexes, and the editor for one.
  * @author SashexSRB
- *
- * Shown to whoever may manage reflexes. The list says what each does, when
- * it last ran and why one is paused; a click opens it in the editor. Every
- * change goes to the server, which checks it against the one making it.
  */
 #pragma once
 
@@ -84,10 +80,7 @@ private:
     /** @brief Shows the rows the search and the filter chip let through; builds nothing. */
     void filterRows();
 
-    /**
-     * @brief Channels from the channel tree that the user sees.
-     * @param chat Only those with a composer, where a command can be used; else those shown as their messages.
-     */
+    /** @brief Channels from the channel tree that the user sees. */
     QVector<QPair<QString, quint64>> textChannels(bool chat = false) const;
 
     /** @return The channels of one kind the user sees: calendars, lists, forums. */

@@ -35,29 +35,18 @@ class EmojiPicker : public synapsys::ui::PickerPopup {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Builds the picker and loads the dataset.
-     * @param parent Parent widget.
-     * @param jsonResourcePath Qt resource path to the emoji dataset JSON.
-     */
+    /** @brief Builds the picker and loads the dataset. */
     explicit EmojiPicker(QWidget *parent = nullptr,
                           const QString &jsonResourcePath = ":/jsonResources/assets/emojis.json");
 
     /** @brief Whether the server's stickers are offered too, behind the switch: in the composer, not for a reaction. */
     void setStickersShown(bool shown);
 
-    /**
-     * @brief The server whose emoji these are, to head them with.
-     * @param name Its name.
-     * @param iconBase64 Its icon as base64; empty for its initial instead.
-     */
+    /** @brief The server whose emoji these are, to head them with. @p iconBase64: Its icon as base64; empty for its initial instead. */
     void setServer(const QString &name, const QString &iconBase64);
 
     signals:
-        /**
-         * @brief The user clicked an emoji.
-         * @param glyph The Unicode character or characters, ready to insert.
-         */
+        /** @brief The user clicked an emoji. */
         void emojiSelected(const QString &glyph);
 
         /** @brief One of the server's emoji was chosen. */

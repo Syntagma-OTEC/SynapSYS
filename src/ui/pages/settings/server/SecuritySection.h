@@ -2,11 +2,6 @@
  * @file SecuritySection.h
  * @brief Server Settings › Security: whether the Apoptosis Codes are armed, and how data is stored.
  * @author SashexSRB
- *
- * The owner's alone, and read-only: the codes are armed in the server's
- * settings file and take a restart, so nothing here can change them, not even
- * from a hijacked owner account. Nothing here mentions the console's own
- * code either: whoever holds the owner's account learns nothing about it.
  */
 
 #pragma once
@@ -21,10 +16,7 @@ namespace synapsys::ui {
 class SecuritySection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the two cards, with the codes shown as off until told otherwise.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the two cards, with the codes shown as off until told otherwise. */
     explicit SecuritySection(QWidget* parent = nullptr);
 
     /** @brief Whether the server said at connect that its Apoptosis Codes are armed. */

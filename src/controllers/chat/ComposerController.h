@@ -1,12 +1,7 @@
 /**
  * @file ComposerController.h
- * @brief Owns the message composer: its edit state, and dispatching
- *        send, edit and delete to whichever conversation is on screen.
+ * @brief Owns the message composer: its edit state, and dispatching send, edit and delete to whichever conversation is on screen.
  * @author SashexSRB
- *
- * Translation contexts here are still "AppController" on purpose: the .ts
- * files key these strings under that context, and renaming it would drop both
- * translations back to the raw keys.
  */
 
 #pragma once
@@ -44,17 +39,11 @@ class NotesController;
 class DmMessageController;
 class ComposerAttachments;
 
-/**
- * @class ComposerController
- * @brief Drives the composer widget and routes its output to a channel or a DM.
- */
+/** @brief Drives the composer widget and routes its output to a channel or a DM. */
 class ComposerController : public QObject {
     Q_OBJECT
 public:
-    /**
-     * @struct Target
-     * @brief What one composer writes in, and where it sends: the channel's, or a thread's.
-     */
+    /** @brief What one composer writes in, and where it sends: the channel's, or a thread's. */
     struct Target {
         DynQTextEdit*            input = nullptr; ///< The composer.
         UiMessageView*           view = nullptr;  ///< The list it writes under.
@@ -64,19 +53,7 @@ public:
         const ChannelSources*    sources = nullptr; ///< Whose messages a channel's words go to (MessageSource).
     };
 
-    /**
-     * @brief Builds the controller.
-     * @param target The composer, its list, and where it sends.
-     * @param uiController Manages page switching and the UI models.
-     * @param socketManager The connection to the server.
-     * @param session The per-login session state.
-     * @param prompts How the user is asked questions.
-     * @param channelController Where channel messages are routed.
-     * @param dmMessageController Where direct messages are routed.
-     * @param attachmentTransfer Where attached images are uploaded.
-     * @param gifService Where GIF searches and files come from.
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds the controller. */
     explicit ComposerController(
         const Target&         target,
         UiController*           uiController,
@@ -93,15 +70,12 @@ public:
     /** @brief Uploads again the images that failed only because the connection went. */
     void retryAttachments();
 
-    /**
-     * @brief How large a file the server takes, as it said at login.
-     * @param bytes The limit; 0 for a server that did not say.
-     */
+    /** @brief How large a file the server takes, as it said at login. @p bytes: The limit; 0 for a server that did not say. */
     void setMaxFileBytes(qint64 bytes);
 
     /**
      * @brief How large a file a conversation with a linked server's person takes: 0 for none at all
-     *        (plexuspeople::fileCapBytes(): their server's maxFileMb, the conversation open both ways).
+     * (plexuspeople::fileCapBytes(): their server's maxFileMb, the conversation open both ways).
      * @param cap Given the person's store key and this server's limit.
      */
     void setRemoteFileCap(std::function<qint64(const QString& peer, qint64 homeBytes)> cap) { remoteCap_ = std::move(cap); }
@@ -115,24 +89,18 @@ public:
     /** @brief Where it sends changed: ends an edit or reply, and keeps what was written for when it comes back. */
     void placeChanged();
 
-    /**
-     * @brief Makes the attach button a menu that can also start a thread in the open channel.
-     * @param start Starts one; asked only while a channel that holds threads is open.
-     */
+    /** @brief Makes the attach button a menu that can also start a thread in the open channel. */
     void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
 
     /** @brief Where the main composer writes while a personal notebook is open: there, never to the server. */
     void setNotes(NotesController* notes) { notes_ = notes; }
 
-    /**
-     * @brief Adds polls and forms to the attach button's menu.
-     * @param start Starts one of kind "poll" or "form" where this composer writes, by the channel's or thread's id.
-     */
+    /** @brief Adds polls and forms to the attach button's menu. */
     void setCardStarter(std::function<void(const QString& kind, quint64 channelId)> start) { cardStarter_ = std::move(start); }
 
     /**
      * @brief Text as typed, made ready to send where this composer writes: mentions of
-     *        people, roles and channels, and the server's emoji, turned into their tokens.
+     * people, roles and channels, and the server's emoji, turned into their tokens.
      */
     QString encodeOutgoing(const QString& typed) const;
 
@@ -140,19 +108,13 @@ public slots:
     /** @brief Sends, or commits an edit of, whatever is in the composer. */
     void sendMessage();
 
-    /**
-     * @brief Loads a message into the composer as an in-progress edit.
-     * @param index The message to edit.
-     */
+    /** @brief Loads a message into the composer as an in-progress edit. */
     void beginMessageEdit(const QModelIndex& index);
 
     /** @brief Abandons any in-progress edit and clears the composer. */
     void cancelMessageEdit();
 
-    /**
-     * @brief Starts a reply: the next message sent answers this one.
-     * @param index The message being replied to.
-     */
+    /** @brief Starts a reply: the next message sent answers this one. */
     void beginReply(const QModelIndex& index);
 
     /** @brief Drops the reply in progress, keeping whatever has been typed. */
@@ -161,10 +123,7 @@ public slots:
     /** @brief Ends any edit or reply, for a change of channel, conversation or session. */
     void resetComposerMode();
 
-    /**
-     * @brief Keys each draft by the server it was written on, as @p server names it now.
-     * @param server The saved server signed in to; empty while there is none.
-     */
+    /** @brief Keys each draft by the server it was written on, as @p server names it now. */
     void setServerKey(std::function<QString()> server) { server_ = std::move(server); }
 
     /** @brief Whether the drafts outlive the session that ends next: a switch keeps each server's, a sign-out none. */
@@ -184,18 +143,11 @@ public slots:
      */
     void toggleTask(const QModelIndex& index, int taskIndex);
 
-    /**
-     * @brief Deletes a message, asking the user first unless told not to.
-     * @param index The message to delete.
-     * @param confirm Whether to ask first.
-     */
+    /** @brief Deletes a message, asking the user first unless told not to. */
     void deleteMessage(const QModelIndex& index, bool confirm);
 
 signals:
-    /**
-     * @brief Escape was pressed with no reply or edit to end: free for the chat to use.
-     * @param modifiers The keys held with it.
-     */
+    /** @brief Escape was pressed with no reply or edit to end: free for the chat to use. */
     void escapeUnused(Qt::KeyboardModifiers modifiers);
 
 private:
@@ -239,7 +191,7 @@ private:
 
     /**
      * @brief Whether files may go where this composer writes now, a linked server's person's conversation weighed
-     *        by fileCapFor(); sets the attachment trays' limit to it.
+     * by fileCapFor(); sets the attachment trays' limit to it.
      * @return false for a linked server's person who takes none: nothing is to be added.
      */
     bool prepareAttachTarget();
@@ -332,12 +284,7 @@ private:
     /** @brief Opens the file picker and attaches what is chosen. */
     void pickAttachments();
 
-    /**
-     * @brief Sends a message on to the current channel or DM.
-     * @param content The text, markup included.
-     * @param images The images it names, kept locally once it has gone.
-     * @return false if it could not be sent; the user has been told.
-     */
+    /** @brief Sends a message on to the current channel or DM. @return false if it could not be sent; the user has been told. */
     bool deliver(const QString& content, ComposerAttachments* images, ComposerAttachments* previewImage = nullptr);
 
     /** @brief Opens the GIF picker above the composer. */
@@ -370,45 +317,23 @@ private:
     /** @brief Who that reply mentions, 0 for nobody. */
     quint64 gifReplyPing_ = 0;
 
-    /**
-     * @brief Whether the composer is writing into a channel rather than a DM.
-     * @return true in a channel; mentions exist only there.
-     */
+    /** @brief Whether the composer is writing into a channel rather than a DM. @return true in a channel; mentions exist only there. */
     bool inChannel() const;
 
-    /**
-     * @brief Everyone on the roster, for the @ autocomplete.
-     * @return Their names; empty in a DM.
-     */
+    /** @brief Everyone on the roster, for the @ autocomplete. @return Their names; empty in a DM. */
     QStringList mentionCandidates() const;
 
-    /**
-     * @brief The roles that can be mentioned in the open channel, by name and id.
-     *
-     * Every mentionable role, and every role at all for someone who may ping
-     * @everyone there. The server applies the same rule when it stamps the
-     * message; this only keeps the composer from offering what would not ping.
-     *
-     * @return The roles.
-     */
+    /** @brief The roles that can be mentioned in the open channel, by name and id. @return The roles. */
     QVector<QPair<QString, quint64>> mentionableRoles() const;
 
-    /**
-     * @brief The roster as the @ autocomplete and mention encoding read it.
-     *
-     * Built from the users model when first asked for after a change, then
-     * read by every keystroke without walking the roster again.
-     */
+    /** @brief The roster as the @ autocomplete and mention encoding read it. */
     struct MentionIndex {
         QStringList names;                 ///< Every username, in no particular order.
         QHash<QString, QString> labels;    ///< Display name by username, for those with one.
         QHash<QString, quint64> idByName;  ///< User id by lowercased username.
     };
 
-    /**
-     * @brief The index, rebuilt first if the roster changed since.
-     * @return The index.
-     */
+    /** @brief The index, rebuilt first if the roster changed since. @return The index. */
     const MentionIndex& mentionIndex() const;
 
     /** @brief See mentionIndex(). */
@@ -417,16 +342,7 @@ private:
     /** @brief Whether mentionIndex_ has to be rebuilt before it is read. */
     mutable bool mentionIndexStale_ = true;
 
-    /**
-     * @brief Turns what was typed into what is sent: mentions encoded, reply header added.
-     * @param typed The composer's text.
-     * @param replyRef The parent's id, empty if this is not a reply.
-     * @param replyPing The parent's author to mention, 0 for none.
-     * @param attachments The images it carries, a preview's picture and posters included.
-     * @param files The files and videos it carries.
-     * @param preview The link preview it carries; invalid for none.
-     * @return The message text, markup included.
-     */
+    /** @brief Turns what was typed into what is sent: mentions encoded, reply header added. @return The message text, markup included. */
     QString composeOutgoing(const QString& typed, const QString& replyRef, quint64 replyPing,
                             const QVector<utils::MessageMarkup::Attachment>& attachments,
                             const QVector<utils::MessageMarkup::FileAttachment>& files,
@@ -440,21 +356,13 @@ private:
     /** @brief Looks at what is typed and fetches, keeps or drops the preview. */
     void refreshLinkPreview();
 
-    /**
-     * @brief Forgets the preview being shown.
-     * @param releaseImage Whether its uploaded picture is given back to the server.
-     */
+    /** @brief Forgets the preview being shown. */
     void clearLinkPreview(bool releaseImage);
 
     /** @brief Shows the preview as it stands in the composer's card. */
     void showLinkPreview();
 
-    /**
-     * @brief The preview to send with what is typed, and its picture if that is ready.
-     * @param typed What is being sent.
-     * @param image Receives the picture's attachment when there is one to send.
-     * @return The preview; invalid when there is none or it no longer matches the text.
-     */
+    /** @brief The preview to send with what is typed, and its picture if that is ready. */
     utils::MessageMarkup::LinkPreview previewForSend(const QString& typed, utils::MessageMarkup::Attachment* image) const;
 
     /** @brief Fetches what previews show. */

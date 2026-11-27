@@ -1,6 +1,6 @@
 /**
  * @file PeerRef.h
- * @brief Who a direct message is with: a person on this server, or one on a linked server (Plexus, 17g-2).
+ * @brief Who a direct message is with: a person on this server, or one on a linked server (Plexus).
  * @author SashexSRB
  *
  * A person is (their server's identity key, their userId), as 17f binds it
@@ -29,10 +29,7 @@
 
 namespace synapsys::network {
 
-    /**
-     * @struct PeerRef
-     * @brief A person a DM can be with.
-     */
+    /** @brief A person a DM can be with. */
     struct PeerRef {
         QByteArray serverKey;   ///< Their server's identity key; empty for this server.
         QString userId;         ///< Their userId on that server (decimal).
@@ -80,20 +77,10 @@ namespace synapsys::network {
             return isRemote(key) ? key.mid(2 + kTagChars) : QString();
         }
 
-        /**
-         * @brief The server tag of an identity key, as LocalVault::serverTag() makes it.
-         *
-         * Kept here too so the pure code and its tests need no vault: BLAKE2b-128 over
-         * "synapsys-vault-server-v1\0" || key, lower-case hex.
-         */
+        /** @brief The server tag of an identity key, as LocalVault::serverTag() makes it. */
         QString tagOfServerKey(const QByteArray& serverKey);
 
-        /**
-         * @brief The store key of @p ref.
-         * @param ref The person.
-         * @param homeKey This server's identity key: someone on it is local whatever @p ref says.
-         * @return Their key; empty when the userId or the server key is off.
-         */
+        /** @brief The store key of @p ref. @return Their key; empty when the userId or the server key is off. */
         inline QString keyOf(const PeerRef& ref, const QByteArray& homeKey) {
             if (!ref.remote() || ref.serverKey == homeKey) return model::ids::isUserId(ref.userId) ? ref.userId : QString();
             return remoteKey(tagOfServerKey(ref.serverKey), ref.userId);
@@ -104,7 +91,7 @@ namespace synapsys::network {
 
         /**
          * @return A fingerprint as the server wrote it (any case, groups apart by colons, spaces or dashes, or
-         *         none) as 64 lower-case hex digits; empty when it is not one whole fingerprint.
+         * none) as 64 lower-case hex digits; empty when it is not one whole fingerprint.
          */
         inline QString normalFingerprint(const QString& text) {
             if (text.size() > 96) return {};
@@ -132,12 +119,7 @@ namespace synapsys::network {
             return true;
         }
 
-        /**
-         * @brief How a remote person is shown: "name@alias", never with a leading '@'.
-         * @param name Their username, or empty when not known yet ("#<userId>" is shown then).
-         * @param userId Their userId.
-         * @param alias Their server's alias here; empty when the link is gone (the name alone then).
-         */
+        /** @brief How a remote person is shown: "name@alias", never with a leading '@'. */
         inline QString shown(const QString& name, const QString& userId, const QString& alias) {
             const QString who = name.isEmpty() ? QLatin1Char('#') + userId : name;
             return alias.isEmpty() ? who : who + QLatin1Char('@') + alias;
@@ -187,19 +169,13 @@ namespace synapsys::network {
             return isRemote(key) && userIdOf(key).toULongLong() >= (quint64(1) << 63);
         }
 
-        /**
-         * @struct Address
-         * @brief What someone typed as "name@alias".
-         */
+        /** @brief What someone typed as "name@alias". */
         struct Address {
             QString name;
             QString alias;
         };
 
-        /**
-         * @brief Reads "name@alias" as typed: a username (utils::isValidUsername), one '@', an alias. No leading '@' is taken (a mention).
-         * @return It, or nothing when it is not one.
-         */
+        /** @brief Reads "name@alias" as typed: a username (utils::isValidUsername), one '@', an alias. */
         inline std::optional<Address> parseAddress(const QString& typed) {
             const QString text = typed.trimmed();
             const int at = text.indexOf(QLatin1Char('@'));

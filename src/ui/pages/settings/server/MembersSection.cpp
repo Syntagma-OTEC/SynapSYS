@@ -38,10 +38,7 @@
 
 using namespace synapsys::model;
 
-/**
- * @class MemberFilterProxy
- * @brief Search by name, one filter chip, and staff first.
- */
+/** @brief Search by name, one filter chip, and staff first. */
 class MemberFilterProxy : public FilterProxyModel {
 public:
     /** @brief The filter chips. */
@@ -49,28 +46,17 @@ public:
 
     using FilterProxyModel::FilterProxyModel;
 
-    /**
-     * @brief Sets the text names must contain.
-     * @param text The search, any case.
-     */
+    /** @brief Sets the text names must contain. */
     void setSearch(const QString& text) {
         changeRowFilter([&] { search_ = text.trimmed(); });
     }
 
-    /**
-     * @brief Sets the chip in force.
-     * @param filter The chip.
-     */
+    /** @brief Sets the chip in force. */
     void setFilter(Filter filter) {
         changeRowFilter([&] { filter_ = filter; });
     }
 
-    /**
-     * @brief Whether a row passes a chip, search aside; for the counts.
-     * @param index The row, in the source model.
-     * @param filter The chip.
-     * @return true if it passes.
-     */
+    /** @brief Whether a row passes a chip, search aside; for the counts. @return true if it passes. */
     static bool passes(const QModelIndex& index, Filter filter) {
         switch (filter) {
             case Filter::All:    return true;
@@ -120,10 +106,7 @@ namespace {
     /** @brief How big the empty state's picture is. */
     constexpr int kEmptyIconSize = 32;
 
-    /**
-     * @brief Gives the first row still shown the stronger line under the heading, and the others the usual one.
-     * @param rows A card's rows, top to bottom.
-     */
+    /** @brief Gives the first row still shown the stronger line under the heading, and the others the usual one. */
     void ruleFirstShown(const QVector<QWidget*>& rows) {
         bool before = false;
         for (QWidget* row : rows) {

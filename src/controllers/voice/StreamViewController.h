@@ -25,10 +25,9 @@ namespace synapsys::controller {
     struct CallMember;
 
     /**
-     * @class StreamViewController
      * @brief Shows a streaming channel, a channel's or a hub channel's (through its CallSource): who is live, Watch or Join
-     *        voice, the tiles, going live, the bar's buttons, windows and theater; asks the engine only for the pictures on
-     *        screen, each at the size its tile needs.
+     * voice, the tiles, going live, the bar's buttons, windows and theater; asks the engine only for the pictures on
+     * screen, each at the size its tile needs.
      */
     class StreamViewController : public QObject {
         Q_OBJECT

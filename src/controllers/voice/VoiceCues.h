@@ -17,19 +17,7 @@ namespace synapsys::controller {
 
     class VoiceController;
 
-    /**
-     * @class VoiceCues
-     * @brief Watches the call this device is in and plays a cue for what changed in it.
-     *
-     * Each change of the voice controller's state is compared with the last
-     * one seen: this device joining, leaving, moving or coming back after a
-     * drop; its mute and deafen, its own or a moderator's; going live; and
-     * the people of its room coming, going and going live. DM calls list no
-     * members, so DmCallController says when the other side answers or ends.
-     * Nothing plays while the app is locked, in Do Not Disturb, or while
-     * deafened (but the deafen cues themselves); another person's cue plays
-     * at most once a second.
-     */
+    /** @brief Watches the call this device is in and plays a cue for what changed in it. */
     class VoiceCues : public QObject {
         Q_OBJECT
 

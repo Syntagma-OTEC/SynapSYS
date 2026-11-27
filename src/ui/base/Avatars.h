@@ -24,18 +24,15 @@ namespace synapsys::ui::avatar {
     /** @return What stands for @p username on it: its first letter or digit, in capitals; "?" for none. */
     QString initialOf(const QString& username);
 
-    /**
-     * @return The picture made for @p username: its initial in white on its color, round, @p size across.
-     * @param ratio Device pixels per pixel; the app's own when 0.
-     */
+    /** @brief @p ratio: Device pixels per pixel; the app's own when 0. */
     QPixmap initials(const QString& username, int size, qreal ratio = 0);
 
     /**
      * @return Who @p username is, @p size across and round: the picture in @p base64 once it is decoded,
-     *         the one made for them while it is not and when there is none.
+     * the one made for them while it is not and when there is none.
      * @param still Its first frame only, for an animated one.
      * @param key What the picture is kept under, where a name alone does not tell two apart (a reflex,
-     *        a conversation); the username when empty.
+     * a conversation); the username when empty.
      */
     QPixmap of(const QString& username, const QString& base64, int size, bool still = false, const QString& key = QString());
 }

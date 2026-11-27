@@ -31,10 +31,7 @@ namespace {
     constexpr int kGlyph = 16;
     constexpr int kInset = 12;   // a channel row's glyph: its padding past the chosen mark
 
-    /**
-     * @class NotebookDelegate
-     * @brief Paints a notebook's row: the chosen one marked as the channel list marks its channel.
-     */
+    /** @brief Paints a notebook's row: the chosen one marked as the channel list marks its channel. */
     class NotebookDelegate : public QStyledItemDelegate {
     public:
         using QStyledItemDelegate::QStyledItemDelegate;
@@ -91,10 +88,7 @@ namespace {
     /** @brief The calendar's rows, a little shorter than a notebook's: "My calendar", then the next few. */
     constexpr int kUpcomingHeight = 26;
 
-    /**
-     * @class CalendarDelegate
-     * @brief Paints My calendar's row as a notebook's, and each next event under it: its dot, when, and title.
-     */
+    /** @brief Paints My calendar's row as a notebook's, and each next event under it: its dot, when, and title. */
     class CalendarDelegate : public NotebookDelegate {
     public:
         using NotebookDelegate::NotebookDelegate;

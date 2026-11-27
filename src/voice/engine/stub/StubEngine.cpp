@@ -3,9 +3,7 @@
 namespace synapsys::voice {
 
 namespace {
-    /**
-     * @brief The engine of a build without voice: every call fails at once, and there is nothing to hear.
-     */
+    /** @brief The engine of a build without voice: every call fails at once, and there is nothing to hear. */
     class StubEngine final : public VoiceEngine {
     public:
         using VoiceEngine::VoiceEngine;

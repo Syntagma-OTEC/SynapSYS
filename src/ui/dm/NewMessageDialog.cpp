@@ -173,7 +173,7 @@ void NewMessageDialog::refresh() {
         requestText_->setText(tr("label.requestNote").arg(reading_.name));
     }
 
-    // A contact link whose server part names no server here (17g-3b): the same line, under the link's label.
+    // A contact link whose server part names no server here: the same line, under the link's label.
     const QString linkLabel = reading_.kind == To::Kind::ContactLink && linkCheck_ ? linkCheck_(typed) : QString();
     const bool notLinked = reading_.kind == To::Kind::NotLinked || !linkLabel.isEmpty();
     error_->setVisible(notLinked);

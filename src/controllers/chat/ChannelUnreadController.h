@@ -40,22 +40,11 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class ChannelUnreadController
-     * @brief Keeps the channel list's bold names and mention pills up to date.
-     */
+    /** @brief Keeps the channel list's bold names and mention pills up to date. */
     class ChannelUnreadController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the controller.
-         * @param ui Qt Designer UI pointer for direct widget access.
-         * @param uiController Owns the channel and message models.
-         * @param messageController Parses server frames and emits application events.
-         * @param socketManager The connection to the server.
-         * @param session The per-login session state.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller. */
         ChannelUnreadController(Ui::ChatPage*         ui,
                                 UiController*           uiController,
                                 MessageController*      messageController,
@@ -84,116 +73,58 @@ namespace synapsys::controller {
         /** @brief Marks the open channel read up to its newest loaded message. */
         void markCurrentChannelRead();
 
-        /**
-         * @brief Marks channels read up to their newest message, by hand: one, a category's, or the server's.
-         * @param channelIds The channels; ones not in the list are passed over.
-         */
+        /** @brief Marks channels read up to their newest message, by hand: one, a category's, or the server's. */
         void markChannelsRead(const QStringList& channelIds);
 
-        /**
-         * @brief Calls a channel unread again from a message on.
-         *
-         * Its position moves back to just before the message, and the server is
-         * asked what is unread from there, mentions and all. Left open, the
-         * channel stays unread until it is left or something is written in it.
-         *
-         * @param channelId The channel.
-         * @param messageId The first message to call unread.
-         */
+        /** @brief Calls a channel unread again from a message on. */
         void markUnreadFrom(const QString& channelId, const QString& messageId);
 
         /** @return Every channel's read position, by channel id (the sync log keeps them in step). */
         QHash<QString, QString> readPositions() const;
 
-        /**
-         * @brief Another device read further: the position moves on (never back) and the server is asked again.
-         * @return Whether it moved.
-         */
+        /** @brief Another device read further: the position moves on (never back) and the server is asked again. */
         bool applySyncedRead(const QString& channelId, const QString& messageId);
 
     private slots:
-        /**
-         * @brief Opens the positions saved for the account that logged in.
-         * @param user The account.
-         */
+        /** @brief Opens the positions saved for the account that logged in. */
         void onLoggedIn(const synapsys::model::User& user);
 
-        /**
-         * @brief Asks what arrived in every channel since it was last read.
-         * @param structure Categories with their channels, as the server sent them.
-         */
+        /** @brief Asks what arrived in every channel since it was last read. */
         void onChannelsLoaded(const QJsonArray& structure);
 
-        /**
-         * @brief Counts what the unread query found.
-         * @param channels Per channel: channelId, newestId, messages, more.
-         */
+        /** @brief Counts what the unread query found. */
         void onUnreadStateReceived(const QJsonArray& channels);
 
-        /**
-         * @brief Counts one live message, or marks it read if its channel is on screen.
-         * @param message The message, still encrypted.
-         */
+        /** @brief Counts one live message, or marks it read if its channel is on screen. */
         void onChannelMessageArrived(const synapsys::model::Message& message);
 
-        /**
-         * @brief Notes where a channel just opened was last read, for its "new messages" line.
-         * @param channelId The channel, 0 for none or a conversation.
-         */
+        /** @brief Notes where a channel just opened was last read, for its "new messages" line. */
         void onCurrentChannelChanged(quint64 channelId);
 
-        /**
-         * @brief Looks for the first unread message in a page of the open channel's history.
-         * @param channelId The channel the page is from.
-         * @param page The messages, still encrypted.
-         * @param hasMore Whether older history is left.
-         */
+        /** @brief Looks for the first unread message in a page of the open channel's history. */
         void placeNewMessagesLine(const QString& channelId, const QVector<synapsys::model::Message>& page, bool hasMore);
 
     signals:
-        /**
-         * @brief Whether any channel has something unread, after each change to what is unread.
-         * @param any true while at least one channel shows bold in the list.
-         */
+        /** @brief Whether any channel has something unread, after each change to what is unread. */
         void anyUnreadChanged(bool any);
 
     private:
-        /**
-         * @struct Unread
-         * @brief One channel's state.
-         */
+        /** @brief One channel's state. */
         struct Unread {
             bool unread   = false; ///< Something arrived since the last read.
             int  mentions = 0;     ///< How many of those name the logged-in account.
         };
 
-        /**
-         * @brief Whether a channel is being looked at right now.
-         * @param channelId The channel.
-         * @return true if it is open and the window is in front.
-         */
+        /** @brief Whether a channel is being looked at right now. @return true if it is open and the window is in front. */
         bool isBeingRead(const QString& channelId) const;
 
-        /**
-         * @brief Whether a message names the logged-in account.
-         * @param message The message, still encrypted.
-         * @param live true for a message arriving now; @here only reaches
-         *        those who were online for it, not the catch-up at login.
-         * @return true if it does.
-         */
+        /** @brief Whether a message names the logged-in account. @return true if it does. */
         bool mentionsMe(const synapsys::model::Message& message, bool live) const;
 
-        /**
-         * @brief Clears a channel and moves its position.
-         * @param channelId The channel.
-         * @param messageId The newest message now read, empty to only clear the badge.
-         */
+        /** @brief Clears a channel and moves its position. @p messageId: The newest message now read, empty to only clear the badge. */
         void markRead(const QString& channelId, const QString& messageId);
 
-        /**
-         * @brief Copies one channel's state onto its row in the channel list.
-         * @param channelId The channel.
-         */
+        /** @brief Copies one channel's state onto its row in the channel list. */
         void applyToTree(const QString& channelId);
 
         /** @brief Copies every channel's state onto the channel list, after it is rebuilt. */
@@ -224,13 +155,7 @@ namespace synapsys::controller {
         /** @brief Channels asked about and not answered yet: asked again if the query is refused for the moment. */
         QSet<QString> unanswered_;
 
-        /**
-         * @brief The newest message of each channel, as far as this client knows.
-         *
-         * From unread answers and what arrives live. What a forum or a media
-         * channel is read up to when it is looked at, as neither fills the
-         * message list.
-         */
+        /** @brief The newest message of each channel, as far as this client knows. */
         QHash<QString, QString> newest_;
 
         /** @brief Asks about @p channels, two hundred at a time, from where each was read up to. */

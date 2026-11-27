@@ -36,19 +36,12 @@ namespace synapsys::ui {
 
     class CardScroll;
 
-    /**
-     * @brief How an overlay behaves.
-     */
+    /** @brief How an overlay behaves. */
     struct OverlayOptions {
         /** @brief Session for one that acts on the server, closed when the login ends. */
         Scope scope = Scope::Session;
 
-        /**
-         * @brief Whether Esc and a click beside the card close it.
-         *
-         * Esc reaches a dialog first either way, and does what the dialog
-         * makes of it. false is for what has to be answered.
-         */
+        /** @brief Whether Esc and a click beside the card close it. */
         bool dismissible = true;
 
         /** @brief true to fill the window, less a margin, instead of fitting the content. */
@@ -58,20 +51,11 @@ namespace synapsys::ui {
         bool heading = true;
     };
 
-    /**
-     * @class Overlay
-     * @brief Dims a window and shows one widget over it until that widget hides.
-     */
+    /** @brief Dims a window and shows one widget over it until that widget hides. */
     class Overlay : public QWidget {
         Q_OBJECT
     public:
-        /**
-         * @brief Opens content over the window a widget is in.
-         * @param content What to show; the overlay takes ownership of it.
-         * @param over Any widget of the window to cover.
-         * @param options How it behaves.
-         * @return The overlay, which deletes itself once closed.
-         */
+        /** @brief Opens content over the window a widget is in. @return The overlay, which deletes itself once closed. */
         static Overlay* open(QWidget* content, QWidget* over, const OverlayOptions& options = {});
 
         /** @brief open() for content that shows its own title. */
@@ -81,21 +65,10 @@ namespace synapsys::ui {
             return open(content, over, options);
         }
 
-        /**
-         * @brief The overlay in front in a window.
-         * @param window A top-level widget.
-         * @return The overlay, or nullptr when none is open there.
-         */
+        /** @brief The overlay in front in a window. @return The overlay, or nullptr when none is open there. */
         static Overlay* topmost(QWidget* window);
 
-        /**
-         * @brief Closes every overlay of a scope in a window, without asking their content.
-         *
-         * A dialog closed this way does not emit finished(); closed() still comes.
-         *
-         * @param window A top-level widget.
-         * @param scope Session when the login ends.
-         */
+        /** @brief Closes every overlay of a scope in a window, without asking their content. */
         static void closeAll(QWidget* window, Scope scope);
 
         /** @brief Stops listening to the content before it is deleted with the overlay. */
@@ -141,15 +114,11 @@ namespace synapsys::ui {
 
         /**
          * @brief Keeps the card inside the window: smaller margins in a small one, the content's own least
-         *        size held to the room there is, and the rest scrolled.
+         * size held to the room there is, and the rest scrolled.
          */
         void fitToWindow();
 
-        /**
-         * @brief Whether a widget is in the card.
-         * @param widget Any widget, or nullptr.
-         * @return true if it is the overlay, the card, or inside it.
-         */
+        /** @brief Whether a widget is in the card. @p widget: Any widget, or nullptr. */
         bool holds(const QWidget* widget) const;
 
         friend class OverlayGuard;

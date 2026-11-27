@@ -16,9 +16,7 @@
 #include <algorithm>
 #include <iterator>
 
-/**
- * @brief What a person in a call looks like, alike in the rooms panel and the channel list.
- */
+/** @brief What a person in a call looks like, alike in the rooms panel and the channel list. */
 namespace voicepaint {
 
     /**

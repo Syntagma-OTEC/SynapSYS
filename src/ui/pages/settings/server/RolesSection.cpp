@@ -62,23 +62,14 @@ namespace {
     /** @brief The colour button's swatch. */
     constexpr int kSwatch = 14;
 
-    /**
-     * @brief A plain holder inside a card. The theme paints every bare widget, so it is marked to show the card through it.
-     * @param parent Parent widget.
-     * @return The holder.
-     */
+    /** @brief A plain holder inside a card. The theme paints every bare widget, so it is marked to show the card through it. */
     QWidget* clearHolder(QWidget* parent) {
         auto* holder = new QWidget(parent);
         holder->setProperty("settingsBlock", true);
         return holder;
     }
 
-    /**
-     * @class RoleRowDelegate
-     * @brief A role's row: its colour's dot, its name and how many hold it; a divider's: its name in small capitals and a line.
-     *
-     * The row's background, hovered and selected, is the theme's, as for any list.
-     */
+    /** @brief A role's row: its colour's dot, its name and how many hold it; a divider's: its name in small capitals and a line. */
     class RoleRowDelegate : public QStyledItemDelegate {
     public:
         RoleRowDelegate(synapsys::session::ClientSession* session, const QHash<quint64, int>* counts, QObject* parent)

@@ -21,19 +21,7 @@ namespace synapsys::voice {
         bool operator==(const TrackPermission& o) const { return userId == o.userId && all == o.all && sids == o.sids; }
     };
 
-    /**
-     * @brief The permissions to give the media server, as a voice channel needs them.
-     *
-     * The voice goes to its audience (a whisper's targets, a broadcast's channel, one's room),
-     * the pictures and their sound to theirs (one's room). Whoever is in both, or anyone while
-     * nothing but the voice goes out, may take everything; anyone else only the tracks named,
-     * so a picture published later reaches nobody before it is named here. Whoever is in
-     * neither gets nothing.
-     *
-     * @param pictures Whether a picture or its sound goes out, or is about to.
-     * @param micSid The microphone's track once published, else empty.
-     * @param pictureSids The pictures' and their sound's tracks published so far.
-     */
+    /** @brief The permissions to give the media server, as a voice channel needs them. */
     inline QVector<TrackPermission> trackPermissions(const QSet<quint64>& voiceAudience, const QSet<quint64>& pictureAudience,
                                                      bool pictures, const QString& micSid, const QStringList& pictureSids) {
         QVector<TrackPermission> out;

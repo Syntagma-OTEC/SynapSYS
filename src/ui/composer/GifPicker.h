@@ -2,12 +2,6 @@
  * @file GifPicker.h
  * @brief The GIF picker: favourites, trending, and search through KLIPY.
  * @author SashexSRB
- *
- * Opens above the composer like the emoji picker. Previews come through the
- * server (see GifService.h) and play only while they are on screen; a star
- * on each keeps it in this device's favourites (see GifFavorites.h). The
- * search box says whose results these are, as KLIPY asks of every app that
- * shows them.
  */
 
 #pragma once
@@ -31,10 +25,7 @@ class GifPicker : public synapsys::ui::PickerPopup {
     Q_OBJECT
 
 public:
-    /**
-     * @struct Choice
-     * @brief A GIF that was picked.
-     */
+    /** @brief A GIF that was picked. */
     struct Choice {
         bool    favorite = false; ///< From favourites, so its file is already here.
         QString key;              ///< Favourite hash, or KLIPY id.
@@ -42,24 +33,14 @@ public:
         QSize   size;             ///< In pixels.
     };
 
-    /**
-     * @brief Builds the picker, hidden.
-     * @param gifs Where search results and previews come from.
-     * @param parent The window.
-     */
+    /** @brief Builds the picker, hidden. */
     explicit GifPicker(synapsys::network::GifService* gifs, QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows the picker above a widget, right-aligned with it.
-     * @param anchor The composer.
-     */
+    /** @brief Shows the picker above a widget, right-aligned with it. */
     void popUp(QWidget* anchor);
 
 signals:
-    /**
-     * @brief A GIF was clicked, to be sent.
-     * @param choice The GIF.
-     */
+    /** @brief A GIF was clicked, to be sent. */
     void chosen(const GifPicker::Choice& choice);
 
 protected:

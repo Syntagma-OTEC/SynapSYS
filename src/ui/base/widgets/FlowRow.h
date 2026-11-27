@@ -15,16 +15,9 @@
 
 class FlowLayout;
 
-/**
- * @class FlowRow
- * @brief A widget whose FlowLayout's lines all get room.
- */
+/** @brief A widget whose FlowLayout's lines all get room. */
 class FlowRow : public QWidget {
 public:
-    /**
-     * @param parent Parent widget.
-     * @param spacing The gap between items, across and down.
-     */
     explicit FlowRow(QWidget* parent = nullptr, int spacing = 6);
 
     /** @brief Adds a widget after the ones already there. */

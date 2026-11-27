@@ -2,11 +2,6 @@
  * @file ServerHeader.h
  * @brief The server's name at the top of the left column, with the way into its settings.
  * @author SashexSRB
- *
- * Says which server the channels below belong to: its icon, or its initial
- * when it has none, and its name. At its right end, leaving the server; and
- * for an account that may administer anything on it, beside that, a gear
- * that opens the server's settings.
  */
 
 #pragma once
@@ -15,33 +10,20 @@
 
 class QToolButton;
 
-/**
- * @class ServerHeader
- * @brief Shows the connected server, and offers its settings to those who may change them.
- */
+/** @brief Shows the connected server, and offers its settings to those who may change them. */
 class ServerHeader : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds an empty header, its gear hidden.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds an empty header, its gear hidden. */
     explicit ServerHeader(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows a server.
-     * @param name Its name.
-     * @param iconBase64 Its icon as base64; empty for its initial instead.
-     */
+    /** @brief Shows a server. @p iconBase64: Its icon as base64; empty for its initial instead. */
     void setServer(const QString& name, const QString& iconBase64);
 
     /** @return The server's name. */
     QString name() const { return name_; }
 
-    /**
-     * @brief Shows the server's message under its name: the message of the day, or what was just broadcast.
-     * @param message As the server wrote it; empty for none, which leaves the name alone on its line.
-     */
+    /** @brief Shows the server's message under its name: the message of the day, or what was just broadcast. */
     void setMessage(const QString& message);
 
     /** @return The server's icon as base64; empty when it has none. */
@@ -53,10 +35,7 @@ public:
     /** @brief The saved servers' button in Disconnect's place (the switcher on the header), or Disconnect itself. */
     void setSwitcherShown(bool shown);
 
-    /**
-     * @brief Shows or hides the gear.
-     * @param visible true while the account may administer something.
-     */
+    /** @brief Shows or hides the gear. */
     void setSettingsVisible(bool visible);
 
     /** @brief Shown as a preview: no buttons, the name and message across the whole width. */

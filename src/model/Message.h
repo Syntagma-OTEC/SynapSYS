@@ -18,17 +18,11 @@
 #include <QVector>
 
 namespace synapsys::model {
-    /**
-     * @struct Reaction
-     * @brief One kind of reaction to a message, and everyone who chose it.
-     *
-     * The key is an emoji as text, or "c:" and a server emoji's id; see
-     * expressions::isReactionKey().
-     */
+    /** @brief One kind of reaction to a message, and everyone who chose it. */
     struct Reaction {
         QString          key;   ///< What was reacted with.
         QVector<quint64> users; ///< Who, in the order they did.
-        int count = 0;          ///< How many when no list of who comes (a Plexus Hub's count, 17g-5); 0: users.size().
+        int count = 0;          ///< How many when no list of who comes (a Plexus Hub's count); 0: users.size().
         bool operator==(const Reaction& o) const { return key == o.key && users == o.users && count == o.count; }
 
         /** @return How many reacted with it. */
@@ -36,7 +30,6 @@ namespace synapsys::model {
     };
 
     /**
-     * @class Message
      * @brief A chat message: who sent it, what it says, when, and where.
      *
      * Carries its own edited and deleted flags, so a client can render a
@@ -51,13 +44,7 @@ namespace synapsys::model {
      */
     class Message {
     public:
-        /**
-         * @brief Author of every message a reflex posts.
-         *
-         * No account has it: real ids are snowflakes, 1 is a deleted account's
-         * messages and 2 the console in the audit log. Who posted it is the
-         * reflex(), whose name and picture the server sends with the message.
-         */
+        /** @brief Author of every message a reflex posts. */
         static constexpr quint64 kReflexAuthorId = 3;
 
         /** @brief Most role mentions read of one message: no server has more roles. */
@@ -75,24 +62,11 @@ namespace synapsys::model {
         /** @brief Constructs an empty message. */
         Message() {}
 
-        /**
-         * @brief Constructs a Message with the given username and content. ID assigned later by server.
-         * @param username The name of the user who sent the message.
-         * @param content The text content of the message.
-         * @param channelId Channel the message belongs to, empty for none.
-         *
-         * The timestamp is set to now.
-         */
+        /** @brief Constructs a Message with the given username and content. */
         Message(const QString& username, const QString& content, QString channelId = "")
             : username_(username), content_(content), timestamp_(QDateTime::currentDateTimeUtc()), channelId_(channelId){}
 
-        /**
-         * @brief Constructs a Message with a specific timestamp.
-         * @param username The name of the user who sent the message.
-         * @param content The text content of the message.
-         * @param timestamp The timestamp of the message.
-         * @param channelId Optional channel ID where the message was sent.
-         */
+        /** @brief Constructs a Message with a specific timestamp. */
         Message(const QString& username, const QString& content, const QDateTime& timestamp, QString channelId = "")
             : username_(username), content_(content), timestamp_(timestamp), channelId_(channelId) {}
 
@@ -136,23 +110,10 @@ namespace synapsys::model {
         /** @return Whether the message has been withdrawn. */
         bool deleted() const { return deleted_; }
 
-        /**
-         * @return Whether the author could ping @everyone and @here when it was sent.
-         *
-         * Stamped by the server from the author's permissions in the channel,
-         * since the text itself is opaque to it. Without it every "@everyone"
-         * in the text is a plain word.
-         */
+        /** @return Whether the author could ping @everyone and @here when it was sent. */
         bool mentionEveryone() const { return mentionEveryone_; }
 
-        /**
-         * @return The roles this message may ping, out of the ones it mentions.
-         *
-         * Stamped by the server like mentionEveryone(): a role counts when it
-         * is mentionable, or when the author could ping everyone in the
-         * channel. A role the text mentions that is missing here is shown,
-         * and pings nobody.
-         */
+        /** @return The roles this message may ping, out of the ones it mentions. */
         QVector<quint64> mentionRoles() const { return mentionRoles_; }
 
         /** @return When it was pinned; invalid while it is not. */
@@ -175,7 +136,7 @@ namespace synapsys::model {
 
         /**
          * @return Empty for a message; "pin" for the notice of a pin; "poll" or "form" for a card;
-         *         "post", "forum" or "media" for an announcement, a forum post or a media item.
+         * "post", "forum" or "media" for an announcement, a forum post or a media item.
          */
         QString kind() const { return kind_; }
 
@@ -188,12 +149,7 @@ namespace synapsys::model {
         /** @return The hash of the reflex's picture; empty for the standard one. */
         QString personaPicture() const { return personaPicture_; }
 
-        /**
-         * @brief Marks the message as a reflex's, under its name and picture.
-         * @param id The reflex.
-         * @param name Its name.
-         * @param picture Its picture's hash; empty for the standard one.
-         */
+        /** @brief Marks the message as a reflex's, under its name and picture. */
         void setReflex(const QString& id, const QString& name, const QString& picture) {
             reflexId_ = id;
             personaName_ = shownName(name);
@@ -223,10 +179,7 @@ namespace synapsys::model {
         /** @return Whether it is a notice the server wrote, with no text of its own. */
         bool isNotice() const { return kind_ == QLatin1String("pin"); }
 
-        /**
-         * @brief Where a forward came from, as the server checked it (model/Forward.h).
-         * @return The stamp; empty for a message that is not a forward.
-         */
+        /** @brief Where a forward came from, as the server checked it (model/Forward.h). */
         const QJsonObject& forward() const { return forward_; }
 
         /** @brief Stamps it as a forward; see forward(). */
@@ -234,7 +187,7 @@ namespace synapsys::model {
 
         /**
          * @brief What a copy made when a thread became a forum post says about it: {files} it left in the
-         *        thread, and on the post {channelId, threadId, by} it came from. Empty for anything else.
+         * thread, and on the post {channelId, threadId, by} it came from. Empty for anything else.
          */
         const QJsonObject& moved() const { return moved_; }
         void setMoved(const QJsonObject& moved) { moved_ = moved; }
@@ -290,20 +243,13 @@ namespace synapsys::model {
         /** @param roles The roles the message may ping; see mentionRoles(). */
         void setMentionRoles(const QVector<quint64>& roles) { mentionRoles_ = roles; }
 
-        /**
-         * @brief Pins or unpins it.
-         * @param at When it was pinned; invalid to unpin.
-         * @param by Who pinned it.
-         */
+        /** @brief Pins or unpins it. */
         void setPinned(const QDateTime& at, quint64 by) { pinnedAt_ = at; pinnedBy_ = at.isValid() ? by : 0; }
 
         /** @param reactions Its reactions; see reactions(). */
         void setReactions(const QVector<Reaction>& reactions) { reactions_ = reactions; }
 
-        /**
-         * @brief Adds or takes back one person's reaction.
-         * @return Whether anything changed.
-         */
+        /** @brief Adds or takes back one person's reaction. @return Whether anything changed. */
         bool setReaction(const QString& key, quint64 user, bool on) {
             for (int i = 0; i < reactions_.size(); ++i) {
                 Reaction& r = reactions_[i];
@@ -320,17 +266,10 @@ namespace synapsys::model {
             return true;
         }
 
-        /**
-         * @brief Makes it a notice, a card, a post or an item; see kind().
-         * @param kind See kind(); empty for a message.
-         * @param target See target().
-         */
+        /** @brief Makes it a notice, a card, a post or an item; see kind(). @p kind: See kind(); empty for a message. */
         void setKind(const QString& kind, const QString& target) { kind_ = kind; target_ = target; }
 
-        /**
-         * @brief Serialises the message for transport.
-         * @return The message as a JSON object.
-         */
+        /** @brief Serialises the message for transport. @return The message as a JSON object. */
         QJsonObject toJsonObject() const {
             QJsonObject obj;
             obj["id"] = id_;
@@ -385,19 +324,12 @@ namespace synapsys::model {
             return obj;
         }
 
-        /**
-         * @brief Converts the message to a JSON-formatted QByteArray
-         * @return Compact JSON, suitable for sending or storing.
-         */
+        /** @brief Converts the message to a JSON-formatted QByteArray @return Compact JSON, suitable for sending or storing. */
         QByteArray toJson() const {
             return QJsonDocument(toJsonObject()).toJson(QJsonDocument::Compact);
         }
 
-        /**
-         * @brief Creates a Message object from a JSON-formatted QByteArray
-         * @param json The JSON data representing a message.
-         * @return The message. Invalid or incomplete JSON yields defaults.
-         */
+        /** @brief Creates a Message object from a JSON-formatted QByteArray */
         static Message fromJson(const QByteArray& json) {
             QJsonDocument doc = QJsonDocument::fromJson(json);
             if (!doc.isNull() && doc.isObject()) {
@@ -406,14 +338,7 @@ namespace synapsys::model {
             return Message();
         }
 
-        /**
-         * @brief Creates a Message object directly from an already-parsed QJsonObject.
-         * @param obj The JSON object representing a message.
-         * @return The message. Missing fields yield defaults.
-         *
-         * Preferred over fromJson() when the object is already parsed, such as
-         * an element of a QJsonArray: it avoids a serialise and reparse.
-         */
+        /** @brief Creates a Message object directly from an already-parsed QJsonObject. */
         static Message fromJsonObject(const QJsonObject& obj) {
             Message msg;
             msg.id_ = obj["id"].toString();
@@ -507,10 +432,7 @@ namespace synapsys::model {
             return msg;
         }
 
-        /**
-         * @brief Formats the message as a human-readable string.
-         * @return A string in the format "username - dd.MM.yyyy at HH:mm: content"
-         */
+        /** @brief Formats the message as a human-readable string. */
         QString toFormattedString() const {
             // One call: a name holding "%3" must not pull the content into its place.
             return QString("%1 - %2: %3")

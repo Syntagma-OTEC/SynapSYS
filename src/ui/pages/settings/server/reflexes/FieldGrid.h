@@ -22,10 +22,7 @@ namespace synapsys::ui::reflexes {
     /** @brief The narrowest a column of fields is, in pixels. */
     inline constexpr int kMinColumn = 168;
 
-    /**
-     * @class FieldGridLayout
-     * @brief Equal columns, each at least kMinColumn wide, as many as fit; an item may take the whole row.
-     */
+    /** @brief Equal columns, each at least kMinColumn wide, as many as fit; an item may take the whole row. */
     class FieldGridLayout : public QLayout {
     public:
         explicit FieldGridLayout(QWidget* parent, int columnGap = 12, int rowGap = 10);
@@ -39,7 +36,7 @@ namespace synapsys::ui::reflexes {
 
         /**
          * @brief Adds a checkbox. Beside fields it takes a cell, level with their boxes; otherwise it flows with the
-         *        checkboxes next to it in one row, wrapping when the room runs out.
+         * checkboxes next to it in one row, wrapping when the room runs out.
          */
         void addCheck(QWidget* widget);
 
@@ -71,24 +68,14 @@ namespace synapsys::ui::reflexes {
         int rowGap_;
     };
 
-    /**
-     * @class FieldGrid
-     * @brief A card's body: labelled fields in a FieldGridLayout.
-     */
+    /** @brief A card's body: labelled fields in a FieldGridLayout. */
     class FieldGrid : public QWidget {
         Q_OBJECT
     public:
         /** @param compact Less space between fields: for a card inside a card. */
         explicit FieldGrid(QWidget* parent = nullptr, bool compact = false);
 
-        /**
-         * @brief Adds a field: its name above it, then its box.
-         * @param label The name; empty for a checkbox, which carries its own words and takes a row of its own.
-         * @param control The box. Its width follows the column, whatever it asks for.
-         * @param full Whether it takes the whole row: a text box, a long list.
-         * @param counter Set to the small note at the right of the name ("46 / 2000"), when asked for.
-         * @return The field, name and box together.
-         */
+        /** @brief Adds a field: its name above it, then its box. @return The field, name and box together. */
         QWidget* addField(const QString& label, QWidget* control, bool full = false, QLabel** counter = nullptr);
 
         /** @brief Adds a widget as it is, in one cell or the whole row. */

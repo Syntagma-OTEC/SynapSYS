@@ -38,25 +38,14 @@ namespace synapsys::controller {
     class MessageController;
     class ThreadController;
 
-    /**
-     * @class ChannelViewersController
-     * @brief Asks who can see the open channel, and filters the members list by the answer.
-     */
+    /** @brief Asks who can see the open channel, and filters the members list by the answer. */
     class ChannelViewersController : public QObject {
         Q_OBJECT
     public:
         /** @brief The least time between two requests asked for by changes rather than by opening. */
         static constexpr int kRefreshDelayMs = 500;
 
-        /**
-         * @brief Builds the controller.
-         * @param ui The chat page's widgets: the members list.
-         * @param messageController The server's answers and what it says changed.
-         * @param socketManager The connection to the server.
-         * @param session What is open.
-         * @param threads The thread open beside its channel.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller. */
         ChannelViewersController(Ui::ChatPage* ui, MessageController* messageController,
                                  network::SocketManager* socketManager, session::ClientSession* session,
                                  ThreadController* threads, QObject* parent = nullptr);
@@ -77,11 +66,7 @@ namespace synapsys::controller {
         /** @brief Asks again once the burst of changes it is part of is over. */
         void askLater();
 
-        /**
-         * @brief Filters the list by the server's answer, if it is for what is open.
-         * @param channelId The channel or thread the answer is for, as asked.
-         * @param answer The answer.
-         */
+        /** @brief Filters the list by the server's answer, if it is for what is open. */
         void onAnswer(const QString& channelId, const QJsonObject& answer);
 
         /** @brief Shows everyone, as for a conversation, and forgets what was asked. */

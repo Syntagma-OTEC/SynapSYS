@@ -13,10 +13,7 @@
 
 namespace synapsys::controller {
 
-    /**
-     * @class RolesChannelController
-     * @brief Shows the open Roles channel and sends what is done in it. The server decides every pick.
-     */
+    /** @brief Shows the open Roles channel and sends what is done in it. The server decides every pick. */
     class RolesChannelController : public ChannelTypeController {
         Q_OBJECT
     public:

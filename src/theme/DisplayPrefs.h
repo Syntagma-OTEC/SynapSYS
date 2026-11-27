@@ -2,14 +2,6 @@
  * @file DisplayPrefs.h
  * @brief How large the app and its text are, how dense messages are, and whether things move.
  * @author SashexSRB
- *
- * Kept on this device. The app scale is Qt's own and is read once, before the
- * application starts, so a change waits for a restart; the text size, the
- * density and reduce motion change at once.
- *
- * With reduce motion on, every animated picture shows its first frame. A
- * part of the UI that knows where the pointer is opens a Play scope while it
- * draws what is under it, and only that plays.
  */
 
 #pragma once
@@ -20,10 +12,7 @@ class QString;
 
 namespace synapsys::theme {
 
-    /**
-     * @class DisplayPrefs
-     * @brief The display settings, and the one switch every animated picture asks.
-     */
+    /** @brief The display settings, and the one switch every animated picture asks. */
     class DisplayPrefs : public QObject {
         Q_OBJECT
     public:
@@ -45,21 +34,10 @@ namespace synapsys::theme {
         /** @return The one instance. */
         static DisplayPrefs& instance();
 
-        /**
-         * @brief Sets QT_SCALE_FACTOR from the saved app scale, unless the environment already has one.
-         *
-         * Called in main() before the application exists, which is the only
-         * time Qt reads it.
-         */
+        /** @brief Sets QT_SCALE_FACTOR from the saved app scale, unless the environment already has one. */
         static void applyAppScaleBeforeStart();
 
-        /**
-         * @brief Takes back the QT_SCALE_FACTOR set before the start, once Qt has read it.
-         *
-         * Called in main() right after the application exists. Left in place,
-         * it would pass to every process started from here: a restart would
-         * keep the old scale, and a file manager opened from here would scale too.
-         */
+        /** @brief Takes back the QT_SCALE_FACTOR set before the start, once Qt has read it. */
         static void forgetAppScaleEnvironment();
 
         /** @return The app scale saved for the next start, in percent. */
@@ -97,12 +75,7 @@ namespace synapsys::theme {
         /** @return Whether an animated picture drawn now shows only its first frame. */
         static bool frozen();
 
-        /**
-         * @class Play
-         * @brief While it lives, animated pictures drawn play even with reduce motion on.
-         *
-         * Opened around the drawing of what the pointer is over. GUI thread only.
-         */
+        /** @brief While it lives, animated pictures drawn play even with reduce motion on. */
         class Play {
         public:
             /** @param on Whether this scope lets pictures play; false leaves things as they are. */

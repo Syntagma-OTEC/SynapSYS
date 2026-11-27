@@ -38,7 +38,6 @@ class SavedController;
 class UiController;
 
 /**
- * @class NotesController
  * @brief Shows a notebook as a conversation is shown, and does in the notebook what the composer and menus ask.
  *
  * A notebook is shown in the same message list, by the same delegate, as a
@@ -81,11 +80,7 @@ public:
         QString icon;   ///< Base64; empty for none.
     };
 
-    /**
-     * @brief What a message saved to a notebook is told of it.
-     * @param saved Reads a message as the Saved page does: where it is, who wrote it, when.
-     * @param server The server this is on.
-     */
+    /** @brief What a message saved to a notebook is told of it. */
     void setSources(SavedController* saved, std::function<Server()> server);
 
     /** @return @p base64's picture, its first frame, cut square and made small, as PNG in base64; empty if it is none. */

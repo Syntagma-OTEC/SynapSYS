@@ -1,11 +1,7 @@
 /**
  * @file SearchController.h
- * @brief The search panel: reads what is typed, suggests how to finish a filter, and shows what the open place's
- *        SearchSource finds (this server's channels, the open conversation, an open Plexus Hub).
+ * @brief The search panel: reads what is typed, suggests how to finish a filter, and shows what the open place's SearchSource finds (this server's channels, the open conversation, an open Plexus Hub).
  * @author SashexSRB
- *
- * A search runs a moment after typing stops, or at once on Return. Every place understands the same words and
- * filters; each source says which filters it offers and what it refuses.
  */
 
 #pragma once
@@ -34,10 +30,7 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class SearchController
-     * @brief Runs searches in the open place and shows what they find.
-     */
+    /** @brief Runs searches in the open place and shows what they find. */
     class SearchController : public QObject {
         Q_OBJECT
     public:

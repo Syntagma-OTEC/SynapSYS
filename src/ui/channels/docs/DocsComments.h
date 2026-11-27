@@ -20,10 +20,7 @@ class QLabel;
 class QPlainTextEdit;
 class QPushButton;
 
-/**
- * @class DocsCommentDialog
- * @brief A comment on selected text, a reply to a thread, or a change to suggest for selected text.
- */
+/** @brief A comment on selected text, a reply to a thread, or a change to suggest for selected text. */
 class DocsCommentDialog : public QDialog {
     Q_OBJECT
 public:
@@ -49,10 +46,7 @@ private:
     QPushButton* send_ = nullptr;
 };
 
-/**
- * @class DocsThreadCard
- * @brief One thread in the Comments tab: the text it is about, the comment, its replies, and what may be done.
- */
+/** @brief One thread in the Comments tab: the text it is about, the comment, its replies, and what may be done. */
 class DocsThreadCard : public QFrame {
     Q_OBJECT
 public:

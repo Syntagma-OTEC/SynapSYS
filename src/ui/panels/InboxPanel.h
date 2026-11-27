@@ -1,7 +1,6 @@
 /**
  * @file InboxPanel.h
- * @brief The inbox in the right column: recent messages that ping the account, newest first, each a card to jump to;
- *        and, on its second page, the messages the account saved.
+ * @brief The inbox in the right column: recent messages that ping the account, newest first, each a card to jump to; and, on its second page, the messages the account saved.
  * @author SashexSRB
  */
 

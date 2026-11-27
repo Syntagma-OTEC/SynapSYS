@@ -26,13 +26,7 @@ namespace synapsys::ui {
     class SettingsCard;
     class SettingsRow;
 
-    /**
-     * @class PrivacySection
-     * @brief The blocked list, with search and Unblock, the placeholder-or-hidden choice, and what a block does.
-     *
-     * The list is the server's, as BlockedUsers holds it, and follows it as it
-     * changes on any device; names and pictures come from the member list.
-     */
+    /** @brief The blocked list, with search and Unblock, the placeholder-or-hidden choice, and what a block does. */
     class PrivacySection : public SettingsSection {
         Q_OBJECT
 
@@ -55,18 +49,10 @@ namespace synapsys::ui {
         /** @brief Says everything again in the current language. */
         void retranslate() override;
 
-        /**
-         * @brief Shows the account's Apoptosis Code as the server last said, and whether the server arms it.
-         * @param state {state, own, usedMs}; see SocketManager::apoptosisState().
-         * @param armed Whether this server's codes are armed.
-         */
+        /** @brief Shows the account's Apoptosis Code as the server last said, and whether the server arms it. */
         void setApoptosis(const QJsonObject& state, bool armed);
 
-        /**
-         * @brief Shows the app lock's settings for this account on this device.
-         * @param on Whether the lock is on.
-         * @param minutes Its idle time; 0 for only when the app starts.
-         */
+        /** @brief Shows the app lock's settings for this account on this device. */
         void setAppLock(bool on, int minutes);
 
         /** @brief Puts a card after the app lock's, before the blocked list. */
@@ -85,11 +71,7 @@ namespace synapsys::ui {
         /** @brief "Remove" on the extra sign-in a used code left. */
         void removeExtraRequested();
 
-        /**
-         * @brief The app lock was switched, or its idle time chosen.
-         * @param on Whether the lock is on.
-         * @param minutes Its idle time.
-         */
+        /** @brief The app lock was switched, or its idle time chosen. */
         void appLockChanged(bool on, int minutes);
 
     private:

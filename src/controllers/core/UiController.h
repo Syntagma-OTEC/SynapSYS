@@ -2,11 +2,6 @@
  * @file UiController.h
  * @brief Owns the widgets, the view models, and page switching.
  * @author SashexSRB
- *
- * Sits between the interface and the rest of the application: configures the
- * widgets Qt Designer produced, owns the models the views read, switches
- * between the authentication and chat pages, and turns user actions into
- * signals the controllers act on.
  */
 
 
@@ -70,14 +65,7 @@ namespace synapsys::controller {
     class TemplateImportController;
     class ReflexController;
 
-    /**
-     * @class UiController
-     * @brief Manages UI initialization, state transitions, and UI-related models.
-     *
-     * Configures the widgets Qt Designer created, owns the models the message,
-     * user and channel views read, handles page transitions, and emits signals
-     * for user interactions such as login, disconnect or channel edits.
-     */
+    /** @brief Manages UI initialization, state transitions, and UI-related models. */
     class HomeMenuRules;
     class HomeMemberSource;
     class MemberSource;
@@ -87,30 +75,16 @@ namespace synapsys::controller {
         friend class HomeMenuRules;
         friend class HomeMemberSource;
     public:
-        /**
-         * @brief Sets up the models and views of both pages and switches between them.
-         * @param loginPage The page before a login.
-         * @param chatPage The page for a login.
-         * @param mainWindow The application's main window.
-         * @param themeManager Owns theme discovery and application.
-         * @param translationManager Owns language discovery and application.
-         * @param parent Qt parent object.
-         */
+        /** @brief Sets up the models and views of both pages and switches between them. */
         explicit UiController(LoginPage* loginPage, ChatPage* chatPage, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent = nullptr);
 
         /** @brief Releases the models this controller allocated. */
         ~UiController();
 
-        /**
-         * @brief The login page.
-         * @return The page, owned by the stacked widget.
-         */
+        /** @brief The login page. @return The page, owned by the stacked widget. */
         LoginPage* loginPage() const { return loginPage_; }
 
-        /**
-         * @brief The chat page.
-         * @return The page, owned by the stacked widget.
-         */
+        /** @brief The chat page. @return The page, owned by the stacked widget. */
         ChatPage* chatPage() const { return chatPage_; }
 
         /** @brief Asks for someone to be blocked or unblocked; see blockChangeRequested(). */
@@ -119,37 +93,22 @@ namespace synapsys::controller {
         /** @brief The same by store key, for a linked server's person too; see blockKeyChangeRequested(). */
         void requestBlockChangeKey(const QString& peerKey, bool block) { if (!peerKey.isEmpty()) emit blockKeyChangeRequested(peerKey, block); }
 
-        /**
-         * @brief The pages open over the login or chat page.
-         * @return The stack, owned by the stacked widget.
-         */
+        /** @brief The pages open over the login or chat page. @return The stack, owned by the stacked widget. */
         ui::PageStack* pages() const { return pages_; }
 
-        /**
-         * @brief The model backing the users tree.
-         * @return The model, owned here.
-         */
+        /** @brief The model backing the users tree. @return The model, owned here. */
         UsersTreeModel* getUsersTreeModel() const { return usersTreeModel; }
 
         /** @return This server's roster as the members column lists it (MemberListController). */
         MemberSource* homeMembers() const { return homeMembers_; }
 
-        /**
-         * @brief The model backing the message view.
-         * @return The model, owned here.
-         */
+        /** @brief The model backing the message view. @return The model, owned here. */
         UiMessageModel* getMessageModel() const;
 
-        /**
-         * @brief The model backing the channel tree.
-         * @return The model, owned here.
-         */
+        /** @brief The model backing the channel tree. @return The model, owned here. */
         QStandardItemModel* getChannelModel() const;
 
-        /**
-         * @brief The model backing the server settings' Members section.
-         * @return The model, owned here.
-         */
+        /** @brief The model backing the server settings' Members section. @return The model, owned here. */
         AdminUserModel* getAdminUserModel() const { return adminUserModel; }
 
         /** @return Owns theme discovery and application. */
@@ -158,16 +117,10 @@ namespace synapsys::controller {
         /** @return Owns language discovery and application. */
         TranslationManager* getTranslationManager() const { return translationManager; }
 
-        /**
-         * @brief Records who is logged in, so the views can tell self from others.
-         * @param id The logged-in account's user id.
-         */
+        /** @brief Records who is logged in, so the views can tell self from others. */
         void setCurrentUserId(qint64 id) { currentUserId_ = id; }
 
-        /**
-         * @brief Records the logged-in account's display name.
-         * @param u The username.
-         */
+        /** @brief Records the logged-in account's display name. */
         void setCurrentUsername(const QString& u) { currentUsername_ = u; }
 
         /**
@@ -179,11 +132,7 @@ namespace synapsys::controller {
         /** @brief Offers the server settings as far as the session's permissions allow. */
         void updateAdminAccess();
 
-        /**
-         * @brief Shows which server is connected, at the top of the left column.
-         * @param name Its name.
-         * @param iconBase64 Its icon as base64; empty for none.
-         */
+        /** @brief Shows which server is connected, at the top of the left column. @p iconBase64: Its icon as base64; empty for none. */
         void setServerIdentity(const QString& name, const QString& iconBase64);
 
         /** @return The server's still picture as it is shown now; empty for none. */
@@ -192,10 +141,7 @@ namespace synapsys::controller {
         /** @brief The connected server's message of the day: under its name, and for its owner to change. */
         void setServerMotd(const QString& motd);
 
-        /**
-         * @brief The connected server's animated picture, shown instead of its still one where the header plays it.
-         * @param gifBase64 The GIF; empty for none.
-         */
+        /** @brief The connected server's animated picture, shown instead of its still one where the header plays it. */
         void setServerAnimatedPicture(const QString& gifBase64);
 
         /** @brief Whether the connected server's Apoptosis Codes are armed, for Server Settings › Security. */
@@ -204,14 +150,7 @@ namespace synapsys::controller {
         /** @brief Heads @p picker's server emoji with the connected server, now and whenever it changes. */
         void followServerIdentity(EmojiPicker* picker);
 
-        /**
-         * @brief Makes a list of messages behave as the channel's does: drawn, hovered, clicked and right-clicked the same way.
-         * @param view The list.
-         * @param model What it shows.
-         * @param composer Where its replies are written; whether it is enabled says whether one may reply.
-         * @param channel The channel whose permissions hold in it, as it is now.
-         * @param main Whether it is the channel's own list, which alone pins and selects several messages.
-         */
+        /** @brief Makes a list of messages behave as the channel's does: drawn, hovered, clicked and right-clicked the same way. */
         void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
                              std::function<quint64()> channel, bool main = false);
 
@@ -221,84 +160,43 @@ namespace synapsys::controller {
         /** @brief Shows @p model (bindMessageList()'s or addListModel()'s) in @p view, with its delegate; nullptr for its own. */
         void showListModel(UiMessageView* view, UiMessageModel* model);
 
-        /**
-         * @brief Lets something else add to a bound list's message menu.
-         * @param extend Given the menu and the message it is for, before the actions for moderators.
-         */
+        /** @brief Lets something else add to a bound list's message menu. */
         void setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend);
 
-        /**
-         * @brief More for a member's context menu: on their card, and in the members list.
-         * @param extend Adds to the menu for a member, by id.
-         */
+        /** @brief More for a member's context menu: on their card, and in the members list. */
         void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
 
-        /**
-         * @brief The first entries of a channel's or a category's menu in the channel list.
-         *
-         * For entries anyone may use, such as marking as read; the editing ones for
-         * those who manage channels follow them.
-         *
-         * @param lead Adds to the menu for the row, a category or a channel.
-         */
+        /** @brief The first entries of a channel's or a category's menu in the channel list. */
         void setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead);
 
         /** @return The composer the emoji picker was last opened from, where what it picks goes. */
         DynQTextEdit* emojiTarget() const { return currentEmojiTarget; }
 
-        /**
-         * @brief The server applied a channel batch; the open settings page takes its new ids.
-         * @param mappings Temporary ids to the ones the server gave them.
-         */
+        /** @brief The server applied a channel batch; the open settings page takes its new ids. */
         void onChannelBatchApplied(const QHash<QString, uint64_t>& mappings);
 
         /** @brief The server refused a channel batch; the settings page lets it be fixed. */
         void onChannelBatchFailed();
 
-        /**
-         * @brief Shows recovery details the one time they can be seen, over whatever is open.
-         *
-         * A newer set replaces one still shown, since it is what works now.
-         *
-         * @param page The page, which the page stack takes ownership of.
-         */
+        /** @brief Shows recovery details the one time they can be seen, over whatever is open. */
         void showRecoveryDetails(synapsys::ui::Page* page);
 
-        /**
-         * @brief Opens the server settings at one section, or brings them forward there.
-         * @param section Which one; the first this account may see if not that.
-         */
+        /** @brief Opens the server settings at one section, or brings them forward there. */
         void openServerSettingsAt(ServerSettingsPage::Section section);
 
-        /**
-         * @brief Gives the server settings' Template section the controller that imports.
-         * @param importer Lives as long as this.
-         */
+        /** @brief Gives the server settings' Template section the controller that imports. */
         void setTemplateImporter(TemplateImportController* importer) { templateImporter_ = importer; }
 
         /** @brief The reflexes' controller, which the Reflexes section talks to. */
         void setReflexController(ReflexController* reflexes) { reflexController_ = reflexes; }
 
-        /**
-         * @brief The server answered a role change; forwarded to the server settings if open.
-         * @param success Whether it was applied.
-         * @param action Which change.
-         * @param roleId The role concerned.
-         * @param error The translated reason when refused.
-         */
+        /** @brief The server answered a role change; forwarded to the server settings if open. */
         void onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
 
-        /**
-         * @brief The server minted an invite; shown in the server settings if open.
-         * @param code The code.
-         * @param expiresAt When it stops working.
-         */
+        /** @brief The server minted an invite; shown in the server settings if open. */
         void onInviteCreated(const QString& code, const QString& expiresAt);
 
-        /**
-         * @brief The server refused to mint an invite.
-         * @param error The translated reason.
-         */
+        /** @brief The server refused to mint an invite. */
         void onInviteCreateFailed(const QString& error);
 
         /** @brief Whether invites are paused, for the Invites page. */
@@ -313,29 +211,16 @@ namespace synapsys::controller {
         /** @brief Withdrawing an invite was refused, for the Invites page. */
         void onInviteRevokeFailed(const QString& error);
 
-        /**
-         * @brief A page of the audit log arrived; shown in the server settings if open.
-         * @param response As the server sent it.
-         */
+        /** @brief A page of the audit log arrived; shown in the server settings if open. */
         void onAuditLogReceived(const QJsonObject& response);
 
-        /**
-         * @brief A Plexus frame arrived; passed to Server Settings › Plexus if the page is open.
-         * @param magic Which; see MessageController::plexusFrame().
-         * @param obj As the server sent it.
-         */
+        /** @brief A Plexus frame arrived; passed to Server Settings › Plexus if the page is open. */
         void onPlexusFrame(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief The server's settings arrived; shown in the server settings if open.
-         * @param settings Name to {value, min, max, default}.
-         */
+        /** @brief The server's settings arrived; shown in the server settings if open. @p settings: Name to {value, min, max, default}. */
         void onServerSettings(const QJsonObject& settings);
 
-        /**
-         * @brief A change to a server setting was refused.
-         * @param error The translated reason.
-         */
+        /** @brief A change to a server setting was refused. */
         void onServerSettingRefused(const QString& error);
 
         /** @brief Saving the server's profile went through. */
@@ -351,27 +236,16 @@ namespace synapsys::controller {
         void onImagesStored();
 
     public slots:
-        /**
-         * @brief Opens a member's card beside what was clicked elsewhere, as a call's person menu.
-         * @param userId The member.
-         * @param anchor What was clicked, on screen.
-         */
+        /** @brief Opens a member's card beside what was clicked elsewhere, as a call's person menu. */
         void showMemberCard(quint64 userId, const QRect& anchor) { showCardFor(userId, anchor); }
 
-        /**
-         * @brief A member's card from elsewhere (a Plexus Hub's lists, 17h-fix), beside @p anchor or to its left.
-         * @return false when the roster does not hold them (nothing shown).
-         */
+        /** @brief A member's card from elsewhere (a Plexus Hub's lists), beside @p anchor or to its left. */
         bool showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf);
 
         /** @brief The one card, for someone this roster may not hold. */
         void showCardAt(const MemberCard::Info& info, const QRect& anchor, bool leftOf);
 
-        /**
-         * @brief Opens a link from a message, asking first when it is not what it says.
-         * @param href Where it goes.
-         * @param text What the message showed.
-         */
+        /** @brief Opens a link from a message, asking first when it is not what it says. */
         void openMessageLink(const QString& href, const QString& text);
 
         /** @brief Switches to the chat page and enables its controls. */
@@ -380,24 +254,13 @@ namespace synapsys::controller {
         /** @brief Switches to the authentication page and hides chat controls. */
         void showAuthUI();
 
-        /**
-         * @brief Ends what the session showed, for a switch to another saved server: the chat page stays.
-         *
-         * As showAuthUI() leaves things, but on the chat page, with the channel
-         * and member lists emptied for the other server's.
-         */
+        /** @brief Ends what the session showed, for a switch to another saved server: the chat page stays. */
         void showSwitchingUI();
 
-        /**
-         * @brief Turns the message view's multi-select mode on or off.
-         * @param active true to start choosing messages.
-         */
+        /** @brief Turns the message view's multi-select mode on or off. */
         void setBulkSelectModeActive(bool active);
 
-        /**
-         * @brief Whether multi-select mode is on.
-         * @return true while messages are being chosen.
-         */
+        /** @brief Whether multi-select mode is on. @return true while messages are being chosen. */
         bool bulkSelectModeActive() const { return bulkModeActive_; }
 
     signals:
@@ -422,10 +285,7 @@ namespace synapsys::controller {
         /** @brief The user settings were asked for, from the sidebar or the account's own card. */
         void editProfileActionTriggered();
 
-        /**
-         * @brief An emoji was picked.
-         * @param shortcode The emoji's shortcode.
-         */
+        /** @brief An emoji was picked. */
         void emojiSelected(const QString &shortcode);
 
         /** @brief One of the server's emoji was chosen in the composer's picker. */
@@ -434,22 +294,13 @@ namespace synapsys::controller {
         /** @brief One of the server's stickers was chosen, to be sent at once. */
         void stickerSelected(quint64 id);
 
-        /**
-         * @brief A channel structure change should be sent to the server.
-         * @param payload The serialised channel update.
-         */
+        /** @brief A channel structure change should be sent to the server. */
         void requestChannelUpdate(const QByteArray &payload);
 
-        /**
-         * @brief The user asked to edit a message.
-         * @param index The message to edit.
-         */
+        /** @brief The user asked to edit a message. */
         void editMessageRequested(const QModelIndex& index);
 
-        /**
-         * @brief The user asked to reply to a message.
-         * @param index The message to reply to.
-         */
+        /** @brief The user asked to reply to a message. */
         void replyMessageRequested(const QModelIndex& index);
 
         /** @brief A thread is to start from a channel's message. */
@@ -467,17 +318,10 @@ namespace synapsys::controller {
         /** @brief "Edit post" was chosen on a post of this account's. */
         void postEditRequested(const QModelIndex& index);
 
-        /**
-         * @brief The user asked to delete a message.
-         * @param index The message to delete.
-         */
+        /** @brief The user asked to delete a message. */
         void deleteMessageRequested(const QModelIndex& index, bool confirm = true);
 
-        /**
-         * @brief The user asked to pin or unpin a message.
-         * @param messageId The message.
-         * @param pin true to pin, false to unpin.
-         */
+        /** @brief The user asked to pin or unpin a message. */
         void pinMessageRequested(const QString& messageId, bool pin);
 
         /** @brief "Save message" or "Remove from saved" was picked on a message. */
@@ -495,33 +339,19 @@ namespace synapsys::controller {
         /** @brief "Forward" was picked on a message. */
         void forwardMessageRequested(const QModelIndex& index);
 
-        /**
-         * @brief A channel message is to become an item of the list @p listId: its words, and where it is, to go back to.
-         */
+        /** @brief A channel message is to become an item of the list @p listId: its words, and where it is, to go back to. */
         void addToListRequested(quint64 listId, const QString& channelId, const QString& messageId, const QString& words);
 
-        /**
-         * @brief Something to react to a message with is to be chosen, from its context menu.
-         * @param index The message.
-         * @param anchor Where the menu was opened, in global coordinates.
-         */
+        /** @brief Something to react to a message with is to be chosen, from its context menu. */
         void reactionPickerRequested(const QModelIndex& index, const QRect& anchor);
 
         /** @brief A reaction chip of another place's list clicked: on or off. */
         void reactionToggleRequested(const QModelIndex& index, const QString& key);
 
-        /**
-         * @brief A reaction is to be taken off a message for everyone, from its chip's context menu.
-         * @param messageId The message.
-         * @param key The reaction.
-         */
+        /** @brief A reaction is to be taken off a message for everyone, from its chip's context menu. */
         void reactionClearRequested(const QString& messageId, const QString& key);
 
-        /**
-         * @brief A channel is to be unread again from a message on, from its context menu.
-         * @param channelId The channel.
-         * @param messageId The first message to call unread.
-         */
+        /** @brief A channel is to be unread again from a message on, from its context menu. */
         void markUnreadRequested(const QString& channelId, const QString& messageId);
 
         /** @brief The keyboard shortcuts sheet is to open, from the self panel's menu. */
@@ -530,12 +360,7 @@ namespace synapsys::controller {
         /** @brief "Share my contact" from the self panel's menu. */
         void shareContactRequested();
 
-        /**
-         * @brief The user asked for a moderation action.
-         * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
-         * @param userId Who it is aimed at.
-         * @param roleId The role, for role actions; empty otherwise.
-         */
+        /** @brief The user asked for a moderation action. @p roleId: The role, for role actions; empty otherwise. */
         void requestUserManagementAction(const QString& action, const QString& userId, const QString& roleId);
 
         /** @brief The user asked to time a member out; see MembersSection::requestTimeout(). */
@@ -556,29 +381,16 @@ namespace synapsys::controller {
         /** @brief The user asked to withdraw an invite code. */
         void requestInviteRevoke(const QString& code);
 
-        /**
-         * @brief The user asked for a role change.
-         * @param body The request as the server reads it.
-         */
+        /** @brief The user asked for a role change. */
         void requestRoleManage(const QJsonObject& body);
 
-        /**
-         * @brief The user asked for an invite code.
-         * @param hours How long it should be redeemable for.
-         */
+        /** @brief The user asked for an invite code. */
         void requestInviteCreate(int hours);
 
-        /**
-         * @brief The user asked for a page of the audit log.
-         * @param query See SocketManager::sendAuditLogRequest().
-         */
+        /** @brief The user asked for a page of the audit log. */
         void requestAuditLog(const QJsonObject& query);
 
-        /**
-         * @brief Server Settings › Plexus sends a request about links.
-         * @param magic One of the MAGIC_PLEXUS_* client frames.
-         * @param body Its payload.
-         */
+        /** @brief Server Settings › Plexus sends a request about links. */
         void requestPlexus(quint32 magic, const QJsonObject& body);
 
         /** @brief Settings › Plexus › Hubs sends a request: SocketManager::sendHubRequest. */
@@ -587,11 +399,7 @@ namespace synapsys::controller {
         /** @brief The server settings page wants the server's settings. */
         void requestServerSettings();
 
-        /**
-         * @brief The user saved a server setting.
-         * @param name The setting.
-         * @param value Its new value.
-         */
+        /** @brief The user saved a server setting. */
         void requestServerSettingUpdate(const QString& name, int value);
 
         /** @brief The owner saved the server's profile: {name?, motd?, picture?, still?}. */
@@ -604,77 +412,37 @@ namespace synapsys::controller {
         /** @brief Removes one. */
         void requestExpressionDelete(quint64 id);
 
-        /**
-         * @brief The user asked to start a direct message.
-         * @param userId The peer to message.
-         * @param username Their display name.
-         */
+        /** @brief The user asked to start a direct message. */
         void requestStartDm(const QString& userId, const QString& username);
 
-        /**
-         * @brief The user asked to block or unblock someone, from a menu, a card or a notice.
-         *
-         * A block is confirmed first by whoever takes it; an unblock is not.
-         * @param userId Who.
-         * @param block Whether to block them.
-         */
+        /** @brief The user asked to block or unblock someone, from a menu, a card or a notice. */
         void blockChangeRequested(quint64 userId, bool block);
 
-        /**
-         * @brief As blockChangeRequested(), naming the person by their store key: a userId here, or a linked server's
-         *        person's key.
-         */
+        /** @brief As blockChangeRequested(), naming the person by their store key: a userId here, or a linked server's person's key. */
         void blockKeyChangeRequested(const QString& peerKey, bool block);
 
-        /**
-         * @brief The user chose a presence, from the account panel or their own card.
-         * @param presence The choice.
-         */
+        /** @brief The user chose a presence, from the account panel or their own card. */
         void presenceChosen(synapsys::model::Presence presence);
 
-        /**
-         * @brief The user asked to delete several messages at once.
-         * @param messageIds The messages selected.
-         */
+        /** @brief The user asked to delete several messages at once. */
         void bulkDeleteMessagesRequested(const QStringList& messageIds);
 
-        /**
-         * @brief The user asked to move several messages at once.
-         * @param messageIds The messages selected.
-         * @param targetChannelId The channel to move them to.
-         */
+        /** @brief The user asked to move several messages at once. */
         void bulkMoveMessagesRequested(const QStringList& messageIds, const QString& targetChannelId);
 
     protected:
-        /**
-         * @brief Watches the composer and the message view for key events.
-         * @param obj The object the event was sent to.
-         * @param event The event itself.
-         * @return true if the event was handled here.
-         */
+        /** @brief Watches the composer and the message view for key events. @return true if the event was handled here. */
         bool eventFilter(QObject* obj, QEvent* event) override;
 
     private:
         /** @brief Builds the widgets, models and view configuration. */
         void setupUiComponents();
 
-        /**
-         * @brief Opens a message list's context menu.
-         * @param view The list.
-         * @param pos Where the menu was asked for, in view coordinates.
-         */
-        /**
-         * @brief A message's menu.
-         * @param pos Where in the list's viewport it was asked for.
-         * @param row The message, when known already; else the one at @p pos.
-         * @param shownAt Where on screen it opens; null for at @p pos.
-         */
+        /** @brief Opens a message list's context menu. */
+        /** @brief A message's menu. @p shownAt: Where on screen it opens; null for at @p pos. */
         void onMessageContextMenu(UiMessageView* view, const QPoint& pos, const QModelIndex& row = {}, const QPoint& shownAt = {});
 
-        /**
-         * @brief Opens the channel tree's context menu, for those who may manage channels.
-         * @param pos Where the menu was asked for, in view coordinates.
-         */
+        /** @brief Opens the channel tree's context menu, for those who may manage channels. */
         void onChannelTreeContextMenu(const QPoint& pos);
 
         /**
@@ -687,11 +455,7 @@ namespace synapsys::controller {
          */
         void createChannelIn(const QModelIndex& category);
 
-        /**
-         * @brief For each channel batch on its way, in order, whether the "+" sent it rather than Channels settings.
-         *
-         * The server answers them in the order sent, and an answer goes only to the one that asked.
-         */
+        /** @brief For each channel batch on its way, in order, whether the "+" sent it rather than Channels settings. */
         QVector<bool> channelBatchesFromSidebar_;
 
         /** @brief The chat page's Designer form, for its widgets. */
@@ -786,17 +550,10 @@ namespace synapsys::controller {
         /** @return The member card, created and wired on first use. */
         MemberCard* memberCard();
 
-        /**
-         * @brief Opens the logged-in account's own card above the profile panel.
-         * @param anchor The panel, on screen.
-         */
+        /** @brief Opens the logged-in account's own card above the profile panel. */
         void showOwnCard(const QRect& anchor);
 
-        /**
-         * @brief Takes a role from a member, as their card asked; asks first when it is one's own way to manage roles.
-         * @param userId The member.
-         * @param roleId The role.
-         */
+        /** @brief Takes a role from a member, as their card asked; asks first when it is one's own way to manage roles. */
         void removeRoleFromCard(quint64 userId, quint64 roleId);
 
         /** @brief Model backing the server settings' Members section. */
@@ -851,69 +608,37 @@ namespace synapsys::controller {
         /** @brief Messages picked while choosing messages. */
         QSet<QString> bulkSelectedIds_;
 
-        /**
-         * @brief Asks which channel to move the selected messages to.
-         * @param onChosen Given the chosen channel's id; not called if the user cancels.
-         */
+        /** @brief Asks which channel to move the selected messages to. */
         void askForTargetChannel(std::function<void(const QString&)> onChosen);
     private slots:
-        /**
-         * @brief Shows the emoji picker anchored to a widget.
-         * @param anchor The widget the popup is positioned against.
-         */
+        /** @brief Shows the emoji picker anchored to a widget. */
         void handleEmojiButton(QWidget* anchor);
 
-        /**
-         * @brief Stars a GIF from a message, or unstars it if it already is.
-         * @param gif The GIF, whose file has to be here already.
-         */
+        /** @brief Stars a GIF from a message, or unstars it if it already is. */
         void toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif);
 
         /** @brief Opens the server settings page, or brings it forward if it is open. */
         void openServerSettings();
 
-        /**
-         * @brief Shows the card of a clicked member beside the members list.
-         * @param index The member's row.
-         * @param rowRect Where the row is on screen.
-         */
+        /** @brief Shows the card of a clicked member beside the members list. */
         void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
 
         /** @brief The members list's context menu for the member in @p index, at @p globalPos. */
         void onMemberContextMenu(const QModelIndex& index, const QPoint& globalPos);
 
-        /**
-         * @brief Opens a member's card beside what was clicked in a conversation.
-         * @param userId The member.
-         * @param anchor What was clicked, on screen.
-         */
+        /** @brief Opens a member's card beside what was clicked in a conversation. */
         void showCardFor(quint64 userId, const QRect& anchor);
 
-        /**
-         * @brief What a member's card shows, from their row in the roster.
-         * @param index The row.
-         * @return The card's contents.
-         */
+        /** @brief What a member's card shows, from their row in the roster. @return The card's contents. */
         MemberCard::Info cardInfoFor(const QModelIndex& index) const;
 
-        /**
-         * @brief Asks where to save a file from a message, then saves it there.
-         * @param index The message.
-         * @param fileIndex Which of its files.
-         */
+        /** @brief Asks where to save a file from a message, then saves it there. */
         void saveFileAttachment(const QModelIndex& index, int fileIndex);
 
-        /**
-         * @brief Plays a video or a sound from a message in its card, fetching it first if need be.
-         * @param index The message.
-         * @param fileIndex Which of its files.
-         */
+        /** @brief Plays a video or a sound from a message in its card, fetching it first if need be. */
         void playFileAttachment(const QModelIndex& index, int fileIndex);
 
-        /**
-         * @brief Adds or removes one message from the multi-select set.
-         * @param index The message whose row was clicked.
-         */
+        /** @brief Adds or removes one message from the multi-select set. */
         void onBulkCheckToggled(const QModelIndex& index);
     };
 

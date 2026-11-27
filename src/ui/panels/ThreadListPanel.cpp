@@ -24,10 +24,7 @@ namespace {
     constexpr int kGlyph = 16;
 }
 
-/**
- * @class ThreadRowDelegate
- * @brief The glyph, the name and whether it is followed on top; how much was said and when under them.
- */
+/** @brief The glyph, the name and whether it is followed on top; how much was said and when under them. */
 class ThreadRowDelegate : public QStyledItemDelegate {
 public:
     explicit ThreadRowDelegate(ThreadListPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}

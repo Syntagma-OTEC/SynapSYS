@@ -38,7 +38,7 @@ BlockController::BlockController(UiController* uiController, MessageController* 
 void BlockController::requestChange(quint64 userId, bool block) {
     if (userId == 0) return;
 
-    // A linked server's person as a model numbers them: by their store key, never as a userId here (17g-3).
+    // A linked server's person as a model numbers them: by their store key, never as a userId here.
     if (network::peer::isRemoteNumber(userId)) {
         const QString key = remoteKeyOf_ ? remoteKeyOf_(userId) : QString();
         if (network::peer::isRemote(key)) requestChangeKey(key, block);
@@ -51,7 +51,7 @@ void BlockController::requestChangeKey(const QString& peerKey, bool block) {
     if (!network::peer::isKey(peerKey)) return;
     const QString id = peerKey;
 
-    // An address nobody was found at (17g-2b): nothing about it ever leaves, so the block is this device's alone.
+    // An address nobody was found at: nothing about it ever leaves, so the block is this device's alone.
     if (network::peer::isUnanswered(id)) {
         network::BlockedUsers::instance().apply(id, block, QDateTime::currentMSecsSinceEpoch());
         return;

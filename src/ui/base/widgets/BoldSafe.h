@@ -30,10 +30,7 @@ namespace synapsys::ui {
         return std::max(0, QFontMetrics(heavy).horizontalAdvance(text) - QFontMetrics(font).horizontalAdvance(text) + 1);
     }
 
-    /**
-     * @class BoldSafe
-     * @brief @p Button, as wide as its words are semibold: for any button the stylesheet makes semibold when picked.
-     */
+    /** @brief @p Button, as wide as its words are semibold: for any button the stylesheet makes semibold when picked. */
     template <typename Button>
     class BoldSafe : public Button {
     public:

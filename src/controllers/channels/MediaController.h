@@ -43,10 +43,7 @@ namespace synapsys::controller {
     class ReactionController;
     class ThreadController;
 
-    /**
-     * @class MediaController
-     * @brief Drives a media channel's gallery and viewer, and adding to it.
-     */
+    /** @brief Drives a media channel's gallery and viewer, and adding to it. */
     class MediaController : public ChannelTypeController {
         Q_OBJECT
     public:
@@ -151,10 +148,7 @@ namespace synapsys::controller {
         /** @brief The cover uploaded: given to its album, or to its sound. */
         void finishCover();
 
-        /**
-         * @brief A sound of this account's given another cover, or none: its item's words again, with it.
-         * @param blob The new cover's upload, for the server to give the item; empty for none.
-         */
+        /** @brief A sound of this account's given another cover, or none: its item's words again, with it. */
         void setSoundCover(const QString& itemId, const utils::MessageMarkup::Attachment& cover, const QString& blob);
 
         /** @return An album's cover as its summary names it: a picture uploaded for it, or its cover item's picture. */

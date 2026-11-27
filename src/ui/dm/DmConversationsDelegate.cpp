@@ -33,10 +33,10 @@ void DmConversationsDelegate::paintRow(QPainter* painter, const QStyleOptionView
     const QString name = index.data(DmConversationsModel::PeerUsernameRole).toString();
     // A call with them says so instead of their status, in green, with the phone at the end (board DMCallIncoming).
     const QString call = index.data(DmConversationsModel::CallStateRole).toString();
-    // A request held until verified (17b) says so in place of a status.
+    // A request held until verified says so in place of a status.
     const bool held = index.data(DmConversationsModel::SessionStateRole).toInt()
                       == static_cast<int>(DmConversationsModel::SessionState::Held);
-    // One from a linked server (17g-2) shows its first message, opened for the preview, or says where it is from.
+    // One from a linked server shows its first message, opened for the preview, or says where it is from.
     const QString peer = index.data(DmConversationsModel::PeerUserIdRole).toString();
     QString remoteHeld;
     const auto& firstContact = synapsys::network::FirstContactStore::instance();
@@ -48,7 +48,7 @@ void DmConversationsDelegate::paintRow(QPainter* painter, const QStyleOptionView
                    : request && !request->preview.isEmpty() ? request->preview.simplified()
                    : QCoreApplication::translate("DmConversationsDelegate", "label.requestFromOtherServer");
     }
-    // A linked server's person (17g-2b): "Waiting for kestrel · 1" while sends to them wait, "Request sent" once a
+    // A linked server's person: "Waiting for kestrel · 1" while sends to them wait, "Request sent" once a
     // request went; else the usual line.
     const bool remote = synapsys::network::peer::isRemote(peer);
     const RowLine line = remote && !held && call.isEmpty() && rowLine_ ? rowLine_(peer) : RowLine{};

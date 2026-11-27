@@ -22,26 +22,14 @@ namespace synapsys::ui {
     class SettingsRow;
     class VoiceMeter;
 
-    /**
-     * @class VoiceSection
-     * @brief User Settings › Voice and video (board VCVoiceSettings): devices, the level, how one talks, cleanup, keys.
-     *
-     * Kept on this device (voice::settings) and applied at once, also during a
-     * call. While it is on screen the microphone is measured for the meter.
-     * Camera comes with streaming channels (14f); whisper, broadcast and
-     * priority keys with rooms (14d).
-     */
+    /** @brief User Settings › Voice and video (board VCVoiceSettings): devices, the level, how one talks, cleanup, keys. */
     class VoiceSection : public SettingsSection {
         Q_OBJECT
 
     public:
         explicit VoiceSection(QWidget* parent = nullptr);
 
-        /**
-         * @brief Gives the section the call engine; until then it lists no devices and measures nothing.
-         * @param engine For the devices, the meter and the test sound.
-         * @param apply Called after every change, so a call in progress takes it.
-         */
+        /** @brief Gives the section the call engine; until then it lists no devices and measures nothing. */
         void attach(voice::VoiceEngine* engine, std::function<void()> apply);
 
         void retranslate() override;

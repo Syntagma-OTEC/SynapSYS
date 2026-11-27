@@ -19,10 +19,7 @@
 
 namespace synapsys::ui::reflexes {
 
-    /**
-     * @class ValueEntryDelegate
-     * @brief Paints a saved value's entry and its Change and Reset buttons, and takes their clicks.
-     */
+    /** @brief Paints a saved value's entry and its Change and Reset buttons, and takes their clicks. */
     class ValueEntryDelegate : public QStyledItemDelegate {
     public:
         /** @brief On a row: the member's id, their name, the number held, its value and change lines. */
@@ -41,11 +38,6 @@ namespace synapsys::ui::reflexes {
         static constexpr int kChangedWidth = 230;
         static constexpr int kActionsWidth = 64;
 
-        /**
-         * @param change Called with a row whose pencil was clicked.
-         * @param reset Called with a row whose reset was clicked.
-         * @param parent Usually the view.
-         */
         ValueEntryDelegate(std::function<void(const QModelIndex&)> change, std::function<void(const QModelIndex&)> reset,
                            QObject* parent = nullptr);
 

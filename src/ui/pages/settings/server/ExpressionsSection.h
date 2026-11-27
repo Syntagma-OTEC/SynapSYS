@@ -2,16 +2,6 @@
  * @file ExpressionsSection.h
  * @brief The server settings section for the server's own emoji and stickers.
  * @author SashexSRB
- *
- * A card of each: how many the server's slots still allow, an Upload button,
- * and the pictures as a grid of tiles. A tile's menu, from a right click, a
- * click or its small button, renames or removes it, for those who may
- * manage them.
- *
- * A picture is made ready here before it goes: a still one scaled to fit
- * the kind and written as PNG, an animated one rebuilt as a GIF of that size
- * by the same encoder as an animated avatar. The server checks it again and
- * keeps what it makes of it, not what was sent.
  */
 
 #pragma once
@@ -32,10 +22,7 @@ class QToolButton;
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class SettingsCard; }
 
-/**
- * @class ExpressionsSection
- * @brief The server's emoji and stickers: a card of each, with what can be done to them.
- */
+/** @brief The server's emoji and stickers: a card of each, with what can be done to them. */
 class ExpressionsSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
@@ -76,32 +63,19 @@ private:
         QLabel* status = nullptr;            ///< How the last change of this kind went.
     };
 
-    /**
-     * @brief Builds a kind's card.
-     * @param kind Emoji or stickers.
-     * @param parent The column it goes in.
-     * @return The card's parts.
-     */
+    /** @brief Builds a kind's card. @return The card's parts. */
     KindCard buildCard(Kind kind, QWidget* parent);
 
     /** @brief Builds the tiles again from the catalog. */
     void rebuild();
 
-    /**
-     * @brief Opens a tile's menu: rename or remove.
-     * @param tile The tile.
-     * @param at Where, on the screen.
-     */
+    /** @brief Opens a tile's menu: rename or remove. */
     void openMenu(QToolButton* tile, const QPoint& at);
 
     /** @brief Asks for a picture, makes it ready, asks for its name and sends it. */
     void upload(Kind kind);
 
-    /**
-     * @brief Says how a change went, in its kind's card; the other card's line goes.
-     * @param kind Which card.
-     * @param text The words; empty to clear.
-     */
+    /** @brief Says how a change went, in its kind's card; the other card's line goes. @p text: The words; empty to clear. */
     void setStatus(Kind kind, const QString& text);
 
     synapsys::session::ClientSession* session_;

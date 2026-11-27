@@ -35,10 +35,7 @@ namespace synapsys::controller {
     class ChannelCalendarSource;
     class NotificationController;
 
-    /**
-     * @class SchedulingController
-     * @brief Drives a scheduling channel's view and panel, and its poll's answers.
-     */
+    /** @brief Drives a scheduling channel's view and panel, and its poll's answers. */
     class SchedulingController : public ChannelTypeController {
         Q_OBJECT
     public:

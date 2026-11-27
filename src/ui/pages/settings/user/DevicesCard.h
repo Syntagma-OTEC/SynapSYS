@@ -1,17 +1,7 @@
 /**
  * @file DevicesCard.h
- * @brief Settings › Security › Devices: the account's devices, renamed in place, removed, and linked (17d).
+ * @brief Settings › Security › Devices: the account's devices, renamed in place, removed, and linked.
  * @author SashexSRB
- *
- * One row per device on the account's signed list: its name, "This device"
- * on the one this runs on, and what it runs on with when it was last seen.
- * Rename opens a field in the row; Remove, on every device but this one,
- * opens the pop-up that asks for the password. Under the rows a line on how
- * linking works, and Link a device, which opens the pop-up the new device's
- * six words are typed into; at the most devices the line says so and the
- * button is greyed out.
- *
- * Names are the user's own, kept on their devices only: shown as plain text.
  */
 
 #pragma once
@@ -32,31 +22,19 @@ namespace synapsys::controller { class AuthController; }
 
 namespace synapsys::ui {
 
-    /**
-     * @class DevicesCard
-     * @brief The Devices card of the Security section.
-     */
+    /** @brief The Devices card of the Security section. */
     class DevicesCard : public SettingsCard {
         Q_OBJECT
     public:
         /** @brief Builds the card, empty until attach(). */
         explicit DevicesCard(QWidget* parent = nullptr);
 
-        /**
-         * @brief Gives the card what it shows and acts on, and asks for the list.
-         * @param devices The account's devices.
-         * @param link Linking a device, for the Link a device pop-up.
-         * @param auth Where the password a removal takes becomes its credential.
-         * @param ownName The account's name, as the pop-ups say it.
-         */
+        /** @brief Gives the card what it shows and acts on, and asks for the list. */
         void attach(controller::DevicesController* devices, controller::LinkController* link,
                     controller::AuthController* auth, const QString& ownName);
 
         /** @brief Says everything again in the current language. */
-        /**
-         * @brief The sealed history's switch row and the gap line (17d-2).
-         * @param sync The sync log; the row shows its switch, its size and whether a gap is open.
-         */
+        /** @brief The sealed history's switch row and the gap line. */
         void attachSync(controller::SyncLogController* sync);
 
         void retranslate();

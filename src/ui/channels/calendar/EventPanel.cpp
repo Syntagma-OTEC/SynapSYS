@@ -47,10 +47,7 @@ namespace {
     }
 }
 
-/**
- * @class EventPeople
- * @brief The first few going, a row each: their picture, or their initial on their color, and their name.
- */
+/** @brief The first few going, a row each: their picture, or their initial on their color, and their name. */
 class EventPeople : public QWidget {
 public:
     explicit EventPeople(QWidget* parent) : QWidget(parent) {

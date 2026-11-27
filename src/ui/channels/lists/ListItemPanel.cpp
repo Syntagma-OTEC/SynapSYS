@@ -66,10 +66,7 @@ namespace {
     /** @brief How many of what happened to an item show before the rest is scrolled to. */
     constexpr int kRecentActivity = 5;
 
-    /**
-     * @class RecentScroll
-     * @brief As tall as its first few rows at the width it has; the older ones are scrolled to.
-     */
+    /** @brief As tall as its first few rows at the width it has; the older ones are scrolled to. */
     class RecentScroll : public QScrollArea {
     public:
         RecentScroll(int shown, QWidget* parent) : QScrollArea(parent), shown_(shown) {
@@ -110,12 +107,7 @@ namespace {
         int shown_;
     };
 
-    /**
-     * @brief The vote mark, drawn rather than a glyph so it sits on the middle of the digits beside it.
-     *
-     * As tall as the line, so a button centring it and its text alike puts the
-     * triangle where the digits are.
-     */
+    /** @brief The vote mark, drawn rather than a glyph so it sits on the middle of the digits beside it. */
     QIcon voteIcon(const QFont& font, const QColor& colour, qreal dpr, QSize* size) {
         const QFontMetricsF fm(font);
         const qreal markHeight = std::round(fm.capHeight() * 0.9);

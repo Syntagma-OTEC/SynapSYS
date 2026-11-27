@@ -105,7 +105,7 @@ namespace synapsys::utils::AudioSniff {
 
     /**
      * @return How long an ID3v2 tag at the start of @p head is, its header and
-     *         footer counted; 0 for none, -1 for one that is not well formed.
+     * footer counted; 0 for none, -1 for one that is not well formed.
      */
     inline qint64 leadingTag(const QByteArray& head) {
         if (head.size() < 10 || !head.startsWith("ID3")) return 0;
@@ -128,23 +128,14 @@ namespace synapsys::utils::AudioSniff {
         return tail.size() == kTailTagBytes && tail.startsWith("TAG");
     }
 
-    /**
-     * @brief What a file is, from what follows any tag at its start.
-     * @param afterTag kHeadBytes from where the sound begins: past leadingTag(), or from the start.
-     * @param tagged Whether a tag came first; only MP3 and FLAC come after one.
-     * @return The format, or Unknown.
-     */
+    /** @brief What a file is, from what follows any tag at its start. @return The format, or Unknown. */
     inline Format format(const QByteArray& afterTag, bool tagged) {
         const Format f = detail::untagged(afterTag);
         if (tagged && f != Format::Mp3 && f != Format::Flac) return Format::Unknown;
         return f;
     }
 
-    /**
-     * @brief The name to tell the media backend, matching the format.
-     * @param f The format; not Unknown.
-     * @return A fixed file URL whose extension names the format, or an empty one for Unknown.
-     */
+    /** @brief The name to tell the media backend, matching the format. */
     inline QString formatHint(Format f) {
         switch (f) {
             case Format::Ogg:  return QStringLiteral("file:///sound.ogg");

@@ -85,7 +85,7 @@ namespace synapsys::controller {
         }
     };
 
-    /** @brief Where a hub call is (17g-6c): a voice or streaming channel of a Plexus Hub. */
+    /** @brief Where a hub call is: a voice or streaming channel of a Plexus Hub. */
     struct HubCallPlace {
         QString hostFp;              ///< The host's fingerprint; empty for a hub hosted here.
         QString hub;
@@ -101,11 +101,7 @@ namespace synapsys::controller {
         bool operator!=(const HubCallPlace& o) const { return !(*this == o); }
     };
 
-    /**
-     * @brief What a hub call needs from the hub side (HubController), asked when needed.
-     *
-     * A hub call's people are global ids (fp, userId); the engine and the views name them by number (hubwire::callNumber()).
-     */
+    /** @brief What a hub call needs from the hub side (HubController), asked when needed. */
     struct HubCallSide {
         /** @return A participant's number in a hub; 0 when their server's key is not known. */
         std::function<quint64(const QString& hubKey, const QString& fp, const QString& userId)> number;
@@ -124,7 +120,6 @@ namespace synapsys::controller {
     };
 
     /**
-     * @class VoiceController
      * @brief Calls in voice channels: who is in which, joining and leaving, muting, and the engine that carries the sound.
      *
      * Joining goes ticket (MAGIC_CALL_TICKET) → the media server
@@ -183,10 +178,7 @@ namespace synapsys::controller {
 
         voice::VoiceEngine* engine() const { return engine_.get(); }
 
-        /**
-         * @brief Joins @p channelId's call, leaving any other first.
-         * @param voice false: only watch a streaming channel, the microphone stays off.
-         */
+        /** @brief Joins @p channelId's call, leaving any other first. */
         void join(quint64 channelId, bool voice = true);
 
         /** @return Whether this device talks in its call (false: only watching). */
@@ -198,11 +190,7 @@ namespace synapsys::controller {
         /** @return The picture each streaming quality (0 720p30, 1 1080p30, 2 1080p60) sends at most. */
         static voice::VideoQuality videoQuality(int level);
 
-        /**
-         * @brief Goes live in the streaming channel this device is in (joining it to watch first if needed).
-         * @param screen What to share, if anything; @param camera likewise.
-         * @param level 0 to 2, kept under the channel's cap.
-         */
+        /** @brief Goes live in the streaming channel this device is in (joining it to watch first if needed). */
         void goLive(quint64 channelId, const std::optional<voice::VideoSource>& screen,
                     const std::optional<voice::VideoSource>& camera, int level, const QString& title);
 
@@ -215,16 +203,12 @@ namespace synapsys::controller {
         // of them (CALL_DM_TICKET) and nothing else; the key comes from the caller,
         // sealed in the conversation (DmCallController), and the room holds only them.
         //
-        // With someone on a linked server (17g-4) the call lives on one of the two
+        // With someone on a linked server the call lives on one of the two
         // servers' LiveKit: hosted here, the ticket is as for a local call; hosted
         // there, this device reaches it only through its home server (the tunnel's
         // home mode) and its media only through this server's relay.
 
-        /**
-         * @brief Joins the call with @p peer (a DM store key) under @p key (32 bytes), leaving any other call first.
-         * @param callId The call's id (32 hex digits): asked for in the ticket of a call across servers.
-         * @param hostedHere Across servers: whether this server hosts it (else the peer's does).
-         */
+        /** @brief Joins the call with @p peer (a DM store key) under @p key (32 bytes), leaving any other call first. */
         void joinDm(const QString& peer, const QByteArray& key, const QString& callId = {}, bool hostedHere = true);
 
         /** @return The number (peer::numericId()) of the other person of the DM call this device is in or joining; 0 for none. */
@@ -239,11 +223,7 @@ namespace synapsys::controller {
         /** @return Whether this device's picture of @p kind goes out now. */
         bool showing(voice::VideoKind kind) const { return kind == voice::VideoKind::Camera ? cameraOn_ : screenOn_; }
 
-        /**
-         * @brief Watches the screen @p sharer shares in this device's voice room, or stops (0); the server counts it.
-         *
-         * Ends by itself once that screen is no longer shown in one's room (they stopped, or either moved).
-         */
+        /** @brief Watches the screen @p sharer shares in this device's voice room, or stops (0); the server counts it. */
         void watchScreen(quint64 sharer);
         /** @return Whose room screen this device watches; 0 for none. */
         quint64 watchingScreen() const { return watching_; }
@@ -260,7 +240,7 @@ namespace synapsys::controller {
         /** @brief A moderator's action on @p userId in @p channelId's call: mute, unmute, deafen, undeafen, disconnect. */
         void moderate(quint64 channelId, quint64 userId, const QString& action);
 
-        // --- Hub calls (17g-6c, protocol 67) ----------------------------------------------
+        // --- Hub calls ----------------------------------------------
         //
         // A hub's voice or streaming channel has one call on its host's LiveKit. The host's own members connect
         // directly with their ticket; everyone else through the home tunnel and the home relay, as a DM call hosted
@@ -273,10 +253,7 @@ namespace synapsys::controller {
         /** @brief Where hub call frames go; SocketManager::sendHubRequest (its list of hub frames) unless set otherwise. */
         void setHubSender(std::function<bool(quint32, const QJsonObject&)> send) { hubSend_ = std::move(send); }
 
-        /**
-         * @brief Joins the call of a hub's voice or streaming channel, leaving any other call first.
-         * @param voice false: only watch a streaming channel, the microphone stays off.
-         */
+        /** @brief Joins the call of a hub's voice or streaming channel, leaving any other call first. */
         void joinHub(const HubCallPlace& place, bool voice = true);
 
         /** @return Whether this device is in a hub call or joining one. */
@@ -306,10 +283,7 @@ namespace synapsys::controller {
         /** @brief A hub moderator's action on a participant of this device's hub call: mute, unmute, disconnect, stopstream. */
         void moderateHub(const QString& fp, const QString& userId, const QString& action);
 
-        /**
-         * @brief Goes live in the streaming channel's call this device is in, or shares a screen in its voice channel's.
-         * @param level 0 to 2 (720p30, 1080p30, 1080p60); the host's own cap holds above it.
-         */
+        /** @brief Goes live in the streaming channel's call this device is in, or shares a screen in its voice channel's. */
         void goLiveHub(const std::optional<voice::VideoSource>& screen, const std::optional<voice::VideoSource>& camera, int level,
                        const QString& title);
 
@@ -337,11 +311,7 @@ namespace synapsys::controller {
         /** @brief Asks for @p channelId's rooms, once; later changes come by themselves. */
         void requestRooms(quint64 channelId);
 
-        /**
-         * @brief Moves @p userId (0: this device) into room @p roomId (0: the lobby) of @p channelId.
-         *
-         * Moving oneself into a call one is not in joins it first.
-         */
+        /** @brief Moves @p userId (0: this device) into room @p roomId (0: the lobby) of @p channelId. */
         void moveTo(quint64 channelId, quint64 roomId, quint64 userId = 0);
 
         /** @brief Adds (id 0) or changes a room; a new one is temporary when @p temporary. */
@@ -381,17 +351,10 @@ namespace synapsys::controller {
         /** @brief The DM call with @p peer is over for this device: left, refused, or lost (@p lost). */
         void dmLeft(const QString& peer, bool lost);
 
-        /**
-         * @brief The DM call with @p peer was dropped with the connection to the server (or the app closing).
-         *        Meant for queued connections: when the app closes, nothing is left to tell.
-         */
+        /** @brief The DM call with @p peer was dropped with the connection to the server (or the app closing). */
         void dmDropped(const QString& peer);
 
-        /**
-         * @brief The server refused the ticket of a call across servers (17g-4); this device is out of it, nothing said yet.
-         * @param error Its code (CALL_UNAVAILABLE, RELAY_UNAVAILABLE ...).
-         * @param message The general line for it, for a code the call's controller has no words of its own for.
-         */
+        /** @brief The server refused the ticket of a call across servers; this device is out of it, nothing said yet. */
         void dmRefused(const QString& peer, const QString& error, const QString& message);
 
         /** @brief Who is in a hub channel's call changed (its hubwire::channelKey()); empty for every call at once. */
@@ -399,13 +362,13 @@ namespace synapsys::controller {
 
         /**
          * @brief The host or the home server refused something of a hub call (a ticket, a join, a stream, a moderation):
-         *        nothing said yet; @p what is "ticket", "joined", "set" or "moderate".
+         * nothing said yet; @p what is "ticket", "joined", "set" or "moderate".
          */
         void hubRefused(const HubCallPlace& place, const QString& what, const QString& error);
 
         /**
          * @brief The hub call this device was in ended without its asking (HUB_CALL_ENDED, PLEXUS_CALL_ENDED, a key that
-         *        would not open): @p reason disconnected, left, banned, host, link, time, channel, relay or key.
+         * would not open): @p reason disconnected, left, banned, host, link, time, channel, relay or key.
          */
         void hubCallEnded(const HubCallPlace& place, const QString& reason);
 
@@ -439,7 +402,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Takes a sealed key of the hub call when it is newer, signed by the host for this session and opens:
-         *        Stale for a late copy or another session's, Failed for one that does not verify or open.
+         * Stale for a late copy or another session's, Failed for one that does not verify or open.
          */
         KeyTake takeHubKey(const QJsonObject& obj);
 
@@ -507,7 +470,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The held talk keys changed: a press asks the server at once, a let-go once its
-         *        last words are out (the push-to-talk release time).
+         * last words are out (the push-to-talk release time).
          */
         void talkKeysChanged(bool released);
         void sendTalk();
@@ -585,7 +548,7 @@ namespace synapsys::controller {
         QSet<quint64> speaking_;
         QSet<quint64> remoteSpeaking_;
 
-        // A hub call (17g-6c).
+        // A hub call.
         struct HubCall {
             HubCallPlace place;
             QString callId;           ///< The ticket's id; the tunnel's channels carry it.

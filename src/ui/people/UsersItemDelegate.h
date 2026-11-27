@@ -2,11 +2,6 @@
  * @file UsersItemDelegate.h
  * @brief Paints one roster row: avatar, name and status.
  * @author SashexSRB
- *
- * A round avatar with the presence dot set into its corner, the name in the
- * colour of the highest coloured role, and the member's custom status on a
- * line of its own beneath it. Members who are not connected fade back until
- * pointed at.
  */
 
 #pragma once
@@ -43,21 +38,10 @@ protected:
     void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
 private:
-    /**
-     * @brief Masked avatars, keyed by content hash rather than by username.
-     *
-     * Keying on the hash is what makes a rename free: the picture has not
-     * changed, so the cached pixmap is still the right one.
-     */
+    /** @brief Masked avatars, keyed by content hash rather than by username. */
     mutable QHash<QString, QPixmap> avatarCache_;
 
-    /**
-     * @brief The circular avatar for one row, decoding it on first use.
-     * @param index The row to draw for.
-     * @param diameter Edge length in pixels.
-     * @param palette The palette the placeholder takes its colour from.
-     * @return The masked pixmap; their initial if they have no avatar, a faint placeholder until it arrives.
-     */
+    /** @brief The circular avatar for one row, decoding it on first use. */
     QPixmap avatarFor(const QModelIndex& index, int diameter,
                       const QPalette& palette) const;
 };

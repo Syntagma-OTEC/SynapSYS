@@ -1,13 +1,6 @@
 /**
  * @file HubSection.h
- * @brief Server Settings › Plexus › Hubs (17g-5, board HubSettings): invites from linked servers, the hubs this server
- *        takes part in with "Members may join" and Leave hub, and the hubs hosted here with their servers, Channels,
- *        Close hub and "Invite a linked server"; New hub; the console's commands at the foot. 17g-6a: a hosted hub's
- *        Hub roles pop-up. 17g-6d: a hosted hub's Move… and the Moves: hubs going from here (state, progress, Cancel) and
- *        hubs asked to come here (Accept / Decline, then progress and Cancel).
- *
- * An Administrator's or the owner's page, as the server checks; every change goes as a frame and the page shows
- * what the server answers (HUB_ADMIN_CHANGED asks again).
+ * @brief Server Settings › Plexus › Hubs: invites, the hubs this server takes part in, the hubs hosted here, and moves going and coming.
  * @author SashexSRB
  */
 
@@ -34,10 +27,7 @@ class HubCloseDialog;
 class HubRolesDialog;
 class HubMoveDialog;
 
-/**
- * @class HubSection
- * @brief The Hubs tab of Settings › Plexus.
- */
+/** @brief The Hubs tab of Settings › Plexus. */
 class HubSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
@@ -61,7 +51,7 @@ public:
     /** @brief The linked servers that announce hub/v1, by alias: who may be invited. */
     void setInvitable(const QStringList& aliases);
 
-    /** @brief The linked servers that announce hub/v1, by fingerprint and alias: where the operator may move a hub (17g-6d). */
+    /** @brief The linked servers that announce hub/v1, by fingerprint and alias: where the operator may move a hub. */
     void setMoveTargets(const QVector<QPair<QString, QString>>& targets);
 
     /** @return How many hubs the tab lists: invites, taken part in and hosted. */
@@ -74,8 +64,8 @@ public:
     void fetch();
 
     /**
-     * @brief Whether the tabs above show this page's count while the page itself is hidden (17h-fix): it is asked for,
-     *        and kept up to date, as if the page were shown.
+     * @brief Whether the tabs above show this page's count while the page itself is hidden: it is asked for,
+     * and kept up to date, as if the page were shown.
      */
     void setCountWanted(bool wanted);
 
@@ -94,13 +84,13 @@ public:
     /** @brief Opens a hosted hub's Close hub confirmation. */
     void confirmClose(const QString& hubId);
 
-    /** @brief Opens a hosted hub's Hub roles pop-up (17g-6a, C7). */
+    /** @brief Opens a hosted hub's Hub roles pop-up. */
     void openRoles(const QString& hubId);
 
     /** @return The Hub roles pop-up while open, for the UI harness. */
     HubRolesDialog* rolesDialog() const;
 
-    /** @brief Opens a hosted hub's Move pop-up (17g-6d): to any linked server announcing hub/v1. */
+    /** @brief Opens a hosted hub's Move pop-up: to any linked server announcing hub/v1. */
     void openMove(const QString& hubId);
 
     /** @return The Move pop-up while open, for the UI harness. */
@@ -129,11 +119,11 @@ private:
     QString errorText(const QString& word) const;
     QString sinceText(qint64 ms) const;
 
-    /** @brief Asks before a destructive act of the page (17h-fix): Leave hub, Remove a server; @p onYes on Confirm. */
+    /** @brief Asks before a destructive act of the page: Leave hub, Remove a server; @p onYes on Confirm. */
     void confirm(const QString& objectName, const QString& title, const QString& text, const QString& confirmText,
                  std::function<void()> onYes);
 
-    /** @brief The Moves at the top of the page (17g-6d): outgoing and incoming rows. */
+    /** @brief The Moves at the top of the page: outgoing and incoming rows. */
     void addMoves(QWidget* host);
 
     /** @return A move's state in words: waiting for an answer, copying (n of m), switching. */

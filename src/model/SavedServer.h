@@ -9,10 +9,7 @@
 #include <QString>
 
 namespace synapsys::model {
-    /**
-     * @struct SavedServer
-     * @brief One entry in the client's server list, as stored on disk.
-     */
+    /** @brief One entry in the client's server list, as stored on disk. */
     struct SavedServer {
         QString id;         ///< Stable identifier, also the key into the trust store.
         QString name;       ///< Display name, as the server announced it.

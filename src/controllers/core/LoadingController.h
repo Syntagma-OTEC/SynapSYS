@@ -27,21 +27,11 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class LoadingController
-     * @brief Shows and hides the chat page's loading overlays from what the session is waiting for.
-     */
+    /** @brief Shows and hides the chat page's loading overlays from what the session is waiting for. */
     class LoadingController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the overlays over the chat page and wires them.
-         * @param uiController Owns the chat page.
-         * @param messageController Says what has arrived.
-         * @param socketManager Says when the connection is lost and back.
-         * @param session Says which channel is open.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the overlays over the chat page and wires them. */
         LoadingController(UiController* uiController, MessageController* messageController,
                           network::SocketManager* socketManager, session::ClientSession* session,
                           QObject* parent = nullptr);
@@ -61,10 +51,7 @@ namespace synapsys::controller {
         network::SocketManager*   socketManager_;
         session::ClientSession*   session_;
 
-        /**
-         * @brief Over the whole chat page. Both are held weakly: they are the page's children, and go
-         *        with it when the window closes, before the session's last signals reach this.
-         */
+        /** @brief Over the whole chat page. */
         QPointer<BusyOverlay> sessionOverlay_;
 
         /** @brief Over the message list alone. */

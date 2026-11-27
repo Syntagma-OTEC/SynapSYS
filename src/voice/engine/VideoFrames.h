@@ -14,7 +14,6 @@ namespace synapsys::voice {
     enum class VideoKind : quint8 { Screen = 0, Camera = 1 };
 
     /**
-     * @class VideoFrames
      * @brief The newest picture of every video in a call, for whoever shows them.
      *
      * Written from the engine's reader and capture threads, read on the GUI

@@ -22,24 +22,14 @@ namespace synapsys::ui::login {
     /** @brief How many steps making an account takes: the form, the recovery details, then the Apoptosis Code. */
     inline constexpr int kRegistrationSteps = 3;
 
-    /**
-     * @brief A label over the field it names.
-     * @param text What the field is, already translated.
-     * @param parent The form.
-     * @return The label.
-     */
+    /** @brief A label over the field it names. @return The label. */
     inline QLabel* fieldLabel(const QString& text, QWidget* parent) {
         auto* label = new QLabel(text, parent);
         label->setProperty("class", "fieldLabel");
         return label;
     }
 
-    /**
-     * @brief Adds a field under its label, with the space that keeps fields apart.
-     * @param into The form's layout.
-     * @param label The label.
-     * @param field The field.
-     */
+    /** @brief Adds a field under its label, with the space that keeps fields apart. */
     inline void addField(QVBoxLayout* into, QLabel* label, QWidget* field) {
         into->addWidget(label);
         into->addWidget(field);
@@ -47,12 +37,7 @@ namespace synapsys::ui::login {
         into->addSpacing(10);
     }
 
-    /**
-     * @brief A quiet button that reads as a link, for going elsewhere on the page.
-     * @param text What it says, already translated.
-     * @param parent The form.
-     * @return The button.
-     */
+    /** @brief A quiet button that reads as a link, for going elsewhere on the page. @return The button. */
     inline QPushButton* linkButton(const QString& text, QWidget* parent) {
         auto* button = new QPushButton(text, parent);
         button->setProperty("class", "link");
@@ -60,12 +45,7 @@ namespace synapsys::ui::login {
         return button;
     }
 
-    /**
-     * @brief An eye, open or struck through, for showing or hiding what a password field holds.
-     * @param shown Whether the field shows its text now.
-     * @param ratio The screen's device pixel ratio.
-     * @return The icon.
-     */
+    /** @brief An eye, open or struck through, for showing or hiding what a password field holds. @return The icon. */
     inline QIcon revealIcon(bool shown, qreal ratio) {
         constexpr int kSize = 18;
         QPixmap pm(QSize(kSize, kSize) * ratio);
@@ -107,10 +87,7 @@ namespace synapsys::ui::login {
         });
     }
 
-    /**
-     * @brief Hides what a field with a reveal button shows, as a form being left does.
-     * @param field The field.
-     */
+    /** @brief Hides what a field with a reveal button shows, as a form being left does. */
     inline void hideRevealed(QLineEdit* field) {
         for (QAction* action : field->actions())
             if (action->isCheckable()) action->setChecked(false);

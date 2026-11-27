@@ -59,10 +59,7 @@ namespace synapsys::utils::ImagePrep {
     /** @brief Why an image could not be prepared. */
     enum class Error { None, Unsupported, Unreadable, TooLarge, TooManyPixels };
 
-    /**
-     * @struct Prepared
-     * @brief An image ready to encrypt, or why it is not.
-     */
+    /** @brief An image ready to encrypt, or why it is not. */
     struct Prepared {
         Error      error = Error::None; ///< None on success.
         QByteArray bytes;               ///< The file to send.
@@ -71,88 +68,34 @@ namespace synapsys::utils::ImagePrep {
         bool       animated = false;    ///< More than one frame.
     };
 
-    /**
-     * @brief The type a file's first bytes say it is.
-     * @param bytes The file.
-     * @return "png", "jpeg", "webp" or "gif", empty for anything else.
-     */
+    /** @brief The type a file's first bytes say it is. @return "png", "jpeg", "webp" or "gif", empty for anything else. */
     QString sniff(const QByteArray& bytes);
 
-    /**
-     * @brief Strips, rotates and compresses an image for sending.
-     * @param source The file as the user picked, pasted or dropped it.
-     * @return The prepared image.
-     */
+    /** @brief Strips, rotates and compresses an image for sending. @return The prepared image. */
     Prepared prepare(const QByteArray& source);
 
-    /**
-     * @brief Decodes a received image's first frame, no larger than it needs to be.
-     * @param bytes The decrypted file.
-     * @param type The type the message says it is.
-     * @param bound Largest size wanted; an empty size means full size.
-     * @return The image, null if the bytes are not what they claim, or too big;
-     *         an animation is held to the animation limits as well.
-     */
+    /** @brief Decodes a received image's first frame, no larger than it needs to be. */
     QImage decode(const QByteArray& bytes, const QString& type, const QSize& bound = QSize());
 
-    /**
-     * @brief Whether a received image has more than one frame.
-     * @param bytes The decrypted file.
-     * @param type The type the message says it is.
-     * @return true for an animated GIF or WebP.
-     */
+    /** @brief Whether a received image has more than one frame. @return true for an animated GIF or WebP. */
     bool isAnimated(const QByteArray& bytes, const QString& type);
 
-    /**
-     * @brief The size an image's frames are decoded at, read from its header alone.
-     *
-     * For a GIF, the logical screen its frames are drawn onto when that is
-     * larger than the first frame, which is what decoding allocates.
-     * @param bytes The file.
-     * @param type The type the message says it is.
-     * @return The size, invalid if the header does not say.
-     */
+    /** @brief The size an image's frames are decoded at, read from its header alone. */
     QSize imageSize(const QByteArray& bytes, const QString& type);
 
-    /**
-     * @brief Whether an animation of this shape is within the limits for one.
-     * @param frameSize The size of each frame.
-     * @param frames How many frames it has.
-     * @return true within kMaxAnimatedPixels, kMaxAnimationFrames and kMaxAnimationTotalPixels.
-     */
+    /** @brief Whether an animation of this shape is within the limits for one. */
     bool animationWithinLimits(const QSize& frameSize, int frames);
 
-    /**
-     * @brief Removes metadata from a JPEG without touching its pixels.
-     *
-     * Keeps the segments that decide how it looks: JFIF, the ICC profile,
-     * Adobe's colour transform, the tables and the scans. Anything after the
-     * main image, such as the extra pictures a phone appends, goes too.
-     *
-     * @param jpeg The file.
-     * @return The stripped file, empty if it is not a JPEG that parses.
-     */
+    /** @brief Removes metadata from a JPEG without touching its pixels. */
     QByteArray stripJpeg(const QByteArray& jpeg);
 
-    /**
-     * @brief Removes text, EXIF and time chunks from a PNG.
-     * @param png The file.
-     * @return The stripped file, empty if it is not a PNG that parses.
-     */
+    /** @brief Removes text, EXIF and time chunks from a PNG. @return The stripped file, empty if it is not a PNG that parses. */
     QByteArray stripPng(const QByteArray& png);
 
-    /**
-     * @brief Removes EXIF and XMP chunks from a WebP.
-     * @param webp The file.
-     * @return The stripped file, empty if it is not a WebP that parses.
-     */
+    /** @brief Removes EXIF and XMP chunks from a WebP. @return The stripped file, empty if it is not a WebP that parses. */
     QByteArray stripWebp(const QByteArray& webp);
 
-    /**
-     * @brief Removes comments and application extensions other than looping from a GIF.
-     * @param gif The file.
-     * @return The stripped file, empty if it is not a GIF that parses.
-     */
+    /** @brief Removes comments and application extensions other than looping from a GIF. */
     QByteArray stripGif(const QByteArray& gif);
 
 }

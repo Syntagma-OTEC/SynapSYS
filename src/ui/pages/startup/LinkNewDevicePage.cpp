@@ -186,7 +186,7 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, CodeRecoveryControlle
     rule->setFixedHeight(1);
     v->addWidget(rule);
 
-    // No other device at hand: Start over, a backup code (17d-3), or leave.
+    // No other device at hand: Start over, a backup code, or leave.
     noDevice_ = label("linkNoDevice", card_);
     v->addWidget(noDevice_);
     auto* actions = new QHBoxLayout;

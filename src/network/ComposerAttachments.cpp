@@ -71,11 +71,11 @@ namespace {
         if (code == QLatin1String("NO_DM_SESSION"))               return say("error.uploadNoDmSession");
         if (code == QLatin1String("NO_DEVICES")
             || code == QLatin1String("DEVICE_NOT_LINKED"))        return say("error.uploadNoDevices");
-        // To a linked server's person (17g-3): their server takes no files from here now, or one blocked them.
+        // To a linked server's person: their server takes no files from here now, or one blocked them.
         if (code == QLatin1String("NOT_LINKED")
             || code == QLatin1String("NOT_SUPPORTED"))            return say("error.uploadRemoteNoFiles");
         if (code == QLatin1String("BLOCKED_BY_YOU"))              return say("error.uploadBlockedByYou");
-        // To a Plexus Hub (17g-6b): larger than the hub takes, its storage full, its host away, not (or no longer) in it.
+        // To a Plexus Hub: larger than the hub takes, its storage full, its host away, not (or no longer) in it.
         if (code == QLatin1String("FILE_TOO_LARGE"))              return say("error.uploadHubTooLarge");
         if (code == QLatin1String("HUB_STORAGE_FULL"))            return say("error.uploadHubStorageFull");
         if (code == QLatin1String("HOST_OFFLINE"))                return say("error.uploadHubHostOffline");
@@ -354,7 +354,7 @@ QString ComposerAttachments::addFile(const QString& path, const QString& dmPeerI
     }
 
     if (info.size() > maxFileBytes_) {
-        // A hub's cap is the hub's (both servers' and the link's), not this server's alone (17g-6b).
+        // A hub's cap is the hub's (both servers' and the link's), not this server's alone.
         const bool hub = network::AttachmentTransfer::isHubTarget(dmPeerId);
         if (prompts_) prompts_->warn(say("messageBox.attachmentRefused.title"),
                                      say(hub ? "messageBox.fileTooLargeHub.body" : "messageBox.fileTooLarge.body")
@@ -533,7 +533,7 @@ void ComposerAttachments::upload(Item& item) {
         return;
     }
 
-    // To a linked server's person, a picture is held to the same limit as a file (17g-3): the smaller of both
+    // To a linked server's person, a picture is held to the same limit as a file: the smaller of both
     // servers' may be well below what pictures may be here.
     const qint64 bytes = onDisk(item.kind) ? item.fileInfo.bytes : item.attachment.bytes;
     if ((network::peer::isRemote(item.dmPeerId) || network::AttachmentTransfer::isHubTarget(item.dmPeerId)) && bytes > maxFileBytes_) {

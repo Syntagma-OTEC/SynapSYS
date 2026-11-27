@@ -25,10 +25,7 @@ class CalendarWeek;
 class CalendarWeekHeader;
 class CalendarAgenda;
 
-/**
- * @class CalendarView
- * @brief A calendar's events, by month, by week, or as a list of what is coming.
- */
+/** @brief A calendar's events, by month, by week, or as a list of what is coming. */
 class ChannelBar;
 
 class CalendarView : public QWidget {
@@ -71,11 +68,7 @@ public:
 
     explicit CalendarView(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows these occurrences.
-     * @param items What happens in the time shown, in any order.
-     * @param anchor A day of the month shown, the first of the week, or the first the agenda lists.
-     */
+    /** @brief Shows these occurrences. */
     void setOccurrences(const QVector<Occurrence>& items, const QDate& anchor);
 
     /** @brief Which view it shows. */

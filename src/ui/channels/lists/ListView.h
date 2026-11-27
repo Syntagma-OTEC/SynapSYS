@@ -2,13 +2,6 @@
  * @file ListView.h
  * @brief What a list channel shows in the middle: its items as a board, a table or a checklist.
  * @author SashexSRB
- *
- * The board has a column for each of the list's columns, its items as cards
- * in their order, dragged from one place to another by whoever may move
- * them, and "+ Add" under each. The table has a row for each item, sorted by
- * whichever heading is clicked. The checklist ticks an item off by moving it
- * to the last column. What to show comes from the controller; what is done
- * here is only asked for.
  */
 
 #pragma once
@@ -27,10 +20,7 @@ class QHBoxLayout;
 class QScrollArea;
 class ListColumnWidget;
 
-/**
- * @class ListView
- * @brief A list's items, in one of three views.
- */
+/** @brief A list's items, in one of three views. */
 class ListView : public QWidget {
     Q_OBJECT
 public:
@@ -68,10 +58,7 @@ public:
     void setItems(const QVector<Column>& columns, const QVector<Card>& cards);
 
     /** @brief Marks the item open in the side panel; empty for none. */
-    /**
-     * @brief One card as it is now, in place, when it stays where it is.
-     * @return false when its column or its place in it changed, or it is not here: then the whole list is to be set again.
-     */
+    /** @brief One card as it is now, in place, when it stays where it is. */
     bool updateCard(const Card& card);
 
     void setOpenItem(const QString& itemId);

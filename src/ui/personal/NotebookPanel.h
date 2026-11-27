@@ -14,12 +14,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 
-/**
- * @class NotebookPanel
- * @brief Shows the pinned notes, or what a search finds, and asks for a note to be shown.
- *
- * Every word in it is the user's own note, shown as plain text.
- */
+/** @brief Shows the pinned notes, or what a search finds, and asks for a note to be shown. */
 class NotebookPanel : public QWidget {
     Q_OBJECT
 

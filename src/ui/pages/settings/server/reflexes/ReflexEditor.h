@@ -2,12 +2,6 @@
  * @file ReflexEditor.h
  * @brief One reflex, made or changed: what sets it off, when it may run, and its steps in order.
  * @author SashexSRB
- *
- * Built from blocks picked in menus, as sentences: "Post a message in
- * #welcome", "Give Newcomer to the member for 1 day". A message is written
- * with values as chips, picked from the panel beside the steps. A command or
- * an action says who may use it; an If step holds steps of its own. What it
- * saves is checked again by the server, against what the one saving it may do.
  */
 #pragma once
 
@@ -50,11 +44,7 @@ class ReflexEditor : public QWidget {
 public:
     explicit ReflexEditor(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
-    /**
-     * @brief The channels it can name.
-     * @param post Shown as their messages: where it may post.
-     * @param chat With a composer: where a command can be used.
-     */
+    /** @brief The channels it can name. */
     void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
 
     /** @brief Calendars, lists and forums: where its steps can make an event, an item or a post. */
@@ -86,12 +76,7 @@ public:
     QString notes() const { return notes_; }
     void setNotes(const QString& notes);
 
-    /**
-     * @brief Opens a reflex there is.
-     * @param id Its id.
-     * @param definition All of it, as the server sent it.
-     * @param summary Its state: on, persona, picture, saver.
-     */
+    /** @brief Opens a reflex there is. */
     void openReflex(const QString& id, const QJsonObject& definition, const QJsonObject& summary);
 
     /** @brief Shows another definition of the one open, unsaved: an old version to look at or change. */
@@ -121,10 +106,7 @@ public:
 signals:
     void backRequested();
 
-    /**
-     * @param picture A PNG as base64, "" for the standard one; a null QString keeps it.
-     * @param confirmEveryone The saver agreed that anyone may use it though it hands out roles.
-     */
+    /** @brief @p picture: A PNG as base64, "" for the standard one; a null QString keeps it. */
     void saveRequested(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone);
 
     void deleteRequested(const QString& id);

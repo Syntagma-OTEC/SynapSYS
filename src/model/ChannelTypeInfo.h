@@ -2,10 +2,6 @@
  * @file ChannelTypeInfo.h
  * @brief What the client says and does per channel type, one row each.
  * @author SashexSRB
- *
- * Client-only: ChannelType.h is byte-identical with the server, so what only
- * the client needs lives here. A new type is a new row. The names are
- * translated in the "CreateChannelDialog" context, where they always were.
  */
 #pragma once
 

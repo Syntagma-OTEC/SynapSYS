@@ -30,19 +30,11 @@ namespace synapsys::i18n { class TranslationManager;}
 class ChatPage;
 class LoginPage;
 
-/**
- * @class MainWindow
- * @brief Owns the login and chat pages and the controllers, and connects them.
- */
+/** @brief Owns the login and chat pages and the controllers, and connects them. */
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the window and every controller behind it.
-     * @param translationManager Owns language discovery and application.
-     * @param themeManager Owns theme discovery and application.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the window and every controller behind it. */
     explicit MainWindow(synapsys::i18n::TranslationManager* translationManager,
                         synapsys::theme::ThemeManager* themeManager,
                         QWidget* parent = nullptr);
@@ -50,11 +42,7 @@ public:
     /** @brief Tears the window and its controllers down. */
     ~MainWindow();
 
-    /**
-     * @brief Opens a synapsys:// contact link handed to the app (17b): from its command line, or a later start.
-     *
-     * Brings the window up; the link waits for the sign-in when there is none yet.
-     */
+    /** @brief Opens a synapsys:// contact link handed to the app: from its command line, or a later start. */
     void openContactLink(const QString& link);
 
 private:

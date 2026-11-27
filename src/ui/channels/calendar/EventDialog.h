@@ -27,10 +27,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QTimeEdit;
 
-/**
- * @class EventDialog
- * @brief Writing an event.
- */
+/** @brief Writing an event. */
 class EventDialog : public QDialog {
     Q_OBJECT
 public:

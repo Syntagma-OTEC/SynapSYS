@@ -2,13 +2,6 @@
  * @file ForumController.h
  * @brief Forum channels: their list of posts, a post's replies, its solution, tags and guidelines.
  * @author SashexSRB
- *
- * A forum's middle lists its posts, searched, filtered by tag and ordered as
- * asked; the server keeps what the list needs (model/Forum.h). A post opened
- * shows its replies where the list was, through ThreadController: its thread
- * is a thread like any other, its post on top. The panel beside says the
- * forum's guidelines, tags and counts; or, with a post open, whether it is
- * solved, who follows it and who wrote in it.
  */
 
 #pragma once
@@ -47,10 +40,7 @@ namespace synapsys::controller {
     class ComposerController;
     class ThreadController;
 
-    /**
-     * @class ForumController
-     * @brief Drives a forum's list, its posts, their panel, and writing and changing them.
-     */
+    /** @brief Drives a forum's list, its posts, their panel, and writing and changing them. */
     class ForumController : public ChannelTypeController {
         Q_OBJECT
     public:

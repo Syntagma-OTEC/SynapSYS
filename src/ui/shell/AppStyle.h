@@ -10,15 +10,7 @@
 
 namespace synapsys::ui {
 
-    /**
-     * @class AppStyle
-     * @brief Hands out the app's stroke icons (see Icons.h) for Qt's standard ones.
-     *
-     * A message box shows a help, info, warning or error icon in the theme's
-     * colours; dialog buttons carry words only, as the app's own buttons do;
-     * a line edit's clear button is the close icon. Everything else is the
-     * platform style's, under the stylesheet as before.
-     */
+    /** @brief Hands out the app's stroke icons (see Icons.h) for Qt's standard ones. */
     class AppStyle : public QProxyStyle {
     public:
         /** @brief Wraps the platform's default style. */

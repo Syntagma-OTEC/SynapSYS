@@ -27,12 +27,7 @@ namespace synapsys::ui::reflexes {
     namespace {
         using Attachment = utils::MessageMarkup::Attachment;
 
-        /**
-         * @brief A name as the server takes it: one line, short enough that its encoding fits the message's token.
-         * @param name The name as picked.
-         * @param most Characters it may have.
-         * @param encoded Characters its percent-encoding may have.
-         */
+        /** @brief A name as the server takes it: one line, short enough that its encoding fits the message's token. */
         QString fitName(QString name, int most, int encoded) {
             name.remove(QRegularExpression(QStringLiteral("[\\x00-\\x1f\\x7f]")));
             name = name.left(most);

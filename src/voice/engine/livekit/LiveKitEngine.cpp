@@ -48,7 +48,7 @@ namespace synapsys::voice::lk {
 
 /**
  * @brief Takes the stream sound from PipeWire's thread and hands it to LiveKit from a thread of its own,
- *        in 10 ms frames: PipeWire's graph never waits on the call.
+ * in 10 ms frames: PipeWire's graph never waits on the call.
  */
 class SoundFeed {
 public:
@@ -142,9 +142,9 @@ namespace {
 
     /**
      * @return The number behind a LiveKit identity (CallPeers.h): "u<id>", "u<id>.<device>" in a direct-message call
-     *         (one identity per device, linked devices), or "r<tag>-<id>.<slot>" for a linked server's person (17g-4);
-     *         0 for anything else. @p tags: the hosting server's tag when it is not this one, and this server's in a hub
-     *         call hosted elsewhere (17g-6c).
+     * (one identity per device, linked devices), or "r<tag>-<id>.<slot>" for a linked server's person;
+     * 0 for anything else. @p tags: the hosting server's tag when it is not this one, and this server's in a hub
+     * call hosted elsewhere.
      */
     quint64 userOf(const std::string& whole, const callpeers::IdentityTags& tags) {
         if (whole.size() > 128) return 0;
@@ -190,12 +190,7 @@ namespace {
 
 // --- SDK threads to the GUI thread --------------------------------------------
 
-/**
- * @brief Copies what an SDK event carries and replays it on the GUI thread.
- *
- * Never touches the engine's state here. If the engine is gone by the time
- * the call is delivered, Qt drops it.
- */
+/** @brief Copies what an SDK event carries and replays it on the GUI thread. */
 class LiveKitEngine::Delegate final : public livekit::RoomDelegate {
 public:
     Delegate(LiveKitEngine* engine, const callpeers::IdentityTags& tags) : e_(engine), hostTag_(tags) {}
@@ -356,7 +351,7 @@ void LiveKitEngine::connectTo(const QString& url, const QString& token, const Ca
     options.join_retries = 2;
     options.connect_timeout = std::chrono::milliseconds(10'000);
 
-    // Across servers (17g-4): two peer connections, so the SDK asks /rtc, whose device details the tunnel can drop
+    // Across servers: two peer connections, so the SDK asks /rtc, whose device details the tunnel can drop
     // (/rtc/v1 packs them into its join request). Hosted by the peer's server, media only through this server's relay,
     // and only through it: LiveKit's own ICE servers are taken only when this list is empty.
     if (reach.remote) options.single_peer_connection = false;

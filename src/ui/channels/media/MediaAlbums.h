@@ -2,10 +2,6 @@
  * @file MediaAlbums.h
  * @brief A media channel's albums: their cards, and one album open as a list of its items.
  * @author SashexSRB
- *
- * What an album is called comes opened from the controller; what it holds
- * comes as the gallery's own items. Nothing here changes anything: every
- * button only asks, and the controller asks the server.
  */
 
 #pragma once
@@ -40,10 +36,7 @@ struct MediaAlbum {
     int links = 0;
 };
 
-/**
- * @class MediaAlbumGrid
- * @brief Cards for albums, and one to make a new album; in rows filling the width, or in one row.
- */
+/** @brief Cards for albums, and one to make a new album; in rows filling the width, or in one row. */
 class MediaAlbumGrid : public QWidget {
     Q_OBJECT
 public:
@@ -70,10 +63,7 @@ private:
     QGridLayout* grid_ = nullptr;
 };
 
-/**
- * @class MediaAlbumPage
- * @brief One album: its pictures, name and buttons, its items in order, and the other albums under it.
- */
+/** @brief One album: its pictures, name and buttons, its items in order, and the other albums under it. */
 class MediaAlbumPage : public QWidget {
     Q_OBJECT
 public:

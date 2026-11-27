@@ -88,7 +88,7 @@ namespace {
 
     /**
      * @return An imported note's words, kept from being read as pictures, files or cards: those come with the
-     *         note only as the files beside it, never as what its text says.
+     * note only as the files beside it, never as what its text says.
      */
     QString escapeTokens(const QString& text) {
         static const QRegularExpression token(QStringLiteral("\\A\\s*<(?:img|file|video|audio|link|reply|fwd):"));

@@ -10,10 +10,7 @@
 
 namespace synapsys::utils {
 
-    /**
-     * @class MediaFocus
-     * @brief Says who has started playing, so everything else playing pauses.
-     */
+    /** @brief Says who has started playing, so everything else playing pauses. */
     class MediaFocus : public QObject {
         Q_OBJECT
     public:

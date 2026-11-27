@@ -2,16 +2,6 @@
  * @file DocsExport.h
  * @brief A docs page, and the pages below it, written to a file on this device: Markdown or PDF.
  * @author SashexSRB
- *
- * Made from what the reader already has: the pages' words, opened, and their
- * pictures, fetched and decrypted as the page itself shows them. The server
- * is not asked for anything new. Links to other pages become their words;
- * videos and other files are named, not copied.
- *
- * A PDF is bounded (characters, pictures) and written one docs page at a time
- * from the event loop, so the window stays alive and progress() can say how
- * far it is; its pictures are fetched a few at a time. A Markdown file is
- * streamed as before.
  */
 
 #pragma once

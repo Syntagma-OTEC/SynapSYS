@@ -2,12 +2,6 @@
  * @file ForcePasswordPage.h
  * @brief The password change an account has to make before it can do anything else.
  * @author SashexSRB
- *
- * Shown after login when the server says the account must set its own
- * password, which is the case for the owner account the server creates on
- * its first run. It takes the whole window and cannot be closed: the way out
- * without a new password is to disconnect, since the server refuses
- * everything else anyway.
  */
 
 #pragma once
@@ -22,47 +16,29 @@ class QPushButton;
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::controller { class AuthController; }
 
-/**
- * @class ForcePasswordPage
- * @brief Asks for the current and a new password, submits, and waits for the server's answer.
- */
+/** @brief Asks for the current and a new password, submits, and waits for the server's answer. */
 class ForcePasswordPage : public synapsys::ui::Page {
     Q_OBJECT
 public:
     /** @return The key the page is opened under. */
     static QString pageKey() { return QStringLiteral("forcePassword"); }
 
-    /**
-     * @brief Builds the page.
-     * @param userId The account changing its password.
-     * @param socketManager The connection, whose end stops the wait.
-     * @param auth Where the change is made.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page. */
     ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth,
                       QWidget* parent = nullptr);
 
-    /**
-     * @brief Says whose password it is, so the new one is checked for the name.
-     * @param username The account's username.
-     */
+    /** @brief Says whose password it is, so the new one is checked for the name. */
     void setUsername(const QString& username);
 
 public slots:
     /** @brief The server accepted the change; the page closes. */
     void onUpdateSucceeded();
 
-    /**
-     * @brief The server refused the change; the page stays.
-     * @param error What the server said, already translated.
-     */
+    /** @brief The server refused the change; the page stays. */
     void onUpdateFailed(const QString& error);
 
 signals:
-    /**
-     * @brief The server accepted the new password.
-     * @param newHash The SHA-256 of the password now in force, for what has to follow.
-     */
+    /** @brief The server accepted the new password. */
     void passwordSet(const QString& newHash);
 
     /** @brief The user chose to disconnect instead of setting a password. */

@@ -2,10 +2,6 @@
  * @file DocsHistoryDialog.h
  * @brief A docs page's versions: each read as it was, or as what changed from the one before, and brought back.
  * @author SashexSRB
- *
- * The dialog only shows; its controller fetches. It asks for a version's
- * words when one is picked, and for the one before it to compare with, and
- * keeps each it was given.
  */
 
 #pragma once
@@ -24,10 +20,7 @@ class QScrollArea;
 class QStackedWidget;
 class QTextEdit;
 
-/**
- * @class DocsHistoryDialog
- * @brief The history of one page.
- */
+/** @brief The history of one page. */
 class DocsHistoryDialog : public QDialog {
     Q_OBJECT
 public:
@@ -37,10 +30,6 @@ public:
         QString label;        ///< "12 · rita · 2 days ago".
     };
 
-    /**
-     * @param current The page's version now, which is not brought back.
-     * @param canRestore Whether this account may bring one back.
-     */
     DocsHistoryDialog(const QString& pageTitle, int current, bool canRestore, QWidget* parent = nullptr);
 
     /** @brief More of the list, older ones after; @p more says whether there are older still. */

@@ -17,10 +17,7 @@ namespace {
     /** @brief Which desktop interface answered, so the others are not asked every time. */
     enum class Source { Unknown, Mutter, ScreenSaver, None };
 
-    /**
-     * @brief One D-Bus call, waited for briefly: this runs on the UI thread.
-     * @return The number it answered, or -1.
-     */
+    /** @brief One D-Bus call, waited for briefly: this runs on the UI thread. @return The number it answered, or -1. */
     qint64 ask(const char* service, const char* path, const char* interface, const char* method) {
         const QDBusMessage call = QDBusMessage::createMethodCall(
             QLatin1String(service), QLatin1String(path), QLatin1String(interface), QLatin1String(method));

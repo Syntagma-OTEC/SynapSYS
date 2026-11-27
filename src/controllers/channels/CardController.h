@@ -31,17 +31,10 @@ class UiMessageModel;
 
 namespace synapsys::controller {
 
-    /**
-     * @class CardController
-     * @brief Drives the poll and form dialogs and the cards in the message lists.
-     */
+    /** @brief Drives the poll and form dialogs and the cards in the message lists. */
     class CardController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @param context The page, the session, the connection and the prompts.
-         * @param window What the dialogs open over.
-         */
         CardController(const ControllerContext& context, QWidget* window, QObject* parent = nullptr);
 
         /** @brief A message list whose cards this drives: its clicks, and how its cards stand. */
@@ -51,11 +44,7 @@ namespace synapsys::controller {
         void connectSignals();
 
     public slots:
-        /**
-         * @brief Asks what to post, then posts it.
-         * @param kind "poll" or "form".
-         * @param channelId Where: a channel, or a thread.
-         */
+        /** @brief Asks what to post, then posts it. */
         void start(const QString& kind, quint64 channelId);
 
         /** @brief Picks an option of a poll, or takes it back. */

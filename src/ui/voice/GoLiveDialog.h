@@ -17,7 +17,6 @@ class QScrollArea;
 class ToggleSwitch;
 
 /**
- * @class GoLiveDialog
  * @brief Picks what to show in a streaming channel, and how (board VCGoLive); opened as a pop-up over the window.
  *
  * A whole screen, one window, or a camera, as cards with a small picture
@@ -33,14 +32,7 @@ class GoLiveDialog : public QDialog {
 public:
     enum class Tab { Screens = 0, Windows = 1, Camera = 2 };
 
-    /**
-     * @param channelName Where it goes live.
-     * @param videoCap The channel's highest quality: 0 720p30, 1 1080p30, 2 1080p60.
-     * @param liveNow How many others are live there now; @param maxStreams how many may be.
-     * @param switching Already showing this kind (a screen or window; a camera): what is picked replaces it on the
-     *        same stream, without stopping it.
-     * @param level The quality picked last; kept when switching, so the stream goes on as it is.
-     */
+    /** @brief @p videoCap: The channel's highest quality: 0 720p30, 1 1080p30, 2 1080p60. */
     GoLiveDialog(const QString& channelName, int videoCap, int liveNow, int maxStreams, Tab tab, bool switching = false,
                  int level = 1, QWidget* parent = nullptr);
 
@@ -55,11 +47,7 @@ public:
 
     QString title() const;
 
-    /**
-     * @brief Makes it the picker for a voice room's screen (board VSPicker): a screen or a window,
-     *        no camera and no title.
-     * @param where Says whose room and that only they can watch; @param note the line beside Share.
-     */
+    /** @brief Makes it the picker for a voice room's screen (board VSPicker): a screen or a window, no camera and no title. */
     void forRoom(const QString& where, const QString& note);
 
 private:

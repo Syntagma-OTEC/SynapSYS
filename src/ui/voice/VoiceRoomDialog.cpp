@@ -66,10 +66,7 @@ namespace {
     }
 }
 
-/**
- * @class RoleChips
- * @brief Some roles as chips with an X, and a + that offers the rest: who may join a room, or who goes on its stage.
- */
+/** @brief Some roles as chips with an X, and a + that offers the rest: who may join a room, or who goes on its stage. */
 class RoleChips : public QWidget {
 public:
     /** @param fixed Roles always there, first and without an X, with @p fixedNote as their tooltip: none may take them off. */

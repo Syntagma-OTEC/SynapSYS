@@ -69,7 +69,7 @@ void PlexusUiController::connectSignals() {
     DmConversationsView* conversationsView = page->form()->dmConversationsView;
 
     // New message on the right of the middle header while the Messages tab is chosen (the user's call over the
-    // board, 17g-3b); Requests stays a row of the list.
+    // board); Requests stays a row of the list.
     connect(page->channelBar(), &ChannelBar::newMessageClicked, this, &PlexusUiController::openNewMessage);
     auto showNew = [page] {
         page->channelBar()->setNewMessageButton(page->sidebarSwitch()->page() == SidebarSwitch::Page::Messages);

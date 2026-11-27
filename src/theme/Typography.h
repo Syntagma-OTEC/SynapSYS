@@ -2,14 +2,6 @@
  * @file Typography.h
  * @brief The client's text styles: every piece of text is one of them, never a size of its own.
  * @author SashexSRB
- *
- * Eight styles, from a page's heading down to a badge: each says its size,
- * its weight, its color and whether it is fine print, the smallest a
- * sentence may be. Code asks for a style's font and color; the stylesheet
- * names a style through its tokens, @type-<style>-size@ and
- * @type-<style>-weight@. Both follow the text size set in the settings,
- * the stylesheet's sizes as ThemeManager scales them, code's through
- * DisplayPrefs::textPx(). Body is the app's own font.
  */
 
 #pragma once
@@ -61,7 +53,7 @@ namespace synapsys::theme {
 
     /**
      * @return @p base in @p text's size and weight: the family and everything else of @p base kept.
-     *         Body keeps @p base's own size, the app's.
+     * Body keeps @p base's own size, the app's.
      */
     QFont textFont(Text text, const QFont& base);
 

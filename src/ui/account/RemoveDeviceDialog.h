@@ -2,16 +2,6 @@
  * @file RemoveDeviceDialog.h
  * @brief "Remove <device>?": what removing a device does, and the password it takes (linked devices, 17d).
  * @author SashexSRB
- *
- * The password makes the backup codes anew on the server before anything is
- * removed, so a wrong one removes nothing and says so here. Once the codes
- * are made, the new backup codes page opens behind the pop-up, saying the
- * removed device knew the old codes' key; the pop-up closes when the device
- * is off the list, or says why it is not.
- *
- * The same password step, with words of its own, also finishes a removal a
- * recovery began to make room (17d-3) and makes new codes after Start over:
- * the caller says what the credential is for, and calls finish() or refused().
  */
 
 #pragma once
@@ -24,22 +14,11 @@
 
 namespace synapsys::controller { class AuthController; class DevicesController; }
 
-/**
- * @class RemoveDeviceDialog
- * @brief Asks for the password and removes one of the account's other devices.
- */
+/** @brief Asks for the password and removes one of the account's other devices. */
 class RemoveDeviceDialog : public synapsys::ui::PasswordConfirmDialog {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the pop-up.
-     * @param devices The account's devices.
-     * @param auth Where the password becomes its credential.
-     * @param deviceId The device to remove.
-     * @param deviceLabel Its name as the card shows it.
-     * @param ownName The account's name, as contacts see it in "<name> removed a device".
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the pop-up. */
     RemoveDeviceDialog(synapsys::controller::DevicesController* devices, synapsys::controller::AuthController* auth,
                        const QString& deviceId, const QString& deviceLabel, const QString& ownName,
                        QWidget* parent = nullptr);
@@ -53,12 +32,7 @@ public:
         std::function<void(const QString& credential)> submit;   ///< Takes the credential; finish() or refused() follows.
     };
 
-    /**
-     * @brief Builds the password step alone (17d-3).
-     * @param auth Where the password becomes its credential.
-     * @param step What it is for.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the password step alone. */
     RemoveDeviceDialog(synapsys::controller::AuthController* auth, PasswordStep step, QWidget* parent = nullptr);
 
     ~RemoveDeviceDialog() override;

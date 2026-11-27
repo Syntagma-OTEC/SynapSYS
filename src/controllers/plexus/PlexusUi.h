@@ -1,10 +1,6 @@
 /**
  * @file PlexusUi.h
  * @brief The decisions behind the cross-server DM screens, kept apart from the widgets so they can be tested.
- *
- * What the New message dialog makes of its To field, what a lookup's answer opens (the same for a name found and a
- * name not found), which state line a send to a linked server's person shows, what a conversation's row says under
- * its name, and the rows of the Requests view.
  * @author SashexSRB
  */
 
@@ -28,10 +24,7 @@ namespace synapsys::controller::plexusui {
 
     // --- New message: the To field ---------------------------------------------------------
 
-    /**
-     * @struct To
-     * @brief What the To field holds, as the dialog reads it.
-     */
+    /** @brief What the To field holds, as the dialog reads it. */
     struct To {
         enum class Kind {
             Empty,        ///< Nothing typed.
@@ -51,7 +44,7 @@ namespace synapsys::controller::plexusui {
      * @param typed What is in it.
      * @param linkedAliases The aliases of the servers this one links with now.
      * @param linkedKnown Whether the linked servers were fetched at all; before that an alias is taken as linked
-     *        (the lookup says otherwise, after waiting for them).
+     * (the lookup says otherwise, after waiting for them).
      */
     inline To readTo(const QString& typed, const QStringList& linkedAliases, bool linkedKnown) {
         const QString text = typed.trimmed();
@@ -84,7 +77,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return What @p status leads to. Found and NotFound open the same pending conversation: for one not found the
-     *         first message stays on this device as "Request sent", so the client never shows whether a name exists.
+     * first message stays on this device as "Request sent", so the client never shows whether a name exists.
      */
     inline Opens afterLookup(dmwire::Lookup::Status status) {
         switch (status) {
@@ -123,7 +116,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @brief Where the kept first message to an address nobody was found at stands now: the lifecycle a found
-     *        one's request has, taken only from the link's state and the clock, never from anything a server says.
+     * one's request has, taken only from the link's state and the clock, never from anything a server says.
      *
      * Queued becomes Delivered once its server's link is up (at once, or at the next PEERS that says so), Expired after
      * kQueueLifeMs with the link down all along; anything else stays. A found request goes the same way: its server
@@ -146,12 +139,6 @@ namespace synapsys::controller::plexusui {
         Clear,   ///< Over: no request outstanding here either.
     };
 
-    /**
-     * @param pending The marker says the request went (on) or is over (off).
-     * @param unanswered It names an address nobody was found at.
-     * @param heldHere A request to them is outstanding here already (this device's own, or held before).
-     * @param underWay This device has sessions with their devices (the conversation was accepted here already).
-     */
     inline Elsewhere pendingElsewhere(bool pending, bool unanswered, bool heldHere, bool underWay) {
         if (!pending) return unanswered ? Elsewhere::Ignore : Elsewhere::Clear;
         if (heldHere || underWay) return Elsewhere::Ignore;
@@ -171,11 +158,6 @@ namespace synapsys::controller::plexusui {
         int count = 0;   ///< Waiting: how many sends wait.
     };
 
-    /**
-     * @param queued How many sends to them are queued now.
-     * @param linkUp Whether their server's link is up.
-     * @param requestSent Whether a request with its first message is out and not answered yet.
-     */
     inline RowLine rowLine(int queued, bool linkUp, bool requestSent) {
         if (queued > 0 && !linkUp) return { RowLine::Kind::Waiting, queued };
         if (requestSent) return { RowLine::Kind::RequestSent, 0 };
@@ -184,10 +166,7 @@ namespace synapsys::controller::plexusui {
 
     // --- The Requests view ----------------------------------------------------------------------
 
-    /**
-     * @struct RequestRow
-     * @brief One card of the Requests view: a request held here, from this server or a linked one.
-     */
+    /** @brief One card of the Requests view: a request held here, from this server or a linked one. */
     struct RequestRow {
         enum class Body {
             Text,          ///< The first message's preview (a linked server's request).
@@ -207,14 +186,7 @@ namespace synapsys::controller::plexusui {
         Body body = Body::Text;
     };
 
-    /**
-     * @brief The Requests view's cards, newest first.
-     * @param peers Who has a request held (the conversation list's held rows).
-     * @param heldOf What is held from someone.
-     * @param nameOf Someone's username ("" while not known); for one here, as the members list shows them.
-     * @param aliasOf A remote person's server's alias here ("" when gone).
-     * @param acceptFailed Whether accepting someone's request failed.
-     */
+    /** @brief The Requests view's cards, newest first. */
     inline QList<RequestRow> requestRows(const QStringList& peers,
                                          const std::function<std::optional<network::FirstContactStore::HeldRequest>(const QString&)>& heldOf,
                                          const std::function<QString(const QString&)>& nameOf,
@@ -268,7 +240,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether the profile panel offers "Copy contact link": only for a linked server's person (never an address
-     *         nobody was found at) who is verified, so a link never turns keys taken on first use into a pin elsewhere.
+     * nobody was found at) who is verified, so a link never turns keys taken on first use into a pin elsewhere.
      */
     inline bool copyLinkOffered(bool remote, bool unanswered, bool verified) {
         return remote && !unanswered && verified;
@@ -287,22 +259,14 @@ namespace synapsys::controller::plexusui {
         return blocked ? BlockButton::Unblock : BlockButton::Block;
     }
 
-    /**
-     * @struct BlockedAddress
-     * @brief One row of User Settings › Privacy's BLOCKED ADDRESSES: a linked server's person this account blocked.
-     */
+    /** @brief One row of User Settings › Privacy's BLOCKED ADDRESSES: a linked server's person this account blocked. */
     struct BlockedAddress {
         QString key;     ///< Their store key.
         QString shown;   ///< name@alias, or "#<userId>@alias" while their name is not known.
         qint64 atMs = 0; ///< When they were blocked.
     };
 
-    /**
-     * @brief The blocked addresses: only linked servers' people, newest block first (same time: by what is shown).
-     * @param ids Every blocked store key (BlockedUsers::ids()).
-     * @param shownOf name@alias of a key; empty when not known.
-     * @param blockedAt When a key was blocked.
-     */
+    /** @brief The blocked addresses: only linked servers' people, newest block first (same time: by what is shown). */
     inline QList<BlockedAddress> blockedAddresses(const QStringList& ids, const std::function<QString(const QString&)>& shownOf,
                                                   const std::function<qint64(const QString&)>& blockedAt) {
         QList<BlockedAddress> out;
@@ -320,7 +284,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @brief What "Block a remote user" in Server Settings › Plexus sends (PLEXUS_USER_BLOCK): the server by its alias,
-     *        the person by a name ("juno") or an id ("#4021"), as the console takes them.
+     * the person by a name ("juno") or an id ("#4021"), as the console takes them.
      * @param alias The linked server picked.
      * @param typed The name or #id typed.
      * @param blocked true to block, false to unblock.
@@ -346,7 +310,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @brief The older of the two asked takes the answer: the server answers a connection's lookups in order, so a typed
-     *        lookup and a link's of the same name on the same server never swap answers.
+     * lookup and a link's of the same name on the same server never swap answers.
      * @param typedSeq When the typed one was asked; nothing when none is.
      * @param linkSeq When the link's was asked; nothing when none is.
      */
@@ -359,7 +323,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether a held request goes when blocks change: a linked server's person's, now blocked (here or on
-     *         another device, one at a time or with the login's list), silently as Delete does.
+     * another device, one at a time or with the login's list), silently as Delete does.
      */
     inline bool dropHeldOnBlock(bool remote, bool blocked, bool held) {
         return remote && blocked && held;
@@ -369,8 +333,8 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether canceling a request one sent tells the server (an END): a request to someone here (it may be out;
-     *         an END with nothing to end tells nobody), or to a linked server's person once its first message went.
-     *         An address nobody was found at, or a request still waiting for its first message, never reached anyone.
+     * an END with nothing to end tells nobody), or to a linked server's person once its first message went.
+     * An address nobody was found at, or a request still waiting for its first message, never reached anyone.
      */
     inline bool cancelSendsEnd(bool remote, bool unanswered, bool firstSent) {
         if (unanswered) return false;
@@ -395,7 +359,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether a NO_REQUEST answer drops the conversation an accept just made (protocol 62): only while that
-     *         accept is in flight (sent from this device, within kAcceptInFlightMs); never an accepted conversation.
+     * accept is in flight (sent from this device, within kAcceptInFlightMs); never an accepted conversation.
      * @param sentMs When this device sent its accept to that person; 0 when it sent none.
      */
     inline bool dropOnNoRequest(qint64 sentMs, qint64 nowMs) {
@@ -406,7 +370,7 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether a conversation is agreed: one is here and no request of one's own to the person is still out. A
-     *         friend request's sessions are made before the other side answers, so "sessions here" alone says nothing.
+     * friend request's sessions are made before the other side answers, so "sessions here" alone says nothing.
      */
     inline bool conversationAgreed(bool conversationHere, bool requestOut) {
         return conversationHere && !requestOut;
@@ -432,8 +396,8 @@ namespace synapsys::controller::plexusui {
 
     /**
      * @return Whether canceling a friend request withdraws its DM request (cancelRequest(), an END once anything went):
-     *         only a quiet one, which carried nothing else; one sent inside a conversation, or riding an ordinary request
-     *         the user wrote, cannot be taken back and is only forgotten.
+     * only a quiet one, which carried nothing else; one sent inside a conversation, or riding an ordinary request
+     * the user wrote, cannot be taken back and is only forgotten.
      */
     inline bool friendCancelWithdraws(bool requestOut, bool quiet) {
         return requestOut && quiet;

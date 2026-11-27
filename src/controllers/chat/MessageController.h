@@ -2,10 +2,6 @@
  * @file MessageController.h
  * @brief Turns incoming server frames into application events.
  * @author SashexSRB
- *
- * Parses each payload according to its protocol magic and emits a Qt signal
- * for it, so nothing downstream has to know the wire format. Also holds the
- * avatar cache the message view paints from.
  */
 
 #pragma once
@@ -37,59 +33,30 @@ class QListView;
 class QStandardItem;
 
 namespace synapsys::controller {
-    /**
-     * @class MessageController
-     * @brief Processes incoming server messages and dispatches application events.
-     *
-     * Receives decoded payloads from the networking layer and emits signals
-     * describing authentication results, chat messages, user updates or system
-     * events. Also caches usernames against profile pictures so the message
-     * views can paint avatars without a lookup.
-     */
+    /** @brief Processes incoming server messages and dispatches application events. */
     class MessageController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the controller around the message view.
-         * @param messageModel Model storing the chat messages.
-         * @param listMessages The view displaying them.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller around the message view. */
         explicit MessageController(
             UiMessageModel* messageModel,
             QListView* listMessages,
             QObject* parent = nullptr
         );
 
-        /**
-         * @brief Everyone in the roster, as of the last roster and every change since.
-         * @return The members, by user id; empty before this connection's first roster.
-         */
+        /** @brief Everyone in the roster, as of the last roster and every change since. */
         const synapsys::model::Roster& roster() const { return roster_; }
 
-        /**
-         * @brief Sets the channel incoming messages are filtered against.
-         * @param id The channel's identifier.
-         */
+        /** @brief Sets the channel incoming messages are filtered against. */
         void setCurrentChannelId(const QString& id) { currentChannelId = id; detached_ = false; held_.clear(); heldGap_ = false; }
 
-        /**
-         * @brief Whether the open channel shows a stretch of the past rather than its newest messages.
-         *
-         * While it does, what arrives live is held back instead of shown under
-         * messages it does not follow, and handed over with takeHeld() once
-         * the view has caught up.
-         */
+        /** @brief Whether the open channel shows a stretch of the past rather than its newest messages. */
         void setDetached(bool detached) { detached_ = detached; if (!detached) { held_.clear(); heldGap_ = false; } }
 
         /** @return Whether the open channel shows a stretch of the past. */
         bool isDetached() const { return detached_; }
 
-        /**
-         * @return What arrived live while detached, in order, and forgets it.
-         * @param gap Set to whether the oldest of it was dropped for room (see kMaxHeld): then it does
-         *            not follow what is loaded, and the present is to be loaded again instead.
-         */
+        /** @return What arrived live while detached, in order, and forgets it. */
         QVector<Message> takeHeld(bool* gap = nullptr) {
             if (gap) *gap = heldGap_;
             heldGap_ = false;
@@ -110,19 +77,10 @@ namespace synapsys::controller {
         /** @brief How many rows are left when the cap is reached, so it is not met again by the next message. */
         static constexpr int kTrimmedRows = 1900;
 
-        /**
-         * @brief Whether this login has to choose a password before anything else.
-         *
-         * A bootstrapped account, until its new password is accepted. The
-         * server refuses everything else meanwhile, so nothing is asked of it.
-         */
+        /** @brief Whether this login has to choose a password before anything else. */
         bool passwordChangeRequired() const { return passwordChangeRequired_; }
 
-        /**
-         * @brief The obfuscation key for one channel.
-         * @param channelId The channel to look up.
-         * @return Its key, or 0 if none was received.
-         */
+        /** @brief The obfuscation key for one channel. @return Its key, or 0 if none was received. */
         uint32_t getChannelKey(const QString& channelId) const {
             // A thread's messages are sealed under its channel's key.
             if (const auto it = channelKeys.constFind(channelId); it != channelKeys.constEnd()) return *it;
@@ -145,28 +103,14 @@ namespace synapsys::controller {
          * @param channelId The channel to look up.
          * @return true if it arrived with the channel tree.
          */
-        /**
-         * @brief Hands out a recently opened channel's newest page from memory, as if the server had sent it.
-         *
-         * Emits channelHistoryReceived() once control is back in the event
-         * loop, exactly as an answer would arrive, and sends nothing. What is
-         * kept is what the server sent, with every message that came since;
-         * anything else said about the channel drops it, and it is asked for
-         * again. See noteForHistoryCache().
-         *
-         * @param channelId The channel.
-         * @return false when it is not kept, and has to be asked for.
-         */
+        /** @brief Hands out a recently opened channel's newest page from memory, as if the server had sent it. */
         bool replayCachedHistory(const QString& channelId);
 
         bool hasChannelKey(const QString& channelId) const {
             return channelKeys.contains(channelId) || channelKeys.contains(threadParents_.value(channelId));
         }
 
-        /**
-         * @brief Decrypts and displays one message, scrolling the view to it.
-         * @param msg The message to display.
-         */
+        /** @brief Decrypts and displays one message, scrolling the view to it. */
         void displayChatMessage(const Message& msg);
 
         /** @brief Shows an answer only this user sees, under the open channel's messages. */
@@ -193,24 +137,13 @@ namespace synapsys::controller {
          */
         void displayChatHistory(const QString& channelId, const QVector<Message>& messages);
 
-        /**
-         * @brief Caches one user's profile picture.
-         * @param user The user whose picture should be cached.
-         */
+        /** @brief Caches one user's profile picture. */
         void updateProfilePictureCache(const User& user);
 
-        /**
-         * @brief Turns a server error code into something readable.
-         * @param codeOrMsg The code, or a message to pass through unchanged.
-         * @return Text suitable for showing the user.
-         */
+        /** @brief Turns a server error code into something readable. @return Text suitable for showing the user. */
         QString getErrorMessage(const QString& codeOrMsg);
 
-        /**
-         * @brief The decrypt step every display path shares.
-         * @param msg The message as it arrived.
-         * @return The same message with its content decrypted.
-         */
+        /** @brief The decrypt step every display path shares. @return The same message with its content decrypted. */
         Message decryptForDisplay(const Message& msg) const;
 
         /** @return @p plain as it travels in @p channelId (ChannelTextCodec); empty when its key is not known. */
@@ -219,10 +152,7 @@ namespace synapsys::controller {
         /** @return @p wrapped from @p channelId as words; nullopt when its key is not known or it does not open. */
         std::optional<QString> unwrap(const QString& channelId, const QString& wrapped) const;
 
-        /**
-         * @brief Fetches pictures by hash that are not held yet, as avatars are.
-         * @param hashes Content hashes, as the server names them.
-         */
+        /** @brief Fetches pictures by hash that are not held yet, as avatars are. */
         void requestPictures(const QStringList& hashes);
 
         /**
@@ -232,7 +162,7 @@ namespace synapsys::controller {
          * @param askPeers Asks for the linked servers (MAGIC_PLEXUS_PEERS_FETCH).
          * @param checkProofs Checks an answer's proofs under a linked server's key (KeyLogController::takeRemote).
          * @param replay Reads a kept frame again under its own mailbox mark; whether a handler held it
-         *        (SocketManager::replayMailboxFrame).
+         * (SocketManager::replayMailboxFrame).
          */
         void setPlexusHooks(std::function<quint64()> hold, std::function<void(quint64)> release,
                             std::function<void()> askPeers,
@@ -243,139 +173,65 @@ namespace synapsys::controller {
         void clearPlexusParked();
 
     public slots:
-        /**
-         * @brief Parses one incoming frame and emits the signal for it.
-         * @param rawData The decrypted JSON payload.
-         * @param magic The protocol identifier describing what it is.
-         */
+        /** @brief Parses one incoming frame and emits the signal for it. */
         void processMessage(const QByteArray& rawData, quint32 magic);
 
     signals:
-        /**
-         * @brief An answer to an attachment transfer arrived.
-         * @param magic Which one.
-         * @param obj Its body.
-         */
+        /** @brief An answer to an attachment transfer arrived. */
         void attachmentFrameReceived(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief An answer to a GIF search or GIF file request arrived.
-         * @param magic Which one.
-         * @param obj Its body.
-         */
+        /** @brief An answer to a GIF search or GIF file request arrived. */
         void gifFrameReceived(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief Authentication succeeded.
-         * @param user The account that logged in.
-         */
+        /** @brief Authentication succeeded. */
         void loginSuccessful(const User& user);
 
-        /**
-         * @brief The server said which presence the account chose: at login, or after any session changed it.
-         * @param choice As the protocol names it; see Presence.h.
-         */
+        /** @brief The server said which presence the account chose: at login, or after any session changed it. */
         void presenceChoiceReceived(const QString& choice);
 
-        /**
-         * @brief Whether the server just logged into searches GIFs.
-         * @param available true when it has a KLIPY key.
-         */
+        /** @brief Whether the server just logged into searches GIFs. */
         void gifSearchAvailable(bool available);
 
-        /**
-         * @brief The server said at login how large a file it takes.
-         * @param bytes The limit.
-         */
+        /** @brief The server said at login how large a file it takes. @p bytes: The limit. */
         void attachmentLimitReceived(qint64 bytes);
 
         /** @brief Pictures fetched by hash were stored; whatever shows one by hash can re-read it. */
         void imagesStored();
 
-        /**
-         * @brief The server sent its role list, at login or because it changed.
-         * @param roles Every role, as RoleDef::toJson wrote them.
-         */
+        /** @brief The server sent its role list, at login or because it changed. */
         void rolesReceived(const QJsonArray& roles);
 
-        /**
-         * @brief The server answered a role change.
-         * @param success Whether it was applied.
-         * @param action Which change.
-         * @param roleId The role concerned, for a create the new one.
-         * @param error The translated reason when refused.
-         */
+        /** @brief The server answered a role change. */
         void roleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
 
-        /**
-         * @brief The server minted an invite code.
-         * @param code The code to hand out.
-         * @param expiresAt When it stops working, ISO 8601.
-         */
+        /** @brief The server minted an invite code. */
         void inviteCreated(const QString& code, const QString& expiresAt);
 
-        /**
-         * @brief The server refused to mint an invite code.
-         * @param error The translated reason.
-         */
+        /** @brief The server refused to mint an invite code. */
         void inviteCreateFailed(const QString& error);
 
-        /**
-         * @brief The invite codes still waiting, as the server last said: asked, or after any change.
-         * @param invites [{code, createdAt, expiresAt, by}], oldest first.
-         */
+        /** @brief The invite codes still waiting, as the server last said: asked, or after any change. */
         void invitesReceived(const QJsonArray& invites);
 
-        /**
-         * @brief Withdrawing an invite was refused.
-         * @param error The translated reason.
-         */
+        /** @brief Withdrawing an invite was refused. */
         void inviteRevokeFailed(const QString& error);
 
-        /**
-         * @brief Whether invites are paused, as the server last said: asked, changed or told.
-         * @param state {paused, until, indefinite, by}.
-         */
+        /** @brief Whether invites are paused, as the server last said: asked, changed or told. */
         void invitePauseReceived(const QJsonObject& state);
 
-        /**
-         * @brief A pause or a resume was refused.
-         * @param error The translated reason.
-         */
+        /** @brief A pause or a resume was refused. */
         void invitePauseFailed(const QString& error);
 
-        /**
-         * @brief A page of the audit log, or a refusal, arrived.
-         * @param response {ref, entries, hasMore} or {ref, error}, as sent.
-         */
+        /** @brief A page of the audit log, or a refusal, arrived. */
         void auditLogReceived(const QJsonObject& response);
 
-        /**
-         * @brief The server answered a pin or an unpin this client asked for.
-         * @param messageId The message.
-         * @param ok Whether it is now as asked.
-         * @param error What went wrong, translated; empty when ok.
-         */
+        /** @brief The server answered a pin or an unpin this client asked for. @p error: What went wrong, translated; empty when ok. */
         void pinAnswered(const QString& messageId, bool ok, const QString& error);
 
-        /**
-         * @brief A message was pinned or unpinned, by anyone, in a channel this account sees.
-         * @param channelId The channel.
-         * @param messageId The message.
-         * @param pinned Whether it is pinned now.
-         * @param by Who pinned it; 0 for an unpin.
-         * @param at When; invalid for an unpin.
-         */
+        /** @brief A message was pinned or unpinned, by anyone, in a channel this account sees. @p by: Who pinned it; 0 for an unpin. */
         void pinChanged(const QString& channelId, const QString& messageId, bool pinned, quint64 by, const QDateTime& at);
 
-        /**
-         * @brief A page of a channel's pinned messages arrived.
-         * @param channelId The channel.
-         * @param messages The messages, decrypted, newest pin first.
-         * @param more Whether there are more after these.
-         * @param total How many are pinned, said with the first page; -1 with a later one.
-         * @param first Whether it is the first page.
-         */
+        /** @brief A page of a channel's pinned messages arrived. */
         void pinsReceived(const QString& channelId, const QList<Message>& messages, bool more, int total, bool first);
 
         /** @brief A thread was started, by this account. */
@@ -418,16 +274,10 @@ namespace synapsys::controller {
         void cardAnswersReceived(const QString& messageId, const QString& channelId, int offset,
                                  const QJsonArray& responses, bool more, int total);
 
-        /**
-         * @brief The server's settings arrived, for an administrator to change.
-         * @param settings Name to {value, min, max, default}.
-         */
+        /** @brief The server's settings arrived, for an administrator to change. @p settings: Name to {value, min, max, default}. */
         void serverSettingsReceived(const QJsonObject& settings);
 
-        /**
-         * @brief Changing a server setting was refused.
-         * @param error What the server said, translated.
-         */
+        /** @brief Changing a server setting was refused. */
         void serverSettingRefused(const QString& error);
 
         /**
@@ -450,22 +300,13 @@ namespace synapsys::controller {
         /** @brief Saving the server's profile went through. */
         void serverProfileSaved();
 
-        /**
-         * @brief Saving the server's profile was refused.
-         * @param error What the server said, translated.
-         */
+        /** @brief Saving the server's profile was refused. */
         void serverProfileRefused(const QString& error);
 
-        /**
-         * @brief The server said what its limits are: at login, and when one changes.
-         * @param limits Setting name to value.
-         */
+        /** @brief The server said what its limits are: at login, and when one changes. */
         void limitsReceived(const QJsonObject& limits);
 
-        /**
-         * @brief The server said what its emoji and stickers are: at login, and on every change.
-         * @param expressions As the protocol carries them; see expressions::Expression.
-         */
+        /** @brief The server said what its emoji and stickers are: at login, and on every change. */
         void expressionsReceived(const QJsonArray& expressions);
 
         /** @brief The server's message of the day, with the login; empty for none. */
@@ -473,7 +314,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Where the rules stand: with the login {channelId, version, requiredVersion, agreedVersion, mustAgree},
-         *        or as they changed {channelId, version, requiredVersion}.
+         * or as they changed {channelId, version, requiredVersion}.
          */
         void rulesStateReceived(const QJsonObject& state);
 
@@ -501,11 +342,7 @@ namespace synapsys::controller {
         /** @brief A Roles channel's page changed: {channelId, counts?}; without counts, ask for it again. */
         void rolesPageChanged(const QJsonObject& change);
 
-        /**
-         * @brief An announcements channel's posts per month, and who may post there.
-         * @param months [{month, count, firstId}], the newest first.
-         * @param posters The ids of the roles whose members may post.
-         */
+        /** @brief An announcements channel's posts per month, and who may post there. */
         void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
 
         /** @brief A frame about posts waiting to go out or asking to be confirmed: MAGIC_POST_SCHEDULE*, MAGIC_POST_ACK*, MAGIC_POST_REMIND*. */
@@ -580,119 +417,55 @@ namespace synapsys::controller {
         /** @brief An answer or notice about the server's reflexes, as the server sent it (MAGIC_REFLEX_*). */
         void reflexFrame(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief Someone reacted to a channel message, or took a reaction back.
-         * @param channelId Where the message is.
-         * @param messageId The message.
-         * @param key What with; see expressions::isReactionKey().
-         * @param userId Who.
-         * @param on Whether it was added.
-         */
+        /** @brief Someone reacted to a channel message, or took a reaction back. */
         void reactionChanged(const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on);
 
-        /**
-         * @brief A moderator took one reaction off a message, everyone's at once.
-         * @param channelId Where the message is.
-         * @param messageId The message.
-         * @param key Which reaction.
-         */
+        /** @brief A moderator took one reaction off a message, everyone's at once. */
         void reactionCleared(const QString& channelId, const QString& messageId, const QString& key);
 
-        /**
-         * @brief The server would not take a reaction.
-         * @param error Why, as the server said it: REACTION_LIMIT, BAD_KEY, MESSAGE_NOT_FOUND, ...
-         * @param max For REACTION_LIMIT, the most kinds a message may have.
-         */
+        /** @brief The server would not take a reaction. */
         void reactionRefused(const QString& error, int max);
 
-        /**
-         * @brief The server answered a change to its emoji and stickers.
-         * @param op "add", "rename" or "delete".
-         * @param answer The answer as it came: status and the expression, or error.
-         */
+        /** @brief The server answered a change to its emoji and stickers. */
         void expressionAnswered(const QString& op, const QJsonObject& answer);
 
-        /**
-         * @brief Authentication failed.
-         * @param error What the server said.
-         */
+        /** @brief Authentication failed. */
         void loginFailed(const QString& error);
 
-        /**
-         * @brief Registration succeeded.
-         * @param user The account that was created.
-         * @param accountId Its user-facing account id.
-         */
+        /** @brief Registration succeeded. */
         void registerSuccessful(const User& user, const QString& accountId);
 
-        /**
-         * @brief Registration failed.
-         * @param error What the server said.
-         */
+        /** @brief Registration failed. */
         void registerFailed(const QString& error);
 
-        /**
-         * @brief A profile update was accepted.
-         * @param user The account as it now stands.
-         */
+        /** @brief A profile update was accepted. */
         void updateSuccessful(const User& user);
 
         /** @brief The password this login had to choose was accepted; the rest of the session may begin. */
         void passwordChangeCompleted();
 
-        /**
-         * @brief A profile update was refused.
-         * @param error What the server said.
-         */
+        /** @brief A profile update was refused. */
         void updateFailed(const QString& error);
 
-        /**
-         * @brief The session ended, by logout or by the server cutting it off.
-         * @param message Why it ended.
-         */
+        /** @brief The session ended, by logout or by the server cutting it off. */
         void logoutReceived(const QString& message);
 
-        /**
-         * @brief The server could not be reached.
-         * @param message What to show the user.
-         */
+        /** @brief The server could not be reached. */
         void serverUnreachable(const QString& message);
 
-        /**
-         * @brief A channel message arrived.
-         * @param message The message received.
-         */
+        /** @brief A channel message arrived. */
         void chatMessageReceived(const Message& message);
 
-        /**
-         * @brief A channel message arrived, in whichever channel.
-         *
-         * chatMessageReceived only carries the open channel's; this carries
-         * every one, still encrypted, for unread and mention tracking.
-         *
-         * @param message The message as it arrived.
-         */
+        /** @brief A channel message arrived, in whichever channel. */
         void channelMessageArrived(const Message& message);
 
-        /**
-         * @brief What arrived in each channel after the positions the client sent.
-         * @param channels One object per channel: channelId, newestId, messages, more.
-         */
+        /** @brief What arrived in each channel after the positions the client sent. */
         void unreadStateReceived(const QJsonArray& channels);
 
-        /**
-         * @brief Messages fetched by id, for reply previews.
-         * @param messages The ones that exist, still encrypted.
-         * @param missing The ids that do not.
-         */
+        /** @brief Messages fetched by id, for reply previews. */
         void messagesLookedUp(const QVector<Message>& messages, const QStringList& missing);
 
-        /**
-         * @brief A page of channel history arrived.
-         * @param channelId The channel it belongs to.
-         * @param messages The messages, oldest first.
-         * @param hasMore Whether older ones are left; false when the channel's history starts here.
-         */
+        /** @brief A page of channel history arrived. */
         void channelHistoryReceived(const QString &channelId, const QVector<Message> &messages, bool hasMore);
 
         /**
@@ -703,122 +476,59 @@ namespace synapsys::controller {
          */
         void channelHistoryFailed(const QString& channelId, const QString& error, int retryAfterSeconds);
 
-        /**
-         * @brief A request was refused for the moment only: asked too often.
-         *
-         * For the requests whose views wait on their answers: thread lists,
-         * pins and unread queries. The refusal names the channel it was about
-         * when the request did.
-         *
-         * @param responseMagic The answer the refusal came as.
-         * @param channelId The channel the request named, or empty.
-         * @param retryAfterSeconds How long until it may be asked again.
-         */
+        /** @brief A request was refused for the moment only: asked too often. @p channelId: The channel the request named, or empty. */
         void requestRefusedForNow(quint32 responseMagic, const QString& channelId, int retryAfterSeconds);
 
-        /**
-         * @brief The roster changed, whole or in part; see roster().
-         */
+        /** @brief The roster changed, whole or in part; see roster(). */
         void userListUpdated();
 
-        /**
-         * @brief A whole roster arrived: the first of a connection.
-         * @param roster Every member, by user id; the one roster() returns.
-         */
+        /** @brief A whole roster arrived: the first of a connection. */
         void rosterReset(const synapsys::model::Roster& roster);
 
-        /**
-         * @brief Part of the roster changed; everyone else is as before.
-         * @param changed Members new to it or listed differently than before.
-         * @param removed Members who left it.
-         */
+        /** @brief Part of the roster changed; everyone else is as before. */
         void rosterChanged(const QVector<synapsys::model::RosterMember>& changed, const QVector<quint64>& removed);
 
-        /**
-         * @brief Pictures the roster names arrived and are in the store.
-         * @param hashes Their hashes.
-         */
+        /** @brief Pictures the roster names arrived and are in the store. */
         void rosterPicturesStored(const QSet<QString>& hashes);
 
-        /**
-         * @brief Someone new is in the roster, or someone was given or lost a role.
-         *
-         * Not for a change of presence or profile, which the roster also
-         * carries, nor for someone leaving it: only what can change who sees
-         * which channel among those listed.
-         */
+        /** @brief Someone new is in the roster, or someone was given or lost a role. */
         void memberRolesChanged();
 
-        /**
-         * @brief The server said who can see a channel.
-         * @param channelId The channel or thread asked about, as asked.
-         * @param answer The MAGIC_CHANNEL_VIEWERS_RESPONSE body; a refusal carries "error".
-         */
+        /** @brief The server said who can see a channel. */
         void channelViewersAnswered(const QString& channelId, const QJsonObject& answer);
 
-        /**
-         * @brief The roster names avatars this client does not hold.
-         *
-         * Wired to SocketManager::requestAvatars by whoever owns both.
-         *
-         * @param hashes The content hashes with nothing behind them yet.
-         */
+        /** @brief The roster names avatars this client does not hold. */
         void avatarsNeeded(const QStringList& hashes);
 
 
-        /**
-         * @brief A system notice arrived.
-         * @param message The text to show.
-         */
+        /** @brief A system notice arrived. */
         void systemMessageReceived(const QString& message);
 
-        /**
-         * @brief A server-wide announcement arrived.
-         * @param message The text to show.
-         */
+        /** @brief A server-wide announcement arrived. */
         void serverBroadcastReceived(const QString& message);
 
-        /**
-         * @brief The server assigned real ids to newly created channels.
-         * @param mappings Temporary id to real id.
-         */
+        /** @brief The server assigned real ids to newly created channels. */
         void channelMappingsReceived(const QHash<QString, uint64_t>& mappings);
 
         /** @brief The server refused a batch of channel changes. */
         void channelBatchFailed();
 
-        /**
-         * @brief The channel structure arrived.
-         * @param channelsArray Categories and channels, as sent.
-         */
+        /** @brief The channel structure arrived. */
         void channelsLoaded(const QJsonArray &channelsArray);
 
         /** @brief An account recovery was accepted. */
         void recoverySuccessful();
 
-        /**
-         * @brief A backup-code recovery was accepted (said before recoverySuccessful()), with what its code opened.
-         * @param answer The answer: {codeWrap {salt, blob, slot}, keyring {version, blob}, admit} when the code had a wrap.
-         */
+        /** @brief A backup-code recovery was accepted (said before recoverySuccessful()), with what its code opened. */
         void backupRecoveryAnswered(const QJsonObject& answer);
 
-        /**
-         * @brief The answer to BACKUP_CODE_OPEN.
-         * @param answer {codeWrap, keyring, admit}, or {error: INVALID_CODE | NO_WRAP | RATE_LIMITED | ...}.
-         */
+        /** @brief The answer to BACKUP_CODE_OPEN. */
         void backupCodeOpened(const QJsonObject& answer);
 
-        /**
-         * @brief The answer to CODE_WRAPS_SET or KEYRING_SET.
-         * @param magic Which response.
-         * @param answer {status} or {error}.
-         */
+        /** @brief The answer to CODE_WRAPS_SET or KEYRING_SET. */
         void codeWrapsAnswered(quint32 magic, const QJsonObject& answer);
 
-        /**
-         * @brief An account recovery was refused.
-         * @param error What the server said.
-         */
+        /** @brief An account recovery was refused. */
         void recoveryFailed(const QString& error);
 
         /**
@@ -829,58 +539,28 @@ namespace synapsys::controller {
          */
         void backupCodeRegenerationAccepted();
 
-        /**
-         * @brief Regeneration was refused; the old codes are still valid.
-         * @param error What the server said.
-         */
+        /** @brief Regeneration was refused; the old codes are still valid. */
         void backupCodeRegenerationFailed(const QString& error);
 
-        /**
-         * @brief The same refusal with the server's code, for what tells a wrong password from the rest.
-         *
-         * Right after backupCodeRegenerationFailed(), whose handlers still see a removal under way.
-         * @param code The server's code (WRONG_PASSWORD, DEVICE_NOT_LINKED, ...).
-         * @param error What backupCodeRegenerationFailed() said.
-         */
+        /** @brief The same refusal with the server's code, for what tells a wrong password from the rest. */
         void backupCodeRegenerationRefused(const QString& code, const QString& error);
 
         /** @brief The server deleted this account; the session is over. */
         void accountDeleted();
 
-        /**
-         * @brief The account was not deleted.
-         * @param error What the server said, translated.
-         */
+        /** @brief The account was not deleted. */
         void accountDeletionFailed(const QString& error);
 
-        /**
-         * @brief The server stored a new recovery key and the verifiers of fresh backup codes.
-         *
-         * SocketManager::recoveryProvisioned() hands on the phrase and the
-         * codes, which were made on this device.
-         */
+        /** @brief The server stored a new recovery key and the verifiers of fresh backup codes. */
         void recoveryProvisionAccepted();
 
-        /**
-         * @brief Recovery provisioning was refused; nothing changed.
-         * @param error What the server said, translated where possible.
-         */
+        /** @brief Recovery provisioning was refused; nothing changed. */
         void recoveryProvisionFailed(const QString& error);
 
-        /**
-         * @brief A request about the account's Apoptosis Code was answered.
-         * @param ok Whether it was done.
-         * @param state The code's state afterwards, when ok; see SocketManager::apoptosisState().
-         * @param error What the server said, translated; empty when ok.
-         */
+        /** @brief A request about the account's Apoptosis Code was answered. @p error: What the server said, translated; empty when ok. */
         void apoptosisAnswered(bool ok, const QJsonObject& state, const QString& error);
 
-        /**
-         * @brief A channel message was edited.
-         * @param messageId The message that changed.
-         * @param newContent Its new text.
-         * @param channelId The channel it is in.
-         */
+        /** @brief A channel message was edited. */
         void messageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
 
         /**
@@ -891,129 +571,62 @@ namespace synapsys::controller {
          */
         void messageDeleted(const QString& messageId, const QString& channelId, bool hard);
 
-        /**
-         * @brief An older page of history arrived.
-         * @param channelId The channel it belongs to.
-         * @param messages The messages, oldest first.
-         * @param hasMore Whether further pages exist.
-         */
+        /** @brief An older page of history arrived. */
         void olderMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasMore);
 
-        /**
-         * @brief The page around one message arrived, to show that stretch of the past.
-         * @param channelId The channel it belongs to.
-         * @param aroundId The message it was asked around.
-         * @param messages The messages, oldest first.
-         * @param hasOlder Whether older pages exist.
-         * @param hasNewer Whether newer pages exist.
-         */
+        /** @brief The page around one message arrived, to show that stretch of the past. */
         void aroundMessagesReceived(const QString& channelId, const QString& aroundId, const QVector<Message>& messages,
                                     bool hasOlder, bool hasNewer);
 
-        /**
-         * @brief A newer page of a stretch of the past arrived.
-         * @param channelId The channel it belongs to.
-         * @param messages The messages, oldest first.
-         * @param hasNewer Whether still newer pages exist.
-         */
+        /** @brief A newer page of a stretch of the past arrived. */
         void newerMessagesReceived(const QString& channelId, const QVector<Message>& messages, bool hasNewer);
 
         /**
          * @brief The server answered a search.
          * @param answer The response as it came: requestId, and either total, more and messages
-         *               (still sealed) or error and, while the index is built, progress.
+         * (still sealed) or error and, while the index is built, progress.
          */
         void searchAnswered(const QJsonObject& answer);
 
         /** @brief The inbox answered: as searchAnswered(), for the messages that ping this account. */
         void inboxAnswered(const QJsonObject& answer);
 
-        /**
-         * @brief A moderation action was carried out, or refused.
-         * @param success Whether the server carried it out.
-         * @param action Which action was requested.
-         * @param userId Who it was aimed at.
-         * @param error What the server said, when it refused.
-         */
+        /** @brief A moderation action was carried out, or refused. */
         void userManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
 
-        /**
-         * @brief The server cut the session off.
-         * @param reasonCode Why: a kick, a ban, or a deleted account.
-         */
+        /** @brief The server cut the session off. */
         void forcedDisconnectReceived(const QString& reasonCode);
 
-        /**
-         * @brief This device was removed from the account: told just before forcedDisconnectReceived.
-         * @param list The list that left it out, as the server passed it on; empty when it had none.
-         */
+        /** @brief This device was removed from the account: told just before forcedDisconnectReceived. */
         void deviceRemovedReceived(const QJsonObject& list);
 
-        /**
-         * @brief A message was refused under the channel's slow mode.
-         * @param seconds How long the server says to wait.
-         */
+        /** @brief A message was refused under the channel's slow mode. */
         void slowModeRefused(int seconds);
 
-        /**
-         * @brief Another user started or stopped typing.
-         * @param channelId The channel they are typing in.
-         * @param username Who is typing.
-         * @param shownName What they are shown as.
-         * @param isTyping true when they started, false when they stopped.
-         */
+        /** @brief Another user started or stopped typing. */
         void typingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping);
 
-        /**
-         * @brief A prekey bundle arrived (protocol 54: the list and one part per reachable device).
-         * @param bundle Its fields, shapes checked; signatures still to be verified.
-         */
+        /** @brief A prekey bundle arrived (protocol 54: the list and one part per reachable device). */
         void prekeyBundleReceived(const synapsys::controller::dmwire::Bundle& bundle);
 
-        /**
-         * @brief A prekey bundle was refused.
-         * @param userId The user it was asked for.
-         * @param error The server's code (RATE_LIMITED, NO_PREKEY_BUNDLE, BLOCKED, ...), untranslated.
-         */
+        /** @brief A prekey bundle was refused. */
         void prekeyBundleFailed(const QString& userId, const QString& error);
 
-        /**
-         * @brief A user's DM identity keys arrived.
-         * @param userId The identity's owner.
-         * @param dhPublicKey Their X25519 identity key.
-         * @param signPublicKey Their Ed25519 identity key.
-         * @param timestampMs When the server assembled the response.
-         * @param serverSignature The server's signature over it.
-         * @param log Its proof in the server's key log, unchecked; empty when the server sent none.
-         */
+        /** @brief A user's DM identity keys arrived. */
         void dmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, qint64 timestampMs,
                                  const QByteArray& serverSignature, const QJsonObject& log);
 
-        /**
-         * @brief A DM identity was refused.
-         * @param userId The user it was asked for.
-         * @param error Why it was refused.
-         */
+        /** @brief A DM identity was refused. */
         void dmIdentityFailed(const QString& userId, const QString& error);
 
-        /**
-         * @brief The server reported how many one-time prekeys are left.
-         * @param count Prekeys remaining in the pool.
-         */
+        /** @brief The server reported how many one-time prekeys are left. */
         void prekeyCountReceived(int count);
 
-        /**
-         * @brief A direct message, an edit, or a copy of one's own arrived for this device.
-         * @param message Its fields, shapes checked.
-         */
+        /** @brief A direct message, an edit, or a copy of one's own arrived for this device. */
         void dmMessageReceived(const synapsys::controller::dmwire::Incoming& message);
 
-        /**
-         * @brief A direct message was not delivered.
-         * @param toUserId The intended recipient.
-         * @param reason Why it was refused.
-         */
+        /** @brief A direct message was not delivered. */
         void dmMessageRejected(const QString& toUserId, const QString& reason);
 
         /**
@@ -1023,32 +636,16 @@ namespace synapsys::controller {
          */
         void dmSendAnswered(const QString& toUserId, const QString& error);
 
-        /**
-         * @brief The server answered a block or an unblock.
-         * @param userId Who it was about.
-         * @param error Its error code; empty when it was done (the change itself comes as MAGIC_BLOCKS_CHANGED).
-         */
+        /** @brief The server answered a block or an unblock. */
         void blockSetAnswered(const QString& userId, const QString& error);
 
-        /**
-         * @brief A device asked this one to open a DM session.
-         * @param request Its fields, shapes checked.
-         */
+        /** @brief A device asked this one to open a DM session. */
         void dmRequestReceived(const synapsys::controller::dmwire::Request& request);
 
-        /**
-         * @brief A peer accepted our DM request.
-         * @param fromUserId The peer who accepted.
-         * @param fromDeviceId Their device that answered.
-         */
+        /** @brief A peer accepted our DM request. */
         void dmRequestAccepted(const QString& fromUserId, const QString& fromDeviceId);
 
-        /**
-         * @brief A peer refused our DM request.
-         * @param fromUserId The peer who refused.
-         * @param fromDeviceId Their device that answered.
-         * @param reason "KEYS" when their device could not answer it; empty when they declined.
-         */
+        /** @brief A peer refused our DM request. @p reason: "KEYS" when their device could not answer it; empty when they declined. */
         void dmRequestRejected(const QString& fromUserId, const QString& fromDeviceId, const QString& reason);
 
         /**
@@ -1060,7 +657,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The home server closed a conversation with a linked server's person: their account is gone
-         *        there (END forgotten) or this server's operator blocked them (END by "server").
+         * there (END forgotten) or this server's operator blocked them (END by "server").
          * @param peerUserId Their store key.
          * @param forgotten Gone there; else blocked by this server.
          */
@@ -1070,7 +667,7 @@ namespace synapsys::controller {
 
         /**
          * @brief A device-list frame: MAGIC_DEVICE_HELLO_RESPONSE, _LIST_PUBLISH_RESPONSE,
-         *        _LIST_FETCH_RESPONSE or the MAGIC_DEVICE_LIST_CHANGED push.
+         * _LIST_FETCH_RESPONSE or the MAGIC_DEVICE_LIST_CHANGED push.
          * @param magic Which.
          * @param obj Its payload, status included.
          */
@@ -1078,33 +675,22 @@ namespace synapsys::controller {
 
         // --- The key log (protocol 58) --------------------------------------------
 
-        /**
-         * @brief A key log answer: MAGIC_KEYLOG_HEAD_RESPONSE or MAGIC_KEYLOG_CONSISTENCY_RESPONSE.
-         * @param magic Which.
-         * @param obj Its payload, status included.
-         */
+        /** @brief A key log answer: MAGIC_KEYLOG_HEAD_RESPONSE or MAGIC_KEYLOG_CONSISTENCY_RESPONSE. */
         void keyLogFrame(quint32 magic, const QJsonObject& obj);
 
         /** @brief A linked server's KEYLOG_CONSISTENCY answer (with `server`), under that server's key. */
         void remoteKeyLogAnswer(const QByteArray& serverKey, const QJsonObject& obj);
 
-        /**
-         * @brief A head of the key log came with a key or a list (identity, bundle, list, HELLO answers).
-         * @param sth The head as sent, unchecked: KeyLogController verifies it before it counts.
-         */
+        /** @brief A head of the key log came with a key or a list (identity, bundle, list, HELLO answers). */
         void keyLogHeadSeen(const QJsonObject& sth);
 
-        /**
-         * @brief A link frame: MAGIC_LINK_WAIT_RESPONSE, _JOIN_RESPONSE, _PAIRED, _MSG or _END.
-         * @param magic Which.
-         * @param obj Its payload, status included.
-         */
+        /** @brief A link frame: MAGIC_LINK_WAIT_RESPONSE, _JOIN_RESPONSE, _PAIRED, _MSG or _END. */
         void linkFrame(quint32 magic, const QJsonObject& obj);
 
         /**
          * @brief A sync log frame: the answers to MAGIC_SYNC_APPEND, _READ, _COMPACT_BEGIN,
-         *        _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
-         *        and the relayed _PEER_MSG and _PEER_END.
+         * _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
+         * and the relayed _PEER_MSG and _PEER_END.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
@@ -1112,15 +698,15 @@ namespace synapsys::controller {
 
         /**
          * @brief A Plexus frame for Server Settings › Plexus: the answers to MAGIC_PLEXUS_LINKS_FETCH,
-         *        _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
+         * _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
         void plexusFrame(quint32 magic, const QJsonObject& obj);
 
         /**
-         * @brief A Plexus Hub frame (0x1D, protocol 64, 17g-5): every answer and push of the hubs and of
-         *        Settings › Plexus › Hubs, as the server sent it; HubController and the settings page read it.
+         * @brief A Plexus Hub frame (0x1D, protocol 64): every answer and push of the hubs and of
+         * Settings › Plexus › Hubs, as the server sent it; HubController and the settings page read it.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
@@ -1134,7 +720,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Linked servers' people's profiles were taken into PlexusPeersStore (PROFILES_FETCH answers and
-         *        PROFILE_CHANGED, 17g-3); their pictures are asked for already.
+         * PROFILE_CHANGED); their pictures are asked for already.
          * @param peers Their store keys.
          */
         void plexusProfilesTaken(const QStringList& peers);
@@ -1144,7 +730,7 @@ namespace synapsys::controller {
 
         /**
          * @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, its userId a store key, its proofs checked (status error
-         *        UNTRUSTED when they failed); read with dmwire::parseLookup().
+         * UNTRUSTED when they failed); read with dmwire::parseLookup().
          */
         void plexusLookupAnswered(const QJsonObject& obj);
 
@@ -1165,7 +751,7 @@ namespace synapsys::controller {
 
         /**
          * @brief MAGIC_ERROR refusing a frame to someone on a linked server that names no send (a request, an
-         *        answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.
+         * answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.
          * @param peerUserId Their store key, when the refusal names them.
          * @param code The error.
          */
@@ -1179,16 +765,13 @@ namespace synapsys::controller {
 
         /**
          * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
-         *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
+         * KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
          * @param code The code.
          * @param obj The whole payload (toUserId, refused, ...).
          */
         void deviceRefusal(const QString& code, const QJsonObject& obj);
 
-        /**
-         * @brief Several messages in a channel were deleted or moved at once.
-         * @param channelId The channel whose history changed.
-         */
+        /** @brief Several messages in a channel were deleted or moved at once. */
         void bulkMessagesChanged(const QString& channelId);
 
     private:
@@ -1215,7 +798,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Reads a frame that may be about someone on a linked server: its ids made store keys, its
-         *        proofs checked, or kept until the server is known.
+         * proofs checked, or kept until the server is known.
          * @return false when it is dropped or kept: no handler reads it now.
          */
         bool takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj);
@@ -1229,278 +812,139 @@ namespace synapsys::controller {
     public:
         /**
          * @brief Which profiles are taken: @p pushed for PROFILE_CHANGED (only people with a conversation row),
-         *        else a fetch's answer (only people asked about or with a row). Without it none is taken.
+         * else a fetch's answer (only people asked about or with a row). Without it none is taken.
          */
         void setPlexusProfileFilter(std::function<bool(const QString& peer, bool pushed)> wanted) { profileWanted_ = std::move(wanted); }
 
     private:
         std::function<bool(const QString&, bool)> profileWanted_;
 
-        /**
-         * @brief Caches one username and picture, if both are usable.
-         *
-         * The single place the cache is written, shared by the per-user and
-         * roster paths.
-         *
-         * @param username The user to cache against.
-         * @param profilePicture Their avatar as base64.
-         */
+        /** @brief Caches one username and picture, if both are usable. */
         void cacheProfilePicture(const QString& username, const QString& profilePicture);
 
         // One handler per protocol magic, dispatched from processMessage().
 
-        /**
-         * @brief Reads a login result and emits success or failure.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a login result and emits success or failure. */
         void handleLoginResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a registration result and emits success or failure.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a registration result and emits success or failure. */
         void handleRegisterResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a profile update result and emits success or failure.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a profile update result and emits success or failure. */
         void handleUpdateResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a recovery result and emits success or failure.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a recovery result and emits success or failure. */
         void handleRecoveryResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a backup-code regeneration result.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a backup-code regeneration result. */
         void handleBackupRegenerateResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads the answer to an account deletion.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the answer to an account deletion. */
         void handleAccountDeleteResponse(const QJsonObject& obj);
 
         /** @brief Handles the recovery provisioning response. */
         void handleRecoveryProvisionResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads one incoming channel message.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads one incoming channel message. */
         void handleChatMessage(const QJsonObject& obj);
 
-        /**
-         * @brief Reads an edit made to a channel message.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads an edit made to a channel message. */
         void handleMessageEditBroadcast(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a deletion of a channel message.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a deletion of a channel message. */
         void handleMessageDeleteBroadcast(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a page of channel history, new or older.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a page of channel history, new or older. */
         void handleChannelHistory(const QJsonObject& obj);
 
-        /**
-         * @brief Replaces the channel keys with the ones in a channel tree.
-         * @param structure Categories with their channels, as the server sent them.
-         */
+        /** @brief Replaces the channel keys with the ones in a channel tree. */
         void loadChannelKeys(const QJsonArray& structure);
 
-        /**
-         * @brief Reads the channel tree the server sends after it changed.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the channel tree the server sends after it changed. */
         void handleChannelStructure(const QJsonObject& obj);
 
-        /**
-         * @brief Reads the answer to an unread query.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the answer to an unread query. */
         void handleUnreadResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads the answer to a message lookup.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the answer to a message lookup. */
         void handleLookupResponse(const QJsonObject& obj);
 
 
-        /**
-         * @brief Reads a full roster and asks for any avatars it names.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a full roster and asks for any avatars it names. */
         void handleUserListUpdate(const QJsonObject& obj);
 
-        /**
-         * @brief Applies what changed in the roster since the last one.
-         *
-         * Each changed entry replaces the account's old one, among the
-         * connected or the rest as it says; a removed account leaves. Before
-         * the first full roster of a connection there is nothing to change,
-         * and the full one that follows carries it all.
-         *
-         * @param obj The parsed MAGIC_USER_LIST_DELTA.
-         */
+        /** @brief Applies what changed in the roster since the last one. */
         void handleUserListDelta(const QJsonObject& obj);
 
-        /**
-         * @brief Stores the avatar images the server sent back.
-         * @param obj The parsed payload.
-         */
+        /** @brief Stores the avatar images the server sent back. */
         void handleAvatarResponse(const QJsonObject& obj);
 
 
-        /**
-         * @brief Follows members into what the message list knows of them.
-         *
-         * Names, roles and pictures by username, for the members given only:
-         * the message list hears of a change only when one of those changed.
-         *
-         * @param changed Members new to the roster or listed differently.
-         * @param removed Members who left it.
-         * @param whole Whether this is a whole roster, which replaces what was known.
-         */
+        /** @brief Follows members into what the message list knows of them. */
         void noteRosterMembers(const QVector<synapsys::model::RosterMember>& changed,
                                const QVector<quint64>& removed, bool whole);
 
-        /**
-         * @brief Asks for the pictures and banners of these members that are not held.
-         * @param members The members.
-         */
+        /** @brief Asks for the pictures and banners of these members that are not held. */
         void askForRosterPictures(const QVector<synapsys::model::RosterMember>& members);
 
-        /**
-         * @brief Reads the channel structure, or the ids assigned to new channels.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the channel structure, or the ids assigned to new channels. */
         void handleChannelResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads the outcome of a moderation action.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the outcome of a moderation action. */
         void handleUserManagementActionResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads another user's typing state.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads another user's typing state. */
         void handleTypingIndicator(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a system notice.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a system notice. */
         void handleSystemMessage(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a server-wide announcement.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a server-wide announcement. */
         void handleServerBroadcast(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a logout notice, which is plain text rather than JSON.
-         * @param rawData The payload as it arrived.
-         */
+        /** @brief Reads a logout notice, which is plain text rather than JSON. */
         void handleLogout(const QByteArray& rawData);
 
-        /**
-         * @brief Reads an unreachable-server notice, which is plain text.
-         * @param rawData The payload as it arrived.
-         */
+        /** @brief Reads an unreachable-server notice, which is plain text. */
         void handleServerUnreachable(const QByteArray& rawData);
 
-        /**
-         * @brief Reads the reason the server cut the session off.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the reason the server cut the session off. */
         void handleForcedDisconnect(const QJsonObject& obj);
 
-        /**
-         * @brief Logs a frame no handler claims.
-         * @param magic The protocol identifier that arrived.
-         * @param obj The parsed payload.
-         */
+        /** @brief Logs a frame no handler claims. */
         void handleUnhandledMagic(quint32 magic, const QJsonObject& obj);
 
-        /**
-         * @brief Reads a peer's prekey bundle, or the refusal.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a peer's prekey bundle, or the refusal. */
         void handlePrekeyBundleResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a peer's DM identity keys, or the refusal.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a peer's DM identity keys, or the refusal. */
         void handleDmIdentityResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads the server's half of the session handshake.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the server's half of the session handshake. */
         void handleHandshakeInit(const QJsonObject& obj);
 
-        /**
-         * @brief Reads how many one-time prekeys the server has left.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads how many one-time prekeys the server has left. */
         void handlePrekeyCountResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads the delivery acknowledgement for a direct message.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads the delivery acknowledgement for a direct message. */
         void handleDmMessageSendResponse(const QJsonObject& obj);
 
-        /**
-         * @brief Reads an incoming request to open a DM session.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads an incoming request to open a DM session. */
         void handleDmRequest(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a peer's acceptance of our DM request.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a peer's acceptance of our DM request. */
         void handleDmRequestAccept(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a peer's refusal of our DM request.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a peer's refusal of our DM request. */
         void handleDmRequestReject(const QJsonObject& obj);
 
-        /**
-         * @brief Reads a peer closing a DM session.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a peer closing a DM session. */
         void handleDmSessionEnd(const QJsonObject& obj);
 
-        /**
-         * @brief Reads an incoming message, an edit, or a copy of one's own (protocol 54).
-         * @param obj The parsed payload.
-         * @param magic Which of the three.
-         */
+        /** @brief Reads an incoming message, an edit, or a copy of one's own (protocol 54). */
         void handleDmIncoming(const QJsonObject& obj, quint32 magic);
 
-        /**
-         * @brief Reads a bulk delete or move of channel messages.
-         * @param obj The parsed payload.
-         */
+        /** @brief Reads a bulk delete or move of channel messages. */
         void handleBulkMessagesBroadcast(const QJsonObject& obj);
 
         /** @brief MAGIC_ROLE_LIST: the whole role list. */
@@ -1590,24 +1034,13 @@ namespace synapsys::controller {
         QHash<quint64, QString> rosterDisplayNames_;
         QHash<quint64, QVector<quint64>> rosterRoles_;
 
-        /**
-         * @brief Avatar hashes already asked for on this connection.
-         *
-         * The stop condition: a hash the server has no row for is answered with
-         * silence, so without this every roster would ask for it again.
-         */
+        /** @brief Avatar hashes already asked for on this connection. */
         QSet<QString> requestedAvatars;
 
         /** @brief See passwordChangeRequired(). */
         bool passwordChangeRequired_ = false;
 
-        /**
-         * @brief How often each picture the server put off has been asked for again.
-         *
-         * An answer carries only so much, and names the rest as deferred; they
-         * are asked for again, a few times on one connection at most, so a
-         * server cannot keep this client asking.
-         */
+        /** @brief How often each picture the server put off has been asked for again. */
         QHash<QString, int> deferredAsks_;
     };
 

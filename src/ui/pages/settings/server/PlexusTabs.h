@@ -1,7 +1,6 @@
 /**
  * @file PlexusTabs.h
- * @brief Server Settings › Plexus with its two tabs (17g-5, board HubSettings): "Links · n" (the links page as it
- *        was) and "Hubs · n", with New hub at the row's right end while Hubs is chosen.
+ * @brief Server Settings › Plexus with its two tabs: "Links · n" (the links page as it was) and "Hubs · n", with New hub at the row's right end while Hubs is chosen.
  * @author SashexSRB
  */
 
@@ -16,10 +15,7 @@ class QStackedWidget;
 class PlexusSection;
 class HubSection;
 
-/**
- * @class PlexusTabs
- * @brief The links and the hubs, one at a time.
- */
+/** @brief The links and the hubs, one at a time. */
 class PlexusTabs : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
@@ -46,7 +42,7 @@ public:
 protected:
     void changeEvent(QEvent* event) override;
 
-    /** @brief Shown: the Hubs tab's count is asked for at once (17h-fix), whichever tab is open. */
+    /** @brief Shown: the Hubs tab's count is asked for at once, whichever tab is open. */
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
 

@@ -30,13 +30,7 @@ namespace MessageDocument {
 
 namespace {
 
-    /**
-     * @class SafeDocument
-     * @brief A text document that never loads a resource.
-     *
-     * Images are replaced before layout anyway; this is the backstop, so a
-     * path that slipped through still cannot make the reader's client open it.
-     */
+    /** @brief A text document that never loads a resource. */
     class SafeDocument : public QTextDocument {
     protected:
         QVariant loadResource(int, const QUrl&) override { return {}; }
@@ -533,7 +527,6 @@ namespace {
     constexpr qreal kMathScale = 1.15;
 
     /**
-     * @class MathObject
      * @brief Sizes and draws the formulas of one document.
      *
      * Qt lays an inline object out either sitting on the baseline or centred
@@ -598,22 +591,13 @@ namespace {
     /** @brief How much of it stands above the baseline; the rest hangs below, as a written emoji's does. */
     constexpr int kEmojiRiseProperty = QTextFormat::UserProperty + 6;
 
-    /**
-     * @brief Where a written emoji's middle sits above the baseline, as a share of its size.
-     *
-     * Measured from the emoji font: its pictures stand mostly above the
-     * line, so their middle is a little under a third of their height up, at
-     * any size.
-     */
+    /** @brief Where a written emoji's middle sits above the baseline, as a share of its size. */
     constexpr qreal kWrittenEmojiMiddle = 0.29;
 
     /** @brief Where an emoji stands while the Markdown is read: a token would be taken for a link. */
     const QChar kEmojiOpen(0xE000), kEmojiClose(0xE001);
 
-    /**
-     * @class CustomEmojiObject
-     * @brief Draws the server's emoji where they stand in text, moving if they move.
-     */
+    /** @brief Draws the server's emoji where they stand in text, moving if they move. */
     class CustomEmojiObject : public QObject, public QTextObjectInterface {
         Q_OBJECT
         Q_INTERFACES(QTextObjectInterface)
@@ -682,10 +666,7 @@ namespace {
         return jumbo ? kJumboEmojiPixels : qRound(emPixels(style.font) * kInlineEmojiScale);
     }
 
-    /**
-     * @brief Whether @p text, the server's emoji already taken out, is only written emoji and space.
-     * @param count Receives how many there are.
-     */
+    /** @brief Whether @p text, the server's emoji already taken out, is only written emoji and space. */
     bool onlyWrittenEmoji(const QString& text, int* count) {
         *count = 0;
         QTextBoundaryFinder graphemes(QTextBoundaryFinder::Grapheme, text);
@@ -700,10 +681,7 @@ namespace {
         return true;
     }
 
-    /**
-     * @brief Puts a placeholder where each of the server's emoji stands, its name where one is gone.
-     * @param onlyEmoji Set to whether the text is nothing but emoji, theirs or written, and few enough to show large.
-     */
+    /** @brief Puts a placeholder where each of the server's emoji stands, its name where one is gone. */
     QString withEmojiPlaceholders(const QString& body, bool* onlyEmoji) {
         QString out;
         int last = 0, count = 0;
@@ -737,13 +715,7 @@ namespace {
         return out;
     }
 
-    /**
-     * @brief The font a written emoji is set in, as large as the server's emoji.
-     *
-     * In points, as the text around it is sized: a pixel size would lose to
-     * the point size the text already carries. Converted at the text's own
-     * ratio of points to pixels, so it comes out the same on any screen.
-     */
+    /** @brief The font a written emoji is set in, as large as the server's emoji. */
     QTextCharFormat writtenEmojiFormat(const Style& style, bool jumbo) {
         QTextCharFormat format;
         format.setFontFamilies({ EmojiFont::familyName() });

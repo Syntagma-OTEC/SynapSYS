@@ -61,7 +61,7 @@ namespace synapsys::utils::docs {
 
     /**
      * @return The file @p key places: the first whose id starts with it. A key is at least
-     *         model::docs::kMediaKeyChars long, so two files sharing one is next to never.
+     * model::docs::kMediaKeyChars long, so two files sharing one is next to never.
      */
     const Media* find(const QVector<Media>& media, const QString& key);
 
@@ -91,7 +91,7 @@ namespace synapsys::utils::docs {
 
     /**
      * @brief What a comment says, sealed as one: its words, and for the first of a thread the text it is about,
-     *        as the page showed it (block, where in its text, and the quote), and a suggestion's new text.
+     * as the page showed it (block, where in its text, and the quote), and a suggestion's new text.
      */
     struct CommentWords {
         QString text;
@@ -104,17 +104,10 @@ namespace synapsys::utils::docs {
         static CommentWords fromJson(const QJsonObject& o);
     };
 
-    /**
-     * @return Where @p quote is in @p texts (each stretch's text as shown), as {block, from}: in @p block nearest
-     *         @p from, else the first anywhere; {-1, 0} when it is nowhere.
-     */
+    /** @return Where @p quote is in @p texts (each stretch's text as shown), as {block, from}: in @p block nearest */
     QPair<int, int> findQuote(const QStringList& texts, int block, int from, const QString& quote);
 
-    /**
-     * @return @p body with @p quote in its @p block replaced by @p replacement: the occurrence that is the
-     *         @p occurrence-th in that stretch's Markdown, or its last; nothing when the Markdown does not hold the
-     *         quote as written (it changed, or formatting runs through it).
-     */
+    /** @return @p body with @p quote in its @p block replaced by @p replacement: the occurrence that is the */
     std::optional<QString> withSuggestion(const QString& body, int block, const QString& quote, int occurrence,
                                           const QString& replacement);
 }

@@ -27,7 +27,6 @@ namespace synapsys::controller {
     class DmMessageController;
 
     /**
-     * @class DmCallController
      * @brief Calls in direct messages (boards DMCallIncoming, DMCallVoice, DMCallVideo, DMCallRules).
      *
      * The caller's device makes the call's id and its 32-byte key and sends
@@ -43,7 +42,7 @@ namespace synapsys::controller {
      *
      * People are DM store keys here (PeerRef.h); the engine and the call views
      * get their numbers (peer::numericId()). With someone on a linked server
-     * (17g-4) the caller picks whose server hosts the call (callpeers::
+     * the caller picks whose server hosts the call (callpeers::
      * chooseHost(): this server's flags from the login, theirs from PEERS) and
      * the ring says it (host: caller|callee); each side asks its own server for
      * a ticket "here" or "there" accordingly.
@@ -68,7 +67,7 @@ namespace synapsys::controller {
         /** @brief Calls @p peer (a DM store key); @p video starts with the camera on. Calling the one who rings answers them. */
         void call(const QString& peer, bool video);
 
-        /** @brief What this server offers for calls with linked servers' people (the login profile's calls, 17g-4). */
+        /** @brief What this server offers for calls with linked servers' people (the login profile's calls). */
         void setOwnCallFlags(voice::callpeers::Flags flags);
 
         /** @return Where a call with @p peer, someone on a linked server, would live; None when it cannot be made. */
@@ -87,16 +86,16 @@ namespace synapsys::controller {
         /** @brief Where a channel's name comes from, for "Accepting leaves Lounge". */
         void setChannelNames(std::function<QString(quint64)> names) { channelNames_ = std::move(names); }
 
-        /** @brief Where the safety words of a conversation come from (17b); empty when no keys are pinned. */
+        /** @brief Where the safety words of a conversation come from; empty when no keys are pinned. */
         void setSafetyWords(std::function<QStringList(const QString&)> words) { safetyWords_ = std::move(words); }
 
-        /** @brief Marks a conversation verified after They match in the call (17b). */
+        /** @brief Marks a conversation verified after They match in the call. */
         void setVerifier(std::function<bool(const QString&)> verify) { verifier_ = std::move(verify); }
 
         /** @brief The keys pinned for a conversation (its words are of them), compared again at They match; empty when none. */
         void setPinnedKeys(std::function<QByteArray(const QString&)> keys) { pinnedKeys_ = std::move(keys); }
 
-        /** @brief Opens or closes "Compare safety words" in the call, telling the other side when it opens (17b). */
+        /** @brief Opens or closes "Compare safety words" in the call, telling the other side when it opens. */
         void toggleCompare();
 
         /** @return The person (store key) of the call going on or ringing out; empty for none. */
@@ -139,12 +138,7 @@ namespace synapsys::controller {
 
         void onSignal(const QString& from, const QJsonObject& signal, qint64 sentAtMs);
 
-        /**
-         * @brief Another device of one's own sent a call signal to @p peer (its copy, linked devices).
-         *
-         * An answer or a refusal of the ring this device shows means it was taken
-         * there: the card and the ring go, without a missed-call line.
-         */
+        /** @brief Another device of one's own sent a call signal to @p peer (its copy, linked devices). */
         void onOwnSignal(const QString& peer, const QJsonObject& signal);
         void onRing(const QString& from, const QString& id, const QByteArray& key, bool video, qint64 atMs, bool hostedHere);
         void onVerifyCall(const QString& from, const QString& nonce);
@@ -215,10 +209,10 @@ namespace synapsys::controller {
         bool switching_ = false;        ///< Joining a room: the voice controller leaving the last one ends nothing.
         int lastLevel_ = 1;
         std::function<QString(quint64)> channelNames_;
-        voice::callpeers::Flags ownFlags_;  ///< This server's, from the login (17g-4).
+        voice::callpeers::Flags ownFlags_;  ///< This server's, from the login.
         QStringList handled_;           ///< Call ids already dealt with, so a ring that repeats one is dropped.
 
-        // Comparing safety words in the call (17b).
+        // Comparing safety words in the call.
         std::function<QStringList(const QString&)> safetyWords_;
         std::function<bool(const QString&)> verifier_;
         std::function<QByteArray(const QString&)> pinnedKeys_;

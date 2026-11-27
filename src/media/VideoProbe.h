@@ -22,17 +22,11 @@ class QVideoSink;
 
 namespace synapsys::utils {
 
-    /**
-     * @class VideoProbe
-     * @brief Looks at one local video, once, and deletes itself when done.
-     */
+    /** @brief Looks at one local video, once, and deletes itself when done. */
     class VideoProbe : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @struct Result
-         * @brief What was found.
-         */
+        /** @brief What was found. */
         struct Result {
             bool   ok = false;       ///< Whether it played at all.
             QImage poster;           ///< A frame from near its start; null for none.
@@ -41,21 +35,14 @@ namespace synapsys::utils {
             qint64 durationMs = 0;   ///< Its length; 0 if unknown.
         };
 
-        /**
-         * @brief Starts looking at a file.
-         * @param path The video.
-         * @param parent Owner.
-         */
+        /** @brief Starts looking at a file. */
         explicit VideoProbe(const QString& path, QObject* parent = nullptr);
 
         /** @brief How long it waits for a frame before giving up. */
         static constexpr int kTimeoutMs = 8000;
 
     signals:
-        /**
-         * @brief Done, one way or the other.
-         * @param result What was found.
-         */
+        /** @brief Done, one way or the other. */
         void finished(const synapsys::utils::VideoProbe::Result& result);
 
     private:

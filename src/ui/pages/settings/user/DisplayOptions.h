@@ -2,11 +2,6 @@
  * @file DisplayOptions.h
  * @brief The Display settings for size, density and motion, with a preview of the messages.
  * @author SashexSRB
- *
- * The app scale and the text size, cozy or compact messages, and reduce
- * motion, under the theme and language in User Settings › Display. Each is
- * kept on this device as it is changed; the app scale waits for a restart,
- * which a button here does.
  */
 
 #pragma once
@@ -25,10 +20,7 @@ namespace synapsys::ui {
 
     class DisplayPreview;
 
-    /**
-     * @class DisplayOptions
-     * @brief The scale, message and motion groups of the Display settings.
-     */
+    /** @brief The scale, message and motion groups of the Display settings. */
     class DisplayOptions : public QWidget {
         Q_OBJECT
     public:

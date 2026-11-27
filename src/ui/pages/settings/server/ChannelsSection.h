@@ -56,22 +56,13 @@ namespace Ui {
 class ChannelsSection;
 }
 
-/**
- * @class ChannelsSection
- * @brief Edits the channel tree and submits the result as one batch.
- */
+/** @brief Edits the channel tree and submits the result as one batch. */
 class ChannelsSection : public synapsys::ui::SettingsSection
 {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Builds the section from the channel tree as it is.
-     * @param sourceModelPtr Pointer to the source QStandardItemModel representing server data.
-     * @param session The login, whose permissions decide which buttons work.
-     * @param members The server's members, to name them and to offer them in the permissions; may be null.
-     * @param parent Optional parent widget.
-     */
+    /** @brief Builds the section from the channel tree as it is. */
     explicit ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::session::ClientSession* session,
                              AdminUserModel* members = nullptr, QWidget *parent = nullptr);
 
@@ -84,52 +75,19 @@ public:
     /** @return Whether there are changes not yet sent: in the tree, its permissions, or the Overview's moderation. */
     bool hasUnsavedChanges() const override;
 
-    /**
-     * @brief Whether an item may be moved under a parent.
-     *
-     * Arranging needs Manage Channels. A category stays among the
-     * categories and a channel goes into a category. Into another category,
-     * a channel keeps what applied to it unless it is asked to follow the
-     * new one, which only then needs Manage Permissions as well.
-     *
-     * @param item The category or channel, in the section's tree.
-     * @param parent Where it would go: a category for a channel, invalid for a category.
-     * @return true if allowed.
-     */
+    /** @brief Whether an item may be moved under a parent. @return true if allowed. */
     bool canMove(const QModelIndex& item, const QModelIndex& parent) const;
 
-    /**
-     * @brief Moves a category or channel to a given place.
-     * @param item The category or channel, in the section's tree.
-     * @param parent Where it goes: a category for a channel, invalid for a category.
-     * @param row Its place there, counted before it leaves where it was.
-     * @return true if it moved; false if refused or already there.
-     */
+    /** @brief Moves a category or channel to a given place. @return true if it moved; false if refused or already there. */
     bool moveItem(const QModelIndex& item, const QModelIndex& parent, int row);
 
-    /**
-     * @brief The server applied the batch: new items take the ids it gave them.
-     *
-     * Does nothing unless a save made here is waiting for its answer.
-     * @param tempToReal Mapping from temporary client IDs to real server IDs.
-     */
+    /** @brief The server applied the batch: new items take the ids it gave them. */
     void onSaved(const QHash<QString, uint64_t> &tempToReal);
 
-    /**
-     * @brief The server refused the batch.
-     *
-     * It applies a batch as far as it gets, so what it holds now is shown,
-     * from its tree, and the changes kept here are dropped with a notice.
-     * Does nothing unless a save made here is waiting for its answer.
-     */
+    /** @brief The server refused the batch. */
     void onSaveFailed();
 
-    /**
-     * @brief The connection ended: a save on its way gets no answer, so the page is let go.
-     *
-     * What the server holds is shown again, as after a refused batch, and the
-     * changes kept here for the tree are dropped; nothing is told it failed.
-     */
+    /** @brief The connection ended: a save on its way gets no answer, so the page is let go. */
     void onConnectionEnded() override;
 
     /**
@@ -147,10 +105,7 @@ public:
     QBoxLayout* panes() const;
 
 signals:
-    /**
-     * @brief The changes were saved and should go to the server.
-     * @param payload JSON-encoded batch update.
-     */
+    /** @brief The changes were saved and should go to the server. */
     void requestChannelUpdate(const QByteArray &payload);
 
     /** @brief The Voice tab opened on @p channelId: its settings are wanted. */
@@ -164,15 +119,9 @@ protected:
     void showEvent(QShowEvent* event) override;
 
 private:
-    /**
-     * @struct Operation
-     * @brief Tracks a single operation performed by the user.
-     */
+    /** @brief Tracks a single operation performed by the user. */
     struct Operation {
-        /**
-         * @enum Type
-         * @brief Which change one operation records.
-         */
+        /** @brief Which change one operation records. */
         enum class Type : uint8_t {
             CreateCategory,     ///< Create new category
             UpdateCategory,     ///< Rename existing category
@@ -198,14 +147,7 @@ private:
         quint64 deny = 0;       ///< For SetPermissions: bits denied
         synapsys::model::ChannelType channelType = synapsys::model::ChannelType::Text; ///< For CreateChannel: its kind
 
-        /**
-         * @brief Builds one operation.
-         * @param t Which change this records.
-         * @param tId Client-generated temporary id, for new items.
-         * @param realId Server-assigned id, zero for new items.
-         * @param pId Parent category id, for channels.
-         * @param n The name being set.
-         */
+        /** @brief Builds one operation. @p realId: Server-assigned id, zero for new items. */
         Operation(Type t = Type{},
                   QString tId = {},
                   uint64_t realId = 0,
@@ -343,47 +285,22 @@ private:
     /** @brief Builds the editor's title row with its tabs, the Overview's cards, the empty page and the save bar. */
     void buildEditor();
 
-    /**
-     * @brief Renames the selected item to what its Name field says, as it is typed.
-     *
-     * A name left empty changes nothing. A name typed back to the one the
-     * server has leaves nothing to save.
-     *
-     * @param text The field's text.
-     */
+    /** @brief Renames the selected item to what its Name field says, as it is typed. */
     void renameSelected(const QString& text);
 
-    /**
-     * @brief The name a category or channel has on the server.
-     * @param item A category or channel in the working tree.
-     * @return Its name there; empty for one made here.
-     */
+    /** @brief The name a category or channel has on the server. @return Its name there; empty for one made here. */
     QString serverName(const QStandardItem* item) const;
 
     /** @brief Takes every set as the server has it, dropping what was changed here. */
     void loadPermissions();
 
-    /**
-     * @brief The set that applies to a category or channel, as edited here.
-     * @param item A category or channel in the working tree.
-     */
+    /** @brief The set that applies to a category or channel, as edited here. */
     QVector<synapsys::model::Overwrite> appliedSet(const QStandardItem* item) const;
 
-    /**
-     * @brief The set that applies to a category or channel when the server comes to its changes.
-     *
-     * A category's as the server has it; a channel's once the categories'
-     * changes and the layout are through.
-     *
-     * @param item A category or channel in the working tree.
-     */
+    /** @brief The set that applies to a category or channel when the server comes to its changes. */
     QVector<synapsys::model::Overwrite> setBeforeChanges(const QStandardItem* item) const;
 
-    /**
-     * @brief A channel as the layout leaves it, before its own changes.
-     * @param channel A channel in the working tree.
-     * @return Following its category, or holding a set of its own.
-     */
+    /** @brief A channel as the layout leaves it, before its own changes. @return Following its category, or holding a set of its own. */
     ChannelSet afterLayout(const QStandardItem* channel) const;
 
     /** @return Whether a channel in the working tree follows its category, as edited here. */
@@ -404,11 +321,7 @@ private:
      */
     bool putEntry(QStandardItem* item, const synapsys::model::Overwrite& entry);
 
-    /**
-     * @brief After a change to an item's permissions: the lock, the save buttons and the pane.
-     * @param item The category or channel changed.
-     * @param sawBefore Whether the user could see it before; if they no longer can, they are told.
-     */
+    /** @brief After a change to an item's permissions: the lock, the save buttons and the pane. */
     void permissionsChanged(QStandardItem* item, bool sawBefore);
 
     /** @return Whether the user can see a category or channel with its set as edited here. */
@@ -417,11 +330,7 @@ private:
     /** @brief Tells the user that, saved like this, they would no longer see the item. */
     void warnLosingSight(const QStandardItem* item);
 
-    /**
-     * @brief What the user may change in a category or channel: what they hold there when the server comes to it.
-     * @param item A category or channel in the working tree.
-     * @return The bits they may change there; every one for an administrator or the owner.
-     */
+    /** @brief What the user may change in a category or channel: what they hold there when the server comes to it. */
     quint64 grantableIn(const QStandardItem* item) const;
 
     /** @return The permissions a category or channel offers: what the channel's kind has, every one for a category. */
@@ -435,10 +344,7 @@ private:
         int position = 0;       ///< A role's place, to list the highest first.
     };
 
-    /**
-     * @brief Names a role or member, and says whether the user may set something for them.
-     * @param who The role or member.
-     */
+    /** @brief Names a role or member, and says whether the user may set something for them. */
     SubjectInfo describe(const synapsys::model::Overwrite& who) const;
 
     /**
@@ -458,11 +364,7 @@ private:
     /** @brief Marks every private category and channel in the tree with a lock. */
     void refreshLocks();
 
-    /**
-     * @brief Opens the picker for the selected item.
-     * @param forAccess true to allow those picked View Channel; false to list them.
-     * @param anchor Where to open it, in global coordinates.
-     */
+    /** @brief Opens the picker for the selected item. */
     void openPicker(bool forAccess, const QRect& anchor);
 
     /**
@@ -476,40 +378,16 @@ private:
      */
     void settleMovedChannel(QStandardItem* channel, const QVector<synapsys::model::Overwrite>& applied);
 
-    /**
-     * @brief The permission operations the changes here come to.
-     *
-     * Categories first, then channels, each against what the server will
-     * have by then. Within one target, entries that only give go first,
-     * @everyone's first among them; entries that only take go last,
-     * @everyone's last: so making something private allows the chosen ones
-     * to see it before everyone else stops seeing it.
-     *
-     * @return The operations, in order.
-     */
+    /** @brief The permission operations the changes here come to. @return The operations, in order. */
     std::vector<Operation> permissionOps() const;
 
     /** @return The channels the layout moves to another category that are to follow it. */
     QStringList syncedMoves() const;
 
-    /**
-     * @brief Where the selected item would go one place up or down.
-     *
-     * A category swaps with its neighbour. A channel swaps with its
-     * neighbour, and from the first or last place in its category goes to
-     * the end of the category above or the start of the one below.
-     *
-     * @param up true for up.
-     * @param parent Set to where it would go: a category for a channel, invalid for a category.
-     * @param row Set to its place there, counted before it leaves where it was.
-     * @return false when there is nowhere to go, or the move is not allowed.
-     */
+    /** @brief Where the selected item would go one place up or down. */
     bool stepTarget(bool up, QModelIndex& parent, int& row) const;
 
-    /**
-     * @brief Moves the selected item one place.
-     * @param up true for up.
-     */
+    /** @brief Moves the selected item one place. */
     void step(bool up);
 
     /** @brief Enables each arrow only when its move is possible and allowed. */
@@ -533,81 +411,32 @@ private:
     /** @brief Shows the save bar while there is something to save, its Save enabled while nothing is being sent. */
     void updateSaveButtons();
 
-    /**
-     * @brief Copies the structure of a model to another model.
-     * @param src Source model.
-     * @param dst Destination model.
-     */
+    /** @brief Copies the structure of a model to another model. */
     void copyModelStructure(const QStandardItemModel *src, QStandardItemModel *dst);
 
-    /**
-     * @brief Clones a category and its channels.
-     *
-     * The threads the live tree shows under its channels are not part of
-     * its structure, and are left behind.
-     *
-     * @param src Item to clone.
-     * @param depth How far down the tree @p src is: 0 for a category.
-     * @return Pointer to the cloned item.
-     */
+    /** @brief Clones a category and its channels. @p depth: How far down the tree @p src is: 0 for a category. */
     QStandardItem* deepClone(const QStandardItem *src, int depth = 0) const;
 
-    /**
-     * @brief Retrieves the persistent ID string from an item.
-     * @param item QStandardItem pointer.
-     * @return ID as QString, either temp or real server ID.
-     */
+    /** @brief Retrieves the persistent ID string from an item. @return ID as QString, either temp or real server ID. */
     QString getItemIdString(const QStandardItem *item) const;
 
-    /**
-     * @brief Whether an id was generated on the client rather than the server.
-     * @param idStr The id to inspect.
-     * @return true if it is temporary.
-     */
+    /** @brief Whether an id was generated on the client rather than the server. @return true if it is temporary. */
     bool isTempId(const QString &idStr) const;
 
-    /**
-     * @brief Records a "create category" operation.
-     * @param tempId Temporary client-generated ID.
-     * @param name Category name.
-     */
+    /** @brief Records a "create category" operation. */
     void addCreateCategoryOp(const QString &tempId, const QString &name);
 
-    /**
-     * @brief Records a "create channel" operation.
-     * @param tempId Temporary client-generated ID.
-     * @param parentIdStr Parent category ID.
-     * @param name Channel name.
-     * @param type Its kind.
-     */
+    /** @brief Records a "create channel" operation. */
     void addCreateChannelOp(const QString &tempId, const QString &parentIdStr, const QString &name,
                             synapsys::model::ChannelType type);
 
-    /**
-     * @brief Records a rename: one operation per item, whatever was typed before.
-     *
-     * One made here takes the name it is made with instead; one back at its
-     * server name needs no operation at all.
-     *
-     * @param item Item being renamed.
-     * @param newName New name.
-     */
+    /** @brief Records a rename: one operation per item, whatever was typed before. */
     void addUpdateOp(QStandardItem *item, const QString &newName);
 
-    /**
-     * @brief Records a delete operation for an item.
-     *
-     * What was not made yet, the item or anything in it, is dropped from the
-     * batch instead, every operation on it included.
-     *
-     * @param item Item to delete.
-     */
+    /** @brief Records a delete operation for an item. */
     void addDeleteOp(QStandardItem *item);
 
-    /**
-     * @brief Whether anything was actually changed.
-     * @return true if at least one operation was recorded or something was moved.
-     */
+    /** @brief Whether anything was actually changed. @return true if at least one operation was recorded or something was moved. */
     bool hasMeaningfulChanges() const;
 
     /**
@@ -631,10 +460,6 @@ private slots:
     /** @brief Deletes the selected category or channel. */
     void onDeleteSelected();
 
-    /**
-     * @brief Enables only the buttons the new selection allows.
-     * @param current The row now selected.
-     * @param previous The row that was selected before.
-     */
+    /** @brief Enables only the buttons the new selection allows. */
     void onCurrentChanged(const QModelIndex &current, const QModelIndex &previous);
 };

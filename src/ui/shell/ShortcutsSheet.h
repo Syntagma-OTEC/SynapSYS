@@ -13,28 +13,15 @@
 class QLabel;
 class QLineEdit;
 
-/**
- * @class ShortcutsSheet
- * @brief The list Ctrl+/ opens, shown in an overlay.
- *
- * Fixed for now: the keys are the ones the chat binds, named as the platform
- * names them (Ctrl reads ⌘ on macOS). Typing filters the rows by what they do
- * or by their keys.
- */
+/** @brief The list Ctrl+/ opens, shown in an overlay. */
 class ShortcutsSheet : public QWidget {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Builds the sheet.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the sheet. */
     explicit ShortcutsSheet(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows only the rows whose words or keys hold @p text, and the groups that keep one.
-     * @param text What was typed; empty for every row.
-     */
+    /** @brief Shows only the rows whose words or keys hold @p text, and the groups that keep one. */
     void filter(const QString& text);
 
     /** @return How many rows show now. */

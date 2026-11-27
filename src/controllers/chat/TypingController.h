@@ -28,21 +28,11 @@ namespace synapsys::controller {
 
     class MessageController;
 
-    /**
-     * @class TypingController
-     * @brief Broadcasts this user's typing state and displays others' typing state, per channel.
-     */
+    /** @brief Broadcasts this user's typing state and displays others' typing state, per channel. */
     class TypingController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the controller.
-         * @param ui Qt Designer UI pointer for direct widget access.
-         * @param messageController Parses server frames and emits application events.
-         * @param socketManager The connection to the server.
-         * @param session The per-login session state.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller. */
         explicit TypingController(
             Ui::ChatPage*          ui,
             MessageController*       messageController,
@@ -61,13 +51,7 @@ namespace synapsys::controller {
         /** @brief Starts or refreshes the typing broadcast as the user types. */
         void onInputTextChanged();
 
-        /**
-         * @brief Shows or hides one other user's typing indicator.
-         * @param channelId The channel they are typing in.
-         * @param username Who is typing.
-         * @param shownName What they are shown as.
-         * @param isTyping true when they started, false when they stopped.
-         */
+        /** @brief Shows or hides one other user's typing indicator. */
         void onTypingStatusChanged(const QString& channelId, const QString& username, const QString& shownName, bool isTyping);
 
         /** @brief Clears every remote typing indicator. */
@@ -95,12 +79,7 @@ namespace synapsys::controller {
         /** @brief Ends the active broadcast, if any, in the channel it began in. */
         void stopTyping();
 
-        /**
-         * @brief Tells the server which channel is shown, if it changed.
-         *
-         * The server sends typing notices only to sessions that show their
-         * channel, and this is the only channel typing is shown for.
-         */
+        /** @brief Tells the server which channel is shown, if it changed. */
         void sayWhatIsShown();
 
         /** @brief The channel last said to be shown; see sayWhatIsShown(). */

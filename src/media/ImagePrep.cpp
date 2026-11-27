@@ -28,13 +28,7 @@ namespace {
         return out;
     }
 
-    /**
-     * @brief The size an image is decoded at.
-     *
-     * Qt's GIF reader reports its first frame's size, but decodes every frame
-     * onto the logical screen the header declares, which can be far larger:
-     * the limits are held against the larger of the two.
-     */
+    /** @brief The size an image is decoded at. */
     QSize decodedSize(const QByteArray& d, const QString& type, const QSize& reported) {
         if (type != QLatin1String("gif") || d.size() < 10) return reported;
         const QSize screen(int(at(d, 6) | (at(d, 7) << 8)), int(at(d, 8) | (at(d, 9) << 8)));
@@ -48,22 +42,10 @@ namespace {
             && qint64(s.width()) * s.height() <= kMaxPixels;
     }
 
-    /**
-     * @brief Most scans a JPEG may have.
-     *
-     * A progressive JPEG is decoded once per scan, each over the whole image:
-     * thousands of tiny scans hold a decoder thread for minutes. Real ones
-     * have a dozen or so.
-     */
+    /** @brief Most scans a JPEG may have. */
     constexpr qsizetype kMaxJpegScans = 100;
 
-    /**
-     * @brief Whether a JPEG's scans are within kMaxJpegScans; anything else passes.
-     *
-     * Counted as start-of-scan markers: inside coded data a 0xFF is always
-     * followed by 0x00 or a restart, so each one found is a marker (or one
-     * of an embedded thumbnail's, which only counts against it).
-     */
+    /** @brief Whether a JPEG's scans are within kMaxJpegScans; anything else passes. */
     bool scansWithinLimits(const QByteArray& bytes, const QString& type) {
         if (type != QLatin1String("jpeg")) return true;
         return bytes.count(QByteArrayView("\xFF\xDA", 2)) <= kMaxJpegScans;

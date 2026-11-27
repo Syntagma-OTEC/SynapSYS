@@ -54,19 +54,12 @@ namespace {
     /** @brief The panel frame: from the title to the line under it. */
     constexpr int kPanelTitleGap = 4;
 
-    /**
-     * @brief How wide the column and the close button are at most, with their margins.
-     * @param column The column's own maximum width.
-     * @return The width.
-     */
+    /** @brief How wide the column and the close button are at most, with their margins. @return The width. */
     int mainWidthFor(int column) {
         return column + kCloseGap + kCloseSize + 2 * kSideMargin;
     }
 
-    /**
-     * @class CloseButton
-     * @brief A round button with a cross, painted in the theme's colours.
-     */
+    /** @brief A round button with a cross, painted in the theme's colours. */
     class CloseButton : public QAbstractButton {
     public:
         explicit CloseButton(QWidget* parent) : QAbstractButton(parent) {

@@ -18,10 +18,7 @@ class QStackedWidget;
 class QToolButton;
 class QVBoxLayout;
 
-/**
- * @class SidePanel
- * @brief A title row, tabs when there are two or more, and a scrolling page of headed sections under each.
- */
+/** @brief A title row, tabs when there are two or more, and a scrolling page of headed sections under each. */
 class SidePanel : public QWidget {
     Q_OBJECT
 public:
@@ -30,10 +27,7 @@ public:
     /** @brief Its title, in the row at its top; empty for none. It wraps rather than widen the panel. */
     void setTitle(const QString& title);
 
-    /**
-     * @brief An action beside the title, quiet as the inbox's Mark all read; it goes with clear().
-     * @param words What it says, already translated.
-     */
+    /** @brief An action beside the title, quiet as the inbox's Mark all read; it goes with clear(). */
     QPushButton* addAction(const QString& words);
 
     /** @brief Whether the title row has the way out at its end; closeRequested() when it is clicked. */
@@ -59,12 +53,7 @@ public:
     /** @brief Shows or hides a part and its tab; a hidden part shown is left for the first one there is. */
     void setTabVisible(int tab, bool visible);
 
-    /**
-     * @brief Adds a section at the end of a part, over the foot.
-     * @param heading Its heading, already translated; empty for none, where the tab says it already.
-     * @param tab The part; -1 for the last one added, a first one made when there is none.
-     * @return Where its content goes.
-     */
+    /** @brief Adds a section at the end of a part, over the foot. @return Where its content goes. */
     QVBoxLayout* addSection(const QString& heading, int tab = -1);
 
     /** @return The foot of a part (-1: the last one), at its bottom under every section: for what ends it, as Delete. */

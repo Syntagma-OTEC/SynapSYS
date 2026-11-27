@@ -47,10 +47,7 @@ namespace {
     enum Role { RowRole = Qt::UserRole + 1 };
 }
 
-/**
- * @class ForumListModel
- * @brief The posts a forum's list shows, a row each.
- */
+/** @brief The posts a forum's list shows, a row each. */
 class ForumListModel : public QAbstractListModel {
 public:
     using QAbstractListModel::QAbstractListModel;
@@ -105,10 +102,7 @@ private:
     QVector<ForumView::Row> rows_;
 };
 
-/**
- * @class ForumRowDelegate
- * @brief Draws a post's row as a card: title, excerpt, tags and author; replies and when on the right.
- */
+/** @brief Draws a post's row as a card: title, excerpt, tags and author; replies and when on the right. */
 class ForumRowDelegate : public QStyledItemDelegate {
 public:
     ForumRowDelegate(ForumListModel* model, QObject* parent) : QStyledItemDelegate(parent), model_(model) {}

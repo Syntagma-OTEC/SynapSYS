@@ -43,10 +43,7 @@ class SoundQueue;
 class VideoPlayer;
 class VideoPlayerDialog;
 
-/**
- * @class MediaView
- * @brief A media channel's gallery and viewer.
- */
+/** @brief A media channel's gallery and viewer. */
 class MediaView : public QWidget {
     Q_OBJECT
 public:

@@ -36,10 +36,7 @@ namespace synapsys::controller {
 
     class MessageController;
 
-    /**
-     * @class TemplateImportController
-     * @brief MAGIC_TEMPLATE_*: whether Replace is offered, the import, and the imported forums' settings.
-     */
+    /** @brief MAGIC_TEMPLATE_*: whether Replace is offered, the import, and the imported forums' settings. */
     class TemplateImportController : public QObject
     {
         Q_OBJECT
@@ -51,21 +48,13 @@ namespace synapsys::controller {
         /** @brief Asks whether the server may be replaced; answered by stateReceived(). */
         void requestState();
 
-        /**
-         * @brief Sends a plan.
-         * @param draft What it was made from, for the forums' settings afterwards.
-         * @param plan What to make.
-         */
+        /** @brief Sends a plan. */
         void importPlan(const synapsys::templates::Draft& draft, const synapsys::model::tmpl::Plan& plan);
 
         /** @return Whether an import is on its way or being finished. */
         bool busy() const { return busy_; }
 
-        /**
-         * @brief Saves the server as a SynapSYS template, once its forums' settings are in.
-         * @param shape The server as the client knows it; forums' settings are filled in here.
-         * @param path Where to write it.
-         */
+        /** @brief Saves the server as a SynapSYS template, once its forums' settings are in. */
         void exportTemplate(const synapsys::templates::ServerShape& shape, const QString& path);
 
         /** @brief Where reflexes are read on export and saved on import; none for a template without them. */
@@ -78,26 +67,13 @@ namespace synapsys::controller {
         /** @brief The server refused the import, or it failed; nothing was changed. */
         void importFailed(const QString& message);
 
-        /**
-         * @brief The import went through.
-         * @param roles Roles made.
-         * @param categories Categories made.
-         * @param channels Channels made.
-         */
+        /** @brief The import went through. */
         void imported(int roles, int categories, int channels);
 
-        /**
-         * @brief Every imported forum's settings are done with.
-         * @param saved The forums whose guidelines and tags were set.
-         * @param failed Those that could not be.
-         */
+        /** @brief Every imported forum's settings are done with. */
         void forumsSettled(const QStringList& saved, const QStringList& failed);
 
-        /**
-         * @brief The Roles channels' pages are saved, or could not be.
-         * @param saved Names of the Roles channels set up.
-         * @param failed Names of those that could not be.
-         */
+        /** @brief The Roles channels' pages are saved, or could not be. */
         void rolesPagesSettled(const QStringList& saved, const QStringList& failed);
 
         /** @brief The template was written to @p path. */

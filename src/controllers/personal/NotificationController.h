@@ -32,21 +32,11 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class NotificationController
-     * @brief Turns the messages that concern the user into desktop notifications.
-     */
+    /** @brief Turns the messages that concern the user into desktop notifications. */
     class NotificationController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the controller.
-         * @param window The main window, flagged on the taskbar.
-         * @param uiController For the names mentions resolve to.
-         * @param messageController Channel messages, and their decryption.
-         * @param session Who is logged in and where they are.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller. */
         NotificationController(QWidget* window, UiController* uiController, MessageController* messageController,
                                session::ClientSession* session, QObject* parent = nullptr);
 
@@ -60,11 +50,7 @@ namespace synapsys::controller {
         void setFollowedForumThreads(std::function<QString(quint64)> followed) { followed_ = std::move(followed); }
 
     public slots:
-        /**
-         * @brief A direct message arrived that nobody is looking at.
-         * @param fromUserId Who sent it.
-         * @param displayName Their name.
-         */
+        /** @brief A direct message arrived that nobody is looking at. */
         void onDirectMessageArrived(const QString& fromUserId, const QString& displayName);
 
         /** @brief An item of a list was just assigned to this account by somebody else. */
@@ -95,29 +81,17 @@ namespace synapsys::controller {
         /** @brief A channel message pinged the account (a mention, a reply, a role, everyone) while not in view. */
         void pinged();
 
-        /**
-         * @brief A channel notification was clicked.
-         * @param channelId The channel.
-         */
+        /** @brief A channel notification was clicked. */
         void openChannelRequested(const QString& channelId);
 
-        /**
-         * @brief A direct message notification was clicked.
-         * @param peerUserId Who sent it.
-         */
+        /** @brief A direct message notification was clicked. */
         void openDirectMessageRequested(const QString& peerUserId);
 
     private slots:
-        /**
-         * @brief A channel message arrived live.
-         * @param message The message, still encrypted.
-         */
+        /** @brief A channel message arrived live. */
         void onChannelMessageArrived(const synapsys::model::Message& message);
 
-        /**
-         * @brief A notification was clicked.
-         * @param key What it was about.
-         */
+        /** @brief A notification was clicked. */
         void onActivated(const QString& key);
 
     private:
@@ -138,14 +112,7 @@ namespace synapsys::controller {
         session::ClientSession* session_;
         ui::DesktopNotifier*    notifier_;
 
-        /**
-         * @brief Why a channel message concerns the user, if it does.
-         * @param message The message, still encrypted.
-         * @param plaintext Receives the decrypted text.
-         * @param roleId Receives the role, for Reason::Role.
-         * @param everyoneCounts Whether @everyone and @here are a reason here.
-         * @return The reason, or Reason::None.
-         */
+        /** @brief Why a channel message concerns the user, if it does. @return The reason, or Reason::None. */
         Reason reasonFor(const synapsys::model::Message& message, QString& plaintext, quint64& roleId, bool everyoneCounts) const;
 
         /** @return Whether a channel (a thread: its channel) is muted or set to nothing on this device. */

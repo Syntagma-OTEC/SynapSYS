@@ -16,10 +16,7 @@
 
 namespace synapsys::ui {
 
-    /**
-     * @class CurrentPageStack
-     * @brief A QStackedWidget sized by its current page alone.
-     */
+    /** @brief A QStackedWidget sized by its current page alone. */
     class CurrentPageStack : public QStackedWidget {
     public:
         /** @param parent Parent widget. */
@@ -31,21 +28,10 @@ namespace synapsys::ui {
         /** @return The current page's minimum, never under the floor; an empty stack's own. */
         QSize minimumSizeHint() const override;
 
-        /**
-         * @brief Sets the least the stack asks for, whatever its page needs.
-         *
-         * Unlike a minimum size set on a window, which stops its layout from
-         * asking for more, a floor still lets a page that needs more room get it.
-         */
+        /** @brief Sets the least the stack asks for, whatever its page needs. */
         void setFloor(const QSize& floor);
 
-        /**
-         * @brief Asks for the height the page on top needs at the stack's width, for a stack inside a scrolling page.
-         *
-         * A layout asks a QStackedWidget's own layout what height a width takes, and that asks every page, shown or
-         * not: a long page nobody has open left the short one on top with empty room under it. With this on, the
-         * stack answers for its page alone, and asks again when its width changes.
-         */
+        /** @brief Asks for the height the page on top needs at the stack's width, for a stack inside a scrolling page. */
         void setHeightByWidth(bool on);
 
         /** @return Whether a layout may ask a width's height; never with setHeightByWidth(), which answers itself. */

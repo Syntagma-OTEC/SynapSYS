@@ -1,16 +1,16 @@
 /**
  * @file CodeRecoveryController.h
- * @brief Recovery on any device with a backup code (17d-3): the code key, the keyring, the list, the history.
+ * @brief Recovery on any device with a backup code: the code key, the keyring, the list, the history.
  * @author SashexSRB
  *
  * Two ways in, one way through:
  *
- *   A  the login page's "Recover with a backup code" (password forgotten):
- *      the recovery answer hands out the code's wrap; it is held here with
- *      the code until the sign-in with the new password finds this device
- *      unlinked (a new vault: the old one does not open with it), then:
- *   B  the link page's "Use a backup code" (password known, no other device
- *      at hand): BACKUP_CODE_OPEN spends the code and hands out its wrap.
+ * A the login page's "Recover with a backup code" (password forgotten):
+ * the recovery answer hands out the code's wrap; it is held here with
+ * the code until the sign-in with the new password finds this device
+ * unlinked (a new vault: the old one does not open with it), then:
+ * B the link page's "Use a backup code" (password known, no other device
+ * at hand): BACKUP_CODE_OPEN spends the code and hands out its wrap.
  *
  * Then, on a worker: the code opens CK (CodeWraps::openCk), CK the keyring,
  * which holds the account keys with every SK and the DM identity. Here: the
@@ -68,10 +68,7 @@ class DmIdentityController;
 class MessageController;
 class SyncLogController;
 
-/**
- * @class CodeRecoveryController
- * @brief Brings the account to this device with a backup code, with its history.
- */
+/** @brief Brings the account to this device with a backup code, with its history. */
 class CodeRecoveryController : public QObject {
     Q_OBJECT
 public:
@@ -146,29 +143,16 @@ public slots:
     /** @brief B: the code pop-up opened: the list is fetched now, so a full one is known before a code is spent. */
     void prepareCodeOpen();
 
-    /**
-     * @brief B: spends @p code to open its wrap; failed() or the restore follows.
-     * @param code The code as typed.
-     * @param password The password, when roomPasswordNeeded(); its credential finishes making room.
-     * @return false when it could not start (busy, no account) or ended at once (failed() said why).
-     */
+    /** @brief B: spends @p code to open its wrap; failed() or the restore follows. */
     bool openWithCode(const QString& code, const QString& password = QString());
 
-    /**
-     * @brief A: a backup-code recovery was sent; its code is held until the answer.
-     * @param accountId The account being recovered.
-     * @param code The code typed.
-     */
+    /** @brief A: a backup-code recovery was sent; its code is held until the answer. */
     void noteRecoverySubmitted(const QString& accountId, const QString& code);
 
     /** @brief This device is not on the account's list (the link page): a held wrap, or an admit not yet used, goes on. */
     void onDeviceUnlinked();
 
-    /**
-     * @brief Forgets everything of the login that ended. Call on logout.
-     * @param keepHeld Keeps what a recovery on the login page handed out (A) for the sign-in that
-     *        follows it: the reset every sign-in starts with must not drop it.
-     */
+    /** @brief Forgets everything of the login that ended. Call on logout. */
     void resetPending(bool keepHeld = false);
 
     /** @brief Back to Idle after a failure the page has shown. */
@@ -189,7 +173,7 @@ signals:
 
     /**
      * @brief A device was taken off the list to make room, and the rest of its removal wants the password
-     *        (none at hand, or the one given was wrong): DevicesController::completeRemoval() with it.
+     * (none at hand, or the one given was wrong): DevicesController::completeRemoval() with it.
      * @param deviceId The device taken off.
      */
     void roomPasswordWanted(const QString& deviceId);

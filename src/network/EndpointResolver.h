@@ -26,10 +26,7 @@ class QDnsLookup;
 
 namespace synapsys::network {
 
-    /**
-     * @class EndpointResolver
-     * @brief One resolution at a time; a new one drops the one before it.
-     */
+    /** @brief One resolution at a time; a new one drops the one before it. */
     class EndpointResolver : public QObject {
         Q_OBJECT
     public:
@@ -47,38 +44,17 @@ namespace synapsys::network {
         explicit EndpointResolver(QObject* parent = nullptr);
         ~EndpointResolver() override;
 
-        /**
-         * @brief Works out where to connect.
-         *
-         * With a port, or for an IP address, @p done is called before this
-         * returns; for a name without one, once DNS has answered.
-         *
-         * @param host The saved host.
-         * @param port The saved port, 0 for automatic.
-         * @param done Called with the endpoints.
-         */
+        /** @brief Works out where to connect. @p port: The saved port, 0 for automatic. */
         void resolve(const QString& host, quint16 port, Done done);
 
         /** @brief Drops the resolution under way; its @p done is never called. */
         void cancel();
 
     protected:
-        /**
-         * @brief Asks DNS for the service records of a name.
-         *
-         * Answers by calling serviceAnswered() with the same @p ticket. A test
-         * overrides this to answer from a table instead.
-         *
-         * @param name The record's name, from serviceRecordName().
-         * @param ticket Which resolution is asking.
-         */
+        /** @brief Asks DNS for the service records of a name. */
         virtual void lookUpService(const QString& name, quint64 ticket);
 
-        /**
-         * @brief Hands in what a lookup found.
-         * @param ticket The resolution it was for; an older one's answer is dropped.
-         * @param records The records, empty when there were none or the lookup failed.
-         */
+        /** @brief Hands in what a lookup found. @p records: The records, empty when there were none or the lookup failed. */
         void serviceAnswered(quint64 ticket, const QList<ServiceRecord>& records);
 
     private:

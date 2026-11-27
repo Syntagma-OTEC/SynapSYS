@@ -2,10 +2,6 @@
  * @file ListItemPanel.h
  * @brief An item of a list, open beside the board: its fields, words, subtasks and what happened to it.
  * @author SashexSRB
- *
- * Status, assignee, due date, repeat and label are changed right here, and
- * subtasks added, ticked and removed, by whoever may change the item; anyone who may vote votes. The panel only shows and asks:
- * what it is told comes back from the server.
  */
 
 #pragma once
@@ -23,10 +19,7 @@ class QPushButton;
 class QScrollArea;
 class QVBoxLayout;
 
-/**
- * @class ListItemPanel
- * @brief The open item, in the column beside the middle: what it is, and its details, a tab each.
- */
+/** @brief The open item, in the column beside the middle: what it is, and its details, a tab each. */
 class ListItemPanel : public SidePanel {
     Q_OBJECT
 public:

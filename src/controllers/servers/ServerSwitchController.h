@@ -1,11 +1,6 @@
 /**
  * @file ServerSwitchController.h
  * @brief Going over to another saved server without the sign-in page: one connection at a time, switched in place.
- *
- * The server left stays until the other one is in, as far as one connection
- * allows: a switch that fails goes back to it, with its saved sign-in, or
- * asks its password. Trust checks are the connection's own and are untouched.
- *
  * @author SashexSRB
  */
 
@@ -33,10 +28,7 @@ class MessageController;
 class ServerListController;
 class UiController;
 
-/**
- * @class ServerSwitchController
- * @brief Switches between saved servers: what the server menu, Ctrl+K, Ctrl+1–9 and Ctrl+Tab ask for.
- */
+/** @brief Switches between saved servers: what the server menu, Ctrl+K, Ctrl+1–9 and Ctrl+Tab ask for. */
 class ServerSwitchController : public QObject {
     Q_OBJECT
 

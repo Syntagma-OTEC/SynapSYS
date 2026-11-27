@@ -116,7 +116,7 @@ namespace {
 
     /**
      * @return @p text as the server will keep it: on one line, without controls or invisible format
-     *         characters (bidirectional overrides, zero-width joiners), cut to @p max; counts a cut in @p shortened.
+     * characters (bidirectional overrides, zero-width joiners), cut to @p max; counts a cut in @p shortened.
      */
     QString cleaned(const QString& text, int max, int& shortened) {
         QString out = synapsys::text::withoutControls(text).simplified();
@@ -140,7 +140,7 @@ namespace {
 
     /**
      * @return Whether two sets say the same about the same roles, in any order, looking only at the
-     *         bits of @p meaningful: an entry that says nothing there is as good as none.
+     * bits of @p meaningful: an entry that says nothing there is as good as none.
      */
     bool sameIn(const QVector<tmpl::PlanOverwrite>& a, const QVector<tmpl::PlanOverwrite>& b, quint64 meaningful) {
         const auto said = [meaningful](const QVector<tmpl::PlanOverwrite>& list) {
@@ -155,13 +155,7 @@ namespace {
         return said(a) == said(b);
     }
 
-    /**
-     * @brief A version 1 channel's overwrites as a set of its own.
-     *
-     * Version 1 laid the channel's entries on its category's. Folded role by
-     * role, bit by bit, the channel's winning: what it allows or denies
-     * stands, and the category's says the rest.
-     */
+    /** @brief A version 1 channel's overwrites as a set of its own. */
     QVector<tmpl::PlanOverwrite> folded(const QVector<tmpl::PlanOverwrite>& category, const QVector<tmpl::PlanOverwrite>& channel) {
         QHash<QString, tmpl::PlanOverwrite> own;
         for (const tmpl::PlanOverwrite& w : channel) own.insert(w.role, w);
@@ -232,13 +226,7 @@ namespace {
         }
     }
 
-    /**
-     * @brief Finds the roles drawn as dividers and gives each the name it would have as one.
-     *
-     * Only roles that give nothing, here or in any channel: becoming a
-     * divider then takes nothing from anyone. Each name is free among this
-     * server's, the template's other roles' and each other's.
-     */
+    /** @brief Finds the roles drawn as dividers and gives each the name it would have as one. */
     void findDividers(QVector<DraftRole>& roles, const QVector<DraftItem>& items, const QStringList& takenRoleNames, int& shortened) {
         QSet<quint64> named;
         for (const DraftItem& item : items)
@@ -309,15 +297,10 @@ namespace {
 // --- Reading ---------------------------------------------------------------------
 
 namespace {
-    /**
-     * @brief Reads a SynapSYS template: a plan as the server takes one, checked as strictly, and its forums.
-     * @param error Why there is no draft: TooMany for a version 1 file that folds into more overwrites
-     *        than a plan may set, else NotATemplate.
-     * @return The draft, or nothing for anything that is not one.
-     */
+    /** @brief Reads a SynapSYS template: a plan as the server takes one, checked as strictly, and its forums. */
     /**
      * @brief Puts a Roles page's role references through @p to; one it gives nothing for leaves the page, a group
-     *        left with none goes, and an "up to" that no longer holds back becomes "any of them".
+     * left with none goes, and an "up to" that no longer holds back becomes "any of them".
      * @param check Whether it must read as a page the server takes; roles named by reference never do.
      * @return The page, or empty when it is not one or nothing is left of it.
      */

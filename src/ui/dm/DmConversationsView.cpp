@@ -25,7 +25,7 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, viewport(), [this](const QString&) { viewport()->update(); });
     connect(&AvatarCache::instance(), &AvatarCache::framesAdvanced, viewport(), qOverload<>(&QWidget::update));
 
-    // A held request's preview, opened after it came (17g-2), is worth a repaint too.
+    // A held request's preview, opened after it came, is worth a repaint too.
     connect(&synapsys::network::FirstContactStore::instance(), &synapsys::network::FirstContactStore::heldChanged,
             viewport(), qOverload<>(&QWidget::update));
 
@@ -36,7 +36,7 @@ DmConversationsView::DmConversationsView(QWidget* parent) : QTreeView(parent) {
         if (peerUserId.isEmpty()) return;
 
         // A held request is not a conversation yet: picking it is the way to verify and accept it. One from a
-        // linked server (17g-2) offers Accept and Delete right at its row, never a question that pops up.
+        // linked server offers Accept and Delete right at its row, never a question that pops up.
         if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)) {
             if (synapsys::network::peer::isRemote(peerUserId)) {
                 remoteHeldMenu(peerUserId, viewport()->mapToGlobal(visualRect(idx).bottomLeft()));
@@ -55,7 +55,7 @@ void DmConversationsView::setConversationsModel(DmConversationsModel* model) {
     setModel(model);
 
     // The total, for the switch above the list, whenever any count may have moved. Held requests are not rows of
-    // the list (17g-2b): the Requests view shows them.
+    // the list: the Requests view shows them.
     auto recount = [this, model] {
         refreshHeldRows();
         emit unreadTotalChanged(model->totalUnread());
@@ -114,7 +114,7 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     QString peerUserId = idx.data(DmConversationsModel::PeerUserIdRole).toString();
     if (peerUserId.isEmpty()) return;
 
-    // A held request: verify it, or decline it; nothing else is there yet (17b). From a linked server: Accept or Delete.
+    // A held request: verify it, or decline it; nothing else is there yet. From a linked server: Accept or Delete.
     if (idx.data(DmConversationsModel::SessionStateRole).toInt() == static_cast<int>(DmConversationsModel::SessionState::Held)
         && synapsys::network::peer::isRemote(peerUserId)) {
         remoteHeldMenu(peerUserId, viewport()->mapToGlobal(pos));
@@ -142,7 +142,7 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     using synapsys::ui::menuIcon;
     synapsys::ui::Menu menu(this);
 
-    // A request one sent and nobody answered yet (17g-3b): only what makes sense before an answer. Saving history,
+    // A request one sent and nobody answered yet: only what makes sense before an answer. Saving history,
     // exporting and deleting history wait for a conversation; Cancel request takes everything the request kept.
     const bool pending = idx.data(DmConversationsModel::SessionStateRole).toInt()
                          == static_cast<int>(DmConversationsModel::SessionState::Pending);
@@ -159,7 +159,7 @@ void DmConversationsView::onContextMenuRequested(const QPoint& pos) {
     QAction* verifyAction = menu.addAction(menuIcon(u"key"), QCoreApplication::translate("DmConversationsView", "action.verifyIdentity.text"));
     synapsys::ui::notify::addDmMuteEntry(menu, peerUserId);
 
-    // Add friend (17h): hidden for a friend, for oneself and for a server that does not understand it. Its action is
+    // Add friend: hidden for a friend, for oneself and for a server that does not understand it. Its action is
     // its own; the menu's answer below never names it.
     synapsys::ui::friends::addEntryForPeer(menu, peerUserId, QString());
     menu.addSeparator();

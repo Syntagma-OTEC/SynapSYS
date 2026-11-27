@@ -17,39 +17,27 @@ public:
     /** @brief The lists it switches between. */
     enum class Page {
         Channels, ///< The server's channel tree.
-        Hubs,     ///< The Plexus Hubs this server hosts or takes part in (17g-5).
+        Hubs,     ///< The Plexus Hubs this server hosts or takes part in.
         Messages, ///< The direct-message conversations.
         Personal  ///< The notebooks on this device.
     };
 
-    /**
-     * @brief Builds the switch with the channels chosen.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the switch with the channels chosen. */
     explicit SidebarSwitch(QWidget* parent = nullptr);
 
     /** @return The list chosen. */
     Page page() const { return page_; }
 
-    /**
-     * @brief Chooses a list, as if its tab were clicked.
-     * @param page The list.
-     */
+    /** @brief Chooses a list, as if its tab were clicked. */
     void setPage(Page page);
 
     /** @brief Shows or hides the Personal tab: with the server column, Personal is at the column's foot instead. */
     void setPersonalShown(bool shown);
 
-    /**
-     * @brief Shows how many direct messages are unseen.
-     * @param count The number; 0 hides the count.
-     */
+    /** @brief Shows how many direct messages are unseen. @p count: The number; 0 hides the count. */
     void setUnreadCount(int count);
 
-    /**
-     * @brief Shows or hides the Hubs tab (17g-5, D2): only while the server hosts or takes part in a hub this member
-     *        sees. Hidden while chosen, the channels are chosen instead.
-     */
+    /** @brief Shows or hides the Hubs tab: only while the server hosts or takes part in a hub this member sees. */
     void setHubsShown(bool shown);
 
     /** @return Whether the Hubs tab shows. */
@@ -65,10 +53,7 @@ public:
     void retranslate();
 
 signals:
-    /**
-     * @brief A different list was chosen.
-     * @param page The list now chosen.
-     */
+    /** @brief A different list was chosen. */
     void pageChanged(SidebarSwitch::Page page);
 
 private:

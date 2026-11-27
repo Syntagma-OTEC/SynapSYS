@@ -27,13 +27,7 @@ namespace {
     constexpr int kMaxWidth  = 4000;
     constexpr int kMaxHeight = 2000;
 
-    /**
-     * @brief Commands never handed to the parser.
-     *
-     * Definitions persist in MicroTeX's one global table, so they would carry
-     * from one message into every other, and can expand forever; the rest
-     * change global state, reach for files, or open up internal commands.
-     */
+    /** @brief Commands never handed to the parser. */
     const QSet<QString>& refused() {
         static const QSet<QString> names = {
             QStringLiteral("newcommand"), QStringLiteral("renewcommand"),

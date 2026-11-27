@@ -1,8 +1,8 @@
 /**
  * @file PlexusDialogs.h
  * @brief The pop-ups of Server Settings › Plexus: comparing a linked server's new key, removing a link, and blocking
- *        one remote user (17g-3b); 17h-fix: blocking a server (a linked one, or by fingerprint), and the one yes-or-no
- *        pop-up of the page's other destructive actions (Plexus and Hubs).
+ * one remote user; blocking a server (a linked one, or by fingerprint), and the one yes-or-no
+ * pop-up of the page's other destructive actions (Plexus and Hubs).
  * @author SashexSRB
  *
  * Both open over the main window with Overlay::open(), never as windows of
@@ -23,22 +23,13 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
-/**
- * @class PlexusKeyDialog
- * @brief A linked server answered with another key than the one pinned: both fingerprints, to compare with its operator.
- */
+/** @brief A linked server answered with another key than the one pinned: both fingerprints, to compare with its operator. */
 class PlexusKeyDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
     /** @brief The result when the pinned key is kept and the new one dropped (Accepted pins the new one). */
     static constexpr int KeepPinned = 2;
 
-    /**
-     * @param alias The link's name on this server: the server's text, shown as it is.
-     * @param pinned The fingerprint pinned when the link was added.
-     * @param presented The fingerprint of the key it presents now.
-     * @param parent Parent widget.
-     */
     PlexusKeyDialog(const QString& alias, const QString& pinned, const QString& presented, QWidget* parent = nullptr);
 
     /** @return The link's name. */
@@ -56,18 +47,10 @@ private:
     QString presented_;
 };
 
-/**
- * @class PlexusRemoveDialog
- * @brief Asks before a link goes, with what goes with it.
- */
+/** @brief Asks before a link goes, with what goes with it. */
 class PlexusRemoveDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @param alias The link's name on this server: the server's text, shown as it is.
-     * @param queued How many items wait in its queue, deleted with it.
-     * @param parent Parent widget.
-     */
     PlexusRemoveDialog(const QString& alias, qint64 queued, QWidget* parent = nullptr);
 
     /** @return The link's name. */
@@ -77,19 +60,10 @@ private:
     QString alias_;
 };
 
-/**
- * @class PlexusUserBlockDialog
- * @brief "Block a remote user": a linked server picked from the links, and a name or #id (17g-3b, board PlexusLinks).
- *
- * Stays open while the server answers: the section closes it on success and shows a refusal under the field.
- */
+/** @brief "Block a remote user": a linked server picked from the links, and a name or #id. */
 class PlexusUserBlockDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @param aliases The links' names, as the server listed them.
-     * @param parent Parent widget.
-     */
     explicit PlexusUserBlockDialog(const QStringList& aliases, QWidget* parent = nullptr);
 
     /** @return The link picked. */
@@ -117,19 +91,11 @@ private:
     QPushButton* block_ = nullptr;
 };
 
-/**
- * @class PlexusServerBlockDialog
- * @brief Block a server (17h-fix, /plexus block-server): a linked one by its name, or any by a fingerprint typed in.
- */
+/** @brief Block a server: a linked one by its name, or any by a fingerprint typed in. */
 class PlexusServerBlockDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @param alias A linked server's name, or empty to type a fingerprint.
-     * @param fingerprint That link's fingerprint; unused without @p alias.
-     * @param refused Fingerprints that cannot be blocked from here, as the wire writes them: this server's, the blocked ones.
-     * @param parent Parent widget.
-     */
+    /** @brief @p alias: A linked server's name, or empty to type a fingerprint. */
     PlexusServerBlockDialog(const QString& alias, const QString& fingerprint, const QStringList& refused, QWidget* parent = nullptr);
 
     /** @return The fingerprint to block, as the wire writes it; empty until one reads right. */

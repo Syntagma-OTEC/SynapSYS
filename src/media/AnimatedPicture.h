@@ -2,11 +2,6 @@
  * @file AnimatedPicture.h
  * @brief Turns an animated file the user picked into the GIF their avatar or banner becomes.
  * @author SashexSRB
- *
- * The crop is chosen on the first frame, as for a still picture, and then
- * applied to every frame, each scaled to the size the picture is stored at
- * and the lot written out as a GIF (see GifEncoder.h). The file is the
- * user's own, read under the same limits as anything else.
  */
 
 #pragma once
@@ -32,11 +27,7 @@ namespace synapsys::utils::AnimatedPicture {
     /** @brief Most pixels all the scaled frames may hold together while they are encoded. */
     inline constexpr qint64 kMaxOutputPixels = 50'000'000;
 
-    /**
-     * @brief Whether a file is an animation this can make a picture of.
-     * @param bytes The file.
-     * @return true for a GIF or WebP of more than one frame, within the decode limits.
-     */
+    /** @brief Whether a file is an animation this can make a picture of. */
     bool isAnimation(const QByteArray& bytes);
 
     /** @brief Why a picture could not be made. */
@@ -49,18 +40,6 @@ namespace synapsys::utils::AnimatedPicture {
         qint64     bytes;  ///< Its size, or the smallest it came to when TooLarge.
     };
 
-    /**
-     * @brief Crops, scales and encodes every frame.
-     *
-     * Runs anywhere; it touches nothing but its arguments. If the result is
-     * over @p maxBytes it is made again with fewer colours, twice, before
-     * giving up.
-     *
-     * @param source The file.
-     * @param crop The part of each frame to keep, in the frames' own pixels.
-     * @param size What each frame is scaled to.
-     * @param maxBytes Largest the GIF may be.
-     * @return The GIF, or why not.
-     */
+    /** @brief Crops, scales and encodes every frame. @return The GIF, or why not. */
     Result make(const QByteArray& source, const QRectF& crop, const QSize& size, qint64 maxBytes);
 }

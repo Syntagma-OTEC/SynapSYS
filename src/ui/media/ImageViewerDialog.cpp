@@ -34,10 +34,7 @@ using synapsys::utils::AttachmentImages;
 namespace ImagePrep = synapsys::utils::ImagePrep;
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
-/**
- * @class ImageCanvas
- * @brief Draws one image fitted to the window, or zoomed and panned by hand.
- */
+/** @brief Draws one image fitted to the window, or zoomed and panned by hand. */
 class ImageCanvas : public QWidget {
 public:
     explicit ImageCanvas(QWidget* parent) : QWidget(parent) {

@@ -11,20 +11,10 @@ class QButtonGroup;
 class QLabel;
 class QLineEdit;
 
-/**
- * @class TimeoutDialog
- * @brief Asks for a time-out's length, one of a few fixed ones, and an optional reason.
- *
- * Accepted means time them out; seconds() and reason() say for how long and
- * why. The server checks both again.
- */
+/** @brief Asks for a time-out's length, one of a few fixed ones, and an optional reason. */
 class TimeoutDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param shownName The member as they are shown, for the title.
-     * @param parent For ownership; shown with Overlay::open.
-     */
     explicit TimeoutDialog(const QString& shownName, QWidget* parent = nullptr);
 
     /** @return The chosen length in seconds. */

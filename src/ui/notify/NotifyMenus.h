@@ -22,10 +22,7 @@ namespace synapsys::ui::notify {
     /** @return How long a mute lasts: "Muted until 22:30", "Muted until Tue 22:30", "Muted until you turn it back on". */
     QString mutedText(qint64 untilMs);
 
-    /**
-     * @brief Adds "Mute their DMs" with its lengths, or "Unmute their DMs" while they are muted.
-     * @param userId Whose; disabled while the settings are closed.
-     */
+    /** @brief Adds "Mute their DMs" with its lengths, or "Unmute their DMs" while they are muted. */
     void addDmMuteEntry(QMenu& menu, const QString& userId);
 
 }

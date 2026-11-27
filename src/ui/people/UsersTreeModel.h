@@ -25,10 +25,7 @@
 #include "src/model/Role.h"
 #include "src/model/RosterMember.h"
 
-/**
- * @class UsersTreeModel
- * @brief Files every connected user under their highest hoisted role, and the rest under Offline.
- */
+/** @brief Files every connected user under their highest hoisted role, and the rest under Offline. */
 class UsersTreeModel : public QStandardItemModel {
     Q_OBJECT
 public:
@@ -67,20 +64,12 @@ public:
         DoNotDisturb = 4  ///< Connected, with notifications held.
     };
 
-    /**
-     * @brief Whether a status is someone connected: Online, Idle or Do Not Disturb.
-     * @param status The status.
-     * @return true for the three listed with those online.
-     */
+    /** @brief Whether a status is someone connected: Online, Idle or Do Not Disturb. */
     static bool isPresent(UserStatus status) {
         return status == UserStatus::Online || status == UserStatus::Idle || status == UserStatus::DoNotDisturb;
     }
 
-    /**
-     * @brief The mark a status puts in the corner of a picture.
-     * @param status The status.
-     * @return The mark; none for someone offline, whose row fades instead.
-     */
+    /** @brief The mark a status puts in the corner of a picture. @return The mark; none for someone offline, whose row fades instead. */
     static PresenceAvatar::Mark markFor(UserStatus status) {
         switch (status) {
             case UserStatus::Online:       return PresenceAvatar::Mark::Online;
@@ -92,115 +81,62 @@ public:
         return PresenceAvatar::Mark::None;
     }
 
-    /**
-     * @brief Builds the model with only the members group.
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds the model with only the members group. */
     explicit UsersTreeModel(QObject *parent = nullptr);
 
-    /**
-     * @brief Replaces the role list the groups are built from and rebuilds.
-     * @param roles Every role, as the server sent them.
-     */
+    /** @brief Replaces the role list the groups are built from and rebuilds. */
     void setRoles(const QVector<synapsys::model::RoleDef>& roles);
 
-    /**
-     * @brief Takes a whole roster: built once, then only what differs is touched.
-     * @param roster Every member, by user id.
-     */
+    /** @brief Takes a whole roster: built once, then only what differs is touched. */
     void setRoster(const synapsys::model::Roster& roster);
 
     /** @brief Names the Online and Offline groups again in the language now in use. */
     void retranslate();
 
-    /**
-     * @brief Applies what changed in the roster.
-     * @param changed Members new to the roster or listed differently than before.
-     * @param removed Members who left it.
-     */
+    /** @brief Applies what changed in the roster. */
     void applyChanges(const QVector<synapsys::model::RosterMember>& changed, const QVector<quint64>& removed);
 
-    /**
-     * @brief Pictures the roster names have arrived: the rows showing them are drawn again.
-     * @param hashes The hashes now held.
-     */
+    /** @brief Pictures the roster names have arrived: the rows showing them are drawn again. */
     void picturesStored(const QSet<QString>& hashes);
 
-    /**
-     * @brief Where a member's picture is read from, by its hash, when one is asked for.
-     * @param source Returns the base64 image held under a hash, or empty.
-     */
+    /** @brief Where a member's picture is read from, by its hash, when one is asked for. */
     void setPictureSource(std::function<QString(const QString&)> source) { pictureSource_ = std::move(source); }
 
-    /**
-     * @brief Takes a roster as the server lists it; see setRoster().
-     * @param userObj The roster, "activeUsers" and "inactiveUsers".
-     */
+    /** @brief Takes a roster as the server lists it; see setRoster(). */
     void updateFromJson(const QJsonObject& userObj);
 
-    /**
-     * @brief The data of a row; a picture is read from the store, by its hash, only when asked for.
-     * @param index The row.
-     * @param role The data role.
-     * @return The value.
-     */
+    /** @brief The data of a row; a picture is read from the store, by its hash, only when asked for. @return The value. */
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 
-    /**
-     * @brief Everyone in the roster, as last applied.
-     * @return The members, by user id.
-     */
+    /** @brief Everyone in the roster, as last applied. @return The members, by user id. */
     const synapsys::model::Roster& members() const { return members_; }
 
-    /**
-     * @brief Finds a member's row.
-     * @param userId The member.
-     * @return Their row, or an invalid index for someone not in the roster.
-     */
+    /** @brief Finds a member's row. @return Their row, or an invalid index for someone not in the roster. */
     QModelIndex indexOfUser(quint64 userId) const;
 
-    /**
-     * @brief What a member is shown as.
-     * @param userId The member.
-     * @return Their display name, else their username; empty for someone not in the roster.
-     */
+    /** @brief What a member is shown as. @return Their display name, else their username; empty for someone not in the roster. */
     QString shownNameOf(quint64 userId) const {
         const auto it = members_.constFind(userId);
         return it == members_.constEnd() ? QString() : it->shownName();
     }
 
-    /**
-     * @brief A member's username.
-     * @param userId The member.
-     * @return Their username; empty for someone not in the roster.
-     */
+    /** @brief A member's username. @return Their username; empty for someone not in the roster. */
     QString usernameOf(quint64 userId) const { return members_.value(userId).username; }
 
-    /**
-     * @brief A member's picture.
-     * @param userId The member.
-     * @return Their avatar, base64; empty for none or someone not in the roster.
-     */
+    /** @brief A member's picture. @return Their avatar, base64; empty for none or someone not in the roster. */
     QString avatarOf(quint64 userId) const {
         const QString hash = members_.value(userId).avatarHash;
         return hash.isEmpty() || !pictureSource_ ? QString() : pictureSource_(hash);
     }
 
-    /**
-     * @brief How a member is shown.
-     * @param m The member.
-     * @return Their status in the tree.
-     */
+    /** @brief How a member is shown. @return Their status in the tree. */
     static UserStatus statusOf(const synapsys::model::RosterMember& m);
 
 signals:
     /** @brief The tree was rebuilt, so views should restore their expansion state. */
     void treeRebuilt();
 
-    /**
-     * @brief Members changed, joined or left without the tree being rebuilt.
-     * @param userIds Who.
-     */
+    /** @brief Members changed, joined or left without the tree being rebuilt. */
     void membersChanged(const QSet<quint64>& userIds);
 
 private:
@@ -228,63 +164,30 @@ private:
     /** @brief See setPictureSource(). */
     std::function<QString(const QString&)> pictureSource_;
 
-    /**
-     * @brief Builds one category row.
-     * @param label The category's name.
-     * @return The new item, owned by the model.
-     */
+    /** @brief Builds one category row. @return The new item, owned by the model. */
     QStandardItem* makeCategory(const QString& label);
 
     /** @brief Rebuilds the groups from roles_, then files every member of members_. */
     void rebuild();
 
-    /**
-     * @brief The group a connected user belongs in: their highest hoisted role's, or Online.
-     * @param held The roles they hold.
-     * @return The group item.
-     */
+    /** @brief The group a connected user belongs in: their highest hoisted role's, or Online. @return The group item. */
     QStandardItem* groupFor(const QVector<quint64>& held) const;
 
-    /**
-     * @brief The group a member is listed under.
-     * @param m The member.
-     * @return Their role's group or Online when connected, Offline otherwise.
-     */
+    /** @brief The group a member is listed under. @return Their role's group or Online when connected, Offline otherwise. */
     QStandardItem* targetGroup(const synapsys::model::RosterMember& m) const;
 
-    /**
-     * @brief Rewrites a category's label with its current member count.
-     * @param category The category to relabel.
-     */
+    /** @brief Rewrites a category's label with its current member count. */
     void updateCategoryLabel(QStandardItem* category);
 
-    /**
-     * @brief Writes a member into their row; on a row in the tree, only what differs.
-     * @param item The row.
-     * @param m The member.
-     */
+    /** @brief Writes a member into their row; on a row in the tree, only what differs. */
     void fill(QStandardItem* item, const synapsys::model::RosterMember& m);
 
-    /**
-     * @brief Where a member goes among a group's rows: connected before banned, then by name.
-     * @param group The group, without the member in it.
-     * @param m The member.
-     * @return The row to insert at.
-     */
+    /** @brief Where a member goes among a group's rows: connected before banned, then by name. @return The row to insert at. */
     int insertionRow(const QStandardItem* group, const synapsys::model::RosterMember& m) const;
 
-    /**
-     * @brief Whether one member is listed before another.
-     * @param a The one.
-     * @param b The other.
-     * @return true if @p a comes first.
-     */
+    /** @brief Whether one member is listed before another. @return true if @p a comes first. */
     static bool listedBefore(const synapsys::model::RosterMember& a, const synapsys::model::RosterMember& b);
 
-    /**
-     * @brief The member behind a row of the tree.
-     * @param item The row.
-     * @return The member, or null for a row that is not one.
-     */
+    /** @brief The member behind a row of the tree. @return The member, or null for a row that is not one. */
     const synapsys::model::RosterMember* memberOf(const QStandardItem* item) const;
 };

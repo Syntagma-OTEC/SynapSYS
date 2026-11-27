@@ -40,14 +40,7 @@ namespace synapsys::controller {
         /** @brief Asks for one, all of it; reflexReceived() or reflexFailed() answers. */
         void requestReflex(const QString& id);
 
-        /**
-         * @brief Saves one; saved() or saveFailed() answers.
-         * @param id Empty to make one.
-         * @param definition As model/Reflex.h on the server reads it.
-         * @param enabled Whether it is on.
-         * @param picture A PNG as base64, "" for the standard one; a null QString keeps it.
-         * @param ref Whose save it is ("editor", "import"…): its answer carries it, so each takes only its own.
-         */
+        /** @brief Saves one; saved() or saveFailed() answers. */
         void save(const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone,
                   const QString& ref);
 
@@ -62,7 +55,7 @@ namespace synapsys::controller {
 
         /**
          * @brief A list's columns, in order, as ids and names, for picking one in a trigger or a step: asked of the
-         *        server, opened with the list's key, and handed to @p done; nothing if it cannot be read.
+         * server, opened with the list's key, and handed to @p done; nothing if it cannot be read.
          */
         void listColumns(quint64 listId, std::function<void(const QVector<QPair<QString, QString>>&)> done);
 
@@ -91,7 +84,7 @@ namespace synapsys::controller {
 
         /**
          * @return The commands the user may use in a channel, as last heard; asks again when it is
-         *         older than half a minute, and commandsReceived() tells when the answer is in.
+         * older than half a minute, and commandsReceived() tells when the answer is in.
          */
         QJsonArray commands(quint64 channelId);
 
@@ -152,10 +145,7 @@ namespace synapsys::controller {
         void requestValues();
         void requestValueEntries(const QString& id);
 
-        /**
-         * @brief Asks for a calendar's events to pick from, or with @p ids for the names of those picked;
-         *        eventsReceived() answers.
-         */
+        /** @brief Asks for a calendar's events to pick from, or with @p ids for the names of those picked; eventsReceived() answers. */
         void requestEvents(quint64 calendarId, const QVector<quint64>& ids = {}, bool byIds = false);
 
         /** @brief Makes a saved value (no id) or changes its range; valueAnswered() carries @p ref in its details. */
@@ -220,11 +210,7 @@ namespace synapsys::controller {
 
         void valuesReceived(const QJsonArray& values, int limit);
 
-        /**
-         * @brief A calendar's events came: each {id, title (plain; empty when it cannot be read), start, end, allDay, repeat, until}.
-         * @param byIds Whether they were asked for by id: @p missing then lists the ids that are gone.
-         * @param more Whether the calendar holds more than were listed.
-         */
+        /** @brief A calendar's events came: each {id, title (plain; empty when it cannot be read), start, end, allDay, repeat, until}. */
         void eventsReceived(quint64 calendarId, bool byIds, const QJsonArray& events, bool more, const QVector<quint64>& missing);
 
         /** @brief The events could not be listed: @p error is the server's code. */

@@ -34,10 +34,7 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class ReactionController
-     * @brief Adds and takes back reactions, and keeps the open conversation's in step.
-     */
+    /** @brief Adds and takes back reactions, and keeps the open conversation's in step. */
     class ReactionController : public QObject {
         Q_OBJECT
     public:
@@ -54,26 +51,13 @@ namespace synapsys::controller {
         void openPicker(const QModelIndex& index, const QRect& anchor);
 
     public:
-        /**
-         * @brief Opens the picker by @p anchor, for something other than the message list.
-         * @param anchor Where it was asked from, on the screen.
-         * @param chosen Given the reaction's key, once one is chosen.
-         */
+        /** @brief Opens the picker by @p anchor, for something other than the message list. */
         void pick(const QRect& anchor, std::function<void(const QString&)> chosen);
 
-        /**
-         * @brief Adds or takes back the account's own reaction to a channel's message.
-         * @param messageId The message.
-         * @param key The reaction.
-         * @param on Whether it is added.
-         */
+        /** @brief Adds or takes back the account's own reaction to a channel's message. */
         void sendToChannel(const QString& messageId, const QString& key, bool on);
 
-        /**
-         * @brief Takes a reaction off a channel's message for everyone; for those who manage its messages.
-         * @param messageId The message.
-         * @param key The reaction.
-         */
+        /** @brief Takes a reaction off a channel's message for everyone; for those who manage its messages. */
         void clearForEveryone(const QString& messageId, const QString& key);
 
     private:

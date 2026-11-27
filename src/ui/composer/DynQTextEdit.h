@@ -26,68 +26,33 @@ class QListWidget;
 class CommandPopup;
 class MarkdownHighlighter;
 
-/**
- * @class DynQTextEdit
- * @brief A text edit that resizes to its content and expands `:shortcodes:`.
- */
+/** @brief A text edit that resizes to its content and expands `:shortcodes:`. */
 class DynQTextEdit : public QTextEdit {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Builds the composer with its emoji button and edit banner.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the composer with its emoji button and edit banner. */
     explicit DynQTextEdit(QWidget* parent = nullptr);
 
-    /**
-     * @brief Inserts an emoji at the cursor, enlarged relative to the text.
-     *
-     * Restores normal formatting afterwards, so what is typed next is not
-     * enlarged too.
-     *
-     * @param glyph The Unicode character or characters to insert.
-     */
+    /** @brief Inserts an emoji at the cursor, enlarged relative to the text. */
     void insertEmoji(const QString &glyph);
 
-    /**
-     * @brief Inserts one of the server's emoji at the cursor, shown as its picture.
-     * @param id Which.
-     * @param name Its name, which typedText() gives in its place.
-     */
+    /** @brief Inserts one of the server's emoji at the cursor, shown as its picture. */
     void insertCustomEmoji(quint64 id, const QString &name);
 
-    /**
-     * @brief What was typed, as text: each of the server's emoji shown as a picture is its :name: again.
-     *
-     * What to send and keep as a draft; toPlainText() has a placeholder
-     * character where each picture is.
-     */
+    /** @brief What was typed, as text: each of the server's emoji shown as a picture is its :name: again. */
     QString typedText() const;
 
     /** @brief Shows each :name: of the server's emoji in the text as its picture, but in code. */
     void showCustomEmoji();
 
-    /**
-     * @brief Shows or hides the "editing a message" banner.
-     * @param visible true to show it and reserve its space.
-     */
+    /** @brief Shows or hides the "editing a message" banner. */
     void setEditingIndicatorVisible(bool visible);
 
-    /**
-     * @brief Shows or hides the "replying to" banner.
-     *
-     * Each new reply starts with the mention switched on.
-     *
-     * @param author Who is being replied to; empty to hide it.
-     * @param offerMention Whether to show the switch for mentioning them.
-     */
+    /** @brief Shows or hides the "replying to" banner. @p author: Who is being replied to; empty to hide it. */
     void setReplyIndicator(const QString& author, bool offerMention = false);
 
-    /**
-     * @brief Whether the reply being written should mention the parent's author.
-     * @return true if the switch is offered and on.
-     */
+    /** @brief Whether the reply being written should mention the parent's author. @return true if the switch is offered and on. */
     bool replyMentionEnabled() const;
 
     /**
@@ -100,75 +65,37 @@ public:
      */
     void setMentionCandidateProvider(std::function<QStringList()> provider);
 
-    /**
-     * @brief Supplies the channel names the # autocomplete offers.
-     * @param provider Returns every channel's name.
-     */
+    /** @brief Supplies the channel names the # autocomplete offers. */
     void setChannelCandidateProvider(std::function<QStringList()> provider);
 
-    /**
-     * @brief Supplies the small avatar shown beside each name the @ autocomplete offers.
-     * @param provider Returns a name's avatar, or a null pixmap for none.
-     */
+    /** @brief Supplies the small avatar shown beside each name the @ autocomplete offers. */
     void setMentionAvatarProvider(std::function<QPixmap(const QString&)> provider);
 
-    /**
-     * @brief Supplies the name each username is shown by, when it is another.
-     *
-     * The @ autocomplete then shows both, and finds a member by either; what
-     * it writes is still the username, which is what a mention is sent as.
-     *
-     * @param provider Returns a username's display name, or empty for none.
-     */
+    /** @brief Supplies the name each username is shown by, when it is another. */
     void setMentionLabelProvider(std::function<QString(const QString&)> provider);
 
-    /**
-     * @brief Supplies the commands the "/" list offers, for a message that starts with one.
-     *
-     * Asked each time the list opens, and again on refreshCommands(). Unset,
-     * as for a thread's composer, a "/" is only a slash.
-     *
-     * @param provider Returns the commands, as the server lists them: {name, description, options}.
-     */
+    /** @brief Supplies the commands the "/" list offers, for a message that starts with one. */
     void setCommandProvider(std::function<QJsonArray()> provider);
 
     /** @brief The commands may have changed: an open list shows them again. */
     void refreshCommands();
 
-    /**
-     * @brief The row of images waiting to be sent, above the text.
-     * @return The tray, owned by the composer.
-     */
+    /** @brief The row of images waiting to be sent, above the text. @return The tray, owned by the composer. */
     AttachmentTray* attachmentTray() const { return tray_; }
 
-    /**
-     * @brief Shows or hides the tray, making room for it.
-     *
-     * Called by whoever fills the tray, once its items are set.
-     */
+    /** @brief Shows or hides the tray, making room for it. */
     void refreshAttachmentTray();
 
-    /**
-     * @brief Shows the preview card for the link being written, above the text.
-     * @param site The site's name.
-     * @param title The page's title, or a line saying it is being fetched.
-     * @param thumb Its picture, null for none.
-     */
+    /** @brief Shows the preview card for the link being written, above the text. @p thumb: Its picture, null for none. */
     void setLinkPreview(const QString& site, const QString& title, const QPixmap& thumb);
 
     /** @brief Takes the preview card away. */
     void clearLinkPreview();
 
-    /**
-     * @brief Offers or withholds attaching, such as while a message is being edited.
-     * @param enabled Whether images can be attached.
-     */
+    /** @brief Offers or withholds attaching, such as while a message is being edited. */
     void setAttachmentsEnabled(bool enabled);
 
-    /**
-     * @brief The line on the right of the composer, before its buttons (17g-3b, board PlexusDM: "Files up to 25 MB"
-     *        to a linked server's person); empty for none. @p warn draws it in the warning color ("Host offline").
-     */
+    /** @brief The line on the right of the composer, before its buttons; empty for none. */
     void setCapLine(const QString& text, bool warn = false);
 
     /** @return The line set by setCapLine(); empty for none. */
@@ -180,10 +107,7 @@ public:
     /** @return The attach button, what a menu of its own hangs from. */
     QWidget* attachButton() const;
 
-    /**
-     * @brief Puts text in that was not typed, such as a draft coming back.
-     * @param text The text, as plain text.
-     */
+    /** @brief Puts text in that was not typed, such as a draft coming back. */
     void setTextQuietly(const QString& text);
 
     /** @return Whether the text is being put in by setTextQuietly() rather than typed. */
@@ -193,10 +117,7 @@ public:
     int oneLineHeight() const;
 
 signals:
-    /**
-     * @brief A command was picked from the "/" list; the composer is empty again.
-     * @param name The command's name, without the slash.
-     */
+    /** @brief A command was picked from the "/" list; the composer is empty again. */
     void commandChosen(const QString& name);
 
     /** @brief Return was pressed without a modifier, meaning send. */
@@ -208,10 +129,7 @@ signals:
     /** @brief The composer changed height, so the layout should follow. */
     void geometryAdjusted();
 
-    /**
-     * @brief The emoji button was clicked.
-     * @param anchor The button, so the picker can be positioned against it.
-     */
+    /** @brief The emoji button was clicked. */
     void emojiButtonClicked(QWidget* anchor);
 
     /** @brief Escape was pressed, meaning cancel an in-progress edit. */
@@ -226,55 +144,29 @@ signals:
     /** @brief The attach button was clicked. */
     void attachButtonClicked();
 
-    /**
-     * @brief The GIF button was clicked.
-     * @param anchor The composer, for placing the picker.
-     */
+    /** @brief The GIF button was clicked. */
     void gifButtonClicked(QWidget* anchor);
 
-    /**
-     * @brief Files were pasted or dropped in.
-     * @param paths Their local paths.
-     */
+    /** @brief Files were pasted or dropped in. */
     void filesOffered(const QStringList& paths);
 
-    /**
-     * @brief An image was pasted in, as data rather than a file.
-     * @param bytes The image file.
-     * @param name A name for it.
-     */
+    /** @brief An image was pasted in, as data rather than a file. */
     void imageDataOffered(const QByteArray& bytes, const QString& name);
 
 protected:
-    /**
-     * @brief Turns Return and Escape into signals, and passes the rest on.
-     * @param e The key event.
-     */
+    /** @brief Turns Return and Escape into signals, and passes the rest on. */
     void keyPressEvent(QKeyEvent* e) override;
 
-    /**
-     * @brief Repositions the emoji button and the banner.
-     * @param e The resize event.
-     */
+    /** @brief Repositions the emoji button and the banner. */
     void resizeEvent(QResizeEvent* e) override;
 
-    /**
-     * @brief Re-colours the Markdown styling when the theme changes.
-     * @param e The change event.
-     */
+    /** @brief Re-colours the Markdown styling when the theme changes. */
     void changeEvent(QEvent* e) override;
 
-    /**
-     * @brief Whether a paste or drop is something to take: text, files or an image.
-     * @param source What is on offer.
-     * @return true if it can be taken.
-     */
+    /** @brief Whether a paste or drop is something to take: text, files or an image. @return true if it can be taken. */
     bool canInsertFromMimeData(const QMimeData* source) const override;
 
-    /**
-     * @brief Takes files and images as attachments, and text as text.
-     * @param source What was pasted or dropped.
-     */
+    /** @brief Takes files and images as attachments, and text as text. */
     void insertFromMimeData(const QMimeData* source) override;
 
     /** @brief Copies as typedText() does: the server's emoji by their :name:. */
@@ -291,22 +183,14 @@ protected:
      */
     bool focusNextPrevChild(bool next) override;
 
-    /**
-     * @brief The height the current content needs, and no particular width.
-     * @return The suggested size.
-     */
+    /** @brief The height the current content needs, and no particular width. @return The suggested size. */
     QSize sizeHint() const override;
 
-    /**
-     * @brief The smallest the composer may shrink to: the height its content needs, and a narrow width.
-     * @return The minimum size.
-     */
+    /** @brief The smallest the composer may shrink to: the height its content needs, and a narrow width. @return The minimum size. */
     QSize minimumSizeHint() const override;
 
 private slots:
-    /**
-     * @brief Replaces a completed `:shortcode:` before the cursor with its emoji.
-     */
+    /** @brief Replaces a completed `:shortcode:` before the cursor with its emoji. */
     void checkForShortcodeCompletion();
 
     /** @brief Opens, filters or closes the @ autocomplete for the word at the cursor. */
@@ -319,11 +203,7 @@ private:
     /** @brief See isSettingTextQuietly(). */
     bool settingQuietly_ = false;
 
-    /**
-     * @brief Inserts an emoji at a given cursor position.
-     * @param cursor Where to insert it.
-     * @param glyph The Unicode character or characters to insert.
-     */
+    /** @brief Inserts an emoji at a given cursor position. */
     void insertEmojiAt(QTextCursor cursor, const QString &glyph);
 
     /** @brief Puts the server's emoji @p id where @p cursor's selection is, or at it. */
@@ -335,10 +215,7 @@ private:
     /** @return Whether document position @p position is between backticks, where :name: is only text. */
     bool inCode(int position) const;
 
-    /**
-     * @brief The formatting ordinary typed text uses.
-     * @return The character format to restore after an emoji.
-     */
+    /** @brief The formatting ordinary typed text uses. @return The character format to restore after an emoji. */
     QTextCharFormat normalCharFormat() const;
 
     /** @brief The button that opens the emoji picker. */
@@ -382,11 +259,7 @@ private:
     /** @return Room above the text taken by the banner, the tray and the preview card. */
     int overlayHeight() const;
 
-    /**
-     * @brief One of the composer's glyphs, in the palette's text colour.
-     * @param resource The SVG, drawn in one colour that this replaces.
-     * @return The icon, redone whenever the palette changes.
-     */
+    /** @brief One of the composer's glyphs, in the palette's text colour. @return The icon, redone whenever the palette changes. */
     QIcon glyphIcon(const QString& resource) const;
 
     /** @brief Edge of the composer's glyph icons, emoji and attach alike. */
@@ -407,10 +280,7 @@ private:
     /** @brief Whether the switch is offered for the current reply. */
     bool replyMentionOffered_ = false;
 
-    /**
-     * @brief Whether the banner is showing, for an edit or a reply.
-     * @return true if it takes up room.
-     */
+    /** @brief Whether the banner is showing, for an edit or a reply. @return true if it takes up room. */
     bool bannerShown() const { return editing_ || !replyAuthor_.isEmpty(); }
 
     /** @brief Puts the banner's text and visibility in line with the current state. */
@@ -496,12 +366,7 @@ private:
     /** @brief The narrowest the box gets: its buttons, and a few words beside them. */
     static constexpr int kMinimumWidth = 200;
 
-    /**
-     * @brief Places the emoji button and banner, and reserves room for them.
-     *
-     * The right-hand viewport margin is what stops text wrapping underneath the
-     * button, so the two have to be set together or they drift apart.
-     */
+    /** @brief Places the emoji button and banner, and reserves room for them. */
     void layoutOverlays();
 
     /** @brief Guards against re-entrant textChanged firing during our own edits. */

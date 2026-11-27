@@ -40,36 +40,18 @@ namespace synapsys::ui {
     class SettingsRow;
 }
 
-/**
- * @class MembersSection
- * @brief Lists every account and offers the actions the actor's role allows.
- */
+/** @brief Lists every account and offers the actions the actor's role allows. */
 class MembersSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the section around the roster model.
-     * @param model The accounts to list.
-     * @param session The login, whose permissions and rank gate every action.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the section around the roster model. */
     explicit MembersSection(AdminUserModel* model, synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
     signals:
-        /**
-         * @brief The user confirmed a moderation action.
-         * @param action Which action: kick, ban, unban, delete, add_role or remove_role.
-         * @param userId Who it is aimed at.
-         * @param roleId The role, for add_role and remove_role; empty otherwise.
-         */
+        /** @brief The user confirmed a moderation action. @p roleId: The role, for add_role and remove_role; empty otherwise. */
         void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
 
-        /**
-         * @brief The user chose to time a member out.
-         * @param userId Who.
-         * @param seconds For how long.
-         * @param reason Why, for the audit log; empty for none.
-         */
+        /** @brief The user chose to time a member out. @p reason: Why, for the audit log; empty for none. */
         void requestTimeout(const QString& userId, int seconds, const QString& reason);
 
 protected:
@@ -152,14 +134,7 @@ private:
     /** @brief Opens the list of roles that may be given to the selected member, under the "+". */
     void openPicker(QWidget* anchor);
 
-    /**
-     * @brief One id as the IDs card shows it: its name over the id, and a button that copies it.
-     * @param card The IDs card.
-     * @param copyName The button's object name, for tests.
-     * @param copyTip What the button's tooltip says.
-     * @param copy Called for the text to copy.
-     * @return The row; its hint is the id, set as plain text.
-     */
+    /** @brief One id as the IDs card shows it: its name over the id, and a button that copies it. */
     synapsys::ui::SettingsRow* idRow(synapsys::ui::SettingsCard* card, const QString& copyName, const QString& copyTip,
                                      std::function<QString()> copy);
 
@@ -184,30 +159,15 @@ private:
     /** @brief Draws the selected member's picture again, and nothing else. */
     void refreshAvatar();
 
-    /**
-     * @brief Draws again the rows in view showing these pictures.
-     * @param keys Avatar keys: the usernames the list's pictures are cached by.
-     */
+    /** @brief Draws again the rows in view showing these pictures. */
     void updateRowsShowing(const QSet<QString>& keys);
 
-    /**
-     * @brief The selected member's row in the source model.
-     * @return The entry, or null if nothing is selected.
-     */
+    /** @brief The selected member's row in the source model. @return The entry, or null if nothing is selected. */
     const AdminUserEntry* selectedEntry() const;
 
-    /**
-     * @brief Enables or disables an action, saying why when it cannot be used.
-     * @param button The action.
-     * @param allowed Whether it can be used.
-     * @param reason Why not, shown on hover.
-     */
+    /** @brief Enables or disables an action, saying why when it cannot be used. */
     static void offer(QPushButton* button, bool allowed, const QString& reason);
 
-    /**
-     * @brief Sends an action at the selected member.
-     * @param action Which action.
-     * @param roleId The role, for role actions.
-     */
+    /** @brief Sends an action at the selected member. */
     void act(const QString& action, const QString& roleId = {});
 };

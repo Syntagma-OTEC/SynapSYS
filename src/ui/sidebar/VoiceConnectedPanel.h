@@ -4,10 +4,7 @@
 
 class QToolButton;
 
-/**
- * @class VoiceConnectedPanel
- * @brief Above one's own panel while in a call: where, how well, and Leave (board Sidebar, connected="voice").
- */
+/** @brief Above one's own panel while in a call: where, how well, and Leave (board Sidebar, connected="voice"). */
 class VoiceConnectedPanel : public QFrame {
     Q_OBJECT
 
@@ -17,21 +14,12 @@ public:
 
     explicit VoiceConnectedPanel(QWidget* parent = nullptr);
 
-    /**
-     * @param status How it stands.
-     * @param where The channel's name, as the sidebar shows it.
-     * @param roundTripMs The last round trip; -1 before the first.
-     */
     void setCall(Status status, const QString& where, int roundTripMs);
 
     /** @brief The words in place of the call's state, as a DM call has them ("In a call", "Calling"); empty for the state's. */
     void setTitle(const QString& title);
 
-    /**
-     * @brief Share screen beside Leave, for a voice room (board VSShare); hidden elsewhere.
-     * @param sharing One's screen is shared: the button stops it.
-     * @param enabled Whether it can be pressed; @param tip says why not when it cannot.
-     */
+    /** @brief Share screen beside Leave, for a voice room (board VSShare); hidden elsewhere. */
     void setShare(bool shown, bool sharing, bool enabled, const QString& tip);
 
     QSize sizeHint() const override;

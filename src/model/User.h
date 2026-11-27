@@ -18,13 +18,7 @@
 #include <QVector>
 
 namespace synapsys::model {
-    /**
-     * @class User
-     * @brief One account, as the database holds it and as it crosses the wire.
-     *
-     * There is one identifier, userId. The table is keyed on it and nothing
-     * else; an account_id exists but is a separate, user-facing string.
-     */
+    /** @brief One account, as the database holds it and as it crosses the wire. */
     class User {
     public:
         /**
@@ -67,13 +61,7 @@ namespace synapsys::model {
         /** @brief Longest display name accepted, in characters. */
         static constexpr int kDisplayNameMaxLength = 32;
 
-        /**
-         * @brief Author of messages kept from an account deleted without its metadata.
-         *
-         * No account has it: real ids are snowflakes, far above it. Not 0,
-         * which means "no author" to every lookup, and a message nobody wrote
-         * could not be moderated.
-         */
+        /** @brief Author of messages kept from an account deleted without its metadata. */
         static constexpr qint64 kDeletedUserId = 1;
 
         User() = default;
@@ -174,22 +162,13 @@ namespace synapsys::model {
 
         /** @param v The user-facing account id. */
         void setAccountId(const QString& v)      { accountId_ = v; }
-        /**
-         * @brief Sets the avatar and recomputes its hash.
-         * @param v The avatar as base64, empty to clear it.
-         */
+        /** @brief Sets the avatar and recomputes its hash. @p v: The avatar as base64, empty to clear it. */
         void setProfilePicture(const QString& v) {
             profilePicture_ = v;
             profilePictureHash_ = avatarHashOf(v);
         }
 
-        /**
-         * @brief Names the avatar of a record that does not carry the image.
-         *
-         * Roster records are built this way on both sides: the server reads the
-         * hash column and leaves profile_picture unselected, and the client
-         * reads the hash off the wire with no image behind it yet.
-         */
+        /** @brief Names the avatar of a record that does not carry the image. */
         void setProfilePictureHash(const QString& v) { profilePictureHash_ = v; }
         /** @param v The Argon2 hash to store. */
         void setHashedPassword(const QString& v) { hashedPassword_ = v; }
@@ -215,12 +194,7 @@ namespace synapsys::model {
         /** @param v Whether a password change is required before anything else. */
         void setMustChangePassword(bool v)       { mustChangePassword_ = v; }
 
-        /**
-         * @brief Serialises the record for transport.
-         * @param avatar Whether to include the avatar image or only its hash.
-         * @return The user as a JSON object. Password and backup codes are
-         *         never included.
-         */
+        /** @brief Serialises the record for transport. @return The user as a JSON object. Password and backup codes are never included. */
         QJsonObject toJsonObject(AvatarField avatar = AvatarField::HashOnly) const {
             QJsonObject obj;
             obj["userId"]     = QString::number(userId_);
@@ -245,11 +219,7 @@ namespace synapsys::model {
             return obj;
         }
 
-        /**
-         * @brief Rebuilds a record from a received JSON object.
-         * @param obj The JSON to read.
-         * @return The user. Missing fields yield defaults.
-         */
+        /** @brief Rebuilds a record from a received JSON object. @return The user. Missing fields yield defaults. */
         static User fromJsonObject(const QJsonObject& obj) {
             User u;
             u.userId_         = obj["userId"].toString().toULongLong();
@@ -275,19 +245,12 @@ namespace synapsys::model {
             return u;
         }
 
-        /**
-         * @brief Serialises the record without the avatar image.
-         * @return Compact JSON.
-         */
+        /** @brief Serialises the record without the avatar image. @return Compact JSON. */
         QByteArray toJson() const {
             return QJsonDocument(toJsonObject()).toJson(QJsonDocument::Compact);
         }
 
-        /**
-         * @brief Rebuilds a record from JSON text.
-         * @param json The JSON to parse.
-         * @return The user, or a default-constructed one if parsing fails.
-         */
+        /** @brief Rebuilds a record from JSON text. @return The user, or a default-constructed one if parsing fails. */
         static User fromJson(const QByteArray& json) {
             QJsonDocument doc = QJsonDocument::fromJson(json);
             if (!doc.isNull() && doc.isObject()) {

@@ -1,7 +1,6 @@
 /**
  * @file FriendAddDialog.h
- * @brief The Add friend pop-up (17h, board FriendAdd): a name, name@server or a contact link, what happens next, and
- *        Send friend request.
+ * @brief The Add friend pop-up: a name, name@server or a contact link, what happens next, and Send friend request.
  * @author SashexSRB
  */
 
@@ -15,17 +14,10 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
-/**
- * @class FriendAddDialog
- * @brief In-app pop-up over the main window (Overlay); stays open until the request went, showing why it did not.
- */
+/** @brief In-app pop-up over the main window (Overlay); stays open until the request went, showing why it did not. */
 class FriendAddDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @param homeName This server's name ("A name on <home>, …").
-     * @param linkedAliases The linked servers' aliases here, to tell name@server apart from a server not linked.
-     */
     FriendAddDialog(const QString& homeName, const QStringList& linkedAliases, QWidget* parent = nullptr);
 
     /** @brief Puts @p who in the field (a person's menu, or a request that failed). */

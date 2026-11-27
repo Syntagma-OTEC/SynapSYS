@@ -1,7 +1,6 @@
 /**
  * @file ServerMenu.h
  * @brief The saved servers in a menu, as the server header's switcher shows them.
- *
  * @author SashexSRB
  */
 

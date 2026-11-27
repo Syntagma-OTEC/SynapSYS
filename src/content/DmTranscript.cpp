@@ -76,12 +76,7 @@ namespace {
         return safe;
     }
 
-    /**
-     * @brief A fenced code block as one box, highlighted as the app highlights it.
-     *
-     * Rendered on its own, so its lines come back as paragraphs of coloured
-     * runs, which are joined into a single <pre>.
-     */
+    /** @brief A fenced code block as one box, highlighted as the app highlights it. */
     QString codeHtml(const QString& fence, const MessageMarkup::NameForId& names) {
         const QString doc = documentHtml(fence, names);
         static const QRegularExpression line(QStringLiteral("<p[^>]*>(.*?)</p>"), QRegularExpression::DotMatchesEverythingOption);

@@ -1,13 +1,7 @@
 /**
  * @file FriendMenu.h
- * @brief "Add friend" in every person's menu (17h): messages, the member list, a hub's members, the conversations, the
- *        profile card. Hidden for friends, for oneself, and for people on servers that do not understand friend requests.
+ * @brief "Add friend" in every person's menu: messages, the member list, a hub's members, the conversations, the profile card. Hidden for friends, for oneself, and for people on servers that do not understand friend requests.
  * @author SashexSRB
- *
- * The menus are made by several controllers; each asks here. FriendsUi registers the controller and what a click does
- * once it is wired; until then (and after the login ends) no entry is added anywhere. addEntry() and addEntryForPeer()
- * are inline and forward to what setMenuHooks() installed, so a menu's code links without the friends code (the small
- * test programs that build a member card alone).
  */
 
 #pragma once
@@ -46,22 +40,14 @@ namespace synapsys::ui::friends {
         return hooks;
     }
 
-    /**
-     * @brief Adds "Add friend" for one person when it is offered.
-     * @param menu The person's menu.
-     * @param fp Their server's fingerprint; empty for this server.
-     * @param userId Their account's id there.
-     * @param username Their username there; for someone here it may be empty (the member list's is taken).
-     * @param alias Their server's alias here; empty for this server (and needed for anyone else's).
-     * @return Whether it was added.
-     */
+    /** @brief Adds "Add friend" for one person when it is offered. @return Whether it was added. */
     inline bool addEntry(QMenu& menu, const QString& fp, const QString& userId, const QString& username, const QString& alias) {
         return entryHooks().person ? entryHooks().person(menu, fp, userId, username, alias) : false;
     }
 
     /**
      * @brief The same for someone known by their conversation's key: a userId here, or a linked server's person's key
-     *        (the alias and fingerprint come from the linked servers).
+     * (the alias and fingerprint come from the linked servers).
      * @param username Their username, when the caller knows it; else taken from what the linked servers said.
      */
     inline bool addEntryForPeer(QMenu& menu, const QString& peerKey, const QString& username) {

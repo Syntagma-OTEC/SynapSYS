@@ -9,16 +9,10 @@
 #include <QFont>
 #include <QString>
 
-/**
- * @namespace EmojiFont
- * @brief Names the system emoji font and sizes glyphs against body text.
- */
+/** @brief Names the system emoji font and sizes glyphs against body text. */
 namespace EmojiFont {
 
-    /**
-     * @brief The system emoji font for the platform this was built for.
-     * @return The family name.
-     */
+    /** @brief The system emoji font for the platform this was built for. @return The family name. */
     inline QString familyName() {
 #if defined(Q_OS_WIN)
         return QStringLiteral("Segoe UI Emoji");
@@ -29,32 +23,17 @@ namespace EmojiFont {
 #endif
     }
 
-    /**
-     * @brief A font set to the system emoji family.
-     * @param pointSize Desired point size.
-     * @return The configured font.
-     */
+    /** @brief A font set to the system emoji family. @return The configured font. */
     inline QFont font(int pointSize = 18) {
         QFont f(familyName());
         f.setPointSize(pointSize);
         return f;
     }
 
-    /**
-     * @brief How much larger emoji are drawn than the text around them.
-     * @return The multiplier.
-     */
+    /** @brief How much larger emoji are drawn than the text around them. @return The multiplier. */
     inline constexpr qreal defaultScale() { return 1.35; }
 
-    /**
-     * @brief A font's point size, scaled.
-     *
-     * Handles fonts configured in pixels, where QFont::pointSizeF() is -1.
-     *
-     * @param baseFont The font to measure.
-     * @param scale The multiplier to apply.
-     * @return The scaled point size.
-     */
+    /** @brief A font's point size, scaled. @return The scaled point size. */
     inline qreal scaledPointSize(const QFont &baseFont, qreal scale) {
         qreal basePt = baseFont.pointSizeF();
         if (basePt <= 0) {

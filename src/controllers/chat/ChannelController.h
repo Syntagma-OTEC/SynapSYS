@@ -1,7 +1,7 @@
 /**
  * @file ChannelController.h
  * @brief Owns channel selection, history loading and pagination, and
- *        channel-scoped message send, edit and delete, bulk operations included.
+ * channel-scoped message send, edit and delete, bulk operations included.
  * @author SashexSRB
  *
  * State this controller does not own is reached by signal rather than by
@@ -33,22 +33,11 @@ namespace synapsys::controller {
 class MessageController;
 class UiController;
 
-/**
- * @class ChannelController
- * @brief Drives channel selection, history, and channel-scoped message operations.
- */
+/** @brief Drives channel selection, history, and channel-scoped message operations. */
 class ChannelController : public QObject {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the controller.
-     * @param ui Qt Designer UI pointer for direct widget access.
-     * @param uiController Manages page switching and the UI models.
-     * @param messageController Parses server frames and emits application events.
-     * @param socketManager The connection to the server.
-     * @param session The per-login session state.
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds the controller. */
     explicit ChannelController(
         Ui::ChatPage*          ui,
         UiController*            uiController,
@@ -63,98 +52,50 @@ public:
     void connectSignals();
 
 public slots:
-    /**
-     * @brief Scrolls to a message of the open channel or conversation and highlights it.
-     *
-     * One that is not loaded is shown with the stretch of history around it,
-     * detached from the present until the view is scrolled back down to it.
-     *
-     * @param messageId The message.
-     */
+    /** @brief Scrolls to a message of the open channel or conversation and highlights it. */
     void jumpToMessage(const QString& messageId);
 
-    /**
-     * @brief Opens a channel at one of its messages.
-     * @param channelId The channel; the open one is not opened again.
-     * @param messageId The message.
-     */
+    /** @brief Opens a channel at one of its messages. */
     void openMessage(const QString& channelId, const QString& messageId);
 
     /** @brief Leaves a stretch of the past for the channel's newest messages. */
     void jumpToPresent();
 
-    /**
-     * @brief Opens the newly selected channel.
-     * @param current The channel tree row now selected.
-     * @param previous The row that was selected before.
-     */
+    /** @brief Opens the newly selected channel. */
     void onChannelSelected(const QModelIndex& current, const QModelIndex& previous);
 
-    /**
-     * @brief Sends a channel structure change to the server.
-     * @param payload The serialised channel update.
-     */
+    /** @brief Sends a channel structure change to the server. */
     void handleChannelsUpdate(const QByteArray& payload);
 
     /** @brief Asks for the next page of history in the current channel. */
     void requestMoreMessages();
 
-    /**
-     * @brief Deletes several messages at once.
-     * @param messageIds The messages to delete.
-     */
+    /** @brief Deletes several messages at once. */
     void handleBulkDeleteMessages(const QStringList& messageIds);
 
-    /**
-     * @brief Moves several messages to another channel.
-     * @param messageIds The messages to move.
-     * @param targetChannelId The channel to move them to.
-     */
+    /** @brief Moves several messages to another channel. */
     void handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId);
 
     /** @brief Selects the first real channel found, or leaves the view cleared if there are none. */
     void switchToFirstAvailableChannel();
 
-    /**
-     * @brief Sends an edit of one channel message.
-     * @param messageId The message to edit.
-     * @param channelId The channel it is in.
-     * @param newContent The replacement text.
-     */
+    /** @brief Sends an edit of one channel message. */
     void sendMessageEdit(const QString& messageId, const QString& channelId, const QString& newContent);
 
-    /**
-     * @brief Sends a delete of one channel message.
-     * @param messageId The message to delete.
-     * @param channelId The channel it is in.
-     */
+    /** @brief Sends a delete of one channel message. */
     void sendMessageDelete(const QString& messageId, const QString& channelId);
 
-    /**
-     * @brief Scrolls to the message a reply answers, fetching or switching to it if needed.
-     *
-     * A parent further back than the loaded history is paged in, up to twenty
-     * pages; one that was moved to another channel is followed there.
-     *
-     * @param index The reply whose preview was clicked.
-     */
+    /** @brief Scrolls to the message a reply answers, fetching or switching to it if needed. */
     void jumpToReplyParent(const QModelIndex& index);
 
 public:
-    /**
-     * @brief Seconds this account still waits before writing in a channel under its slow mode.
-     * @return 0 when it may write now: no slow mode, a turn that has come, or Manage Messages or Manage Channels there.
-     */
+    /** @brief Seconds this account still waits before writing in a channel under its slow mode. */
     int slowModeWait(quint64 channelId) const;
 
     /** @brief Records a message just sent in a channel, which starts its slow-mode countdown. */
     void noteSent(quint64 channelId);
 
-    /**
-     * @brief Whether text can be encrypted for a channel.
-     * @param channelId The channel.
-     * @return true once its key has arrived with the channel tree.
-     */
+    /** @brief Whether text can be encrypted for a channel. @return true once its key has arrived with the channel tree. */
     bool canEncryptFor(const QString& channelId) const;
 
 public slots:
@@ -169,10 +110,7 @@ signals:
     /** @brief Ask TypingController to clear remote typing indicators. */
     void typingResetRequested();
 
-    /**
-     * @brief A thread's row was clicked: its channel is open now, and the thread is to open beside it.
-     * @param threadId The thread.
-     */
+    /** @brief A thread's row was clicked: its channel is open now, and the thread is to open beside it. */
     void threadRowActivated(const QString& threadId);
 
 private:
@@ -192,50 +130,28 @@ private:
     session::ClientSession*  session_;
     const ChannelSources*    sources_;
 
-    /**
-     * @brief Loads and displays the first page of a channel's history.
-     * @param channelId The channel to load.
-     */
+    /** @brief Loads and displays the first page of a channel's history. */
     void loadMessagesForChannel(uint64_t channelId);
 
     /** @brief Clears the message view and disables the composer. */
     void resetToNoChannelState();
 
-    /**
-     * @brief Applies what the account may do in the open channel to the composer and the view.
-     *
-     * Sending, attaching and deleting other people's messages each follow a
-     * channel permission the server sent with the tree.
-     */
+    /** @brief Applies what the account may do in the open channel to the composer and the view. */
     void applyChannelPermissions();
 
     /** @brief Asks the server for reply parents that are neither loaded nor already asked for. */
     void requestMissingReplyParents();
 
-    /**
-     * @brief Takes in reply parents the server looked up.
-     * @param messages The ones that exist, still encrypted.
-     * @param missing The ids that do not.
-     */
+    /** @brief Takes in reply parents the server looked up. */
     void onMessagesLookedUp(const QVector<synapsys::model::Message>& messages, const QStringList& missing);
 
-    /**
-     * @brief Tries the pending jump again after a page of history arrived.
-     * @param hasMore Whether there is older history still to page in.
-     */
+    /** @brief Tries the pending jump again after a page of history arrived. */
     void continuePendingJump(bool hasMore);
 
-    /**
-     * @brief Whether a page of history is for the channel open now.
-     * @param channelId The channel the page belongs to.
-     * @return false while a conversation is open instead.
-     */
+    /** @brief Whether a page of history is for the channel open now. @return false while a conversation is open instead. */
     bool isOpenChannel(const QString& channelId) const;
 
-    /**
-     * @brief Scrolls a loaded message into the middle of the view and highlights it.
-     * @param row Its row in the message model.
-     */
+    /** @brief Scrolls a loaded message into the middle of the view and highlights it. */
     void scrollToAndFlash(int row);
 
     /** @brief Asks for the stretch of history around a message of the open channel. */
@@ -283,11 +199,7 @@ private:
 
     /** @brief Ends the highlight on a message jumped to. */
 
-    /**
-     * @brief Shows the open channel's slow mode and lock in the bar, and why the composer is closed.
-     *
-     * Ticks every second while a countdown, a lock or a time-out is shown.
-     */
+    /** @brief Shows the open channel's slow mode and lock in the bar, and why the composer is closed. */
     void refreshModeration();
 
     /** @return The channel whose slow mode applies in @p channelId: a thread's channel, else itself. */

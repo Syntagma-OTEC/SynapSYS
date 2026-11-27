@@ -104,10 +104,7 @@ namespace {
     }
 }
 
-/**
- * @class MediaPictureStage
- * @brief One picture, shown whole in the room it has, on the stage's dark ground.
- */
+/** @brief One picture, shown whole in the room it has, on the stage's dark ground. */
 class MediaPictureStage : public QWidget {
 public:
     explicit MediaPictureStage(QWidget* parent) : QWidget(parent) {
@@ -234,10 +231,7 @@ private:
     bool playing_ = false;
 };
 
-/**
- * @class MediaTileDelegate
- * @brief Draws an item as a tile: its picture filling it, its title along its foot, a mark for what it is.
- */
+/** @brief Draws an item as a tile: its picture filling it, its title along its foot, a mark for what it is. */
 class MediaTileDelegate : public QStyledItemDelegate {
 public:
     using Lookup = std::function<const MediaView::Item*(const QString&)>;
@@ -370,10 +364,7 @@ private:
     int gap_;
 };
 
-/**
- * @class MediaTileList
- * @brief Tiles: a grid filling its width, or a strip scrolled across.
- */
+/** @brief Tiles: a grid filling its width, or a strip scrolled across. */
 class MediaTileList : public QListWidget {
 public:
     MediaTileList(bool strip, QWidget* parent) : QListWidget(parent), strip_(strip) {
@@ -444,10 +435,7 @@ private:
     QSize cell_;
 };
 
-/**
- * @class MediaReactions
- * @brief An item's reactions as chips, as messages have them, and the chip that adds one.
- */
+/** @brief An item's reactions as chips, as messages have them, and the chip that adds one. */
 class MediaReactions : public QWidget {
 public:
     explicit MediaReactions(QWidget* parent) : QWidget(parent) {

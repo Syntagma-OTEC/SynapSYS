@@ -86,7 +86,7 @@ int App::run() {
     // this returns; a lock left by a client that crashed is taken over.
     QLockFile instance(synapsys::utils::appDataDir() + QStringLiteral("/client.lock"));
     instance.setStaleLockTime(0);
-    // A contact link (17b) the system started this second copy with goes to the copy already running.
+    // A contact link the system started this second copy with goes to the copy already running.
     const QStringList links = synapsys::utils::SingleInstance::linksFrom(arguments().mid(1));
     if (!instance.tryLock(200)) {
         if (!links.isEmpty() && synapsys::utils::SingleInstance::handOver(links)) return 0;

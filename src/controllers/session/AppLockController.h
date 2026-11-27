@@ -2,13 +2,6 @@
  * @file AppLockController.h
  * @brief The app lock: at the start of a remembered sign-in, and after the idle time.
  * @author SashexSRB
- *
- * Optional, per account on this device (User Settings › Privacy). It asks
- * for the account's password and checks it by opening the vault's password
- * wrap, so it is a real lock: with it on, a remembered sign-in keeps no key
- * that opens the vault without the password (AuthController). Locked while
- * signed in, the session goes on behind the lock, and desktop notifications
- * are held.
  */
 
 #pragma once
@@ -35,10 +28,7 @@ namespace synapsys::controller {
     class ServerListController;
     class UiController;
 
-    /**
-     * @class AppLockGate
-     * @brief Says when the lock has closed, to whatever was held back while it was up.
-     */
+    /** @brief Says when the lock has closed, to whatever was held back while it was up. */
     class AppLockGate : public QObject {
         Q_OBJECT
 
@@ -53,10 +43,7 @@ namespace synapsys::controller {
         void unlocked();
     };
 
-    /**
-     * @class AppLockController
-     * @brief Shows the lock when it is due, checks the password off the UI thread, and keeps the lock's settings.
-     */
+    /** @brief Shows the lock when it is due, checks the password off the UI thread, and keeps the lock's settings. */
     class AppLockController : public QObject {
         Q_OBJECT
 
@@ -91,20 +78,13 @@ namespace synapsys::controller {
         int idleMinutes() const;
 
     public slots:
-        /**
-         * @brief A session started: the idle time counts from now.
-         * @param accountId The account signed in.
-         */
+        /** @brief A session started: the idle time counts from now. */
         void startSession(const QString& accountId);
 
         /** @brief The session ended: nothing more to lock. */
         void endSession();
 
-        /**
-         * @brief Saves the lock's settings for the account signed in, and applies them.
-         * @param on Whether the lock is on.
-         * @param minutes Its idle time.
-         */
+        /** @brief Saves the lock's settings for the account signed in, and applies them. */
         void apply(bool on, int minutes);
 
         /** @brief Locks now, if a session is up and the lock is on. */
@@ -121,13 +101,7 @@ namespace synapsys::controller {
         /** @brief The lock at the start, before the remembered sign-in goes on. */
         void showLaunchLock(const QString& accountId, const QString& username, const QString& serverName);
 
-        /**
-         * @brief Checks a password against the account's vault, off the UI thread.
-         * @param page The lock it was typed into.
-         * @param accountId The account.
-         * @param password The password.
-         * @param opened What to do once it opened the vault, with its storage secret.
-         */
+        /** @brief Checks a password against the account's vault, off the UI thread. */
         void check(LockPage* page, const QString& accountId, const QString& password,
                    std::function<void(const QString& storageSecret)> opened);
 

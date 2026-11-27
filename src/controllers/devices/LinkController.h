@@ -2,32 +2,6 @@
  * @file LinkController.h
  * @brief Linking a new device to the account, from either side (linked devices, 17d).
  * @author SashexSRB
- *
- * The new device (signed in with the password, not on the account's list)
- * shows six words and waits (LINK_WAIT). A device already linked types them
- * and joins (LINK_JOIN); the server pairs the two and relays opaque payloads
- * between them (LINK_MSG, at most 8 unacknowledged each way). Over that:
- *
- *   1. both send a CPace share (crypto/CPace.h), keyed by the words and the
- *      link's sid; both derive the same ISK only if the words match;
- *   2. both send a confirmation tag; a wrong tag means the words did not
- *      match: the link ends (MISMATCH) and the new device shows new words;
- *   3. the old device shows the new one's platform and asks for a name;
- *      accept() sends "go" and streams the account's stores (LinkTransfer),
- *      deny() ends the link (DENIED);
- *   4. the new device writes every item under its own master key;
- *   5. the old device signs the list one version up with the new device on
- *      it and publishes it; the server ends the link (LINKED) and tells the
- *      account's devices; the new device reads the identity it was sent and
- *      names itself again (DmIdentityController::reloadAfterLink()), now linked.
- *
- * Handshake payloads are compact JSON {t: "share"|"tag"|"go", ...}; after
- * "go" every payload is a LinkTransfer stream message. Every payload is
- * acknowledged at once. Words are good for one try: any failure on the new
- * device brings new words.
- *
- * No UI of its own: the LinkNewDevice page and the LinkTypeWords pop-up code
- * against this API.
  */
 
 #pragma once
@@ -52,10 +26,7 @@ namespace synapsys::controller {
 
 class MessageController;
 
-/**
- * @class LinkController
- * @brief Runs one link at a time, as the new device or as the device already linked.
- */
+/** @brief Runs one link at a time, as the new device or as the device already linked. */
 class LinkController : public QObject {
     Q_OBJECT
 public:
@@ -82,13 +53,7 @@ public:
     };
     Q_ENUM(State)
 
-    /**
-     * @brief Builds the controller.
-     * @param session The per-login session state.
-     * @param messageController Where link and device-list frames come from.
-     * @param socketManager The connection.
-     * @param parent Qt parent.
-     */
+    /** @brief Builds the controller. */
     LinkController(session::ClientSession* session, MessageController* messageController,
                    network::SocketManager* socketManager, QObject* parent = nullptr);
     ~LinkController() override;
@@ -96,29 +61,16 @@ public:
     /** @brief Connects the frames it listens to. Call once. */
     void connectSignals();
 
-    /**
-     * @brief Sets how the new device takes up the identity it was sent (DmIdentityController::reloadAfterLink).
-     * @param reload Reads it and names the device to the server again; false when it does not open.
-     */
+    /** @brief Sets how the new device takes up the identity it was sent (DmIdentityController::reloadAfterLink). */
     void setReloadHook(std::function<bool()> reload);
 
-    /**
-     * @brief Sets how the new device checks what it was sent before saying "done" (DmIdentityController::transferredIdentityValid).
-     * @param check true when the identity it was sent signed the account's list it was sent with.
-     */
+    /** @brief Sets how the new device checks what it was sent before saying "done" (DmIdentityController::transferredIdentityValid). */
     void setIdentityCheck(std::function<bool()> check);
 
-    /**
-     * @brief Sets how the new device's name reaches the account's other devices (DmMessageController::sendOwnControl).
-     * @param sender Sends the marker.
-     */
+    /** @brief Sets how the new device's name reaches the account's other devices (DmMessageController::sendOwnControl). */
     void setOwnControlSender(std::function<bool(const QString&)> sender);
 
-    /**
-     * @brief Sets who wrote to the sync log, as the old device sends it and the new one takes it (17d-3).
-     * @param source The old device's SyncLogController::gateSeed().
-     * @param sink The new device's SyncLogController::takeSeed().
-     */
+    /** @brief Sets who wrote to the sync log, as the old device sends it and the new one takes it. */
     void setGateHooks(std::function<QJsonObject()> source, std::function<bool(const QJsonObject&)> sink);
 
     /** @return This device's side of the link under way. */
@@ -144,8 +96,8 @@ public:
 
     /**
      * @return Why the last link failed: WORDS_MISMATCH, DENIED, NO_PENDING_LINK, RATE_LIMITED, EXPIRED,
-     *         REPLACED, GONE, RESET, TRANSFER_FAILED, TOO_MANY_DEVICES, PUBLISH_FAILED, NOT_LINKED,
-     *         NOT_UNLINKED, INVALID_WORDS, DISCONNECTED, or a server reason (FLOW_CONTROL, TOO_LARGE, ...).
+     * REPLACED, GONE, RESET, TRANSFER_FAILED, TOO_MANY_DEVICES, PUBLISH_FAILED, NOT_LINKED,
+     * NOT_UNLINKED, INVALID_WORDS, DISCONNECTED, or a server reason (FLOW_CONTROL, TOO_LARGE, ...).
      */
     QString error() const { return error_; }
 
@@ -156,25 +108,13 @@ public:
     void resetPending();
 
 public slots:
-    /**
-     * @brief New device: makes six words and waits for a linked device to type them.
-     * @return false when this device is linked already, or the vault is not open (error() NOT_UNLINKED).
-     */
+    /** @brief New device: makes six words and waits for a linked device to type them. */
     bool startNewDevice();
 
-    /**
-     * @brief Old device: joins the pending link with the words the new device shows.
-     * @param words The six words as typed (normalized here).
-     * @return false when the words are not six BIP39 words (INVALID_WORDS), this device is not
-     *         linked (NOT_LINKED), or a link is under way.
-     */
+    /** @brief Old device: joins the pending link with the words the new device shows. */
     bool startOldDevice(const QStringList& words);
 
-    /**
-     * @brief Old device, in Confirm: names the new device and sends it the account.
-     * @param name What to call it (cleaned; may be empty).
-     * @return false when not in Confirm.
-     */
+    /** @brief Old device, in Confirm: names the new device and sends it the account. @p name: What to call it (cleaned; may be empty). */
     bool accept(const QString& name);
 
     /** @brief Old device, in Confirm: refuses the new device; the link ends (DENIED). */
@@ -193,32 +133,16 @@ signals:
     /** @brief New device: words() changed (a new set to show). */
     void wordsChanged(const QStringList& words);
 
-    /**
-     * @brief Old device: the words matched; ask for the new device's name.
-     * @param platform What the new device runs on.
-     */
+    /** @brief Old device: the words matched; ask for the new device's name. */
     void confirmRequested(const QString& platform);
 
-    /**
-     * @brief The transfer moved on.
-     * @param done Item bytes so far.
-     * @param total The estimated total.
-     */
+    /** @brief The transfer moved on. @p done: Item bytes so far. */
     void progressChanged(qint64 done, qint64 total);
 
-    /**
-     * @brief The link went through.
-     * @param deviceId Old device: the new device's id. New device: its own.
-     * @param name Old device: the name given. New device: its own name as the old device gave it.
-     * @param platform Old device: the new device's platform; new device: its own.
-     */
+    /** @brief The link went through. */
     void linked(const QString& deviceId, const QString& name, const QString& platform);
 
-    /**
-     * @brief The link failed or was ended.
-     * @param error See error().
-     * @param retryAfterSeconds For RATE_LIMITED, how long to wait; 0 otherwise.
-     */
+    /** @brief The link failed or was ended. @p retryAfterSeconds: For RATE_LIMITED, how long to wait; 0 otherwise. */
     void failed(const QString& error, int retryAfterSeconds);
 
 private:

@@ -8,15 +8,7 @@ class StreamGrid;
 
 namespace synapsys::voice { class VideoFrames; }
 
-/**
- * @class StreamWindow
- * @brief One person's stream in a window of its own: full screen, or popped out beside the app.
- *
- * The only windows the app opens besides its main one: a stream wants a
- * screen of its own. It paints the same tile as the grid (StreamGrid, one
- * tile), with the same buttons; closing it puts the stream back in its tile.
- * Esc, F11 or a double-click leave full screen.
- */
+/** @brief One person's stream in a window of its own: full screen, or popped out beside the app. */
 class StreamWindow : public QWidget {
     Q_OBJECT
 

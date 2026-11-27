@@ -2,14 +2,6 @@
  * @file RolePicker.h
  * @brief The list a member card's "+" opens: the roles one may give, to tick and add.
  * @author SashexSRB
- *
- * A search field over the roles, grouped under the dividers they sit below,
- * as the card shows them. Only roles the viewer may give are listed: the
- * server refuses the rest, so offering them would only lead to a refusal.
- *
- * A click ticks a role and the list stays open; nothing is given until the
- * add button, or Enter. Enter with nothing ticked adds the role under the
- * cursor, so picking one by keyboard takes no more than it did.
  */
 
 #pragma once

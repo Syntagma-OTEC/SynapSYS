@@ -13,21 +13,11 @@
 
 namespace synapsys::utils {
 
-    /**
-     * @class DmTranscriptWriter
-     * @brief Writes one transcript once its images are here, then deletes itself.
-     */
+    /** @brief Writes one transcript once its images are here, then deletes itself. */
     class DmTranscriptWriter : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Prepares an export of these lines to @p path.
-         * @param header About the conversation.
-         * @param entries Its lines, oldest first.
-         * @param names Names for mentions.
-         * @param path Where to write.
-         * @param parent Qt parent.
-         */
+        /** @brief Prepares an export of these lines to @p path. */
         DmTranscriptWriter(DmTranscript::Header header, QVector<DmTranscript::Entry> entries,
                            MessageMarkup::NameForId names, QString path, QObject* parent = nullptr);
 
@@ -40,11 +30,7 @@ namespace synapsys::utils {
         void start();
 
     signals:
-        /**
-         * @brief The file was written, or could not be.
-         * @param ok Whether it was.
-         * @param error Why not, for the user.
-         */
+        /** @brief The file was written, or could not be. */
         void finished(bool ok, const QString& error);
 
     private:

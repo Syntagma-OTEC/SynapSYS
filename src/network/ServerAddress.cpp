@@ -16,13 +16,7 @@ namespace {
     /** @brief Longest label of a DNS name. */
     constexpr int kMaxLabelBytes = 63;
 
-    /**
-     * @brief An IPv4 address written out in full.
-     *
-     * QHostAddress also takes short forms such as "127.1" and a bare number,
-     * so "1644" typed alone would become 0.0.6.108. Only the dotted quad is
-     * taken as an address.
-     */
+    /** @brief An IPv4 address written out in full. */
     std::optional<QString> ipv4Address(const QString& text) {
         static const QRegularExpression dottedQuad(QStringLiteral("^\\d{1,3}(\\.\\d{1,3}){3}$"));
         if (!dottedQuad.match(text).hasMatch()) return std::nullopt;

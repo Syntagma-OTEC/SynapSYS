@@ -1,12 +1,6 @@
 /**
  * @file PlexusPeople.h
- * @brief The decisions behind files, profiles, blocks and endings with people on linked servers, kept
- *        apart from the controllers so they can be tested.
- *
- * Which files a composer may take for a conversation and how large, which files a send names for its server to push,
- * what a message from a linked server's person names once its ids are the ones this server parked its files under,
- * how a profile answer is read, which profiles to ask for in which batches, and what kind of ending a conversation's
- * END is.
+ * @brief The decisions behind files, profiles, blocks and endings with people on linked servers, kept apart from the controllers so they can be tested.
  * @author SashexSRB
  */
 
@@ -66,12 +60,7 @@ namespace synapsys::controller::plexuspeople {
         return std::min<qint64>(homeBytes, qint64(std::min(peerMaxFileMb, kMaxPeerFileMb)) * kMiB);
     }
 
-    /**
-     * @brief The composer's line for a linked server's person: "Files up to N MB".
-     * @param capBytes fileCapBytes() for them now.
-     * @param remote Whether the open conversation is with a linked server's person.
-     * @return N, whole MB (at least 1); 0 for no line (someone here, or no files possible).
-     */
+    /** @brief The composer's line for a linked server's person: "Files up to N MB". */
     inline int capLineMb(qint64 capBytes, bool remote) {
         if (!remote || capBytes <= 0) return 0;
         return int(std::max<qint64>(1, capBytes / kMiB));
@@ -91,7 +80,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief Whether a forward may go to a conversation: never to one the home server closed; to a linked
-     *        server's person with files only while they take files and every one fits their cap (fileCapBytes()).
+     * server's person with files only while they take files and every one fits their cap (fileCapBytes()).
      * @param closed The home server closed it.
      * @param remote It is a linked server's person.
      * @param capBytes fileCapBytes() for them now.
@@ -106,7 +95,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief A message from a linked server's person with its ids turned into the ones this server parked its files
-     *        under (peer::parkedFileId): no id it names reaches this server as it came.
+     * under (peer::parkedFileId): no id it names reaches this server as it came.
      * @param markup The opened message.
      * @param fingerprint Their server's fingerprint; when it is not known every id becomes zeros.
      */
@@ -136,10 +125,7 @@ namespace synapsys::controller::plexuspeople {
         return NotSent::Refused;
     }
 
-    /**
-     * @struct NeutralWords
-     * @brief What a linked server's person's tokens that would name something of this server become.
-     */
+    /** @brief What a linked server's person's tokens that would name something of this server become. */
     struct NeutralWords {
         QString sticker;   ///< For <sticker:id:name>: "[sticker]".
         QString someone;   ///< For <@id>: "@someone" (the token carries no name).
@@ -186,8 +172,8 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief What a linked server's person sent, as this side keeps it: its attachment ids parked, its tokens
-     *        neutral; an Edit marker's new text the same way. Every other marker is left as it is (none
-     *        carries a message's text).
+     * neutral; an Edit marker's new text the same way. Every other marker is left as it is (none
+     * carries a message's text).
      */
     inline QString takeIncoming(const QString& body, const QString& fingerprint, const NeutralWords& words) {
         if (utils::DmControl::isMarker(body)) {
@@ -212,10 +198,7 @@ namespace synapsys::controller::plexuspeople {
     /** @brief Most people one PROFILES_FETCH asks about (the header's cap). */
     inline constexpr int kMaxProfilesPerFetch = 100;
 
-    /**
-     * @struct Profile
-     * @brief A linked server's person as their profile says, as their server rebuilt and this server passed it on.
-     */
+    /** @brief A linked server's person as their profile says, as their server rebuilt and this server passed it on. */
     struct Profile {
         QString peer;         ///< Their store key.
         QString username;     ///< utils::isValidUsername().
@@ -232,11 +215,7 @@ namespace synapsys::controller::plexuspeople {
         return true;
     }
 
-    /**
-     * @brief Reads one profile of a person on the server tagged @p tag.
-     * @param o {userId, username, displayName, avatarHash}.
-     * @return It; nothing when the id or the name is off. A bad hash is read as none; a display name is cleaned.
-     */
+    /** @brief Reads one profile of a person on the server tagged @p tag. */
     inline std::optional<Profile> parseProfile(const QJsonObject& o, const QString& tag) {
         const QString userId = o.value("userId").toString();
         if (!model::ids::isUserId(userId) || userId.toULongLong() >= (quint64(1) << 63)) return std::nullopt;
@@ -269,7 +248,7 @@ namespace synapsys::controller::plexuspeople {
 
     /**
      * @brief Whom to ask about, server by server: remote people only (never an address nobody was found at), each
-     *        once, at most kMaxProfilesPerFetch to a batch.
+     * once, at most kMaxProfilesPerFetch to a batch.
      * @param peers Store keys, any kind.
      * @return (server tag, userIds) per batch, servers in the order they first appear.
      */
@@ -314,12 +293,6 @@ namespace synapsys::controller::plexuspeople {
         Hold       ///< Neither: held as a request, as any (17g-2a fix 8).
     };
 
-    /**
-     * @param conversationHere A conversation with them exists on this device.
-     * @param requestOutHere This account's request with its first message is out to them, as this device holds it
-     *        (its own, or another own device's through peer-pending).
-     * @param closedHere The home server closed the conversation here and nothing reopened it yet.
-     */
     inline DeviceRequestStep deviceRequestStep(bool conversationHere, bool requestOutHere, bool closedHere) {
         if (conversationHere) return DeviceRequestStep::Complete;
         if (requestOutHere || closedHere) return DeviceRequestStep::Park;

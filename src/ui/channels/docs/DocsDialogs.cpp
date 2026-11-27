@@ -36,10 +36,7 @@ namespace {
         return l;
     }
 
-    /**
-     * @return A button of two lines, a title over what it is, picked as a whole: a template, an export format.
-     * @param objectName How the stylesheet names it.
-     */
+    /** @return A button of two lines, a title over what it is, picked as a whole: a template, an export format. */
     QPushButton* twoLineButton(const QString& title, const QString& detail, const char* objectName, QWidget* parent) {
         auto* b = new QPushButton(parent);
         b->setObjectName(QString::fromLatin1(objectName));

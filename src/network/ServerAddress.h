@@ -2,15 +2,6 @@
  * @file ServerAddress.h
  * @brief A server's address as the user types it, and the order its DNS service records are tried in.
  * @author SashexSRB
- *
- * One field holds the whole address: a name or an IP address, with a port or
- * without one. Without one, the port is automatic: a name is looked up for a
- * _synapsys._tcp service record, which names the host and port to use, and
- * falls back to the name itself on kDefaultPort; an IP address goes straight
- * to kDefaultPort. With one, the address is used as it is, as before.
- *
- * DNS is not trusted for who the server is: the identity key pinned for the
- * saved server is checked on every connection, wherever DNS pointed it.
  */
 
 #pragma once
@@ -45,10 +36,7 @@ namespace synapsys::network {
         bool declined = false;     ///< The domain says it has no such service: nothing to fall back to.
     };
 
-    /**
-     * @struct ServerAddress
-     * @brief A host and a port, 0 meaning automatic.
-     */
+    /** @brief A host and a port, 0 meaning automatic. */
     struct ServerAddress {
         /** @brief The port used when nothing names another. */
         static constexpr quint16 kDefaultPort = 1644;
@@ -59,46 +47,20 @@ namespace synapsys::network {
         QString host;     ///< A hostname in lower case ASCII, or an IP address without brackets.
         quint16 port = 0; ///< The port, or 0 for automatic.
 
-        /**
-         * @brief Reads what the user typed.
-         *
-         * Takes `name`, `name:port`, `1.2.3.4`, `1.2.3.4:port`, `::1` and
-         * `[::1]:port`. A name in another script is turned into its ASCII
-         * form. Anything else, a scheme, a path or a space included, is not an
-         * address.
-         *
-         * @param text The text, from the user.
-         * @return The address, or nothing when the text is not one.
-         */
+        /** @brief Reads what the user typed. @return The address, or nothing when the text is not one. */
         static std::optional<ServerAddress> parse(const QString& text);
 
-        /**
-         * @brief The address as the user would type it.
-         * @return `host`, `host:port`, or `[v6]:port`.
-         */
+        /** @brief The address as the user would type it. @return `host`, `host:port`, or `[v6]:port`. */
         QString text() const;
 
         /** @return Whether the host is an IP address rather than a name. */
         bool isIpAddress() const;
     };
 
-    /**
-     * @brief A hostname checked and in the form it is looked up in.
-     *
-     * Labels of letters, digits, '-' and '_', 63 bytes at most each and 253
-     * in all, the last not all digits (that would be a mistyped IP address).
-     * One trailing dot is dropped.
-     *
-     * @param name The name, from the user or from DNS.
-     * @return The name in lower case ASCII, or nothing when it is not one.
-     */
+    /** @brief A hostname checked and in the form it is looked up in. */
     std::optional<QString> normalizedHostName(const QString& name);
 
-    /**
-     * @brief The name a server's service record is published under.
-     * @param host The name the user typed.
-     * @return `_synapsys._tcp.` followed by @p host.
-     */
+    /** @brief The name a server's service record is published under. @return `_synapsys._tcp.` followed by @p host. */
     QString serviceRecordName(const QString& host);
 
     /**

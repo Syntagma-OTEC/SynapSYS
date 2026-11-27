@@ -42,10 +42,7 @@ namespace {
     constexpr int kTileHeight = 72;
 }
 
-/**
- * @class RoleTile
- * @brief One role: its colour, name, a line about it and how many hold it; ticked when the reader does.
- */
+/** @brief One role: its colour, name, a line about it and how many hold it; ticked when the reader does. */
 class RoleTile : public QAbstractButton {
 public:
     RoleTile(const RolesView::Role& role, QWidget* parent) : QAbstractButton(parent), role_(role) {

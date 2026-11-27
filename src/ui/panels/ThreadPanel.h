@@ -2,11 +2,6 @@
  * @file ThreadPanel.h
  * @brief A thread, open in the right-hand column: its name, its messages and a composer of its own.
  * @author SashexSRB
- *
- * Over the messages, the thread's name, the channel it belongs to and how
- * many follow it, with a menu of what may be done with it and a cross that
- * closes it. The messages and the composer are the same widgets as the
- * channel's; ThreadController binds and drives them.
  */
 
 #pragma once
@@ -18,10 +13,7 @@ class QToolButton;
 class ThreadPanelHeader;
 class UiMessageView;
 
-/**
- * @class ThreadPanel
- * @brief The open thread, where the members list is.
- */
+/** @brief The open thread, where the members list is. */
 class ThreadPanel : public QWidget {
     Q_OBJECT
 public:
@@ -52,11 +44,7 @@ public:
     /** @brief Shows the header with the thread's name and buttons, or not: in the middle, the channel's bar says. */
     void setHeaderVisible(bool visible);
 
-    /**
-     * @brief A Plexus Hub thread (17g-6a): no name, no menu, no following; the header says @p title over @p line.
-     * @param title "Thread".
-     * @param line "#lobby · 3 replies".
-     */
+    /** @brief A Plexus Hub thread: no name, no menu, no following; the header says @p title over @p line. */
     void setHubThread(const QString& title, const QString& line);
 
 signals:

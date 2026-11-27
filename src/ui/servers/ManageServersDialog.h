@@ -1,7 +1,6 @@
 /**
  * @file ManageServersDialog.h
  * @brief The saved servers, in the order the switcher and Ctrl+1–9 follow: dragged into order, trust cleared, removed.
- *
  * @author SashexSRB
  */
 
@@ -16,10 +15,7 @@
 class QListWidget;
 class QPushButton;
 
-/**
- * @class ManageServersDialog
- * @brief Each saved server with its address; the one signed in to cannot be removed from here.
- */
+/** @brief Each saved server with its address; the one signed in to cannot be removed from here. */
 class ManageServersDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 

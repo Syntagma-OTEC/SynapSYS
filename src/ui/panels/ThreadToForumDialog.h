@@ -2,10 +2,6 @@
  * @file ThreadToForumDialog.h
  * @brief Turning a thread into a forum post: which forum, with which of its tags.
  * @author SashexSRB
- *
- * Only asks: ThreadController offers the forums this account may post in,
- * fetches the chosen one's tags, and sends what was picked. The server does
- * the copying.
  */
 
 #pragma once
@@ -23,10 +19,7 @@ class QLabel;
 class QPushButton;
 class QWidget;
 
-/**
- * @class ThreadToForumDialog
- * @brief Which forum a thread becomes a post in, and its tags.
- */
+/** @brief Which forum a thread becomes a post in, and its tags. */
 class ThreadToForumDialog : public QDialog {
     Q_OBJECT
 public:

@@ -26,57 +26,26 @@ namespace synapsys::controller {
     class FavouritesController;
     class UiController;
 
-    /**
-     * @class ReadingController
-     * @brief Everything about where the user has read up to that the user does by hand.
-     *
-     * All of it stays on this device: read positions are ReadStateStore's and
-     * favourites FavouriteChannels', so nothing here sends a frame.
-     *
-     * - Mark as read: a channel (Esc while it is open), a category, the server
-     *   (Shift+Esc, or the server header's menu).
-     * - Mark unread from here: a message's menu, or Alt+click on it.
-     * - Favourites: added and taken off from a channel's menu, shown above the list.
-     * - Alt+Up / Alt+Down: the channel above or below; with Shift, the next one
-     *   with something unread, mentions first.
-     * - Ctrl+/: the shortcuts sheet.
-     */
+    /** @brief Everything about where the user has read up to that the user does by hand. */
     class ReadingController : public QObject {
         Q_OBJECT
 
     public:
-        /**
-         * @brief Wires the controller.
-         * @param page The chat page.
-         * @param ui The UI controller, for the channel list and the menus.
-         * @param unread Where read positions are kept and unread state counted.
-         * @param session The login.
-         * @param openChannel Opens a channel by id, as a click on it does.
-         * @param parent Parent object.
-         */
+        /** @brief Wires the controller. */
         ReadingController(ChatPage* page, UiController* ui, ChannelUnreadController* unread,
                           session::ClientSession* session, std::function<void(const QString&)> openChannel,
                           QObject* parent = nullptr);
 
-        /**
-         * @brief Connects the keys, menus and lists. Call once.
-         * @param composer The main composer, whose unused Escape marks the channel read.
-         */
+        /** @brief Connects the keys, menus and lists. Call once. */
         void connectSignals(ComposerController* composer);
 
         /** @brief Opens the shortcuts sheet over the window. */
         void openShortcuts();
 
-        /**
-         * @brief Opens the channel above or below the open one.
-         * @param direction -1 for above, 1 for below.
-         */
+        /** @brief Opens the channel above or below the open one. */
         void step(int direction);
 
-        /**
-         * @brief Opens the next channel with something unread, one that mentions this account first.
-         * @param direction -1 to look upwards, 1 downwards; the search wraps around.
-         */
+        /** @brief Opens the next channel with something unread, one that mentions this account first. */
         void stepUnread(int direction);
 
         /** @return The channels in the order Alt+Up and Alt+Down walk them: favourites, then the list. */

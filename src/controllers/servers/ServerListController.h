@@ -2,9 +2,6 @@
  * @file ServerListController.h
  * @brief Owns the saved-server list, trust decisions, and connection probing.
  * @author SashexSRB
- *
- * Owns the ServerManager outright: the single place server identity and trust
- * state lives.
  */
 
 #pragma once
@@ -26,21 +23,11 @@ QT_END_NAMESPACE
 
 namespace synapsys::controller {
 
-/**
- * @class ServerListController
- * @brief Manages saved servers, the server list UI, and TOFU trust prompts.
- */
+/** @brief Manages saved servers, the server list UI, and TOFU trust prompts. */
 class ServerListController : public QObject {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the controller and loads the saved servers.
-     * @param ui Qt Designer UI pointer for direct widget access.
-     * @param socketManager The connection to the server.
-     * @param prompts How the user is asked questions.
-     * @param mainWindow Parent window for dialogs.
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds the controller and loads the saved servers. */
     explicit ServerListController(
         Ui::LoginPage*         ui,
         network::SocketManager* socketManager,
@@ -55,25 +42,13 @@ public:
     /** @brief Refreshes the server list model and restores the prior selection. */
     void populateServerList();
 
-    /**
-     * @brief The saved server currently selected.
-     * @return Its id, or empty if none is selected.
-     */
+    /** @brief The saved server currently selected. @return Its id, or empty if none is selected. */
     QString selectedServerId() const;
 
-    /**
-     * @brief The saved-server store.
-     * @return A reference to it, valid for this controller's lifetime.
-     */
+    /** @brief The saved-server store. @return A reference to it, valid for this controller's lifetime. */
     network::ServerManager& serverManager() { return serverManager_; }
 
-    /**
-     * @brief "Add a server…" while signed in: asks for the address and saves it, unchecked.
-     *
-     * Checking it would take the one connection, and the session with it: its
-     * identity is asked about at the first connection instead, as after
-     * "Clear trust". Listed under its address until that connection names it.
-     */
+    /** @brief "Add a server…" while signed in: asks for the address and saves it, unchecked. */
     void addWhileSignedIn();
 
     /** @brief Asks, then removes a saved server, its trust and what was kept to sign in to it. @return Whether it went. */
@@ -83,24 +58,14 @@ public:
     void clearTrust(const QString& serverId);
 
 public slots:
-    /**
-     * @brief Opens the server list's context menu.
-     * @param pos Where the menu was asked for, in view coordinates.
-     */
+    /** @brief Opens the server list's context menu. */
     void onServerContextMenuRequested(const QPoint& pos);
 
-    /**
-     * @brief Remembers the newly selected server.
-     * @param current The row now selected.
-     * @param previous The row that was selected before.
-     */
+    /** @brief Remembers the newly selected server. */
     void onServerSelectionChanged(const QModelIndex& current, const QModelIndex& previous);
 
 signals:
-    /**
-     * @brief Another server was chosen, or none is any more.
-     * @param name Its display name; empty when none is chosen.
-     */
+    /** @brief Another server was chosen, or none is any more. @p name: Its display name; empty when none is chosen. */
     void serverSelected(const QString& name);
 
     /**
@@ -134,12 +99,7 @@ private:
     /** @brief Model backing the server list view. */
     ui::ServerListModel*   serverListModel_ = nullptr;
 
-    /**
-     * @brief Id of a server being probed by "Add Server".
-     *
-     * Tells the newServerIdentityDiscovered handler whether to persist a new
-     * entry once the probe succeeds.
-     */
+    /** @brief Id of a server being probed by "Add Server". */
     QString pendingAddServerId_;
 
     /** @brief Host of the server being probed. */

@@ -31,11 +31,7 @@ using namespace synapsys::model;
 using namespace synapsys::ui::permissions;
 
 namespace {
-    /**
-     * @brief Deny, inherit and allow, side by side; one of them lit.
-     *
-     * A click picks a part; Left and Right step through them with the keyboard.
-     */
+    /** @brief Deny, inherit and allow, side by side; one of them lit. */
     class TriSwitch : public QWidget {
     public:
         enum State { Deny = 0, Inherit = 1, Allow = 2 };

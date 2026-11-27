@@ -1,6 +1,6 @@
 /**
  * @file DevicesController.h
- * @brief The account's own devices for Settings › Security › Devices: list, rename, remove (17d).
+ * @brief The account's own devices for Settings › Security › Devices: list, rename, remove.
  * @author SashexSRB
  *
  * The list is the account's signed device list (verified under its own
@@ -46,10 +46,7 @@ namespace synapsys::controller {
 
 class MessageController;
 
-/**
- * @class DevicesController
- * @brief Lists, renames and removes the account's devices.
- */
+/** @brief Lists, renames and removes the account's devices. */
 class DevicesController : public QObject {
     Q_OBJECT
 public:
@@ -70,13 +67,7 @@ public:
     };
     Q_ENUM(State)
 
-    /**
-     * @brief Builds the controller.
-     * @param session The per-login session state (account, keys, this device's id).
-     * @param messageController Where device-list and backup-code answers come from.
-     * @param socketManager The connection.
-     * @param parent Qt parent.
-     */
+    /** @brief Builds the controller. */
     DevicesController(session::ClientSession* session, MessageController* messageController,
                       network::SocketManager* socketManager, QObject* parent = nullptr);
 
@@ -91,10 +82,7 @@ public:
      * @param sender Sends the marker; returns whether it could be sealed.
      */
     void setOwnControlSender(std::function<bool(const QString&)> sender);
-    /**
-     * @brief How a removal's new pair is wrapped for its codes (DmIdentityController::codeMaterial()).
-     * @param material Gives the material for a pair; nothing when it cannot be made.
-     */
+    /** @brief How a removal's new pair is wrapped for its codes (DmIdentityController::codeMaterial()). */
     void setCodeMaterialSource(std::function<std::optional<network::CodeWraps::Material>(const network::AccountKeys::Keys&)> material) {
         codeMaterial_ = std::move(material);
     }
@@ -116,7 +104,7 @@ public:
 
     /**
      * @return The device a removal under way is taking off the list (or whose codes are made again after
-     *         it went: codesCleared); empty while none is.
+     * it went: codesCleared); empty while none is.
      */
     QString removingDeviceId() const { return removing_.isEmpty() ? reissueFor_ : removing_; }
 
@@ -130,59 +118,21 @@ public slots:
     /** @brief Asks the server for the account's list (with last-active times); devicesChanged() follows. */
     void refresh();
 
-    /**
-     * @brief Renames a device of the account, here and on the account's other devices.
-     * @param deviceId The device (this one or another listed one).
-     * @param name The new name; cleaned (trimmed, no control characters, at most 64 characters).
-     * @return false when the device is not listed, or the name could not be kept; failed("rename", ...) says why.
-     */
+    /** @brief Renames a device of the account, here and on the account's other devices. */
     bool rename(const QString& deviceId, const QString& name);
 
-    /**
-     * @brief Removes another device from the account.
-     *
-     * Steps: new backup codes with @p credential (WRONG_PASSWORD ends it here,
-     * nothing removed), the list published without the device, new account
-     * keys to the remaining devices. removed() at the end, or failed("remove", why).
-     *
-     * @param deviceId A listed device other than this one.
-     * @param credential The current password's credential, as BACKUP_REGENERATE takes it
-     *        (SocketManager::sendBackupCodeRegenerate()).
-     * @return false when it cannot start (busy, this device, not listed, not linked); failed() says why.
-     */
+    /** @brief Removes another device from the account. */
     bool remove(const QString& deviceId, const QString& credential);
 
-    /**
-     * @brief The rest of a removal for a device a recovery already took off the list to make room (17d-3).
-     *
-     * The removed device knew the code key, which opens the keyring wrap:
-     * a new pair (new SK and CK), new codes with @p credential wrapping it
-     * (BACKUP_REGENERATE; the codes page follows), the pair kept, then sent
-     * to the other devices. removed() at the end, or failed("remove", why):
-     * WRONG_PASSWORD leaves everything as it was, to be tried again.
-     *
-     * @param deviceId The device taken off; no longer on the list.
-     * @param credential The password's credential.
-     * @return false when it cannot start; failed() says why.
-     */
+    /** @brief The rest of a removal for a device a recovery already took off the list to make room. */
     bool completeRemoval(const QString& deviceId, const QString& credential);
 
-    /**
-     * @brief Another device of the account named a device (its device-name marker).
-     * @param deviceId The device.
-     * @param name Its name, cleaned.
-     */
+    /** @brief Another device of the account named a device (its device-name marker). */
     void onOwnDeviceNamed(const QString& deviceId, const QString& name);
 
     /** @brief A device was linked here (LinkController): its name and platform are kept. */
     void noteLinkedDevice(const QString& deviceId, const QString& name, const QString& platform);
-    /**
-     * @brief Another own device lacks the sync key of @p version (keys-need marker): the pair goes to it with that SK.
-     *
-     * Once per version a connection; only to a listed device, only when this one holds that SK. When it
-     * holds none of it though it is past that version, a keys-none marker answers instead (17d-3).
-     * @return Whether the keys went.
-     */
+    /** @brief Another own device lacks the sync key of @p version (keys-need marker): the pair goes to it with that SK. */
     bool answerKeysNeed(const QString& deviceId, quint32 version);
 
 signals:
@@ -192,26 +142,13 @@ signals:
     /** @brief state() changed. */
     void stateChanged(synapsys::controller::DevicesController::State state);
 
-    /**
-     * @brief A rename was kept here and sent to the account's other devices.
-     * @param deviceId The device.
-     * @param name Its name, as kept.
-     */
+    /** @brief A rename was kept here and sent to the account's other devices. */
     void renamed(const QString& deviceId, const QString& name);
 
-    /**
-     * @brief A removal went through: the device is off the list, and the remaining devices have new keys.
-     * @param deviceId The device removed.
-     */
+    /** @brief A removal went through: the device is off the list, and the remaining devices have new keys. */
     void removed(const QString& deviceId);
 
-    /**
-     * @brief Something could not be done.
-     * @param action "refresh", "rename" or "remove".
-     * @param error A code: BUSY, NOT_LINKED, THIS_DEVICE, NOT_LISTED, NO_CREDENTIAL, WRONG_PASSWORD (or the
-     *        server's translated text for a refused code regeneration), STALE_VERSION, NOT_ALLOWED,
-     *        BAD_SIGNATURE, WRITE_FAILED, or the server's code.
-     */
+    /** @brief Something could not be done. */
     void failed(const QString& action, const QString& error);
 
 private:
@@ -223,10 +160,7 @@ private:
     /** @brief The codes were made anew: the list without the device goes now. */
     void publishWithout();
 
-    /**
-     * @brief The list without the device was taken: new account keys, and done.
-     * @param codesCleared The server dropped the codes on file, which the removed device had made: made again.
-     */
+    /** @brief The list without the device was taken: new account keys, and done. */
     void finishRemoval(bool codesCleared = false);
 
     /** @brief The codes made again after codesCleared were answered: the removal's password goes. */

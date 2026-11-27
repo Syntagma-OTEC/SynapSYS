@@ -20,41 +20,20 @@
 
 class QMovie;
 
-/**
- * @class PictureMovie
- * @brief One GIF, held in memory and played on demand.
- */
+/** @brief One GIF, held in memory and played on demand. */
 class PictureMovie : public QObject {
     Q_OBJECT
 public:
     /** @brief Widest and tallest any stored picture may be: a banner's width, a square of it. */
     static constexpr int kMaxCanvas = 600;
 
-    /**
-     * @brief Whether bytes are a GIF of more than one frame that may be played.
-     * @param gif The bytes.
-     * @return false for anything else, a still GIF included.
-     */
+    /** @brief Whether bytes are a GIF of more than one frame that may be played. @p gif: The bytes. */
     static bool playable(const QByteArray& gif);
 
-    /**
-     * @brief Whether bytes are a GIF, still or moving, that may be handed to a decoder.
-     *
-     * The same checks as playable() and as every received picture: what it
-     * says it is, a canvas within @p maxCanvas, and frames and pixels within
-     * the animation limits. For GIFs a server fetched from elsewhere.
-     *
-     * @param gif The bytes.
-     * @param maxCanvas Widest and tallest it may be; 0 for the picture limits alone.
-     * @return true if it may be played.
-     */
+    /** @brief Whether bytes are a GIF, still or moving, that may be handed to a decoder. @return true if it may be played. */
     static bool decodable(const QByteArray& gif, int maxCanvas);
 
-    /**
-     * @brief Holds the bytes, ready to play. Check playable() first.
-     * @param gif The bytes.
-     * @param parent Qt parent object.
-     */
+    /** @brief Holds the bytes, ready to play. Check playable() first. @p gif: The bytes. */
     explicit PictureMovie(const QByteArray& gif, QObject* parent = nullptr);
 
     /** @brief Starts or resumes it. */

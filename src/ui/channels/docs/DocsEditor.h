@@ -2,11 +2,6 @@
  * @file DocsEditor.h
  * @brief Writing a docs page in place: its title, its Markdown, its files, and how it will read.
  * @author SashexSRB
- *
- * The words are typed as Markdown, with buttons for what is typed most. A
- * picture, a video or a file goes where the cursor is, as its place in the
- * words (content/DocsText.h); a link to another page likewise. Preview shows the
- * page as it will read. Saving and leaving are the bar's, over the editor.
  */
 
 #pragma once
@@ -28,24 +23,13 @@ class QPushButton;
 class QScrollArea;
 class QStackedWidget;
 
-/**
- * @class DocsEditor
- * @brief The editor of one page.
- */
+/** @brief The editor of one page. */
 class DocsEditor : public QWidget {
     Q_OBJECT
 public:
     explicit DocsEditor(QWidget* parent = nullptr);
 
-    /**
-     * @brief Starts editing a page.
-     * @param title Its title; empty for a new one.
-     * @param body Its words as Markdown.
-     * @param media The tokens of the files it has.
-     * @param isNew Whether it is a new page, which is placed here; one that exists is moved in the tree.
-     * @param parents For a new page, where it may go: ids and titles, indented by depth.
-     * @param parentId For a new page, where it goes to start with; "0" for the top.
-     */
+    /** @brief Starts editing a page. */
     void start(const QString& title, const QString& body, const QStringList& media, bool isNew,
                const QVector<QPair<QString, QString>>& parents = {}, const QString& parentId = QStringLiteral("0"));
 
@@ -61,11 +45,7 @@ public:
     /** @return The ids of the files uploaded while editing. */
     const QStringList& newIds() const { return newIds_; }
 
-    /**
-     * @brief Takes files just uploaded and places them where the cursor is, side by side.
-     * @param tokens Their tokens, posters included.
-     * @param ids Their blobs' ids, posters included.
-     */
+    /** @brief Takes files just uploaded and places them where the cursor is, side by side. */
     void addMedia(const QStringList& tokens, const QStringList& ids);
 
     /** @brief Types @p words where the cursor is. */

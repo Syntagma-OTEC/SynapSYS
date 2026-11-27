@@ -46,10 +46,7 @@ namespace {
     }
 
 
-    /**
-     * @class TypeCard
-     * @brief One kind: its glyph, its name, and a line on what it is for. Checked when picked.
-     */
+    /** @brief One kind: its glyph, its name, and a line on what it is for. Checked when picked. */
     class TypeCard : public QAbstractButton {
     public:
         TypeCard(ChannelType type, QWidget* parent) : QAbstractButton(parent), type_(type) {

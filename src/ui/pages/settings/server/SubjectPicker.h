@@ -2,14 +2,6 @@
  * @file SubjectPicker.h
  * @brief The list a channel's permissions open to add roles and members: ticked, then added together.
  * @author SashexSRB
- *
- * A search field over two groups, roles and members, each row with a tick
- * box and a dot: round for a role, square for a member, as the permission
- * list beside it draws them. Only those the viewer may set something for are
- * offered; the server refuses the rest.
- *
- * Nothing is added until the add button, or Enter. Enter with nothing
- * ticked adds the row under the cursor.
  */
 
 #pragma once

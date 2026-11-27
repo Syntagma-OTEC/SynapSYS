@@ -1,11 +1,7 @@
 /**
  * @file FriendsWords.h
- * @brief What the Friends page, its side panel and its pop-up say about a friend (17h, board FriendsList).
+ * @brief What the Friends page, its side panel and its pop-up say about a friend.
  * @author SashexSRB
- *
- * One place for the words the list and the panel share: a friend's address, the name they are shown by, what the line
- * under it says (presence, status sharing, or what keeps them out of reach), and the error words of a friend request.
- * Every name in them is someone else's text: each is put in with a single .arg() and shown as plain text.
  */
 
 #pragma once
@@ -60,8 +56,8 @@ namespace synapsys::ui::friends {
 
     /**
      * @return The line under a friend's name: their presence here ("Online", "Idle", "Offline"); for a linked server's
-     *         friend, whether they share it ("Away · shares their status with you", "basalt · status not shared"); or
-     *         what keeps them out of reach ("kestrel is not linked any more", "quarry changed its key · …", "Account gone").
+     * friend, whether they share it ("Away · shares their status with you", "basalt · status not shared"); or
+     * what keeps them out of reach ("kestrel is not linked any more", "quarry changed its key · …", "Account gone").
      */
     QString subLine(const Friend& f);
 

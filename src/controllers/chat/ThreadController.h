@@ -2,16 +2,6 @@
  * @file ThreadController.h
  * @brief Threads: the ones under their channels in the tree, the open one beside its channel, starting and keeping them.
  * @author SashexSRB
- *
- * The server says which threads the tree shows with the tree, and how each
- * one changes as it does. One thread at a time is open, in the right-hand
- * column, while its channel is open in the middle: its messages come and go
- * as a channel's do, under the thread's id, and its composer writes there.
- * A message that started one carries a chip under it that opens it.
- *
- * Nothing a thread says is taken on trust: a thread is kept only under a
- * channel the tree carries, what may be done in it is what its channel
- * allows, and its name is cut to the longest a name may be.
  */
 
 #pragma once
@@ -56,24 +46,11 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class ThreadController
-     * @brief Drives the thread panel, the threads in the channel tree, the threads list and the chips.
-     */
+    /** @brief Drives the thread panel, the threads in the channel tree, the threads list and the chips. */
     class ThreadController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the controller and binds the panel's message list.
-         * @param page The chat page, for its thread panel, its controls and its tree.
-         * @param uiController The message lists and the context menu's requests.
-         * @param messageController The server's answers and what it says changed.
-         * @param socketManager The connection to the server.
-         * @param session What is open, and what may be done there.
-         * @param channelController The tree's thread rows, as they are clicked.
-         * @param prompts How the user is told something did not work.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller and binds the panel's message list. */
         ThreadController(const ControllerContext& context, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once, after setComposer(). */
@@ -101,26 +78,16 @@ namespace synapsys::controller {
         quint64 openParentId() const;
 
     public slots:
-        /**
-         * @brief Opens a thread beside its channel, opening the channel first if another is open.
-         * @param threadId The thread; one not known is looked up in the open channel first.
-         */
+        /** @brief Opens a thread beside its channel, opening the channel first if another is open. */
         void open(const QString& threadId);
 
-        /**
-         * @brief Opens a thread at one of its messages, as a search found it.
-         * @param thread The thread, as the server sent it.
-         * @param messageId The message.
-         */
+        /** @brief Opens a thread at one of its messages, as a search found it. */
         void openAt(const synapsys::model::Thread& thread, const QString& messageId);
 
         /** @brief Closes the open thread; the members list comes back. */
         void close();
 
-        /**
-         * @brief Asks for a name, then starts a thread from a message of the open channel.
-         * @param index The message, in the channel's list.
-         */
+        /** @brief Asks for a name, then starts a thread from a message of the open channel. */
         void startFromMessage(const QModelIndex& index);
 
         /** @brief Asks for a name, then starts a thread in the open channel from nothing. */
@@ -129,25 +96,13 @@ namespace synapsys::controller {
         /** @brief Lists the open channel's threads, under the controls. */
         void showList();
 
-        /**
-         * @brief Opens a post's comments: its thread, started now, named after the post, if it has none yet.
-         * @param index The post, in the channel's list.
-         */
+        /** @brief Opens a post's comments: its thread, started now, named after the post, if it has none yet. */
         void commentOn(const QModelIndex& index);
 
-        /**
-         * @brief Opens a message's comments by its id: its thread, or one started now, named @p title.
-         * @param messageId The message, in the open channel.
-         * @param threadId Its thread; empty if it has none yet.
-         * @param title What a new thread is called.
-         */
+        /** @brief Opens a message's comments by its id: its thread, or one started now, named @p title. */
         void commentOnMessage(const QString& messageId, const QString& threadId, const QString& title);
 
-        /**
-         * @brief Opens a forum post's replies in the middle, with the post at their top.
-         * @param thread Its thread.
-         * @param post Its message, as the server sent it.
-         */
+        /** @brief Opens a forum post's replies in the middle, with the post at their top. */
         void openForumPost(const synapsys::model::Thread& thread, const synapsys::model::Message& post);
 
         /** @brief The forum post open, as it stands now: its words, its tags, its solution. */
@@ -156,8 +111,8 @@ namespace synapsys::controller {
     public:
         /**
          * @brief Whether the forum open is in question and answer mode: a post's replies are then
-         *        answers, all of them loaded (up to model::forum::kMaxOrderedAnswers) and put in order,
-         *        the accepted one first. Changed while a post is open, its replies come again.
+         * answers, all of them loaded (up to model::forum::kMaxOrderedAnswers) and put in order,
+         * the accepted one first. Changed while a post is open, its replies come again.
          */
         void setForumAnswers(bool on);
 

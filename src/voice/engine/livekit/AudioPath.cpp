@@ -91,12 +91,7 @@ namespace {
 
 // --- Remote voices -----------------------------------------------------------
 
-/**
- * @brief Every remote voice and stream sound into one stereo 48 kHz signal, left and right interleaved.
- *
- * A voice is heard the same on both sides; a stream's sound keeps its two
- * channels. Written from the SDK's reader threads, read from the audio thread.
- */
+/** @brief Every remote voice and stream sound into one stereo 48 kHz signal, left and right interleaved. */
 class RemoteMixer {
 public:
     void push(const QString& key, quint64 userId, const livekit::AudioFrame& frame, bool streamSound) {
@@ -206,10 +201,7 @@ public:
         return false;
     }
 
-    /**
-     * @brief Mixes @p frames stereo frames into @p out (left and right interleaved). A sound starts once it
-     *        has a cushion, and waits again after it runs dry.
-     */
+    /** @brief Mixes @p frames stereo frames into @p out (left and right interleaved). */
     void render(float* out, std::size_t frames) {
         std::fill(out, out + 2 * frames, 0.0f);
 
@@ -261,9 +253,7 @@ struct RemoteReader {
 
 // --- The devices, on their own thread ----------------------------------------
 
-/**
- * @brief Owns the Qt audio devices and the audio processing; every method runs on its thread.
- */
+/** @brief Owns the Qt audio devices and the audio processing; every method runs on its thread. */
 class AudioWorker : public QObject {
     Q_OBJECT
 

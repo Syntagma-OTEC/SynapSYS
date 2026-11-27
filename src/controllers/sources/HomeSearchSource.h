@@ -1,7 +1,6 @@
 /**
  * @file HomeSearchSource.h
- * @brief This server's channels searched by the server, which reads them anyway and keeps an index of them; only
- *        channels the account may read are searched, whatever is asked.
+ * @brief This server's channels searched by the server, which reads them anyway and keeps an index of them; only channels the account may read are searched, whatever is asked.
  * @author SashexSRB
  */
 

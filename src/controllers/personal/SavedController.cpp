@@ -62,10 +62,7 @@ namespace {
         return QDateTime(today.addDays(ahead == 0 ? 7 : ahead), QTime(9, 0));
     }
 
-    /**
-     * @class ReminderDialog
-     * @brief A date and time, picked: the "Pick a date and time…" of the reminder menu.
-     */
+    /** @brief A date and time, picked: the "Pick a date and time…" of the reminder menu. */
     class ReminderDialog : public QDialog {
     public:
         ReminderDialog(qint64 current, QWidget* parent = nullptr) : QDialog(parent) {

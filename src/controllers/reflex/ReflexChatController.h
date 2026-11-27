@@ -2,11 +2,6 @@
  * @file ReflexChatController.h
  * @brief Reflexes where people chat: the "/" list, a command's form, answers only one sees, and actions in menus.
  * @author SashexSRB
- *
- * What may be used comes from the server, per user and per channel, and the
- * server checks every use again; this only offers it. Answers only this user
- * sees are kept by ReflexController and shown among the open channel's
- * messages, in a box of their own, until dismissed.
  */
 #pragma once
 

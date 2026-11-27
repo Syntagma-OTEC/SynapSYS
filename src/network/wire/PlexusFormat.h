@@ -2,11 +2,6 @@
  * @file PlexusFormat.h
  * @brief How Server Settings › Plexus reads and writes what a link is made of: names, addresses, fingerprints.
  * @author SashexSRB
- *
- * A server's fingerprint is 32 bytes, printed by the server as sixteen groups
- * of four hex digits. Operators pass it to each other by hand, so it is read
- * here in any case, with spaces, colons or dashes between the groups, and
- * shown in groups of four with spaces, as the board draws it.
  */
 
 #pragma once
@@ -26,10 +21,7 @@ namespace synapsys::ui::plexus {
     /** @brief The longest address: a host name of 253 characters, a colon and a port. */
     inline constexpr int kAddressMaxLength = 253 + 6;
 
-    /**
-     * @return The 64 hex digits of a fingerprint, lower case; empty when @p text is not one whole fingerprint.
-     * @param text As typed or pasted: any case, groups apart by spaces, colons or dashes, or none.
-     */
+    /** @brief @p text: As typed or pasted: any case, groups apart by spaces, colons or dashes, or none. */
     inline QString fingerprintHex(const QString& text) {
         QString hex;
         hex.reserve(kFingerprintHexLength);
@@ -56,7 +48,7 @@ namespace synapsys::ui::plexus {
 
     /**
      * @return A fingerprint as it is shown: groups of four apart by spaces, the first @p groups of them and an
-     *         ellipsis, or all of them for -1; empty when it is not one.
+     * ellipsis, or all of them for -1; empty when it is not one.
      */
     inline QString fingerprintShown(const QString& text, int groups = -1) {
         const QStringList all = fingerprintGroups(text);
@@ -78,7 +70,7 @@ namespace synapsys::ui::plexus {
 
     /**
      * @return Whether @p address looks like host[:port] before the server checks it properly: no spaces, no
-     *         scheme or path, a port from 1 to 65535 if there is one, an IPv6 address in brackets.
+     * scheme or path, a port from 1 to 65535 if there is one, an IPv6 address in brackets.
      */
     inline bool plausibleAddress(const QString& address) {
         if (address.isEmpty() || address.size() > kAddressMaxLength) return false;

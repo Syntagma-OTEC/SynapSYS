@@ -1,21 +1,7 @@
 /**
  * @file LinkDeviceDialog.h
- * @brief "Link a device": the new device's six words typed in, the device confirmed and named, the account sent (17d).
+ * @brief "Link a device": the new device's six words typed in, the device confirmed and named, the account sent.
  * @author SashexSRB
- *
- * The already linked side of a link (LinkController, OldDevice), in four
- * steps in one pop-up:
- *
- *   1. the six words, each field completing a word of the list as it is
- *      typed and marking one that is not on it at once; Next joins the link;
- *   2. the words matched: the new device's platform, a name for it, Deny or Link;
- *   3. the account on its way, with how far it is; closing the pop-up now
- *      lets it go on in the background;
- *   4. "<name> is linked."
- *
- * A link that fails comes back to step 1 with why on a line above the
- * buttons; words that did not match are cleared, since the new device shows
- * new ones at once. Closing the pop-up before step 3 ends the link.
  */
 
 #pragma once
@@ -32,19 +18,11 @@ class QPushButton;
 
 namespace synapsys::controller { class LinkController; }
 
-/**
- * @class LinkDeviceDialog
- * @brief Links a new device from this one.
- */
+/** @brief Links a new device from this one. */
 class LinkDeviceDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the pop-up at the step the link is at: the words, or a transfer still going on.
-     * @param link Linking a device.
-     * @param ownName The account's name, as the confirmation says it.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the pop-up at the step the link is at: the words, or a transfer still going on. */
     LinkDeviceDialog(synapsys::controller::LinkController* link, const QString& ownName, QWidget* parent = nullptr);
 
     /** @brief Leaves the count of open pop-ups. */
@@ -71,11 +49,7 @@ private:
     /** @brief Follows the link's state. */
     void onStateChanged();
 
-    /**
-     * @brief A word field was typed into: a pasted phrase spread out, a word completed, marks set again.
-     * @param index Which field.
-     * @param text What it holds now.
-     */
+    /** @brief A word field was typed into: a pasted phrase spread out, a word completed, marks set again. */
     void onWordEdited(int index, const QString& text);
 
     /** @brief Marks every field holding what is not a word of the list, and lets Next go once all six are. */
@@ -87,11 +61,7 @@ private:
     /** @brief Says how far the account is on its way. */
     void refreshProgress();
 
-    /**
-     * @brief Back to the words, saying why the link did not go through.
-     * @param error LinkController::error().
-     * @param retryAfterSeconds For RATE_LIMITED, how long to wait.
-     */
+    /** @brief Back to the words, saying why the link did not go through. */
     void onFailed(const QString& error, int retryAfterSeconds);
 
     QPointer<synapsys::controller::LinkController> link_;

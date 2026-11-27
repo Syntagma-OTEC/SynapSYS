@@ -11,17 +11,7 @@ class QTimer;
 
 namespace synapsys::voice { class VideoFrames; }
 
-/**
- * @class StreamGrid
- * @brief The painted tiles of a streaming call: as a grid, or one large over a strip (Focus).
- *
- * Each tile paints the newest frame VideoFrames holds for it; buttons on the
- * tiles (⋯, the stream's sound, Resume, Bring back, Screen/Camera/Both) are
- * painted too and only reported by signal. Frames repaint at most every 16 ms
- * and only the tiles whose picture changed. StreamPanel shows one under its
- * controls; a stream in a window of its own (full screen, popped out) shows
- * one with a single tile.
- */
+/** @brief The painted tiles of a streaming call: as a grid, or one large over a strip (Focus). */
 class StreamGrid : public QWidget {
     Q_OBJECT
 

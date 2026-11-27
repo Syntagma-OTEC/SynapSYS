@@ -31,16 +31,13 @@ class QNetworkReply;
 
 namespace synapsys::network {
 
-    /**
-     * @class LinkPreviewFetcher
-     * @brief One preview at a time: a new fetch drops the one before it.
-     */
+    /** @brief One preview at a time: a new fetch drops the one before it. */
     class LinkPreviewFetcher : public QObject {
         Q_OBJECT
     public:
         /**
          * @brief Most of a page that is read, enough for its head: some sites put megabytes of script
-         *        in theirs before the preview's tags. Reading stops at the head's end.
+         * in theirs before the preview's tags. Reading stops at the head's end.
          */
         static constexpr qint64 kMaxPageBytes = 2 * 1024 * 1024;
 
@@ -59,77 +56,36 @@ namespace synapsys::network {
         /** @brief Most redirects followed for a page, and again for its picture. */
         static constexpr int kMaxRedirects = 3;
 
-        /**
-         * @brief Builds the fetcher, with a network manager of its own.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the fetcher, with a network manager of its own. */
         explicit LinkPreviewFetcher(QObject* parent = nullptr);
 
-        /**
-         * @brief Starts fetching a link's preview, dropping any fetch in flight.
-         * @param link An https link.
-         */
+        /** @brief Starts fetching a link's preview, dropping any fetch in flight. */
         void fetch(const QString& link);
 
         /** @brief Drops the fetch in flight, if any; nothing is reported for it. */
         void cancel();
 
-        /**
-         * @brief Whether a host may be asked for a preview at all.
-         *
-         * Not an address on this machine or the local network, and not a
-         * name that only means something there: a preview of the router's
-         * login page has no business in a message.
-         *
-         * @param host The host, as the link names it.
-         * @return false for anything local.
-         */
+        /** @brief Whether a host may be asked for a preview at all. @return false for anything local. */
         static bool isPublicHost(const QString& host);
 
-        /**
-         * @brief Whether an address is on the internet at large.
-         *
-         * Not loopback, link-local, private, shared (100.64/10), unique
-         * local, multicast or unspecified, IPv4 written as IPv6 included.
-         *
-         * @param address The address.
-         * @return false for anything local.
-         */
+        /** @brief Whether an address is on the internet at large. @return false for anything local. */
         static bool isPublicAddress(const QHostAddress& address);
 
-        /**
-         * @brief Reads the preview out of a page's HTML.
-         * @param html The page, or the start of it; only the first kMaxParseBytes, up to its head's end, are read.
-         * @param pageUrl Where it came from, for the site's host and relative image links.
-         * @param imageUrl Receives the picture's https address, empty for none.
-         * @return The preview, without an image id.
-         */
+        /** @brief Reads the preview out of a page's HTML. @p imageUrl: Receives the picture's https address, empty for none. */
         static utils::MessageMarkup::LinkPreview parse(const QByteArray& html, const QUrl& pageUrl, QUrl* imageUrl);
 
     signals:
-        /**
-         * @brief A preview is ready.
-         * @param link The link it is for, as it was asked for.
-         * @param preview What to show, without an image id.
-         * @param image The picture's bytes as the site sent them; empty for none.
-         */
+        /** @brief A preview is ready. @p image: The picture's bytes as the site sent them; empty for none. */
         void ready(const QString& link, const synapsys::utils::MessageMarkup::LinkPreview& preview, const QByteArray& image);
 
-        /**
-         * @brief There is nothing to show for a link.
-         * @param link The link.
-         */
+        /** @brief There is nothing to show for a link. */
         void failed(const QString& link);
 
     private:
         /** @brief Makes a request with the fetch's rules applied; redirects come back to be checked. */
         QNetworkReply* get(const QUrl& url);
 
-        /**
-         * @brief Runs @p go once every address the url's host has is public, @p refuse otherwise.
-         *
-         * Answered later, or not at all if the fetch was dropped meanwhile.
-         */
+        /** @brief Runs @p go once every address the url's host has is public, @p refuse otherwise. */
         void resolveThen(const QUrl& url, std::function<void()> go, std::function<void()> refuse);
 
         /** @brief Whether a redirect may be followed: https, and a public name. */

@@ -11,10 +11,7 @@
 #include <QVector>
 #include <QWidget>
 
-/**
- * @class AttachmentTray
- * @brief Shows each image being attached, how far its upload is, and a way to take it off.
- */
+/** @brief Shows each image being attached, how far its upload is, and a way to take it off. */
 class AttachmentTray : public QWidget {
     Q_OBJECT
 
@@ -22,10 +19,7 @@ public:
     /** @brief Where one image is on its way to being sendable. */
     enum class State { Preparing, Uploading, Ready, Failed };
 
-    /**
-     * @struct Item
-     * @brief One image in the tray.
-     */
+    /** @brief One image in the tray. */
     struct Item {
         QString key;              ///< Identifies it to removeRequested().
         QString name;             ///< Its file name.
@@ -38,10 +32,7 @@ public:
     /** @brief Height the tray takes when it has anything in it. */
     static constexpr int kHeight = 100;
 
-    /**
-     * @brief Builds an empty, hidden tray.
-     * @param parent The composer.
-     */
+    /** @brief Builds an empty, hidden tray. */
     explicit AttachmentTray(QWidget* parent = nullptr);
 
     /**
@@ -50,30 +41,20 @@ public:
      */
     void setItems(const QVector<Item>& items);
 
-    /**
-     * @brief A line beside the images, such as that the message waits for them.
-     * @param status The text; empty for none.
-     */
+    /** @brief A line beside the images, such as that the message waits for them. @p status: The text; empty for none. */
     void setStatus(const QString& status);
 
     /** @return Whether there is anything in it. */
     bool isEmpty() const { return items_.isEmpty(); }
 
-    /**
-     * @brief Where the first tile starts, for a tray that lines up with something beside it rather than a composer's edge.
-     * @param left From the left edge.
-     * @param top From the top edge.
-     */
+    /** @brief Where the first tile starts, for a tray that lines up with something beside it rather than a composer's edge. */
     void setInsets(int left, int top);
 
     /** @return The height its tiles and their names take, with its insets. */
     int contentHeight() const;
 
 signals:
-    /**
-     * @brief An image's remove button was clicked.
-     * @param key The image.
-     */
+    /** @brief An image's remove button was clicked. */
     void removeRequested(const QString& key);
 
 protected:

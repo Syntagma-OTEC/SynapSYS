@@ -23,21 +23,7 @@ namespace synapsys::voice::lk {
     class RemoteMixer;
     struct RemoteReader;
 
-    /**
-     * @class AudioPath
-     * @brief The microphone and the speakers, through Qt's devices and WebRTC's audio processing.
-     *
-     * Microphone: QAudioSource, the input volume, echo cancellation, noise
-     * suppression and automatic volume (LiveKit's AudioProcessingModule), the
-     * voice gate, then the call's AudioSource. Speakers: every remote voice and
-     * stream sound as PCM, mixed with a gain per person (one for the voice, one
-     * for the stream), given to the echo canceller as what the speakers play,
-     * then QAudioSink.
-     *
-     * The devices live on a thread of their own. Capture runs only while it is
-     * needed: in a call with the microphone open to talking, or while the
-     * settings measure it; muted or deafened, it stops, and costs nothing.
-     */
+    /** @brief The microphone and the speakers, through Qt's devices and WebRTC's audio processing. */
     class AudioPath : public QObject {
         Q_OBJECT
 

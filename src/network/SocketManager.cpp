@@ -42,14 +42,7 @@ using synapsys::network::SocketManager;
 using namespace synapsys::crypto;
 
 namespace {
-    /**
-     * @brief Has the kernel probe an idle connection, so a link that died silently is noticed.
-     *
-     * A dropped wifi, an expired NAT mapping or a host that went away sends
-     * no FIN, and what is written meanwhile only lands in the send buffer.
-     * Idle 30 s, then a probe every 10 s: gone after about a minute, which
-     * ends in errorOccurred and so in the reconnect.
-     */
+    /** @brief Has the kernel probe an idle connection, so a link that died silently is noticed. */
     void tuneKeepAlive(QTcpSocket* socket) {
         socket->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
 
@@ -101,21 +94,10 @@ namespace {
     /** @brief Most bytes held from a server that has not yet proved who it is. */
     constexpr int kMaxHandshakeBytes = 4 * 1024 * 1024;
 
-    /**
-     * @brief Most bytes held before the key is agreed.
-     *
-     * All that comes then is the server's ephemeral key and its version, or
-     * a refusal, a few hundred bytes. The whole buffer is parsed again with
-     * every read, so it is kept small.
-     */
+    /** @brief Most bytes held before the key is agreed. */
     constexpr int kMaxPreKeyBytes = 16 * 1024;
 
-    /**
-     * @brief Most frames waiting to be handed on.
-     *
-     * The queue only grows while a handler waits for the user; a server that
-     * sends this much meanwhile is flooding, and the connection ends.
-     */
+    /** @brief Most frames waiting to be handed on. */
     constexpr int kMaxPendingFrames = 20000;
 
     /** @brief Most bytes of frames waiting to be handed on, for the same reason. */

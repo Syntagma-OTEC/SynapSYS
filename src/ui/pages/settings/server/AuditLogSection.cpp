@@ -57,12 +57,7 @@ namespace {
     /** @brief The empty state's icon, in logical pixels. */
     constexpr int kEmptyIcon = 28;
 
-    /**
-     * @brief Marks a widget of the card as one of its blocks: it shows the card, under a line or not.
-     * @param widget The widget.
-     * @param ruled Whether a thin line goes over it.
-     * @param strong Whether the line is the stronger one, as over a day or the foot.
-     */
+    /** @brief Marks a widget of the card as one of its blocks: it shows the card, under a line or not. */
     void cardBlock(QWidget* widget, bool ruled, bool strong = false) {
         widget->setProperty("settingsBlock", true);
         widget->setProperty("ruled", ruled);
@@ -70,12 +65,7 @@ namespace {
         widget->setAttribute(Qt::WA_StyledBackground, true);
     }
 
-    /**
-     * @brief A muted label of the card, as a time or a heading.
-     * @param parent Parent widget.
-     * @param heavy Whether its words are set heavier, as a heading's.
-     * @param capitals Whether its words are in capitals, as a column's heading.
-     */
+    /** @brief A muted label of the card, as a time or a heading. */
     QLabel* mutedLabel(QWidget* parent, bool heavy = false, bool capitals = false) {
         auto* label = synapsys::ui::plainLabel(new QLabel(parent));
         label->setObjectName("settingsRowHint");
@@ -109,11 +99,7 @@ namespace {
         return out;
     }
 
-    /**
-     * @brief A person, as an entry names them.
-     * @param person As the server sent it.
-     * @param subject True at the start of a sentence, where some words take a capital.
-     */
+    /** @brief A person, as an entry names them. */
     QString who(const QJsonObject& person, bool subject) {
         if (person["console"].toBool()) return subject ? tr("label.auditConsoleActor") : tr("label.auditConsole");
 
@@ -134,16 +120,7 @@ namespace {
         return subject ? tr("label.auditDeletedAccount") : tr("label.auditDeletedAccountObject");
     }
 
-    /**
-     * @brief A channel or category as the object of a sentence, as the server let this reader know it.
-     *
-     * Only ever used as what something was done to, so one form serves
-     * every language: "created %2", not "in %2".
-     *
-     * @param ref As the server sent it.
-     * @param category True for a category.
-     * @param markDeleted False where the sentence says it was deleted already.
-     */
+    /** @brief A channel or category as the object of a sentence, as the server let this reader know it. */
     QString place(const QJsonObject& ref, bool category, bool markDeleted = true) {
         if (ref["hidden"].toBool()) return category ? tr("label.auditHiddenCategory") : tr("label.auditHiddenChannel");
 
@@ -947,10 +924,10 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
     } else if (action == QLatin1String("settings.integrity_mismatch") || action == QLatin1String("settings.integrity_accept")) {
         if (!d["part"].toString().isEmpty()) lines << tr("audit.detail.integrityPart").arg(clean(d["part"].toString()));
     } else if (action.startsWith(QLatin1String("plexus."))) {
-        // Which link, by this server's name for it, and the keys involved; a hub's actions name the hub (17g-5).
+        // Which link, by this server's name for it, and the keys involved; a hub's actions name the hub.
         if (action.startsWith(QLatin1String("plexus.hub_")) && !d["name"].toString().isEmpty())
             lines << tr("audit.detail.plexusHub").arg(clean(d["name"].toString()));
-        // A hub's ranks and moderation (17g-6a): whom it was done to, by which hub staff member, and how. A move (17g-6d)
+        // A hub's ranks and moderation: whom it was done to, by which hub staff member, and how. A move
         // names servers instead: where to, where from, and who asked.
         const bool move = action.startsWith(QLatin1String("plexus.hub_move_"));
         if (move) {
@@ -966,7 +943,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         if (action == QLatin1String("plexus.hub_role") && !d["role"].toString().isEmpty())
             lines << tr("audit.detail.hubRole").arg(clean(d["role"].toString()), clean(d["was"].toString()));
         if (action == QLatin1String("plexus.hub_ban") && d["removePosts"].toBool()) lines << tr("audit.detail.hubBanPosts");
-        // A hub call's moderation (17g-6c): what was done; a streaming channel's most streams at once.
+        // A hub call's moderation: what was done; a streaming channel's most streams at once.
         if (action == QLatin1String("plexus.hub_call_moderate")) {
             const QString what = d["action"].toString();
             if (what == QLatin1String("mute")) lines << tr("audit.detail.hubCallMute");
@@ -976,7 +953,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         }
         if (action == QLatin1String("plexus.hub_channel") && d["maxStreams"].isDouble())
             lines << tr("audit.detail.hubMaxStreams").arg(std::clamp(d["maxStreams"].toInt(), 1, 16));
-        // A hub's move (17g-6d): accepted or declined, and why one failed.
+        // A hub's move: accepted or declined, and why one failed.
         if (action == QLatin1String("plexus.hub_move_answer") && d["accept"].isBool())
             lines << (d["accept"].toBool() ? tr("audit.detail.hubMoveAccepted") : tr("audit.detail.hubMoveDeclined"));
         if (action == QLatin1String("plexus.hub_move_failed") && !d["reason"].toString().isEmpty())

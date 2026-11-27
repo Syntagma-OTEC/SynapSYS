@@ -2,9 +2,6 @@
  * @file NewReflexDialog.h
  * @brief A new reflex: from scratch, by what sets it off, or from a template.
  * @author SashexSRB
- *
- * A template is an ordinary reflex filled in for a purpose: it opens in the
- * editor, switched off, for the channel and role to be chosen.
  */
 #pragma once
 

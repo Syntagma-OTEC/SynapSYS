@@ -41,10 +41,7 @@ namespace {
     }
 }
 
-/**
- * @class NewMessagesBar
- * @brief "New messages", across the top of the list: a click jumps to them, the cross puts the line away.
- */
+/** @brief "New messages", across the top of the list: a click jumps to them, the cross puts the line away. */
 class NewMessagesBar : public QWidget {
 public:
     NewMessagesBar(QWidget* parent, std::function<void()> onJump, std::function<void()> onDismiss)
@@ -105,10 +102,7 @@ private:
     QToolButton* dismiss_ = nullptr;
 };
 
-/**
- * @class PresentBar
- * @brief "You are viewing older messages", along the bottom of the list: a click goes back to the present.
- */
+/** @brief "You are viewing older messages", along the bottom of the list: a click goes back to the present. */
 class PresentBar : public QWidget {
 public:
     static constexpr int kHeight = 30;

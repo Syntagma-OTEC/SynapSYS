@@ -78,11 +78,7 @@ namespace {
         return area.isEmpty() ? QRect(QPoint(0, 0), canvas) : area.intersected(QRect(QPoint(0, 0), canvas));
     }
 
-    /**
-     * @brief Makes a picked file into what the server takes for @p kind.
-     *
-     * Runs off the GUI thread; touches nothing but its arguments.
-     */
+    /** @brief Makes a picked file into what the server takes for @p kind. */
     Prepared prepare(const QByteArray& bytes, ex::Kind kind) {
         namespace AP = synapsys::utils::AnimatedPicture;
         namespace ImagePrep = synapsys::utils::ImagePrep;

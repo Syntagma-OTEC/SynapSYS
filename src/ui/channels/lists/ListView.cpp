@@ -191,10 +191,7 @@ namespace {
     };
 }
 
-/**
- * @class CardList
- * @brief A column's cards: a drop says where a card went, and the column waits to be told it moved.
- */
+/** @brief A column's cards: a drop says where a card went, and the column waits to be told it moved. */
 class CardList : public QListWidget {
 public:
     explicit CardList(const QString& column, QWidget* parent) : QListWidget(parent), column_(column) {
@@ -258,10 +255,7 @@ private:
     QString column_;
 };
 
-/**
- * @class ListColumnWidget
- * @brief One column of the board: its name and count over its cards, "+ Add" under them.
- */
+/** @brief One column of the board: its name and count over its cards, "+ Add" under them. */
 class ListColumnWidget : public QWidget {
 public:
     ListColumnWidget(const ListView::Column& column, QWidget* parent) : QWidget(parent), id_(column.id) {

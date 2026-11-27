@@ -23,15 +23,7 @@ struct VoiceRoomView {
     QVector<CallFace> people;
 };
 
-/**
- * @class VoiceRoomsPanel
- * @brief A voice channel's rooms and who is in them, above its chat (board VCRooms).
- *
- * Everyone who sees the channel sees every room and who is in it, without
- * joining. A click on a room goes into it (joining the call first if need
- * be); its chevron folds it; dragging a person onto a room moves them.
- * Right-clicking a room or a person asks for their menu.
- */
+/** @brief A voice channel's rooms and who is in them, above its chat (board VCRooms). */
 class VoiceRoomsPanel : public QFrame {
     Q_OBJECT
 
@@ -57,9 +49,9 @@ public:
     void setSpeaking(const QSet<quint64>& userIds);
 
     /**
-     * @brief A hub's voice channel (17g-6c): no rooms to click through, and the call is encrypted under the host's key,
-     *        so the header drops the rooms hint and its pill names @p host ("Encrypted by basalt · 96 kbps"); empty: as a
-     *        local channel.
+     * @brief A hub's voice channel: no rooms to click through, and the call is encrypted under the host's key,
+     * so the header drops the rooms hint and its pill names @p host ("Encrypted by basalt · 96 kbps"); empty: as a
+     * local channel.
      */
     void setEncryptedBy(const QString& host);
 
@@ -69,11 +61,7 @@ public:
     /** @brief What one is in a stage room. */
     enum class StagePlace { None, Listening, OnStage };
 
-    /**
-     * @brief The bar under the rooms for oneself in a stage room: listening with Raise or Lower hand, or on stage with Leave.
-     * @param inLine Their place among the raised hands, from 1; 0 for none.
-     * @param hands Whether the room takes raised hands.
-     */
+    /** @brief The bar under the rooms for oneself in a stage room: listening with Raise or Lower hand, or on stage with Leave. */
     void setStagePlace(StagePlace place, int inLine, bool hands);
 
     QSize sizeHint() const override;

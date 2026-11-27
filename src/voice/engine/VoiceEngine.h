@@ -43,13 +43,7 @@ namespace synapsys::voice {
         bool operator!=(const VoiceOptions& o) const { return !(*this == o); }
     };
 
-    /**
-     * @brief Who this device hears and is heard by in its call, as the server routes it.
-     *
-     * The server works the route out from rooms and held talk keys; the engine
-     * enforces both ends of it: the microphone is allowed only to the audience,
-     * and only the sources are played, whatever else arrives.
-     */
+    /** @brief Who this device hears and is heard by in its call, as the server routes it. */
     struct VoiceRoute {
         QSet<quint64> members;   ///< Everyone else in the call: their voices are asked for.
         QSet<quint64> audience;  ///< May hear this device.
@@ -84,7 +78,7 @@ namespace synapsys::voice {
     };
 
     /**
-     * @brief How a DM call with someone on a linked server is reached (17g-4); default for every other call.
+     * @brief How a DM call with someone on a linked server is reached; default for every other call.
      *
      * Hosted here, only the peer's identity reads differently. Hosted by the peer's server, the signalling goes
      * through the home server (VoiceTunnel's home mode) and the media only through this server's relay: the
@@ -93,7 +87,7 @@ namespace synapsys::voice {
     struct CallReach {
         bool remote = false;        ///< A call across servers: one peer connection each way, as the tunnel expects.
         QString hostTag;            ///< The hosting server's tag when it is the peer's; empty when this server hosts.
-        QString ownTag;             ///< A hub call hosted elsewhere (17g-6c): this server's tag there; its people read as ids here.
+        QString ownTag;             ///< A hub call hosted elsewhere: this server's tag there; its people read as ids here.
         QList<RelayServer> relay;   ///< When not empty: relay only, through exactly these ICE servers.
     };
 
@@ -110,7 +104,6 @@ namespace synapsys::voice {
     };
 
     /**
-     * @class VoiceEngine
      * @brief One call's sound: the connection to the media server, the microphone, the speakers.
      *
      * The rest of the client sees calls only through this class; the LiveKit
@@ -150,7 +143,7 @@ namespace synapsys::voice {
         /** @brief Joins the call the ticket is for; ends in connected() or failed(). */
         void connectTo(const QString& url, const QString& token) { connectTo(url, token, CallReach{}); }
 
-        /** @brief Likewise, for a DM call across servers as @p reach says (17g-4). */
+        /** @brief Likewise, for a DM call across servers as @p reach says. */
         virtual void connectTo(const QString& url, const QString& token, const CallReach& reach) = 0;
 
         /** @brief The call's key and its index; the first one publishes the microphone. A later one replaces it. */
@@ -175,7 +168,7 @@ namespace synapsys::voice {
 
         /**
          * @brief While who hears this device is changing (a talk key went down or up): silence goes out,
-         *        so nothing meant for some reaches the others.
+         * so nothing meant for some reaches the others.
          */
         virtual void setWithheld(bool withheld) = 0;
 
@@ -268,7 +261,7 @@ namespace synapsys::voice {
 
         /**
          * @brief The microphone was taken back for the rest of the call: voice could not be sent at a
-         *        constant bitrate, which would show anyone on the way when this device speaks.
+         * constant bitrate, which would show anyone on the way when this device speaks.
          */
         void constantBitrateMissing();
 

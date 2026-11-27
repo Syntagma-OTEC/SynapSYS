@@ -1,7 +1,6 @@
 /**
  * @file PinSource.h
- * @brief A channel's pinned messages as the pins panel lists them: this server's channel (HomePinSource), or a Plexus
- *        Hub's channel (HubUiController's). PinController shows them; a conversation's pins are its own.
+ * @brief A channel's pinned messages as the pins panel lists them: this server's channel (HomePinSource), or a Plexus Hub's channel (HubUiController's). PinController shows them; a conversation's pins are its own.
  * @author SashexSRB
  */
 

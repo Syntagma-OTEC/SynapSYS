@@ -18,37 +18,22 @@ class QPushButton;
 
 namespace synapsys::ui { class SecretField; }
 
-/**
- * @class LockPage
- * @brief "Welcome back", whose account on which server, the password, Unlock, and Sign out instead.
- */
+/** @brief "Welcome back", whose account on which server, the password, Unlock, and Sign out instead. */
 class LockPage : public synapsys::ui::GlowStagePage {
     Q_OBJECT
 
 public:
     static QString pageKey() { return QStringLiteral("appLock"); }
 
-    /**
-     * @param scope App for the lock at the start, before any session; Session for the one after idle.
-     * @param username The account's name.
-     * @param serverName The server it is on.
-     */
     LockPage(synapsys::ui::Scope scope, const QString& username, const QString& serverName, QWidget* parent = nullptr);
 
-    /**
-     * @brief Holds the form still while the password is being checked, or lets it go again.
-     * @param busy Whether a check is running.
-     * @param error What went wrong, under the field; empty for nothing.
-     */
+    /** @brief Holds the form still while the password is being checked, or lets it go again. */
     void setBusy(bool busy, const QString& error = QString());
 
     QWidget* initialFocus() override;
 
 signals:
-    /**
-     * @brief Unlock: the password typed, already gone from the field.
-     * @param password The password.
-     */
+    /** @brief Unlock: the password typed, already gone from the field. */
     void unlockRequested(const QString& password);
 
     /** @brief "Sign out instead". */

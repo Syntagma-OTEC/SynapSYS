@@ -37,58 +37,26 @@ namespace synapsys::ui {
 
     class PageShade;
 
-    /**
-     * @class SettingsPage
-     * @brief A page whose body is one of several sections, picked from its navigation column.
-     */
+    /** @brief A page whose body is one of several sections, picked from its navigation column. */
     class SettingsPage : public Page {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the page with no sections yet.
-         * @param key What it is; see Page::key().
-         * @param scope What it belongs to; see Page::scope().
-         * @param parent Parent widget.
-         */
+        /** @brief Builds the page with no sections yet. */
         explicit SettingsPage(const QString& key, Scope scope = Scope::Session, QWidget* parent = nullptr);
 
-        /**
-         * @brief Puts a header over the search field, such as whose settings these are.
-         * @param header Taken over by the page.
-         */
+        /** @brief Puts a header over the search field, such as whose settings these are. */
         void setNavHeader(QWidget* header);
 
         /** @brief Adds a heading over the sections added after it; @p key is translated in the page's context, now and on a language switch. */
         void addHeading(const char* key);
 
-        /**
-         * @brief Adds a section, listed under the last heading.
-         *
-         * The first one added is shown first.
-         *
-         * @param content What it shows; the page takes ownership of it. A SettingsSection is retranslated, asked for
-         *        unsaved changes and told when the connection ends, by the page.
-         * @param key Its name in the list and its heading when shown, a key in the page's context.
-         * @param icon The icon beside its name in the list, by name (see iconPath()); empty for none.
-         * @param introKey The line under its title, a key in the page's context, when the section has no intro().
-         * @return Its number, for setSectionTitle() and setCurrentSection().
-         */
+        /** @brief Adds a section, listed under the last heading. @return Its number, for setSectionTitle() and setCurrentSection(). */
         int addSection(QWidget* content, const char* key, const QString& icon = {}, const char* introKey = nullptr);
 
-        /**
-         * @brief Sets the line under the title that says what a section is for.
-         * @param section Its number, from addSection().
-         * @param text The line, already translated; empty for none.
-         */
+        /** @brief Sets the line under the title that says what a section is for. @p text: The line, already translated; empty for none. */
         void setSectionIntro(int section, const QString& text);
 
-        /**
-         * @brief Lets a section's column take all the room beside the list instead of two thirds of it.
-         *
-         * For a section that is a wide table, as Plexus: its own layout goes narrow when the room does.
-         *
-         * @param section Its number, from addSection().
-         */
+        /** @brief Lets a section's column take all the room beside the list instead of two thirds of it. */
         void setSectionWide(int section);
 
         /** @brief Says the search field, the headings, the titles and the intros again in the current language; each SettingsSection retranslates. */
@@ -100,51 +68,22 @@ namespace synapsys::ui {
         /** @brief Tells every SettingsSection the connection ended. */
         void onConnectionEnded();
 
-        /**
-         * @brief Puts a row's panes one under the other while the sections are narrower than @p below.
-         *
-         * For a section with a list beside its editor. Stacked, each pane is
-         * given room enough to use, and the section scrolls.
-         *
-         * @param row The row of panes; the section owns it.
-         * @param below The sections' width under which they stack.
-         * @param paneHeight The least height each pane gets while stacked; 0 for a row of words and buttons.
-         */
+        /** @brief Puts a row's panes one under the other while the sections are narrower than @p below. */
         void stackWhenNarrow(QBoxLayout* row, int below, int paneHeight = 240);
 
         /** @brief Adds a line across the list, between what is above it and below. */
         void addSeparator();
 
-        /**
-         * @brief Adds a button to the list that does something instead of showing a section.
-         * @param text What it says, already translated.
-         * @param destructive true to draw it as something that cannot be taken back.
-         * @return The button, owned by the page; connect to its clicked().
-         */
+        /** @brief Adds a button to the list that does something instead of showing a section. */
         QPushButton* addAction(const QString& text, bool destructive = false);
 
-        /**
-         * @brief Renames a section, in the list and in the heading if it is shown.
-         * @param section Its number, from addSection().
-         * @param title The name.
-         */
+        /** @brief Renames a section, in the list and in the heading if it is shown. */
         void setSectionTitle(int section, const QString& title);
 
-        /**
-         * @brief Shows or hides a section's entry, as when the permission it needs comes or goes.
-         *
-         * Hiding the section shown shows the first one still listed instead.
-         *
-         * @param section Its number, from addSection().
-         * @param visible false to take it off the list.
-         */
+        /** @brief Shows or hides a section's entry, as when the permission it needs comes or goes. */
         void setSectionVisible(int section, bool visible);
 
-        /**
-         * @brief Whether a section is listed.
-         * @param section Its number, from addSection().
-         * @return false once hidden with setSectionVisible().
-         */
+        /** @brief Whether a section is listed. @return false once hidden with setSectionVisible(). */
         bool isSectionVisible(int section) const;
 
         /** @return Whether any section is listed. */
@@ -153,16 +92,10 @@ namespace synapsys::ui {
         /** @return The number of the section shown; -1 before there is any. */
         int currentSection() const { return current_; }
 
-        /**
-         * @brief Shows a section, as clicking it in the list does.
-         * @param section Its number, from addSection().
-         */
+        /** @brief Shows a section, as clicking it in the list does. */
         void setCurrentSection(int section);
 
-        /**
-         * @brief The page itself takes the focus on opening, not the first entry of its list.
-         * @return The page.
-         */
+        /** @brief The page itself takes the focus on opening, not the first entry of its list. @return The page. */
         QWidget* initialFocus() override { return this; }
 
     protected:
@@ -176,10 +109,7 @@ namespace synapsys::ui {
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     signals:
-        /**
-         * @brief Another section is shown.
-         * @param section Its number.
-         */
+        /** @brief Another section is shown. */
         void currentSectionChanged(int section);
 
     private:
@@ -192,20 +122,13 @@ namespace synapsys::ui {
         /** @brief Labels over their fields, and panes one under the other, for the sections' width. */
         void fitSections();
 
-        /**
-         * @brief Lists only the sections whose words hold every word searched for.
-         * @param text What was typed in the search field.
-         */
+        /** @brief Lists only the sections whose words hold every word searched for. */
         void filterSections(const QString& text);
 
         /** @brief Shows the first section found, scrolled to the first thing in it that matched, lit up for a moment. */
         void openFirstFound();
 
-        /**
-         * @brief Whether a widget's own words hold every word searched for.
-         * @param widget A label, button, field or group box.
-         * @param words The words, lower case.
-         */
+        /** @brief Whether a widget's own words hold every word searched for. */
         static bool matches(const QWidget* widget, const QStringList& words);
 
         /** @return A widget's own words as plain text: a label's, a button's, a field's placeholder, a box's title. */

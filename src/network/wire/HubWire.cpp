@@ -51,7 +51,7 @@ namespace {
     /**
      * @return A post's text from a frame as it came, at most kTextMax UTF-16 units as the server and the composer count
      *; anything longer is refused whole, never cut (the text is signed: a cut one could not
-     *         verify, and a longer one costs memory and layout in every list it is held in).
+     * verify, and a longer one costs memory and layout in every list it is held in).
      */
     QString textOf(const QJsonValue& v) {
         if (!v.isString()) return {};

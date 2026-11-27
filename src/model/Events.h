@@ -190,22 +190,7 @@ namespace synapsys::model::events {
         }
     };
 
-    /**
-     * @brief When an event happens within a stretch of time.
-     *
-     * A repeating one is stepped in the time zone it was made in, a day,
-     * a week, two weeks, a month or a year at a time from its first; a month
-     * without its first's day (a 31st) has none, nor a year without a 29
-     * February, as a calendar file's rule has it.
-     * It starts from the step nearest the stretch, so an event years old
-     * costs no more than a new one.
-     *
-     * @param e The event.
-     * @param fromMs The stretch's start.
-     * @param toMs Its end, not included.
-     * @param limit Most to return.
-     * @return The start of each occurrence that overlaps the stretch, in order.
-     */
+    /** @brief When an event happens within a stretch of time. @return The start of each occurrence that overlaps the stretch, in order. */
     inline QVector<qint64> occurrences(const EventInfo& e, qint64 fromMs, qint64 toMs, int limit = kMaxOccurrences) {
         QVector<qint64> out;
         if (toMs <= fromMs || limit <= 0) return out;

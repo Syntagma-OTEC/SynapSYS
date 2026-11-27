@@ -32,32 +32,18 @@ class QSlider;
 class QStackedWidget;
 class QVideoWidget;
 
-/**
- * @class VideoPlayer
- * @brief A video, its picture and its controls: play, position, time, volume, save and full screen.
- */
+/** @brief A video, its picture and its controls: play, position, time, volume, save and full screen. */
 class VideoPlayer : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @brief Starts fetching the video, and plays it once it is here.
-     * @param video The video.
-     * @param poster Its poster, shown while it arrives; an empty id for none.
-     * @param dm Whether it is in a DM.
-     * @param parent Parent widget.
-     */
+    /** @brief Starts fetching the video, and plays it once it is here. */
     VideoPlayer(const synapsys::utils::MessageMarkup::FileAttachment& video,
                 const synapsys::utils::MessageMarkup::Attachment& poster, bool dm, QWidget* parent = nullptr);
 
     /** @brief Stops playing before the reader goes. */
     ~VideoPlayer() override;
 
-    /**
-     * @brief Stops every player there is.
-     *
-     * For the end of a login: what they play belongs to it, and the files
-     * they read from are about to be cleared.
-     */
+    /** @brief Stops every player there is. */
     static void stopAll();
 
     /** @return The video it plays. */
@@ -69,11 +55,7 @@ public:
     /** @brief Pauses it, if it is playing. */
     void pause();
 
-    /**
-     * @brief Controls for a narrow place, as a message's card: icons for words, and Save left to the card.
-     *
-     * The time and the volume go when there is no room for them.
-     */
+    /** @brief Controls for a narrow place, as a message's card: icons for words, and Save left to the card. */
     void setCompact(bool compact);
 
     /** @brief A button of the place it is in, at the end of its controls. */
@@ -82,11 +64,7 @@ public:
     /** @return How tall its controls are in a narrow place: what a card makes room for under the picture. */
     static constexpr int kCompactControlsHeight = 40;
 
-    /**
-     * @brief Acts on a key, wherever it was pressed.
-     * @param key The key.
-     * @return Whether it meant something: space plays and pauses, the arrows seek, F toggles full screen.
-     */
+    /** @brief Acts on a key, wherever it was pressed. */
     bool handleKey(int key);
 
 signals:

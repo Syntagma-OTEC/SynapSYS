@@ -16,10 +16,7 @@ class QListWidget;
 
 namespace synapsys::ui::reflexes {
 
-    /**
-     * @class EventPicker
-     * @brief Event titles with when they happen under them; closes when anything else is clicked.
-     */
+    /** @brief Event titles with when they happen under them; closes when anything else is clicked. */
     class EventPicker : public FloatingPopup {
         Q_OBJECT
     public:
@@ -33,12 +30,7 @@ namespace synapsys::ui::reflexes {
         /** @brief Builds the popup, hidden. */
         explicit EventPicker(QWidget* parent = nullptr);
 
-        /**
-         * @brief Fills the list and shows it under an anchor, its right edge to the anchor's.
-         * @param choices What may be picked, in the order to list them.
-         * @param note A line under the list, such as that only the first were listed; may be empty.
-         * @param anchor What was clicked, in global coordinates.
-         */
+        /** @brief Fills the list and shows it under an anchor, its right edge to the anchor's. */
         void popUp(const QVector<Choice>& choices, const QString& note, const QRect& anchor);
 
     signals:

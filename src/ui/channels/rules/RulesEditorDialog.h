@@ -17,10 +17,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class RulesEditorDialog
- * @brief The rules as they will be saved, keeping to the limits in model/Rules.h.
- */
+/** @brief The rules as they will be saved, keeping to the limits in model/Rules.h. */
 class RulesEditorDialog : public QDialog {
     Q_OBJECT
 public:

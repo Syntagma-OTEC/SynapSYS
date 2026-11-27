@@ -2,12 +2,6 @@
  * @file ApoptosisStep.h
  * @brief The Apoptosis Code as a step of setting an account up: a generated code, or one of the holder's own.
  * @author SashexSRB
- *
- * The last step of making an account, in the login page's own card; of the
- * owner's first sign-in; and, once, of the next sign-in of an account that
- * has no code yet. Shown once: the code exists nowhere else, so like the
- * recovery details it closes only by Finish, once the box says it was
- * written down or one of the holder's own was chosen instead.
  */
 
 #pragma once
@@ -21,10 +15,7 @@ class QPushButton;
 
 namespace synapsys::ui { class SecretField; }
 
-/**
- * @class ApoptosisStep
- * @brief One card: what the code does, the code, the advice to choose one's own, the box and Finish.
- */
+/** @brief One card: what the code does, the code, the advice to choose one's own, the box and Finish. */
 class ApoptosisStep : public synapsys::ui::StepCard {
     Q_OBJECT
 
@@ -38,15 +29,7 @@ public:
 
     explicit ApoptosisStep(QWidget* parent = nullptr);
 
-    /**
-     * @brief Fills the card with a new generated code.
-     * @param occasion Where it is shown.
-     * @param step Which step this is, from 1; unused for NextSignIn.
-     * @param steps How many there are.
-     * @param armed Whether the server has its codes armed; when not, the card says so.
-     * @param username The account's name, for the rules a chosen code is held to.
-     * @param askPassword Whether Finish needs the password typed here, when none is held for it.
-     */
+    /** @brief Fills the card with a new generated code. */
     void setUp(Occasion occasion, int step, int steps, bool armed, const QString& username, bool askPassword);
 
     /** @brief Forgets the code and empties the card, once it is done with. */
@@ -60,12 +43,7 @@ public:
     void setBusy(bool busy, const QString& error = QString());
 
 signals:
-    /**
-     * @brief Finish was pressed, with the box ticked.
-     * @param code The code: the one shown, or the holder's own.
-     * @param own Whether it is the holder's own.
-     * @param password The password as typed here or in the own-code dialog; empty when not asked for.
-     */
+    /** @brief Finish was pressed, with the box ticked. */
     void finished(const QString& code, bool own, const QString& password);
 
 protected:

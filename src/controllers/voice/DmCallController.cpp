@@ -188,10 +188,10 @@ void DmCallController::connectSignals() {
     connect(session_, &session::ClientSession::currentChannelChanged, this, later);
     connect(members_, &UsersTreeModel::membersChanged, this, &DmCallController::refresh);
 
-    // Whether a call with a linked server's person can be made follows its link (PEERS calls, 17g-4).
+    // Whether a call with a linked server's person can be made follows its link (PEERS calls).
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serversChanged, this, later);
 
-    // A picture decoded off the paint (a linked server's person's, 17g-4b): the card and the call drawn again with it.
+    // A picture decoded off the paint (a linked server's person's): the card and the call drawn again with it.
     // Queued, so the faces drawn so far (voicepaint::FaceCache) are let go of first.
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, &DmCallController::picturesChanged, Qt::QueuedConnection);
 

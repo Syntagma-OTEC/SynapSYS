@@ -101,7 +101,7 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
 
     v->addStretch(1);
 
-    // Their contact link, once verified; else what it takes. Then the block, in the danger style (17g-3b).
+    // Their contact link, once verified; else what it takes. Then the block, in the danger style.
     copyNote_ = label("remoteProfileNote", this);
     v->addWidget(copyNote_);
     copy_ = new QPushButton(this);

@@ -84,24 +84,13 @@ namespace {
     /** @brief The least height a stacked pane is held to, kept with it. */
     constexpr auto kPaneHeightProperty = "stackedPaneHeight";
 
-    /**
-     * @brief Holds a stacked pane to its least height, or to what its contents need when that is more.
-     *
-     * A least height set on a widget stands in for the one its layout works out, so the pane's
-     * own need has to be in it: a pane held to less would have its contents drawn over each other.
-     */
+    /** @brief Holds a stacked pane to its least height, or to what its contents need when that is more. */
     void holdPaneHeight(QWidget* pane) {
         const int least = pane->property(kPaneHeightProperty).toInt();
         pane->setMinimumHeight(std::max(least, pane->minimumSizeHint().height()));
     }
 
-    /**
-     * @brief Fits one widget of a stacked row, or puts it back as it was beside the others.
-     * @param widget The widget: a pane, or a widget straight inside a pane's layout.
-     * @param stack Whether the row is stacked now.
-     * @param paneHeight The least height a stacked pane gets; 0 for none.
-     * @param watcher Told when a held pane's contents change, so its height follows them.
-     */
+    /** @brief Fits one widget of a stacked row, or puts it back as it was beside the others. */
     void fitStacked(QWidget* widget, bool stack, int paneHeight, QObject* watcher) {
         if (stack) {
             // Across the whole width, not the width it was held to beside the other.
@@ -132,12 +121,7 @@ namespace {
         }
     }
 
-    /**
-     * @brief An entry of the list: a flat button, left-aligned.
-     * @param text What it says.
-     * @param parent The list.
-     * @return The button.
-     */
+    /** @brief An entry of the list: a flat button, left-aligned. @return The button. */
     QPushButton* makeEntry(const QString& text, QWidget* parent) {
         auto* button = new QPushButton(text, parent);
         button->setProperty("class", "navItem");

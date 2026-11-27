@@ -38,24 +38,11 @@ namespace synapsys::controller {
 class MessageController;
 class ServerListController;
 
-/**
- * @class AuthController
- * @brief Drives login/registration/autologin/recovery.
- */
+/** @brief Drives login/registration/autologin/recovery. */
 class AuthController : public QObject {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the controller.
-     * @param page The login page: its sign-in fields, and its forms for registering and recovering.
-     * @param messageController Parses server frames and emits application events.
-     * @param socketManager The connection to the server.
-     * @param session The per-login session state.
-     * @param serverListController Resolves which saved server is selected.
-     * @param prompts How the user is asked questions.
-     * @param mainWindow The main window.
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds the controller. */
     explicit AuthController(
         LoginPage*              page,
         MessageController*      messageController,
@@ -79,35 +66,13 @@ public:
      */
     void tryAutoLogin();
 
-    /**
-     * @brief Goes on with the remembered login launchLocked() held back, now that the password has opened the vault.
-     * @param storageSecret The password's storage secret, which opens the vault once the login is through.
-     */
+    /** @brief Goes on with the remembered login launchLocked() held back, now that the password has opened the vault. */
     void resumeUnlocked(const QString& storageSecret);
 
-    /**
-     * @brief Turns the remembered login's device key off or on, as the app lock asks.
-     *
-     * Locked, the vault keeps no wrap a remembered start opens without the
-     * password; unlocked, it gets a new one. Does nothing unless the session
-     * that is up is the remembered one of this account.
-     *
-     * @param accountId The account signed in.
-     * @param locked Whether the app lock is now on.
-     * @param masterKey The session's master key, for a new device wrap.
-     */
+    /** @brief Turns the remembered login's device key off or on, as the app lock asks. */
     void setRememberedLoginLocked(const QString& accountId, bool locked, const QByteArray& masterKey);
 
-    /**
-     * @brief Wraps a rotation's new master key under the remembered login's device key.
-     *
-     * The rotation dropped the device wrap, which held the old key. Without a
-     * remembered device key (none, or the app lock is on) nothing is added,
-     * and the next start asks for the password.
-     *
-     * @param accountId The account.
-     * @param masterKey The vault's new current key.
-     */
+    /** @brief Wraps a rotation's new master key under the remembered login's device key. */
     void rewrapRememberedLogin(const QString& accountId, const QByteArray& masterKey);
 
     /** @return Whether the session that is up is a remembered one, whose newest token is saved. */
@@ -125,17 +90,10 @@ public:
     /** @return Whether resumeOn() would sign in to @p serverId without the password: read from the keyring itself. */
     static bool resumable(const QString& serverId);
 
-    /**
-     * @brief Signs in to a saved server with what this device kept for it, as a start does.
-     * @return false when nothing kept signs in without the password; nothing is sent then.
-     */
+    /** @brief Signs in to a saved server with what this device kept for it, as a start does. */
     bool resumeOn(const QString& serverId);
 
-    /**
-     * @brief Signs in to a saved server with a password, as the sign-in page does, without it.
-     * @param remember Whether to keep the sign-in for next time.
-     * @return false when the server is not saved (any more); nothing is sent then.
-     */
+    /** @brief Signs in to a saved server with a password, as the sign-in page does, without it. */
     bool signInTo(const QString& serverId, const QString& username, const QString& password, bool remember);
 
     /** @brief Forgets what was kept for a server, which is no longer saved. */
@@ -160,42 +118,19 @@ public slots:
     /** @brief Reads the login fields and connects. */
     void handleLogin();
 
-    /**
-     * @brief Registers a new account.
-     * @param username The name to claim.
-     * @param password The plaintext password, hashed before it leaves.
-     * @param inviteCode The invite code, if the server requires one.
-     */
+    /** @brief Registers a new account. */
     void handleRegister(const QString& username, const QString& password, const QString& inviteCode);
 
     /** @brief Shows the login page's form for creating an account. */
     void openRegistration();
 
-    /**
-     * @brief Forgets the remembered login, if it is this account's.
-     *
-     * For an account that has just been deleted: its password logs into
-     * nothing any more, and the next start would only fail with it.
-     *
-     * @param serverId The saved-server entry the account was on.
-     * @param username The account name.
-     */
+    /** @brief Forgets the remembered login, if it is this account's. */
     void forgetRememberedLoginFor(const QString& serverId, const QString& username);
 
-    /**
-     * @brief Forgets the remembered login, whatever account it is.
-     *
-     * For one whose device key no longer opens the vault: the password is
-     * needed once more, and remembering it then starts afresh.
-     */
+    /** @brief Forgets the remembered login, whatever account it is. */
     void forgetRememberedLogin();
 
-    /**
-     * @brief Wipes what a login in progress holds (storage secret, device key).
-     *
-     * For a logout: an answer that comes for some later login must not open
-     * a vault with them.
-     */
+    /** @brief Wipes what a login in progress holds (storage secret, device key). */
     void forgetPendingLogin();
 
     /** @brief Shows the login page's form for recovering an account. */
@@ -211,36 +146,13 @@ signals:
     /** @brief The password change could not go out: no credential, or no connection. */
     void passwordChangeFailed();
 
-    /**
-     * @brief Emitted first thing inside handleLogin(), before any field is read.
-     *
-     * Wired synchronously, so the full session reset completes before the
-     * login continues.
-     */
+    /** @brief Emitted first thing inside handleLogin(), before any field is read. */
     void aboutToLogin();
 
-    /**
-     * @brief The account was signed into with a password that misses today's rules.
-     *
-     * It still works; the user is told, and offered the change.
-     */
+    /** @brief The account was signed into with a password that misses today's rules. */
     void weakPasswordInUse();
 
-    /**
-     * @brief The server accepted an account; DM identity can be provisioned.
-     *
-     * A login or registration with the password carries the storage secret,
-     * derived from it under its own domain, identically by both; it is not
-     * the value the server receives. A remembered login carries no secret,
-     * only its device key.
-     *
-     * @param accountId The account that was accepted.
-     * @param storageSecret The secret the vault's password wrap opens under;
-     *        empty for a remembered login.
-     * @param deviceKey The remembered login's device key, or empty when the
-     *        login is not remembered. With a storage secret it is to be
-     *        wrapped; without, it opens the vault.
-     */
+    /** @brief The server accepted an account; DM identity can be provisioned. */
     void dmIdentityProvisioningNeeded(const QString& accountId, QString storageSecret, QByteArray deviceKey);
 
     /**
@@ -267,20 +179,11 @@ signals:
      */
     void seedPhraseRecoverySubmitted(const QString& accountId);
 
-    /**
-     * @brief The remembered login waits for the app lock's password before it signs in.
-     * @param accountId The remembered account.
-     * @param username Its name.
-     * @param serverName The server it is on, as the server list names it.
-     */
+    /** @brief The remembered login waits for the app lock's password before it signs in. */
     void launchLocked(const QString& accountId, const QString& username, const QString& serverName);
 
 private:
-    /**
-     * @brief Saves the login that just went through, if it was asked to be remembered, or forgets the one saved.
-     * @param accountId The account it logged in to.
-     * @return The device key the login is remembered with, empty if it is not.
-     */
+    /** @brief Saves the login that just went through, if it was asked to be remembered, or forgets the one saved. */
     QByteArray confirmRememberedLogin(const QString& accountId);
 
     /** @brief What the credential store holds for a remembered login. */
@@ -290,26 +193,15 @@ private:
         QString    accountId;  ///< The account whose vault holds that wrap.
     };
 
-    /**
-     * @brief Reads the login remembered for a server.
-     * @return It, or one with an empty token when there is none of this version.
-     */
+    /** @brief Reads the login remembered for a server. @return It, or one with an empty token when there is none of this version. */
     static RememberedLogin loadRememberedLogin(const QString& serverId);
 
-    /**
-     * @brief loadRememberedLogin() without waiting for the credential jobs; for those jobs themselves.
-     * @return It, or one with an empty token when there is none of this version.
-     */
+    /** @brief loadRememberedLogin() without waiting for the credential jobs; for those jobs themselves. */
     static RememberedLogin readRememberedLogin(const QString& serverId);
 
     /** @brief The one login a device remembered before each server kept its own becomes its server's. */
     static void moveDeviceLogin();
-    /**
-     * @brief The wait from confirming a registration or a login until it is through; made on first use.
-     *
-     * Held weakly: it is the login page's child, and goes with it when the
-     * window closes, before the connection's last word reaches stopWaiting().
-     */
+    /** @brief The wait from confirming a registration or a login until it is through; made on first use. */
     QPointer<BusyOverlay> waiting_;
 
     /** @brief Shows that wait, saying @p label, once the connection has been asked for. */
@@ -359,23 +251,10 @@ private:
                                       const QString& accountId, const QString& resumeToken,
                                       const QByteArray& deviceKey);
 
-    /**
-     * @brief Saves the token a login that was not asked for handed out, a retry's.
-     *
-     * Each login hands out the next token and the one before it stops
-     * working once that one is used, so a remembered login keeps up.
-     */
+    /** @brief Saves the token a login that was not asked for handed out, a retry's. */
     void refreshRememberedToken();
 
-    /**
-     * @brief The saved server selected on the login page, or a warning.
-     *
-     * Recovery goes there, like a login: the socket's last server may be
-     * another one, or none at all in a run that has not connected yet.
-     *
-     * @param server Filled in when one is selected.
-     * @return Whether one is.
-     */
+    /** @brief The saved server selected on the login page, or a warning. @return Whether one is. */
     bool selectedServer(model::SavedServer& server);
 
 

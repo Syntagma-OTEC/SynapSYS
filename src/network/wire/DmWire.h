@@ -2,11 +2,6 @@
  * @file DmWire.h
  * @brief The protocol-54 DM frames as the client reads and writes them (linked devices, 17d).
  * @author SashexSRB
- *
- * Pure functions, no state: a frame's JSON in, a checked struct out, or the
- * other way round. Every field is checked for shape here (ids, key sizes,
- * base64), so the controllers only ever see well-formed values; whether a
- * key or a signature is the right one is for the crypto to say.
  */
 
 #pragma once
@@ -40,8 +35,8 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @return Whether @p id names a person: a userId of this server, or the store key of someone on a linked
-     *         server (PeerRef.h). Frames from linked servers have their ids turned into store keys by normalize()
-     *         before anything reads them; nothing else ever is one.
+     * server (PeerRef.h). Frames from linked servers have their ids turned into store keys by normalize()
+     * before anything reads them; nothing else ever is one.
      */
     inline bool isPeer(const QString& id) {
         return network::peer::isKey(id);
@@ -72,10 +67,7 @@ namespace synapsys::controller::dmwire {
 
     // --- Messages ----------------------------------------------------------------------
 
-    /**
-     * @struct Incoming
-     * @brief One device's copy of a direct message, an edit, or a copy of one's own.
-     */
+    /** @brief One device's copy of a direct message, an edit, or a copy of one's own. */
     struct Incoming {
         bool sentCopy = false;       ///< MAGIC_DM_MESSAGE_SENT_COPY: sent by another of one's own devices.
         QString fromUserId;          ///< The sender (empty on a sent copy: oneself).
@@ -88,12 +80,7 @@ namespace synapsys::controller::dmwire {
         crypto::DmRatchet::Header header;          ///< This device's ratchet header.
     };
 
-    /**
-     * @brief Reads MAGIC_DM_MESSAGE_RECEIVE, MAGIC_DM_MESSAGE_EDIT_RECEIVE or MAGIC_DM_MESSAGE_SENT_COPY.
-     * @param obj The frame.
-     * @param magic Which of the three it came as.
-     * @return It, or nothing when any field is off.
-     */
+    /** @brief Reads MAGIC_DM_MESSAGE_RECEIVE, MAGIC_DM_MESSAGE_EDIT_RECEIVE or MAGIC_DM_MESSAGE_SENT_COPY. */
     inline std::optional<Incoming> parseIncoming(const QJsonObject& obj, quint32 magic) {
         Incoming in;
         in.sentCopy = magic == MAGIC_DM_MESSAGE_SENT_COPY;
@@ -169,7 +156,7 @@ namespace synapsys::controller::dmwire {
      * @param messageId For an edit, the message it changes; empty for a send.
      * @param sendId For someone on a linked server: the send's id the status names; empty otherwise.
      * @param files For someone on a linked server: the attachment ids its server pushes before it; only with a
-     *        send id, never more than 10, left out when empty.
+     * send id, never more than 10, left out when empty.
      */
     inline QJsonObject envelope(const QString& toUserId, qint64 timestampMs, const crypto::DmMessageCrypto::Encrypted& body,
                                 const QJsonArray& keys, quint32 listVersion, quint32 ownListVersion,
@@ -192,10 +179,7 @@ namespace synapsys::controller::dmwire {
 
     // --- Requests ------------------------------------------------------------------------
 
-    /**
-     * @struct Request
-     * @brief A DM_REQUEST as one device receives it.
-     */
+    /** @brief A DM_REQUEST as one device receives it. */
     struct Request {
         QString fromUserId;
         QString fromDeviceId;
@@ -235,10 +219,7 @@ namespace synapsys::controller::dmwire {
 
     // --- Bundles and lists ---------------------------------------------------------------
 
-    /**
-     * @struct Bundle
-     * @brief A protocol-54 prekey bundle, shapes checked, signatures not yet.
-     */
+    /** @brief A protocol-54 prekey bundle, shapes checked, signatures not yet. */
     struct Bundle {
         QString userId;
         QByteArray dhPublicKey;
@@ -295,10 +276,7 @@ namespace synapsys::controller::dmwire {
         return b;
     }
 
-    /**
-     * @struct ListAnswer
-     * @brief A MAGIC_DEVICE_LIST_FETCH_RESPONSE, shapes checked.
-     */
+    /** @brief A MAGIC_DEVICE_LIST_FETCH_RESPONSE, shapes checked. */
     struct ListAnswer {
         QString userId;
         network::DeviceList list;
@@ -336,7 +314,7 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief Whether a list answer is the server's: its signature verifies under @p serverKey, and its
-     *        `log` proves the list in the key log under a head signed by the same key.
+     * `log` proves the list in the key log under a head signed by the same key.
      *
      * One without the proof, or with a bad one, is refused as one with a bad signature is.
      */
@@ -356,36 +334,20 @@ namespace synapsys::controller::dmwire {
                                            reinterpret_cast<const unsigned char*>(serverKey.constData())) == 0;
     }
 
-    /**
-     * @brief Whether both proofs of a bundle hold: its identity and its list in the key log, under heads of @p serverKey.
-     *
-     * Missing or bad, the bundle is refused as one with a bad signature is.
-     */
+    /** @brief Whether both proofs of a bundle hold: its identity and its list in the key log, under heads of @p serverKey. */
     inline bool bundleLogged(const Bundle& b, const QByteArray& serverKey) {
         const QString userId = network::peer::userIdOf(b.userId);
         return network::keylog::verifyIdentity(b.identityLog, userId, b.dhPublicKey, b.signPublicKey, serverKey)
             && network::keylog::verifyDeviceList(b.listLog, userId, b.list, serverKey);
     }
 
-    /**
-     * @brief Whether a DEVICE_HELLO answer's own list (listVersion, devices, signature) is in the key log.
-     * @param hello The answer.
-     * @param userId One's own account.
-     * @param list The list read from it.
-     * @param serverKey The server's pinned key.
-     */
+    /** @brief Whether a DEVICE_HELLO answer's own list (listVersion, devices, signature) is in the key log. */
     inline bool helloListLogged(const QJsonObject& hello, const QString& userId, const network::DeviceList& list,
                                 const QByteArray& serverKey) {
         return network::keylog::verifyDeviceList(hello.value("log"), userId, list, serverKey).has_value();
     }
 
-    /**
-     * @brief The devices a message must carry a key for, given the sessions held and the list.
-     * @param withSession The devices a session is held with.
-     * @param listed The verified list's devices.
-     * @param exclude A device left out (one's own, for the own side).
-     * @return Those on both, @p exclude left out, sorted.
-     */
+    /** @brief The devices a message must carry a key for, given the sessions held and the list. */
     inline QStringList targets(const QStringList& withSession, const QStringList& listed, const QString& exclude = {}) {
         QStringList out;
         for (const QString& id : withSession)
@@ -395,7 +357,7 @@ namespace synapsys::controller::dmwire {
     }
 
 
-    // --- Linked servers (Plexus, 17g-2) ----------------------------------------------------
+    // --- Linked servers (Plexus) ----------------------------------------------------
 
     /** @brief The fields a frame names another server with: to it, from it, or a fetch about it. */
     inline constexpr const char* kServerFields[] = { "toServer", "fromServer", "server" };
@@ -403,10 +365,7 @@ namespace synapsys::controller::dmwire {
     /** @brief The fields that carry a person's userId in the DM frames. */
     inline constexpr const char* kUserFields[] = { "fromUserId", "toUserId", "userId" };
 
-    /**
-     * @struct ServerMark
-     * @brief Which server a frame is about, as its server field says.
-     */
+    /** @brief Which server a frame is about, as its server field says. */
     struct ServerMark {
         bool remote = false;   ///< It names another server.
         bool bad = false;      ///< More than one server field, or one that is not a fingerprint: read as nothing.
@@ -468,7 +427,7 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief Addresses an outgoing frame to a person: the userId into @p userField, and for someone on a linked
-     *        server their server's fingerprint into @p serverField. A local frame keeps its pre-60 shape exactly.
+     * server their server's fingerprint into @p serverField. A local frame keeps its pre-60 shape exactly.
      * @param obj The frame; changed in place.
      * @param peerKey The person's store key.
      * @param fingerprint Their server's fingerprint (64 hex) when they are remote; ignored for a local key.
@@ -505,8 +464,8 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief The first message a request to someone on a linked server carries (DM_REQUEST.first): DM_MESSAGE_SEND's
-     *        envelope without its recipient. Their server hands each device of theirs its own key; the home server
-     *        makes the copies for one's own other devices, once per send id.
+     * envelope without its recipient. Their server hands each device of theirs its own key; the home server
+     * makes the copies for one's own other devices, once per send id.
      * @param sendId The send's id.
      * @param timestampMs The send time.
      * @param body The sealed body.
@@ -527,11 +486,7 @@ namespace synapsys::controller::dmwire {
         };
     }
 
-    /**
-     * @brief Reads a request's `first` as the message this device can open: the body and this device's key.
-     * @param request The request it came with (from a linked server).
-     * @return It as an Incoming from the requester, or nothing when it is missing or a field is off.
-     */
+    /** @brief Reads a request's `first` as the message this device can open: the body and this device's key. */
     inline std::optional<Incoming> firstOf(const Request& request) {
         if (request.first.isEmpty() || !network::peer::isKey(request.fromUserId)) return std::nullopt;
 
@@ -572,9 +527,9 @@ namespace synapsys::controller::dmwire {
 
     /**
      * @brief What a held request's preview shows of its first message (board PlexusRequest: "Links and pictures stay
-     *        hidden until you accept"): pictures and videos as @p picture, files and sounds as @p file, link cards,
-     *        replies and forwards left out, mentions as "@" / "#", control characters gone, one line, at most
-     *        @p maxChars. A link typed in the text stays text (the row draws it plain, never clickable).
+     * hidden until you accept"): pictures and videos as @p picture, files and sounds as @p file, link cards,
+     * replies and forwards left out, mentions as "@" / "#", control characters gone, one line, at most
+     * @p maxChars. A link typed in the text stays text (the row draws it plain, never clickable).
      */
     inline QString previewText(const QString& body, const QString& picture, const QString& file, int maxChars) {
         static const QRegularExpression token(QStringLiteral("<(img|video|file|audio|link|reply|fwd|sticker):[^<>\\n]*>"));
@@ -597,10 +552,7 @@ namespace synapsys::controller::dmwire {
         return text::leftCodePoints(text::withoutControls(out).simplified(), maxChars);
     }
 
-    /**
-     * @struct Lookup
-     * @brief A MAGIC_PLEXUS_DM_LOOKUP_RESPONSE.
-     */
+    /** @brief A MAGIC_PLEXUS_DM_LOOKUP_RESPONSE. */
     struct Lookup {
         enum class Status { Found, NotFound, NotLinked, Unreachable, NotSupported, RateLimited, LogForked, Other };
 
@@ -624,13 +576,7 @@ namespace synapsys::controller::dmwire {
         return Lookup::Status::Other;
     }
 
-    /**
-     * @brief Reads a lookup answer, already normalize()d.
-     *
-     * The status word is `status` (found, notFound, notLinked, notSupported, unreachable, rateLimited, logForked);
-     * an answer whose `status` is "success" carries it in `result` instead, and an `error` maps to its status (NOT_FOUND, NOT_LINKED, PEER_UNREACHABLE,
-     * NOT_SUPPORTED, RATE_LIMITED, PEER_LOG_FORKED). Found without a bundle that parses is Other.
-     */
+    /** @brief Reads a lookup answer, already normalize()d. */
     inline Lookup parseLookup(const QJsonObject& obj) {
         Lookup l;
         l.fingerprint = network::peer::normalFingerprint(obj.value("server").toString());
@@ -680,10 +626,7 @@ namespace synapsys::controller::dmwire {
         return SendState::None;
     }
 
-    /**
-     * @struct Status
-     * @brief A MAGIC_PLEXUS_DM_STATUS, already normalize()d.
-     */
+    /** @brief A MAGIC_PLEXUS_DM_STATUS, already normalize()d. */
     struct Status {
         QString peer;        ///< Whom the send went to (a remote store key).
         QString sendId;
@@ -716,17 +659,7 @@ namespace synapsys::controller::dmwire {
         return error;
     }
 
-    /**
-     * @class SendStates
-     * @brief The state of each remote send, by its send id; what the 17g-2b state lines show.
-     *
-     * Queued once the home server takes it; then delivered, expired or refused as the statuses say. Delivered is
-     * final, and so is a refusal that named the send by its id. Expired is not: an item reported expired whose
-     * acknowledgement was lost may turn out delivered by a later status (17g-2a decision 8), so expired ->
-     * delivered is taken; so is refused -> delivered for a refusal that did not name the send (a request's
-     * refusal taken for the first message it carried). Nothing else goes back. A status for a send not known
-     * (sent before a restart) is still recorded, so a late one is shown.
-     */
+    /** @brief The state of each remote send, by its send id; what the state lines under a message show. */
     class SendStates {
     public:
         /** @brief The most sends followed; the oldest go first beyond it. */
@@ -739,17 +672,12 @@ namespace synapsys::controller::dmwire {
             SendState state = SendState::None;
             QString error;
             bool named = true;   ///< Refused: the refusal named this send by its id (final).
-            bool edit = false;   ///< It carries an edit of messageId (a Retry goes through the edit path, 17g-2b).
-            qint64 sentMs = 0;   ///< When it went (an address nobody was found at expires from it, 17g-2b).
+            bool edit = false;   ///< It carries an edit of messageId (a Retry goes through the edit path).
+            qint64 sentMs = 0;   ///< When it went (an address nobody was found at expires from it).
             bool first = false;  ///< It is a request's first message (a Retry sends the request again).
         };
 
-        /**
-         * @brief A remote send went out.
-         * @param sendId Its id.
-         * @param peer Whom to.
-         * @param messageId The message it carries, if any.
-         */
+        /** @brief A remote send went out. */
         void sent(const QString& sendId, const QString& peer, const QString& messageId, bool edit = false, qint64 atMs = 0) {
             if (!isSendId(sendId)) return;
             if (!entries_.contains(sendId)) order_.append(sendId);
@@ -773,10 +701,7 @@ namespace synapsys::controller::dmwire {
             return out;
         }
 
-        /**
-         * @return The sends to keep across a restart: those carrying a message, to a person for whom
-         *         @p kept says yes, as JSON: [{id, peer, message, state, error?, edit?, unnamed?, at}].
-         */
+        /** @return The sends to keep across a restart: those carrying a message, to a person for whom */
         QJsonArray toJson(const std::function<bool(const QString&)>& kept) const {
             QJsonArray out;
             for (const QString& id : order_) {
@@ -817,10 +742,7 @@ namespace synapsys::controller::dmwire {
             trim();
         }
 
-        /**
-         * @brief A state for a send: the home server's answer (Queued) or a status.
-         * @return Whether it changed the state (a step back, or one after a final state, does not).
-         */
+        /** @brief A state for a send: the home server's answer (Queued) or a status. */
         bool apply(const QString& sendId, SendState state, const QString& error = QString(), const QString& peer = QString(),
                    bool named = true) {
             if (!isSendId(sendId) || state == SendState::None) return false;
@@ -934,7 +856,6 @@ namespace synapsys::controller::dmwire {
     };
 
     /**
-     * @class AnswerQueue
      * @brief Matches the server's answers to DM sends with the sends, first in, first out.
      *
      * The server handles a connection's frames in order and answers each
@@ -958,12 +879,7 @@ namespace synapsys::controller::dmwire {
             while (pending_.size() > kMaxPending) pending_.removeFirst();
         }
 
-        /**
-         * @brief An answer came.
-         * @param peer The person it names; empty when it names nobody.
-         * @param accepted Whether it is a success.
-         * @return The send it answers, or 0 when it cannot be told (see exact()).
-         */
+        /** @brief An answer came. @p peer: The person it names; empty when it names nobody. */
         quint64 answered(const QString& peer, bool accepted) {
             if (accepted) exact_ = true;
             if (broken_ || pending_.isEmpty()) return 0;

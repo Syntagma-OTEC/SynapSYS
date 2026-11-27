@@ -2,9 +2,6 @@
  * @file MemberCard.h
  * @brief The popover shown when a member is clicked.
  * @author SashexSRB
- *
- * A MemberCardView in a popup: a click anywhere else closes it. The view
- * itself is what the user settings reuse as a preview.
  */
 
 #pragma once
@@ -15,10 +12,7 @@
 
 namespace synapsys::session { class ClientSession; }
 
-/**
- * @class MemberCard
- * @brief One member's card, floating beside whatever was clicked.
- */
+/** @brief One member's card, floating beside whatever was clicked. */
 class MemberCard : public synapsys::ui::FloatingPopup {
     Q_OBJECT
 public:
@@ -32,19 +26,10 @@ public:
         Above    ///< Above it, left edges aligned: the profile panel under the channels.
     };
 
-    /**
-     * @brief Builds the popup.
-     * @param session The login, for the role list and to know who is looking.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the popup. */
     explicit MemberCard(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
-    /**
-     * @brief Fills the card and shows it beside an anchor.
-     * @param info The member.
-     * @param anchor The rectangle it should sit beside, in global coordinates.
-     * @param placement Which side of the anchor.
-     */
+    /** @brief Fills the card and shows it beside an anchor. */
     void showFor(const Info& info, const QRect& anchor, Placement placement = Placement::LeftOf);
 
     /** @brief Re-reads the banner from the store; for when a fetch lands. */
@@ -53,10 +38,7 @@ public:
     /** @return The member shown, 0 for none. */
     quint64 userId() const { return view_->info().userId; }
 
-    /**
-     * @brief Changes the roles shown, when the member's change while the card is open.
-     * @param roles The roles they hold now.
-     */
+    /** @brief Changes the roles shown, when the member's change while the card is open. */
     void setRoles(const QVector<quint64>& roles) { view_->setRoles(roles); }
 
     /** @brief See MemberCardView::setTimedOutUntil(). */
@@ -66,28 +48,17 @@ public:
     void setMenuExtension(std::function<void(QMenu&, quint64)> extend) { view_->setMenuExtension(std::move(extend)); }
 
 signals:
-    /**
-     * @brief The user asked to message this member.
-     * @param userId The member.
-     * @param username Their display name.
-     */
+    /** @brief The user asked to message this member. */
     void sendMessageRequested(const QString& userId, const QString& username);
 
     /** @brief The user asked, from their own card, to edit their profile. */
     void editProfileRequested();
 
-    /**
-     * @brief The user asked to block or unblock this member; the card closes first.
-     * @param userId The member.
-     * @param block Whether to block them.
-     */
+    /** @brief The user asked to block or unblock this member; the card closes first. */
     void blockRequested(quint64 userId, bool block);
     void blockKeyRequested(const QString& key, bool block);
 
-    /**
-     * @brief The user chose a presence, from their own card.
-     * @param presence The choice.
-     */
+    /** @brief The user chose a presence, from their own card. */
     void presenceChosen(synapsys::model::Presence presence);
 
     /** @brief See MemberCardView::roleAddRequested(). */

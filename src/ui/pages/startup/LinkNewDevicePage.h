@@ -1,6 +1,6 @@
 /**
  * @file LinkNewDevicePage.h
- * @brief "Link this device": what a device new to an account with devices shows after signing in (17d).
+ * @brief "Link this device": what a device new to an account with devices shows after signing in.
  * @author SashexSRB
  *
  * The new side of a link (LinkController, NewDevice): six words for one of
@@ -10,7 +10,7 @@
  * words at once, with why on one line above them; after too many tries in an
  * hour, linking pauses.
  *
- * With no other device at hand: Use a backup code (17d-3) brings the account
+ * With no other device at hand: Use a backup code brings the account
  * here with its history, a pop-up taking the code (BackupCodeDialog), then
  * "Restoring your account from the sealed history" with how far it is, in
  * the place of the words (CodeRecoveryController). A recovery begun on the
@@ -37,10 +37,7 @@ class QTimer;
 
 namespace synapsys::controller { class CodeRecoveryController; class LinkController; }
 
-/**
- * @class LinkNewDevicePage
- * @brief Shows the words a linked device types, and follows the link from this side.
- */
+/** @brief Shows the words a linked device types, and follows the link from this side. */
 class LinkNewDevicePage : public synapsys::ui::GlowStagePage {
     Q_OBJECT
 public:
@@ -53,14 +50,7 @@ public:
     /** @brief How long linking pauses after too many tries, when the server does not say. */
     static constexpr int kPauseSeconds = 15 * 60;
 
-    /**
-     * @brief Builds the page.
-     * @param link Linking this device.
-     * @param recovery Recovering with a backup code; may be null (no button then).
-     * @param serverName The server's name, for the line at the top.
-     * @param username The account's name, likewise.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page. @p recovery: Recovering with a backup code; may be null (no button then). */
     LinkNewDevicePage(synapsys::controller::LinkController* link, synapsys::controller::CodeRecoveryController* recovery,
                       const QString& serverName, const QString& username, QWidget* parent = nullptr);
 
@@ -90,20 +80,13 @@ private:
     /** @brief The waiting line's countdown, once a second. */
     void tick();
 
-    /**
-     * @brief The link failed: new words are on their way; says why above them.
-     * @param error LinkController::error().
-     * @param retryAfterSeconds For RATE_LIMITED, how long linking pauses.
-     */
+    /** @brief The link failed: new words are on their way; says why above them. */
     void onFailed(const QString& error, int retryAfterSeconds);
 
     /** @brief Asks twice, then asks for Start over. */
     void askStartOver();
 
-    /**
-     * @brief A recovery with a backup code failed after its pop-up closed: says why above the words.
-     * @param error CodeRecoveryController::error().
-     */
+    /** @brief A recovery with a backup code failed after its pop-up closed: says why above the words. */
     void onRecoveryFailed(const QString& error);
 
     /** @return Whether linking is paused after too many tries. */
@@ -130,11 +113,7 @@ private:
     QFrame* waiting_ = nullptr;
     QLabel* waitingText_ = nullptr;
 
-    /**
-     * @brief Holds the waiting line's size steady while its countdown runs.
-     * @param pattern The line with %1 for the countdown; empty for a line without one.
-     * @param seconds The countdown now, for how many minute places it has.
-     */
+    /** @brief Holds the waiting line's size steady while its countdown runs. */
     void reserveCountdownWidth(const QString& pattern, qint64 seconds);
     QPushButton* newWords_ = nullptr;
     QLabel* fine_ = nullptr;

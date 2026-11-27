@@ -44,10 +44,7 @@ namespace {
     }
 }
 
-/**
- * @class RolesEditorGroup
- * @brief One group in the editor: a handle to drag it by, its name, its rule, its roles and a bin.
- */
+/** @brief One group in the editor: a handle to drag it by, its name, its rule, its roles and a bin. */
 class RolesEditorGroup : public QFrame {
 public:
     RolesEditorGroup(RolesEditorDialog* dialog, const RolesView::Group& group, QWidget* parent)

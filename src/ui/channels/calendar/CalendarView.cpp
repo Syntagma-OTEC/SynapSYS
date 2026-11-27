@@ -60,10 +60,7 @@ namespace {
     /** @brief The side of a server's square before an event of its, saved to My calendar. */
     constexpr int kBadge = 12;
 
-    /**
-     * @brief Draws the square of the server an event was saved from, if it was, at the start of @p words.
-     * @return How far its words move right for it.
-     */
+    /** @brief Draws the square of the server an event was saved from, if it was, at the start of @p words. */
     int paintBadge(QPainter& p, const QRect& words, const CalendarView::Occurrence& o, int lineTop, int lineHeight) {
         if (o.server.name.isEmpty()) return 0;
         synapsys::ui::servericon::paint(&p, QRectF(words.left(), lineTop + (lineHeight - kBadge) / 2, kBadge, kBadge), o.server, 3);
@@ -101,10 +98,7 @@ namespace {
 
 // --- The month ---------------------------------------------------------------------
 
-/**
- * @class CalendarMonth
- * @brief The month as the board has it: a row of weekdays, then a row a week, each day with its pills.
- */
+/** @brief The month as the board has it: a row of weekdays, then a row a week, each day with its pills. */
 class CalendarMonth : public QWidget {
 public:
     explicit CalendarMonth(CalendarView* view) : QWidget(view), view_(view) {
@@ -250,10 +244,7 @@ private:
 
 // --- The week ----------------------------------------------------------------------
 
-/**
- * @class CalendarWeekHeader
- * @brief Over the week's hours: each day's name, and what lasts all of it.
- */
+/** @brief Over the week's hours: each day's name, and what lasts all of it. */
 class CalendarWeekHeader : public QWidget {
 public:
     explicit CalendarWeekHeader(CalendarView* view) : QWidget(view), view_(view) {
@@ -360,10 +351,7 @@ private:
     int inset_ = 0;
 };
 
-/**
- * @class CalendarWeek
- * @brief The week's hours: a column a day, each event where its hours are, side by side where they meet.
- */
+/** @brief The week's hours: a column a day, each event where its hours are, side by side where they meet. */
 class CalendarWeek : public QWidget {
 public:
     explicit CalendarWeek(CalendarView* view) : QWidget(view), view_(view) {
@@ -534,10 +522,7 @@ private:
 
 // --- What is coming ----------------------------------------------------------------
 
-/**
- * @class CalendarAgenda
- * @brief The days coming, each named, with what happens on it as a row: when, what, and how many are going.
- */
+/** @brief The days coming, each named, with what happens on it as a row: when, what, and how many are going. */
 class CalendarAgenda : public QWidget {
 public:
     explicit CalendarAgenda(CalendarView* view) : QWidget(view), view_(view) {

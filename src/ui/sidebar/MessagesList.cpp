@@ -27,7 +27,7 @@ MessagesList::MessagesList(DmConversationsView* conversations, QWidget* parent) 
     v->setContentsMargins(8, 8, 8, 8);
     v->setSpacing(2);
 
-    // Friends (17h, board PlexusDMSidebar): over Requests, the friends glyph and how many are online.
+    // Friends: over Requests, the friends glyph and how many are online.
     friends_ = new RequestsRow(this);
     friends_->setObjectName(QStringLiteral("messagesFriends"));
     friends_->setGlyph(QStringLiteral("friends"));

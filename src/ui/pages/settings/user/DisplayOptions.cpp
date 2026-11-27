@@ -24,10 +24,7 @@ using synapsys::theme::DisplayPrefs;
 
 namespace synapsys::ui {
 
-    /**
-     * @class DisplayPreview
-     * @brief A few messages drawn the way the chat will draw them: in the text size and density set.
-     */
+    /** @brief A few messages drawn the way the chat will draw them: in the text size and density set. */
     class DisplayPreview : public QWidget {
     public:
         explicit DisplayPreview(QWidget* parent) : QWidget(parent) {

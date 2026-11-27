@@ -2,10 +2,6 @@
  * @file CoverArt.h
  * @brief The cover of a sound or an album that has no picture: a gradient of its own.
  * @author SashexSRB
- *
- * Two hues picked from what it is (a sound's file, an album's id), so the
- * same one looks the same wherever it shows and two side by side differ;
- * dark enough for white words and marks over it in either theme.
  */
 
 #pragma once
@@ -25,7 +21,7 @@ namespace synapsys::ui::cover {
 
     /**
      * @return The same number for the same @p seed on every device and every run: FNV-1a over its UTF-16,
-     *         mixed again, so seeds a character apart (an album's "1" and "2") land far apart.
+     * mixed again, so seeds a character apart (an album's "1" and "2") land far apart.
      */
     inline uint32_t seedHash(const QString& seed) {
         uint32_t h = 2166136261u;

@@ -12,13 +12,7 @@
 namespace synapsys::utils::MessageMarkup {
 
 namespace {
-    /**
-     * @brief Whether claimed picture dimensions are ones a picture here can have.
-     *
-     * The numbers come from the message, and they size layouts and buffers
-     * before any pixel is decoded; past what ImagePrep would ever produce,
-     * or absurdly thin, they are a lie and the token is dropped.
-     */
+    /** @brief Whether claimed picture dimensions are ones a picture here can have. */
     bool plausibleDimensions(int width, int height) {
         // The same bound as ImagePrep::kMaxEdge, which needs QtGui and so is
         // not included here.

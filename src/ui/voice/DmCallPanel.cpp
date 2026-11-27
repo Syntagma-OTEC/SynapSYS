@@ -23,7 +23,7 @@ namespace {
     // Board DMCallVoice: the panel's height with faces only, the faces, the gap between them.
     constexpr int kVoiceHeight = 340;
 
-    // The least it gives way to on a low window (800x480 with the call's line in the left column, 17g-4b): the faces,
+    // The least it gives way to on a low window (800x480 with the call's line in the left column): the faces,
     // their names and the controls still whole.
     constexpr int kVoiceLeast = 260;
     constexpr int kFace = 96;

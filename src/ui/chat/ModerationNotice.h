@@ -2,10 +2,6 @@
  * @file ModerationNotice.h
  * @brief The channel bar's slow mode and lock chips, and the icon a moderation notice shows.
  * @author SashexSRB
- *
- * The chip paints itself: a tint of the warning colour over whatever is under
- * it, which the theme's flat colours can't say, and which stays right over
- * a wallpaper.
  */
 #pragma once
 
@@ -23,10 +19,7 @@ namespace synapsys::ui {
         BlockedBy,  ///< A conversation with someone who blocked this account: the barred circle, in the warning colour.
     };
 
-    /**
-     * @class ModerationChip
-     * @brief A small pill: a glyph and one line of plain text.
-     */
+    /** @brief A small pill: a glyph and one line of plain text. */
     class ModerationChip : public QWidget {
         Q_OBJECT
     public:

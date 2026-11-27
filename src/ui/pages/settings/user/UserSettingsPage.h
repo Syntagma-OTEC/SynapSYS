@@ -45,7 +45,6 @@ class UserSettingsPage;
 }
 
 /**
- * @class UserSettingsPage
  * @brief Edits the profile, the password and recovery, and the display and chat preferences.
  *
  * Four sections: the account's profile and its security, which go to the
@@ -71,22 +70,19 @@ public:
     /** @brief Voice and video, for the call engine to be attached to. */
     synapsys::ui::VoiceSection* voice() const { return voice_; }
 
-    /** @brief Security › Devices, for the account's devices to be attached to (17d). */
+    /** @brief Security › Devices, for the account's devices to be attached to. */
     synapsys::ui::DevicesCard* devices() const { return devicesCard_; }
 
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("userSettings"); }
 
-    /**
-     * @brief Whether the Recovery card says the backup codes work only on a device already linked (17d-3).
-     * @param missing true while the server reports no wraps of the code key for them.
-     */
+    /** @brief Whether the Recovery card says the backup codes work only on a device already linked. */
     void setCodeWrapsMissing(bool missing);
 
-    /** @brief Shows "Only accept direct messages from verified contacts" as kept, without saying it changed (17b). */
+    /** @brief Shows "Only accept direct messages from verified contacts" as kept, without saying it changed. */
     void setVerifiedOnly(bool on);
 
-    /** @brief Shows "Requests from other servers" as kept ("linked", "friends" since 17h, or "off"), without saying it changed (17g-2). */
+    /** @brief Shows "Requests from other servers" as kept ("linked", "friends" or "off"), without saying it changed. */
     void setPlexusRequests(const QString& mode);
 
     /** @brief Turns to the security section, where the password is changed. */
@@ -95,19 +91,10 @@ public:
     /** @brief Turns to Voice and video. */
     void showVoice() { setCurrentSection(voiceSection_); }
 
-    /** @brief Turns to Privacy, where requests from other servers are set (17g-2b, the Requests view's link). */
+    /** @brief Turns to Privacy, where requests from other servers are set. */
     void showPrivacy() { setCurrentSection(privacySection_); }
 
-    /**
-     * @brief Builds the page from the account's current profile.
-     * @param user The logged-in account, held by reference.
-     * @param socketManager The connection updates are sent over.
-     * @param auth Where passwords become credentials.
-     * @param session The login, for the owner check and the card preview's roles.
-     * @param themeManager Owns theme discovery and application.
-     * @param translationManager Owns language discovery and application.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page from the account's current profile. */
     explicit UserSettingsPage(const User& user, SocketManager& socketManager, synapsys::controller::AuthController& auth,
                               synapsys::session::ClientSession* session,
                               synapsys::theme::ThemeManager* themeManager,
@@ -124,47 +111,32 @@ public slots:
     /** @brief The server refused the last save; its notice says why. */
     void onUpdateFailed();
 
-    /**
-     * @brief Says how replacing the local keys went.
-     * @param ok Whether the new key is in place.
-     * @param error Why not, as DmIdentityController::localKeysReplaced says.
-     */
+    /** @brief Says how replacing the local keys went. */
     void onLocalKeysReplaced(bool ok, const QString& error);
 
 signals:
-    /** @brief Privacy › Direct messages › Share my contact (17b). */
+    /** @brief Privacy › Direct messages › Share my contact. */
     void shareContactRequested();
 
-    /** @brief "Only accept direct messages from verified contacts" was switched (17b). */
+    /** @brief "Only accept direct messages from verified contacts" was switched. */
     void verifiedOnlyChanged(bool on);
 
-    /** @brief Privacy › Requests from other servers was changed (17g-2): "linked", "friends" (17h, Only friends) or "off". */
+    /** @brief Privacy › Requests from other servers was changed: "linked", "friends" or "off". */
     void plexusRequestsChanged(const QString& mode);
 
-    /** @brief Unblock on a row of BLOCKED ADDRESSES (17g-3b): a linked server's person, by store key. */
+    /** @brief Unblock on a row of BLOCKED ADDRESSES: a linked server's person, by store key. */
     void plexusUnblockRequested(const QString& peerKey);
 
-    /**
-     * @brief The user asked for this device's local keys to be replaced.
-     * @param storageSecret The current password's storage secret, which the vault checks.
-     */
+    /** @brief The user asked for this device's local keys to be replaced. */
     void localKeysReplaceRequested(const QString& storageSecret);
 
     /** @brief The user confirmed they want a fresh set of backup codes. */
     void backupCodeRegenerationRequested(const QString& currentHash);
 
-    /**
-     * @brief The user asked for a new seed phrase, with the current password to prove it is them.
-     * @param currentHash The SHA-256 of the current password.
-     */
+    /** @brief The user asked for a new seed phrase, with the current password to prove it is them. */
     void recoveryProvisionRequested(const QString& currentHash);
 
-    /**
-     * @brief The user confirmed deleting their account.
-     * @param currentHash The transport hash of the current password.
-     * @param removeMessages Whether their channel messages go too.
-     * @param removeMetadata Whether nothing may be kept that names them.
-     */
+    /** @brief The user confirmed deleting their account. */
     void accountDeletionRequested(const QString& currentHash, bool removeMessages, bool removeMetadata);
 
     /** @brief The user asked to disconnect from the server, from the foot of the list. */
@@ -181,9 +153,7 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private slots:
-    /**
-     * @brief Picks an image file, then crops it into the preview.
-     */
+    /** @brief Picks an image file, then crops it into the preview. */
     void onChangePictureButtonClicked();
 
     /** @brief Sends the new username and avatar to the server. */
@@ -192,18 +162,10 @@ private slots:
     /** @brief Validates the password fields, then sends the change. */
     void onSavePasswordButtonClicked();
 
-    /**
-     * @brief Sends the new offline-message preference.
-     * @param checked true to have the server hold messages while offline.
-     */
+    /** @brief Sends the new offline-message preference. */
     void onDmMailboxToggled(bool checked);
 
-    /**
-     * @brief Confirms, then asks the server for a fresh set of backup codes.
-     *
-     * Confirmation matters: regenerating invalidates every existing code,
-     * including ones already written down.
-     */
+    /** @brief Confirms, then asks the server for a fresh set of backup codes. */
     /** @brief "Choose…" on Privacy: the holder's own Apoptosis Code, set once the dialog is done. */
     void chooseOwnApoptosisCode();
 
@@ -365,12 +327,7 @@ private:
     /** @brief Redraws the preview label from @ref profilePicture. */
     void updateProfilePicturePreview();
 
-    /**
-     * @brief Builds the Display and Chat sections, applied as they are picked.
-     *
-     * Preferences of this device, not of the account, so they take effect at
-     * once and need no save button or server round trip.
-     */
+    /** @brief Builds the Display and Chat sections, applied as they are picked. */
     void addDeviceSections();
 
     /** @brief Builds Profile's and Security's cards from the form's fields, and the save bar. */
@@ -379,7 +336,7 @@ private:
     /** @brief Gives the cards their headings again after a language switch. */
     void refreshFormCards();
 
-    /** @brief BLOCKED ADDRESSES under Requests from other servers (17g-3b): linked servers' people blocked, with Unblock. */
+    /** @brief BLOCKED ADDRESSES under Requests from other servers: linked servers' people blocked, with Unblock. */
     void rebuildPlexusBlocked();
 
     /** @brief Takes what the profile fields hold now as what is saved. */
@@ -442,7 +399,7 @@ private:
     ToggleSwitch* verifiedOnlySwitch_ = nullptr;
     ToggleSwitch* dmSwitch_ = nullptr;
 
-    /** @brief Requests from other servers (17g-2, board PlexusRequest): who on linked servers may write first. */
+    /** @brief Requests from other servers: who on linked servers may write first. */
     synapsys::ui::SettingsCard* plexusCard_ = nullptr;
     QRadioButton* plexusLinked_ = nullptr;
     QRadioButton* plexusFriends_ = nullptr;
@@ -533,10 +490,6 @@ private:
     /** @brief Refreshes the date and time example line. */
     void refreshDisplayPreview();
 
-    /**
-     * @brief Encodes a pixmap as base64 PNG, ready to send.
-     * @param pixmap The image to encode.
-     * @return The base64 text.
-     */
+    /** @brief Encodes a pixmap as base64 PNG, ready to send. @return The base64 text. */
     QString pixmapToBase64(const QPixmap& pixmap) const;
 };

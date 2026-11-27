@@ -13,10 +13,7 @@
 #include "src/ui/base/PlainText.h"
 
 namespace synapsys::ui {
-    /**
-     * @class ServerListModel
-     * @brief Exposes ServerManager's entries as rows for the server rail.
-     */
+    /** @brief Exposes ServerManager's entries as rows for the server rail. */
     class ServerListModel : public QAbstractListModel {
         Q_OBJECT
     public:
@@ -32,28 +29,18 @@ namespace synapsys::ui {
         /**
          * @brief Builds the model over a saved-server store.
          * @param manager The store to read from, outliving this model.
-         * @param parent Qt parent object.
          */
         explicit ServerListModel(network::ServerManager& manager, QObject* parent = nullptr)
             : QAbstractListModel(parent), manager_(manager) {
         }
 
-        /**
-         * @brief How many servers the model holds.
-         * @param parent Unused; the model is flat.
-         * @return The row count.
-         */
+        /** @brief How many servers the model holds. @return The row count. */
         int rowCount(const QModelIndex& parent = QModelIndex()) const override {
             Q_UNUSED(parent)
             return servers_.size();
         }
 
-        /**
-         * @brief The data for one server and role.
-         * @param index The server wanted.
-         * @param role The data role wanted.
-         * @return The value, or an invalid variant.
-         */
+        /** @brief The data for one server and role. @return The value, or an invalid variant. */
         QVariant data(const QModelIndex& index, int role) const override {
             if (!index.isValid() || index.row() >= servers_.size()) return QVariant();
             const auto& s = servers_.at(index.row());
@@ -68,15 +55,7 @@ namespace synapsys::ui {
             }
         }
 
-        /**
-         * @brief Notes where a server was reached, shown in its tooltip.
-         *
-         * Only kept for a server whose port is automatic; a given one is
-         * where it was reached anyway.
-         *
-         * @param id The entry's identifier.
-         * @param endpoint The host and port connected to, as text.
-         */
+        /** @brief Notes where a server was reached, shown in its tooltip. */
         void setReachedAt(const QString& id, const QString& endpoint) {
             const int row = rowForId(id);
             if (row < 0 || servers_.at(row).port != 0) return;
@@ -92,20 +71,12 @@ namespace synapsys::ui {
             endResetModel();
         }
 
-        /**
-         * @brief The entry behind one row.
-         * @param row The row wanted.
-         * @return The entry, default-constructed if the row is out of range.
-         */
+        /** @brief The entry behind one row. @return The entry, default-constructed if the row is out of range. */
         model::SavedServer at(int row) const {
             return row >= 0 && row < servers_.size() ? servers_.at(row) : model::SavedServer();
         }
 
-        /**
-         * @brief The row holding a given entry.
-         * @param id The entry's identifier.
-         * @return Its row, or -1 if the list does not hold it.
-         */
+        /** @brief The row holding a given entry. @return Its row, or -1 if the list does not hold it. */
         int rowForId(const QString& id) const {
             for (int i = 0; i < servers_.size(); ++i)
                 if (servers_.at(i).id == id) return i;

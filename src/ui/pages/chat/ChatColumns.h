@@ -28,17 +28,10 @@ namespace synapsys::ui {
 
     class PageShade;
 
-    /**
-     * @class ChatColumn
-     * @brief A side column: in the page's row, or over the middle while folded.
-     */
+    /** @brief A side column: in the page's row, or over the middle while folded. */
     class ChatColumn : public QWidget {
         Q_OBJECT
     public:
-        /**
-         * @param name The object name, for the stylesheet.
-         * @param parent The chat page.
-         */
         ChatColumn(const QString& name, QWidget* parent);
 
         /** @return The layout the column's panels go in, top to bottom. */
@@ -79,23 +72,14 @@ namespace synapsys::ui {
         bool floating_ = false;
     };
 
-    /**
-     * @class ChatColumns
-     * @brief Sizes, folds and opens the chat page's two side columns.
-     */
+    /** @brief Sizes, folds and opens the chat page's two side columns. */
     class ChatColumns : public QObject {
         Q_OBJECT
     public:
         /** @brief Which column. */
         enum class Side { Left, Right };
 
-        /**
-         * @brief Puts the columns and the edges between them into the page's row.
-         * @param page The chat page; resizing it folds and unfolds the columns.
-         * @param row The page's row, holding only the middle so far.
-         * @param left The channels column, put before the middle.
-         * @param right The members column, put after it.
-         */
+        /** @brief Puts the columns and the edges between them into the page's row. */
         ChatColumns(QWidget* page, QBoxLayout* row, ChatColumn* left, ChatColumn* right);
 
         /** @return Whether a column is folded away. */
@@ -113,23 +97,13 @@ namespace synapsys::ui {
         /** @brief Closes a folded column that is open. */
         void close();
 
-        /**
-         * @brief Gives the right column the width for a thread, or its usual one.
-         *
-         * A thread is read beside the channel and wants more room than the
-         * members do; each keeps its own width.
-         */
+        /** @brief Gives the right column the width for a thread, or its usual one. */
         void setRightWide(bool wide);
 
         /** @brief Theatre: both columns folded whatever the width, as the streams want the room. */
         void setTheatre(bool on);
 
-        /**
-         * @brief Puts @p lead before the channels column, a gap after it, and keeps it there at every width.
-         *
-         * What it takes is not the columns' room: they fold as if the row were
-         * that much narrower, and the channels open over the middle beside it.
-         */
+        /** @brief Puts @p lead before the channels column, a gap after it, and keeps it there at every width. */
         void setLead(QWidget* lead);
 
         /** @brief Shows or hides the lead; the columns refold for the room it gives or takes. */
@@ -137,11 +111,7 @@ namespace synapsys::ui {
         bool theatre() const { return theatre_; }
 
     signals:
-        /**
-         * @brief A column folded or came back.
-         * @param left Whether the channels are folded.
-         * @param right Whether the members are folded.
-         */
+        /** @brief A column folded or came back. */
         void foldsChanged(bool left, bool right);
 
     protected:
@@ -161,11 +131,7 @@ namespace synapsys::ui {
         /** @brief Starts a drag on a column's edge. */
         void startDrag(Side side);
 
-        /**
-         * @brief Follows a drag on a column's edge.
-         * @param side Whose edge.
-         * @param moved How far the pointer has gone right since the press, in pixels.
-         */
+        /** @brief Follows a drag on a column's edge. */
         void drag(Side side, int moved);
 
         /** @brief Keeps the widths on this device once a drag ends or a width is put back. */

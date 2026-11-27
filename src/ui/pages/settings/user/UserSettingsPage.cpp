@@ -101,12 +101,7 @@ namespace {
     constexpr int kBannerThumbWidth = 96;
     constexpr qreal kBannerThumbRadius = 6;
 
-    /**
-     * @brief A picture cut to fill a thumbnail, its corners rounded; empty for none.
-     * @param picture The picture.
-     * @param size The thumbnail's size.
-     * @param radius Its corners' radius.
-     */
+    /** @brief A picture cut to fill a thumbnail, its corners rounded; empty for none. */
     QPixmap thumbnail(const QPixmap& picture, QSize size, qreal radius) {
         if (picture.isNull()) return QPixmap();
 

@@ -8,7 +8,6 @@
 namespace synapsys::voice::lk {
 
     /**
-     * @class SoundCapture
      * @brief A stream's own sound, read from PipeWire: one program's, or every program's but this app's.
      *
      * One capture node of this app's; the programs' playback streams are

@@ -2,9 +2,6 @@
  * @file ReflexPages.h
  * @brief The pages beside the Reflexes list and editor: test and history, notes and versions, saved values.
  * @author SashexSRB
- *
- * Each asks the ReflexController and shows its answers. What they show came
- * from the server and is drawn as plain text: member names, notes, list lines.
  */
 #pragma once
 
@@ -39,10 +36,7 @@ namespace synapsys::ui::reflexes {
     /** @brief Members to pick: shown name and id. */
     using MemberList = std::function<QVector<QPair<QString, QString>>()>;
 
-    /**
-     * @class HistoryList
-     * @brief Runs, the newest first: when, who set it off, how it went; a run opens to say more and offer what can be done.
-     */
+    /** @brief Runs, the newest first: when, who set it off, how it went; a run opens to say more and offer what can be done. */
     class HistoryList : public QWidget {
         Q_OBJECT
     public:
@@ -70,10 +64,7 @@ namespace synapsys::ui::reflexes {
         QLabel* empty_ = nullptr;
     };
 
-    /**
-     * @class TestPage
-     * @brief "Test and history": a dry run of what the editor shows, and the reflex's last runs.
-     */
+    /** @brief "Test and history": a dry run of what the editor shows, and the reflex's last runs. */
     class TestPage : public QWidget {
         Q_OBJECT
     public:
@@ -104,10 +95,7 @@ namespace synapsys::ui::reflexes {
         HistoryList* history_ = nullptr;
     };
 
-    /**
-     * @class VersionsPage
-     * @brief "Notes and versions": notes for other admins, the last twenty saves, a version compared with now.
-     */
+    /** @brief "Notes and versions": notes for other admins, the last twenty saves, a version compared with now. */
     class VersionsPage : public QWidget {
         Q_OBJECT
     public:
@@ -151,10 +139,7 @@ namespace synapsys::ui::reflexes {
         QJsonArray list_;
     };
 
-    /**
-     * @class ValuesPage
-     * @brief "Saved values": what reflexes remember, and each value's members, changed by hand.
-     */
+    /** @brief "Saved values": what reflexes remember, and each value's members, changed by hand. */
     class ValuesPage : public QWidget {
         Q_OBJECT
     public:
@@ -224,12 +209,7 @@ namespace synapsys::ui::reflexes {
         /** @brief The server list's lines, or a word that there are none; hidden while the table shows. */
         QScrollArea* rowsScroll_ = nullptr;
 
-        /**
-         * @brief Who holds a value, and how much: one row each, drawn as the view scrolls.
-         *
-         * A per-member value can hold every member of the server; a widget
-         * per row was thousands of them, built again on every keystroke.
-         */
+        /** @brief Who holds a value, and how much: one row each, drawn as the view scrolls. */
         QTableView* table_ = nullptr;
         QStandardItemModel* entryModel_ = nullptr;
         QSortFilterProxyModel* found_ = nullptr;

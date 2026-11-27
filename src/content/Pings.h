@@ -2,9 +2,6 @@
  * @file Pings.h
  * @brief What a channel message is to the logged-in account: a mention, a reply, a role's or everyone's ping.
  * @author SashexSRB
- *
- * Shared by the desktop notifications, the sounds and the inbox, so each
- * calls the same message the same thing.
  */
 
 #pragma once
@@ -26,13 +23,7 @@ namespace synapsys::utils {
         quint64 roleId = 0;
     };
 
-    /**
-     * @brief How a message pings @p me.
-     * @param plaintext Its words, opened: a post's body, a media item's title, a message's text.
-     * @param message The message as the server stamped it: which roles it was let ping, and whether everyone.
-     * @param me The account.
-     * @param myRoles Its roles.
-     */
+    /** @brief How a message pings @p me. */
     inline PingOf pingOf(const QString& plaintext, const model::Message& message, quint64 me, const QVector<quint64>& myRoles) {
         // A forward pings nobody: its mentions were someone else's. Only one the server stamped as a forward,
         // though: words that merely begin like one ping as any message does.

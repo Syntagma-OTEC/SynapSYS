@@ -1,8 +1,6 @@
 /**
  * @file HubBanners.h
- * @brief What an open Plexus Hub channel says over the channel page's own list and composer (17g-5, boards HubChannel
- *        and HubOffline): the host-offline banner, the move's banner or notice, why a call cannot be joined
- *        from here, and "History is on <host>" over the list's empty room while none could be fetched.
+ * @brief What an open Plexus Hub channel says over the channel page's own list and composer: the host-offline banner, the move's banner or notice, why a call cannot be joined from here, and "History is on <host>" over the list's empty room while none could be fetched.
  * @author SashexSRB
  */
 

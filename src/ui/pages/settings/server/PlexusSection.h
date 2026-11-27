@@ -34,10 +34,7 @@ class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class PlexusSection
- * @brief The links to other servers, as the server keeps them.
- */
+/** @brief The links to other servers, as the server keeps them. */
 class PlexusSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
@@ -66,7 +63,7 @@ public:
         qint64 sinceMs = 0;
     };
 
-    /** @brief A remote user this server's operator blocked (LINKS_FETCH blockedUsers, 17g-3b). */
+    /** @brief A remote user this server's operator blocked (LINKS_FETCH blockedUsers). */
     struct BlockedUser {
         QString fingerprint;          ///< Their server's, as the server wrote it.
         QString alias;                ///< Their server's link name now, else at the block; may be empty.
@@ -75,10 +72,7 @@ public:
         qint64 sinceMs = 0;
     };
 
-    /**
-     * @brief Builds the section, empty until the server's list comes.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the section, empty until the server's list comes. */
     explicit PlexusSection(QWidget* parent = nullptr);
 
     /**
@@ -88,11 +82,7 @@ public:
      */
     void setAllowed(bool allowed);
 
-    /**
-     * @brief A Plexus frame from the server: an answer to one of this section's requests, or LINKS_CHANGED.
-     * @param magic Which.
-     * @param obj Its payload.
-     */
+    /** @brief A Plexus frame from the server: an answer to one of this section's requests, or LINKS_CHANGED. */
     void onFrame(quint32 magic, const QJsonObject& obj);
 
     /** @brief The connection ended: what was asked gets no answer, and the list is asked for again once back. */
@@ -113,16 +103,13 @@ public:
     /** @return The blocked remote users as last shown. */
     const QVector<BlockedUser>& blockedUsers() const { return blockedUsers_; }
 
-    /** @brief Opens "Block a remote user" (17g-3b). */
+    /** @brief Opens "Block a remote user". */
     void openUserBlock();
 
     /** @return "Block a remote user" while it is open, for the UI harness. */
     QDialog* userBlockDialog() const { return userBlockDialog_.data(); }
 
-    /**
-     * @brief Opens "Block a server" (17h-fix, /plexus block-server): for a linked server by its name, or with an empty
-     *        @p alias for a fingerprint typed in.
-     */
+    /** @brief Opens "Block a server": for a linked server by its name, or with an empty @p alias for a fingerprint typed in. */
     void openServerBlock(const QString& alias = QString());
 
     /** @return "Block a server" while it is open, for the UI harness. */
@@ -132,11 +119,7 @@ public:
     static QString blockedUserShown(const BlockedUser& user);
 
 signals:
-    /**
-     * @brief Something to send to the server: one of the MAGIC_PLEXUS_* client frames.
-     * @param magic Which.
-     * @param body Its payload.
-     */
+    /** @brief Something to send to the server: one of the MAGIC_PLEXUS_* client frames. */
     void requestPlexus(quint32 magic, const QJsonObject& body);
 
     /** @brief The count under the title changed; see countText(). */
@@ -171,11 +154,7 @@ private:
     /** @brief Asks for the list, or once more after the one on its way. */
     void fetch();
 
-    /**
-     * @brief Sends a request about one link and holds its buttons until the answer.
-     * @param magic Which.
-     * @param body Its payload, alias included.
-     */
+    /** @brief Sends a request about one link and holds its buttons until the answer. */
     void sendFor(quint32 magic, const QJsonObject& body);
 
     /** @brief Checks the Add link fields here first, then asks the server. */
@@ -189,18 +168,14 @@ private:
     /** @return What the server's error code means, for a notice. */
     QString errorText(const QString& code) const;
 
-    /** @return Why a PLEXUS_USER_BLOCK was refused, in words (17g-3b); @p alias is the server it named. */
+    /** @return Why a PLEXUS_USER_BLOCK was refused, in words; @p alias is the server it named. */
     QString userBlockErrorText(const QString& code, const QString& alias) const;
 
-    /**
-     * @brief Shows an error under one of the Add link fields, or under the row; clears every other.
-     * @param field 0 name, 1 address, 2 fingerprint, -1 the whole form.
-     * @param text The error; empty to clear them all.
-     */
+    /** @brief Shows an error under one of the Add link fields, or under the row; clears every other. */
     void showAddError(int field, const QString& text);
 
     // --- Building ---
-    /** @brief This server's own card (17h-fix): its name, its whole fingerprint, selectable, and Copy. */
+    /** @brief This server's own card: its name, its whole fingerprint, selectable, and Copy. */
     void buildOwnCard(QVBoxLayout* column);
     void buildAddCard(QVBoxLayout* column);
     void buildTable(QVBoxLayout* column);

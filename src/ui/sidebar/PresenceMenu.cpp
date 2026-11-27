@@ -73,7 +73,7 @@ void popUp(QWidget* parent, const QPoint& globalPos, Presence current, const std
         action->setData(static_cast<int>(p));
     }
 
-    // One's contact link, to start a conversation verified from the first message (17b).
+    // One's contact link, to start a conversation verified from the first message.
     QAction* share = nullptr;
     if (shareContact) {
         menu->addSeparator();

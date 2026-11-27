@@ -7,15 +7,15 @@
  * that made it answers that code with the template's JSON, without signing
  * in. The fetch is kept as narrow as it can be:
  *
- *  - only the code is taken from what the owner pasted, and only letters and
- *    digits make one: the address asked is always the service's own, fixed
- *    here, never one that came in from outside;
- *  - https only, certificates checked, TLS 1.2 or later; no redirect is
- *    followed, no cookie sent or kept, nothing cached, no credentials;
- *  - at most kMaxBytes read, counted as they arrive whatever the answer says
- *    its length is, within a time limit;
- *  - only a 200 answer carrying JSON is taken, and what it holds then goes
- *    through templates::read() like any pasted text.
+ * - only the code is taken from what the owner pasted, and only letters and
+ * digits make one: the address asked is always the service's own, fixed
+ * here, never one that came in from outside;
+ * - https only, certificates checked, TLS 1.2 or later; no redirect is
+ * followed, no cookie sent or kept, nothing cached, no credentials;
+ * - at most kMaxBytes read, counted as they arrive whatever the answer says
+ * its length is, within a time limit;
+ * - only a 200 answer carrying JSON is taken, and what it holds then goes
+ * through templates::read() like any pasted text.
  *
  * The SynapSYS server is never involved: it never contacts the service, and
  * the service never learns its address.
@@ -40,10 +40,7 @@ class QNetworkReply;
 
 namespace synapsys::network {
 
-    /**
-     * @class TemplateFetcher
-     * @brief One fetch at a time; a new one drops the one before it.
-     */
+    /** @brief One fetch at a time; a new one drops the one before it. */
     class TemplateFetcher : public QObject {
         Q_OBJECT
     public:
@@ -68,28 +65,13 @@ namespace synapsys::network {
         /** @brief Builds the fetcher, asking the template service, with a network manager of its own. */
         explicit TemplateFetcher(QObject* parent = nullptr);
 
-        /**
-         * @brief Builds a fetcher that asks other addresses: for tests only.
-         *
-         * Plain http is then allowed, and only to this machine.
-         *
-         * @param endpoints Addresses a code is appended to, in the order they are tried.
-         * @param timeoutMs How long one request may take.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds a fetcher that asks other addresses: for tests only. */
         TemplateFetcher(const QStringList& endpoints, int timeoutMs, QObject* parent = nullptr);
 
-        /**
-         * @brief The template code in a link or in the code itself.
-         * @param text What the owner pasted.
-         * @return The code: 2 to 32 letters and digits; nothing for anything else.
-         */
+        /** @brief The template code in a link or in the code itself. */
         static std::optional<QString> codeFrom(const QString& text);
 
-        /**
-         * @brief Starts fetching a template, dropping any fetch in flight.
-         * @param code A code, as codeFrom() returns one; anything else is refused at once.
-         */
+        /** @brief Starts fetching a template, dropping any fetch in flight. */
         void fetch(const QString& code);
 
         /** @brief Drops the fetch in flight, if any; nothing is reported for it. */
@@ -102,11 +84,7 @@ namespace synapsys::network {
         /** @brief The template's JSON, at most kMaxBytes, not yet read. */
         void fetched(const QByteArray& json);
 
-        /**
-         * @brief Nothing came of it.
-         * @param why What went wrong.
-         * @param retryAfterSeconds For Busy, how long the service asked to wait; 0 when it did not say.
-         */
+        /** @brief Nothing came of it. @p retryAfterSeconds: For Busy, how long the service asked to wait; 0 when it did not say. */
         void failed(TemplateFetcher::Failure why, int retryAfterSeconds);
 
     private:

@@ -20,14 +20,7 @@ class ServerHeader;
 
 namespace synapsys::ui { class SaveBar; }
 
-/**
- * @class ServerProfileSection
- * @brief Edits the profile as the owner sees it, with a preview of the header everyone sees.
- *
- * Nothing is sent until Save changes. The server cleans and bounds what it
- * is sent and makes the picture itself; what it then tells everyone comes
- * back here through setProfile(), and that is what the fields show.
- */
+/** @brief Edits the profile as the owner sees it, with a preview of the header everyone sees. */
 class ServerProfileSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 
@@ -39,13 +32,7 @@ public:
 
     explicit ServerProfileSection(QWidget* parent = nullptr);
 
-    /**
-     * @brief The profile as the server has it now.
-     * @param name Its name, cleaned for showing.
-     * @param motd Its message of the day.
-     * @param stillBase64 Its still picture; empty for none.
-     * @param gifBase64 Its animated picture, once fetched; empty for none or not yet.
-     */
+    /** @brief The profile as the server has it now. */
     void setProfile(const QString& name, const QString& motd, const QString& stillBase64, const QString& gifBase64);
 
     /** @brief The save went through. */

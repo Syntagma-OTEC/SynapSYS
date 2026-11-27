@@ -2,9 +2,6 @@
  * @file PresenceAvatar.h
  * @brief A round avatar with the presence mark set into its corner.
  * @author SashexSRB
- *
- * Shared by every list that shows people beside their picture: the members
- * list, the conversation list, and the profile panel under the channels.
  */
 
 #pragma once
@@ -55,19 +52,7 @@ namespace PresenceAvatar {
         return {};
     }
 
-    /**
-     * @brief Draws a mark into a square, holes and all.
-     *
-     * The holes, the crescent's bite, the bar and the ring's middle, are
-     * either cut out (@p cut, on a painter whose target can be cleared) or
-     * painted in @p hole.
-     *
-     * @param p Where to draw.
-     * @param dot The mark's square.
-     * @param mark Which mark.
-     * @param cut true to cut the holes out; false to fill them with @p hole.
-     * @param hole What the holes are filled with when they are not cut.
-     */
+    /** @brief Draws a mark into a square, holes and all. */
     inline void drawMark(QPainter* p, const QRectF& dot, Mark mark, bool cut, const QColor& hole = QColor()) {
         if (mark == Mark::None) return;
 

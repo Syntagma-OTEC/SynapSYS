@@ -45,10 +45,7 @@ namespace synapsys::ui { class IUserPrompts; }
 
 namespace synapsys::controller {
 
-    /**
-     * @class ComposerAttachments
-     * @brief Prepares, uploads and lists the images attached in the composer.
-     */
+    /** @brief Prepares, uploads and lists the images attached in the composer. */
     class ComposerAttachments : public QObject {
         Q_OBJECT
 
@@ -62,10 +59,7 @@ namespace synapsys::controller {
         /** @brief The largest file the server takes until it has said, as it does at login. */
         static constexpr qint64 kDefaultMaxFileBytes = 25ll * 1024 * 1024;
 
-        /**
-         * @struct Ready
-         * @brief One picture or video that is uploaded, as a message names it.
-         */
+        /** @brief One picture or video that is uploaded, as a message names it. */
         struct Ready {
             bool video = false;
             Attachment image;                   ///< A picture.
@@ -73,67 +67,37 @@ namespace synapsys::controller {
             std::optional<Attachment> poster;   ///< A video's poster, once it is uploaded too.
         };
 
-        /**
-         * @brief Constructs it.
-         * @param editor The composer, whose tray shows the images; null for images
-         *        sent on their own at once, such as a picked GIF, with no tray.
-         * @param transfer Uploads go through this.
-         * @param prompts Tells the user when an image cannot be taken; null to say nothing,
-         *        as for a link preview's picture, which is simply left out.
-         * @param parent Owner.
-         */
+        /** @brief Constructs it. */
         ComposerAttachments(DynQTextEdit* editor, network::AttachmentTransfer* transfer,
                             ui::IUserPrompts* prompts, QObject* parent = nullptr);
 
-        /**
-         * @brief Attaches files from disk: images as images, videos as videos, sounds as sounds, anything else as a file.
-         * @param paths The files.
-         * @param dmPeerId The DM peer they go to, empty for the current channel.
-         */
+        /** @brief Attaches files from disk: images as images, videos as videos, sounds as sounds, anything else as a file. */
         void addFiles(const QStringList& paths, const QString& dmPeerId);
 
         /**
          * @brief Takes pictures and videos only, for a reflex's post: anything else, or a picture too large to be
-         *        shown as one, is refused rather than sent as a file.
+         * shown as one, is refused rather than sent as a file.
          * @param only true for pictures and videos only.
          */
         void setPicturesAndVideosOnly(bool only) { picturesAndVideosOnly_ = only; }
 
-        /**
-         * @brief Attaches a sound, for a media channel: checked as receivers will check it, and its length found.
-         * @param path The sound.
-         * @param coverPath A picture to show for it; empty for none.
-         * @param dmPeerId The DM peer it goes to, empty for the current channel.
-         */
+        /** @brief Attaches a sound, for a media channel: checked as receivers will check it, and its length found. */
         void addSound(const QString& path, const QString& coverPath, const QString& dmPeerId);
 
-        /**
-         * @brief How large a file the server takes, as it said at login.
-         * @param bytes The limit.
-         */
+        /** @brief How large a file the server takes, as it said at login. @p bytes: The limit. */
         void setMaxFileBytes(qint64 bytes) { maxFileBytes_ = bytes > 0 ? bytes : kDefaultMaxFileBytes; }
 
         /** @brief Most the pictures and files of personal notes take on the device, all together. */
         static constexpr qint64 kMaxLocalBytes = 1024LL * 1024 * 1024;
 
-        /**
-         * @brief Keeps what is added here instead of uploading it: for a personal notebook.
-         *
-         * Each gets an id of its own, marked as a note's, and is written to
-         * noteFilesDir() by commitSent(). Change it only while the tray is empty.
-         */
+        /** @brief Keeps what is added here instead of uploading it: for a personal notebook. */
         void setLocal(bool local) { local_ = local; }
         bool isLocal() const { return local_; }
 
         /** @return What the notes' pictures and files take on disk now. */
         static qint64 localBytes();
 
-        /**
-         * @brief Attaches an image that is not a file, such as a pasted one.
-         * @param bytes The image.
-         * @param name A name for it.
-         * @param dmPeerId The DM peer it goes to, empty for the current channel.
-         */
+        /** @brief Attaches an image that is not a file, such as a pasted one. */
         void addData(const QByteArray& bytes, const QString& name, const QString& dmPeerId);
 
         /** @return The first image's thumbnail, once it is prepared; null before. */
@@ -159,7 +123,7 @@ namespace synapsys::controller {
 
         /**
          * @return For a hub's uploads (AttachmentTransfer::hubTarget()), the hash of each blob as sent by the server's id
-         *         for it, which the post signs (protocol 66); empty for anything else.
+         * for it, which the post signs (protocol 66); empty for anything else.
          */
         QHash<QString, QString> blobHashes() const;
 
@@ -172,25 +136,13 @@ namespace synapsys::controller {
         /** @return How many there are, a video and its poster as one. */
         int shownCount() const;
 
-        /**
-         * @brief Takes one off, a video with its poster, and has the server drop what it holds of it.
-         * @param key Its tray key.
-         */
+        /** @brief Takes one off, a video with its poster, and has the server drop what it holds of it. */
         void remove(const QString& key);
 
-        /**
-         * @brief A video's tile: its poster with a play mark on it.
-         * @param poster The poster.
-         * @return It, marked.
-         */
+        /** @brief A video's tile: its poster with a play mark on it. @return It, marked. */
         static QPixmap withPlayMark(const QPixmap& poster);
 
-        /**
-         * @brief The message has gone: keeps this client's copies and empties the tray.
-         * @param dm Whether it went to a DM.
-         * @param persist For a DM, whether the conversation is kept.
-         * @param keepAs The id each copy is kept under, from the server's (a hub's post names its own); none keeps the server's.
-         */
+        /** @brief The message has gone: keeps this client's copies and empties the tray. */
         void commitSent(bool dm, bool persist, const std::function<QString(const QString&)>& keepAs = {});
 
         /** @brief Discards everything attached, and what the server holds of it. */
@@ -199,10 +151,7 @@ namespace synapsys::controller {
         /** @brief Uploads again whatever failed only because the connection went. */
         void retryDisconnected();
 
-        /**
-         * @brief A line for the tray while the message waits for its images.
-         * @param text The line; empty for none.
-         */
+        /** @brief A line for the tray while the message waits for its images. @p text: The line; empty for none. */
         void setWaitingText(const QString& text);
 
     signals:
@@ -215,17 +164,10 @@ namespace synapsys::controller {
         /** @brief Something attached changed: added, prepared, further along, done, failed or taken off. */
         void trayChanged();
 
-        /**
-         * @brief An image could not be uploaded, or not prepared.
-         * @param error What to tell the user.
-         */
+        /** @brief An image could not be uploaded, or not prepared. */
         void uploadFailed(const QString& error);
 
-        /**
-         * @brief The last image waiting to be prepared was refused: nothing is left to upload.
-         *
-         * The refusal was told to the user already. For the one that waits on this tray to go on without it.
-         */
+        /** @brief The last image waiting to be prepared was refused: nothing is left to upload. */
         void lastRefused();
 
     private:

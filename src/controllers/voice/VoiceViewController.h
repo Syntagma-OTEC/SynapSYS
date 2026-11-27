@@ -19,9 +19,8 @@ namespace synapsys::controller {
     class VoiceController;
 
     /**
-     * @class VoiceViewController
      * @brief Shows calls: a voice channel's rooms (a channel's or a hub channel's, through its CallSource), the faces
-     *        under it in the list, the connected panel, one's own mute and deafen, and a person's menu.
+     * under it in the list, the connected panel, one's own mute and deafen, and a person's menu.
      */
     class VoiceViewController : public QObject {
         Q_OBJECT

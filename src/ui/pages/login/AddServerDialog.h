@@ -18,21 +18,11 @@
 #include "src/ui/base/PlainText.h"
 
 namespace synapsys::ui {
-    /**
-     * @class AddServerDialog
-     * @brief Asks for a server's address before it is probed and saved.
-     *
-     * One field: a name or an IP address, with or without a port. Without
-     * one, the server's DNS record or the default port is used each time it
-     * is connected to.
-     */
+    /** @brief Asks for a server's address before it is probed and saved. */
     class AddServerDialog : public QDialog {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the dialog with its address field.
-         * @param parent Parent widget.
-         */
+        /** @brief Builds the dialog with its address field. */
         explicit AddServerDialog(QWidget* parent = nullptr) : QDialog(parent) {
             setWindowTitle(QCoreApplication::translate("AddServerDialog", "dialog.addServer.title"));
             setMinimumWidth(340);
@@ -67,10 +57,7 @@ namespace synapsys::ui {
             layout->addWidget(buttons);
         }
 
-        /**
-         * @brief The address the user entered, once the dialog was accepted.
-         * @return The host, and the port or 0 for automatic.
-         */
+        /** @brief The address the user entered, once the dialog was accepted. @return The host, and the port or 0 for automatic. */
         network::ServerAddress address() const { return address_; }
 
     private:

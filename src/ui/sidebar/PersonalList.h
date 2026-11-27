@@ -16,13 +16,7 @@ class QLabel;
 class QStandardItemModel;
 class QTreeView;
 
-/**
- * @class PersonalList
- * @brief Lists the notebooks, with a way to make one, and says that none of it leaves the device.
- *
- * Names are the user's own, shown as plain text. It only asks: making,
- * renaming, deleting and opening a notebook are NotesController's.
- */
+/** @brief Lists the notebooks, with a way to make one, and says that none of it leaves the device. */
 class PersonalList : public QFrame {
     Q_OBJECT
 
@@ -48,10 +42,7 @@ public:
     /** @brief Marks the notebook on screen; empty for none. */
     void setCurrent(const QString& notebookId);
 
-    /**
-     * @brief What shows when there is nothing to list.
-     * @param locked The notes are not open: made under an account that cannot open them here.
-     */
+    /** @brief What shows when there is nothing to list. */
     void setState(bool locked);
 
     /** @brief Marks My calendar as on screen, or not. */

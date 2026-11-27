@@ -16,10 +16,7 @@ class QListWidget;
 class QListWidgetItem;
 class QPushButton;
 
-/**
- * @class IcsImportDialog
- * @brief Shows the events of a file, each with a box; ChannelCalendarSource makes the ones left ticked.
- */
+/** @brief Shows the events of a file, each with a box; ChannelCalendarSource makes the ones left ticked. */
 class IcsImportDialog : public QDialog {
     Q_OBJECT
 
@@ -32,13 +29,7 @@ public:
         bool    checked = true;
     };
 
-    /**
-     * @param fileName The file's name, as the person knows it.
-     * @param rows The events, in the file's order.
-     * @param leftOut What the file held that is not listed, in words; empty for nothing.
-     * @param colour The colour the events are made in to begin with: an index of model::lists::colourOf().
-     * @param parent The window it opens over.
-     */
+    /** @brief @p leftOut: What the file held that is not listed, in words; empty for nothing. */
     IcsImportDialog(const QString& fileName, const QVector<Row>& rows, const QString& leftOut, int colour, QWidget* parent = nullptr);
 
     /** @return The colour picked, for every event made: an index of model::lists::colourOf(). */

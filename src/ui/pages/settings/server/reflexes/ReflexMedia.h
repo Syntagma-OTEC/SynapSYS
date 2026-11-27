@@ -30,19 +30,11 @@ namespace synapsys::ui::reflexes {
     inline constexpr int kMaxMediaPerStep = 4;
     inline constexpr int kMaxMediaPerReflex = 10;
 
-    /**
-     * @class MediaBox
-     * @brief A post's pictures and videos as tiles: those it had, and those being uploaded.
-     */
+    /** @brief A post's pictures and videos as tiles: those it had, and those being uploaded. */
     class MediaBox : public QWidget {
         Q_OBJECT
     public:
-        /**
-         * @brief Shows what the step shows.
-         * @param ctx The editor around it; its controller says where uploads go.
-         * @param media The step's "media", as the server keeps it.
-         * @param parent Parent widget.
-         */
+        /** @brief Shows what the step shows. */
         MediaBox(EditorContext* ctx, const QJsonArray& media, QWidget* parent = nullptr);
 
         /** @brief Writes the uploaded ones into the step, in the order they are shown. */
@@ -88,9 +80,6 @@ namespace synapsys::ui::reflexes {
         bool refreshQueued_ = false;
     };
 
-    /**
-     * @brief Drops the uploads of every post under a part of the editor that is going, a step or a button.
-     * @param going The part.
-     */
+    /** @brief Drops the uploads of every post under a part of the editor that is going, a step or a button. */
     void discardMedia(QWidget* going);
 }

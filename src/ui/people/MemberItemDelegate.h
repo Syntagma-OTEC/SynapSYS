@@ -10,33 +10,17 @@
 #include "src/ui/base/rows/PresenceAvatar.h"
 #include "src/ui/base/rows/RowDelegate.h"
 
-/**
- * @class MemberItemDelegate
- * @brief Avatar with a presence dot, name, status, and a role pill.
- */
+/** @brief Avatar with a presence dot, name, status, and a role pill. */
 class MemberItemDelegate : public synapsys::ui::RowDelegate {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the delegate.
-     * @param currentUserId The acting account, marked "(you)".
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds the delegate. */
     MemberItemDelegate(qint64 currentUserId, QObject* parent = nullptr);
 
-    /**
-     * @brief Every card is the same height.
-     * @param option Style options for the row.
-     * @param index The member.
-     * @return The size.
-     */
+    /** @brief Every card is the same height. @return The size. */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
-    /**
-     * @brief The name of a role as a pill shows it.
-     * @param role The role.
-     * @return The role's name, translated for the built-in @everyone.
-     */
+    /** @brief The name of a role as a pill shows it. @return The role's name, translated for the built-in @everyone. */
     static QString roleName(const synapsys::model::RoleDef& role);
 
     /** @return A member's mark in the server's lists: banned, online, else the grey not-connected ring. */

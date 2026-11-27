@@ -20,10 +20,7 @@ class QTimer;
 
 namespace synapsys::utils {
 
-    /**
-     * @class AudioProbe
-     * @brief Looks at one local sound, once, and deletes itself when done.
-     */
+    /** @brief Looks at one local sound, once, and deletes itself when done. */
     class AudioProbe : public QObject {
         Q_OBJECT
     public:
@@ -35,11 +32,7 @@ namespace synapsys::utils {
         static constexpr int kTimeoutMs = 8000;
 
     signals:
-        /**
-         * @brief Done, one way or the other.
-         * @param ok Whether it is a sound played here.
-         * @param durationMs Its length; 0 if unknown.
-         */
+        /** @brief Done, one way or the other. @p durationMs: Its length; 0 if unknown. */
         void finished(bool ok, qint64 durationMs);
 
     private:

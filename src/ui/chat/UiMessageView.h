@@ -2,17 +2,6 @@
  * @file UiMessageView.h
  * @brief The list of messages: newest at the bottom, a welcome when there are none.
  * @author SashexSRB
- *
- * Messages sit against the bottom of the list, as a conversation reads, even
- * when there are only a few. While the newest message is in view the list
- * stays on it, whatever changes size above. Where a channel's history
- * starts, its name stands over a line picked at random: above its first
- * message, or alone while there is none. While the first unread message is
- * above what is in view, a bar across the top says so and jumps to it.
- *
- * Opened at a message from the past, the list is detached: it shows that
- * stretch, does not follow the bottom, asks for the next stretch when it is
- * scrolled to its end, and a bar along the bottom leads back to the present.
  */
 
 #pragma once
@@ -28,10 +17,7 @@ class NewMessagesBar;
 class PresentBar;
 class UiMessageDelegate;
 
-/**
- * @class UiMessageView
- * @brief List view for messages, held to the bottom and re-measured whenever a message changes size.
- */
+/** @brief List view for messages, held to the bottom and re-measured whenever a message changes size. */
 class UiMessageView : public QListView {
     Q_OBJECT
 public:
@@ -46,14 +32,11 @@ public:
 
     /**
      * @brief Reads from the top, as a page does, rather than holding a short list against the bottom
-     *        as a conversation does: a forum post with its replies.
+     * as a conversation does: a forum post with its replies.
      */
     void setTopAligned(bool top);
 
-    /**
-     * @brief Builds the view, scrolling by the pixel and held to the bottom.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the view, scrolling by the pixel and held to the bottom. */
     explicit UiMessageView(QWidget* parent = nullptr);
 
     /**
@@ -77,19 +60,13 @@ public:
     /** @return Whether the welcome is shown, above the first message or alone. */
     bool isWelcomeShown() const;
 
-    /**
-     * @brief Takes the model, and follows its "new messages" line.
-     * @param model The message model.
-     */
+    /** @brief Takes the model, and follows its "new messages" line. */
     void setModel(QAbstractItemModel* model) override;
 
     /** @brief Scrolls the "new messages" line to the top, or asks for the history it is in. */
     void jumpToNewMessages();
 
-    /**
-     * @brief Shows a stretch of the past, or the present again.
-     * @param detached true while newer messages exist than those loaded.
-     */
+    /** @brief Shows a stretch of the past, or the present again. */
     void setDetached(bool detached);
 
     /** @return Whether a stretch of the past is shown. */
@@ -115,10 +92,7 @@ signals:
     void markUnreadClicked(const QModelIndex& index);
 
 protected:
-    /**
-     * @brief Re-measures every item after the view changes width.
-     * @param event The resize event.
-     */
+    /** @brief Re-measures every item after the view changes width. */
     void resizeEvent(QResizeEvent* event) override;
 
     /** @brief Alt+click on a message asks for it to be unread again; any other press goes on as usual. */
@@ -127,25 +101,14 @@ protected:
     /** @brief Keeps a list shorter than the view against its bottom. */
     void updateGeometries() override;
 
-    /**
-     * @brief Re-measures the list when a message changes in a way that changes its height.
-     * @param topLeft First changed message.
-     * @param bottomRight Last changed message.
-     * @param roles What changed; empty for everything.
-     */
+    /** @brief Re-measures the list when a message changes in a way that changes its height. */
     void dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight,
                      const QList<int>& roles = QList<int>()) override;
 
-    /**
-     * @brief Paints the messages, or the welcome over an empty channel.
-     * @param event The paint event.
-     */
+    /** @brief Paints the messages, or the welcome over an empty channel. */
     void paintEvent(QPaintEvent* event) override;
 
-    /**
-     * @brief Repaints the welcome in the new language.
-     * @param event The change event.
-     */
+    /** @brief Repaints the welcome in the new language. */
     void changeEvent(QEvent* event) override;
 
 private:
@@ -189,10 +152,7 @@ private:
     /** @brief Space under the newest message, and under the bar while there is one. */
     int bottomGap() const;
 
-    /**
-     * @return Room on the right for the scroll bar while it is hidden, so the messages are
-     * as wide with it as without it.
-     */
+    /** @return Room on the right for the scroll bar while it is hidden, so the messages are as wide with it as without it. */
     int scrollGutter() const;
 
     /** @brief Puts the bar back to the present along the bottom of the list. */

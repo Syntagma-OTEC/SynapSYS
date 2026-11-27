@@ -2,12 +2,6 @@
  * @file CommandForm.h
  * @brief A command being filled in, where the composer is: its name, then a field for each option.
  * @author SashexSRB
- *
- * Each option is a chip of its own: its name, then what is filled in. A
- * member, a role or a channel is picked from a list, a choice from its
- * choices, a number refuses letters, yes or no is a switch. Sending is
- * refused until the required ones are filled; Escape gives the composer back.
- * The server checks every option again by its rules.
  */
 #pragma once
 

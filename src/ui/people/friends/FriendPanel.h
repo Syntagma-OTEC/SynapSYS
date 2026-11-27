@@ -1,7 +1,6 @@
 /**
  * @file FriendPanel.h
- * @brief The selected friend's side panel (17h, board FriendsList): who they are, the private nickname, the hubs shared,
- *        status sharing for a linked server's friend, and Compare safety words, Remove friend and Block.
+ * @brief The selected friend's side panel: who they are, the private nickname, the hubs shared, status sharing for a linked server's friend, and Compare safety words, Remove friend and Block.
  * @author SashexSRB
  */
 
@@ -19,10 +18,7 @@ class QVBoxLayout;
 class ToggleSwitch;
 namespace synapsys::ui { class PersonPicture; }
 
-/**
- * @class FriendPanel
- * @brief Beside the Friends page, in the members list's place; its parts scroll when the window is low.
- */
+/** @brief Beside the Friends page, in the members list's place; its parts scroll when the window is low. */
 class FriendPanel : public QFrame {
     Q_OBJECT
 public:
@@ -31,11 +27,7 @@ public:
 
     explicit FriendPanel(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows @p f.
-     * @param look Their picture and display name.
-     * @param hubs The hubs this account shares with them, by name.
-     */
+    /** @brief Shows @p f. */
     void setFriend(const Friend& f, const Look& look, const QStringList& hubs);
 
     /** @return The friend shown ("<fp>/<userId>"); empty for none. */

@@ -34,10 +34,7 @@ namespace {
     /** @brief How many rows the list shows at most. */
     constexpr int kMaxRows = 50;
 
-    /**
-     * @class SwitcherRowDelegate
-     * @brief A # or @, the name (bold with something new), its category in grey, and a count.
-     */
+    /** @brief A # or @, the name (bold with something new), its category in grey, and a count. */
     class SwitcherRowDelegate : public synapsys::ui::RowDelegate {
     public:
         SwitcherRowDelegate(const QVector<QuickSwitcher::Target>* targets, QObject* parent)
@@ -97,7 +94,7 @@ namespace {
             const QString glyph = t.kind == QuickSwitcher::Target::Kind::Channel ? QStringLiteral("#") : QStringLiteral("@");
             const int glyphW = QFontMetrics(glyphFont).horizontalAdvance(QStringLiteral("#@")) / 2 + 8;
             if (t.kind == QuickSwitcher::Target::Kind::ContactLink || t.kind == QuickSwitcher::Target::Kind::RemoteAddress) {
-                // A contact link pasted in (17b), or someone on a linked server (17g-2): its own mark, not a place's.
+                // A contact link pasted in, or someone on a linked server: its own mark, not a place's.
                 const int side = 16;
                 const QStringView icon = t.kind == QuickSwitcher::Target::Kind::ContactLink ? QStringView(u"link") : QStringView(u"plexus");
                 painter->drawPixmap(QPoint(r.left(), r.top() + (r.height() - side) / 2),
@@ -213,7 +210,7 @@ int QuickSwitcher::score(const QString& name, const QString& typed) {
 }
 
 void QuickSwitcher::refilter() {
-    // A contact link pasted in (17b): the one row is opening it.
+    // A contact link pasted in: the one row is opening it.
     const std::optional<synapsys::network::ContactLink> link = synapsys::network::ContactLink::parse(search_->text());
     if (linkIndex_ >= 0) {
         targets_.removeAt(linkIndex_);
@@ -224,7 +221,7 @@ void QuickSwitcher::refilter() {
         remoteIndex_ = -1;
     }
 
-    // "name@alias" (17g-2): someone on a linked server, written to by looking them up there. The one row.
+    // "name@alias": someone on a linked server, written to by looking them up there. The one row.
     const std::optional<synapsys::network::peer::Address> remote = link ? std::nullopt
                                                                         : synapsys::network::peer::parseAddress(search_->text());
     if (remote) {

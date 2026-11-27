@@ -2,12 +2,6 @@
  * @file EventPanel.h
  * @brief One occurrence of an event, beside its calendar: when, what, who is going, and saying whether one is.
  * @author SashexSRB
- *
- * As the board has it: when it is, its title, who organised it and where,
- * what it says, the three answers with how many gave each, this account's
- * answers to what it asks, where it happens with a way in, its discussion,
- * who is going, and its reminder and export. What
- * is shown comes from the controller; what is done here is only asked for.
  */
 
 #pragma once
@@ -24,10 +18,7 @@ class QVBoxLayout;
 class EventPeople;
 namespace synapsys::ui { class ServerIcon; }
 
-/**
- * @class EventPanel
- * @brief An occurrence of an event, and answering it.
- */
+/** @brief An occurrence of an event, and answering it. */
 class EventPanel : public SidePanel {
     Q_OBJECT
 public:
@@ -78,10 +69,6 @@ public:
         QString deleteText;         ///< The foot's red link; empty for the channel's own.
     };
 
-    /**
-     * @param personal For My calendar: one page, no answers, nobody going, no discussion; where a copy
-     *        of a server's event came from, and the note one was made from.
-     */
     explicit EventPanel(QWidget* parent = nullptr, bool personal = false);
 
     void setData(const Data& data);

@@ -53,10 +53,7 @@ namespace {
     /** @brief The dot on the channels button. */
     constexpr int kMarkSize = 8;
 
-    /**
-     * @class FoldButton
-     * @brief Opens a folded side column; the channels one carries a dot while something there is unread.
-     */
+    /** @brief Opens a folded side column; the channels one carries a dot while something there is unread. */
     class FoldButton : public PanelButton {
     public:
         FoldButton(const QString& svg, QWidget* parent) : PanelButton(svg, QStringLiteral("text-bright"), parent) {}
@@ -226,7 +223,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     navigator_->hide();
     row->addWidget(navigator_, 0, Qt::AlignVCenter);
 
-    // The Friends page's tabs (17h, board FriendsList): in the navigator's place, after the name and a line, 4 px apart.
+    // The Friends page's tabs: in the navigator's place, after the name and a line, 4 px apart.
     friendTabs_ = new synapsys::ui::TabStrip(QStringLiteral("channelBarFriendTabs"), QStringLiteral("channelBarFriendTab"), 4, false, this);
     connect(friendTabs_->group(), &QButtonGroup::idClicked, this, &ChannelBar::friendTabClicked);
     friendTabs_->hide();
@@ -294,19 +291,19 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     call_ = callButton(u"phone", "tooltip.call");
     videoCall_ = callButton(u"camera", "tooltip.videoCall");
 
-    // A linked server's person's profile panel (17g-2b, board PlexusDM), beside the call buttons.
+    // A linked server's person's profile panel, beside the call buttons.
     info_ = callButton(u"info", "tooltip.conversationInfo");
     info_->setObjectName(QStringLiteral("channelBarInfo"));
     info_->setCheckable(true);
     connect(info_, &QToolButton::clicked, this, &ChannelBar::infoClicked);
 
-    // A hub channel's Search (17g-6b), as local channels lead with theirs: the hub's search beside it.
+    // A hub channel's Search, as local channels lead with theirs: the hub's search beside it.
     hubSearch_ = callButton(u"search", "tooltip.hubSearch");
     hubSearch_->setObjectName(QStringLiteral("channelBarInfo"));
     hubSearch_->setCheckable(true);
     connect(hubSearch_, &QToolButton::clicked, this, &ChannelBar::hubSearchClicked);
 
-    // A hub channel's Pinned and Threads (17g-6a): the pins and the threads beside it, the board's Pinned first.
+    // A hub channel's Pinned and Threads: the pins and the threads beside it, the board's Pinned first.
     hubPins_ = callButton(u"pin", "tooltip.hubPinned");
     hubPins_->setObjectName(QStringLiteral("channelBarInfo"));
     hubPins_->setCheckable(true);
@@ -316,13 +313,13 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     hubThreads_->setCheckable(true);
     connect(hubThreads_, &QToolButton::clicked, this, &ChannelBar::hubThreadsClicked);
 
-    // A hub channel's Hub info (17g-5, board HubChannel): the members panel beside it.
+    // A hub channel's Hub info: the members panel beside it.
     hubInfo_ = callButton(u"info", "tooltip.hubInfo");
     hubInfo_->setObjectName(QStringLiteral("channelBarInfo"));
     hubInfo_->setCheckable(true);
     connect(hubInfo_, &QToolButton::clicked, this, &ChannelBar::hubInfoClicked);
 
-    // Add friend, the Friends page's own (17h): a primary button with its plus at the right end, never keeping focus.
+    // Add friend, the Friends page's own: a primary button with its plus at the right end, never keeping focus.
     addFriend_ = new QPushButton(this);
     addFriend_->setObjectName(QStringLiteral("channelBarAddFriend"));
     addFriend_->setCursor(Qt::PointingHandCursor);
@@ -333,7 +330,7 @@ ChannelBar::ChannelBar(QWidget* parent) : QWidget(parent) {
     row->addWidget(addFriend_, 0, Qt::AlignVCenter);
     connect(addFriend_, &QPushButton::clicked, this, &ChannelBar::addFriendClicked);
 
-    // New message, the Messages tab's own (17g-3b): a primary button at the right end that never keeps focus.
+    // New message, the Messages tab's own: a primary button at the right end that never keeps focus.
     newMessage_ = new QPushButton(this);
     newMessage_->setObjectName(QStringLiteral("channelBarNewMessage"));
     newMessage_->setCursor(Qt::PointingHandCursor);
@@ -532,7 +529,7 @@ int ChannelBar::widthFor(bool compact) const {
     if (channelsButton_->isVisible()) add(channelsButton_, 0);
 
     if (!friendTabs_->isHidden()) {
-        // The Friends page (17h): the glyph, the name (not when compact) and the line, then the tabs.
+        // The Friends page: the glyph, the name (not when compact) and the line, then the tabs.
         need += kGlyph + 9 + (compact ? 0 : nameWidthFor(false)) + 2 * kSeparatorGap + 1 + gap + friendTabs_->sizeHint().width() + gap;
     } else if (navigator_->isVisible()) {
         // The glyph, the name (not when compact) and the line, then the navigator, "Today" in it unless compact.
@@ -725,7 +722,7 @@ void ChannelBar::setHub(bool announcement, const QString& channel, const QString
     hubHostKey_ = hostKey;
     hubHostIcon_ = hostIcon;
 
-    // One set of actions (17h-fix): a hub channel uses the right column's controls, as a home channel does; none here.
+    // One set of actions: a hub channel uses the right column's controls, as a home channel does; none here.
     setHubButtons(false);
     setToolTip(synapsys::ui::plainToolTip(name_ + QLatin1Char('\n') + hubChipText()));
     update();
@@ -738,7 +735,7 @@ void ChannelBar::setHubCall(synapsys::model::ChannelType type) {
 }
 
 void ChannelBar::setHubButtons(bool shown) {
-    // Each button on its own: one hidden elsewhere must not leave the others standing (17h-fix).
+    // Each button on its own: one hidden elsewhere must not leave the others standing.
     bool changed = false;
     for (QToolButton* b : { hubSearch_, hubPins_, hubThreads_, hubInfo_ }) {
         if (!shown) b->setChecked(false);
@@ -889,7 +886,7 @@ void ChannelBar::setPath(const QStringList& places) {
 }
 
 void ChannelBar::contextMenuEvent(QContextMenuEvent* event) {
-    // A conversation's header stands for the person in it (17h): their menu.
+    // A conversation's header stands for the person in it: their menu.
     if (shows_ == Shows::Conversation) {
         emit conversationMenuRequested(event->globalPos());
         event->accept();

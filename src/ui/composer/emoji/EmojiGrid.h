@@ -15,10 +15,7 @@
 #include <QString>
 #include <QVector>
 
-/**
- * @class EmojiGrid
- * @brief Sections of emoji or stickers, each under its heading, to pick one from.
- */
+/** @brief Sections of emoji or stickers, each under its heading, to pick one from. */
 class EmojiGrid : public QAbstractScrollArea {
     Q_OBJECT
 public:
@@ -39,11 +36,7 @@ public:
 
     explicit EmojiGrid(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows these sections, from the top.
-     * @param cell The edge of one cell; ignored when @p columns is set.
-     * @param columns How many to a row, each as wide as fits; 0 to fit as many cells as there is room for.
-     */
+    /** @brief Shows these sections, from the top. */
     void setSections(QVector<Section> sections, int cell, int columns = 0);
 
     /** @brief What is said when there are no sections. */

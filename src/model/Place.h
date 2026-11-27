@@ -2,10 +2,6 @@
  * @file Place.h
  * @brief Where the user is: a channel of this server, a conversation, a notebook, or a hub's channel.
  * @author SashexSRB
- *
- * A hub channel carries its full hub key (hubwire::hubKey(), "hostFp/hub"):
- * two hosts can serve a hub with the same id, and a bare id would let their
- * caches meet.
  */
 #pragma once
 

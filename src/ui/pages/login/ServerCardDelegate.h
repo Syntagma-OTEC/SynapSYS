@@ -7,28 +7,15 @@
 
 #include <QStyledItemDelegate>
 
-/**
- * @class ServerCardDelegate
- * @brief Draws one saved server in the server rail.
- */
+/** @brief Draws one saved server in the server rail. */
 class ServerCardDelegate : public QStyledItemDelegate {
     Q_OBJECT
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
 
-    /**
-     * @brief Paints one server card.
-     * @param painter The painter to draw with.
-     * @param option Style options for the row.
-     * @param index The row being drawn.
-     */
+    /** @brief Paints one server card. */
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 
-    /**
-     * @brief The height and width one card needs.
-     * @param option Style options for the row.
-     * @param index The row being measured.
-     * @return The suggested size.
-     */
+    /** @brief The height and width one card needs. @return The suggested size. */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 };

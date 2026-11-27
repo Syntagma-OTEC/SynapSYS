@@ -37,11 +37,7 @@
 namespace synapsys::ui::reflexes {
 
     namespace {
-        /**
-         * @brief The steps built by the load going on, in every list under it, so one budget covers them all.
-         *
-         * Loads run on the GUI thread, one at a time; a list built inside a step card is part of its parent's.
-         */
+        /** @brief The steps built by the load going on, in every list under it, so one budget covers them all. */
         int gLoadDepth = 0;
         int gLoaded = 0;
 

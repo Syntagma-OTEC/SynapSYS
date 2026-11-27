@@ -20,10 +20,7 @@ class QBoxLayout;
 class QLabel;
 class QPushButton;
 
-/**
- * @class RecoveryDetailsPage
- * @brief Shows an account's recovery details once, and offers to save them to a file.
- */
+/** @brief Shows an account's recovery details once, and offers to save them to a file. */
 class RecoveryDetailsPage : public synapsys::ui::Page {
     Q_OBJECT
 public:
@@ -38,20 +35,12 @@ public:
     /** @return The key the page is opened under; a newer set replaces an older one still open. */
     static QString pageKey() { return QStringLiteral("recoveryDetails"); }
 
-    /**
-     * @brief Builds the page.
-     * @param occasion Why the details are shown.
-     * @param accountId The account id; empty to leave it out.
-     * @param backupCodes The plaintext backup codes.
-     * @param mnemonic The seed phrase; empty to leave it out.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page. @p accountId: The account id; empty to leave it out. @p mnemonic: The seed phrase; empty to leave it out. */
     RecoveryDetailsPage(Occasion occasion, const QString& accountId, const QStringList& backupCodes,
                         const QStringList& mnemonic, QWidget* parent = nullptr);
 
     /**
      * @brief Asks for a path and writes recovery details to it, owner-only and whole or not at all.
-     * @param parent What the file dialog and notices open over.
      * @param codesOnly Only a new set of backup codes, without the ID and the phrase.
      * @param accountId The account ID; empty to leave it out.
      * @param backupCodes The backup codes.
@@ -60,10 +49,7 @@ public:
     static void saveDetails(QWidget* parent, bool codesOnly, const QString& accountId,
                             const QStringList& backupCodes, const QStringList& mnemonic);
 
-    /**
-     * @brief A line said first, above the warning: why the old codes stopped working.
-     * @param line The line, already translated; plain text (it can hold a device's name).
-     */
+    /** @brief A line said first, above the warning: why the old codes stopped working. */
     void setLeadLine(const QString& line);
 
 protected:

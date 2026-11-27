@@ -1,11 +1,7 @@
 /**
  * @file MediaDock.h
- * @brief A bar showing what the sound queue plays, and its buttons: along a media channel's foot, in a message's card,
- *        or in the sidebar while one is elsewhere.
+ * @brief A bar showing what the sound queue plays, and its buttons: along a media channel's foot, in a message's card, or in the sidebar while one is elsewhere.
  * @author SashexSRB
- *
- * It holds no player: every bar shows the one queue (SoundQueue), so they
- * all say the same, and what one does the others show.
  */
 
 #pragma once
@@ -18,10 +14,7 @@ class QPushButton;
 class QSlider;
 class SoundQueue;
 
-/**
- * @class MediaDock
- * @brief One view of the sound queue.
- */
+/** @brief One view of the sound queue. */
 class MediaDock : public QFrame {
     Q_OBJECT
 public:

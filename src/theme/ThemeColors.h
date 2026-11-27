@@ -18,48 +18,26 @@
 
 namespace synapsys::theme {
 
-    /**
-     * @class ThemeColors
-     * @brief The palette of the theme in use; ThemeManager fills it on every switch.
-     */
+    /** @brief The palette of the theme in use; ThemeManager fills it on every switch. */
     class ThemeColors : public QObject {
         Q_OBJECT
     public:
         /** @return The one instance. */
         static ThemeColors& instance();
 
-        /**
-         * @brief One role's colour.
-         * @param role A palette role, as the palette files name it ("hover-surface").
-         * @return Its colour; the dark default for a role that is not there.
-         */
+        /** @brief One role's colour. @return Its colour; the dark default for a role that is not there. */
         QColor color(const QString& role) const;
 
-        /**
-         * @brief A surface's colour, as see-through as the panels currently are.
-         *
-         * Surfaces sit on panels, and panels sit on the wallpaper when there
-         * is one: this is what a hand-painted surface should use so it stays
-         * in step with them.
-         *
-         * @param role A palette role.
-         * @return The colour, its alpha scaled by surfaceOpacity().
-         */
+        /** @brief A surface's colour, as see-through as the panels currently are. */
         QColor surface(const QString& role) const;
 
         /** @return How opaque panels are, from 0 to 1; 1 without a wallpaper. */
         qreal surfaceOpacity() const { return surfaceOpacity_; }
 
-        /**
-         * @brief Replaces the palette and tells everyone.
-         * @param palette Role to #RRGGBB or #AARRGGBB, already validated.
-         */
+        /** @brief Replaces the palette and tells everyone. */
         void setPalette(const QHash<QString, QString>& palette);
 
-        /**
-         * @brief Sets how opaque panels are, and tells everyone.
-         * @param opacity From 0 to 1.
-         */
+        /** @brief Sets how opaque panels are, and tells everyone. @p opacity: From 0 to 1. */
         void setSurfaceOpacity(qreal opacity);
 
     signals:

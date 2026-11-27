@@ -1,10 +1,6 @@
 /**
  * @file VoiceRoomDialog.h
  * @brief A voice channel room's settings, for a new room or one that is there (board VCVoiceRoom).
- *
- * Name, people limit, who can join (everyone who may connect, or some roles,
- * shown as a tag on the room), and push to talk only. Deleting a room is here
- * too; its people go to the lobby.
  */
 
 #pragma once
@@ -24,10 +20,7 @@ class QWidget;
 class RoleChips;
 class ToggleSwitch;
 
-/**
- * @class VoiceRoomDialog
- * @brief Asks for a room's settings; accepted to save, done(kDeleted) to delete it.
- */
+/** @brief Asks for a room's settings; accepted to save, done(kDeleted) to delete it. */
 class VoiceRoomDialog : public QDialog {
     Q_OBJECT
 public:
@@ -53,14 +46,6 @@ public:
         bool temporary = false;  ///< A new room: made temporary, when the form offered it.
     };
 
-    /**
-     * @param channelName The channel the room is in, to say so.
-     * @param values What it holds now; for a new room, the channel's defaults.
-     * @param isNew Whether it is a new room (no Delete).
-     * @param temporary Whether it is, or will be, a temporary room, to say so.
-     * @param canDelete Whether Delete room is offered.
-     * @param offerTemporary Whether a new room may be made temporary with a switch (for those who manage the channel).
-     */
     VoiceRoomDialog(synapsys::session::ClientSession* session, const QString& channelName, const Values& values,
                     bool isNew, bool temporary, bool canDelete, bool offerTemporary = false, QWidget* parent = nullptr);
 

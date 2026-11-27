@@ -42,21 +42,10 @@ namespace MathFormula {
     /** @brief Deepest nesting of groups rendered. */
     inline constexpr int kMaxDepth = 24;
 
-    /**
-     * @brief Whether a formula may be handed to the parser at all.
-     * @param tex The LaTeX, as written.
-     * @return false for anything too long, too deep, unbalanced, or using a refused command.
-     */
+    /** @brief Whether a formula may be handed to the parser at all. */
     bool acceptable(const QString& tex);
 
-    /**
-     * @brief Lays a formula out.
-     * @param tex The LaTeX.
-     * @param pixelSize The text size, in pixels, it sits among.
-     * @param colour Its colour.
-     * @param display Display style, as a block of its own, or text style, inline.
-     * @return The formula, or null if it is refused or does not parse.
-     */
+    /** @brief Lays a formula out. @return The formula, or null if it is refused or does not parse. */
     Handle render(const QString& tex, qreal pixelSize, const QColor& colour, bool display);
 
     /** @return The formula's width and full height, in pixels. */
@@ -65,19 +54,10 @@ namespace MathFormula {
     /** @return How far the formula reaches below its baseline, in pixels. */
     qreal descent(const Handle& formula);
 
-    /**
-     * @brief Draws a formula.
-     * @param painter Where to.
-     * @param formula What.
-     * @param topLeft The top-left corner of its box.
-     */
+    /** @brief Draws a formula. */
     void paint(QPainter* painter, const Handle& formula, const QPointF& topLeft);
 
-    /**
-     * @brief The formula as an inline SVG element, for a saved conversation.
-     * @param formula What.
-     * @return The <svg> element, sized in pixels; empty if the formula is null.
-     */
+    /** @brief The formula as an inline SVG element, for a saved conversation. */
     QByteArray toSvg(const Handle& formula);
 
 }

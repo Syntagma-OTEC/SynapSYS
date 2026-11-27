@@ -49,13 +49,7 @@ namespace {
             std::memcpy(out.data() + start + std::size_t(y) * std::size_t(rowBytes), src + qsizetype(y) * srcStride, std::size_t(rowBytes));
     }
 
-    /**
-     * @brief Packs a captured frame for the SDK with as little work as possible.
-     *
-     * 32-bit RGB and YUV frames are copied as they are (the SDK makes I420 of
-     * them itself); only frames that must shrink are scaled. toImage() is the
-     * last resort: it goes through Qt's rendering and costs a lot without a GPU.
-     */
+    /** @brief Packs a captured frame for the SDK with as little work as possible. */
     bool pack(QVideoFrame frame, const QSize& box, const QRect& crop, Packed& out) {
         using PF = QVideoFrameFormat::PixelFormat;
         const QRect part = crop.isEmpty() ? QRect(QPoint(0, 0), frame.size()) : crop;

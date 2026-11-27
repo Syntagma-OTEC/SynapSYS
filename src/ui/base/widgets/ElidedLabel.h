@@ -13,16 +13,12 @@
 
 #include <QLabel>
 
-/**
- * @class ElidedLabel
- * @brief A label that shrinks below its text, an ellipsis at the end of what is cut.
- */
+/** @brief A label that shrinks below its text, an ellipsis at the end of what is cut. */
 class ElidedLabel : public QLabel {
 public:
     /**
      * @brief An empty label, its text always plain: it is cut by characters, which would break markup, and what
-     *        it shows is usually someone's own words, as a name.
-     * @param parent Parent widget.
+     * it shows is usually someone's own words, as a name.
      */
     explicit ElidedLabel(QWidget* parent = nullptr) : QLabel(parent) { setTextFormat(Qt::PlainText); }
 

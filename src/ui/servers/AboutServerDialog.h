@@ -2,21 +2,13 @@
  * @file AboutServerDialog.h
  * @brief About this server: who it is, and what its owner can do with Apoptosis Codes.
  * @author SashexSRB
- *
- * Opened from the server header's menu, and from "What this means" on the
- * register screen before anyone joins. Members are told whether the codes are
- * armed, that the owner's Second Apoptosis can erase the whole server, and what
- * no code can reach: messages already on other people's devices.
  */
 
 #pragma once
 
 #include <QDialog>
 
-/**
- * @class AboutServerDialog
- * @brief The server's badge, name and address, its welcome message, and an APOPTOSIS card.
- */
+/** @brief The server's badge, name and address, its welcome message, and an APOPTOSIS card. */
 class AboutServerDialog : public QDialog {
     Q_OBJECT
 

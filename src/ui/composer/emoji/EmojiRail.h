@@ -11,10 +11,7 @@
 #include <QVector>
 #include <QWidget>
 
-/**
- * @class EmojiRail
- * @brief One icon per section, the one being looked at marked; a click goes to it.
- */
+/** @brief One icon per section, the one being looked at marked; a click goes to it. */
 class EmojiRail : public QWidget {
     Q_OBJECT
 public:

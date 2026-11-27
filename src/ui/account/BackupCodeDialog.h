@@ -1,20 +1,7 @@
 /**
  * @file BackupCodeDialog.h
- * @brief "Use a backup code": one code typed on the link page, to recover the account here (17d-3).
+ * @brief "Use a backup code": one code typed on the link page, to recover the account here.
  * @author SashexSRB
- *
- * The pop-up shell of the device pop-ups: title with the cross, what it does,
- * the code field (as the login page's recovery form reads a code), why the
- * last try did not go through, Cancel / Continue. Continue spends the code
- * (CodeRecoveryController::openWithCode()); once the code opened its wrap
- * the pop-up closes and the link page shows the account being restored.
- * A wrong code, codes from before recovery on any device, or too many tries
- * are said in the pop-up, above the buttons.
- *
- * The account's list is fetched as the pop-up opens: when it is full, a line
- * says the device used longest ago makes room, and, without a password
- * sign-in to use, the password field of the removal pop-up follows the code
- * (the rest of that removal takes it).
  */
 
 #pragma once
@@ -30,18 +17,11 @@ class QPushButton;
 namespace synapsys::controller { class CodeRecoveryController; }
 namespace synapsys::ui { class SecretField; }
 
-/**
- * @class BackupCodeDialog
- * @brief Takes one backup code and starts the recovery with it.
- */
+/** @brief Takes one backup code and starts the recovery with it. */
 class BackupCodeDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the pop-up.
-     * @param recovery The recovery it starts.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the pop-up. */
     explicit BackupCodeDialog(synapsys::controller::CodeRecoveryController* recovery, QWidget* parent = nullptr);
 
     /** @brief The code typed goes with the pop-up. */

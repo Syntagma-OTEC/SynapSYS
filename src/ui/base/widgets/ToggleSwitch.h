@@ -7,10 +7,7 @@
 
 #include <QAbstractButton>
 
-/**
- * @class ToggleSwitch
- * @brief A checkable button drawn as a switch. Space and a click flip it, as any button.
- */
+/** @brief A checkable button drawn as a switch. Space and a click flip it, as any button. */
 class ToggleSwitch : public QAbstractButton {
     Q_OBJECT
 public:

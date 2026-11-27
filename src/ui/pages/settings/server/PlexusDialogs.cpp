@@ -175,7 +175,7 @@ void PlexusUserBlockDialog::submit() {
     emit submitted(*body);
 }
 
-// --- Block a server (17h-fix) -----------------------------------------------------------------------------------
+// --- Block a server -----------------------------------------------------------------------------------
 
 PlexusServerBlockDialog::PlexusServerBlockDialog(const QString& alias, const QString& fingerprint, const QStringList& refused,
                                                  QWidget* parent)

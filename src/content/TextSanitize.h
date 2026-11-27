@@ -18,15 +18,7 @@
 
 namespace synapsys::text {
 
-    /**
-     * @brief Whether a code point breaks or controls a line.
-     *
-     * The C0 and C1 controls (CR, LF, tab and U+0085 among them), and the
-     * line and paragraph separators U+2028 and U+2029.
-     *
-     * @param c The code point.
-     * @return true for a control.
-     */
+    /** @brief Whether a code point breaks or controls a line. @return true for a control. */
     inline bool isLineControl(char32_t c) {
         return c < 0x20 || (c >= 0x7F && c <= 0x9F) || c == 0x2028 || c == 0x2029;
     }
@@ -45,13 +37,7 @@ namespace synapsys::text {
         return QChar::category(c) == QChar::Other_Format;
     }
 
-    /**
-     * @brief Cuts text to at most a number of code points, never through a surrogate pair.
-     * @param text The text.
-     * @param maxCodePoints The most it may hold.
-     * @param truncated Set to true if anything was cut; may be null.
-     * @return The text, or as much of it as fits.
-     */
+    /** @brief Cuts text to at most a number of code points, never through a surrogate pair. @return The text, or as much of it as fits. */
     inline QString leftCodePoints(const QString& text, qsizetype maxCodePoints, bool* truncated = nullptr) {
         if (truncated) *truncated = false;
         qsizetype units = 0, points = 0;
@@ -67,14 +53,7 @@ namespace synapsys::text {
         return text;
     }
 
-    /**
-     * @brief Text as one line: controls and separators become a space, format characters go.
-     *
-     * Nothing else changes; spaces are kept as they are.
-     *
-     * @param text The text as it came.
-     * @return The same text with every control replaced and every format character removed.
-     */
+    /** @brief Text as one line: controls and separators become a space, format characters go. */
     inline QString withoutControls(const QString& text) {
         QString out;
         out.reserve(text.size());
@@ -94,27 +73,12 @@ namespace synapsys::text {
         return out;
     }
 
-    /**
-     * @brief A name as it may be shown: one line, nothing invisible, runs of space as one, trimmed and capped.
-     * @param text The name as a server or a person sent it.
-     * @param maxCodePoints The most it may hold once cleaned.
-     * @return The cleaned name, possibly empty.
-     */
+    /** @brief A name as it may be shown: one line, nothing invisible, runs of space as one, trimmed and capped. */
     inline QString displayName(const QString& text, qsizetype maxCodePoints) {
         return leftCodePoints(withoutControls(text).simplified(), maxCodePoints).trimmed();
     }
 
-    /**
-     * @brief Text of several lines as it may be shown: its own line breaks kept, nothing else that breaks or hides.
-     *
-     * For a bio and the like, where a line break is the writer's. Every
-     * line is cleaned as withoutControls() cleans one, and the whole is
-     * capped.
-     *
-     * @param text The text as a server or a person sent it.
-     * @param maxCodePoints The most it may hold once cleaned.
-     * @return The cleaned text, lines joined by '\n'.
-     */
+    /** @brief Text of several lines as it may be shown: its own line breaks kept, nothing else that breaks or hides. */
     inline QString withoutControlsKeepingLines(const QString& text, qsizetype maxCodePoints) {
         QString unified = text;
         unified.replace(QLatin1String("\r\n"), QLatin1String("\n"));
@@ -135,11 +99,7 @@ namespace synapsys::text {
     /** @brief The longest server name shown anywhere, in code points. */
     inline constexpr qsizetype kServerNameMax = 64;
 
-    /**
-     * @brief A server's name as it may be shown or kept.
-     * @param name As the server advertised it, or as it was saved.
-     * @return The name, cleaned and capped at kServerNameMax.
-     */
+    /** @brief A server's name as it may be shown or kept. @return The name, cleaned and capped at kServerNameMax. */
     inline QString serverName(const QString& name) {
         return displayName(name, kServerNameMax);
     }

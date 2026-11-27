@@ -18,7 +18,6 @@ class QTimer;
 namespace synapsys::voice {
 
     /**
-     * @class VoiceTunnel
      * @brief Carries the media server's signalling over TLS to a pinned certificate.
      *
      * The LiveKit SDK checks a wss:// certificate against the system's
@@ -108,11 +107,7 @@ namespace synapsys::voice {
         /** @return The Host line's value for @p url: host, and the port unless it is 443. */
         static QByteArray hostHeader(const QUrl& url);
 
-        /**
-         * @brief @p head (a request head, up to and including its blank line) with its Host line set to @p host.
-         * @param token When not empty, the request's path must start with "/" and it, and loses it.
-         * @return Empty when @p head is not a GET request head, or its path lacks @p token.
-         */
+        /** @brief @p head (a request head, up to and including its blank line) with its Host line set to @p host. */
         static QByteArray rewriteHost(const QByteArray& head, const QByteArray& host, const QByteArray& token = {});
 
         /**

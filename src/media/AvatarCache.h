@@ -24,7 +24,6 @@
 #include <QString>
 
 /**
- * @class AvatarCache
  * @brief Decodes, scales, and circle-masks avatar images, cached by key and size.
  *
  * The circular mask is baked into the cached pixmap at decode time rather than
@@ -38,10 +37,7 @@ class AvatarCache : public QObject {
     Q_OBJECT
 
 public:
-    /**
-     * @brief The process-wide cache.
-     * @return The single instance.
-     */
+    /** @brief The process-wide cache. @return The single instance. */
     static AvatarCache& instance();
 
     /**
@@ -63,18 +59,10 @@ public:
     static constexpr int kMaxAnimations = 16;
 
 signals:
-    /**
-     * @brief Fired on the GUI thread once a decode finishes.
-     * @param key The avatar that is now current in the cache.
-     */
+    /** @brief Fired on the GUI thread once a decode finishes. */
     void avatarReady(const QString& key);
 
-    /**
-     * @brief Animated avatars have moved on a frame.
-     *
-     * At most every few dozen milliseconds, whatever they play at: whatever
-     * draws avatars and should show them moving redraws on it.
-     */
+    /** @brief Animated avatars have moved on a frame. */
     void framesAdvanced();
 
     /**
@@ -88,10 +76,7 @@ signals:
     void framesAdvancedFor(const QSet<QString>& keys);
 
 private:
-    /**
-     * @struct Entry
-     * @brief One cached pixmap and the source it was decoded from.
-     */
+    /** @brief One cached pixmap and the source it was decoded from. */
     struct Entry {
         QString source;           ///< The base64 this pixmap came from, to detect changes.
         QPixmap pixmap;           ///< The decoded, scaled, masked image; the first frame of an animation.
@@ -115,13 +100,7 @@ private:
     /** @brief Private: the cache is reached through instance(). */
     AvatarCache();
 
-    /**
-     * @brief Queues an off-thread decode unless one is already in flight.
-     * @param cacheKey The key and size combined, as stored in @ref m_cache.
-     * @param key Identifies the avatar, normally its content hash.
-     * @param base64Source The image to decode.
-     * @param size Edge length in pixels.
-     */
+    /** @brief Queues an off-thread decode unless one is already in flight. */
     void requestDecode(const QString& cacheKey, const QString& key,
                         const QString& base64Source, int size);
 
@@ -140,27 +119,14 @@ private:
     /** @brief Scales an image to fill a square and bakes in the circular mask. */
     static QImage maskToCircle(const QImage& image, int size);
 
-    /**
-     * @brief The current frame of an animated avatar, starting it if it is not playing.
-     * @return Null if it cannot be played.
-     */
+    /** @brief The current frame of an animated avatar, starting it if it is not playing. @return Null if it cannot be played. */
     QPixmap animatedFrame(const QString& key, const QString& base64Source, int size);
 
     /** @brief Lets go of animations nobody has drawn in a moment. */
     void sweepAnimations();
 
 public:
-    /**
-     * @brief Decodes image bytes that came from the network, and nothing else.
-     *
-     * PNG, format sniffing off and a size ceiling; or a GIF, whose first frame
-     * comes from ImagePrep::decode() under the animation limits, on a canvas
-     * no larger than PictureMovie::kMaxCanvas. Avatars and server icons are
-     * bytes another party chose, and this is the one place they meet a codec.
-     *
-     * @param bytes The image data.
-     * @return The image, null if it is neither within limits.
-     */
+    /** @brief Decodes image bytes that came from the network, and nothing else. @return The image, null if it is neither within limits. */
     static QImage decodeUntrusted(const QByteArray& bytes);
 
 private:

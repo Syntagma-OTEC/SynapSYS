@@ -25,15 +25,7 @@ namespace {
     constexpr int kCardsSideBySide = 640;
     constexpr int kIdBesideButton = 460;
 
-    /**
-     * @brief A card of one kind of secret: heading, what it is for, and the values in two columns.
-     * @param heading Filled with the heading, to be retranslated.
-     * @param info Filled with the explanation, likewise.
-     * @param values The codes or the words.
-     * @param numbered true to number them, as the words of a phrase are.
-     * @param parent The page's content.
-     * @return The card.
-     */
+    /** @brief A card of one kind of secret: heading, what it is for, and the values in two columns. @return The card. */
     QFrame* secretCard(QLabel*& heading, QLabel*& info, const QStringList& values, bool numbered, QWidget* parent) {
         auto* card = new QFrame(parent);
         card->setObjectName("recoveryCard");

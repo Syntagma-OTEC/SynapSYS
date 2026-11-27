@@ -2,11 +2,6 @@
  * @file ReflexLook.h
  * @brief How a reflex's post looks beyond its words: its pictures and videos, plain or as a card, and the buttons under it.
  * @author SashexSRB
- *
- * A card has a title, labelled fields and a footer, all with values, a
- * colour down its side, and a bar for a number out of another. Each button
- * says who may press it and holds steps of its own, which run as whoever
- * pressed it. Everything here is checked again by the server on save.
  */
 #pragma once
 
@@ -30,10 +25,7 @@ namespace synapsys::ui::reflexes {
 
     class MediaBox;
 
-    /**
-     * @class LookEditor
-     * @brief Under a post's or a reply's words: its style, a card's parts, and its buttons.
-     */
+    /** @brief Under a post's or a reply's words: its style, a card's parts, and its buttons. */
     class LookEditor : public QWidget {
         Q_OBJECT
     public:

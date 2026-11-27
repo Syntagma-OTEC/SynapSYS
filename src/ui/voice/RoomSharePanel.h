@@ -14,14 +14,7 @@ class StreamGrid;
 
 namespace synapsys::voice { class VideoFrames; }
 
-/**
- * @class RoomSharePanel
- * @brief The screen shared in one's voice room, while one watches it (board VSWatch).
- *
- * Takes the rooms panel's place: Back to rooms, the room with how many are
- * in it and how many watch, its faces with the speaking ring, then the
- * picture as one large tile (its sound and its menu painted on it).
- */
+/** @brief The screen shared in one's voice room, while one watches it (board VSWatch). */
 class RoomSharePanel : public QFrame {
     Q_OBJECT
 
@@ -30,11 +23,6 @@ public:
 
     void setFrames(synapsys::voice::VideoFrames* frames);
 
-    /**
-     * @param roomName The room, as its people see it (the lobby's name for the lobby).
-     * @param facts What follows it: how many are in it and how many watch.
-     * @param faces Who is in it.
-     */
     void setRoom(const QString& roomName, const QString& facts, const QVector<CallFace>& faces);
 
     /** @brief The shared screen; a view without a person shows none. */

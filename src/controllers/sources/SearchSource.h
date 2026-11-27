@@ -1,8 +1,6 @@
 /**
  * @file SearchSource.h
- * @brief Where the search panel's query runs: this server's channels (HomeSearchSource), the open conversation
- *        (ConversationSearchSource), or an open Plexus Hub's host (HubUiController's). SearchController reads the panel
- *        and shows what the place's source finds.
+ * @brief Where the search panel's query runs: this server's channels (HomeSearchSource), the open conversation (ConversationSearchSource), or an open Plexus Hub's host (HubUiController's). SearchController reads the panel and shows what the place's source finds.
  * @author SashexSRB
  */
 

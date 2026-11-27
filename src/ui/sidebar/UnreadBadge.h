@@ -20,17 +20,8 @@ namespace UnreadBadge {
     /** @brief Channel rows: how many of those messages mention the logged-in account. */
     constexpr int ChannelMentionCountRole = Qt::UserRole + 21;
 
-    /**
-     * @brief Paints a count pill at the right-hand end of a row.
-     * @param painter The painter.
-     * @param row The row's rectangle.
-     * @param count The number to show; past 99 it reads "99+".
-     * @param baseFont The row's font, which the pill's is derived from.
-     */
-    /**
-     * @brief How much of a row's right end the pill takes, gap included.
-     * @return 0 when there is no pill.
-     */
+    /** @brief Paints a count pill at the right-hand end of a row. */
+    /** @brief How much of a row's right end the pill takes, gap included. @return 0 when there is no pill. */
     inline int width(const QRect& row, int count, const QFont& baseFont) {
         if (count <= 0) return 0;
         QFont f = baseFont;

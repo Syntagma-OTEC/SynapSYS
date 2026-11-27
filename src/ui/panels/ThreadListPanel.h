@@ -2,10 +2,6 @@
  * @file ThreadListPanel.h
  * @brief A channel's threads, in the right-hand column: the most recently active first.
  * @author SashexSRB
- *
- * Each with its name, how much has been said in it and when last, and a mark
- * on those the account follows. A click opens it; the button at the top
- * starts a new one. The rest comes a page at a time as the list is scrolled.
  */
 
 #pragma once

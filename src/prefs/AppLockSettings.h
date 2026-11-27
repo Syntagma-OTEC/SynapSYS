@@ -26,11 +26,7 @@ namespace synapsys::utils::appLock {
     /** @brief The longest wait between two tries, in seconds. */
     inline constexpr int kMaxWaitSeconds = 15 * 60;
 
-    /**
-     * @brief How long the next try has to wait after some wrong passwords in a row.
-     * @param wrongTries Wrong passwords since the last right one.
-     * @return 0 up to kFreeTries, then 5 seconds, doubling with each wrong one, at most kMaxWaitSeconds.
-     */
+    /** @brief How long the next try has to wait after some wrong passwords in a row. */
     inline int waitSeconds(int wrongTries) {
         if (wrongTries <= kFreeTries) return 0;
 
@@ -41,31 +37,15 @@ namespace synapsys::utils::appLock {
         return seconds > kMaxWaitSeconds ? kMaxWaitSeconds : seconds;
     }
 
-    /**
-     * @brief Whether the lock is on for an account.
-     * @param accountId The account.
-     * @return false for an id that is not shaped like one.
-     */
+    /** @brief Whether the lock is on for an account. @return false for an id that is not shaped like one. */
     bool enabled(const QString& accountId);
 
-    /**
-     * @brief After how many idle minutes the app locks.
-     * @param accountId The account.
-     * @return One of kIdleChoices; 0 when it only locks at the start.
-     */
+    /** @brief After how many idle minutes the app locks. @return One of kIdleChoices; 0 when it only locks at the start. */
     int idleMinutes(const QString& accountId);
 
-    /**
-     * @brief Saves the lock's settings for an account.
-     * @param accountId The account; nothing is saved for an id not shaped like one.
-     * @param on Whether the lock is on.
-     * @param minutes The idle time; anything not in kIdleChoices is kDefaultIdleMinutes.
-     */
+    /** @brief Saves the lock's settings for an account. */
     void store(const QString& accountId, bool on, int minutes);
 
-    /**
-     * @brief Forgets an account's lock settings.
-     * @param accountId The account.
-     */
+    /** @brief Forgets an account's lock settings. */
     void forget(const QString& accountId);
 }

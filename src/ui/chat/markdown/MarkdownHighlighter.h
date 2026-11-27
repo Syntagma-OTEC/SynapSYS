@@ -2,11 +2,6 @@
  * @file MarkdownHighlighter.h
  * @brief Styles Markdown in the composer as it is typed.
  * @author SashexSRB
- *
- * Formatting shows while it is typed: **bold** shows bold, with its asterisks
- * still there but dimmed, and the same for the rest of what a message
- * renders. It is an overlay on the layout only; the text, and so what is
- * sent, is exactly what was typed.
  */
 
 #pragma once
@@ -16,45 +11,25 @@
 #include <QTextCharFormat>
 #include <functional>
 
-/**
- * @class MarkdownHighlighter
- * @brief Line-by-line Markdown styling for a plain-text editor.
- */
+/** @brief Line-by-line Markdown styling for a plain-text editor. */
 class MarkdownHighlighter : public QSyntaxHighlighter {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Attaches to a document.
-     * @param document The composer's document.
-     */
+    /** @brief Attaches to a document. */
     explicit MarkdownHighlighter(QTextDocument* document);
 
-    /**
-     * @brief Sets the colours, from the composer's palette.
-     * @param text Ordinary text; markers are a faded version of it.
-     * @param accent The theme accent, for mentions.
-     * @param darkBackground Whether the composer is dark, which picks the link blue.
-     */
+    /** @brief Sets the colours, from the composer's palette. */
     void setColours(const QColor& text, const QColor& accent, bool darkBackground);
 
-    /**
-     * @brief Supplies the names that count as mentions when typed after '@'.
-     * @param provider Returns the names; nothing, as in a DM, highlights none.
-     */
+    /** @brief Supplies the names that count as mentions when typed after '@'. */
     void setMentionNames(std::function<QStringList()> provider);
 
-    /**
-     * @brief Supplies the channel names that count as links when typed after '#'.
-     * @param provider Returns the names.
-     */
+    /** @brief Supplies the channel names that count as links when typed after '#'. */
     void setChannelNames(std::function<QStringList()> provider);
 
 protected:
-    /**
-     * @brief Styles one line.
-     * @param text The line.
-     */
+    /** @brief Styles one line. */
     void highlightBlock(const QString& text) override;
 
 private:
@@ -77,11 +52,6 @@ private:
     /** @brief See setChannelNames(). */
     std::function<QStringList()> channelNames_;
 
-    /**
-     * @brief Merges a format into a range, on top of what is already there.
-     * @param start First character.
-     * @param length How many.
-     * @param format What to add.
-     */
+    /** @brief Merges a format into a range, on top of what is already there. */
     void addFormat(int start, int length, const QTextCharFormat& format);
 };

@@ -2,12 +2,6 @@
  * @file DocsPageView.h
  * @brief A docs page as it reads: its title, who last edited it, its words, and its pictures, videos and files among them.
  * @author SashexSRB
- *
- * The words are Markdown, drawn the way a message's are (MessageDocument);
- * a row of the page's files sits wherever its words place one
- * (content/DocsText.h). Text can be selected across the page and copied. A
- * link is handed to whoever shows the page, as is a picture, a video or a
- * file that is clicked: nothing here opens anything itself.
  */
 
 #pragma once
@@ -26,10 +20,7 @@ class QMenu;
 #include <optional>
 #include <vector>
 
-/**
- * @class DocsPageView
- * @brief Lays out and draws one page, as tall as it needs; put it in a scroll area.
- */
+/** @brief Lays out and draws one page, as tall as it needs; put it in a scroll area. */
 class DocsPageView : public QWidget {
     Q_OBJECT
 public:
@@ -91,7 +82,7 @@ public:
 
     /**
      * @brief What selected text offers besides copying: a comment, if @p comment; and when @p suggesting, a
-     *        suggested change too, offered as soon as text is selected.
+     * suggested change too, offered as soon as text is selected.
      */
     void setCommenting(bool comment, bool suggesting);
 

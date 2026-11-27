@@ -18,7 +18,6 @@ class QTimer;
 namespace synapsys::controller {
 
     /**
-     * @class FavouritesController
      * @brief Mirrors the favourite channels' rows of the channel list into a tree of their own.
      *
      * A section row, "Favourites", holds a copy of each favourite channel's row
@@ -34,12 +33,7 @@ namespace synapsys::controller {
         /** @brief Most rows shown before the section scrolls. */
         static constexpr int kMaxVisibleRows = 8;
 
-        /**
-         * @brief Wires the section.
-         * @param view The favourites tree, above the channel list.
-         * @param channels The channel list's model.
-         * @param parent Parent object.
-         */
+        /** @brief Wires the section. */
         FavouritesController(ChannelTreeView* view, QStandardItemModel* channels, QObject* parent = nullptr);
 
         /** @return The channels shown, in order: favourites the channel list holds now. */

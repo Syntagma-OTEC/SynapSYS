@@ -2,14 +2,6 @@
  * @file ChannelPermissionsPane.h
  * @brief The Permissions tab of a channel or category in the server settings.
  * @author SashexSRB
- *
- * Shows one set of overwrites as the Channels section holds it, unsaved
- * changes included, and says what the user asks to change; the section
- * decides, records it and shows the result here again. For a channel: whether
- * it follows its category, and the button to make it follow again; for a
- * category: which of its channels follow it. Then the private switch, who
- * may still see it, and every role and member the set says something about,
- * each with a deny, inherit and allow switch per permission.
  */
 
 #pragma once
@@ -28,10 +20,7 @@ class QLabel;
 class QScrollArea;
 class QVBoxLayout;
 
-/**
- * @class ChannelPermissionsPane
- * @brief Draws one target's overwrites and reports each change asked for.
- */
+/** @brief Draws one target's overwrites and reports each change asked for. */
 class ChannelPermissionsPane : public QWidget {
     Q_OBJECT
 public:
@@ -65,25 +54,13 @@ public:
         quint64 grantable = 0;                 ///< The ones the user may change here.
     };
 
-    /**
-     * @brief Builds the tab, empty.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the tab, empty. */
     explicit ChannelPermissionsPane(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows a target, or the same one again after a change.
-     *
-     * The subject picked on the left stays picked while it is still listed.
-     *
-     * @param view What to show.
-     */
+    /** @brief Shows a target, or the same one again after a change. */
     void setView(const View& view);
 
-    /**
-     * @brief Picks a subject on the left, as if it had been clicked.
-     * @param who The role or member.
-     */
+    /** @brief Picks a subject on the left, as if it had been clicked. */
     void selectSubject(const synapsys::model::Overwrite& who);
 
     /** @return The subject picked on the left. */
@@ -102,30 +79,16 @@ signals:
     /** @brief The administrators take a reflex-made channel over, for good. */
     void takeOverRequested();
 
-    /**
-     * @brief The private switch was flipped.
-     * @param on true to make it private.
-     * @param anchor The switch, in global coordinates, to open the picker under.
-     */
+    /** @brief The private switch was flipped. */
     void privateToggled(bool on, const QRect& anchor);
 
-    /**
-     * @brief Someone should no longer be allowed View Channel.
-     * @param who The role or member.
-     */
+    /** @brief Someone should no longer be allowed View Channel. */
     void accessRemoved(const synapsys::model::Overwrite& who);
 
-    /**
-     * @brief The user wants to add roles or members.
-     * @param forAccess true from "Add members or roles", to allow them View Channel; false from the "+".
-     * @param anchor The button, in global coordinates.
-     */
+    /** @brief The user wants to add roles or members. */
     void addRequested(bool forAccess, const QRect& anchor);
 
-    /**
-     * @brief A subject should leave the list, and its entry go.
-     * @param who The role or member.
-     */
+    /** @brief A subject should leave the list, and its entry go. */
     void removeRequested(const synapsys::model::Overwrite& who);
 
 protected:

@@ -44,10 +44,7 @@ namespace {
 
 // --- The grid ----------------------------------------------------------------------
 
-/**
- * @class AvailabilityGrid
- * @brief The days across, the half hours down: painted, and painted on.
- */
+/** @brief The days across, the half hours down: painted, and painted on. */
 class AvailabilityGrid : public QWidget {
 public:
     explicit AvailabilityGrid(SchedulingView* view) : QWidget(view), view_(view) {
@@ -236,10 +233,7 @@ private:
 
 // --- The legend --------------------------------------------------------------------
 
-/**
- * @class AvailabilityLegend
- * @brief Under the grid: what its colours say, or how to paint it; and whose time it is in.
- */
+/** @brief Under the grid: what its colours say, or how to paint it; and whose time it is in. */
 class AvailabilityLegend : public QWidget {
 public:
     explicit AvailabilityLegend(SchedulingView* view) : QWidget(view), view_(view) {

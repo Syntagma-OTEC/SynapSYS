@@ -2,10 +2,6 @@
  * @file CreateChannelDialog.h
  * @brief Asks what kind of channel to make, and what to call it.
  * @author SashexSRB
- *
- * One card per kind that can be made, with what it is for; the kind is kept
- * for good once the channel is made. Under the name, when offered, the
- * Private switch and who may still see it, as Channels settings has them.
  */
 
 #pragma once
@@ -26,17 +22,10 @@ class QPushButton;
 class QVBoxLayout;
 class PrivateAccessBox;
 
-/**
- * @class CreateChannelDialog
- * @brief Picks a new channel's kind and name.
- */
+/** @brief Picks a new channel's kind and name. */
 class CreateChannelDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param categoryName The category it will be in, to say so.
-     * @param parent Parent widget.
-     */
     explicit CreateChannelDialog(const QString& categoryName, QWidget* parent = nullptr);
 
     /** @return The kind picked. */
@@ -45,11 +34,7 @@ public:
     /** @return The name given, trimmed. */
     QString name() const;
 
-    /**
-     * @brief Offers a kind no more, saying why, as when the server already has the one it may.
-     * @param type The kind.
-     * @param why Shown on the card.
-     */
+    /** @brief Offers a kind no more, saying why, as when the server already has the one it may. */
     void setTypeUnavailable(synapsys::model::ChannelType type, const QString& why);
 
     /**

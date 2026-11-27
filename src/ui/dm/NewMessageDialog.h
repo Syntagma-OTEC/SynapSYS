@@ -20,7 +20,6 @@ class QWidget;
 namespace synapsys::ui { class Chip; class PersonPicture; }
 
 /**
- * @class NewMessageDialog
  * @brief An in-app pop-up with the To field, the linked servers, and what writing to someone there means.
  *
  * Nothing is asked from here: "Write to <name>" hands the address on. Whether a name exists on a linked server is
@@ -29,11 +28,6 @@ namespace synapsys::ui { class Chip; class PersonPicture; }
 class NewMessageDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
-    /**
-     * @param homeName This server, as its saved entry names it ("Syntagma").
-     * @param linkedAliases The linked servers that carry DMs, by their aliases here.
-     * @param linkedKnown Whether the linked servers were fetched at all.
-     */
     NewMessageDialog(const QString& homeName, const QStringList& linkedAliases, bool linkedKnown, QWidget* parent = nullptr);
 
     /** @return The To field, for the UI harness. */
@@ -43,8 +37,8 @@ public:
     synapsys::controller::plexusui::To reading() const { return reading_; }
 
     /**
-     * @brief How a pasted contact link's server is checked here (17g-3b): the link's label when its server part names
-     *        no server this one is on or links with (the board's "not linked" line, Write held), else empty.
+     * @brief How a pasted contact link's server is checked here: the link's label when its server part names
+     * no server this one is on or links with (the board's "not linked" line, Write held), else empty.
      */
     void setLinkCheck(std::function<QString(const QString& link)> check) {
         linkCheck_ = std::move(check);

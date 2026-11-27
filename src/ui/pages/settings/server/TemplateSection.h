@@ -2,16 +2,6 @@
  * @file TemplateSection.h
  * @brief Server Settings › Template: import a server template made in another app.
  * @author SashexSRB
- *
- * Three steps on one section. First the template: a link or its code, looked
- * up from this computer (see network::TemplateFetcher), or its JSON, opened
- * from a file or pasted; and whether to add to the server or replace its channels. Then a
- * preview of everything it would bring: channels to untick or give another
- * kind, roles to untick, and what is worth knowing before importing. Last,
- * what was made, and where to go next. The owner's alone.
- *
- * The first step also saves this server as a SynapSYS template, which the
- * same steps read back here or on another server.
  */
 
 #pragma once
@@ -40,10 +30,7 @@ class QStandardItemModel;
 class QVBoxLayout;
 class ToggleSwitch;
 
-/**
- * @class TemplateSection
- * @brief Reads a template, previews it and asks for the import.
- */
+/** @brief Reads a template, previews it and asks for the import. */
 class TemplateSection : public synapsys::ui::SettingsSection
 {
     Q_OBJECT
@@ -54,12 +41,7 @@ public:
     /** @brief Where the last step's links lead. */
     enum class Next { Members, Channels, Invites };
 
-    /**
-     * @brief Builds the section.
-     * @param session The login: its roles' names are taken, and its permissions shape the preview.
-     * @param channels The channel tree, whose categories' names are taken when adding.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the section. */
     TemplateSection(synapsys::session::ClientSession* session, QStandardItemModel* channels, QWidget* parent = nullptr);
 
     /** @brief The server's name, which a saved template is named after. */
@@ -121,9 +103,7 @@ private:
         synapsys::ui::Chip* warn = nullptr;
     };
 
-    /**
-     * @brief A preview row's chips, which go beside its name or, in a narrow section, on a line under it.
-     */
+    /** @brief A preview row's chips, which go beside its name or, in a narrow section, on a line under it. */
     struct ChipFlow {
         QHBoxLayout* line = nullptr;   ///< The row's first line, with the name.
         QHBoxLayout* below = nullptr;  ///< The line under it.

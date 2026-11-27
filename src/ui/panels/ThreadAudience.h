@@ -2,10 +2,6 @@
  * @file ThreadAudience.h
  * @brief Who is in a private thread: the pop-up that starts a thread, and the one that shows and changes its people.
  * @author SashexSRB
- *
- * Both only ask: ThreadController sends what was picked, and the server
- * checks it. The roles and people are chips with an X, and a + that offers
- * the rest of the server's roles and members in one list.
  */
 
 #pragma once
@@ -25,10 +21,7 @@ class ToggleSwitch;
 
 namespace synapsys::session { class ClientSession; }
 
-/**
- * @class ThreadAudienceChips
- * @brief A private thread's roles and people as chips, with a + to add more while they may be changed.
- */
+/** @brief A private thread's roles and people as chips, with a + to add more while they may be changed. */
 class ThreadAudienceChips : public QWidget {
     Q_OBJECT
 public:
@@ -76,19 +69,11 @@ private:
     SubjectPicker* picker_ = nullptr;
 };
 
-/**
- * @class ThreadStartDialog
- * @brief Starting a thread: its name, and in a chat channel whether it is private and who is in it.
- */
+/** @brief Starting a thread: its name, and in a chat channel whether it is private and who is in it. */
 class ThreadStartDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param channelName The channel it starts in, without its #.
-     * @param suggestion The name it starts with; may be empty.
-     * @param mayBePrivate Whether the Private switch is offered: a chat channel's hand-started thread.
-     * @param me This account, its starter.
-     */
+    /** @brief @p suggestion: The name it starts with; may be empty. */
     ThreadStartDialog(synapsys::session::ClientSession* session, const QVector<ThreadAudienceChips::Person>& people,
                       const QString& channelName, const QString& suggestion, bool mayBePrivate, quint64 me,
                       QWidget* parent = nullptr);
@@ -108,21 +93,13 @@ private:
     QPushButton* start_ = nullptr;
 };
 
-/**
- * @class ThreadPeopleDialog
- * @brief A private thread's starter, roles and people; changed by its starter or a moderator, left by one put in by name.
- */
+/** @brief A private thread's starter, roles and people; changed by its starter or a moderator, left by one put in by name. */
 class ThreadPeopleDialog : public QDialog {
     Q_OBJECT
 public:
     /** @brief done() with this: leave it. */
     static constexpr int kLeave = 2;
 
-    /**
-     * @param starterName Who started it, as shown.
-     * @param canEdit Whether the roles and people may be changed.
-     * @param canLeave Whether this account was put in it by name, so may leave.
-     */
     ThreadPeopleDialog(synapsys::session::ClientSession* session, const QVector<ThreadAudienceChips::Person>& people,
                        const QString& threadName, const QString& channelName, quint64 starter, const QString& starterName,
                        const QVector<quint64>& roles, const QVector<quint64>& members, bool canEdit, bool canLeave,

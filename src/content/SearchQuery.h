@@ -6,9 +6,9 @@
  * Filters are written into the query as key:value, the value in quotes when
  * it has spaces in it:
  *
- *   from:name      written by that member      mentions:name  mentioning them
- *   in:channel     in that channel             has:link|image|file|video
- *   pinned:yes|no  pinned or not               before:/after:/during:date
+ * from:name written by that member mentions:name mentioning them
+ * in:channel in that channel has:link|image|file|video
+ * pinned:yes|no pinned or not before:/after:/during:date
  *
  * The same filter twice means either: from:a from:b is what a or b wrote.
  * Names are matched without regard to case, a whole name first and then the
@@ -56,11 +56,7 @@ namespace synapsys::utils {
     /** @brief The filter keys, as they are typed. */
     QStringList searchFilterKeys();
 
-    /**
-     * @brief Takes a query apart.
-     * @param input What was typed.
-     * @param names Who and what its filters may name.
-     */
+    /** @brief Takes a query apart. */
     SearchQuery parseSearchQuery(const QString& input, const SearchNames& names);
 
     /** @brief The filter the cursor is in, for suggesting how to finish it. */
@@ -71,16 +67,10 @@ namespace synapsys::utils {
         int     end = 0;   ///< Where it ends.
     };
 
-    /**
-     * @brief The word or filter being typed at @p cursor.
-     * @return Nothing when the cursor is in plain words that cannot be the start of a key.
-     */
+    /** @brief The word or filter being typed at @p cursor. */
     std::optional<TypedFilter> typedFilterAt(const QString& input, int cursor);
 
-    /**
-     * @brief The input with the filter at @p at completed as key:value, followed by a space.
-     * @param newCursor Set to just after it.
-     */
+    /** @brief The input with the filter at @p at completed as key:value, followed by a space. */
     QString completeTypedFilter(const QString& input, const TypedFilter& at, const QString& key, const QString& value,
                                 int* newCursor);
 }

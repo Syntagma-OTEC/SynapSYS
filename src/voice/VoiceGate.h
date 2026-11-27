@@ -8,7 +8,6 @@
 namespace synapsys::voice {
 
     /**
-     * @class VoiceGate
      * @brief When the microphone is open: past the voice-activity mark, or while the push-to-talk key is held.
      *
      * Fed one 10 ms frame at a time. Voice activity stays open kActivityHoldMs

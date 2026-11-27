@@ -54,11 +54,7 @@ namespace synapsys::utils::notebookmd {
     /** @return Whether @p path may be read for a link: under "files/", never out of the folder. */
     bool isSafeLinkPath(const QString& path);
 
-    /**
-     * @brief A notebook as Markdown.
-     * @param name Its name, the file's heading.
-     * @param notes Its notes, oldest first.
-     */
+    /** @brief A notebook as Markdown. */
     QString write(const QString& name, const QVector<Note>& notes);
 
     /** @brief What a file gave. */

@@ -34,10 +34,7 @@ namespace synapsys::ui::licenses {
 
 namespace synapsys::ui {
 
-    /**
-     * @class LicenseTextsDialog
-     * @brief The full license texts, one component at a time, read from the copies built into the app.
-     */
+    /** @brief The full license texts, one component at a time, read from the copies built into the app. */
     class LicenseTextsDialog : public QDialog {
         Q_OBJECT
 

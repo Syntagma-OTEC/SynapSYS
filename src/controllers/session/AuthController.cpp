@@ -39,7 +39,7 @@ namespace {
 
     /**
      * @brief What a remembered login holds: a resume token, and the device
-     *        key that opens the vault's device wrap.
+     * key that opens the vault's device wrap.
      *
      * Nothing derived from the password. Versions 2 and 3 held the storage
      * secret, and 2 the login credential too; they are read only to be
@@ -64,13 +64,7 @@ namespace {
         return QStringLiteral("auth/remembered/") + serverId;
     }
 
-    /**
-     * @brief Where the credential store is worked off the UI thread.
-     *
-     * One thread, so what is queued runs in the order it was: a token
-     * refresh and the removal that follows a sign-out cannot swap. Whoever
-     * reads or removes waits for it first (see loadRememberedLogin()).
-     */
+    /** @brief Where the credential store is worked off the UI thread. */
     QThreadPool& credentialPool() {
         static QThreadPool pool;
         static const bool once = [] { pool.setMaxThreadCount(1); return true; }();

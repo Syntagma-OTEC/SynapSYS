@@ -2,15 +2,6 @@
  * @file CallPeers.h
  * @brief Who is who in a DM call with someone on a linked server, and where such a call can live.
  * @author SashexSRB
- *
- * A call lives on one server's LiveKit. People there are "u<id>" (a channel's call) or "u<id>.<device>" (a DM call,
- * one identity per device), and a linked server's person is "r<serverTag>-<userId>.<slot>": their DM store key
- * (PeerRef.h) and a slot of 32 hex digits for the call and device. Hosted by the peer's server, its own people's
- * "u<id>" are that server's people, so they read as remote keys under its tag.
- *
- * The engine and the call views name people by number, as the message models do (peer::numericId()): a userId for
- * someone here, the top bit set for someone on a linked server. These functions turn an identity into that store key
- * and number, strictly: anything not shaped exactly so is nobody (0).
  */
 
 #pragma once
@@ -52,9 +43,9 @@ namespace synapsys::voice {
          * @brief The store key behind a LiveKit identity.
          * @param identity "u<id>", "u<id>.<device>" or "r<tag>-<id>.<slot>".
          * @param hostTag The hosting server's tag when it is the peer's (its "u" people are remote then); empty when
-         *        this server hosts, or in any call that is not across servers.
+         * this server hosts, or in any call that is not across servers.
          * @param ownTag This server's tag as the host names it, in a hub call hosted elsewhere: this server's
-         *        own people come as "r<ownTag>-<id>.<slot>" there and are this server's ids here; empty otherwise.
+         * own people come as "r<ownTag>-<id>.<slot>" there and are this server's ids here; empty otherwise.
          * @return Their store key; empty for anything else (a remote identity without its slot is nobody too).
          */
         inline QString keyOfIdentity(const QString& identity, const QString& hostTag = {}, const QString& ownTag = {}) {
@@ -104,7 +95,7 @@ namespace synapsys::voice {
 
         /**
          * @brief The caller's choice: its own server when it has voice and the peer's server a relay, else the peer's
-         *        when it hosts and the own server has a relay, else no call at all.
+         * when it hosts and the own server has a relay, else no call at all.
          * @param own What the caller's server offers (login profile).
          * @param theirs What the peer's server offers to this one (PEERS).
          */
@@ -124,12 +115,7 @@ namespace synapsys::voice {
             return {};
         }
 
-        /**
-         * @brief Whose server hosts a ring's call, from the side that reads it.
-         * @param word The ring's host field.
-         * @param fromCaller Whether this side made the call.
-         * @return Mine or Theirs; None for a word that is neither.
-         */
+        /** @brief Whose server hosts a ring's call, from the side that reads it. */
         inline Host hostOfRing(const QString& word, bool fromCaller) {
             if (word == QLatin1String("caller")) return fromCaller ? Host::Mine : Host::Theirs;
             if (word == QLatin1String("callee")) return fromCaller ? Host::Theirs : Host::Mine;
@@ -176,10 +162,7 @@ namespace synapsys::voice {
             return true;
         }
 
-        /**
-         * @brief Reads a "there" ticket's relay: {urls:[turn:...], username, credential}.
-         * @return One RelayServer per address, the same credentials on each; nothing when anything is off.
-         */
+        /** @brief Reads a "there" ticket's relay: {urls:[turn:...], username, credential}. */
         inline std::optional<QList<RelayServer>> parseRelay(const QJsonObject& relay) {
             const QString username = relay.value(QLatin1String("username")).toString();
             const QString credential = relay.value(QLatin1String("credential")).toString();

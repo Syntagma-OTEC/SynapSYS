@@ -18,18 +18,7 @@
 #endif
 
 namespace {
-    /**
-     * @brief Keeps this process out of core files, and other processes out of it.
-     *
-     * The vault's master key, the DM identity and every session key live in
-     * this process. A core file is a copy of all of it, written wherever the
-     * system's core pattern says, often where more than this user can read
-     * it. Not dumpable also means another process of the same user cannot
-     * attach to read it.
-     *
-     * Release builds only, and not where SYNAPSYS_ALLOW_CORE_DUMPS is set, for
-     * a build that is to be debugged from its crashes.
-     */
+    /** @brief Keeps this process out of core files, and other processes out of it. */
     void disableCoreDumps() {
 #if defined(NDEBUG) && !defined(SYNAPSYS_ALLOW_CORE_DUMPS) && !defined(_WIN32)
         rlimit none{0, 0};

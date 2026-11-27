@@ -40,10 +40,7 @@ namespace synapsys::controller {
     class ComposerController;
     class ThreadController;
 
-    /**
-     * @class AnnouncementController
-     * @brief Drives "New post", post edits, comments and the announcements panel.
-     */
+    /** @brief Drives "New post", post edits, comments and the announcements panel. */
     class AnnouncementController : public ChannelTypeController {
         Q_OBJECT
     public:
@@ -111,13 +108,7 @@ namespace synapsys::controller {
         SidePanel* panel_ = nullptr;
         QTimer*    archiveRefresh_ = nullptr;
 
-        /**
-         * @brief The channel whose archive was last asked for while it stays open, or 0.
-         *
-         * placeChanged() comes for every change of permissions as well as of
-         * channel, several at login: the archive is asked for once per opening,
-         * and again only as posts come.
-         */
+        /** @brief The channel whose archive was last asked for while it stays open, or 0. */
         quint64 archiveFor_ = 0;
 
         /** @brief The cover being uploaded for the copy waiting for it. */

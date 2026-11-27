@@ -2,10 +2,6 @@
  * @file CardDialogs.h
  * @brief The dialogs of polls and forms: making each, filling a form in, reading its answers.
  * @author SashexSRB
- *
- * Each keeps to the limits in model/Card.h as it is filled in, so what it
- * gives is what the server takes. None of them sends anything: CardController
- * seals the words and asks the server.
  */
 
 #pragma once
@@ -35,10 +31,7 @@ class QVBoxLayout;
 /** @brief The closing times a card can be given, as a combo box offers them, a day selected. */
 QComboBox* makeClosingCombo(QWidget* parent);
 
-/**
- * @class PollDialog
- * @brief A question, two to ten options, and how it is answered and for how long.
- */
+/** @brief A question, two to ten options, and how it is answered and for how long. */
 class PollDialog : public QDialog {
     Q_OBJECT
 public:
@@ -70,20 +63,13 @@ private:
     QPushButton*       post_ = nullptr;
 };
 
-/**
- * @class FormBuilderDialog
- * @brief A title, a description, and up to twenty questions of seven kinds.
- */
+/** @brief A title, a description, and up to twenty questions of seven kinds. */
 class FormBuilderDialog : public QDialog {
     Q_OBJECT
 public:
     explicit FormBuilderDialog(QWidget* parent = nullptr);
 
-    /**
-     * @brief Questions alone, as an event asks whoever comes: no title, description or closing; these to start from.
-     * @param words Their labels and choices; none to start from one empty question.
-     * @param spec Their kinds and whether each must be answered.
-     */
+    /** @brief Questions alone, as an event asks whoever comes: no title, description or closing; these to start from. */
     FormBuilderDialog(const synapsys::model::cards::FormText& words, const synapsys::model::cards::FormSpec& spec,
                       QWidget* parent = nullptr);
     ~FormBuilderDialog() override;
@@ -143,18 +129,11 @@ private:
     QPushButton*    post_ = nullptr;
 };
 
-/**
- * @class FormFillDialog
- * @brief A form to answer: one field per question, the required ones marked.
- */
+/** @brief A form to answer: one field per question, the required ones marked. */
 class FormFillDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param words What the form says.
-     * @param spec What it asks for.
-     * @param given Answers given before, written ones already opened, to change; empty for none.
-     */
+    /** @brief @p given: Answers given before, written ones already opened, to change; empty for none. */
     FormFillDialog(const synapsys::model::cards::FormText& words, const synapsys::model::cards::FormSpec& spec,
                    const QJsonArray& given, QWidget* parent = nullptr);
     ~FormFillDialog() override;
@@ -184,10 +163,7 @@ private:
     QLabel*         missing_ = nullptr;
 };
 
-/**
- * @class FormAnswersDialog
- * @brief Everyone's answers to a form, one card per member, as they come; saved as a table on request.
- */
+/** @brief Everyone's answers to a form, one card per member, as they come; saved as a table on request. */
 class FormAnswersDialog : public QDialog {
     Q_OBJECT
 public:
@@ -200,17 +176,10 @@ public:
         QJsonArray answers;
     };
 
-    /**
-     * @param words What the form says: each question's label, and what each choice reads.
-     * @param spec What it asks for.
-     */
     FormAnswersDialog(const synapsys::model::cards::FormText& words, const synapsys::model::cards::FormSpec& spec,
                       QWidget* parent = nullptr);
 
-    /**
-     * @brief Adds responses under the ones shown.
-     * @param total How many there are in all.
-     */
+    /** @brief Adds responses under the ones shown. */
     void addResponses(const QVector<Response>& responses, int total);
 
 signals:

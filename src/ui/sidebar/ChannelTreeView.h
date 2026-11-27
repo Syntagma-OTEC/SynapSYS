@@ -18,29 +18,11 @@ class QPainter;
 class QStyleOptionViewItem;
 class QModelIndex;
 
-/**
- * @class ChannelTreeView
- * @brief Draws categories flush and indents the channels beneath them.
- *
- * A channel with something unread is drawn in bold, and one that mentions
- * the logged-in account carries a count pill; see UnreadBadge.
- *
- * Nothing is ever selected in it: a click opens a channel, or a category
- * folds. Which row is the one in use is said by setActiveChannelId() or
- * setHighlightsCurrent(), and that row is drawn as the theme draws a
- * selection.
- *
- * A category may offer a "+" at the right of its row, shown while the
- * pointer is over the row: it asks for a channel to be made there. From the
- * keyboard, the row's menu does the same.
- */
+/** @brief Draws categories flush and indents the channels beneath them. */
 class ChannelTreeView : public QTreeView {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the tree view.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the tree view. */
     explicit ChannelTreeView(QWidget* parent = nullptr);
 
     /**
@@ -53,19 +35,10 @@ public:
      */
     void setActiveChannelId(quint64 channelId);
 
-    /**
-     * @brief Marks the thread that is open, beside its channel.
-     * @param threadId The open thread; 0 for none.
-     */
+    /** @brief Marks the thread that is open, beside its channel. @p threadId: The open thread; 0 for none. */
     void setActiveThreadId(quint64 threadId);
 
-    /**
-     * @brief Marks the current row instead, category or channel.
-     *
-     * For a tree whose current row is what the page beside it edits.
-     *
-     * @param on Whether the current row is the marked one.
-     */
+    /** @brief Marks the current row instead, category or channel. */
     void setHighlightsCurrent(bool on);
 
     /** Marks @p row as the open one, whatever ids its model's rows carry (a hub's channels, which repeat between hubs); an invalid row marks none. */
@@ -80,26 +53,13 @@ public:
     /** @brief Follows the new model's rows for setFitsRows(). */
     void setModel(QAbstractItemModel* model) override;
 
-    /**
-     * @brief Whether a category folds on a double-click instead of a click.
-     *
-     * For a tree where a click picks the category to edit; the channel list
-     * of the chat folds on a click.
-     *
-     * @param on true for a double-click.
-     */
+    /** @brief Whether a category folds on a double-click instead of a click. */
     void setFoldsOnDoubleClick(bool on) { foldsOnDoubleClick_ = on; }
 
-    /**
-     * @brief Which rows are muted: drawn dimmed, with a crossed bell; a mention count keeps full strength.
-     * @param test Given a row, whether it is muted; empty for none.
-     */
+    /** @brief Which rows are muted: drawn dimmed, with a crossed bell; a mention count keeps full strength. */
     void setMutedTest(std::function<bool(const QModelIndex&)> test) { mutedTest_ = std::move(test); }
 
-    /**
-     * @brief Which categories offer a "+" to make a channel in them.
-     * @param test Given a category's row, whether it offers one; empty for none.
-     */
+    /** @brief Which categories offer a "+" to make a channel in them. */
     void setCreateTest(std::function<bool(const QModelIndex&)> test);
 
     /** @return Whether @p index is a category that offers a "+"; its name then leaves room for it. */
@@ -115,11 +75,7 @@ public:
     static void paintCreate(QPainter* painter, const QRect& box, bool lit);
 
 signals:
-    /**
-     * @brief The "+" of a category was used.
-     * @param category The category's row.
-     * @param anchor The "+", in global coordinates.
-     */
+    /** @brief The "+" of a category was used. */
     void createRequested(const QModelIndex& category, const QRect& anchor);
 
 protected:
@@ -133,12 +89,7 @@ protected:
     /** @brief Redraws, so the mark follows the current row. */
     void currentChanged(const QModelIndex& current, const QModelIndex& previous) override;
 
-    /**
-     * @brief Draws one row, in bold if it is a category or unread, with its mention count.
-     * @param painter The painter to draw with.
-     * @param options Style options for the row.
-     * @param index The row being drawn.
-     */
+    /** @brief Draws one row, in bold if it is a category or unread, with its mention count. */
     void drawRow(QPainter* painter,
                  const QStyleOptionViewItem& options,
                  const QModelIndex& index) const override;

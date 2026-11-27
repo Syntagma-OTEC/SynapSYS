@@ -2,12 +2,6 @@
  * @file Wallpaper.h
  * @brief An optional picture behind the chat, with see-through panels over it.
  * @author SashexSRB
- *
- * Off until the user picks one. The picture is copied into the app's data
- * folder when chosen, so the original can move or go, and scaled down to
- * about screen size. The theme keeps colouring every element; only the
- * panels turn see-through, by an amount the user sets, and the picture can
- * be blurred behind them. One wallpaper for every theme, kept on this device.
  */
 
 #pragma once
@@ -20,10 +14,7 @@
 
 namespace synapsys::theme {
 
-    /**
-     * @class Wallpaper
-     * @brief The wallpaper setting and the picture it draws.
-     */
+    /** @brief The wallpaper setting and the picture it draws. */
     class Wallpaper : public QObject {
         Q_OBJECT
     public:
@@ -48,39 +39,21 @@ namespace synapsys::theme {
         /** @return Blur radius, in pixels, from 0 to kMaxBlur. */
         int blur() const { return blur_; }
 
-        /**
-         * @brief Takes a picture as the wallpaper, copying it into the app's data folder.
-         * @param path The file the user picked.
-         * @return false if it could not be read as an image, or written.
-         */
+        /** @brief Takes a picture as the wallpaper, copying it into the app's data folder. */
         bool setImage(const QString& path);
 
         /** @brief Removes the wallpaper, and its copy. */
         void clear();
 
-        /**
-         * @param percent Panel opacity, clamped to kMinOpacity..100.
-         */
         void setOpacity(int percent);
 
-        /**
-         * @param radius Blur radius, clamped to 0..kMaxBlur.
-         */
+        /** @brief @p radius: Blur radius, clamped to 0..kMaxBlur. */
         void setBlur(int radius);
 
-        /**
-         * @brief The picture scaled to cover an area, blurred as set, cropped from the centre.
-         * @param size The area, in device-independent pixels.
-         * @param ratio The device pixel ratio.
-         * @return The pixmap; null when no wallpaper is set.
-         */
+        /** @brief The picture scaled to cover an area, blurred as set, cropped from the centre. */
         QPixmap coverFor(const QSize& size, qreal ratio);
 
-        /**
-         * @brief Blurs an image in place: three box passes, which look like a Gaussian.
-         * @param image The image, in ARGB32 premultiplied.
-         * @param radius The radius in pixels; 0 leaves it alone.
-         */
+        /** @brief Blurs an image in place: three box passes, which look like a Gaussian. */
         static void boxBlur(QImage& image, int radius);
 
     signals:

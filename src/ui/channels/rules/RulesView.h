@@ -2,11 +2,6 @@
  * @file RulesView.h
  * @brief The rules channel's page: the rules, numbered, and the bar that agrees to them.
  * @author SashexSRB
- *
- * A title, an introduction, and one card per rule with its number, title and
- * explanation; under them which version this is and who saved it. Along the
- * foot, for whoever has to, "I have read and agree"; once they have, that
- * they did.
  */
 
 #pragma once
@@ -21,10 +16,7 @@ class QPushButton;
 class QVBoxLayout;
 class QFrame;
 
-/**
- * @class RulesView
- * @brief Shows the rules and asks to agree to them.
- */
+/** @brief Shows the rules and asks to agree to them. */
 class RulesView : public QWidget {
     Q_OBJECT
 public:
@@ -36,24 +28,13 @@ public:
     /** @brief Says they are on their way. */
     void setLoading();
 
-    /**
-     * @brief Shows that there are no rules yet.
-     * @param mayEdit Whether the reader may write them.
-     */
+    /** @brief Shows that there are no rules yet. */
     void setEmpty(bool mayEdit);
 
-    /**
-     * @brief Shows the rules.
-     * @param version Which version they are.
-     * @param updatedBy Who saved it, by name.
-     * @param updatedAt When.
-     */
+    /** @brief Shows the rules. */
     void setRules(const synapsys::model::rules::RulesText& text, int version, const QString& updatedBy, const QDateTime& updatedAt);
 
-    /**
-     * @brief Says where the reader stands: asked to agree, agreed, or neither (as whoever manages them).
-     * @param version The version agreed to, for Agreed.
-     */
+    /** @brief Says where the reader stands: asked to agree, agreed, or neither (as whoever manages them). */
     void setAgreement(Agreement agreement, int version = 0);
 
 signals:

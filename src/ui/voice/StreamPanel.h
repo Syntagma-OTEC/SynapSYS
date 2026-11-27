@@ -16,22 +16,7 @@ class QStackedWidget;
 
 namespace synapsys::voice { class VideoFrames; }
 
-/**
- * @class StreamPanel
- * @brief A streaming channel's streams, above its chat.
- *
- * Outside the call (board VCStreamJoin): who is live, without pictures, and
- * Watch or Join voice; nothing is sent or received before one is picked.
- * Inside (board VCStream): a tile per person live, each painting the newest
- * frame VideoFrames holds for them (a screen with their camera in a corner
- * when they show both), and the round controls under them. Tiles are painted,
- * not widgets: sixteen of them cost one paint per batch of frames.
- *
- * Focus (board VCStreamFocus) makes one tile large with the others in a strip
- * under it. Each tile's ⋯ asks for its menu, which the controller fills; a
- * paused tile offers Resume, one showing a screen and a camera offers Screen,
- * Camera or Both.
- */
+/** @brief A streaming channel's streams, above its chat. */
 class StreamPanel : public QFrame {
     Q_OBJECT
 

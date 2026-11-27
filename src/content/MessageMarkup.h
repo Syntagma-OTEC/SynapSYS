@@ -47,10 +47,7 @@
 
 namespace synapsys::utils::MessageMarkup {
 
-    /**
-     * @struct Mention
-     * @brief One mention in rendered text.
-     */
+    /** @brief One mention in rendered text. */
     struct Mention {
         /** @brief What a mention names. */
         enum class Kind { User, Everyone, Here, Role };
@@ -61,19 +58,13 @@ namespace synapsys::utils::MessageMarkup {
         Kind    kind   = Kind::User; ///< Whom it names.
     };
 
-    /**
-     * @struct Rendered
-     * @brief Text as it is shown, with where its mentions are.
-     */
+    /** @brief Text as it is shown, with where its mentions are. */
     struct Rendered {
         QString          text;     ///< Mentions replaced by "@name".
         QVector<Mention> mentions; ///< One entry per mention, in order.
     };
 
-    /**
-     * @struct Attachment
-     * @brief One image a message carries.
-     */
+    /** @brief One image a message carries. */
     struct Attachment {
         QString    id;         ///< The server's name for the encrypted blob, 32 hex characters.
         QByteArray key;        ///< The 32-byte key the blob is encrypted under.
@@ -90,15 +81,7 @@ namespace synapsys::utils::MessageMarkup {
         }
     };
 
-    /**
-     * @struct FileAttachment
-     * @brief One file, video or sound a message carries.
-     *
-     * Nothing about the file is read to show it: a file is its name and size,
-     * a video its poster and a sound its cover, which are images, and the
-     * bytes are only ever decrypted for a save, or for playing once somebody
-     * asks. A sound plays in its card, as in a media channel.
-     */
+    /** @brief One file, video or sound a message carries. */
     struct FileAttachment {
         /** @brief How the file is shown. */
         enum class Kind {
@@ -127,18 +110,10 @@ namespace synapsys::utils::MessageMarkup {
     /** @brief Longest file name a file or video carries. */
     inline constexpr int kFileNameMax = 128;
 
-    /**
-     * @brief Most images, and most files, a message is taken to carry.
-     *
-     * What the composer lets one message hold (a video counts twice, for its
-     * poster). Receivers act on no more than this many of each, however many
-     * tokens a crafted message strings together; the rest are not shown or
-     * fetched, and are left out of the body as the others are.
-     */
+    /** @brief Most images, and most files, a message is taken to carry. */
     inline constexpr int kMaxPerMessage = 10;
 
     /**
-     * @struct LinkPreview
      * @brief The card a message shows for a link, as its sender's client fetched it.
      *
      * Only ever what the sender says: readers never contact the site. The
@@ -176,31 +151,16 @@ namespace synapsys::utils::MessageMarkup {
     /** @brief Resolves a typed name to a user id, 0 if there is no such user. */
     using IdForName = std::function<quint64(const QString&)>;
 
-    /**
-     * @brief Whether a message is a forward: a copy of another, under a header saying where from (model/Forward.h).
-     * @param text The message text, markup included.
-     */
+    /** @brief Whether a message is a forward: a copy of another, under a header saying where from (model/Forward.h). */
     bool isForward(const QString& text);
 
-    /**
-     * @brief The reply reference at the start of a message.
-     * @param text The message text, markup included.
-     * @return The parent's id, empty if this is not a reply.
-     */
+    /** @brief The reply reference at the start of a message. @return The parent's id, empty if this is not a reply. */
     QString replyRef(const QString& text);
 
-    /**
-     * @brief Who a reply notifies, if anyone.
-     * @param text The message text, markup included.
-     * @return The parent's author when the reply mentions them, otherwise 0.
-     */
+    /** @brief Who a reply notifies, if anyone. @return The parent's author when the reply mentions them, otherwise 0. */
     quint64 replyPing(const QString& text);
 
-    /**
-     * @brief The message text without its reply header and images.
-     * @param text The message text, markup included.
-     * @return What was typed.
-     */
+    /** @brief The message text without its reply header and images. @return What was typed. */
     QString body(const QString& text);
 
     /**
@@ -219,9 +179,9 @@ namespace synapsys::utils::MessageMarkup {
 
     /**
      * @brief Every attachment id the tokens at the start of a message name: images, files, posters and covers, a
-     *        preview's picture, in order, each once.
+     * preview's picture, in order, each once.
      *
-     * What a send to a linked server's person names as the files to push with it (17g-3).
+     * What a send to a linked server's person names as the files to push with it.
      *
      * @param text The message text, markup included.
      * @return The ids, 32 lower-case hex digits each.
@@ -229,7 +189,7 @@ namespace synapsys::utils::MessageMarkup {
     QStringList attachmentIds(const QString& text);
 
     /**
-     * @brief The same message with every attachment id in its tokens put through @p map (17g-3).
+     * @brief The same message with every attachment id in its tokens put through @p map.
      *
      * Exactly the tokens attachments(), files() and linkPreview() read, each id at its own place: images, files,
      * videos and sounds with their posters and covers, and a preview's picture. The words after the tokens, and
@@ -242,58 +202,19 @@ namespace synapsys::utils::MessageMarkup {
      */
     QString rewriteAttachmentIds(const QString& text, const std::function<QString(const QString&)>& map);
 
-    /**
-     * @brief A file name fit to suggest for saving: one component, nothing hidden or special.
-     *
-     * A name cut to fit keeps its extension.
-     *
-     * @param name The name as it came, from a message somebody else wrote.
-     * @param max The longest it may be.
-     * @return The name reduced to its last path component and trimmed, possibly empty.
-     */
+    /** @brief A file name fit to suggest for saving: one component, nothing hidden or special. */
     QString safeFileName(const QString& name, int max = 64);
 
-    /**
-     * @brief Puts image tokens in front of a body.
-     *
-     * Goes inside withReply(), so the reply header stays first.
-     *
-     * @param attachments The images.
-     * @param body The text after them.
-     * @return The combined text.
-     */
+    /** @brief Puts image tokens in front of a body. @return The combined text. */
     QString withAttachments(const QVector<Attachment>& attachments, const QString& body);
 
-    /**
-     * @brief Puts file and video tokens in front of a body.
-     *
-     * Goes inside withAttachments() and outside withLinkPreview(), so the
-     * order is reply header, images, files, preview, then what was typed.
-     *
-     * @param files The files and videos.
-     * @param body The text after them.
-     * @return The combined text.
-     */
+    /** @brief Puts file and video tokens in front of a body. @return The combined text. */
     QString withFiles(const QVector<FileAttachment>& files, const QString& body);
 
-    /**
-     * @brief Puts a link preview in front of a body.
-     *
-     * Goes inside withFiles(), so the order is reply header, images, files,
-     * preview, then what was typed. Fields are cut to their limits; a preview
-     * that is not valid, or not https, is left out.
-     *
-     * @param preview The preview.
-     * @param body The text after it.
-     * @return The combined text.
-     */
+    /** @brief Puts a link preview in front of a body. @return The combined text. */
     QString withLinkPreview(const LinkPreview& preview, const QString& body);
 
-    /**
-     * @brief The link preview a message carries.
-     * @param text The message text, markup included.
-     * @return The preview; invalid if there is none or it does not parse.
-     */
+    /** @brief The link preview a message carries. @return The preview; invalid if there is none or it does not parse. */
     LinkPreview linkPreview(const QString& text);
 
     /**
@@ -324,32 +245,13 @@ namespace synapsys::utils::MessageMarkup {
      */
     QString previewSiteLine(const LinkPreview& preview);
 
-    /**
-     * @brief The first link worth a preview in what was typed.
-     *
-     * An https link outside code, with trailing punctuation that belongs to
-     * the sentence taken off.
-     *
-     * @param body What was typed.
-     * @return The link, empty for none.
-     */
+    /** @brief The first link worth a preview in what was typed. @return The link, empty for none. */
     QString firstPreviewableLink(const QString& body);
 
-    /**
-     * @brief Puts a reply header in front of a body.
-     * @param ref The parent's id; empty for no header.
-     * @param body The text after it.
-     * @param pingUserId The parent's author to notify, 0 for a quiet reply.
-     * @return The combined text.
-     */
+    /** @brief Puts a reply header in front of a body. @return The combined text. */
     QString withReply(const QString& ref, const QString& body, quint64 pingUserId = 0);
 
-    /**
-     * @brief Whether a message names an account, in its body or by replying with a mention.
-     * @param text The message text, markup included.
-     * @param userId The account.
-     * @return true if it does.
-     */
+    /** @brief Whether a message names an account, in its body or by replying with a mention. @return true if it does. */
     bool mentions(const QString& text, quint64 userId);
 
     /**
@@ -366,116 +268,39 @@ namespace synapsys::utils::MessageMarkup {
      */
     QString encodeMentions(const QString& text, const IdForName& idForName, bool allowEveryone = false);
 
-    /**
-     * @brief Turns typed "#name" into channel tokens.
-     *
-     * Names may have spaces, so each '#' takes the longest channel name that
-     * follows it, ignoring case. Anything that names no channel, a colour
-     * code or any other hash, stays as typed.
-     *
-     * @param text What the user typed.
-     * @param channels Every channel's name and id.
-     * @return The text with tokens in place of the channels that resolved.
-     */
+    /** @brief Turns typed "#name" into channel tokens. @return The text with tokens in place of the channels that resolved. */
     QString encodeChannelMentions(const QString& text, const QVector<QPair<QString, quint64>>& channels);
 
-    /**
-     * @brief Turns mention and channel tokens back into "@name" and "#name", for editing.
-     *
-     * For an edit, people are named by username: that is what is typed, and
-     * what the mention is made of again on the way out. A display name is
-     * anyone's text, and in the editor it would be read as Markdown.
-     *
-     * @param body The body, without a reply header.
-     * @param nameForId Id lookup; a person it has no name for stays a token.
-     * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
-     * @param nameForRole Role name lookup; role tokens are left alone without it.
-     * @return The text as the user would have typed it.
-     */
+    /** @brief Turns mention and channel tokens back into "@name" and "#name", for editing. */
     QString decodeMentions(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {},
                            const NameForId& nameForRole = {});
 
-    /**
-     * @brief Turns typed "@Role Name" into role tokens.
-     *
-     * Role names may have spaces, so each '@' takes the longest role name
-     * that follows it, ignoring case. Run after encodeMentions(), so a user
-     * and a role of the same name resolve to the user; an '@' already in a
-     * token is left alone.
-     *
-     * @param text What the user typed, user mentions already encoded.
-     * @param roles Each role that may be mentioned here, by name and id.
-     * @return The text with tokens in place of the roles that resolved.
-     */
+    /** @brief Turns typed "@Role Name" into role tokens. @return The text with tokens in place of the roles that resolved. */
     QString encodeRoleMentions(const QString& text, const QVector<QPair<QString, quint64>>& roles);
 
-    /**
-     * @brief Every role a body mentions.
-     * @param body The body, without a reply header.
-     * @return The role ids, once each, in the order they first appear.
-     */
+    /** @brief Every role a body mentions. @return The role ids, once each, in the order they first appear. */
     QVector<quint64> mentionedRoles(const QString& body);
 
-    /**
-     * @brief The text to show, and where its mentions are.
-     * @param body The body, without a reply header.
-     * @param nameForId Id lookup.
-     * @param nameForChannel Channel name lookup; channel tokens are left alone without it.
-     * @param nameForRole Role name lookup; role tokens are left alone without it.
-     * @return The rendered text and its mention spans.
-     */
+    /** @brief The text to show, and where its mentions are. @return The rendered text and its mention spans. */
     Rendered render(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {},
                     const NameForId& nameForRole = {});
 
-    /**
-     * @brief Every account a body mentions.
-     * @param body The body, without a reply header.
-     * @return The user ids, once each.
-     */
+    /** @brief Every account a body mentions. @return The user ids, once each. */
     QSet<quint64> mentionedUsers(const QString& body);
 
-    /**
-     * @brief Whether a body contains @everyone.
-     * @param body The body, without a reply header.
-     * @return true if it does.
-     */
+    /** @brief Whether a body contains @everyone. @return true if it does. */
     bool mentionsEveryone(const QString& body);
 
-    /**
-     * @brief Whether a body contains @here.
-     * @param body The body, without a reply header.
-     * @return true if it does.
-     */
+    /** @brief Whether a body contains @here. @return true if it does. */
     bool mentionsHere(const QString& body);
 
-    /**
-     * @brief Makes every line break in a body a hard break, the way chat expects.
-     *
-     * Markdown joins consecutive lines into one paragraph; in a message a
-     * new line should stay one. Code fences are left alone, and so are blank
-     * lines, which still separate paragraphs. A quote also ends with the last
-     * line that starts with '>', where Markdown would carry on into the next,
-     * and a blank line after a quote becomes an invisible paragraph, so two
-     * quotes one after the other stay two.
-     *
-     * @param body The body, as typed.
-     * @return The same body with each non-blank line outside code ending in a hard break.
-     */
+    /** @brief Makes every line break in a body a hard break, the way chat expects. */
     QString withHardLineBreaks(const QString& body);
 
-    /**
-     * @brief How many task list items ("- [ ]", "- [x]") a text has, outside code fences.
-     * @param text The message text.
-     * @return The count.
-     */
+    /** @brief How many task list items ("- [ ]", "- [x]") a text has, outside code fences. @return The count. */
     int taskCount(const QString& text);
 
-    /**
-     * @brief Ticks or unticks one task list item.
-     * @param text The message text, markup included.
-     * @param taskIndex Which item, in order, counting from 0.
-     * @return The text with that item flipped, or unchanged if there is no such item.
-     */
+    /** @brief Ticks or unticks one task list item. @p taskIndex: Which item, in order, counting from 0. */
     QString toggleTask(const QString& text, int taskIndex);
 
 }

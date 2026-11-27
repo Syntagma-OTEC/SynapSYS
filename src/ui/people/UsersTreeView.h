@@ -12,23 +12,14 @@
 #include "ChannelViewersProxy.h"
 #include "UsersTreeModel.h"
 
-/**
- * @class UsersTreeView
- * @brief Shows the roster grouped by role, or another place's members, and hides groups that are empty.
- */
+/** @brief Shows the roster grouped by role, or another place's members, and hides groups that are empty. */
 class UsersTreeView : public QTreeView {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the view without a model.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the view without a model. */
     explicit UsersTreeView(QWidget* parent = nullptr);
 
-    /**
-     * @brief Attaches the model and follows its rebuilds.
-     * @param model The roster to show.
-     */
+    /** @brief Attaches the model and follows its rebuilds. */
     void setUsersModel(UsersTreeModel* model);
 
     /** @return The roster as the open channel shows it: what the view shows until setRowsModel() says otherwise. */
@@ -37,27 +28,17 @@ public:
     /** Shows other rows, in UsersTreeModel's roles: a place's members (MemberSource::model()). */
     void setRowsModel(QAbstractItemModel* rows);
 
-    /**
-     * @brief Lists only the members who can see the open channel.
-     * @param filter Who they are; Mode::All for everyone.
-     */
+    /** @brief Lists only the members who can see the open channel. */
     void setViewers(const ChannelViewersProxy::Filter& filter);
 
-    /**
-     * @brief Marks the member whose card is open from this list, as a chosen row.
-     * @param userId The member; 0 for none.
-     */
+    /** @brief Marks the member whose card is open from this list, as a chosen row. @p userId: The member; 0 for none. */
     void setChosenUserId(quint64 userId);
 
     /** @return The member marked as chosen; 0 for none. */
     quint64 chosenUserId() const { return chosenUserId_; }
 
 signals:
-    /**
-     * @brief A member row was clicked.
-     * @param index The row, in the users model.
-     * @param rowRect Where the row is on screen, in global coordinates.
-     */
+    /** @brief A member row was clicked. */
     void memberClicked(const QModelIndex& index, const QRect& rowRect);
 
     /** A member row was right-clicked. */
@@ -75,10 +56,7 @@ private slots:
     void refreshCategoryVisibility();
 
 private:
-    /**
-     * @brief Draws again the rows in view whose picture is one of these.
-     * @param keys Avatar keys, the hashes the rows name their pictures by.
-     */
+    /** @brief Draws again the rows in view whose picture is one of these. */
     void updateRowsShowing(const QSet<QString>& keys);
 
     /** @brief The roster being shown, null until setUsersModel(). */

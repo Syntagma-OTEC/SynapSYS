@@ -9,7 +9,6 @@
 #include <QToolButton>
 
 /**
- * @class PanelButton
  * @brief A flat button showing one SVG glyph, muted, and in another colour while pointed at.
  *
  * The icons ship in a neutral grey; this repaints them from the theme, and
@@ -18,22 +17,13 @@
 class PanelButton : public QToolButton {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the button.
-     * @param svg The glyph, as a resource path.
-     * @param hoverRole The palette role to draw it in while pointed at, as "danger".
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the button. */
     PanelButton(const QString& svg, const QString& hoverRole, QWidget* parent);
 
     /** @brief A count in a red pill over the glyph's top right; 0 for none. */
     void setBadge(int count);
 
-    /**
-     * @brief Another glyph, or the same in another colour at rest: a mute button that turned red.
-     * @param svg The glyph, as a resource path.
-     * @param restRole The palette role it is drawn in when not pointed at.
-     */
+    /** @brief Another glyph, or the same in another colour at rest: a mute button that turned red. */
     void setGlyph(const QString& svg, const QString& restRole = QStringLiteral("text-muted"));
 
     int badge() const { return badge_; }

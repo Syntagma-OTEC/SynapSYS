@@ -1,11 +1,6 @@
 /**
  * @file VoiceHubCall.cpp
- * @brief VoiceController's hub calls: a Plexus Hub's voice and streaming channels, on the host's
- *        LiveKit, joined directly by the host's own members and through the home tunnel and relay by everyone else.
- *
- * Kept apart from VoiceController.cpp, whose channel and DM calls it shares the engine, the tunnel and the phases with.
- * Everything a frame says is read strictly (hubwire); a frame for another place than the call this device is in is
- * presence at most.
+ * @brief VoiceController's hub calls: a Plexus Hub's voice and streaming channels, on the host's LiveKit, joined directly by the host's own members and through the home tunnel and relay by everyone else.
  * @author SashexSRB
  */
 

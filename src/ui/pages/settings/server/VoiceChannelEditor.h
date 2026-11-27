@@ -1,9 +1,6 @@
 /**
  * @file VoiceChannelEditor.h
  * @brief Channels settings › a voice channel › Voice: its sound quality and how its rooms go (board VCVoiceRoom).
- *
- * For Manage Channels. Changes are kept here until Save changes; the server's
- * answer comes back as the channel's rooms update.
  */
 
 #pragma once
@@ -16,10 +13,7 @@ class ToggleSwitch;
 
 namespace synapsys::ui { class SaveBar; }
 
-/**
- * @class VoiceChannelEditor
- * @brief The Voice tab's form: bitrate, temporary rooms, most rooms, the default people limit.
- */
+/** @brief The Voice tab's form: bitrate, temporary rooms, most rooms, the default people limit. */
 class VoiceChannelEditor : public QWidget {
     Q_OBJECT
 public:

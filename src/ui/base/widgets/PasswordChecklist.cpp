@@ -20,7 +20,6 @@ namespace {
     constexpr int kMark = 16;
 
     /**
-     * @class RuleMark
      * @brief A ring for a rule not met yet, a filled circle with a tick for one met.
      *
      * As tall as its rule's first line, with the circle centred on the

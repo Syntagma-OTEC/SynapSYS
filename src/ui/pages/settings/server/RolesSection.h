@@ -2,16 +2,6 @@
  * @file RolesSection.h
  * @brief The server settings section for creating, editing, ordering and deleting roles.
  * @author SashexSRB
- *
- * The roles on the left, highest first; the selected one's name, colour,
- * flags and permissions on the right. What the section offers follows the
- * rules the server enforces: a role above the actor's own top is read-only,
- * the owner role always is, @everyone keeps its name and only ever changes
- * permissions, and a permission the actor does not hold cannot be handed out.
- *
- * Dividers sit among the roles as headings: a divider has only a name, and
- * the editor shows how it heads the roles below it on member cards. A role
- * made to look like one, before there were dividers, can be turned into one.
  */
 
 #pragma once
@@ -40,49 +30,30 @@ class QTimer;
 class QToolButton;
 class ToggleSwitch;
 
-/**
- * @class RolesSection
- * @brief Role editor over the session's role list.
- */
+/** @brief Role editor over the session's role list. */
 class RolesSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the section.
-     * @param session The login, whose roles, rank and permissions it reads.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the section. */
     explicit RolesSection(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
     /** @return Whether the role being edited has changes not yet saved. */
     bool hasUnsavedChanges() const { return dirty_; }
 
-    /**
-     * @brief Gives the list the members, so each role shows how many hold it.
-     * @param members The accounts; nullptr for no counts. Not owned.
-     */
+    /** @brief Gives the list the members, so each role shows how many hold it. */
     void setMembers(const AdminUserModel* members);
 
-    /**
-     * @brief The server answered a change sent from here.
-     * @param success Whether it was applied.
-     * @param action Which change.
-     * @param roleId The role concerned.
-     * @param error The translated reason when refused.
-     */
+    /** @brief The server answered a change sent from here. */
     void onManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
 
 signals:
-    /**
-     * @brief A change should go to the server.
-     * @param body The request as the server reads it.
-     */
+    /** @brief A change should go to the server. */
     void requestRoleManage(const QJsonObject& body);
 
 protected:
     /**
      * @brief Two permissions to a row while the editor is wide enough for them, one otherwise;
-     *        and a click on a permission's words ticks its box.
+     * and a click on a permission's words ticks its box.
      */
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -200,20 +171,10 @@ private:
     /** @brief Builds the identity card: name, colour and the two switches. */
     void buildIdentityCard();
 
-    /**
-     * @brief Builds one card of permissions.
-     * @param title Its heading.
-     * @param note The short note after the heading.
-     * @return The group; its entries are added after.
-     */
+    /** @brief Builds one card of permissions. @return The group; its entries are added after. */
     PermissionGroup buildPermissionGroup(const QString& title, const QString& note);
 
-    /**
-     * @brief Builds one permission's entry: the box, its name and its hint under it.
-     * @param p The permission.
-     * @param parent The card it goes in.
-     * @return The entry.
-     */
+    /** @brief Builds one permission's entry: the box, its name and its hint under it. @return The entry. */
     PermissionEntry buildPermissionEntry(synapsys::model::Permission p, QWidget* parent);
 
     /** @brief Lays each group's matching permissions out, one under another. */
@@ -222,12 +183,7 @@ private:
     /** @brief Shows only the permissions that match Find a permission, and the cards that hold any. */
     void filterPermissions();
 
-    /**
-     * @brief Refills the list from the session, keeping the selection.
-     *
-     * Unsaved edits to a role that is still there are kept in the editor;
-     * they go only with the role itself.
-     */
+    /** @brief Refills the list from the session, keeping the selection. */
     void reload();
 
     /** @brief Counts again how many members hold each role, and repaints the list. */
@@ -242,10 +198,7 @@ private:
     /** @brief Marks the editor changed when it differs from the role as last saved. */
     void refreshDirty();
 
-    /**
-     * @brief The selected role as the server has it.
-     * @return The role, or nothing when none is selected.
-     */
+    /** @brief The selected role as the server has it. @return The role, or nothing when none is selected. */
     std::optional<synapsys::model::RoleDef> selected() const;
 
     /** @brief The permissions ticked in the editor. */
@@ -257,10 +210,7 @@ private:
     /** @brief Sends the editor's contents as an update. */
     void save();
 
-    /**
-     * @brief Sends a new role, or a new divider, under the first free default name.
-     * @param divider true for a divider.
-     */
+    /** @brief Sends a new role, or a new divider, under the first free default name. */
     void create(bool divider);
 
     /** @brief Refills the preview of the selected divider. */
@@ -272,9 +222,6 @@ private:
     /** @brief Asks, then sends a delete of the selected role. */
     void removeSelected();
 
-    /**
-     * @brief Moves the selected role one slot up or down among the ones the actor manages.
-     * @param up true to raise it.
-     */
+    /** @brief Moves the selected role one slot up or down among the ones the actor manages. */
     void move(bool up);
 };

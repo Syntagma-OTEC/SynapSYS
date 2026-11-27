@@ -50,7 +50,7 @@ namespace synapsys::utils::DmControl {
         Friend,        ///< A friend request or its answer; parseFriend(). Never shown, never unread.
         Presence,      ///< The sender's online, away or offline, for a friend it shares it with; parsePresence().
 
-        // Between one's own devices only (linked devices, 17d), over the self-session:
+        // Between one's own devices only (linked devices), over the self-session:
 
         RequestAnswered, ///< Another own device answered a person's request; parseRequestAnswered().
         PeerName,        ///< Another own device learned a linked server's person's username; parsePeerName().
@@ -67,10 +67,7 @@ namespace synapsys::utils::DmControl {
     /** @brief Starts every marker, and nothing typed. */
     inline constexpr QChar kLead = QChar(u'\0');
 
-    /**
-     * @brief The text a marker is sent as.
-     * @param kind The marker; None yields an empty string.
-     */
+    /** @brief The text a marker is sent as. @p kind: The marker; None yields an empty string. */
     inline QString encode(Kind kind) {
         const char* name = nullptr;
         switch (kind) {
@@ -121,22 +118,10 @@ namespace synapsys::utils::DmControl {
     /** @brief What an Unpin marker starts with, before the message's id. */
     inline QString unpinPrefix() { return QString(kLead) + QLatin1String("unpin:"); }
 
-    /**
-     * @brief The text a pin or an unpin is sent as.
-     *
-     * Inside the ratchet like every marker: the server learns nothing of
-     * which message, or that anything was pinned at all.
-     *
-     * @param messageId The message, by its id; see DmEnvelope.
-     * @param pin true to pin, false to unpin.
-     */
+    /** @brief The text a pin or an unpin is sent as. */
     inline QString encodePin(const QString& messageId, bool pin) { return (pin ? pinPrefix() : unpinPrefix()) + messageId; }
 
-    /**
-     * @brief The message a Pin or Unpin marker names.
-     * @param plaintext What arrived.
-     * @return Its id, or empty if this is neither.
-     */
+    /** @brief The message a Pin or Unpin marker names. @return Its id, or empty if this is neither. */
     inline QString pinTarget(const QString& plaintext) {
         if (plaintext.startsWith(pinPrefix())) return plaintext.mid(pinPrefix().size());
         if (plaintext.startsWith(unpinPrefix())) return plaintext.mid(unpinPrefix().size());
@@ -161,10 +146,7 @@ namespace synapsys::utils::DmControl {
         return (on ? reactPrefix() : unreactPrefix()) + messageId + QLatin1Char('\n') + key;
     }
 
-    /**
-     * @brief Reads a reaction marker.
-     * @return false if it is not one, or says nothing.
-     */
+    /** @brief Reads a reaction marker. @return false if it is not one, or says nothing. */
     inline bool parseReaction(const QString& plaintext, QString& messageId, QString& key, bool& on) {
         QString rest;
         if (plaintext.startsWith(reactPrefix())) { on = true; rest = plaintext.mid(reactPrefix().size()); }
@@ -189,12 +171,7 @@ namespace synapsys::utils::DmControl {
         return callPrefix() + QString::fromUtf8(QJsonDocument(signal).toJson(QJsonDocument::Compact));
     }
 
-    /**
-     * @brief Reads a call signal.
-     * @param plaintext What arrived.
-     * @param signal Its fields, when it is one.
-     * @return Whether it is a call signal of a sane size with a JSON object in it.
-     */
+    /** @brief Reads a call signal. @return Whether it is a call signal of a sane size with a JSON object in it. */
     inline bool parseCall(const QString& plaintext, QJsonObject& signal) {
         if (!plaintext.startsWith(callPrefix()) || plaintext.size() > kMaxCallSignal) return false;
         const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(callPrefix().size()).toUtf8());
@@ -238,12 +215,7 @@ namespace synapsys::utils::DmControl {
     /** @return The marker, with @p payload (base64 of the head's JSON, keylog::gossipPayload()). */
     inline QString encodeLogHead(const QString& payload) { return logHeadPrefix() + payload; }
 
-    /**
-     * @brief Reads a key log head marker.
-     * @param plaintext What arrived.
-     * @param payload What follows the prefix, when it is one.
-     * @return Whether it is one: 1..kMaxLogHead base64 characters after the prefix. The head in it is keylog's to read.
-     */
+    /** @brief Reads a key log head marker. */
     inline bool parseLogHead(const QString& plaintext, QString& payload) {
         if (!plaintext.startsWith(logHeadPrefix())) return false;
         const QString rest = plaintext.mid(logHeadPrefix().size());
@@ -268,12 +240,7 @@ namespace synapsys::utils::DmControl {
     /** @return The marker, with @p payload (base64 of {server, sth}, keylog::peerHeadPayload()). */
     inline QString encodePeerHead(const QString& payload) { return peerHeadPrefix() + payload; }
 
-    /**
-     * @brief Reads a peer head marker.
-     * @param plaintext What arrived.
-     * @param payload What follows the prefix, when it is one.
-     * @return Whether it is one: 1..kMaxPeerHead base64 characters after the prefix. What it says is keylog's to read.
-     */
+    /** @brief Reads a peer head marker. */
     inline bool parsePeerHead(const QString& plaintext, QString& payload) {
         if (!plaintext.startsWith(peerHeadPrefix())) return false;
         const QString rest = plaintext.mid(peerHeadPrefix().size());
@@ -307,11 +274,7 @@ namespace synapsys::utils::DmControl {
         return friendPrefix() + QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
     }
 
-    /**
-     * @brief Reads a friend marker.
-     * @param accept Set to whether it answers a request (else it asks).
-     * @return false unless it is one: a JSON object of a sane size whose kind is friend/request or friend/accept.
-     */
+    /** @brief Reads a friend marker. */
     inline bool parseFriend(const QString& plaintext, bool& accept) {
         if (!plaintext.startsWith(friendPrefix()) || plaintext.size() > kMaxFriendMarker) return false;
         const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(friendPrefix().size()).toUtf8());
@@ -340,13 +303,7 @@ namespace synapsys::utils::DmControl {
         return presencePrefix() + QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact));
     }
 
-    /**
-     * @brief Reads a presence marker.
-     * @param state Set to online, away or offline.
-     * @param untilMs Set to when it stops counting (ms since the epoch); the receiver bounds it against its own clock.
-     * @return false unless it is one: a JSON object of a sane size, kind presence, a known state, a whole positive until
-     *         below 2^53.
-     */
+    /** @brief Reads a presence marker. */
     inline bool parsePresence(const QString& plaintext, QString& state, qint64& untilMs) {
         if (!plaintext.startsWith(presencePrefix()) || plaintext.size() > kMaxPresenceMarker) return false;
         const QJsonDocument doc = QJsonDocument::fromJson(plaintext.mid(presencePrefix().size()).toUtf8());
@@ -365,13 +322,7 @@ namespace synapsys::utils::DmControl {
 
     // --- The empty control -----------------------------------------------------
 
-    /**
-     * @brief A marker that says nothing: sent once over sessions just set up.
-     *
-     * A device that answered a session setup cannot send on it until it has
-     * received something; this is that something. parse() knows it as None,
-     * so every reader, on either path, drops it without a word.
-     */
+    /** @brief A marker that says nothing: sent once over sessions just set up. */
     inline QString encodeEmpty() { return QString(kLead) + QLatin1String("empty"); }
 
     /** @return Whether @p plaintext is the empty control. */
@@ -462,19 +413,12 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    /**
-     * @brief Tells one's other devices that this one answered a person's request.
-     * @param peerUserId The person who asked (decimal id).
-     * @param accepted Whether it was accepted.
-     */
+    /** @brief Tells one's other devices that this one answered a person's request. */
     inline QString encodeRequestAnswered(const QString& peerUserId, bool accepted) {
         return requestAnsweredPrefix() + peerUserId + (accepted ? QLatin1String(":accept") : QLatin1String(":reject"));
     }
 
-    /**
-     * @brief Reads a request-answered marker.
-     * @return false unless it is one, with a decimal user id (or a remote store key) and accept or reject.
-     */
+    /** @brief Reads a request-answered marker. */
     inline bool parseRequestAnswered(const QString& plaintext, QString& peerUserId, bool& accepted) {
         if (!plaintext.startsWith(requestAnsweredPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
         const QString rest = plaintext.mid(requestAnsweredPrefix().size());
@@ -483,7 +427,7 @@ namespace synapsys::utils::DmControl {
         const QString id = rest.left(colon);
         const QString answer = rest.mid(colon + 1);
 
-        // A decimal id, or a linked server's person by their store key (PeerRef.h, 17g-2).
+        // A decimal id, or a linked server's person by their store key (PeerRef.h).
         if (!network::peer::isKey(id)) return false;
         if (answer != QLatin1String("accept") && answer != QLatin1String("reject")) return false;
         peerUserId = id;
@@ -491,19 +435,12 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    /**
-     * @brief Tells one's other devices what a device of the account is called.
-     * @param deviceId The device (32 lower-case hex digits).
-     * @param name Its name, plain text; cleaned by the reader.
-     */
+    /** @brief Tells one's other devices what a device of the account is called. */
     inline QString encodeDeviceName(const QString& deviceId, const QString& name) {
         return deviceNamePrefix() + deviceId + QLatin1Char(':') + name;
     }
 
-    /**
-     * @brief Reads a device-name marker.
-     * @return false unless it is one with a 32-digit lower-case hex id; the name may be empty.
-     */
+    /** @brief Reads a device-name marker. @return false unless it is one with a 32-digit lower-case hex id; the name may be empty. */
     inline bool parseDeviceName(const QString& plaintext, QString& deviceId, QString& name) {
         if (!plaintext.startsWith(deviceNamePrefix()) || plaintext.size() > kMaxOwnMarker) return false;
         const QString rest = plaintext.mid(deviceNamePrefix().size());
@@ -522,10 +459,7 @@ namespace synapsys::utils::DmControl {
              + QString::fromLatin1(QJsonDocument(keys).toJson(QJsonDocument::Compact).toBase64());
     }
 
-    /**
-     * @brief Reads an account-keys marker.
-     * @return false unless it is one carrying a JSON object; AccountKeys::fromJson() checks the rest.
-     */
+    /** @brief Reads an account-keys marker. */
     inline bool parseAccountKeys(const QString& plaintext, QJsonObject& keys) {
         if (!plaintext.startsWith(accountKeysPrefix()) || plaintext.size() > kMaxOwnMarker) return false;
         QByteArray raw = QByteArray::fromBase64(plaintext.mid(accountKeysPrefix().size()).toLatin1(),
@@ -544,11 +478,7 @@ namespace synapsys::utils::DmControl {
         return accountKeysAckPrefix() + QString::number(version);
     }
 
-    /**
-     * @brief Reads an account-keys acknowledgement.
-     * @param version Set to the version it names (from 1).
-     * @return false unless it is one.
-     */
+    /** @brief Reads an account-keys acknowledgement. @return false unless it is one. */
     inline bool parseAccountKeysAck(const QString& plaintext, quint32& version) {
         if (!plaintext.startsWith(accountKeysAckPrefix()) || plaintext.size() > 64) return false;
         const QString digits = plaintext.mid(accountKeysAckPrefix().size());
@@ -562,19 +492,12 @@ namespace synapsys::utils::DmControl {
         return true;
     }
 
-    /**
-     * @brief Tells one's other devices how far this one has written to the sync log.
-     * @param counter Its last entry's counter (from 1).
-     * @param hash That entry's link hash, 32 bytes.
-     */
+    /** @brief Tells one's other devices how far this one has written to the sync log. @p hash: That entry's link hash, 32 bytes. */
     inline QString encodeSyncHead(quint64 counter, const QByteArray& hash) {
         return syncHeadPrefix() + QString::number(counter) + QLatin1Char(':') + QString::fromLatin1(hash.toBase64());
     }
 
-    /**
-     * @brief Reads a sync-head marker.
-     * @return false unless it is one: a counter from 1 to 2^53 and a 32-byte hash.
-     */
+    /** @brief Reads a sync-head marker. @return false unless it is one: a counter from 1 to 2^53 and a 32-byte hash. */
     inline bool parseSyncHead(const QString& plaintext, quint64& counter, QByteArray& hash) {
         if (!plaintext.startsWith(syncHeadPrefix()) || plaintext.size() > 128) return false;
         const QString rest = plaintext.mid(syncHeadPrefix().size());
@@ -607,77 +530,40 @@ namespace synapsys::utils::DmControl {
         }
     }
 
-    /**
-     * @brief Asks one's other devices for the sync key of @p version, which this one lacks.
-     *
-     * A sibling holding it answers with the account-keys marker, its ring
-     * carrying that version (AccountKeys::toJson(keys, true)).
-     */
+    /** @brief Asks one's other devices for the sync key of @p version, which this one lacks. */
     inline QString encodeKeysNeed(quint32 version) {
         return keysNeedPrefix() + QString::number(version);
     }
 
-    /**
-     * @brief Reads a keys-need marker.
-     * @param version Set to the version it asks for (from 1).
-     * @return false unless it is one.
-     */
+    /** @brief Reads a keys-need marker. @return false unless it is one. */
     inline bool parseKeysNeed(const QString& plaintext, quint32& version) {
         return detail::parseVersionMarker(plaintext, keysNeedPrefix(), version);
     }
 
-    /**
-     * @brief Answers a keys-need marker this device cannot answer with keys.
-     *
-     * Sent only by a device whose newest SK is at least @p version: a gap in
-     * its own ring, not keys it has yet to receive. The asker may then fold
-     * over the rows under it (SyncGate::goesStale()).
-     */
+    /** @brief Answers a keys-need marker this device cannot answer with keys. */
     inline QString encodeKeysNone(quint32 version) {
         return keysNonePrefix() + QString::number(version);
     }
 
-    /**
-     * @brief Reads a keys-none marker.
-     * @param version Set to the version no SK is held of (from 1).
-     * @return false unless it is one.
-     */
+    /** @brief Reads a keys-none marker. @return false unless it is one. */
     inline bool parseKeysNone(const QString& plaintext, quint32& version) {
         return detail::parseVersionMarker(plaintext, keysNonePrefix(), version);
     }
 
     inline QString encodeDelete(const QString& messageId) { return deletePrefix() + messageId; }
 
-    /**
-     * @brief The text an edit is sent as: the target's id, then the new text.
-     *
-     * The id rides inside the ciphertext so a relay cannot point an edit at a
-     * different message than the one its author meant.
-     *
-     * @param messageId The message, by its id; see DmEnvelope.
-     * @param newText The replacement text, already stripped of NULs.
-     */
+    /** @brief The text an edit is sent as: the target's id, then the new text. */
     inline QString encodeEdit(const QString& messageId, const QString& newText) {
         return editPrefix() + messageId + QLatin1Char('\n') + newText;
     }
 
-    /**
-     * @brief The message a Delete marker names.
-     * @param plaintext What arrived.
-     * @return Its id, or empty if this is not a Delete marker.
-     */
+    /** @brief The message a Delete marker names. @return Its id, or empty if this is not a Delete marker. */
     inline QString deleteTarget(const QString& plaintext) {
         if (!plaintext.startsWith(deletePrefix())) return {};
         return plaintext.mid(deletePrefix().size());
     }
 
-    /**
-     * @brief Splits an Edit marker into the message it names and the new text.
-     * @param plaintext What arrived.
-     * @param messageId Receives the id.
-     * @param newText Receives the text.
-     * @return false if this is not an Edit marker or it has no text.
-     */
+    /** @brief Splits an Edit marker into the message it names and the new text. */
     inline bool parseEdit(const QString& plaintext, QString& messageId, QString& newText) {
         if (!plaintext.startsWith(editPrefix())) return false;
         const qsizetype nl = plaintext.indexOf(QLatin1Char('\n'), editPrefix().size());
@@ -691,7 +577,7 @@ namespace synapsys::utils::DmControl {
      * @brief Reads a decrypted message as a marker.
      * @param plaintext What arrived.
      * @return The marker, None for text; an unknown marker is also None,
-     *         and is dropped rather than shown by the caller.
+     * and is dropped rather than shown by the caller.
      */
     inline Kind parse(const QString& plaintext) {
         if (!plaintext.startsWith(kLead)) return Kind::None;
@@ -750,11 +636,7 @@ namespace synapsys::utils::DmControl {
     /** @return Whether the text is a marker at all, known or not. */
     inline bool isMarker(const QString& plaintext) { return plaintext.startsWith(kLead); }
 
-    /**
-     * @brief Makes typed text unable to pass for a marker.
-     * @param typed What the composer is about to send.
-     * @return It without NUL characters.
-     */
+    /** @brief Makes typed text unable to pass for a marker. @return It without NUL characters. */
     inline QString stripTyped(QString typed) { return typed.remove(kLead); }
 
 }

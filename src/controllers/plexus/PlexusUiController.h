@@ -1,7 +1,6 @@
 /**
  * @file PlexusUiController.h
- * @brief The cross-server DM screens: the Messages list's New message and Requests, the Requests view, a
- *        linked server's person's header chip, profile panel, author badges and state lines.
+ * @brief The cross-server DM screens: the Messages list's New message and Requests, the Requests view, a linked server's person's header chip, profile panel, author badges and state lines.
  * @author SashexSRB
  */
 
@@ -31,9 +30,8 @@ namespace synapsys::controller {
     class FirstContactController;
 
     /**
-     * @class PlexusUiController
      * @brief Wires the boards' cross-server DM UI to the controllers 17g-2a built; holds no state of its own beyond
-     *        which pop-up and panel are open.
+     * which pop-up and panel are open.
      */
     class PlexusUiController : public QObject {
         Q_OBJECT
@@ -51,7 +49,7 @@ namespace synapsys::controller {
         /** @brief What leaves the open channel's message routing when the Requests view opens (MessageController's). */
         void setLeavePlace(std::function<void()> leave) { leavePlace_ = std::move(leave); }
 
-        /** @brief Whether a call with a linked server's person has a way (DmCallController::hostFor(), 17g-4b). */
+        /** @brief Whether a call with a linked server's person has a way (DmCallController::hostFor()). */
         void setCallWay(std::function<bool(const QString&)> way) { callWay_ = std::move(way); }
 
         /** @brief What a call with linked servers' people can use changed (this server's flags): the panel again. */

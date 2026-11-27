@@ -40,10 +40,7 @@ namespace {
     /** @brief The longest theme name shown in the menu. */
     constexpr qsizetype kThemeNameMax = 48;
 
-    /**
-     * @brief A theme file's contents, or nothing if it cannot be read or is far too large.
-     * @param path The file, on disk or in the resources.
-     */
+    /** @brief A theme file's contents, or nothing if it cannot be read or is far too large. */
     QByteArray readThemeText(const QString& path) {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) return {};

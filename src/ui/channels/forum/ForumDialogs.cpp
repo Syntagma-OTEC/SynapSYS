@@ -63,10 +63,7 @@ namespace {
         });
     }
 
-    /**
-     * @class StatePill
-     * @brief ANSWERED or SOLVED as the forum's list paints it: bold small words on their color, faintly filled.
-     */
+    /** @brief ANSWERED or SOLVED as the forum's list paints it: bold small words on their color, faintly filled. */
     class StatePill : public QWidget {
     public:
         StatePill(const QString& words, QWidget* parent) : QWidget(parent), words_(words) {

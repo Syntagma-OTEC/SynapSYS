@@ -24,10 +24,7 @@ namespace {
     constexpr int kGlyph = 18;
 }
 
-/**
- * @class ThreadPanelHeader
- * @brief The thread's glyph and name, and under the name its channel and following, elided to fit.
- */
+/** @brief The thread's glyph and name, and under the name its channel and following, elided to fit. */
 class ThreadPanelHeader : public QWidget {
 public:
     explicit ThreadPanelHeader(QWidget* parent) : QWidget(parent) {

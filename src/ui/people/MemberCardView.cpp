@@ -59,11 +59,7 @@ namespace {
     constexpr int kCopyGlyph = 16;
     constexpr int kCopyHit   = 22;
 
-    /**
-     * @brief Two sheets, one over the other: the copy glyph.
-     * @param colour The lines' colour.
-     * @return The icon, kCopyGlyph square.
-     */
+    /** @brief Two sheets, one over the other: the copy glyph. @return The icon, kCopyGlyph square. */
     QIcon copyIcon(const QColor& colour) {
         const qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
         QPixmap pixmap(QSize(kCopyGlyph, kCopyGlyph) * dpr);
@@ -97,15 +93,7 @@ namespace {
                                 a.blueF() * (1 - t) + b.blueF() * t);
     }
 
-    /**
-     * @brief Text wrapped to a width, cut after a number of lines with an ellipsis.
-     * @param text The text.
-     * @param font Its font.
-     * @param width The width to wrap at.
-     * @param maxLines The most lines kept.
-     * @param widest Set to the width of the widest line kept.
-     * @return The lines, joined by line breaks.
-     */
+    /** @brief Text wrapped to a width, cut after a number of lines with an ellipsis. @return The lines, joined by line breaks. */
     QString wrapLines(const QString& text, const QFont& font, int width, int maxLines, int* widest) {
         QTextLayout layout(text, font);
         QTextOption option;
@@ -800,7 +788,7 @@ void MemberCardView::contextMenuEvent(QContextMenuEvent* event) {
 
     synapsys::ui::Menu menu(this);
     const QAction* copy = mayCopyId() ? menu.addAction(synapsys::ui::menuIcon(u"id"), tr("action.copyUserId")) : nullptr;
-    // Add friend (17h): hidden for a friend, for oneself and when friends are not wired.
+    // Add friend: hidden for a friend, for oneself and when friends are not wired.
     if (info_.remote) synapsys::ui::friends::addEntry(menu, info_.remote->fp, info_.remote->userId, info_.remote->username, info_.remote->alias);
     else if (info_.userId != 0) synapsys::ui::friends::addEntry(menu, QString(), userId, QString(), QString());
     if (extendMenu_ && actionsEnabled_ && info_.userId != 0 && !info_.remote) extendMenu_(menu, info_.userId);
@@ -890,7 +878,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     }
 
     // Presence, set into the avatar's corner on a ring of the card colour;
-    // grey for someone not connected. None for someone this server does not hold: it is not known here (17h-fix).
+    // grey for someone not connected. None for someone this server does not hold: it is not known here.
     const PresenceAvatar::Mark mark = info_.banned ? PresenceAvatar::Mark::Banned : info_.mark;
     const QRectF dot = presenceDot().adjusted(4, 4, -4, -4);
     if (!info_.remote) {

@@ -103,7 +103,7 @@ void PlexusTabs::refreshCounts() {
     links_->setText(tr("button.plexusTabLinks").arg(locale.toString(linksPage_->links().size())));
     hubs_->setText(tr("button.plexusTabHubs").arg(locale.toString(hubsPage_->count())));
 
-    // Who may be invited to a hub, and where a hub hosted here may move (17g-6d): linked servers announcing hub/v1.
+    // Who may be invited to a hub, and where a hub hosted here may move: linked servers announcing hub/v1.
     QStringList invitable;
     QVector<QPair<QString, QString>> moveTargets;
     for (const PlexusSection::Link& link : linksPage_->links())

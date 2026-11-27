@@ -65,10 +65,7 @@ namespace {
         return l;
     }
 
-    /**
-     * @brief A picture cut to fill @p box, at its middle, on the ground it is given; a sound without one, its gradient by
-     *        @p seed; the glyph for what it is while it cannot.
-     */
+    /** @brief A picture cut to fill @p box, at its middle, on the ground it is given; a sound without one, its gradient by */
     void paintPicture(QPainter& p, const QRect& box, const Attachment& picture, MediaView::Kind kind, int glyph, const QString& seed = {}) {
         p.fillRect(box, token("bg-elevated"));
         if (!picture.id.isEmpty()) {
@@ -133,10 +130,7 @@ namespace {
     };
 }
 
-/**
- * @class MediaAlbumCover
- * @brief An album's picture: its cover, cut to fill a rounded square; without one, its own gradient.
- */
+/** @brief An album's picture: its cover, cut to fill a rounded square; without one, its own gradient. */
 class MediaAlbumCover : public QWidget {
 public:
     MediaAlbumCover(int side, int radius, QWidget* parent) : QWidget(parent), radius_(radius) {

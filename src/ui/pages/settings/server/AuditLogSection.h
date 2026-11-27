@@ -28,30 +28,16 @@ class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class AuditLogSection
- * @brief Pages through the audit log, as the server sends it.
- */
+/** @brief Pages through the audit log, as the server sends it. */
 class AuditLogSection : public synapsys::ui::SettingsSection
 {
     Q_OBJECT
 
 public:
-    /**
-     * @brief Builds the section, empty until it is first shown.
-     * @param members The accounts, for the filter by who did it; may be null.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the section, empty until it is first shown. @p members: The accounts, for the filter by who did it; may be null. */
     explicit AuditLogSection(QAbstractItemModel* members, QWidget* parent = nullptr);
 
-    /**
-     * @brief Takes a page the server sent.
-     *
-     * Only the answer to the request last made counts; an earlier one, as
-     * after a filter changed, is dropped.
-     *
-     * @param response {ref, entries, hasMore} or {ref, error}.
-     */
+    /** @brief Takes a page the server sent. */
     void onPage(const QJsonObject& response);
 
     /** @brief Asks for the newest entries again, under the filters chosen. */
@@ -63,25 +49,14 @@ public:
     /** @brief A slow mode length: off, seconds, minutes or hours. */
     static QString slowLength(int seconds);
 
-    /**
-     * @brief The line that says what an entry records.
-     * @param entry One entry, as the server sent it.
-     * @return Who did what, to what; translated.
-     */
+    /** @brief The line that says what an entry records. @return Who did what, to what; translated. */
     static QString summary(const QJsonObject& entry);
 
-    /**
-     * @brief What changed, one line each.
-     * @param entry One entry, as the server sent it.
-     * @return The lines; none when there is nothing more to say or it is hidden.
-     */
+    /** @brief What changed, one line each. @return The lines; none when there is nothing more to say or it is hidden. */
     static QStringList detailLines(const QJsonObject& entry);
 
 signals:
-    /**
-     * @brief A page should be asked for.
-     * @param query {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST.
-     */
+    /** @brief A page should be asked for. @p query: {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST. */
     void requestAuditLog(const QJsonObject& query);
 
 protected:
@@ -95,10 +70,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    /**
-     * @brief Asks for a page.
-     * @param before The id of the oldest entry shown, or empty for the newest.
-     */
+    /** @brief Asks for a page. @p before: The id of the oldest entry shown, or empty for the newest. */
     void request(const QString& before);
 
     /** @brief Asks for the page after the last one shown. */
@@ -110,16 +82,10 @@ private:
     /** @brief Shows every entry again, as after a language switch. */
     void rebuildRows();
 
-    /**
-     * @brief Adds one entry's row at the bottom, under a new day's heading when its day is not the last one's.
-     * @param entry The entry.
-     */
+    /** @brief Adds one entry's row at the bottom, under a new day's heading when its day is not the last one's. */
     void addRow(const QJsonObject& entry);
 
-    /**
-     * @brief Adds a day's heading at the bottom: Today, Yesterday, or the date as the reader writes it.
-     * @param day The day, in local time.
-     */
+    /** @brief Adds a day's heading at the bottom: Today, Yesterday, or the date as the reader writes it. */
     void addDay(const QDate& day);
 
     /** @brief How wide the time and who columns are, from the words they hold in the look of now. */
@@ -133,10 +99,7 @@ private:
         QLabel* what;
     };
 
-    /**
-     * @brief Lays out a row in columns, or its time and who over what happened when narrow.
-     * @param row The row.
-     */
+    /** @brief Lays out a row in columns, or its time and who over what happened when narrow. */
     void shapeRow(const EntryRow& row);
 
     /** @brief Says what the list holds when it holds nothing, or that it is loading. */

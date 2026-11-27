@@ -24,12 +24,6 @@ namespace synapsys::utils::GifEncoder {
         int    delayMs;  ///< How long it shows; 0 for the usual tenth of a second.
     };
 
-    /**
-     * @brief Encodes the frames.
-     * @param frames At least one, all of one size no larger than 65535 on a side.
-     * @param maxColours Colours per frame's palette, 2 to 256; fewer makes a smaller file.
-     * @param loopCount How often it plays; 0 for forever.
-     * @return The GIF; empty if the frames cannot be written.
-     */
+    /** @brief Encodes the frames. @p loopCount: How often it plays; 0 for forever. */
     QByteArray encode(const QVector<Frame>& frames, int maxColours = 256, int loopCount = 0);
 }

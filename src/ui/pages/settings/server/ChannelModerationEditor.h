@@ -21,28 +21,13 @@ class RolePicker;
 
 namespace synapsys::session { class ClientSession; }
 
-/**
- * @class ChannelModerationEditor
- * @brief The Moderation card: one channel's slow mode and lock.
- *
- * Shown for a saved channel whose settings the user may change (Manage
- * Channels there). What it shows comes from the tree; what it saves is a
- * batch of set_slowmode and set_lock alone, which the server checks again.
- * The section's save bar saves it, with the rest of the section's changes.
- */
+/** @brief The Moderation card: one channel's slow mode and lock. */
 class ChannelModerationEditor : public synapsys::ui::SettingsCard {
     Q_OBJECT
 public:
-    /**
-     * @param session The login: the tree's moderation state, the roles, and what the user may do.
-     * @param parent Parent widget.
-     */
     explicit ChannelModerationEditor(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows a channel's settings as the tree has them, dropping edits not saved.
-     * @param channelId The channel; 0 hides the editor.
-     */
+    /** @brief Shows a channel's settings as the tree has them, dropping edits not saved. @p channelId: The channel; 0 hides the editor. */
     void showFor(quint64 channelId);
 
     /** @return The channel shown, 0 for none. */
@@ -54,10 +39,7 @@ public:
     /** @brief Puts back what the tree has, dropping the edits. */
     void discard() { showFor(channel_); }
 
-    /**
-     * @brief Sends what was changed, as saveRequested().
-     * @return false when nothing would change, so nothing was sent.
-     */
+    /** @brief Sends what was changed, as saveRequested(). @return false when nothing would change, so nothing was sent. */
     bool save();
 
     /** @brief A save went out, or its answer came: its controls off while it is on its way. */
@@ -70,10 +52,7 @@ public:
     void setNameLookup(std::function<QString(quint64)> nameOf) { nameOf_ = std::move(nameOf); }
 
 signals:
-    /**
-     * @brief The user saved.
-     * @param payload {ops: [set_slowmode?, set_lock?]} for MAGIC_CHANNEL_UPDATE.
-     */
+    /** @brief The user saved. */
     void saveRequested(const QByteArray& payload);
 
     /** @brief What is shown changed, by the user or from the tree: whether something is unsaved may have changed. */

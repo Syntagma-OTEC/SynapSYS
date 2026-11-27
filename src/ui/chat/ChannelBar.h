@@ -2,14 +2,6 @@
  * @file ChannelBar.h
  * @brief The bar over the middle of the chat: what is open there.
  * @author SashexSRB
- *
- * A channel by its kind's glyph and its name, a conversation by the name of
- * whoever it is with. The server's own message is under its name in the
- * left column, not here. While the window is too narrow for the side
- * columns, a button at either end opens the one folded away; when the bar
- * itself is too narrow for all it holds, the views to switch between and
- * "Today" go into a menu behind a "more" button, and a navigated channel
- * shows only its kind's glyph.
  */
 
 #pragma once
@@ -28,10 +20,7 @@ class QToolButton;
 
 namespace synapsys::ui { class ModerationChip; class TabStrip; }
 
-/**
- * @class ChannelBar
- * @brief Says which channel or conversation the middle of the chat shows.
- */
+/** @brief Says which channel or conversation the middle of the chat shows. */
 class ChannelBar : public QWidget {
     Q_OBJECT
 public:
@@ -52,25 +41,25 @@ public:
     /** @brief Shows My calendar: its name beside the calendar glyph; its views and navigator are set as a calendar's. */
     void setMyCalendar(const QString& name);
 
-    /** @brief Shows the Requests view's header (17g-2b): the envelope, @p title, a line and @p note ("1 waiting · …"). */
+    /** @brief Shows the Requests view's header: the envelope, @p title, a line and @p note ("1 waiting · …"). */
     void setRequests(const QString& title, const QString& note);
 
     /**
-     * @brief Shows the Friends page's header (17h, board FriendsList): the friends glyph, @p title, a line, the tabs
-     *        (Online · n / All · n / Pending · n) with @p current marked, and "Add friend" at the right end.
+     * @brief Shows the Friends page's header: the friends glyph, @p title, a line, the tabs
+     * (Online · n / All · n / Pending · n) with @p current marked, and "Add friend" at the right end.
      */
     void setFriends(const QString& title, const QStringList& tabs, int current);
 
-    /** @return The Friends page's tabs, for the UI harness (17h). */
+    /** @return The Friends page's tabs, for the UI harness. */
     QList<QPushButton*> friendTabs() const;
 
-    /** @return "Add friend" (17h). */
+    /** @return "Add friend". */
     QPushButton* addFriendButton() const { return addFriend_; }
 
     /**
-     * @brief A Plexus Hub channel (17g-5, board HubChannel): its glyph and name, a line, then the triquetra and
-     *        "<hub> · hosted on [badge] <host>". No buttons of its own (17h-fix): the right column's controls act for a hub
-     *        channel as for a home one.
+     * @brief A Plexus Hub channel: its glyph and name, a line, then the triquetra and
+     * "<hub> · hosted on [badge] <host>". No buttons of its own: the right column's controls act for a hub
+     * channel as for a home one.
      * @param announcement An announcement channel's glyph instead of the text channel's.
      * @param channel The channel's name.
      * @param hub The hub's name.
@@ -81,29 +70,27 @@ public:
     void setHub(bool announcement, const QString& channel, const QString& hub, const QString& host, const QByteArray& hostKey,
                 const QString& hostIcon);
 
-    /**
-     * @brief A hub's voice or streaming channel (17g-6c): its glyph; call after setHub().
-     */
+    /** @brief A hub's voice or streaming channel: its glyph; call after setHub(). */
     void setHubCall(synapsys::model::ChannelType type);
 
     /** @return The hub chip's words as drawn (the badge as the host's name), empty without one; for the UI harness. */
     QString hubChipText() const;
 
-    /** @return The Hub info button (17g-5); never shown since 17h-fix, as the three below. */
+    /** @return The Hub info button; never shown, as the three below. */
     QToolButton* hubInfoButton() const { return hubInfo_; }
 
-    /** @return A hub channel's Pinned button (17g-6a, board HubChannel). */
+    /** @return A hub channel's Pinned button. */
     QToolButton* hubPinsButton() const { return hubPins_; }
 
-    /** @return A hub channel's Threads button (17g-6a). */
+    /** @return A hub channel's Threads button. */
     QToolButton* hubThreadsButton() const { return hubThreads_; }
 
-    /** @return A hub channel's Search button (17g-6b). */
+    /** @return A hub channel's Search button. */
     QToolButton* hubSearchButton() const { return hubSearch_; }
 
     /**
      * @brief The "Carried by [S] home and [K] alias · end-to-end encrypted" chip after a linked server's person's name
-     *        (17g-2b, board PlexusDM), after a line; empty @p alias for none. Cleared by every other set…().
+     * , after a line; empty @p alias for none. Cleared by every other set…().
      * @param home This server, as its saved entry names it.
      * @param alias Their server's alias here.
      */
@@ -112,15 +99,15 @@ public:
     /** @return The chip's words as drawn (badges as the servers' names), empty without one; for the UI harness. */
     QString carriedByText() const;
 
-    /** @brief Shows the "Conversation info" button (a linked server's person's profile panel, 17g-2b), or hides it. */
+    /** @brief Shows the "Conversation info" button (a linked server's person's profile panel), or hides it. */
     void setInfoButton(bool shown);
 
     /** @return The "Conversation info" button. */
     QToolButton* infoButton() const { return info_; }
 
     /**
-     * @brief Shows "New message" at the right end (17g-3b: while the Messages tab is chosen), or hides it. A primary
-     *        button that never takes focus, so no ring stays after its pop-up closes.
+     * @brief Shows "New message" at the right end, or hides it. A primary
+     * button that never takes focus, so no ring stays after its pop-up closes.
      */
     void setNewMessageButton(bool shown);
     /** @return The "New message" button. */
@@ -130,7 +117,7 @@ public:
 
     /**
      * @brief Shows a place inside the open channel after its name, as "help / A post",
-     *        the name leading back; empty for the channel itself.
+     * the name leading back; empty for the channel itself.
      */
     void setTrail(const QString& place);
 
@@ -159,14 +146,10 @@ public:
     QToolButton* callButton() const { return call_; }
     QToolButton* videoCallButton() const { return videoCall_; }
 
-    /**
-     * @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on.
-     * @param unavailable Why no call can be made at all (17g-4b: with someone on a linked server when neither server can
-     *        host it), as their tooltip; the buttons are off then. Empty for their own tooltips.
-     */
+    /** @brief Shows a conversation's call buttons, or hides them; @p enabled false while a call with them goes on. */
     void setCallButtons(bool shown, bool enabled, const QString& unavailable = QString());
 
-    /** @brief How a conversation's keys stand, beside its name (17b, board UnverifiedBanner). */
+    /** @brief How a conversation's keys stand, beside its name. */
     enum class Verification {
         Hidden,       ///< Nothing shown: no conversation, or no keys pinned yet.
         NotVerified,  ///< "Not verified": opens the safety words.
@@ -193,7 +176,7 @@ public:
 
     /**
      * @brief Offers views of the open channel to switch between, as "Board, Table, Checklist", @p current picked.
-     *        Empty for none.
+     * Empty for none.
      * @param icons Icons shown instead of the names, one per tab; the names are then their tooltips. Empty for text.
      */
     void setTabs(const QStringList& names, int current, const QStringList& icons = {});
@@ -203,30 +186,17 @@ public:
 
     /**
      * @brief Shows where in the open channel its reader is, after its name, as "wiki / Server setup / Docker":
-     *        each place but the last leads there. Empty for none.
+     * each place but the last leads there. Empty for none.
      */
     void setPath(const QStringList& places);
 
-    /**
-     * @brief Offers stepping through the open channel by a span after its name, as "‹ October 2026 › Today";
-     *        empty for none.
-     */
+    /** @brief Offers stepping through the open channel by a span after its name, as "‹ October 2026 › Today"; empty for none. */
     void setNavigator(const QString& span);
 
     /** @brief Says something about the open channel after its name and a line, muted, as "When are you free? · asked by mira"; empty for none. */
     void setNote(const QString& note);
 
-    /**
-     * @brief Shows a channel's slow mode and lock as chips before the buttons.
-     *
-     * Kept across setChannel(), which the tree reloads call: the channel's
-     * own controller sets them for whatever channel is open. A conversation
-     * or nothing shown clears them.
-     *
-     * @param slow The slow mode chip's text, empty for none.
-     * @param lock The lock chip's text, empty for none.
-     * @param lockedOut Whether the lock keeps this account from writing, which draws that chip in the warning colour.
-     */
+    /** @brief Shows a channel's slow mode and lock as chips before the buttons. */
     void setModeration(const QString& slow, const QString& lock, bool lockedOut);
 
 signals:
@@ -253,30 +223,30 @@ signals:
     /** @brief "Not verified" or "Verified" beside a conversation's name was clicked. */
     void verifyClicked();
 
-    /** @brief "Conversation info" was clicked (17g-2b). */
+    /** @brief "Conversation info" was clicked. */
     void infoClicked();
-    /** @brief "New message" was clicked (17g-3b). */
+    /** @brief "New message" was clicked. */
     void newMessageClicked();
 
-    /** @brief One of the Friends page's tabs was clicked (17h): 0 Online, 1 All, 2 Pending. */
+    /** @brief One of the Friends page's tabs was clicked: 0 Online, 1 All, 2 Pending. */
     void friendTabClicked(int index);
 
-    /** @brief "Add friend" was clicked (17h). */
+    /** @brief "Add friend" was clicked. */
     void addFriendClicked();
 
-    /** @brief A conversation's header was right-clicked (17h): the person's menu, at @p globalPos. */
+    /** @brief A conversation's header was right-clicked: the person's menu, at @p globalPos. */
     void conversationMenuRequested(const QPoint& globalPos);
 
-    /** @brief The Hub info button was clicked (17g-5). */
+    /** @brief The Hub info button was clicked. */
     void hubInfoClicked();
 
-    /** @brief A hub channel's Pinned button was clicked (17g-6a). */
+    /** @brief A hub channel's Pinned button was clicked. */
     void hubPinsClicked();
 
-    /** @brief A hub channel's Threads button was clicked (17g-6a). */
+    /** @brief A hub channel's Threads button was clicked. */
     void hubThreadsClicked();
 
-    /** @brief A hub channel's Search button was clicked (17g-6b). */
+    /** @brief A hub channel's Search button was clicked. */
     void hubSearchClicked();
 
 protected:
@@ -294,11 +264,11 @@ protected:
 private:
     enum class Shows { Nothing, Channel, Conversation, Notebook, MyCalendar, Requests, Hub, Friends };
 
-    /** @brief The Friends page's tabs, after the name and a line as the navigator is, and its "Add friend" (17h). */
+    /** @brief The Friends page's tabs, after the name and a line as the navigator is, and its "Add friend". */
     synapsys::ui::TabStrip* friendTabs_ = nullptr;
     QPushButton* addFriend_ = nullptr;
 
-    /** @brief Whether New message was asked for (17g-3b); it gives way on the Friends page to "Add friend". */
+    /** @brief Whether New message was asked for; it gives way on the Friends page to "Add friend". */
     bool newMessageWanted_ = false;
 
     /** @brief Leaves the Friends page's header: its tabs and button go, New message comes back if wanted. */
@@ -314,9 +284,9 @@ private:
     bool hubAnnouncement_ = false;
     synapsys::model::ChannelType hubCall_ = synapsys::model::ChannelType::Text;   ///< Voice or Streaming for a hub call channel.
     QToolButton* hubInfo_ = nullptr;
-    QToolButton* hubPins_ = nullptr;     ///< 17g-6a: before Hub info, as the board has the Pinned button.
+    QToolButton* hubPins_ = nullptr;     ///< before Hub info, as the board has the Pinned button.
     QToolButton* hubThreads_ = nullptr;
-    QToolButton* hubSearch_ = nullptr;   ///< 17g-6b: the hub's search, first of the hub's buttons.
+    QToolButton* hubSearch_ = nullptr;   ///< the hub's search, first of the hub's buttons.
 
     /** @brief Shows or hides a hub channel's buttons (Pinned, Threads, Hub info), unchecked when they go. */
     void setHubButtons(bool shown);

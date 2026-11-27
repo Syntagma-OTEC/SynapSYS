@@ -42,12 +42,7 @@ namespace {
     /** @brief The largest avatar the server takes, as base64. */
     constexpr qsizetype kMaxAvatarBase64 = (synapsys::utils::AnimatedPicture::kMaxAvatarBytes + 2) / 3 * 4;
 
-    /**
-     * @brief Whether an entry may go into the avatar cache.
-     *
-     * Keyed by a username, which has no tab or line break to split a line
-     * of the file with, and holding no more than any avatar can be.
-     */
+    /** @brief Whether an entry may go into the avatar cache. */
     bool fitsAvatarCache(const QString& username, const QString& base64) {
         return synapsys::utils::isValidUsername(username) && !base64.isEmpty() && base64.size() <= kMaxAvatarBase64
             && !base64.contains(QLatin1Char('\t')) && !base64.contains(QLatin1Char('\n')) && !base64.contains(QLatin1Char('\r'));
@@ -55,7 +50,7 @@ namespace {
 
     /**
      * @brief The avatar cache files, read and written on worker threads one
-     *        at a time: tens of megabytes, and a sync to disk, off the GUI thread.
+     * at a time: tens of megabytes, and a sync to disk, off the GUI thread.
      */
     QMutex& avatarFileLock() {
         static QMutex lock;

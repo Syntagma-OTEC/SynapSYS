@@ -2,13 +2,6 @@
  * @file SchedulingView.h
  * @brief What a scheduling channel shows in the middle: its poll's days by half hours, mine or everyone's.
  * @author SashexSRB
- *
- * A column a day and a row a half hour, in this device's time, whatever time
- * zone the poll was asked in. "My times" shows when this account said it is
- * free, and is painted by clicking or dragging over the half hours; "Everyone"
- * colours each half hour by how many are free in it, with the count in it and
- * the best time outlined. What to show comes from the controller; what is done
- * here is only asked for.
  */
 
 #pragma once
@@ -27,10 +20,7 @@ class QStackedWidget;
 class AvailabilityGrid;
 class AvailabilityLegend;
 
-/**
- * @class SchedulingView
- * @brief A poll's half hours: painted with this account's, or coloured by everyone's.
- */
+/** @brief A poll's half hours: painted with this account's, or coloured by everyone's. */
 class SchedulingView : public QWidget {
     Q_OBJECT
 public:

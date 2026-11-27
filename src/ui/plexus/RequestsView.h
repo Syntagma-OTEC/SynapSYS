@@ -45,16 +45,16 @@ signals:
     /** @brief Delete on a linked server's request (silent: nothing reaches the sender). */
     void deleteRequested(const QString& peer);
 
-    /** @brief Verify to accept on a request from this server (17b). */
+    /** @brief Verify to accept on a request from this server. */
     void verifyRequested(const QString& peer);
 
-    /** @brief Decline on a request from this server (17b). */
+    /** @brief Decline on a request from this server. */
     void declineRequested(const QString& peer);
 
     /** @brief "Request settings": User Settings › Privacy. */
     void settingsRequested();
 
-    /** @brief "Block name@alias" on a linked server's request (17g-3b): the confirm pop-up comes next. */
+    /** @brief "Block name@alias" on a linked server's request: the confirm pop-up comes next. */
     void blockRequested(const QString& peer);
 
 protected:

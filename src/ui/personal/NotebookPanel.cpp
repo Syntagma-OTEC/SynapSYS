@@ -30,10 +30,7 @@ namespace {
     constexpr int kPad = 10;
     constexpr int kGap = 6;
 
-    /**
-     * @class NoteCardDelegate
-     * @brief Paints a note as a card: two lines of its words, then when it was written.
-     */
+    /** @brief Paints a note as a card: two lines of its words, then when it was written. */
     class NoteCardDelegate : public QStyledItemDelegate {
     public:
         using QStyledItemDelegate::QStyledItemDelegate;

@@ -106,7 +106,7 @@ DevicesCard::DevicesCard(QWidget* parent)
     block->layout()->setContentsMargins(kSide, 10, kSide, 4);
     connect(linkButton_, &QPushButton::clicked, this, &DevicesCard::openLink);
 
-    // The sealed history: 8 px under the footer, a line of its own, then its switch (17d-2).
+    // The sealed history: 8 px under the footer, a line of its own, then its switch.
     historyBlock_ = new QWidget(this);
     auto* historyOuter = new QVBoxLayout(historyBlock_);
     historyOuter->setContentsMargins(0, 8, 0, 0);

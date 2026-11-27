@@ -2,15 +2,6 @@
  * @file ChatPage.h
  * @brief The main window's page for a login: channels and conversations, messages, members.
  * @author SashexSRB
- *
- * Down the left, the server's header, the tabs choosing between its
- * channels and the direct conversations, the list they choose, and the
- * logged-in account at the foot; in the middle what is open, under a bar
- * naming it: the messages and the composer, or what a channel of another
- * kind shows; on the right the members. The page lays all of that out; what
- * any of it does is the controllers', which reach the widgets through
- * form(). How wide the side columns are, and when they fold away for a
- * narrow window, is ChatColumns'.
  */
 
 #pragma once
@@ -80,17 +71,11 @@ namespace Ui {
 class ChatPage;
 }
 
-/**
- * @class ChatPage
- * @brief The chat, as one page of the main window.
- */
+/** @brief The chat, as one page of the main window. */
 class ChatPage : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the page and its left column.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page and its left column. */
     explicit ChatPage(QWidget* parent = nullptr);
 
     /** @brief Releases the generated form. */
@@ -183,17 +168,14 @@ public:
 
     /**
      * @brief Shows or hides the gap banner over a kept conversation: entries of another
-     *        device of the account the server has not handed over yet. Never closes the composer.
+     * device of the account the server has not handed over yet. Never closes the composer.
      */
     void setSyncGapShown(bool shown);
 
     /** @return The gap banner, for the UI harness. */
     synapsys::ui::Banner* syncGapBanner() const { return syncGapBanner_; }
 
-    /**
-     * @brief Shows or hides the quiet "Not verified yet" banner over a conversation.
-     * @param peerName Who it is with: shown as text.
-     */
+    /** @brief Shows or hides the quiet "Not verified yet" banner over a conversation. */
     void setFirstContactShown(bool shown, const QString& peerName = QString(), bool remote = false);
 
     /** @return The unverified banner, for the UI harness. */
@@ -206,12 +188,7 @@ public:
         CannotVerify    ///< Amber: a head has waited too long for its proof.
     };
 
-    /**
-     * @brief Shows the key log banner over a conversation, or hides it: never dismissible.
-     * @param peerName For the alarm, the conversation whose head disagreed, shown as text; empty when this device
-     *        found it itself.
-     * @param serverName For the alarm about a linked server's log: its alias here; empty for this server's.
-     */
+    /** @brief Shows the key log banner over a conversation, or hides it: never dismissible. */
     void setKeyLogBanner(KeyLogBanner banner, const QString& peerName = QString(), const QString& serverName = QString());
 
     /** @brief The red alarm (board KeyLogAlarm), or nothing. */
@@ -228,12 +205,7 @@ public:
     /** @brief Shows the messages and the composer in the middle: a text channel, a conversation, or nothing open. */
     void showMessages();
 
-    /**
-     * @brief Puts a notice where the composer is: why it is closed, and until when.
-     * @param tone Locked, TimedOut, Blocking or BlockedBy.
-     * @param text Plain text.
-     * @param action A button's words, such as Unblock; none when empty.
-     */
+    /** @brief Puts a notice where the composer is: why it is closed, and until when. */
     void setComposerNotice(synapsys::ui::ModerationTone tone, const QString& text, const QString& action = QString());
 
     /** @return The composer notice's button, for its clicks. */
@@ -279,10 +251,7 @@ public:
     /** @brief Shows My calendar in the middle, as a calendar channel is shown. */
     void showMyCalendar();
 
-    /**
-     * @brief While the app goes over to another saved server: the switch's words in the middle, stand-ins for the channels.
-     * @param back "Back to Syntagma"; empty for no way back.
-     */
+    /** @brief While the app goes over to another saved server: the switch's words in the middle, stand-ins for the channels. */
     void showSwitching(const QString& title, const QString& line, const QString& back);
 
     /** @brief The other server is in: the channel list and the middle are its own again. */
@@ -305,22 +274,13 @@ public:
     /** @return A scheduling channel's poll, in the middle while it is open. */
     SchedulingView* schedulingView() const { return schedulingView_; }
 
-    /**
-     * @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it
-     *        back beside it. A forum post's replies are read where its list was.
-     */
+    /** @brief Shows the open thread in the middle, in place of what its channel shows there, or puts it back beside it. */
     void setThreadInMiddle(bool middle);
 
     /** @return Whether an open thread shows in the middle. */
     bool isThreadInMiddle() const { return threadInMiddle_; }
 
-    /**
-     * @brief Puts a panel of the open channel's in the members list's place, or the list back.
-     *
-     * The search and an open thread still come over it, and it comes back when they go.
-     *
-     * @param panel One of the page's own panels; nullptr for the members list.
-     */
+    /** @brief Puts a panel of the open channel's in the members list's place, or the list back. */
     void setSidePanel(QWidget* panel);
 
     /** @brief Adds a panel setSidePanel() can show; the page takes it. */
@@ -356,12 +316,7 @@ public:
     /** @return The open thread, in the members list's place while it is open. */
     ThreadPanel* threadPanel() const { return threadPanel_; }
 
-    /**
-     * @brief Adds an icon button to the controls over the members list.
-     * @param svg The glyph, as a resource path.
-     * @param objectName The button's object name.
-     * @return The button, after the ones already there; the caller sets its tooltip.
-     */
+    /** @brief Adds an icon button to the controls over the members list. */
     PanelButton* addControl(const QString& svg, const QString& objectName);
 
     /** @return The card holding the controls, what their popups hang from. */

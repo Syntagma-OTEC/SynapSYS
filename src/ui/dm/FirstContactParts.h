@@ -16,7 +16,6 @@ class QLabel;
 namespace synapsys::ui {
 
     /**
-     * @class SafetyWordsGrid
      * @brief The eight safety words, numbered, in rows (boards SafetyWords and CallCompare).
      *
      * Each word in a 44 px cell; a word too long for its cell is drawn a little
@@ -25,10 +24,6 @@ namespace synapsys::ui {
     class SafetyWordsGrid : public QWidget {
         Q_OBJECT
     public:
-        /**
-         * @param columns 4 in the pop-up, 2 in a call's panel.
-         * @param wordScale The word's size against the body text: 17/16 in the pop-up, 15/16 in a call.
-         */
         SafetyWordsGrid(int columns, qreal wordScale, QWidget* parent = nullptr);
 
         /** @brief Shows these words; empty shows nothing. */
@@ -54,7 +49,6 @@ namespace synapsys::ui {
     };
 
     /**
-     * @class QrCodeView
      * @brief A QR code drawn by the app (Nayuki's generator, error correction M), dark on white.
      *
      * Whole modules only, never smoothed: a module drawn across two pixels is
@@ -65,10 +59,7 @@ namespace synapsys::ui {
     public:
         explicit QrCodeView(QWidget* parent = nullptr);
 
-        /**
-         * @brief Encodes text; what does not fit any version leaves the code empty.
-         * @return Whether it was encoded.
-         */
+        /** @brief Encodes text; what does not fit any version leaves the code empty. @return Whether it was encoded. */
         bool setText(const QString& text);
 
         /** @return Modules per side, 0 when empty. */
@@ -77,9 +68,7 @@ namespace synapsys::ui {
         /** @return Whether the module at (x, y) is dark. */
         bool dark(int x, int y) const;
 
-        /**
-         * @brief The code as an image to save: each module @p modulePx pixels, a quiet zone of four modules.
-         */
+        /** @brief The code as an image to save: each module @p modulePx pixels, a quiet zone of four modules. */
         QImage image(int modulePx = 8) const;
 
         QSize sizeHint() const override;

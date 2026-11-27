@@ -25,10 +25,7 @@ class QTimer;
 
 namespace synapsys::utils {
 
-    /**
-     * @class ExpressionCatalog
-     * @brief Who the server's emoji and stickers are, and what they look like.
-     */
+    /** @brief Who the server's emoji and stickers are, and what they look like. */
     class ExpressionCatalog : public QObject {
         Q_OBJECT
     public:
@@ -55,22 +52,13 @@ namespace synapsys::utils {
         /** @return The emoji only, or the stickers only, oldest first. */
         QVector<Expression> ofKind(Kind kind) const;
 
-        /**
-         * @return The one with @p id, if the server has it, else nullptr.
-         *
-         * Looked up in a hash, as it is asked for per chip per paint; the
-         * pointer holds until the list changes.
-         */
+        /** @return The one with @p id, if the server has it, else nullptr. */
         const Expression* byId(quint64 id) const;
 
         /** @return The emoji called @p name, without regard to case, else nullptr; valid as byId(). */
         const Expression* emojiNamed(const QString& name) const;
 
-        /**
-         * @brief What is typed, with each :name: of the server's emoji as the token that names it by id.
-         *
-         * Not inside code, where :name: is only text.
-         */
+        /** @brief What is typed, with each :name: of the server's emoji as the token that names it by id. */
         QString withTokens(const QString& typed) const;
 
         /** @return @p body with each emoji token as :name:, as it is typed. */
@@ -79,25 +67,10 @@ namespace synapsys::utils {
         /** @return The hashes of pictures not held yet. */
         QStringList missingPictures() const;
 
-        /**
-         * @brief What one looks like now, to draw.
-         *
-         * An animated one moves for as long as it is asked for, and
-         * framesAdvanced() says when to ask again.
-         *
-         * @param id Which.
-         * @param edge The largest it may be drawn, either way, in device-independent pixels.
-         * @param ratio The screen's device pixel ratio.
-         * @return Null until its picture is here, or if there is none.
-         */
+        /** @brief What one looks like now, to draw. @return Null until its picture is here, or if there is none. */
         QPixmap picture(quint64 id, int edge, qreal ratio = 1.0, bool trimmed = false);
 
-        /**
-         * @brief How large the visible part of one's picture is, borders that are wholly transparent left out.
-         *
-         * For a still picture; an animation keeps its whole canvas, which a
-         * later frame may fill. Empty until the picture is here.
-         */
+        /** @brief How large the visible part of one's picture is, borders that are wholly transparent left out. */
         QSize visibleSize(quint64 id);
 
     public slots:

@@ -29,10 +29,7 @@ class QTimer;
 class QVideoWidget;
 class ToggleSwitch;
 
-/**
- * @class WatchView
- * @brief One Watch together session as this device plays it.
- */
+/** @brief One Watch together session as this device plays it. */
 class WatchView : public QFrame {
     Q_OBJECT
 public:
@@ -69,10 +66,7 @@ public:
     /** @return The player, for tests. */
     QMediaPlayer* player() const { return player_; }
 
-    /**
-     * @brief The picture in a window of its own: full screen, or popped out beside the app. It keeps playing as
-     *        it goes; Escape, closing the window or Bring back puts it back here.
-     */
+    /** @brief The picture in a window of its own: full screen, or popped out beside the app. */
     void openWindow(bool fullScreen);
     void bringBack();
 

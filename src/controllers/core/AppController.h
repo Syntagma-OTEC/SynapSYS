@@ -94,23 +94,11 @@ class HubUiController;
 class ServerSwitchController;
 class DmFriendsController;
 
-/**
- * @class AppController
- * @brief Builds every controller and wires the signals that cross them.
- */
+/** @brief Builds every controller and wires the signals that cross them. */
 class AppController : public QObject {
     Q_OBJECT
 public:
-    /**
-     * @brief Constructs every controller the application needs.
-     * @param uiController Manages page switching and the UI models, and holds the pages.
-     * @param messageController Parses server frames and emits application events.
-     * @param socketManager The connection to the server.
-     * @param session The per-login session state.
-     * @param prompts How the user is asked questions.
-     * @param mainWindow Parent window for dialogs.
-     * @param parent Qt parent object.
-     */
+    /** @brief Constructs every controller the application needs. */
     explicit AppController(
         UiController*      uiController,
         MessageController* messageController,
@@ -124,7 +112,7 @@ public:
     /** @brief Wires every cross-controller connection. Call once. */
     void connectSignals();
 
-    /** @return The account's devices, for the Devices card (linked devices, 17d). */
+    /** @return The account's devices, for the Devices card (linked devices). */
     synapsys::controller::DevicesController* devicesController() const { return devicesController_; }
 
     /** @return Linking a device, for the LinkNewDevice page and the LinkTypeWords pop-up. */
@@ -144,8 +132,8 @@ public:
 
     /**
      * @return The lead line of a codes page that is neither a plain removal's nor a plain recovery's:
-     *         a device taken off to make room (with the spent code, after B), or Start over; empty otherwise.
-     *         Asking clears what it says.
+     * a device taken off to make room (with the spent code, after B), or Start over; empty otherwise.
+     * Asking clears what it says.
      */
     QString codesLeadLine();
 
@@ -162,12 +150,7 @@ public slots:
     /** @brief The saved servers in order, to drag, clear the trust of, or remove. */
     void openManageServers();
 
-    /**
-     * @brief Signs out because the user asked to.
-     *
-     * Unless the login is remembered, the server is told first, so the
-     * session's resume tokens end with it; then disconnectFromServer().
-     */
+    /** @brief Signs out because the user asked to. */
     void signOut();
 
     /** @brief Opens the user settings page, or brings it forward if it is open. */
@@ -186,24 +169,14 @@ public slots:
     /** @brief Ctrl+K: opens the quick switcher over the chat, listing channels and conversations. */
     void openQuickSwitcher();
 
-    /**
-     * @brief Opens a synapsys:// contact link: pasted in the switcher, or handed to the app by the system.
-     *
-     * Before the sign-in has finished, it waits for it.
-     */
+    /** @brief Opens a synapsys:// contact link: pasted in the switcher, or handed to the app by the system. */
     void openContactLink(const QString& link);
 
-    /**
-     * @brief Opens a channel by id, from a conversation as well as from another channel.
-     * @param channelId The channel.
-     */
+    /** @brief Opens a channel by id, from a conversation as well as from another channel. */
     void openChannel(const QString& channelId);
 
 private:
-    /**
-     * @brief Ends the session across every controller.
-     * @param toSignIn true for the sign-in page; false for a switch to another saved server, which keeps the chat page and the drafts.
-     */
+    /** @brief Ends the session across every controller. */
     void leaveServer(bool toSignIn);
 
     /** @return Where this device is in voice, a call or live, as the switch asks about it; empty when it is not. */
@@ -227,18 +200,10 @@ private:
     /** @brief The server's animated picture arrived: kept and shown if it is the one asked for, whole and playable. */
     void onServerPictureReceived(const QString& hash, const QByteArray& gif);
 
-    /**
-     * @brief True from an owner's forced password change until its recovery details are shown.
-     *
-     * Those details close into the owner's first steps; see showOwnerWelcome().
-     */
+    /** @brief True from an owner's forced password change until its recovery details are shown. */
     bool ownerWelcomeDue_ = false;
 
-    /**
-     * @brief True from issuing new recovery details after a recovery until they are shown.
-     *
-     * The old ones stopped working with the recovery, which the page says.
-     */
+    /** @brief True from issuing new recovery details after a recovery until they are shown. */
     bool recoveryReplacementDue_ = false;
 
     /** @brief Tells an open user settings page whether its Recovery card says the codes work only on linked devices. */
@@ -250,13 +215,7 @@ private:
     /** @brief Shows the Apoptosis Code step to an account that has no code yet. */
     void showApoptosisCodeStep();
 
-    /**
-     * @brief Erases what this device keeps for an account; see SocketManager::accountErasureDue().
-     * @param accountId The account.
-     * @param userId Its user id on this server.
-     * @param serverTag The server, as LocalVault names it.
-     * @param username The name the login was made with, for the remembered sign-in.
-     */
+    /** @brief Erases what this device keeps for an account; see SocketManager::accountErasureDue(). */
     void eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
 
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */
@@ -268,7 +227,7 @@ private:
     /**
      * @brief Opens About this server for the chosen one.
      * @param signedIn From the server header: what the session knows. Otherwise from the register screen,
-     *        with what was saved of the server at its last handshake.
+     * with what was saved of the server at its last handshake.
      */
     void showAboutServer(bool signedIn);
 
@@ -293,26 +252,13 @@ private:
     /** @brief How the user is asked questions and warned. */
     ui::IUserPrompts*  prompts_;
 
-    /**
-     * @brief Opens the password change the server insists on before anything else.
-     * @param user The account that just logged in.
-     */
+    /** @brief Opens the password change the server insists on before anything else. */
     void showForcedPasswordChange(const User& user);
 
-    /**
-     * @brief Shows a freshly issued seed phrase and backup codes, and wraps the vault with the codes.
-     * @param backupCodes The plaintext codes.
-     * @param mnemonic The seed phrase.
-     */
+    /** @brief Shows a freshly issued seed phrase and backup codes, and wraps the vault with the codes. */
     void onRecoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
 
-    /**
-     * @brief Ends the session of an account the server has just deleted.
-     *
-     * Logs out, then removes what this device kept for the account: its DM
-     * vault, keys, history and images, its read positions, and the remembered
-     * login if it was this one. None of it opens anything any more.
-     */
+    /** @brief Ends the session of an account the server has just deleted. */
     void onAccountDeleted();
 
     /** @brief Provisions the account's DM identity and prekeys. */

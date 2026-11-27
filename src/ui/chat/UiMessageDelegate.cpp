@@ -230,8 +230,8 @@ int UiMessageDelegate::slotFor(const QModelIndex& index, int action) const {
 namespace {
     /**
      * @return Where the hover bar's top lies over a message whose top is @p anchorTop: half the bar
-     *         above the message, so it sits on the message's edge and off its words, and never above
-     *         the list itself.
+     * above the message, so it sits on the message's edge and off its words, and never above
+     * the list itself.
      */
     int barTop(int anchorTop) {
         return std::max(anchorTop - UiMessageDelegate::hoverBarReach(), 1);
@@ -1147,12 +1147,7 @@ QString UiMessageDelegate::reactionKeyAt(const QRect& itemRect, const QModelInde
 }
 
 namespace {
-    /**
-     * @brief A person as a tooltip names them: the name they chose, and the username nobody else can wear.
-     * @param model Where the names are known.
-     * @param userId Whom.
-     * @return "Name (@username)", "@username" when the two are one, or what the model calls them without a username.
-     */
+    /** @brief A person as a tooltip names them: the name they chose, and the username nobody else can wear. */
     QString personTip(const UiMessageModel& model, quint64 userId) {
         const QString username = model.usernameForUserId(userId);
         const QString shown = model.nameForUserId(userId);
@@ -3174,12 +3169,7 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::reactionChipsOnScree
 }
 
 namespace {
-    /**
-     * @brief A written emoji drawn as a picture of what is visible of it, at most @p edge across.
-     *
-     * The emoji font leaves room above and below its glyphs that differs from
-     * one to the next; without it the emoji centres in a box as a picture does.
-     */
+    /** @brief A written emoji drawn as a picture of what is visible of it, at most @p edge across. */
     QPixmap writtenEmojiPicture(const QString& glyph, int edge, qreal ratio) {
         static QHash<QString, QPixmap> cache;
         const QString key = glyph + QLatin1Char('|') + QString::number(edge) + QLatin1Char('|') + QString::number(ratio);

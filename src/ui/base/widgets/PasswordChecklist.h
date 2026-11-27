@@ -2,10 +2,6 @@
  * @file PasswordChecklist.h
  * @brief The rules a new password is held to, ticked off as it is typed.
  * @author SashexSRB
- *
- * One list for every place a password is chosen, so the rules read the same
- * wherever they are met: registration, the settings, a new owner's first
- * password and recovery. The rules themselves are PasswordPolicy's.
  */
 
 #pragma once
@@ -18,57 +14,30 @@ class QGridLayout;
 class QLabel;
 class QLineEdit;
 
-/**
- * @class PasswordChecklist
- * @brief Follows a password field, and a field to type it again in, and says which rules are met.
- */
+/** @brief Follows a password field, and a field to type it again in, and says which rules are met. */
 class PasswordChecklist : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the list over two fields.
-     * @param password Where the new password is typed.
-     * @param confirm Where it is typed again; null for no such row.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the list over two fields. @p confirm: Where it is typed again; null for no such row. */
     PasswordChecklist(QLineEdit* password, QLineEdit* confirm, QWidget* parent = nullptr);
 
-    /**
-     * @brief Says whose password it is, so it can be checked for the name.
-     * @param username The username; empty hides that rule.
-     */
+    /** @brief Says whose password it is, so it can be checked for the name. @p username: The username; empty hides that rule. */
     void setUsername(const QString& username);
 
-    /**
-     * @brief Lays the rules out in columns, down each in turn, as beside a wide form.
-     * @param columns How many; 1 for one under the other, as it starts.
-     */
+    /** @brief Lays the rules out in columns, down each in turn, as beside a wide form. */
     void setColumns(int columns);
 
-    /**
-     * @brief Takes the username from a field as it is typed, as registration does.
-     * @param field The username field.
-     */
+    /** @brief Takes the username from a field as it is typed, as registration does. */
     void followUsername(QLineEdit* field);
 
-    /**
-     * @brief Lets the rules wrap onto a second line, for a narrow card.
-     *
-     * Off by default: a wrapping label in a form row is measured before the
-     * row's width is known, and the rows stand far apart.
-     *
-     * @param wrap true to wrap.
-     */
+    /** @brief Lets the rules wrap onto a second line, for a narrow card. */
     void setWrapping(bool wrap);
 
     /** @return Whether every rule is met, and both fields agree. */
     bool satisfied() const { return satisfied_; }
 
 signals:
-    /**
-     * @brief The password, either field or the username changed.
-     * @param satisfied See satisfied().
-     */
+    /** @brief The password, either field or the username changed. */
     void changed(bool satisfied);
 
 protected:

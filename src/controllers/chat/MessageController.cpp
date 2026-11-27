@@ -28,29 +28,10 @@ using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
 
 namespace {
-    /**
-     * @brief Whether a decoded key or signature is exactly the length libsodium will read.
-     *
-     * Everything here is handed to functions that read a fixed number of
-     * bytes from wherever they are pointed, so a short buffer from the wire
-     * would be read past its end. The check is one place, before any of it
-     * is used.
-     */
+    /** @brief Whether a decoded key or signature is exactly the length libsodium will read. */
     bool sized(const QByteArray& bytes, int expected) { return bytes.size() == expected; }
 
-    /**
-     * @brief An account as the server sent it, made fit to show; false if its username is not one.
-     *
-     * The username is what the identity, request and safety-number questions
-     * name a person by. One no server may accept (a line break, a letter
-     * from another script, a name that is someone's account id) is a server
-     * putting words in that question, so the whole entry goes. The names and
-     * words people chose themselves are made one line and capped here, where
-     * they come in, so every view shows the same thing.
-     *
-     * @param u The account; cleaned in place.
-     * @return true if it may be kept.
-     */
+    /** @brief An account as the server sent it, made fit to show; false if its username is not one. @return true if it may be kept. */
     bool cleanAccount(QJsonObject& u) {
         if (!synapsys::utils::isValidUsername(u["username"].toString())) return false;
 
@@ -1715,7 +1696,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     case MAGIC_CALL_WATCH_RESPONSE:
     case MAGIC_CALL_ROOMS_UPDATE:
     case MAGIC_CALL_ROUTE:
-    case MAGIC_PLEXUS_CALL_TUNNEL:   // 17g-4: a call hosted on a linked server, through the home server
+    case MAGIC_PLEXUS_CALL_TUNNEL:   // a call hosted on a linked server, through the home server
     case MAGIC_PLEXUS_CALL_ENDED:
         emit callFrame(magic, obj);
         break;
@@ -2015,7 +1996,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
     }
 }
 
-// --- Linked servers (Plexus, 17g-2) ---
+// --- Linked servers (Plexus) ---
 
 namespace {
     /** @brief The frames that may come in a remote form, or are about linked servers' people. */
@@ -2038,7 +2019,7 @@ namespace {
             case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:
             case MAGIC_PLEXUS_DM_STATUS:
             case MAGIC_ERROR:            // a remote frame's refusal: {error, toServer, toUserId}
-            case MAGIC_BLOCK_SET_RESPONSE:          // 17g-3: {server, userId, ...} for a linked server's person
+            case MAGIC_BLOCK_SET_RESPONSE:          // {server, userId, ...} for a linked server's person
             case MAGIC_BLOCKS_CHANGED:
             case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
             case MAGIC_PLEXUS_PROFILE_CHANGED:
@@ -2103,7 +2084,7 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
     }
 
     // A linked server's key log is not this server's: its answers are never read as this one's. A consistency answer
-    // is KeyLogController's, under that server's key (asked for a head a conversation told, 17g-2b); a head is not asked.
+    // is KeyLogController's, under that server's key (asked for a head a conversation told); a head is not asked.
     if (magic == MAGIC_KEYLOG_CONSISTENCY_RESPONSE) {
         if (const auto server = network::PlexusPeersStore::instance().byFingerprint(mark.fingerprint))
             emit remoteKeyLogAnswer(server->key, obj);

@@ -23,10 +23,7 @@ class QGraphicsOpacityEffect;
 class QPropertyAnimation;
 class QVariantAnimation;
 
-/**
- * @class BusyOverlay
- * @brief Covers a widget with a spinner and a message, and optionally one button.
- */
+/** @brief Covers a widget with a spinner and a message, and optionally one button. */
 class BusyOverlay : public QWidget {
     Q_OBJECT
 public:
@@ -36,11 +33,7 @@ public:
         Panel   ///< A panel's: its colour, its border and its rounded corners.
     };
 
-    /**
-     * @brief Builds the overlay, hidden, over a widget.
-     * @param target What it covers; it follows the target's size and is its child.
-     * @param backdrop What it covers it with.
-     */
+    /** @brief Builds the overlay, hidden, over a widget. */
     explicit BusyOverlay(QWidget* target, Backdrop backdrop = Backdrop::Page);
 
     /**
@@ -48,18 +41,14 @@ public:
      * @param text The message, already translated; empty for the spinner alone.
      * @param delayMs How long to wait first.
      * @param fadeIn Whether it fades in over what it covers, or is there at once,
-     *        for a target that must never be seen before it is ready.
+     * for a target that must never be seen before it is ready.
      */
     void start(const QString& text, int delayMs = 250, bool fadeIn = true);
 
     /** @brief Changes the message without restarting anything. */
     void setText(const QString& text);
 
-    /**
-     * @brief Puts one button under the message.
-     * @param label Its text, already translated.
-     * @param onClick What it does.
-     */
+    /** @brief Puts one button under the message. */
     void setAction(const QString& label, std::function<void()> onClick);
 
     /** @brief Takes the button away. */

@@ -1,7 +1,6 @@
 /**
  * @file HubUiController.h
- * @brief The Plexus Hub screens: the Hubs tab and its list, the Join pop-up, a hub channel's header, posts,
- *        composer and side panel, the host-offline page; wired to HubController, which holds the state.
+ * @brief The Plexus Hub screens: the Hubs tab and its list, the Join pop-up, a hub channel's header, posts, composer and side panel, the host-offline page; wired to HubController, which holds the state.
  * @author SashexSRB
  */
 
@@ -50,9 +49,8 @@ namespace synapsys::controller {
     class VoiceController;
 
     /**
-     * @class HubUiController
      * @brief Shows HubController's state and passes on what is clicked and typed; holds only which pop-up is open,
-     *        what is being edited, and whether the side panel is wanted.
+     * what is being edited, and whether the side panel is wanted.
      */
     class HubMessageSource;
     class HubPinSource;
@@ -88,10 +86,7 @@ namespace synapsys::controller {
         /** @return An open hub channel's pins, which PinController lists (ChannelSources::setHubPins()). */
         HubPinSource* pinSource() const { return pinSource_; }
 
-        /**
-         * @brief Opens the members panel's menu of a member at @p globalPos (C2): what the viewer's rank allows on theirs.
-         * @return The menu, open; nullptr when nothing is offered.
-         */
+        /** @brief Opens the members panel's menu of a member at @p globalPos (C2): what the viewer's rank allows on theirs. */
         QMenu* openMemberMenu(const QString& fp, const QString& userId, const QPoint& globalPos);
 
         /** @brief Opens "Ban <name@alias> from <hub>?" for a member (C2). */
@@ -141,7 +136,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Opens a hub member's card beside @p anchor (global): this server's own card for its people, else the card
-         *        with name@alias, Message (their server linked here) and Block.
+         * with name@alias, Message (their server linked here) and Block.
          */
         void showCard(const QString& fp, const QString& userId, const QRect& anchor, bool leftOf = false);
 
@@ -163,7 +158,7 @@ namespace synapsys::controller {
 
         /**
          * @brief The window's page is going (the app quitting): every signal of a longer-lived object that could reach its
-         *        widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
+         * widgets is cut, so a teardown that still emits (the connection ending a hub call) touches nothing gone.
          */
         void pageGone();
 

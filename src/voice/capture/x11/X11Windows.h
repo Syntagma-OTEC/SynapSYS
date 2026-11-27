@@ -22,7 +22,7 @@ namespace synapsys::voice::x11 {
 
     /**
      * @return The windows the window manager lists, in its order: not panels, docks or the
-     *         desktop, not this app's own, not untitled ones; those shown first. Empty when not on X11.
+     * desktop, not this app's own, not untitled ones; those shown first. Empty when not on X11.
      *
      * Qt's own list on X11 shows panels and desktops and, for many windows,
      * no title at all ("Window 0x…"), as it reads only the old Latin-1 name;

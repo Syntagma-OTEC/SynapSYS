@@ -616,7 +616,7 @@ void LinkController::takeUpLink() {
 void LinkController::onDeviceLinked() {
     if (role_ != Role::NewDevice) return;
 
-    // Linked another way (a backup code, 17d-3) while its words waited: they are of no use now, and a
+    // Linked another way (a backup code) while its words waited: they are of no use now, and a
     // link of another device from here would find this one busy.
     if (state_ != State::Finishing) {
         if (state_ != State::Done && state_ != State::Failed) cancel();

@@ -14,88 +14,47 @@
 
 namespace synapsys::i18n {
 
-   /**
-    * @struct LanguageInfo
-    * @brief One language the client can be shown in.
-    */
+   /** @brief One language the client can be shown in. */
    struct LanguageInfo {
       QString code;        ///< Locale code, matching client_<code>.qm.
       QString displayName; ///< The language's own name, for the menu.
    };
 
-   /**
-    * @class TranslationManager
-    * @brief Loads translation files and applies the user's language choice.
-    */
+   /** @brief Loads translation files and applies the user's language choice. */
    class TranslationManager : public QObject {
       Q_OBJECT
 
   public:
-      /**
-       * @brief Builds the manager without loading anything yet.
-       * @param parent Qt parent object.
-       */
+      /** @brief Builds the manager without loading anything yet. */
       explicit TranslationManager(QObject* parent = nullptr);
 
-      /**
-       * @brief Finds the available languages and installs the chosen one.
-       *
-       * Call once at startup, before MainWindow is constructed.
-       */
+      /** @brief Finds the available languages and installs the chosen one. */
       void initialize();
 
-      /**
-       * @brief Switches language at runtime and persists the choice.
-       * @param languageCode The locale code to switch to.
-       * @return false if the code is not one of availableLanguages() or the
-       *         .qm file failed to load, in which case the previous language
-       *         stays active.
-       */
+      /** @brief Switches language at runtime and persists the choice. */
       bool setLanguage(const QString& languageCode);
 
-      /**
-       * @brief Whether a code is one of the languages this client ships.
-       * @param languageCode The locale code, as saved or chosen.
-       * @return true for a known code.
-       */
+      /** @brief Whether a code is one of the languages this client ships. @return true for a known code. */
       bool isKnown(const QString& languageCode) const;
 
-      /**
-       * @brief The language currently installed.
-       * @return Its locale code.
-       */
+      /** @brief The language currently installed. @return Its locale code. */
       QString currentLanguage() const { return currentCode_; }
 
-      /**
-       * @brief Every language a translation was found for.
-       * @return The list, in the order it was discovered.
-       */
+      /** @brief Every language a translation was found for. @return The list, in the order it was discovered. */
       QVector<LanguageInfo> availableLanguages() const { return languages_; }
 
       signals:
-          /**
-           * @brief The interface language changed.
-           * @param languageCode The locale code now in use.
-           */
+          /** @brief The interface language changed. */
           void languageChanged(const QString& languageCode);
 
    private:
-      /**
-       * @brief Where to look for .qm files.
-       * @return The directories, most specific first.
-       */
+      /** @brief Where to look for .qm files. @return The directories, most specific first. */
       QStringList translationSearchDirs() const;
 
-      /**
-       * @brief The language to start in.
-       * @return The saved choice, or the system locale if there is none.
-       */
+      /** @brief The language to start in. @return The saved choice, or the system locale if there is none. */
       QString detectInitialLanguage() const;
 
-      /**
-       * @brief Where the language choice is persisted.
-       * @return The QSettings key.
-       */
+      /** @brief Where the language choice is persisted. @return The QSettings key. */
       QString settingsKey() const { return QStringLiteral("ui/language"); }
 
       /** @brief The client's own translations. */

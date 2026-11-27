@@ -38,10 +38,7 @@ namespace synapsys::controller {
     class ThreadController;
     class UiController;
 
-    /**
-     * @class SavedController
-     * @brief Saves messages, fills the Saved page, jumps to a saved message and reminds of it.
-     */
+    /** @brief Saves messages, fills the Saved page, jumps to a saved message and reminds of it. */
     class SavedController : public QObject {
         Q_OBJECT
 
@@ -54,25 +51,13 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
-        /**
-         * @brief Saves a message, or takes it off the list if it is there.
-         * @param index A row of the channel's list or the open thread's.
-         * @param at Where to offer a reminder, on screen.
-         */
+        /** @brief Saves a message, or takes it off the list if it is there. */
         void toggle(const QModelIndex& index, const QPoint& at);
 
-        /**
-         * @brief What the Saved page would keep of a message: where it is, who wrote it, when, an excerpt.
-         * @return false for a row that is not a message that can be saved.
-         */
+        /** @brief What the Saved page would keep of a message: where it is, who wrote it, when, an excerpt. */
         bool describe(const QModelIndex& index, network::SavedMessages::Entry* out) const;
 
-        /**
-         * @brief Asks when to be reminded, as a menu at @p at, and for a time of one's own a dialog after it.
-         * @param current The time set now, 0 for none, for its tick.
-         * @param justSaved Whether it was saved this moment, which its heading says.
-         * @param picked Given the new time, 0 for none; not called when nothing was picked.
-         */
+        /** @brief Asks when to be reminded, as a menu at @p at, and for a time of one's own a dialog after it. */
         void askReminder(const QPoint& at, qint64 current, bool justSaved, const std::function<void(qint64)>& picked);
 
     private:

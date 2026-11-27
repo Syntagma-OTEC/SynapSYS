@@ -2,9 +2,6 @@
  * @file PermissionParts.h
  * @brief The small painted parts the permission pages are built of: glyphs, dots, round buttons, boxes and labels.
  * @author SashexSRB
- *
- * Shared by the Permissions tab of Channels settings and the private box the
- * Create channel pop-up shows, so both look the same.
  */
 
 #pragma once
@@ -30,22 +27,12 @@ namespace synapsys::ui::permissions {
     inline constexpr const char* kPlusPath = "M12 5v14M5 12h14";
     inline constexpr const char* kTickPath = "M5 12.5l4.5 4.5L19 7";
 
-    /**
-     * @brief Marks a widget that paints all of itself.
-     *
-     * The theme fills plain widgets with the window's colour; one marked like
-     * this is drawn straight on whatever it sits on, with no box behind it.
-     */
+    /** @brief Marks a widget that paints all of itself. */
     void paintsItself(QWidget* w);
 
     using synapsys::ui::token;
 
-    /**
-     * @brief A 24-unit stroked glyph, painted into a rectangle.
-     *
-     * Rendered once per glyph, colour and size into a pixmap, then drawn from
-     * the cache: a page of switches repaints dozens of them on every hover.
-     */
+    /** @brief A 24-unit stroked glyph, painted into a rectangle. */
     void paintGlyph(QPainter* p, const QRectF& where, const char* path, const QColor& stroke, qreal width = 2.0);
 
     /** @brief A framed box, as the boxes of the tab are drawn. */

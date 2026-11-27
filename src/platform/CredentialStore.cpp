@@ -46,10 +46,7 @@ namespace synapsys::utils::dbus {
         return arg;
     }
 
-    /**
-     * @class PromptWaiter
-     * @brief Receives a Prompt's Completed signal, which QtDBus can only deliver to a slot.
-     */
+    /** @brief Receives a Prompt's Completed signal, which QtDBus can only deliver to a slot. */
     class PromptWaiter : public QObject {
         Q_OBJECT
     public:
@@ -165,10 +162,7 @@ namespace {
         return attrs;
     }
 
-    /**
-     * @brief Runs a prompt the service handed back and waits for it to finish.
-     * @return true if there was no prompt, or it completed without being dismissed.
-     */
+    /** @brief Runs a prompt the service handed back and waits for it to finish. */
     bool completePrompt(const QDBusObjectPath& prompt) {
         if (prompt.path().isEmpty() || prompt.path() == QLatin1String("/")) return true;
 

@@ -44,10 +44,7 @@ namespace {
         return QCoreApplication::translate("ChatColumns", key);
     }
 
-    /**
-     * @class ColumnEdge
-     * @brief The gap between a column and the middle, dragged to make the column wider or narrower.
-     */
+    /** @brief The gap between a column and the middle, dragged to make the column wider or narrower. */
     class ColumnEdge : public QWidget {
     public:
         std::function<void()> onPress;

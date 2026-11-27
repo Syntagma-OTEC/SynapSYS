@@ -42,12 +42,7 @@ namespace {
     constexpr int kLevelIndent = 16;
     constexpr int kTextInset = 8;
 
-    /**
-     * @class PageRowDelegate
-     * @brief A page's row as the board draws it: lit across its whole width, its title in by its depth.
-     *
-     * The tree itself indents nothing, so nothing is drawn beside a row but the row.
-     */
+    /** @brief A page's row as the board draws it: lit across its whole width, its title in by its depth. */
     class PageRowDelegate : public QStyledItemDelegate {
     public:
         using QStyledItemDelegate::QStyledItemDelegate;
@@ -91,10 +86,7 @@ namespace {
     };
 }
 
-/**
- * @class DocsTree
- * @brief The tree of pages: a drop says where a page was dragged, and the tree waits to be told it moved.
- */
+/** @brief The tree of pages: a drop says where a page was dragged, and the tree waits to be told it moved. */
 class DocsTree : public QTreeWidget {
 public:
     explicit DocsTree(QWidget* parent) : QTreeWidget(parent) {}

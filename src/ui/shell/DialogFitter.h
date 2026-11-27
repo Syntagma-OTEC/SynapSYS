@@ -25,24 +25,13 @@ class QWidget;
 
 namespace synapsys::ui {
 
-    /**
-     * @class DialogFitter
-     * @brief Application event filter that sizes dialogs to their content.
-     */
+    /** @brief Application event filter that sizes dialogs to their content. */
     class DialogFitter : public QObject {
     public:
-        /**
-         * @brief Installs one fitter on the application.
-         * @param app The application, which also owns the fitter.
-         */
+        /** @brief Installs one fitter on the application. */
         static void install(QObject* app);
 
-        /**
-         * @brief Grows a dialog until its content fits, and keeps it on screen.
-         * @param dialog A top-level widget with a layout.
-         * @param preferred true to grow to what the layout prefers, as on
-         *        opening; false for only what it needs.
-         */
+        /** @brief Grows a dialog until its content fits, and keeps it on screen. */
         static void fit(QWidget* dialog, bool preferred);
 
     protected:

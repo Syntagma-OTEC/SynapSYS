@@ -10,15 +10,7 @@ class QPushButton;
 class QScrollArea;
 class QStackedWidget;
 
-/**
- * @class StreamSide
- * @brief A streaming channel's right-hand column (board VCStreamSide): People and Chat.
- *
- * People lists the call in three groups: LIVE, IN VOICE and WATCHING, with
- * what each shows and whether they are muted. Chat holds the channel's chat,
- * which ChatPage moves into chatHost() while a streaming channel is open;
- * it is readable without joining, as the chat under the streams was.
- */
+/** @brief A streaming channel's right-hand column (board VCStreamSide): People and Chat. */
 class StreamSide : public QWidget {
     Q_OBJECT
 

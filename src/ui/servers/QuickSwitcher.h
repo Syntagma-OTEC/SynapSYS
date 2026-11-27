@@ -20,22 +20,16 @@ class QLineEdit;
 class QListWidget;
 class QLabel;
 
-/**
- * @class QuickSwitcher
- * @brief The content of the Ctrl+K overlay: a search field over the places it finds.
- */
+/** @brief The content of the Ctrl+K overlay: a search field over the places it finds. */
 class QuickSwitcher : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @struct Target
-     * @brief One place to go.
-     */
+    /** @brief One place to go. */
     struct Target {
         enum class Kind { Channel, Conversation, Server, ContactLink, RemoteAddress };
         Kind    kind = Kind::Channel;
-        QString id;           ///< The channel's id, the peer's user id, the saved server's id, a contact link (17b) pasted in,
-                              ///< or "name@alias" typed for someone on a linked server (17g-2).
+        QString id;           ///< The channel's id, the peer's user id, the saved server's id, a contact link pasted in,
+                              ///< or "name@alias" typed for someone on a linked server.
         QString name;         ///< What it is called in the sidebar.
         QString detail;       ///< Its category, for a channel; its keys ("Ctrl+2"), for a server; empty for a conversation.
         QString iconBase64;   ///< A server's picture; empty for its initials.
@@ -44,11 +38,7 @@ public:
         bool    current = false; ///< It is the one open now.
     };
 
-    /**
-     * @brief Builds the switcher.
-     * @param targets Every place it can go, in sidebar order.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the switcher. */
     explicit QuickSwitcher(const QVector<Target>& targets, QWidget* parent = nullptr);
 
     /**
@@ -60,10 +50,7 @@ public:
     static int score(const QString& name, const QString& typed);
 
 signals:
-    /**
-     * @brief A place was picked; the switcher has closed.
-     * @param target Where to go.
-     */
+    /** @brief A place was picked; the switcher has closed. */
     void chosen(const QuickSwitcher::Target& target);
 
 protected:
@@ -81,8 +68,8 @@ private:
     void choose();
 
     QVector<Target> targets_;
-    int linkIndex_ = -1;     ///< Where a contact link pasted into the search field sits in targets_ (17b); -1 for none.
-    int remoteIndex_ = -1;   ///< Where "name@alias" typed into the search field sits in targets_ (17g-2); -1 for none.
+    int linkIndex_ = -1;     ///< Where a contact link pasted into the search field sits in targets_; -1 for none.
+    int remoteIndex_ = -1;   ///< Where "name@alias" typed into the search field sits in targets_; -1 for none.
     QLineEdit*   search_ = nullptr;
     QListWidget* list_   = nullptr;
     QLabel*      empty_  = nullptr;

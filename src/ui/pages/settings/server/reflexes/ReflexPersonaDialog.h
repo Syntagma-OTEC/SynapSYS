@@ -10,20 +10,11 @@
 class QLabel;
 class QLineEdit;
 
-/**
- * @class ReflexPersonaDialog
- * @brief Asks for the name a reflex posts under, and its picture or the standard one.
- *
- * Its posts always carry the REFLEX badge; the server refuses a name that
- * looks like a member's.
- */
+/** @brief Asks for the name a reflex posts under, and its picture or the standard one. */
 class ReflexPersonaDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param name The name it has now.
-     * @param picture Its picture as base64 PNG; empty for the standard one.
-     */
+    /** @brief @p picture: Its picture as base64 PNG; empty for the standard one. */
     ReflexPersonaDialog(const QString& name, const QString& picture, QWidget* parent = nullptr);
 
     QString name() const;

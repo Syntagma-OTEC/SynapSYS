@@ -103,10 +103,7 @@ namespace {
         return std::any_of(set.cbegin(), set.cend(), [&](const Overwrite& w) { return w.sameSubject(who); });
     }
 
-    /**
-     * @class SettingsTreeDelegate
-     * @brief The channel tree's rows, with a small lock at the end of a private one.
-     */
+    /** @brief The channel tree's rows, with a small lock at the end of a private one. */
     class SettingsTreeDelegate : public ChannelItemDelegate {
     public:
         using ChannelItemDelegate::ChannelItemDelegate;

@@ -31,10 +31,7 @@ namespace {
     /** @brief @everyone: anyone may use what a template makes, until its maker says otherwise. */
     const QString kEveryone = QStringLiteral("1");
 
-    /**
-     * @brief A choice as a card: a glyph, a name, a line under it, and its kind beside the name for a template.
-     * @return The card, checkable; its labels let clicks through.
-     */
+    /** @brief A choice as a card: a glyph, a name, a line under it, and its kind beside the name for a template. */
     QPushButton* card(rx::Glyph g, const QString& name, const QString& line, const QString& kind, QWidget* parent) {
         auto* button = new rx::CardButton(parent);
         button->setObjectName(QStringLiteral("reflexChoice"));

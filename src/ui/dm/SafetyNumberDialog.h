@@ -24,10 +24,7 @@ class QStackedWidget;
 
 namespace synapsys::ui { class SafetyWordsGrid; }
 
-/**
- * @class SafetyNumberDialog
- * @brief Displays the safety words and records whether the user confirmed them.
- */
+/** @brief Displays the safety words and records whether the user confirmed them. */
 class SafetyNumberDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
@@ -44,16 +41,11 @@ public:
      * @param alreadyVerified Whether the user has confirmed it before.
      * @param verifiedAtMs When, for the status line; 0 when not known.
      * @param purpose What They match does.
-     * @param parent Parent widget.
      */
     SafetyNumberDialog(const QString& peerName, const QString& safetyNumber, bool alreadyVerified,
                        qint64 verifiedAtMs = 0, Purpose purpose = Purpose::Conversation, QWidget* parent = nullptr);
 
-    /**
-     * @brief The verified state the user chose.
-     *
-     * Only meaningful when the pop-up was accepted; one closed changes nothing.
-     */
+    /** @brief The verified state the user chose. */
     bool verified() const { return verified_; }
 
     /** @return The eight words shown. */

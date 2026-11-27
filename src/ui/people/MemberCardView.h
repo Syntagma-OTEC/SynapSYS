@@ -2,21 +2,6 @@
  * @file MemberCardView.h
  * @brief The body of a member card: banner, avatar, status, name, bio, roles.
  * @author SashexSRB
- *
- * Laid out as a profile card: the banner across the top,
- * the avatar straddling its lower edge with the presence dot set into it,
- * the member's custom status in a thought bubble beside the avatar, then the
- * name, the bio, and the roles as chips that wrap, each group under the
- * divider above it. The first group shows; "+N" opens the rest.
- *
- * Someone who may change the member's roles sees an X on each one they may
- * take away and a "+" that lists the ones they may give, by the rules the
- * server applies: the card offers nothing the server would refuse.
- * A moderator can also copy the member's id: a small button after the
- * username, and the card's right-click menu.
- *
- * A plain widget, so it can float beside the members list as a popup or
- * sit inside the user settings as a live preview of one's own card.
  */
 
 #pragma once
@@ -42,31 +27,17 @@ class QToolButton;
 class QWidget;
 class RolePicker;
 
-/**
- * @class MemberCardView
- * @brief Paints one member's card from the roster's data, or from overrides.
- */
+/** @brief Paints one member's card from the roster's data, or from overrides. */
 class PictureMovie;
 
 class MemberCardView : public QFrame {
     Q_OBJECT
 public:
-    /**
-     * @brief More for the card's context menu, after what the card offers itself.
-     * @param extend Adds to the menu for the member shown; empty for nothing more.
-     */
+    /** @brief More for the card's context menu, after what the card offers itself. */
     void setMenuExtension(std::function<void(QMenu&, quint64)> extend) { extendMenu_ = std::move(extend); }
 
-    /**
-     * @struct Info
-     * @brief Everything the card shows, as the roster carried it.
-     */
-    /**
-     * @struct Remote
-     * @brief Someone this server's roster does not hold (17h-fix): a Plexus Hub member of another server, or one of this
-     *        server's who left it. The card then offers no roles, notes, ids or time-outs; Block goes by @c blockKey,
-     *        Message only when @c message, Add friend with their server.
-     */
+    /** @brief Everything the card shows, as the roster carried it. */
+    /** @brief Someone this server's roster does not hold: a Plexus Hub member of another server, or one of this server's who left it. */
     struct Remote {
         QString blockKey;      ///< BlockedUsers key: a user id here, "r<tag>-<id>" for another server's person.
         QString fp;            ///< Their server's fingerprint; empty for this server.
@@ -90,7 +61,7 @@ public:
         PresenceAvatar::Mark mark = PresenceAvatar::Mark::None; ///< Their presence, as the corner of their picture shows it.
         bool             banned = false; ///< Whether they are banned.
         qint64           timedOutUntil = 0; ///< Until when they are timed out, in ms since the epoch; 0 when they are not.
-        std::optional<Remote> remote;  ///< Someone the roster does not hold (17h-fix); userId is then only the card's own number.
+        std::optional<Remote> remote;  ///< Someone the roster does not hold; userId is then only the card's own number.
     };
 
     /** @brief Width of a card, in logical pixels. */
@@ -99,124 +70,65 @@ public:
     /** @brief Height of the banner across the top, in logical pixels. */
     static constexpr int kBannerHeight = 100;
 
-    /**
-     * @brief Builds the view.
-     * @param session The login, for the role list and to know who is looking.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the view. */
     explicit MemberCardView(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
-    /**
-     * @brief Fills the card.
-     * @param info The member.
-     */
+    /** @brief Fills the card. */
     void setInfo(const Info& info);
 
     /** @return What is shown. */
     const Info& info() const { return info_; }
 
-    /**
-     * @brief Shows a banner picture instead of the one named by the hash.
-     * @param banner The picture; null to go back to the hash, or to none.
-     * @param gif The animation it is the first frame of, played instead; empty for none.
-     */
+    /** @brief Shows a banner picture instead of the one named by the hash. */
     void setBannerOverride(const QPixmap& banner, const QByteArray& gif = {});
 
-    /**
-     * @brief Shows an avatar picture instead of the one in the info.
-     * @param avatar The picture; null to go back to the info's.
-     * @param gif The animation it is the first frame of, played instead; empty for none.
-     */
+    /** @brief Shows an avatar picture instead of the one in the info. */
     void setAvatarOverride(const QPixmap& avatar, const QByteArray& gif = {});
 
-    /**
-     * @brief Changes the roles shown, when the member's change while the card is open.
-     * @param roles The roles they hold now.
-     */
+    /** @brief Changes the roles shown, when the member's change while the card is open. */
     void setRoles(const QVector<quint64>& roles);
 
     /** @brief Changes the time-out shown, while the card is open: given, changed or ended. */
     void setTimedOutUntil(qint64 untilMs);
 
-    /**
-     * @brief Changes the username shown, for a preview of a rename.
-     * @param username The name.
-     */
+    /** @brief Changes the username shown, for a preview of a rename. */
     void setUsername(const QString& username);
 
-    /**
-     * @brief Changes the display name shown, for a preview while it is typed.
-     * @param displayName The name; empty to show the username in its place.
-     */
+    /** @brief Changes the display name shown, for a preview while it is typed. */
     void setDisplayName(const QString& displayName);
 
-    /**
-     * @brief Changes the bio shown, for a preview while it is typed.
-     * @param bio The text.
-     */
+    /** @brief Changes the bio shown, for a preview while it is typed. */
     void setBio(const QString& bio);
 
-    /**
-     * @brief Changes the custom status shown, for a preview while it is typed.
-     * @param status The text; empty for no bubble.
-     */
+    /** @brief Changes the custom status shown, for a preview while it is typed. @p status: The text; empty for no bubble. */
     void setCustomStatus(const QString& status);
 
-    /**
-     * @brief Whether the card offers its buttons at all.
-     *
-     * Someone else's card offers to message them, one's own offers to edit
-     * the profile. A preview of one's own card offers neither.
-     *
-     * @param enabled false for a preview.
-     */
+    /** @brief Whether the card offers its buttons at all. */
     void setActionsEnabled(bool enabled);
 
     /** @brief Re-reads the banner from the store; for when a fetch lands. */
     void refreshImages();
 
 signals:
-    /**
-     * @brief The user asked to message this member.
-     * @param userId The member.
-     * @param username Their display name.
-     */
+    /** @brief The user asked to message this member. */
     void sendMessageRequested(const QString& userId, const QString& username);
 
     /** @brief The user asked, from their own card, to edit their profile. */
     void editProfileRequested();
 
-    /**
-     * @brief The user chose a presence, from their own card.
-     * @param presence The choice.
-     */
+    /** @brief The user chose a presence, from their own card. */
     void presenceChosen(synapsys::model::Presence presence);
 
-    /**
-     * @brief The user asked to give the member a role.
-     * @param userId The member.
-     * @param roleId The role.
-     */
+    /** @brief The user asked to give the member a role. */
     void roleAddRequested(quint64 userId, quint64 roleId);
 
-    /**
-     * @brief The user asked to take a role from the member.
-     * @param userId The member.
-     * @param roleId The role.
-     */
+    /** @brief The user asked to take a role from the member. */
     void roleRemoveRequested(quint64 userId, quint64 roleId);
 
-    /**
-     * @brief The user asked to end the member's time-out early.
-     * @param userId The member.
-     */
+    /** @brief The user asked to end the member's time-out early. */
     void endTimeoutRequested(quint64 userId);
 
-    /**
-     * @brief Block or Unblock was clicked.
-     * @param userId The member.
-     * @param block Whether to block them.
-     */
+    /** @brief Block or Unblock was clicked. */
     void blockRequested(quint64 userId, bool block);
     void blockKeyRequested(const QString& key, bool block);
 

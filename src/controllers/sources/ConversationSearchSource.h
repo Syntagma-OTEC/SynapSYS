@@ -1,7 +1,6 @@
 /**
  * @file ConversationSearchSource.h
- * @brief The open conversation searched on this device: it is end-to-end encrypted and only this device can read it,
- *        so it is searched in what is loaded, which for a conversation is all of it.
+ * @brief The open conversation searched on this device: it is end-to-end encrypted and only this device can read it, so it is searched in what is loaded, which for a conversation is all of it.
  * @author SashexSRB
  */
 

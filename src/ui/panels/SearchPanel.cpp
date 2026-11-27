@@ -365,7 +365,7 @@ void SearchPanel::setResults(const QVector<Result>& results, qint64 total, bool 
 }
 
 void SearchPanel::setNote(const QString& note) {
-    // Under the count, what was found stays: a later page did not come (17g-6b).
+    // Under the count, what was found stays: a later page did not come.
     more_ = false;
     stopSpinner();
     if (results_->rowCount() == 0) {

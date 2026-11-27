@@ -125,10 +125,7 @@ namespace synapsys::controller {
 }
 
 namespace {
-    /**
-     * @brief The smallest the window gets. On a desktop, enough for the chat with its channels beside it,
-     * still half or a quarter of a 1920 × 1080 screen; a phone is smaller, and every page lays out down to 480 × 360.
-     */
+    /** @brief The smallest the window gets. */
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
     constexpr QSize kMinimumWindow(480, 360);
 #else
@@ -176,12 +173,7 @@ namespace {
         return synapsys::text::leftCodePoints(synapsys::text::withoutControls(url.toString(QUrl::FullyEncoded)), kMaxShownAddress);
     }
 
-    /**
-     * @brief Whether a link's host is written in anything but plain ASCII.
-     *
-     * Such a host can be drawn exactly like another; in its punycode form
-     * (xn--) it cannot. A host already sent as punycode counts too.
-     */
+    /** @brief Whether a link's host is written in anything but plain ASCII. */
     bool foreignHost(const QUrl& url) {
         const QString ascii = url.host(QUrl::FullyEncoded);
         for (const QString& label : ascii.split(QLatin1Char('.')))

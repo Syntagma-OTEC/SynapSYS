@@ -18,35 +18,20 @@ class QBuffer;
 class QPushButton;
 class ImageCanvas;
 
-/**
- * @class ImageViewerDialog
- * @brief Shows one image of a message at a time, fitted or zoomed, with save and copy.
- */
+/** @brief Shows one image of a message at a time, fitted or zoomed, with save and copy. */
 class ImageViewerDialog : public QDialog {
     Q_OBJECT
 
 public:
     using Attachment = synapsys::utils::MessageMarkup::Attachment;
 
-    /**
-     * @brief Opens on one of a message's images; shown in an overlay over the window.
-     * @param images All of the message's images, so the arrows can step through them.
-     * @param start The one to show first.
-     * @param parent Parent widget; the overlay takes it over.
-     */
+    /** @brief Opens on one of a message's images; shown in an overlay over the window. */
     ImageViewerDialog(const QVector<Attachment>& images, int start, QWidget* parent = nullptr);
 
-    /**
-     * @brief Asks where to save an image, and saves the file as it was sent.
-     * @param image The image.
-     * @param parent For the file dialog.
-     */
+    /** @brief Asks where to save an image, and saves the file as it was sent. */
     static void saveAs(const Attachment& image, QWidget* parent);
 
-    /**
-     * @brief Puts an image on the clipboard.
-     * @param image The image.
-     */
+    /** @brief Puts an image on the clipboard. */
     static void copy(const Attachment& image);
 
 protected:

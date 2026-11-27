@@ -2,10 +2,6 @@
  * @file PrivateAccessBox.h
  * @brief The private switch, and who may still see a private channel or category.
  * @author SashexSRB
- *
- * One box for the Permissions tab of Channels settings and for the Create
- * channel pop-up. It only shows and asks: whoever holds it decides what a
- * flip, an add or a removal changes, and shows the box again.
  */
 
 #pragma once
@@ -22,10 +18,7 @@ class AdminUserModel;
 
 namespace synapsys::session { class ClientSession; }
 
-/**
- * @class PrivateAccessBox
- * @brief The switch with what it means and, when on, the roles and members allowed to see it.
- */
+/** @brief The switch with what it means and, when on, the roles and members allowed to see it. */
 class PrivateAccessBox : public QFrame {
     Q_OBJECT
 public:
@@ -50,11 +43,7 @@ public:
     explicit PrivateAccessBox(const Look& look, QWidget* parent = nullptr);
 
 signals:
-    /**
-     * @brief The switch was flipped.
-     * @param on true to make it private.
-     * @param anchor The switch, in global coordinates, to open the picker under.
-     */
+    /** @brief The switch was flipped. */
     void toggled(bool on, const QRect& anchor);
 
     /** @brief "Add members or roles" was clicked; @p anchor is the button, in global coordinates. */
@@ -66,17 +55,7 @@ signals:
 
 namespace synapsys::ui {
 
-    /**
-     * @brief The entries that make a channel private with only @p access let in, administrators aside.
-     *
-     * Each starts from what @p set already says about its role or member, so
-     * nothing else it says is lost: @everyone loses View Channel, everyone in
-     * @p access gains it.
-     *
-     * @param set What applies to the channel now, as its category's when it follows it.
-     * @param access Who may still see it.
-     * @return The entries to set, those that give first and @everyone's last.
-     */
+    /** @brief The entries that make a channel private with only @p access let in, administrators aside. */
     QVector<synapsys::model::Overwrite> privateEntries(const QVector<synapsys::model::Overwrite>& set,
                                                        const QVector<synapsys::model::Overwrite>& access);
 

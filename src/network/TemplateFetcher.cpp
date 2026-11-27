@@ -12,12 +12,7 @@
 namespace synapsys::network {
 
 namespace {
-    /**
-     * @brief Where the template service answers a code with its JSON, newest version first.
-     *
-     * Nothing else is ever asked: a code is appended to one of these, and
-     * that is the whole address.
-     */
+    /** @brief Where the template service answers a code with its JSON, newest version first. */
     const QStringList& serviceEndpoints() {
         static const QStringList endpoints = {
             QStringLiteral("https://discord.com/api/v10/guilds/templates/"),

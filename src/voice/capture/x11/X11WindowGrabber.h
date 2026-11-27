@@ -8,23 +8,7 @@
 
 namespace synapsys::voice {
 
-    /**
-     * @class X11WindowGrabber
-     * @brief One X11 window's own picture, also while other windows cover it.
-     *
-     * Without a compositor, X11 keeps no picture of a window apart from the
-     * screen: reading a window then yields whatever lies on top of it there
-     * (Qt's window capture and QScreen::grabWindow() both do). This class asks
-     * the server to keep the window's content offscreen (Composite, automatic
-     * redirection, which changes nothing on screen) and reads that, through
-     * shared memory where the server offers it.
-     *
-     * A window on another workspace is not drawn at all, so there is nothing
-     * to read until it is shown again: grab() then returns a null image.
-     *
-     * Each grabber has its own connection to the X server and is used from one
-     * thread at a time. Without XCB at build time, open() always fails.
-     */
+    /** @brief One X11 window's own picture, also while other windows cover it. */
     class X11WindowGrabber {
     public:
         explicit X11WindowGrabber(quint64 window);
@@ -41,7 +25,7 @@ namespace synapsys::voice {
 
         /**
          * @return The window's content now, 32-bit RGB; valid until the next grab(). Null when the
-         *         window is gone or not shown (another workspace, minimized).
+         * window is gone or not shown (another workspace, minimized).
          */
         QImage grab();
 

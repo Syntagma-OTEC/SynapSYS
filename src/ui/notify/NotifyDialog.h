@@ -14,21 +14,12 @@ class QButtonGroup;
 class QCheckBox;
 class QLabel;
 
-/**
- * @class NotifyDialog
- * @brief Edits one place's network::NotifySettings::Settings; Done saves it, Cancel leaves it.
- */
+/** @brief Edits one place's network::NotifySettings::Settings; Done saves it, Cancel leaves it. */
 class NotifyDialog : public QDialog {
     Q_OBJECT
 
 public:
-    /**
-     * @param kind Channel or Category.
-     * @param id Its id.
-     * @param name Its name, shown as it is (anyone's text, never markup).
-     * @param inherited What following would give: a channel's category's level, or a category's default, never Follow.
-     * @param inheritedFrom Where that comes from, for the first choice's note: a category's name, or empty for the defaults.
-     */
+    /** @brief @p inherited: What following would give: a channel's category's level, or a category's default, never Follow. */
     NotifyDialog(synapsys::network::NotifySettings::Kind kind, const QString& id, const QString& name,
                  synapsys::network::NotifySettings::Level inherited, const QString& inheritedFrom, QWidget* parent = nullptr);
 

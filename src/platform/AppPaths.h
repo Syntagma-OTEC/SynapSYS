@@ -25,36 +25,16 @@
 
 namespace synapsys::utils {
 
-    /**
-     * @brief The directory to put local data in, created if absent.
-     *
-     * @return Absolute path to the local application data directory.
-     */
+    /** @brief The directory to put local data in, created if absent. @return Absolute path to the local application data directory. */
     QString appDataDir();
 
-    /**
-     * @brief Where the pictures and files of personal notes are kept, sealed, one folder for the device.
-     *
-     * Each is sealed under its own key, and the key is in its note, sealed with the notebook.
-     */
+    /** @brief Where the pictures and files of personal notes are kept, sealed, one folder for the device. */
     QString noteFilesDir();
 
-    /**
-     * @brief Creates a directory only its owner may read, write or enter, and tightens one that exists.
-     *
-     * What the client keeps (keys, servers it trusts, other people's avatars
-     * and images) is nobody else's business on a shared machine. The mode is
-     * set on the directory itself, not on parents it had to create.
-     *
-     * @param path The directory.
-     * @return true if it exists afterwards.
-     */
+    /** @brief Creates a directory only its owner may read, write or enter, and tightens one that exists. */
     bool makePrivateDir(const QString& path);
 
-    /**
-     * @brief Gives a file read and write for its owner only.
-     * @param path The file, which has to exist.
-     */
+    /** @brief Gives a file read and write for its owner only. */
     void makePrivateFile(const QString& path);
 
 }

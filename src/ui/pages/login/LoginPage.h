@@ -34,17 +34,11 @@ namespace Ui {
 class LoginPage;
 }
 
-/**
- * @class LoginPage
- * @brief Signing in, creating an account and recovering one, as one page of the main window.
- */
+/** @brief Signing in, creating an account and recovering one, as one page of the main window. */
 class LoginPage : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds the page, signing in shown.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page, signing in shown. */
     explicit LoginPage(QWidget* parent = nullptr);
 
     /** @brief Releases the generated form. */
@@ -59,36 +53,20 @@ public:
     /** @return The form for recovering an account. */
     RecoveryForm* recoveryForm() const { return recovery_; }
 
-    /**
-     * @brief Says which server the card is for, in each of its forms.
-     * @param serverName Its name; empty when none is chosen.
-     */
+    /** @brief Says which server the card is for, in each of its forms. @p serverName: Its name; empty when none is chosen. */
     void setServerName(const QString& serverName);
 
-    /**
-     * @brief Says what the chosen server said of its Apoptosis Codes, over the register form.
-     * @param state 1 armed, 0 off, -1 not known: no notice.
-     */
+    /** @brief Says what the chosen server said of its Apoptosis Codes, over the register form. */
     void setCodesState(int state);
 
-    /**
-     * @brief Shows the new account's recovery details as the next step, in place of the forms.
-     *
-     * Nothing else on the page can be used until Next: not the servers, not
-     * the other forms. The page goes back to signing in afterwards.
-     *
-     * @param username The new account's name, filled in for signing in afterwards.
-     */
+    /** @brief Shows the new account's recovery details as the next step, in place of the forms. */
     void showRecoveryStep(const QString& username, const QString& accountId,
                           const QStringList& backupCodes, const QStringList& mnemonic);
 
     /** @brief Whether the recovery step or the code step is up, holding the page until they are done. */
     bool recoveryStepShown() const { return stepShown_; }
 
-    /**
-     * @brief Holds the servers still while something is under way: a login, a new account.
-     * @param busy true while it lasts.
-     */
+    /** @brief Holds the servers still while something is under way: a login, a new account. */
     void setBusy(bool busy);
 
     /** @brief Where the cards are, for a wait drawn over them and not over the servers. */
@@ -101,18 +79,11 @@ signals:
     /** @brief The recovery step was finished with Next. */
     void recoveryStepFinished();
 
-    /**
-     * @brief The code step was finished, after the recovery step: the new account's Apoptosis Code.
-     * @param code The code, generated or the holder's own; for its first sign-in.
-     * @param own Whether it is the holder's own.
-     */
+    /** @brief The code step was finished, after the recovery step: the new account's Apoptosis Code. */
     void apoptosisStepFinished(const QString& code, bool own);
 
 public slots:
-    /**
-     * @brief Shows signing in.
-     * @param username Put in the username field, as after creating an account; empty to leave it.
-     */
+    /** @brief Shows signing in. @p username: Put in the username field, as after creating an account; empty to leave it. */
     void showSignIn(const QString& username = QString());
 
     /** @brief Shows creating an account. */
@@ -135,10 +106,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
 
 private:
-    /**
-     * @brief Shows one of the card's views, the card sized to it.
-     * @param view Signing in, or one of the two forms.
-     */
+    /** @brief Shows one of the card's views, the card sized to it. */
     void showView(QWidget* view);
 
     /** @brief Sets the text the form does not hold itself. */

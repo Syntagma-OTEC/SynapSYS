@@ -2,11 +2,6 @@
  * @file RolesEditorDialog.h
  * @brief Editing a Roles channel: what it says, and its groups of roles.
  * @author SashexSRB
- *
- * Each group has a name, a rule for how many of its roles a member may hold
- * and its roles, as chips with an X. Only roles members may pick are offered;
- * a role sits in one group of the page. Groups are dragged into their order.
- * The server checks all of it again when it is saved.
  */
 #pragma once
 
@@ -34,12 +29,7 @@ public:
         bool offered = true;   ///< Members may pick it; one on the page that they no longer may is named, not offered.
     };
 
-    /**
-     * @param title Its heading now; empty for the app's own.
-     * @param description What the page says now.
-     * @param groups Its groups now; their roles' lines about them come with them.
-     * @param choices The roles on the page and the ones members may pick, highest first; "Add a role" offers the latter.
-     */
+    /** @brief @p title: Its heading now; empty for the app's own. */
     RolesEditorDialog(const QString& title, const QString& description, const QList<RolesView::Group>& groups, const QList<Choice>& choices,
                       QWidget* parent = nullptr);
 

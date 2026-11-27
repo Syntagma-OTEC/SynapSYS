@@ -2,11 +2,6 @@
  * @file NotifyController.h
  * @brief Where this device's notification settings show and are changed: the menus, the dialog, the dimmed rows.
  * @author SashexSRB
- *
- * The settings themselves are network::NotifySettings; what they decide is
- * NotificationController's. This puts "Notifications…" on channel and
- * category menus, "Mute their DMs" on conversation and member menus, and
- * draws muted rows dimmed with a crossed bell.
  */
 
 #pragma once
@@ -28,10 +23,7 @@ namespace synapsys::controller {
     class ReadingController;
     class UiController;
 
-    /**
-     * @class NotifyController
-     * @brief The notification settings' entries and marks in the chat.
-     */
+    /** @brief The notification settings' entries and marks in the chat. */
     class NotifyController : public QObject {
         Q_OBJECT
 
@@ -42,11 +34,7 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
-        /**
-         * @brief Opens a channel's or a category's Notifications dialog.
-         * @param kind Channel or Category.
-         * @param id Its id.
-         */
+        /** @brief Opens a channel's or a category's Notifications dialog. */
         void openDialog(network::NotifySettings::Kind kind, const QString& id);
 
     private:

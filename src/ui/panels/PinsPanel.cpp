@@ -28,10 +28,7 @@ namespace {
     }
 }
 
-/**
- * @class PinRowDelegate
- * @brief Author and time on top, the excerpt under them, a cross while pointed at.
- */
+/** @brief Author and time on top, the excerpt under them, a cross while pointed at. */
 class PinRowDelegate : public QStyledItemDelegate {
 public:
     explicit PinRowDelegate(PinsPanel* panel) : QStyledItemDelegate(panel), panel_(panel) {}

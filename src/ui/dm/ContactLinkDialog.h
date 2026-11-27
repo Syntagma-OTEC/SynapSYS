@@ -2,13 +2,6 @@
  * @file ContactLinkDialog.h
  * @brief Opening a contact link: "Message robin?", or why not (board OpenContactLink, Phase 17b-1).
  * @author SashexSRB
- *
- * Opens at once, while the person's keys are fetched and checked, and shows
- * the outcome in place: the keys match the link (send a request, verified
- * from the first message), they do not (a red pop-up; nothing is sent), the
- * server's key is not the link's, the person is on another server, there is
- * nobody by that name. The names come from the link and the server: shown as
- * text only.
  */
 
 #pragma once
@@ -22,10 +15,7 @@ class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class ContactLinkDialog
- * @brief The pop-up a contact link opens.
- */
+/** @brief The pop-up a contact link opens. */
 class ContactLinkDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
@@ -40,14 +30,13 @@ public:
         NoSuchUser,     ///< Nobody by that name on this server.
         OwnLink,        ///< One's own link.
         Failed,         ///< The keys could not be fetched.
-        NotLinked,      ///< The link's server part names no server this one is on or links with (17g-3b).
-        NoKeys          ///< The linked server handed no keys for the name: nothing pinned, nothing sent (17g-3b).
+        NotLinked,      ///< The link's server part names no server this one is on or links with.
+        NoKeys          ///< The linked server handed no keys for the name: nothing pinned, nothing sent.
     };
 
     /**
      * @param username The name in the link: untrusted, shown as text.
      * @param host The server the link names, as text.
-     * @param parent Parent widget.
      */
     ContactLinkDialog(const QString& username, const QString& host, QWidget* parent = nullptr);
 

@@ -9,12 +9,7 @@
 namespace synapsys::utils::AudioSource {
 
 namespace {
-    /**
-     * @brief A stretch of another device, read as a whole one.
-     *
-     * Position 0 here is @p from there; the end here is @p to there. Nothing
-     * outside the stretch can be read through it.
-     */
+    /** @brief A stretch of another device, read as a whole one. */
     class Stretch : public QIODevice {
     public:
         Stretch(QIODevice* inner, qint64 from, qint64 to, QObject* parent)

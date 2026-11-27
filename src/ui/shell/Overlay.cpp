@@ -56,12 +56,7 @@ namespace {
     /** @brief How many rounds of layout requests are settled when a card opens: content, scroll, card, overlay. */
     constexpr int kSettlePasses = 4;
 
-    /**
-     * @brief Whether a widget takes the focus from Tab.
-     * @param w The widget.
-     * @param within What it has to be shown in.
-     * @return true if it is shown, enabled and tab-focusable.
-     */
+    /** @brief Whether a widget takes the focus from Tab. @return true if it is shown, enabled and tab-focusable. */
     bool tabbable(const QWidget* w, const QWidget* within) {
         return w->isVisibleTo(within) && w->isEnabled() && (w->focusPolicy() & Qt::TabFocus);
     }
@@ -70,9 +65,8 @@ namespace {
 namespace synapsys::ui {
 
     /**
-     * @class CardScroll
      * @brief Holds a card's content: as large as it asks for while the window has room, given less while it
-     *        can do with less, and scrolled only when it cannot.
+     * can do with less, and scrolled only when it cannot.
      *
      * A scroll area otherwise asks for a size of its own choosing, and holds a content whose lines wrap to
      * the height they make: a dialog that could have given way, its own list shorter, would scroll as a
@@ -154,14 +148,7 @@ namespace synapsys::ui {
         }
     };
 
-    /**
-     * @class OverlayGuard
-     * @brief While any overlay is open: keeps the focus in the front one, and
-     *        shortcuts from behind it from firing.
-     *
-     * One for the application, so a stack of overlays has one judge, who
-     * only ever asks the front one.
-     */
+    /** @brief While any overlay is open: keeps the focus in the front one, and shortcuts from behind it from firing. */
     class OverlayGuard : public QObject {
     public:
         static OverlayGuard& instance() {

@@ -21,10 +21,7 @@ class SidePanel;
 
 namespace synapsys::controller {
 
-    /**
-     * @class RulesController
-     * @brief Drives the rules page, its side panel and its "Edit rules".
-     */
+    /** @brief Drives the rules page, its side panel and its "Edit rules". */
     class RulesController : public ChannelTypeController {
         Q_OBJECT
     public:
@@ -57,12 +54,7 @@ namespace synapsys::controller {
         synapsys::model::rules::RulesText words_;
         int shownVersion_ = 0;
 
-        /**
-         * @brief The rules channel they were last asked for while it stays open, or 0.
-         *
-         * placeChanged() comes for every change of permissions as well as of
-         * channel, several at login: the rules are asked for once per opening.
-         */
+        /** @brief The rules channel they were last asked for while it stays open, or 0. */
         quint64 askedFor_ = 0;
     };
 

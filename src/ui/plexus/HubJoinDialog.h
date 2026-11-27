@@ -1,7 +1,6 @@
 /**
  * @file HubJoinDialog.h
- * @brief "Join <hub>?" (17g-5, board HubJoin): an in-app pop-up saying where a hub lives, how big it is, which
- *        servers are in it, and what joining shares, before Join hub.
+ * @brief "Join <hub>?": an in-app pop-up saying where a hub lives, how big it is, which servers are in it, and what joining shares, before Join hub.
  * @author SashexSRB
  */
 
@@ -15,10 +14,7 @@
 
 class QPushButton;
 
-/**
- * @class HubJoinDialog
- * @brief Accepted: join.
- */
+/** @brief Accepted: join. */
 class HubJoinDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:

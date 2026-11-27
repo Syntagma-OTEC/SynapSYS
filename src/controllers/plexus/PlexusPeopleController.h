@@ -1,7 +1,6 @@
 /**
  * @file PlexusPeopleController.h
- * @brief Linked servers' people's profiles (17g-3a): asked for after every PEERS answer and for each new remote
- *        conversation, once per connection; PROFILE_CHANGED keeps them current between.
+ * @brief Linked servers' people's profiles: asked for after every PEERS answer and for each new remote conversation, once per connection; PROFILE_CHANGED keeps them current between.
  * @author SashexSRB
  */
 
@@ -23,9 +22,8 @@ namespace synapsys::controller {
     class MessageController;
 
     /**
-     * @class PlexusPeopleController
      * @brief Sends PLEXUS_PROFILES_FETCH for the remote people one has a conversation or a held request with; the
-     *        answers go into PlexusPeersStore through MessageController.
+     * answers go into PlexusPeersStore through MessageController.
      */
     class PlexusPeopleController : public QObject {
         Q_OBJECT
@@ -41,7 +39,7 @@ namespace synapsys::controller {
 
         /**
          * @brief Whether a profile of @p peer is taken (MessageController::setPlexusProfileFilter): a push only for
-         *        someone with a conversation row, a fetch's answer also for someone asked about.
+         * someone with a conversation row, a fetch's answer also for someone asked about.
          */
         bool wants(const QString& peer, bool pushed) const;
 

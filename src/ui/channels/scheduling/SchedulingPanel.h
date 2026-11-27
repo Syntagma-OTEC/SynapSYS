@@ -2,12 +2,6 @@
  * @file SchedulingPanel.h
  * @brief Beside a scheduling channel's poll: its best times, who has answered and who has not, and earlier polls.
  * @author SashexSRB
- *
- * As the board has it: the best times ranked, the first outlined with a way to
- * make it an event; how many answered of how many could, those not yet, and
- * "Remind them" for whoever may. Under them, polls before this one and their
- * best time, and closing this one. What is shown comes from the controller;
- * what is done here is only asked for.
  */
 
 #pragma once
@@ -20,10 +14,7 @@ class QLabel;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class SchedulingPanel
- * @brief The best times of a poll and who has said, and the polls before it: a tab each.
- */
+/** @brief The best times of a poll and who has said, and the polls before it: a tab each. */
 class SchedulingPanel : public SidePanel {
     Q_OBJECT
 public:

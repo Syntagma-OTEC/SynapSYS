@@ -1,7 +1,6 @@
 /**
  * @file ServerColumn.h
  * @brief The saved servers in a column of their own at the window's left edge, when the switcher is set to it.
- *
  * @author SashexSRB
  */
 
@@ -16,10 +15,7 @@ class QAbstractButton;
 class QToolButton;
 class QVBoxLayout;
 
-/**
- * @class ServerColumn
- * @brief A badge per saved server, the current one marked; Add under them, Personal at the foot. Dragged into order.
- */
+/** @brief A badge per saved server, the current one marked; Add under them, Personal at the foot. Dragged into order. */
 class ServerColumn : public QWidget {
     Q_OBJECT
 

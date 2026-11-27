@@ -31,7 +31,6 @@ namespace synapsys::voice::lk {
     class SoundFeed;
 
     /**
-     * @class LiveKitEngine
      * @brief VoiceEngine on LiveKit's C++ SDK.
      *
      * The SDK's callbacks arrive on its threads; the delegate copies what they

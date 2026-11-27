@@ -30,10 +30,7 @@ class QMediaPlayer;
 class QWidget;
 class VideoPlayerDialog;
 
-/**
- * @class SoundQueue
- * @brief Plays a queue of sounds and videos from media channels and messages.
- */
+/** @brief Plays a queue of sounds and videos from media channels and messages. */
 class SoundQueue : public QObject {
     Q_OBJECT
 public:
@@ -89,16 +86,11 @@ public:
 
     /**
      * @brief Whether the channel a video would play from is left: a video playing stops and the queue goes on to
-     *        the next sound; while away, videos are passed over.
+     * the next sound; while away, videos are passed over.
      */
     void setAway(bool away);
 
-    /**
-     * @brief Stops every queue there is.
-     *
-     * For the end of a login: what they play belongs to it, and the files
-     * they read from are about to be cleared.
-     */
+    /** @brief Stops every queue there is. */
     static void stopAll();
 
     const QVector<Entry>& queue() const { return queue_; }

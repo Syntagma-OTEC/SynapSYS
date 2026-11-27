@@ -36,10 +36,7 @@
 using synapsys::network::GifFavorites;
 using synapsys::network::GifService;
 
-/**
- * @class GifGrid
- * @brief Two columns of GIFs, each as tall as its shape, playing while in view.
- */
+/** @brief Two columns of GIFs, each as tall as its shape, playing while in view. */
 class GifGrid : public QWidget {
 public:
     struct Tile {

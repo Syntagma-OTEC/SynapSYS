@@ -120,12 +120,7 @@
 using synapsys::controller::AppController;
 
 namespace {
-    /**
-     * @brief A string of this controller's, translated.
-     *
-     * Under the context its strings are filed under: tr() would look them up
-     * under the class's name with its namespace, and find none of them.
-     */
+    /** @brief A string of this controller's, translated. */
     QString text(const char* key) { return QCoreApplication::translate("AppController", key); }
 }
 
@@ -1114,7 +1109,7 @@ void AppController::connectSignals() {
     memberListController_->setSources(uiController->homeMembers(), channelSources_);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does.
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
-    // An operator's block of a hub member of a server not linked here goes as Settings' does (17g-6a E2E).
+    // An operator's block of a hub member of a server not linked here goes as Settings' does.
     hubUiController_->setPlexusSender([this](quint32 magic, const QJsonObject& body) {
         socketManager->sendPlexusRequest(magic, body);
         return socketManager->isConnected();
@@ -2543,7 +2538,7 @@ void AppController::showRemoteLookup(const QString& address, int status) {
         case Status::Found:
             return;
 
-        // Never said apart from one found: the same pending conversation opened (17g-2a decision 12, 17g-2b).
+        // Never said apart from one found: the same pending conversation opened.
         case Status::NotFound:
             return;
 

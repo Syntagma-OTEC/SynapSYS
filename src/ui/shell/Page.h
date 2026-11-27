@@ -2,14 +2,6 @@
  * @file Page.h
  * @brief A screen that takes over the main window, over the chat.
  * @author SashexSRB
- *
- * What used to open in a window of its own opens in the main window instead,
- * over the chat, and closes back to it: with Esc, or the close button at its
- * top right. A page has a heading and a body, centred and no wider than it
- * reads well, or across the whole window; what goes in the body is the
- * subclass's. A page can also have a navigation column, on a panel along its
- * left side. PageStack opens and closes pages, and remembers what had the
- * focus before.
  */
 
 #pragma once
@@ -28,10 +20,7 @@ class QVBoxLayout;
 
 namespace synapsys::ui {
 
-    /**
-     * @class Page
-     * @brief Base class of everything PageStack shows: a heading, a body and a close button.
-     */
+    /** @brief Base class of everything PageStack shows: a heading, a body and a close button. */
     class Page : public QWidget {
         Q_OBJECT
     public:
@@ -39,7 +28,6 @@ namespace synapsys::ui {
          * @brief Builds an empty page.
          * @param key What it is, so the same page is brought forward rather than opened twice.
          * @param scope Session for a page that acts on the server, App for one that does not.
-         * @param parent Parent widget; PageStack takes it over on open().
          */
         explicit Page(const QString& key, Scope scope = Scope::Session, QWidget* parent = nullptr);
 
@@ -49,28 +37,16 @@ namespace synapsys::ui {
         /** @return What the page belongs to. */
         Scope scope() const { return scope_; }
 
-        /**
-         * @brief Sets the heading at the top of the page.
-         * @param title The heading, already translated.
-         */
+        /** @brief Sets the heading at the top of the page. */
         void setTitle(const QString& title);
 
         /** @return The heading. */
         QString title() const;
 
-        /**
-         * @brief Where the subclass builds its content.
-         *
-         * It has no layout of its own; give it one.
-         *
-         * @return The body, owned by the page.
-         */
+        /** @brief Where the subclass builds its content. @return The body, owned by the page. */
         QWidget* body() const { return body_; }
 
-        /**
-         * @brief How wide the heading and the body may grow.
-         * @param width The width in pixels; the page centres them in what is left.
-         */
+        /** @brief How wide the heading and the body may grow. */
         void setContentMaximumWidth(int width);
 
         /**
@@ -81,36 +57,20 @@ namespace synapsys::ui {
          * edge, and the close button goes to its right edge.
          *
          * @param full true to fill the window; false, the default, to centre
-         *        them no wider than setContentMaximumWidth().
+         * them no wider than setContentMaximumWidth().
          */
         void setFullWidth(bool full);
 
-        /**
-         * @brief Whether the user can close the page with Esc or the close button.
-         *
-         * false hides the button, for a page that has to be dealt with: it
-         * closes itself, through requestClose(), once it has been.
-         *
-         * @param closable true, the default, to let the user close it.
-         */
+        /** @brief Whether the user can close the page with Esc or the close button. */
         void setClosable(bool closable);
 
-        /**
-         * @brief Puts a navigation column on a panel along the page's left side.
-         * @param navigation The column, which the page takes ownership of.
-         */
+        /** @brief Puts a navigation column on a panel along the page's left side. */
         void setNavigation(QWidget* navigation);
 
-        /**
-         * @brief Puts a button before the title, as the one that opens a folded navigation.
-         * @param button The button, which the page takes ownership of.
-         */
+        /** @brief Puts a button before the title, as the one that opens a folded navigation. */
         void setTitleButton(QWidget* button);
 
-        /**
-         * @brief Where the focus goes when the page opens.
-         * @return The widget; nullptr, the default, for the first control in tab order.
-         */
+        /** @brief Where the focus goes when the page opens. */
         virtual QWidget* initialFocus() { return nullptr; }
 
         /**
@@ -132,12 +92,7 @@ namespace synapsys::ui {
         void closeRequested();
 
     protected:
-        /**
-         * @brief Re-reads the page's own text after a language switch.
-         *
-         * Called after the page's frame has been retranslated. Override to set
-         * the title and the body's text again; there is nothing to call up.
-         */
+        /** @brief Re-reads the page's own text after a language switch. */
         virtual void retranslate() {}
 
         /** @brief Closes the page on Esc, when nothing inside it took the key. */
@@ -152,18 +107,10 @@ namespace synapsys::ui {
         /** @return The panel down the left side that holds the navigation, for a page that folds it away. */
         QWidget* navigationPanel() const { return side_; }
 
-        /**
-         * @brief Draws the page as two panels on the window's ground, the list and the main part, as settings are.
-         *
-         * Each panel is rounded and 8 px from the window's edges and from the other; the title sits closer to
-         * the line under it, which the sections carry.
-         */
+        /** @brief Draws the page as two panels on the window's ground, the list and the main part, as settings are. */
         void setPanelFrame();
 
-        /**
-         * @brief Shows the title over the body, or keeps it only as the page's name, as when the body has its own.
-         * @param shown false to hide it; title() still says it.
-         */
+        /** @brief Shows the title over the body, or keeps it only as the page's name, as when the body has its own. */
         void setTitleShown(bool shown);
 
     private:

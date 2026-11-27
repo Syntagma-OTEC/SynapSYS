@@ -2,13 +2,6 @@
  * @file WatchController.h
  * @brief Watch together in a streaming channel's call: the session, the picker, and keeping this copy in step.
  * @author SashexSRB
- *
- * Only while this device is in a streaming channel's call: it asks how its
- * session stands on joining, and is told every change after. The video is
- * the item of a media channel, opened as any item is, fetched and played
- * here (WatchView); the server says only where it should be. Picking needs
- * Share screen; anyone in the call watches, if they see the channel it is
- * from.
  */
 
 #pragma once
@@ -34,10 +27,7 @@ namespace synapsys::controller {
     class UiController;
     class VoiceController;
 
-    /**
-     * @class WatchController
-     * @brief Drives Watch together for the call this device is in.
-     */
+    /** @brief Drives Watch together for the call this device is in. */
     class WatchController : public QObject {
         Q_OBJECT
     public:

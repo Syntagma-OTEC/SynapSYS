@@ -40,12 +40,7 @@ namespace synapsys::voice::settings {
     /** @brief Most channels a whisper key remembers a target for. */
     inline constexpr int kMaxWhisperChannels = 100;
 
-    /**
-     * @brief A key held to whisper: to a person or to a room, picked in each channel.
-     *
-     * A person key whispers to whoever was last picked from a person's menu
-     * (Whisper to …); a room key to the room picked from that room's menu.
-     */
+    /** @brief A key held to whisper: to a person or to a room, picked in each channel. */
     struct WhisperKey {
         int id = 0;           ///< Stays with the key while others come and go; its targets are kept under it.
         QKeySequence key;

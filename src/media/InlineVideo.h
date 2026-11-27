@@ -2,15 +2,6 @@
  * @file InlineVideo.h
  * @brief A video or a sound playing in its message's card, in the list, as a media channel plays one.
  * @author SashexSRB
- *
- * The list draws its messages; it holds no widgets. So the player is laid
- * over the card it plays in, and kept there as the list scrolls, grows or
- * is filled again, the card making room under the picture for its controls.
- * One plays at a time: starting another stops it. It goes when its message
- * does, when another conversation is open, or when it is closed; popped
- * out, a video goes on playing in a window of its own. A sound plays in the
- * login's sound queue; its card shows the queue's bar (MediaDock) while it is
- * the one playing, and the sound goes on when the card goes.
  */
 
 #pragma once
@@ -31,41 +22,18 @@ class VideoPlayer;
 
 namespace synapsys::controller {
 
-    /**
-     * @class InlineVideo
-     * @brief Plays a message's video in its card, and keeps the player on it.
-     */
+    /** @brief Plays a message's video in its card, and keeps the player on it. */
     class InlineVideo : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @param window What a popped-out player's window belongs to.
-         * @param parent Owner.
-         */
         InlineVideo(QWidget* window, SoundQueue* sounds, QObject* parent = nullptr);
         ~InlineVideo() override;
 
-        /**
-         * @brief Plays a video in its card, stopping any other playing in one.
-         * @param view The list the message is in.
-         * @param index The message.
-         * @param fileIndex Which of its files.
-         * @param video The video.
-         * @param poster Its poster.
-         * @param dm Whether it is in a conversation.
-         */
+        /** @brief Plays a video in its card, stopping any other playing in one. */
         void play(UiMessageView* view, const QModelIndex& index, int fileIndex,
                   const utils::MessageMarkup::FileAttachment& video, const utils::MessageMarkup::Attachment& poster, bool dm);
 
-        /**
-         * @brief Plays a sound in its card, stopping anything else playing in one.
-         * @param view The list the message is in.
-         * @param index The message.
-         * @param fileIndex Which of its files.
-         * @param sound The sound.
-         * @param dm Whether it is in a conversation.
-         * @param channelId The channel it is in; empty in a conversation.
-         */
+        /** @brief Plays a sound in its card, stopping anything else playing in one. */
         void playSound(UiMessageView* view, const QModelIndex& index, int fileIndex,
                        const utils::MessageMarkup::FileAttachment& sound, bool dm, const QString& channelId);
 

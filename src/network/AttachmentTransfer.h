@@ -41,74 +41,38 @@ namespace synapsys::network {
 
     class SocketManager;
 
-    /**
-     * @class AttachmentTransfer
-     * @brief Chunked uploads and downloads over the session.
-     */
+    /** @brief Chunked uploads and downloads over the session. */
     class AttachmentTransfer : public QObject {
         Q_OBJECT
 
     public:
-        /**
-         * @brief Constructs the transfer.
-         * @param socket The session to send on.
-         * @param parent Owner.
-         */
+        /** @brief Constructs the transfer. */
         explicit AttachmentTransfer(SocketManager* socket, QObject* parent = nullptr);
 
         /**
          * @brief Queues an upload.
          * @param blob The sealed file.
-         * @param toUserId For a DM file, its recipient's store key (a linked server's person goes with toServer, 17g-3); empty for a channel file.
+         * @param toUserId For a DM file, its recipient's store key (a linked server's person goes with toServer); empty for a channel file.
          * @return A local reference that the signals about this upload carry.
          */
         QString upload(const QByteArray& blob, const QString& toUserId = QString());
 
-        /**
-         * @brief Queues an upload of a sealed file on disk, read a chunk at a time.
-         * @param path The sealed file; it must stay where it is until the upload ends.
-         * @param toUserId For a DM file, its recipient's store key (a linked server's person goes with toServer, 17g-3); empty for a channel file.
-         * @return A local reference that the signals about this upload carry,
-         *         empty if the file cannot be read.
-         */
+        /** @brief Queues an upload of a sealed file on disk, read a chunk at a time. */
         QString uploadFile(const QString& path, const QString& toUserId = QString());
 
-        /**
-         * @brief Stops an upload, and has the server drop what it holds of it.
-         * @param ref The upload.
-         */
+        /** @brief Stops an upload, and has the server drop what it holds of it. */
         void cancelUpload(const QString& ref);
 
-        /**
-         * @brief Asks for a blob. Asking again while it is on its way does nothing.
-         * @param attachmentId The server's id for it.
-         */
+        /** @brief Asks for a blob. Asking again while it is on its way does nothing. */
         void fetch(const QString& attachmentId);
 
-        /**
-         * @brief Asks for a blob to be written to a file as it arrives, instead of held in memory.
-         *
-         * Asking again while it is on its way does nothing. The file is
-         * deleted again if the download fails.
-         *
-         * @param attachmentId The server's id for it.
-         * @param path Where to write it; replaced if it exists.
-         * @param maxBytes The most the blob may be, from what its message says: the
-         *        server's claims about its size are held to it.
-         */
+        /** @brief Asks for a blob to be written to a file as it arrives, instead of held in memory. */
         void fetchToFile(const QString& attachmentId, const QString& path, qint64 maxBytes);
 
-        /**
-         * @brief Whether a blob is being fetched or waiting to be.
-         * @param attachmentId The blob.
-         * @return true if so.
-         */
+        /** @brief Whether a blob is being fetched or waiting to be. @return true if so. */
         bool isFetching(const QString& attachmentId) const;
 
-        /**
-         * @brief Tells the server a blob is no longer needed there.
-         * @param attachmentId The blob.
-         */
+        /** @brief Tells the server a blob is no longer needed there. */
         void release(const QString& attachmentId);
 
         /** @brief Fails every transfer in flight, as when the connection went. */
@@ -133,7 +97,7 @@ namespace synapsys::network {
 
         /**
          * @brief Names a hub's file by the id this client keeps it under (hubwire::localFileId()): a fetch of that id goes
-         *        to the hub with the host's id, and what comes is checked against the hash before anyone sees it.
+         * to the hub with the host's id, and what comes is checked against the hash before anyone sees it.
          */
         void setHubFile(const QString& localId, const HubFile& file);
 
@@ -145,54 +109,28 @@ namespace synapsys::network {
 
         /**
          * @brief Where a linked server's person's server fingerprint comes from, for an upload to them (17g-3,
-         *        SocketManager::fingerprintOfPeer()); without it such an upload fails.
+         * SocketManager::fingerprintOfPeer()); without it such an upload fails.
          */
         void setFingerprintOf(std::function<QString(const QString& peerKey)> fingerprintOf) { fingerprintOf_ = std::move(fingerprintOf); }
 
     public slots:
-        /**
-         * @brief Takes an answer from the server.
-         * @param magic Which answer.
-         * @param obj Its body.
-         */
+        /** @brief Takes an answer from the server. */
         void handleFrame(quint32 magic, const QJsonObject& obj);
 
     signals:
-        /**
-         * @brief More of an upload has been taken by the server.
-         * @param ref The upload.
-         * @param sent Bytes acknowledged so far.
-         * @param total Bytes in all.
-         */
+        /** @brief More of an upload has been taken by the server. @p sent: Bytes acknowledged so far. @p total: Bytes in all. */
         void uploadProgress(const QString& ref, qint64 sent, qint64 total);
 
-        /**
-         * @brief An upload is stored.
-         * @param ref The upload.
-         * @param attachmentId The server's id for it, which the message will name.
-         */
+        /** @brief An upload is stored. */
         void uploadFinished(const QString& ref, const QString& attachmentId);
 
-        /**
-         * @brief A hub file's upload is stored: the hash of the blob as sent, which its post names (right before
-         *        uploadFinished()).
-         * @param ref The upload.
-         * @param hash BLAKE2b-256 of the blob, 64 lower-case hex digits.
-         */
+        /** @brief A hub file's upload is stored: the hash of the blob as sent, which its post names (right before uploadFinished()). */
         void uploadHashed(const QString& ref, const QString& hash);
 
-        /**
-         * @brief An upload was refused or lost.
-         * @param ref The upload.
-         * @param error The server's code, or "DISCONNECTED".
-         */
+        /** @brief An upload was refused or lost. */
         void uploadFailed(const QString& ref, const QString& error);
 
-        /**
-         * @brief A blob has arrived whole.
-         * @param attachmentId The blob.
-         * @param blob Its bytes, still sealed.
-         */
+        /** @brief A blob has arrived whole. @p blob: Its bytes, still sealed. */
         void fetchFinished(const QString& attachmentId, const QByteArray& blob);
 
         /**
@@ -202,12 +140,7 @@ namespace synapsys::network {
          */
         void fetchSaved(const QString& attachmentId, const QString& path);
 
-        /**
-         * @brief More of a blob has arrived.
-         * @param attachmentId The blob.
-         * @param received Bytes so far.
-         * @param total Bytes in all.
-         */
+        /** @brief More of a blob has arrived. @p received: Bytes so far. @p total: Bytes in all. */
         void fetchProgress(const QString& attachmentId, qint64 received, qint64 total);
 
         /**
@@ -259,21 +192,10 @@ namespace synapsys::network {
             qint64 maxBytes = 0;
         };
 
-        /**
-         * @brief Ends a download that went wrong, deleting what it wrote.
-         * @param id The blob.
-         * @param error Why.
-         */
+        /** @brief Ends a download that went wrong, deleting what it wrote. */
         void failFetch(const QString& id, const QString& error);
 
-        /**
-         * @brief Takes one chunk of a download.
-         *
-         * A chunk is counted once, whatever number of times it is answered, so
-         * a download is complete only when every one of its chunks is in.
-         *
-         * @return false if the answer is not one it could have been.
-         */
+        /** @brief Takes one chunk of a download. @return false if the answer is not one it could have been. */
         bool takeChunk(Fetch& f, int index, const QByteArray& data);
 
         /** @brief Starts what is queued on the next pass of the event loop. */

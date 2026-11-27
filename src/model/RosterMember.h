@@ -23,10 +23,7 @@
 
 namespace synapsys::model {
 
-    /**
-     * @struct RosterMember
-     * @brief An account and how it is there, as of the last roster or change.
-     */
+    /** @brief An account and how it is there, as of the last roster or change. */
     struct RosterMember {
         quint64          userId = 0;       ///< The account's id; never 0 for one kept.
         QString          username;         ///< What it is known by.
@@ -48,12 +45,7 @@ namespace synapsys::model {
         /** @brief What it is shown as: its display name, or its username without one. */
         QString shownName() const { return displayName.isEmpty() ? username : displayName; }
 
-        /**
-         * @brief Reads one roster entry, already cleaned.
-         * @param u The entry.
-         * @param isConnected Whether it was listed among those connected.
-         * @return The member; userId 0 for an entry without one.
-         */
+        /** @brief Reads one roster entry, already cleaned. @return The member; userId 0 for an entry without one. */
         static RosterMember fromJson(const QJsonObject& u, bool isConnected) {
             RosterMember m;
             m.userId       = u.value(QLatin1String("userId")).toString().toULongLong();

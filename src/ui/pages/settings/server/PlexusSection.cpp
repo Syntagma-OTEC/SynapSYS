@@ -56,10 +56,7 @@ namespace {
     /** @brief ...and what they get first, before the fixed columns keep more of the board's widths. */
     constexpr int kStateRoomy = 220;
 
-    /**
-     * @brief The least share of the board's widths the four fixed columns keep while wide. The settings page's list
-     *        takes more than the board's, so at 1280 px they come out at about 72 %; under 70 % the table goes narrow.
-     */
+    /** @brief The least share of the board's widths the four fixed columns keep while wide. */
     constexpr double kLeastColumnShare = 0.7;
 
     /** @brief The server's letter badge and the state's dot. */
@@ -97,7 +94,7 @@ namespace {
 
     /**
      * @return A time the server sent, as ms since the epoch: a number of ms or of seconds, a string of either,
-     *         or an ISO date; 0 for none.
+     * or an ISO date; 0 for none.
      */
     qint64 msFrom(const QJsonValue& value) {
         qint64 n = 0;

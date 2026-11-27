@@ -46,10 +46,7 @@ namespace synapsys::controller {
 
     class ComposerAttachments;
 
-    /**
-     * @class DocsController
-     * @brief Drives a docs channel's tree, its pages, writing them and their history.
-     */
+    /** @brief Drives a docs channel's tree, its pages, writing them and their history. */
     class DocsController : public ChannelTypeController {
         Q_OBJECT
     public:

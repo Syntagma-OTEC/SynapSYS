@@ -2,10 +2,6 @@
  * @file ServerSettingsPage.h
  * @brief The server's channels, roles, members, invites, links to other servers and audit log, as a page.
  * @author SashexSRB
- *
- * Opened from the gear in the server's header. Each section is listed only
- * while the logged-in account holds a permission it needs, and the page
- * closes once none is left. Leaving with changes not yet saved asks first.
  */
 
 #pragma once
@@ -35,10 +31,7 @@ class RolesSection;
 class TemplateSection;
 class ServerProfileSection;
 
-/**
- * @class ServerSettingsPage
- * @brief Server administration in five sections, each behind the permission it needs.
- */
+/** @brief Server administration in five sections, each behind the permission it needs. */
 class ServerSettingsPage : public synapsys::ui::SettingsPage
 {
     Q_OBJECT
@@ -47,33 +40,17 @@ public:
     /** @return The key the page is opened under, so it is brought forward rather than opened twice. */
     static QString pageKey() { return QStringLiteral("serverSettings"); }
 
-    /**
-     * @brief Builds the page.
-     * @param serverName The server's name, as the list's heading.
-     * @param channels The channel tree, which the Channels section edits a copy of.
-     * @param members The accounts, for the Members section.
-     * @param session The login, whose permissions decide what is listed.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page. */
     ServerSettingsPage(const QString& serverName, QStandardItemModel* channels, AdminUserModel* members,
                        synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
-    /**
-     * @brief Lists the sections the session's permissions allow, and only those.
-     * @return false once none is left, and the page should close.
-     */
+    /** @brief Lists the sections the session's permissions allow, and only those. */
     bool updatePermissions();
 
-    /**
-     * @brief Renames the header over the list.
-     * @param serverName The server's name.
-     */
+    /** @brief Renames the header over the list. */
     void setServerName(const QString& serverName);
 
-    /**
-     * @brief Shows the server's picture in the header over the list.
-     * @param iconBase64 The picture as the server sent it; empty for its initials.
-     */
+    /** @brief Shows the server's picture in the header over the list. */
     void setServerIcon(const QString& iconBase64);
 
     /** @brief Whether the server said at connect that its Apoptosis Codes are armed, for Security. */
@@ -86,9 +63,9 @@ public:
     InvitesSection*  invites()  const { return invites_; }
     ReflexesSection* reflexes() const { return reflexes_; }
     PlexusSection*   plexus()   const { return plexus_; }
-    /** @return Settings › Plexus › Hubs (17g-5). */
+    /** @return Settings › Plexus › Hubs. */
     HubSection*      hubs()     const { return hubs_; }
-    /** @return Settings › Plexus's tabs (17g-5). */
+    /** @return Settings › Plexus's tabs. */
     PlexusTabs*      plexusTabs() const { return plexusTabs_; }
     AuditLogSection* auditLog() const { return auditLog_; }
     LimitsSection*   limits()   const { return limits_; }
@@ -97,22 +74,13 @@ public:
     TemplateSection* templates() const { return templates_; }
     ServerProfileSection* profile() const { return profile_; }
 
-    /**
-     * @brief The server's profile as it is now, for the owner's Server profile section.
-     * @param name Its name, cleaned for showing.
-     * @param motd Its message of the day.
-     * @param stillBase64 Its still picture; empty for none.
-     * @param gifBase64 Its animated picture, once fetched; empty for none.
-     */
+    /** @brief The server's profile as it is now, for the owner's Server profile section. */
     void setServerProfile(const QString& name, const QString& motd, const QString& stillBase64, const QString& gifBase64);
 
     /** @brief The sections, for opening the page at one. */
     enum class Section { Channels, Roles, Members, Invites, Reflexes, Plexus, Security, AuditLog, Limits, Expressions, Template, ServerProfile };
 
-    /**
-     * @brief Shows a section, if this account may see it.
-     * @param section Which one.
-     */
+    /** @brief Shows a section, if this account may see it. */
     void showSection(Section section);
 
     /** @brief Asks before closing while a section has changes not yet saved. */
@@ -155,7 +123,7 @@ signals:
     /** @brief See PlexusSection::requestPlexus(). */
     void requestPlexus(quint32 magic, const QJsonObject& body);
 
-    /** @brief See HubSection::requestHub() (17g-5). */
+    /** @brief See HubSection::requestHub(). */
     void requestHub(quint32 magic, const QJsonObject& body);
 
     /** @brief See LimitsSection::requestSettings(). */

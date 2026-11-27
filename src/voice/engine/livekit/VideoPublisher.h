@@ -24,21 +24,7 @@ namespace livekit {
 
 namespace synapsys::voice::lk {
 
-    /**
-     * @class VideoPublisher
-     * @brief One picture this device sends: a screen, a window or a camera, captured by Qt.
-     *
-     * Qt hands frames over on its own threads; only the newest is kept, and a
-     * pump thread packs it for the SDK at the chosen frame rate (32-bit RGB
-     * and YUV frames are passed on as they are, only frames larger than the
-     * quality's box are scaled). The first frame makes the SDK's source and
-     * track; trackReady() then hands the track to the engine, which publishes
-     * it once the call allows (VoiceEngine::startScreen()). A small copy goes
-     * to VideoFrames under account 0 a few times a second, for this device's
-     * own tile.
-     *
-     * Lives on the GUI thread; stop() joins the pump.
-     */
+    /** @brief One picture this device sends: a screen, a window or a camera, captured by Qt. */
     class VideoPublisher : public QObject {
         Q_OBJECT
 

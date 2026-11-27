@@ -32,10 +32,7 @@ namespace {
     constexpr double kQuietDb = -70.0;
 }
 
-/**
- * @class VoiceMeter
- * @brief How loud the microphone is, and the white mark where voice activity opens it; drag the mark to move it.
- */
+/** @brief How loud the microphone is, and the white mark where voice activity opens it; drag the mark to move it. */
 class VoiceMeter : public QWidget {
     Q_OBJECT
 

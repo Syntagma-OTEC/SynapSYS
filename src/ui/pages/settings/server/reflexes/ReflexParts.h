@@ -2,11 +2,6 @@
  * @file ReflexParts.h
  * @brief The editor's building blocks: conditions, the words of a message, and lists of steps.
  * @author SashexSRB
- *
- * An If step holds two lists of steps of its own, so a list builds its cards
- * and the lists inside them alike. Everything a part needs to know about the
- * reflex around it (what sets it off, its options, the channels and roles it
- * can name) comes from one EditorContext the editor keeps up to date.
  */
 #pragma once
 
@@ -101,7 +96,7 @@ namespace synapsys::ui::reflexes {
 
     /**
      * @brief Fills a combo with channels to post in, and with the places a run has: the channel it is in, and the one an
-     *        earlier step made. A channel is "123"; a place is "@here" or "@new".
+     * earlier step made. A channel is "123"; a place is "@here" or "@new".
      * @param chosen A channel's id, or a place with its @.
      */
     void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen);
@@ -110,9 +105,8 @@ namespace synapsys::ui::reflexes {
     void fillSubjects(QComboBox* combo, const EditorContext& ctx, const QString& chosen);
 
     /**
-     * @class RoleSelect
      * @brief Roles chosen from a dropdown: a box that says which, and opens a list of ticks that stays open while
-     *        several are picked. It never makes its row wider than the room there is.
+     * several are picked. It never makes its row wider than the room there is.
      */
     class RoleSelect : public QComboBox {
         Q_OBJECT
@@ -151,10 +145,7 @@ namespace synapsys::ui::reflexes {
         int most_ = 25;
     };
 
-    /**
-     * @class IdPills
-     * @brief Roles or channels as pills with an X each, and a + to add one from a menu.
-     */
+    /** @brief Roles or channels as pills with an X each, and a + to add one from a menu. */
     class IdPills : public QWidget {
         Q_OBJECT
     public:
@@ -173,7 +164,7 @@ namespace synapsys::ui::reflexes {
 
         /**
          * @brief What + does in place of its menu: @p open gets the button's rectangle (global) and what is listed
-         *        already; whatever it picks goes in with addId().
+         * already; whatever it picks goes in with addId().
          */
         void setCustomPicker(std::function<void(const QRect&, const QVector<quint64>&)> open);
 
@@ -205,10 +196,7 @@ namespace synapsys::ui::reflexes {
         QVector<quint64> ids_;
     };
 
-    /**
-     * @class ConditionRow
-     * @brief One condition, as a sentence: "the member has the role Pilots", "Option · times is at least 5".
-     */
+    /** @brief One condition, as a sentence: "the member has the role Pilots", "Option · times is at least 5". */
     class ConditionRow : public QWidget {
         Q_OBJECT
     public:
@@ -237,10 +225,7 @@ namespace synapsys::ui::reflexes {
         bool building_ = false;
     };
 
-    /**
-     * @class WordsBox
-     * @brief What a post or a reply says: one message, or several to pick one of at random.
-     */
+    /** @brief What a post or a reply says: one message, or several to pick one of at random. */
     class WordsBox : public QWidget {
         Q_OBJECT
     public:
@@ -277,10 +262,7 @@ namespace synapsys::ui::reflexes {
         QPushButton* another_ = nullptr;
     };
 
-    /**
-     * @class OptionsTable
-     * @brief A command's options: a row each with its name, type, rule and whether it must be filled in.
-     */
+    /** @brief A command's options: a row each with its name, type, rule and whether it must be filled in. */
     class OptionsTable : public QFrame {
         Q_OBJECT
     public:
@@ -319,10 +301,7 @@ namespace synapsys::ui::reflexes {
 
     class StepList;
 
-    /**
-     * @class StepCard
-     * @brief One step: its sentence, its words or its branches, and its menu.
-     */
+    /** @brief One step: its sentence, its words or its branches, and its menu. */
     class StepCard : public QFrame {
         Q_OBJECT
     public:
@@ -390,10 +369,7 @@ namespace synapsys::ui::reflexes {
         QPushButton* addOtherwise_ = nullptr;
     };
 
-    /**
-     * @class StepList
-     * @brief Steps in order, at the top or in a branch of an If.
-     */
+    /** @brief Steps in order, at the top or in a branch of an If. */
     class StepList : public QWidget {
         Q_OBJECT
     public:

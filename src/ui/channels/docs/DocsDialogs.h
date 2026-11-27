@@ -2,10 +2,6 @@
  * @file DocsDialogs.h
  * @brief A docs channel's pop-ups: a new page from a template, who may see a page, and taking a page away as a file.
  * @author SashexSRB
- *
- * Each only asks: what is picked goes back to DocsController, which seals,
- * sends and writes. A page's access rows can only narrow what the channel
- * lets someone do; the server holds to that whatever is sent.
  */
 
 #pragma once
@@ -24,10 +20,7 @@ class QGridLayout;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class DocsNewPageDialog
- * @brief The templates a new page may start from: blank, the four built in, and the channel's own.
- */
+/** @brief The templates a new page may start from: blank, the four built in, and the channel's own. */
 class DocsNewPageDialog : public QDialog {
     Q_OBJECT
 public:
@@ -57,19 +50,11 @@ private:
     QButtonGroup* group_ = nullptr;
 };
 
-/**
- * @class DocsAccessDialog
- * @brief Who may read a page and edit it, role by role; pages below it follow.
- */
+/** @brief Who may read a page and edit it, role by role; pages below it follow. */
 class DocsAccessDialog : public QDialog {
     Q_OBJECT
 public:
-    /**
-     * @param pageTitle The page's title, plain text.
-     * @param roles Every role that may be named, ids and names, @everyone first.
-     * @param rows The page's own rows as they are.
-     * @param editors The roles that may write pages in the channel at all, named; empty for everyone who sees it.
-     */
+    /** @brief @p editors: The roles that may write pages in the channel at all, named; empty for everyone who sees it. */
     DocsAccessDialog(const QString& pageTitle, const QVector<QPair<quint64, QString>>& roles,
                      const QVector<synapsys::model::docs::AccessRow>& rows, const QString& editors, QWidget* parent = nullptr);
 
@@ -95,19 +80,12 @@ private:
     QPushButton* add_ = nullptr;
 };
 
-/**
- * @class DocsExportDialog
- * @brief How to take a page away: Markdown or PDF, with the pages below it or not.
- */
+/** @brief How to take a page away: Markdown or PDF, with the pages below it or not. */
 class DocsExportDialog : public QDialog {
     Q_OBJECT
 public:
     enum class Format { Markdown, Pdf };
 
-    /**
-     * @param pageTitle The page's title, plain text.
-     * @param below How many pages are below it.
-     */
     DocsExportDialog(const QString& pageTitle, int below, QWidget* parent = nullptr);
 
     Format format() const;

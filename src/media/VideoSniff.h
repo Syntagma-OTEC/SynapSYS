@@ -30,11 +30,7 @@ namespace synapsys::utils::VideoSniff {
     /** @brief How many bytes container() looks at. */
     inline constexpr int kHeadBytes = 12;
 
-    /**
-     * @brief Which container the bytes begin.
-     * @param head The first bytes of the file; kHeadBytes is enough.
-     * @return The container, or Unknown for anything else.
-     */
+    /** @brief Which container the bytes begin. @p head: The first bytes of the file; kHeadBytes is enough. */
     inline Container container(const QByteArray& head) {
         if (head.size() >= 8 && head.mid(4, 4) == QByteArrayLiteral("ftyp")) {
             // The box's size counts its own eight bytes, or is 1 for a 64-bit size that follows.
@@ -47,11 +43,7 @@ namespace synapsys::utils::VideoSniff {
         return Container::Unknown;
     }
 
-    /**
-     * @brief The name to tell the media backend, matching the container.
-     * @param c The container; not Unknown.
-     * @return A fixed file URL whose extension names the container, or an empty one for Unknown.
-     */
+    /** @brief The name to tell the media backend, matching the container. */
     inline QString formatHint(Container c) {
         switch (c) {
             case Container::IsoBmff: return QStringLiteral("file:///video.mp4");

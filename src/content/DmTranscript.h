@@ -2,14 +2,6 @@
  * @file DmTranscript.h
  * @brief Writes a direct conversation out as one self-contained HTML file.
  * @author SashexSRB
- *
- * The one deliberate way to keep an ephemeral conversation: the person saving
- * it picks where the file goes, and the other person is told. One file, so it
- * opens in any browser and moves as one thing: names, times, formatting and
- * replies as in the app, images embedded, and the points where history was
- * switched on or off shown where they happened.
- *
- * The file is not encrypted. That is the point of it, and the page says so.
  */
 
 #pragma once

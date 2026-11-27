@@ -20,10 +20,7 @@ namespace synapsys::ui {
 
 enum class Notice { Info, Warning, Error }; ///< What a notice is: info(), warn() and error() below, showNotice() for views.
 
-/**
- * @class IUserPrompts
- * @brief Every question the controllers can ask the user.
- */
+/** @brief Every question the controllers can ask the user. */
 class IUserPrompts {
 public:
     /** @brief Virtual, because implementations are owned through this type. */
@@ -40,43 +37,21 @@ public:
 
     // --- Notifications --------------------------------------------------------
 
-    /**
-     * @brief Neutral notice. Nothing went wrong.
-     * @param title The dialog's title.
-     * @param body The text to show.
-     */
+    /** @brief Neutral notice. Nothing went wrong. */
     virtual void info(const QString& title, const QString& body) = 0;
 
-    /**
-     * @brief Recoverable problem: bad input, request refused, transient failure.
-     * @param title The dialog's title.
-     * @param body The text to show.
-     */
+    /** @brief Recoverable problem: bad input, request refused, transient failure. */
     virtual void warn(const QString& title, const QString& body) = 0;
 
-    /**
-     * @brief Serious problem the user must not miss, such as an identity change.
-     * @param title The dialog's title.
-     * @param body The text to show.
-     */
+    /** @brief Serious problem the user must not miss, such as an identity change. */
     virtual void error(const QString& title, const QString& body) = 0;
 
     // --- Decisions ------------------------------------------------------------
 
-    /**
-     * @brief Generic yes/no confirmation.
-     * @param title The dialog's title.
-     * @param body The question to ask.
-     * @return true only if the user explicitly confirmed; dismissing is false.
-     */
+    /** @brief Generic yes/no confirmation. @return true only if the user explicitly confirmed; dismissing is false. */
     virtual bool confirm(const QString& title, const QString& body) = 0;
 
-    /**
-     * @brief A confirmation whose two answers say what they do.
-     * @param accept What going ahead is called: "Leave and switch".
-     * @param reject What staying is called: "Stay". The default answer.
-     * @return true only if the user chose @p accept.
-     */
+    /** @brief A confirmation whose two answers say what they do. @p reject: What staying is called: "Stay". The default answer. */
     virtual bool confirmChoice(const QString& title, const QString& body, const QString& accept, const QString& reject) {
         Q_UNUSED(accept);
         Q_UNUSED(reject);
@@ -84,8 +59,8 @@ public:
     }
 
     /**
-     * @brief A confirmation whose yes undoes something (17g-3b): the yes in the danger style, the safe answer in the
-     *        neutral one, and the safe answer the default.
+     * @brief A confirmation whose yes undoes something: the yes in the danger style, the safe answer in the
+     * neutral one, and the safe answer the default.
      * @return true only if the user explicitly chose @p accept.
      */
     virtual bool confirmDanger(const QString& title, const QString& body, const QString& accept, const QString& reject) {
@@ -105,29 +80,13 @@ public:
     virtual bool confirmNewServerIdentity(const QString& serverName,
                                           const QString& fingerprint) = 0;
 
-    /**
-     * @brief Takes down a trust question still waiting, which then answers no.
-     *
-     * For when the connection that asked has ended: an answer could no
-     * longer pin anything. Does nothing when no such question is up.
-     */
+    /** @brief Takes down a trust question still waiting, which then answers no. */
     virtual void withdrawServerIdentityQuestion() {}
 
-    /**
-     * @brief Asks whether to accept an incoming DM request.
-     * @param peerDisplayName Requesting user's display name.
-     * @return true to accept, false to reject. Dismissing rejects.
-     */
+    /** @brief Asks whether to accept an incoming DM request. @return true to accept, false to reject. Dismissing rejects. */
     virtual bool askAcceptDmRequest(const QString& peerDisplayName) = 0;
 
-    /**
-     * @brief Takes down a DM request question still waiting, which then answers no.
-     *
-     * For a request answered on another of one's devices meanwhile: the
-     * caller tells that from a real no itself. Does nothing when no such
-     * question is up.
-     * @param peerDisplayName The name the question was asked with.
-     */
+    /** @brief Takes down a DM request question still waiting, which then answers no. */
     virtual void withdrawDmRequestQuestion(const QString& peerDisplayName) { Q_UNUSED(peerDisplayName) }
 };
 

@@ -5,12 +5,12 @@
  *
  * Two steps, with the owner in between:
  *
- *  1. read() takes the template JSON, untrusted, and makes a Draft: the
- *     roles, categories and channels it holds, in the order they are shown,
- *     each already given the SynapSYS kind it becomes. Kinds with no
- *     counterpart are left out and counted.
- *  2. The owner unticks what they do not want and changes channel kinds;
- *     plan() then turns what is left into a model::tmpl::Plan.
+ * 1. read() takes the template JSON, untrusted, and makes a Draft: the
+ * roles, categories and channels it holds, in the order they are shown,
+ * each already given the SynapSYS kind it becomes. Kinds with no
+ * counterpart are left out and counted.
+ * 2. The owner unticks what they do not want and changes channel kinds;
+ * plan() then turns what is left into a model::tmpl::Plan.
  *
  * The other app's permissions are a bitmask of its own. Those with a
  * counterpart here become it; content permissions follow from them per kind
@@ -170,15 +170,7 @@ namespace synapsys::templates {
         ReadError error = ReadError::None;
     };
 
-    /**
-     * @brief Reads a template.
-     * @param json The file or pasted text.
-     * @param takenRoleNames Role names this server has; a template role of the same name gets a number.
-     * @param fallbackCategory Name of the category for channels that are in none.
-     * @param takenCategoryNames Category names that stay on this server; a template category of the
-     *        same name gets a number, as categories' names are unique.
-     * @return The draft, or why there is none.
-     */
+    /** @brief Reads a template. @p fallbackCategory: Name of the category for channels that are in none. */
     ReadResult read(const QByteArray& json, const QStringList& takenRoleNames, const QString& fallbackCategory,
                     const QStringList& takenCategoryNames = {});
 
@@ -190,34 +182,19 @@ namespace synapsys::templates {
         bool dividers = true;         ///< Whether roles drawn as dividers become dividers.
     };
 
-    /**
-     * @brief The plan for what the draft still includes.
-     *
-     * Roles are "r<n>", categories "k<n>" and channels "c<n>", n being the
-     * index into Draft::roles or Draft::items, so an answer's ids lead back.
-     */
+    /** @brief The plan for what the draft still includes. */
     model::tmpl::Plan plan(const Draft& draft, const Options& options);
 
     /** @return The reference plan() gives the role at @p index. */
     QString roleRef(int index);
 
-    /**
-     * @brief A Roles page of the template with the new roles' ids in place of its references.
-     * @param page DraftItem::rolesPage.
-     * @param roleId Given a reference, the role's id as the server made it; empty for one that was not made.
-     * @return The page to save, roles that were not made left out, and groups left empty with them; empty
-     *         when nothing is left.
-     */
+    /** @brief A Roles page of the template with the new roles' ids in place of its references. */
     QJsonObject rolesPageFor(const QJsonObject& page, const std::function<QString(const QString&)>& roleId);
 
     /** @return The reference plan() gives the category or channel at @p index. */
     QString itemRef(const Draft& draft, int index);
 
-    /**
-     * @brief The other app's server-wide permissions, as they are called here.
-     * @param source The template's bits.
-     * @param pinKnown Whether the template has pinning apart from managing messages.
-     */
+    /** @brief The other app's server-wide permissions, as they are called here. */
     quint64 serverPermissions(quint64 source, bool pinKnown);
 
     /** @brief The other app's channel permissions, as they are called here. */
@@ -226,12 +203,7 @@ namespace synapsys::templates {
     /** @return What a role of the draft would hold here, server-wide, before content permissions. */
     quint64 rolePermissions(const Draft& draft, const DraftRole& role);
 
-    /**
-     * @brief What marks a SynapSYS template, and its version.
-     *
-     * Version 1 laid a channel's overwrites on its category's; version 2 has
-     * each channel either follow its category ("synced") or hold its own set.
-     */
+    /** @brief What marks a SynapSYS template, and its version. */
     inline constexpr const char* kNativeFormat = "synapsys-template";
     inline constexpr int kNativeVersion = 2;
 
@@ -261,15 +233,7 @@ namespace synapsys::templates {
         QJsonArray values;                    ///< Saved values' definitions: {key, kind, scope, min?, max?, start?}.
     };
 
-    /**
-     * @brief A reflex's definition with every role and channel it names put through @p role and @p channel.
-     *
-     * Ids become a template's references on export, and references the new ids on import. One a function
-     * gives nothing for is left out of a list, or left empty where it stands alone, for the editor to ask.
-     * Pictures and videos are left out: they open on their own server only.
-     * @return nullopt when a list that named something would name nothing: empty means everyone or everywhere;
-     *         also when a post would be left with nothing to say.
-     */
+    /** @brief A reflex's definition with every role and channel it names put through @p role and @p channel. */
     std::optional<QJsonObject> remapReflex(const QJsonObject& definition, const std::function<QString(const QString&)>& role,
                                            const std::function<QString(const QString&)>& channel);
 
@@ -303,9 +267,6 @@ namespace synapsys::templates {
     /** @return What the preview warns about, for what is included. */
     Facts facts(const Draft& draft);
 
-    /**
-     * @return Whether someone with no role but @everyone may create items in
-     *         the plan's channel @p ref, as the plan leaves things.
-     */
+    /** @return Whether someone with no role but @everyone may create items in the plan's channel @p ref, as the plan leaves things. */
     bool everyoneCreates(const model::tmpl::Plan& plan, const QString& ref, quint64 currentEveryone);
 }

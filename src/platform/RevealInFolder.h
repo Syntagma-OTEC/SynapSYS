@@ -16,10 +16,7 @@
 
 namespace synapsys::utils {
 
-    /**
-     * @brief Shows a file in its folder.
-     * @param path The file.
-     */
+    /** @brief Shows a file in its folder. */
     void revealInFolder(const QString& path);
 
 }

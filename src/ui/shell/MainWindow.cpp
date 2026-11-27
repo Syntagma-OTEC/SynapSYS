@@ -46,7 +46,7 @@ MainWindow::MainWindow(synapsys::i18n::TranslationManager* translationManager, s
         return app ? app->removingDeviceName() : QString();
     });
 
-    // A device that made room for this one, or Start over, says so on the codes page (17d-3).
+    // A device that made room for this one, or Start over, says so on the codes page.
     eventController->setLeadLineSource([app = QPointer<AppController>(appController)] {
         return app ? app->codesLeadLine() : QString();
     });

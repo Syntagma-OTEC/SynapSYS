@@ -20,29 +20,17 @@ namespace CodeHighlighter {
     /** @brief What a run of code is. */
     enum class Kind { Keyword, Type, String, Comment, Number, Function, Preprocessor, Literal, Inserted, Deleted };
 
-    /**
-     * @struct Token
-     * @brief One coloured run.
-     */
+    /** @brief One coloured run. */
     struct Token {
         int  start  = 0;             ///< Offset of the first character.
         int  length = 0;             ///< How many characters.
         Kind kind   = Kind::Keyword; ///< What it is.
     };
 
-    /**
-     * @brief Whether a fence's language is one this highlights.
-     * @param language The info string after the fence, such as "cpp" or "py".
-     * @return true if tokenize() will colour it.
-     */
+    /** @brief Whether a fence's language is one this highlights. @return true if tokenize() will colour it. */
     bool supports(const QString& language);
 
-    /**
-     * @brief Colours a piece of code.
-     * @param code The code, lines separated by '\n'.
-     * @param language The info string after the fence.
-     * @return The coloured runs, in order and not overlapping; empty for a language it does not know.
-     */
+    /** @brief Colours a piece of code. @return The coloured runs, in order and not overlapping; empty for a language it does not know. */
     QVector<Token> tokenize(const QString& code, const QString& language);
 
 }

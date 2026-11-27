@@ -1,7 +1,6 @@
 /**
  * @file ReflexSteps.cpp
- * @brief The steps added with buttons and forms, each as a sentence: moderation that ends on its own, things made
- *        in the other kinds of channel, a form to ask with, and a mark on a decided post.
+ * @brief The steps added with buttons and forms, each as a sentence: moderation that ends on its own, things made in the other kinds of channel, a form to ask with, and a mark on a decided post.
  * @author SashexSRB
  */
 #include "ReflexParts.h"

@@ -73,7 +73,7 @@ RequestsView::RequestsView(QWidget* parent) : QFrame(parent) {
     v->addWidget(scroll_, 1);
 
     // No requests: centered in the middle, the envelope muted, a title, one line, and the settings link (the user's
-    // design over the board's bare line, 17g-3b). Transparent all through: nothing paints a band of its own.
+    // design over the board's bare line). Transparent all through: nothing paints a band of its own.
     emptyState_ = new synapsys::ui::EmptyState(QStringLiteral("requestsEmptyState"), cards_);
 
     settings_ = new QPushButton(cards_);
@@ -254,7 +254,7 @@ QWidget* RequestsView::card(const RequestRow& row) {
     actions->addWidget(no);
     actions->addStretch(1);
 
-    // A linked server's person: Block at the right end, in the danger style (17g-3b); silent, as the note says.
+    // A linked server's person: Block at the right end, in the danger style; silent, as the note says.
     if (row.remote) {
         auto* block = new QPushButton(text("button.blockAddress").arg(row.address), card);
         block->setObjectName(QStringLiteral("requestBlock"));

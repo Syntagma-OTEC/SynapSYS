@@ -13,15 +13,7 @@ class CallComparePanel;
 
 namespace synapsys::voice { class VideoFrames; }
 
-/**
- * @class DmCallPanel
- * @brief A DM call over its conversation (boards DMCallVoice and DMCallVideo).
- *
- * The two faces, large, while only voice goes; the streaming tiles once
- * either shows a camera or a screen, the other's large and one's own in the
- * strip. Under them how it stands, the round controls, and pop out, theater,
- * full screen and the settings.
- */
+/** @brief A DM call over its conversation (boards DMCallVoice and DMCallVideo). */
 class DmCallPanel : public QFrame {
     Q_OBJECT
 
@@ -30,10 +22,7 @@ public:
 
     void setFrames(synapsys::voice::VideoFrames* frames);
 
-    /**
-     * @brief The two of them; @p peerWaiting while it rings (their face dimmed).
-     * @param status The line by the lock: "Ringing… 0:08", "Encrypted end to end · 4:12".
-     */
+    /** @brief The two of them; @p peerWaiting while it rings (their face dimmed). */
     void setPeople(const CallFace& me, const CallFace& peer, bool peerWaiting, const QString& peerNote, const QString& status);
 
     /** @brief The pictures, when any: tiles instead of faces. Empty for the faces. */
@@ -50,7 +39,7 @@ public:
     /** @return Whether the tiles show, and so whether the panel wants the height. */
     bool showsTiles() const;
 
-    /** @return "Compare safety words" among the controls (board CallCompare, 17b). */
+    /** @return "Compare safety words" among the controls (board CallCompare). */
     QToolButton* compareButton() const { return compare_; }
 
     /** @return The panel it opens, beside the faces. */

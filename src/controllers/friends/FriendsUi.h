@@ -1,11 +1,7 @@
 /**
  * @file FriendsUi.h
- * @brief The Friends screens wired to FriendsController (17h): the Messages list's Friends row, the Friends page and its
- *        header, the selected friend's panel, the Add friend pop-up, and "Add friend" in people's menus.
+ * @brief The Friends screens wired to FriendsController: the Messages list's Friends row, the Friends page and its header, the selected friend's panel, the Add friend pop-up, and "Add friend" in people's menus.
  * @author SashexSRB
- *
- * Uses FriendsController's public interface only. AppController makes one with attach() once the chat page and the
- * controller exist; it lives as long as AppController, and takes its menu entries out again when either goes.
  */
 
 #pragma once
@@ -27,22 +23,11 @@ namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::ui {
 
-    /**
-     * @class FriendsUi
-     * @brief What the person sees of their friends, and what each click asks the controller for.
-     */
+    /** @brief What the person sees of their friends, and what each click asks the controller for. */
     class FriendsUi : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Makes and wires it: the one call AppController needs.
-         * @param friends The controller.
-         * @param ui The UI controller (the chat page, the member list's model).
-         * @param session The session (who this account is; what is open).
-         * @param leavePlace Leaves the channel open, as the Requests view does when it opens.
-         * @param homeName This server's name as shown.
-         * @param parent Its owner.
-         */
+        /** @brief Makes and wires it: the one call AppController needs. */
         static FriendsUi* attach(synapsys::controller::FriendsController* friends, synapsys::controller::UiController* ui,
                                  synapsys::session::ClientSession* session, std::function<void()> leavePlace,
                                  std::function<QString()> homeName, QObject* parent);

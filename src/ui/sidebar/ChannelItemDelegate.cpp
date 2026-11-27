@@ -58,7 +58,7 @@ namespace {
 
     /**
      * @return The line's colour: the text's, a little over a third of the way from the panel behind it.
-     *         Opaque, so where the line meets itself or its neighbours nothing shows brighter.
+     * Opaque, so where the line meets itself or its neighbours nothing shows brighter.
      */
     QColor lineColour(const QStyleOptionViewItem& option) {
         const QColor ink = option.palette.text().color();

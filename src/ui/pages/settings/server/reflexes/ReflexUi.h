@@ -2,9 +2,6 @@
  * @file ReflexUi.h
  * @brief What the Reflexes pages share: their words, their glyphs and the value chip.
  * @author SashexSRB
- *
- * Every string of these pages is in the "ReflexesSection" context, so one
- * place in the translations holds them all.
  */
 #pragma once
 
@@ -78,21 +75,10 @@ namespace synapsys::ui::reflexes {
                        Clock, Smile, Database, Mute, Play, Check, Skip, Lock, Trash, Calendar, List, Form, Shield, Button,
                        Thread };
 
-    /**
-     * @brief A glyph, stroked in one colour on a transparent square.
-     * @param glyph Which.
-     * @param size Edge in logical pixels.
-     * @param colour Its colour.
-     * @param ratio Device pixel ratio.
-     */
+    /** @brief A glyph, stroked in one colour on a transparent square. */
     QPixmap glyph(Glyph glyph, int size, const QColor& colour, qreal ratio);
 
-    /**
-     * @brief A reflex's picture in a circle, or the standard one: a lightning bolt on the accent.
-     * @param base64 A PNG as base64; empty for the standard one.
-     * @param size Edge in logical pixels.
-     * @param ratio Device pixel ratio.
-     */
+    /** @brief A reflex's picture in a circle, or the standard one: a lightning bolt on the accent. */
     QPixmap personaPixmap(const QString& base64, int size, qreal ratio);
 
     /** @return The glyph for what sets a reflex off. */
@@ -109,7 +95,6 @@ namespace synapsys::ui::reflexes {
 
     /** @brief A saved value, as the editor offers it. */
     /**
-     * @class CardButton
      * @brief A button laid out as a card, as tall as what its layout holds at the width it has.
      *
      * A plain QPushButton sizes to its own text and never asks its layout, so words in it get cut off.
@@ -207,10 +192,7 @@ namespace synapsys::ui::reflexes {
     };
 
     /** @return The values a reflex set off by @p triggerKind, with these options, can use, by group heading. */
-    /**
-     * @param formQuestions The questions of the forms its steps ask with, the most; -1 for none.
-     * @param presser Whether its buttons' steps use these values: whoever pressed is then the user.
-     */
+    /** @brief @p formQuestions: The questions of the forms its steps ask with, the most; -1 for none. */
     QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {},
                                                             const QVector<SavedValueInfo>& saved = {}, int formQuestions = -1,
                                                             bool presser = false, bool madeChannel = false);
@@ -245,7 +227,7 @@ namespace synapsys::ui::reflexes {
      * @param font The text's font; the chip is a little smaller.
      * @param ratio Device pixel ratio.
      * @param inText Drawn for a line of text set in @p font, mid-aligned: its label on that
-     *               line's baseline. Otherwise the label sits in the middle of the picture.
+     * line's baseline. Otherwise the label sits in the middle of the picture.
      */
     QPixmap valueChip(const QString& label, const QFont& font, qreal ratio, bool inText = false);
 }

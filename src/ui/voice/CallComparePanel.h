@@ -2,11 +2,6 @@
  * @file CallComparePanel.h
  * @brief "Compare safety words" beside a DM call's faces (board CallCompare, Phase 17b-1).
  * @author SashexSRB
- *
- * Opened from the call's controls; the other side's call view opens the
- * same panel (one DM control, DmControl::encodeVerifyCall()). They match
- * marks the conversation verified on this side; They differ says not to trust
- * it and changes nothing.
  */
 
 #pragma once
@@ -19,21 +14,13 @@ class QPushButton;
 
 namespace synapsys::ui { class SafetyWordsGrid; }
 
-/**
- * @class CallComparePanel
- * @brief The words, They differ and They match.
- */
+/** @brief The words, They differ and They match. */
 class CallComparePanel : public QFrame {
     Q_OBJECT
 public:
     explicit CallComparePanel(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows the words for a conversation.
-     * @param peerName Who the call is with: shown as text.
-     * @param words The eight safety words.
-     * @param askedByPeer Whether the other side opened it ("robin wants to compare safety words").
-     */
+    /** @brief Shows the words for a conversation. */
     void open(const QString& peerName, const QStringList& words, bool askedByPeer);
 
     /** @brief Lays the words out in this many columns: 2 beside the faces, 4 across a narrow call. */

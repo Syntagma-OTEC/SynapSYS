@@ -37,37 +37,18 @@ namespace synapsys::controller {
     class MessageController;
     class UiController;
 
-    /**
-     * @class PinController
-     * @brief Drives the pin button, the pins panel and the pin actions on messages.
-     */
+    /** @brief Drives the pin button, the pins panel and the pin actions on messages. */
     class PinController : public QObject {
         Q_OBJECT
     public:
-        /**
-         * @brief Builds the controller.
-         * @param page The chat page, for its pin button.
-         * @param uiController The message model and the context menu's requests.
-         * @param messageController The server's answers.
-         * @param socketManager The connection to the server.
-         * @param session What is open, and what may be done there.
-         * @param channelController Where a jump to a message goes.
-         * @param dmMessages Pins inside conversations.
-         * @param dmConversations A conversation's timeline.
-         * @param prompts How the user is told something did not work.
-         * @param parent Qt parent object.
-         */
+        /** @brief Builds the controller. */
         PinController(const ControllerContext& context, DmMessageController* dmMessages, DmConversationController* dmConversations, QObject* parent = nullptr);
 
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
     public slots:
-        /**
-         * @brief Pins or unpins a message of what is open.
-         * @param messageId The message.
-         * @param pin true to pin, false to unpin.
-         */
+        /** @brief Pins or unpins a message of what is open. */
         void setPinned(const QString& messageId, bool pin);
 
         /** @brief Opens the pinned messages of what is open, in the right-hand column. */

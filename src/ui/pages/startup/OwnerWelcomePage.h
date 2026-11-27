@@ -2,12 +2,6 @@
  * @file OwnerWelcomePage.h
  * @brief What a new server's owner sees once the password is their own.
  * @author SashexSRB
- *
- * A server starts with one account, its owner's, and little else: no
- * invite, so nobody can join, one channel and the built-in roles. This page
- * says what there is to do and takes the owner to each place it is done.
- * It follows the forced password change and the recovery details it issues,
- * once.
  */
 
 #pragma once
@@ -18,10 +12,7 @@ class QBoxLayout;
 class QLabel;
 class QPushButton;
 
-/**
- * @class OwnerWelcomePage
- * @brief A short list of first steps for a server's owner, each with a way there.
- */
+/** @brief A short list of first steps for a server's owner, each with a way there. */
 class OwnerWelcomePage : public synapsys::ui::Page {
     Q_OBJECT
 public:
@@ -37,17 +28,11 @@ public:
         Profile     ///< User settings, Profile.
     };
 
-    /**
-     * @brief Builds the page.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the page. */
     explicit OwnerWelcomePage(QWidget* parent = nullptr);
 
 signals:
-    /**
-     * @brief The owner chose a step. The page closes itself as it is sent.
-     * @param step Where to go.
-     */
+    /** @brief The owner chose a step. The page closes itself as it is sent. */
     void stepRequested(OwnerWelcomePage::Step step);
 
 protected:

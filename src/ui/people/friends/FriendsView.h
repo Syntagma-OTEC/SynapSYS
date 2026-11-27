@@ -1,11 +1,7 @@
 /**
  * @file FriendsView.h
- * @brief The Friends page (17h, board FriendsList): the search field and the friends, grouped, or the pending requests.
+ * @brief The Friends page: the search field and the friends, grouped, or the pending requests.
  * @author SashexSRB
- *
- * Its header (the tabs and Add friend) is the middle header's (ChannelBar::setFriends()); the selected friend's panel is
- * a side panel (FriendPanel). The rows are painted, not widgets: an account keeps up to 1,000 friends and 300 requests,
- * and the list is made again on every change of presence.
  */
 
 #pragma once
@@ -19,10 +15,7 @@
 
 class QLineEdit;
 
-/**
- * @class FriendsView
- * @brief The middle page behind the Messages list's Friends row: the search field over the list, on one panel.
- */
+/** @brief The middle page behind the Messages list's Friends row: the search field over the list, on one panel. */
 class FriendsView : public QFrame {
     Q_OBJECT
 public:

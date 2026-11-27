@@ -21,7 +21,6 @@ class QMessageBox;
 namespace synapsys::ui {
 
 /**
- * @class QtUserPrompts
  * @brief Shows notices and questions as message boxes in an overlay on the main window.
  *
  * A notice is shown and the call returns. A question waits for its answer, as
@@ -37,72 +36,39 @@ class QtUserPrompts final : public IUserPrompts {
     Q_DECLARE_TR_FUNCTIONS(QtUserPrompts)
 
 public:
-    /**
-     * @brief Builds the prompts, remembering the window to parent them to.
-     * @param parent The main window, held weakly.
-     */
+    /** @brief Builds the prompts, remembering the window to parent them to. */
     explicit QtUserPrompts(QWidget* parent);
 
-    /**
-     * @brief Shows a neutral notice.
-     * @param title The dialog's title.
-     * @param body The text to show.
-     */
+    /** @brief Shows a neutral notice. */
     void info(const QString& title, const QString& body) override;
 
-    /**
-     * @brief Shows a recoverable problem.
-     * @param title The dialog's title.
-     * @param body The text to show.
-     */
+    /** @brief Shows a recoverable problem. */
     void warn(const QString& title, const QString& body) override;
 
-    /**
-     * @brief Shows a serious problem.
-     * @param title The dialog's title.
-     * @param body The text to show.
-     */
+    /** @brief Shows a serious problem. */
     void error(const QString& title, const QString& body) override;
 
-    /**
-     * @brief Asks a yes/no question.
-     * @param title The dialog's title.
-     * @param body The question to ask.
-     * @return true only if the user explicitly confirmed.
-     */
+    /** @brief Asks a yes/no question. @return true only if the user explicitly confirmed. */
     bool confirm(const QString& title, const QString& body) override;
 
     /** @return true only if the user chose @p accept; Esc and @p reject are no. */
     bool confirmChoice(const QString& title, const QString& body, const QString& accept, const QString& reject) override;
     bool confirmDanger(const QString& title, const QString& body, const QString& accept, const QString& reject) override;
 
-    /**
-     * @brief Asks whether to pin a server's identity key.
-     * @param serverName Server-advertised display name, shown only.
-     * @param fingerprint Fingerprint the user is being asked to vouch for.
-     * @return true to pin this identity.
-     */
+    /** @brief Asks whether to pin a server's identity key. @return true to pin this identity. */
     bool confirmNewServerIdentity(const QString& serverName,
                                   const QString& fingerprint) override;
 
     /** @brief Takes down the trust question if one is up; it answers no. */
     void withdrawServerIdentityQuestion() override;
 
-    /**
-     * @brief Asks whether to accept an incoming DM request.
-     * @param peerDisplayName Requesting user's display name.
-     * @param mode Mode the peer asked for.
-     * @return true to accept, false to reject.
-     */
+    /** @brief Asks whether to accept an incoming DM request. @return true to accept, false to reject. */
     bool askAcceptDmRequest(const QString& peerDisplayName) override;
 
     void withdrawDmRequestQuestion(const QString& peerDisplayName) override;
 
 private:
-    /**
-     * @brief The window the prompts are shown over.
-     * @return The widget, or null if it has already been destroyed.
-     */
+    /** @brief The window the prompts are shown over. @return The widget, or null if it has already been destroyed. */
     QWidget* parent() const { return parent_.data(); }
 
     /** @brief Shows a notice of @p kind and returns. */
@@ -112,10 +78,10 @@ private:
      * @brief Shows a question and waits for its answer.
      * @param dialog The question; deleted with its overlay.
      * @param wire Connects whatever reads the answer, given the object to use as
-     *        the connections' context: it lives exactly as long as the wait, so
-     *        nothing connected through it can outlive the caller's frame.
+     * the connections' context: it lives exactly as long as the wait, so
+     * nothing connected through it can outlive the caller's frame.
      * @return What the dialog finished with: the button for a QMessageBox, Accepted
-     *         or Rejected otherwise; 0 when dismissed or not shown.
+     * or Rejected otherwise; 0 when dismissed or not shown.
      */
     int ask(QDialog* dialog, const std::function<void(QObject* context)>& wire = {});
 

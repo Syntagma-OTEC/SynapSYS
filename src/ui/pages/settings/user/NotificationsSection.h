@@ -24,10 +24,7 @@ namespace synapsys::ui {
     class SettingsCard;
     class SettingsRow;
 
-    /**
-     * @class NotificationsSection
-     * @brief The Notifications page of the user settings; all of it kept on this device.
-     */
+    /** @brief The Notifications page of the user settings; all of it kept on this device. */
     class NotificationsSection : public SettingsSection {
         Q_OBJECT
 

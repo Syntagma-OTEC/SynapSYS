@@ -26,7 +26,7 @@ namespace {
             update();
         }
 
-        /** @param on Whether the dot for unread hub posts shows (17g-5). */
+        /** @param on Whether the dot for unread hub posts shows. */
         void setDot(bool on) {
             if (dot_ == on) return;
             dot_ = on;

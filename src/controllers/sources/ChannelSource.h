@@ -2,13 +2,6 @@
  * @file ChannelSource.h
  * @brief A channel as the channel views see it, whoever serves it.
  * @author SashexSRB
- *
- * A view asks a source two questions. Is a capability here: its getter returns
- * one, or nullptr when the channel has none. May I do it now: can(). A home
- * channel and a hub channel answer both in their own way, and the views stay
- * the same. The capabilities (messages, threads, pins, members, search, calls)
- * arrive with the views that use them; a message then goes composer →
- * MessageTarget → MessageSource → socket.
  */
 #pragma once
 

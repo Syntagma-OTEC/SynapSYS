@@ -1,10 +1,6 @@
 /**
  * @file HubDialogs.h
- * @brief The pop-ups of Settings › Plexus › Hubs (17g-5): New hub, Close hub, and a hosted hub's Channels; 17g-6a: a
- *        hosted hub's Hub roles, and the ban confirmation of the members panel; 17g-6d: Move hub (its owner's, from the
- *        hub's menu, and the host's operator's, from Settings).
- *
- * In-app pop-ups over the main window, as every dialog of the app; what they ask for is sent by HubSection.
+ * @brief The pop-ups of Settings › Plexus › Hubs: New hub, Close hub, a hosted hub's Channels and Hub roles, the members panel's ban, Move hub.
  * @author SashexSRB
  */
 
@@ -27,10 +23,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QVBoxLayout;
 
-/**
- * @class HubNewDialog
- * @brief A name and a description; accepted: the hub is made here.
- */
+/** @brief A name and a description; accepted: the hub is made here. */
 class HubNewDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
@@ -56,10 +49,7 @@ private:
     QPushButton* create_ = nullptr;
 };
 
-/**
- * @class HubCloseDialog
- * @brief "Close <hub>?": everything in it is deleted on every server; accepted: close it.
- */
+/** @brief "Close <hub>?": everything in it is deleted on every server; accepted: close it. */
 class HubCloseDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
@@ -67,9 +57,8 @@ public:
 };
 
 /**
- * @class HubMoveDialog
- * @brief "Move <hub> to another server" (17g-6d): the server it goes to, what moving does, that servers without a link to
- *        it leave the hub, and the hub's name typed to confirm; Move hub asks for it (moveRequested).
+ * @brief "Move <hub> to another server": the server it goes to, what moving does, that servers without a link to
+ * it leave the hub, and the hub's name typed to confirm; Move hub asks for it (moveRequested).
  */
 class HubMoveDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
@@ -111,9 +100,8 @@ private:
 };
 
 /**
- * @class HubChannelsDialog
- * @brief A hosted hub's channels: add, rename, remove and move them, text, announcement, voice or streaming (17g-6c);
- *        the host's operator also sets a streaming channel's most streams at once (HUB_CHANNEL settings).
+ * @brief A hosted hub's channels: add, rename, remove and move them, text, announcement, voice or streaming;
+ * the host's operator also sets a streaming channel's most streams at once (HUB_CHANNEL settings).
  */
 class HubChannelsDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
@@ -127,7 +115,7 @@ public:
     void setChannels(const QVector<synapsys::controller::hubwire::Channel>& channels);
 
 
-    /** @brief The host's operator keeps it (HUB_CHANNEL): streaming channels show their most streams at once (17g-6c). */
+    /** @brief The host's operator keeps it (HUB_CHANNEL): streaming channels show their most streams at once. */
     void setOperator(bool on);
 
 signals:
@@ -146,10 +134,7 @@ private:
     QPushButton* add_ = nullptr;
 };
 
-/**
- * @class HubBanDialog
- * @brief "Ban <name@alias> from <hub>?" with "Also remove their posts in this hub"; accepted: ban (17g-6a, C2).
- */
+/** @brief "Ban <name@alias> from <hub>?" with "Also remove their posts in this hub"; accepted: ban. */
 class HubBanDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
 public:
@@ -163,9 +148,8 @@ private:
 };
 
 /**
- * @class HubBlockDialog
  * @brief "Block <name@alias> on <server>?": what an operator block does to a hub member of a server not linked here
- *        (17g-6a E2E): their posts hidden from this server's members, and a ban from hubs this server hosts.
+ * their posts hidden from this server's members, and a ban from hubs this server hosts.
  */
 class HubBlockDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
@@ -174,10 +158,9 @@ public:
 };
 
 /**
- * @class HubRolesDialog
- * @brief A hosted hub's ranks for the host's operator (17g-6a, C7): the owner, admins, moderators and bans, each holder's
- *        role menu and Remove role, Unban, and a member picked by name to give a role, or (17h-fix) to remove from the hub or
- *        ban. Sends HUB_ROLES, HUB_MEMBERS (paged) and HUB_ADMIN_ROLE through HubSection.
+ * @brief A hosted hub's ranks for the host's operator: the owner, admins, moderators and bans, each holder's
+ * role menu and Remove role, Unban, and a member picked by name to give a role, or to remove from the hub or
+ * ban. Sends HUB_ROLES, HUB_MEMBERS (paged) and HUB_ADMIN_ROLE through HubSection.
  */
 class HubRolesDialog : public synapsys::ui::PopupDialog {
     Q_OBJECT
@@ -223,10 +206,10 @@ private:
     void askRoles(int bansOffset);
     void send(const QString& fp, const QString& userId, const QString& op, const QString& role = QString(), bool removePosts = false);
 
-    /** @brief Asks before taking the picked member out of the hub, then sends HUB_ADMIN_ROLE kick (17h-fix, /plexus hub kick). */
+    /** @brief Asks before taking the picked member out of the hub, then sends HUB_ADMIN_ROLE kick. */
     void confirmKick();
 
-    /** @brief Asks before banning the picked member (HubBanDialog), then sends HUB_ADMIN_ROLE ban (17h-fix, /plexus hub ban). */
+    /** @brief Asks before banning the picked member (HubBanDialog), then sends HUB_ADMIN_ROLE ban. */
     void confirmBan();
 
     /** @return A member as shown: their name and name@alias (the alias from the members' servers). */

@@ -2,12 +2,6 @@
  * @file SelfPanel.h
  * @brief The logged-in account at the foot of the left column.
  * @author SashexSRB
- *
- * The logged-in account at the foot of the left column: the account's
- * picture with its presence set into it, its name, and its custom status,
- * or the presence in words when there is none. A click opens the account's
- * own card, a right click the choice of presence. A gear at its right end
- * opens the user settings.
  */
 
 #pragma once
@@ -21,56 +15,33 @@ class PanelButton;
 
 namespace synapsys::model { class User; }
 
-/**
- * @class SelfPanel
- * @brief Shows who is logged in, and opens their card when clicked.
- */
+/** @brief Shows who is logged in, and opens their card when clicked. */
 class SelfPanel : public QWidget {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds an empty panel.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds an empty panel. */
     explicit SelfPanel(QWidget* parent = nullptr);
 
-    /**
-     * @brief Shows an account.
-     * @param user The logged-in account, as the session holds it.
-     */
+    /** @brief Shows an account. */
     void setUser(const synapsys::model::User& user);
 
-    /**
-     * @brief Shows what the account shows of itself.
-     * @param presence See ClientSession::shownPresence().
-     */
+    /** @brief Shows what the account shows of itself. */
     void setPresence(synapsys::model::Presence presence);
 
-    /**
-     * @brief The microphone and headphones buttons, shown while in a call.
-     * @param inCall Whether to show them.
-     * @param muted Whether one's microphone is off.
-     * @param deafened Whether one hears nothing.
-     */
+    /** @brief The microphone and headphones buttons, shown while in a call. */
     void setVoiceControls(bool inCall, bool muted, bool deafened);
 
     /** @return The height one line of name and one of status need, at the column's width. */
     QSize sizeHint() const override;
 
 signals:
-    /**
-     * @brief The panel was clicked.
-     * @param globalRect Where it is on screen, for the card to open against.
-     */
+    /** @brief The panel was clicked. */
     void clicked(const QRect& globalRect);
 
     /** @brief The settings button was clicked. */
     void settingsRequested();
 
-    /**
-     * @brief The panel was right-clicked, for the choice of presence.
-     * @param globalPos Where, for the menu to open at.
-     */
+    /** @brief The panel was right-clicked, for the choice of presence. */
     void presenceMenuRequested(const QPoint& globalPos);
     void muteToggled();
     void deafenToggled();

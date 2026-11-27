@@ -24,14 +24,7 @@ namespace synapsys::ui {
         StreamStart, StreamOtherJoins, StreamEnd
     };
 
-    /**
-     * @class SoundBank
-     * @brief Plays a Cue once, at the Sounds volume; one for the whole app.
-     *
-     * Each sound is a QSoundEffect, decoded when the bank is first used, so
-     * a sound starts without the delay of a media player. Nothing opens the
-     * audio device before the first sound plays, and nothing plays at volume 0.
-     */
+    /** @brief Plays a Cue once, at the Sounds volume; one for the whole app. */
     class SoundBank : public QObject {
         Q_OBJECT
 
@@ -41,10 +34,7 @@ namespace synapsys::ui {
         /** @return The app's one; made on first use, gone with the application. */
         static SoundBank& shared();
 
-        /**
-         * @brief Plays @p cue from the start.
-         * @param callSpeakers true: on the speakers chosen in Voice and video, as calls are; false: the system's.
-         */
+        /** @brief Plays @p cue from the start. */
         void play(Cue cue, bool callSpeakers);
 
         /** @return Where @p cue's sound is, in the resources. */

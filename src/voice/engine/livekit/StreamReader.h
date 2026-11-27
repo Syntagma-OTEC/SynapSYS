@@ -7,7 +7,6 @@
 namespace synapsys::voice::lk {
 
     /**
-     * @class StreamReader
      * @brief Reads a livekit::AudioStream or VideoStream on a thread of its own and hands each event on.
      *
      * Destroying it closes the stream, which wakes the blocking read, and joins

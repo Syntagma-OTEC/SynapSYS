@@ -1,9 +1,6 @@
 /**
  * @file HubsPage.h
- * @brief The Hubs tab's page of the left column: the hubs this member joined with their
- *        channels in a channel tree (each hub a category, the host's badge at its right), the ones on this server not
- *        joined yet with Join hub, and a note on where hubs are stored; voice and streaming channels with who is in
- *        their calls.
+ * @brief The Hubs tab's page of the left column: the hubs this member joined with their channels in a channel tree (each hub a category, the host's badge at its right), the ones on this server not joined yet with Join hub, and a note on where hubs are stored; voice and streaming channels with who is in their calls.
  * @author SashexSRB
  */
 

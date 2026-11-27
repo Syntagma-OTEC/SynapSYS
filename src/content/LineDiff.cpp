@@ -70,10 +70,7 @@ namespace {
             ops_.insert(ops_.end(), size_t(r.bHi - r.bLo), +1);
         }
 
-        /**
-         * @brief Finds where the shortest script through @p r crosses its middle, searching from both ends.
-         * @return false past kMaxEdits, or with nothing in common.
-         */
+        /** @brief Finds where the shortest script through @p r crosses its middle, searching from both ends. */
         bool split(const Range& r, int* splitA, int* splitB) {
             const int n = r.aHi - r.aLo;
             const int m = r.bHi - r.bLo;

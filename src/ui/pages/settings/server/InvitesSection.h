@@ -26,26 +26,16 @@ class QVBoxLayout;
 
 namespace synapsys::ui { class SettingsCard; }
 
-/**
- * @class InvitesSection
- * @brief Asks how long a code should last, then lists the codes the server minted.
- */
+/** @brief Asks how long a code should last, then lists the codes the server minted. */
 class InvitesSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
     QString intro() const override { return tr("label.inviteSingleUse"); }
 
-    /**
-     * @brief Builds the section.
-     * @param parent Parent widget.
-     */
+    /** @brief Builds the section. */
     explicit InvitesSection(QWidget* parent = nullptr);
 
-    /**
-     * @brief The server minted a code for this viewer: marked as the newest once the list comes with it.
-     * @param code The code.
-     * @param expiresAt When it stops working, ISO 8601.
-     */
+    /** @brief The server minted a code for this viewer: marked as the newest once the list comes with it. */
     void onInviteCreated(const QString& code, const QString& expiresAt);
 
     /** @brief The codes still waiting, as the server sent them: [{code, createdAt, expiresAt, by}], oldest first. */
@@ -60,20 +50,13 @@ public:
     /** @brief The viewer's own id: their codes say "By you". */
     void setOwnUserId(quint64 id) { ownId_ = id; }
 
-    /**
-     * @brief Shows why no code came.
-     * @param error The translated reason.
-     */
+    /** @brief Shows why no code came. */
     void onInviteFailed(const QString& error);
 
     /** @return How long the next code should last, in hours. */
     int hours() const;
 
-    /**
-     * @brief What the viewer may do here, as the server checks it.
-     * @param mayCreate Create Invites: the cards that mint and list them.
-     * @param mayPause Ban Members: pausing and resuming invites.
-     */
+    /** @brief What the viewer may do here, as the server checks it. */
     void setPermissions(bool mayCreate, bool mayPause);
 
     /** @brief Shows whether invites are paused, as the server said: {paused, until, indefinite, by}. */
@@ -86,10 +69,7 @@ public:
     void onConnectionEnded() override;
 
 signals:
-    /**
-     * @brief The user asked for a code.
-     * @param hours How long it should be redeemable for.
-     */
+    /** @brief The user asked for a code. */
     void requestInvite(int hours);
 
     /** @brief Pause invites, for minutes; 0 until someone resumes them. */
@@ -114,19 +94,10 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    /**
-     * @brief Copies a code and says so on the button for a moment.
-     * @param button The button that was clicked.
-     * @param code The code.
-     */
+    /** @brief Copies a code and says so on the button for a moment. */
     void copy(QPushButton* button, const QString& code);
 
-    /**
-     * @brief Adds a code under the others.
-     * @param code The code.
-     * @param expires When it stops working.
-     * @param by Who made it: a user id, empty for the server console.
-     */
+    /** @brief Adds a code under the others. @p by: Who made it: a user id, empty for the server console. */
     void addInvite(const QString& code, const QDateTime& expires, const QString& by);
 
     /** @brief Asks the server to withdraw a code; the list follows from its answer. */

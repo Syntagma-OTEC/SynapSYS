@@ -37,13 +37,12 @@
 namespace synapsys::session {
 
 /**
- * @struct DmIdentity
  * @brief Long-lived DM identity key material for the logged-in account.
  *
  * @warning The private key members and @ref ClientSession::dmMasterKey are
- *          plain QByteArray and therefore implicitly shared and not reliably
- *          zeroable. This struct exists so that replacing them with a
- *          locked-page type later means changing one type.
+ * plain QByteArray and therefore implicitly shared and not reliably
+ * zeroable. This struct exists so that replacing them with a
+ * locked-page type later means changing one type.
  */
 struct DmIdentity {
     QByteArray dhPublicKey;    ///< X25519 public half.
@@ -51,10 +50,7 @@ struct DmIdentity {
     QByteArray signPublicKey;  ///< Ed25519 public half.
     QByteArray signPrivateKey; ///< Ed25519 private half.
 
-    /**
-     * @brief Whether this identity was unsealed successfully.
-     * @return true if both private halves are present.
-     */
+    /** @brief Whether this identity was unsealed successfully. @return true if both private halves are present. */
     bool isValid() const { return !dhPrivateKey.isEmpty() && !signPrivateKey.isEmpty(); }
 
     /** @brief Drops every key held. */
@@ -62,7 +58,6 @@ struct DmIdentity {
 };
 
 /**
- * @class ClientSession
  * @brief Holds the identity and navigation state of the current login.
  *
  * Constructed once by the composition root and outlives every controller.
@@ -72,30 +67,18 @@ struct DmIdentity {
 class ClientSession : public QObject {
     Q_OBJECT
 public:
-    /**
-     * @brief Builds an empty, logged-out session.
-     * @param parent Qt parent object.
-     */
+    /** @brief Builds an empty, logged-out session. */
     explicit ClientSession(QObject* parent = nullptr);
 
     // --- Authenticated user ---------------------------------------------------
 
-    /**
-     * @brief The currently authenticated user.
-     * @return The user, default-constructed when logged out.
-     */
+    /** @brief The currently authenticated user. @return The user, default-constructed when logged out. */
     const model::User& user() const { return user_; }
 
-    /**
-     * @brief Whether anyone is logged in.
-     * @return true once @ref setUser has been called.
-     */
+    /** @brief Whether anyone is logged in. @return true once @ref setUser has been called. */
     bool isAuthenticated() const { return authenticated_; }
 
-    /**
-     * @brief Replaces the current user and emits @ref userChanged.
-     * @param user The account now logged in.
-     */
+    /** @brief Replaces the current user and emits @ref userChanged. */
     void setUser(const model::User& user);
 
     // --- Presence ---------------------------------------------------------------
@@ -106,54 +89,31 @@ public:
     /** @return Whether this device has been left alone for model::kIdleAfterSeconds. */
     bool isAway() const { return away_; }
 
-    /**
-     * @brief What this session shows of itself, as the account sees it.
-     * @return The choice; Idle for Online while away.
-     */
+    /** @brief What this session shows of itself, as the account sees it. @return The choice; Idle for Online while away. */
     model::Presence shownPresence() const {
         return presenceChoice_ == model::Presence::Online && away_ ? model::Presence::Idle : presenceChoice_;
     }
 
-    /**
-     * @brief Notes the presence the account chose, and emits @ref presenceChanged.
-     * @param choice The choice, as the server keeps it.
-     */
+    /** @brief Notes the presence the account chose, and emits @ref presenceChanged. */
     void setPresenceChoice(model::Presence choice);
 
-    /**
-     * @brief Notes whether this device has been left alone, and emits @ref presenceChanged.
-     * @param away true once it has.
-     */
+    /** @brief Notes whether this device has been left alone, and emits @ref presenceChanged. */
     void setAway(bool away);
 
     // --- Server limits ----------------------------------------------------------
 
-    /**
-     * @brief One of the limits the server said it keeps, such as pins per channel.
-     * @param name The setting.
-     * @param fallback What to assume if the server has not said.
-     * @return Its value.
-     */
+    /** @brief One of the limits the server said it keeps, such as pins per channel. @return Its value. */
     int limit(const QString& name, int fallback) const { return limits_.value(name, fallback); }
 
-    /**
-     * @brief Notes the server's limits, at login and when one changes.
-     * @param limits Setting name to value.
-     */
+    /** @brief Notes the server's limits, at login and when one changes. */
     void setLimits(const QHash<QString, int>& limits) { limits_ = limits; emit limitsChanged(); }
 
     // --- Channel navigation ---------------------------------------------------
 
-    /**
-     * @brief The text channel on screen.
-     * @return Its id, or 0 when none is selected.
-     */
+    /** @brief The text channel on screen. @return Its id, or 0 when none is selected. */
     quint64 currentChannelId() const { return currentChannelId_; }
 
-    /**
-     * @brief Selects a channel.
-     * @param channelId The channel to open, or 0 for none.
-     */
+    /** @brief Selects a channel. @p channelId: The channel to open, or 0 for none. */
     void setCurrentChannelId(quint64 channelId);
 
     /**
@@ -171,16 +131,10 @@ public:
 
     // --- DM navigation --------------------------------------------------------
 
-    /**
-     * @brief The DM conversation on screen.
-     * @return The peer's user id, empty when a channel is open instead.
-     */
+    /** @brief The DM conversation on screen. @return The peer's user id, empty when a channel is open instead. */
     const QString& currentDmPeerId() const { return currentDmPeerId_; }
 
-    /**
-     * @brief Whether the message view is showing a DM.
-     * @return true when a DM peer is selected.
-     */
+    /** @brief Whether the message view is showing a DM. @return true when a DM peer is selected. */
     bool isInDmConversation() const { return !currentDmPeerId_.isEmpty(); }
 
     /** @return The personal notebook on screen; empty for none. A channel or a conversation opened closes it. */
@@ -198,10 +152,7 @@ public:
     /** @brief No channel, conversation, notebook or My calendar open. */
     void clearPlace();
 
-    /**
-     * @brief Switches the DM peer.
-     * @param peerUserId The peer to open, empty to leave the conversation.
-     */
+    /** @brief Switches the DM peer. @p peerUserId: The peer to open, empty to leave the conversation. */
     void setCurrentDmPeerId(const QString& peerUserId);
 
     /** @brief Shows a hub's channel, or none (both empty); a channel, a conversation or a notebook of this server closes it. */
@@ -212,65 +163,33 @@ public:
 
     // --- DM identity ----------------------------------------------------------
 
-    /**
-     * @brief Account id keying the on-disk DM stores.
-     * @return The id, empty before DM identity is provisioned.
-     */
+    /** @brief Account id keying the on-disk DM stores. @return The id, empty before DM identity is provisioned. */
     const QString& dmAccountId() const { return dmAccountId_; }
 
-    /**
-     * @brief The root secret every local DM store is sealed under.
-     *
-     * Comes from LocalVault::unlock(), not from the password. A password
-     * change replaces it (LocalVault::beginRotation); see replaceDmMasterKey().
-     *
-     * @return The master key, empty before the vault is opened.
-     */
+    /** @brief The root secret every local DM store is sealed under. @return The master key, empty before the vault is opened. */
     const QByteArray& dmMasterKey() const { return dmMasterKey_; }
 
-    /**
-     * @brief The unsealed DM identity keys for this session.
-     * @return The identity, invalid before it is provisioned.
-     */
+    /** @brief The unsealed DM identity keys for this session. @return The identity, invalid before it is provisioned. */
     const DmIdentity& dmIdentity() const { return dmIdentity_; }
 
-    /**
-     * @brief Whether DM identity is available this session.
-     * @return true once it has been generated or loaded.
-     */
+    /** @brief Whether DM identity is available this session. @return true once it has been generated or loaded. */
     bool hasDmIdentity() const { return !dmAccountId_.isEmpty() && dmIdentity_.isValid(); }
 
-    /**
-     * @brief Installs the unsealed DM identity for this session.
-     * @param accountId  Store key for this account.
-     * @param masterKey  The account's master key, from LocalVault::unlock().
-     * @param identity   The unsealed key material.
-     */
+    /** @brief Installs the unsealed DM identity for this session. */
     void setDmIdentity(const QString& accountId,
                        const QByteArray& masterKey,
                        const DmIdentity& identity);
 
-    /**
-     * @brief Puts a rotation's new master key in place of the one held, which is wiped.
-     * @param masterKey The vault's new current key.
-     */
+    /** @brief Puts a rotation's new master key in place of the one held, which is wiped. */
     void replaceDmMasterKey(const QByteArray& masterKey);
 
-    /**
-     * @brief This device's id for the account (DeviceIdentity), 32 lower-case hex digits.
-     * @return It, empty before the vault is open.
-     */
+    /** @brief This device's id for the account (DeviceIdentity), 32 lower-case hex digits. @return It, empty before the vault is open. */
     const QString& dmDeviceId() const { return dmDeviceId_; }
 
     /** @brief Sets this device's id; see dmDeviceId(). */
     void setDmDeviceId(const QString& deviceId) { dmDeviceId_ = deviceId; }
 
-    /**
-     * @brief Whether the server took this connection as one of the account's listed devices.
-     *
-     * Only then are DM frames allowed on it (DEVICE_HELLO "linked", or a first
-     * device once it published its list).
-     */
+    /** @brief Whether the server took this connection as one of the account's listed devices. */
     bool isDmDeviceLinked() const { return dmDeviceLinked_; }
 
     /** @brief Sets whether this device is linked on this connection; see isDmDeviceLinked(). */
@@ -281,17 +200,10 @@ public:
     /** @return Every role on the server, highest first, as last pushed. */
     const QVector<model::RoleDef>& roles() const { return roles_; }
 
-    /**
-     * @brief Replaces the role list and emits rolesChanged and permissionsChanged.
-     * @param roles The list as the server sent it.
-     */
+    /** @brief Replaces the role list and emits rolesChanged and permissionsChanged. */
     void setRoles(const QVector<model::RoleDef>& roles);
 
-    /**
-     * @brief One role by id.
-     * @param id The role.
-     * @return The role, or nothing.
-     */
+    /** @brief One role by id. @return The role, or nothing. */
     std::optional<model::RoleDef> role(quint64 id) const;
 
     /** @return Whether the logged-in account is the owner. */
@@ -300,29 +212,16 @@ public:
     /** @return The logged-in account's server-wide permissions, from its roles. */
     quint64 serverPermissions() const;
 
-    /**
-     * @brief Whether the logged-in account holds a server-wide permission.
-     * @param p The permission.
-     * @return true if held, or if the account is an administrator or the owner.
-     */
+    /** @brief Whether the logged-in account holds a server-wide permission. */
     bool can(model::Permission p) const { return model::hasPermission(serverPermissions(), p); }
 
-    /**
-     * @brief The logged-in account's permissions in a channel, as the server sent them with the tree.
-     * @param channelId The channel.
-     * @return The permission set, or 0 for a channel the tree did not carry.
-     */
+    /** @brief The logged-in account's permissions in a channel, as the server sent them with the tree. */
     quint64 channelPermissions(quint64 channelId) const {
         // A thread has none of its own: its channel's hold in it.
         return channelPermissions_.value(channelId, channelPermissions_.value(threadParents_.value(channelId), 0));
     }
 
-    /**
-     * @brief Whether the logged-in account holds a permission in a channel.
-     * @param channelId The channel.
-     * @param p The permission.
-     * @return true if held there.
-     */
+    /** @brief Whether the logged-in account holds a permission in a channel. @return true if held there. */
     bool canIn(quint64 channelId, model::Permission p) const { return model::hasPermission(channelPermissions(channelId), p); }
 
     /** @return The kind a channel is, as the tree said; text for one it did not carry. */
@@ -381,8 +280,8 @@ public:
 
     /**
      * @return Whether this account writes nowhere until it agrees to the rules, as the server holds it:
-     *         there is a version to agree to that it can read and has not agreed to, and it neither
-     *         owns the server nor manages its channels.
+     * there is a version to agree to that it can read and has not agreed to, and it neither
+     * owns the server nor manages its channels.
      */
     bool mustAgreeToRules() const {
         return rules_.required > 0 && rules_.agreed < rules_.required && !isOwner() && !can(model::ManageChannels)
@@ -401,31 +300,17 @@ public:
     /** @brief Forgets a thread that is gone. */
     void forgetThread(quint64 threadId) { threadParents_.remove(threadId); }
 
-    /**
-     * @brief Records what the tree said about each channel and emits permissionsChanged.
-     * @param permissions Permission set per channel id.
-     * @param overwrites Overwrites per target, keyed as overwriteKey() makes them.
-     * @param ownSets The channels the tree says hold a set of their own; every other one follows its category.
-     * @param categories The category each channel is in.
-     */
+    /** @brief Records what the tree said about each channel and emits permissionsChanged. */
     void setChannelPermissions(const QHash<quint64, quint64>& permissions,
                                const QHash<QString, QVector<model::Overwrite>>& overwrites,
                                const QSet<quint64>& ownSets, const QHash<quint64, quint64>& categories);
 
-    /**
-     * @brief The overwrites the tree carried for a channel or category, as it holds them itself.
-     * @param targetId The channel or category.
-     * @param category true for a category.
-     * @return The overwrites, possibly empty; empty for a synced channel.
-     */
+    /** @brief The overwrites the tree carried for a channel or category, as it holds them itself. */
     QVector<model::Overwrite> overwritesFor(quint64 targetId, bool category) const {
         return overwrites_.value(overwriteKey(targetId, category));
     }
 
-    /**
-     * @brief Whether a channel follows its category's overwrites. Only managers are told; for anyone else, true.
-     * @param channelId The channel.
-     */
+    /** @brief Whether a channel follows its category's overwrites. Only managers are told; for anyone else, true. */
     bool channelSynced(quint64 channelId) const { return !ownSets_.contains(channelId); }
 
     /** @brief Records which reflex made each channel it did; only managers are told. */
@@ -442,20 +327,12 @@ public:
         return (category ? QStringLiteral("c") : QStringLiteral("h")) + QString::number(targetId);
     }
 
-    /**
-     * @brief The highest role among a set, for colour and grouping.
-     * @param held Role ids some user holds.
-     * @return The role; @everyone if none of them is known.
-     */
+    /** @brief The highest role among a set, for colour and grouping. @return The role; @everyone if none of them is known. */
     model::RoleDef topRoleOf(const QVector<quint64>& held) const {
         return model::topRole(roles_, held, held.contains(model::kOwnerRoleId));
     }
 
-    /**
-     * @brief The position of the highest role among a set.
-     * @param held Role ids some user holds.
-     * @return The position; kOwnerPosition for the owner.
-     */
+    /** @brief The position of the highest role among a set. @return The position; kOwnerPosition for the owner. */
     int topPositionOf(const QVector<quint64>& held) const {
         return model::topPosition(roles_, held, held.contains(model::kOwnerRoleId));
     }
@@ -463,42 +340,21 @@ public:
     /** @return The logged-in account's top position. */
     int topPosition() const { return topPositionOf(user_.roles()); }
 
-    /**
-     * @brief Whether the logged-in account may act on another, on hierarchy grounds.
-     * @param theirRoles The other account's roles.
-     * @return true if canTarget allows it.
-     */
+    /** @brief Whether the logged-in account may act on another, on hierarchy grounds. @return true if canTarget allows it. */
     bool outranks(const QVector<quint64>& theirRoles) const {
         return model::canTarget(topPosition(), isOwner(), topPositionOf(theirRoles), theirRoles.contains(model::kOwnerRoleId));
     }
 
-    /**
-     * @brief Whether the logged-in account may manage or assign a role.
-     * @param role The role.
-     * @return true if it is below the account's top and not the owner role.
-     */
+    /** @brief Whether the logged-in account may manage or assign a role. */
     bool canManage(const model::RoleDef& role) const { return model::canManageRole(topPosition(), isOwner(), role); }
 
-    /**
-     * @brief Whether the logged-in account may give or take a member's roles at all.
-     *
-     * As the server decides it: Manage Roles, and a top role above the
-     * member's, unless the member is the account itself.
-     *
-     * @param userId The member.
-     * @param theirRoles The roles they hold.
-     * @return true if some of their roles may change.
-     */
+    /** @brief Whether the logged-in account may give or take a member's roles at all. @return true if some of their roles may change. */
     bool mayChangeRolesOf(quint64 userId, const QVector<quint64>& theirRoles) const {
         if (!can(model::ManageRoles)) return false;
         return static_cast<qint64>(userId) == user_.userId() || outranks(theirRoles);
     }
 
-    /**
-     * @brief Whether the logged-in account may take a role from a member whose roles it may change.
-     * @param role The role.
-     * @return true for a role that can be held and is below the account's top.
-     */
+    /** @brief Whether the logged-in account may take a role from a member whose roles it may change. */
     bool mayTake(const model::RoleDef& role) const { return model::isAssignable(role) && canManage(role); }
 
     /**
@@ -515,15 +371,7 @@ public:
         return mayTake(role) && model::canGrant(serverPermissions(), role.permissions);
     }
 
-    /**
-     * @brief Whether the logged-in account may open the server settings' Members page.
-     *
-     * Any permission something there needs will do: to kick, ban, delete
-     * accounts, give roles or see account ids. Whoever may is a moderator,
-     * and sees the moderators' extras elsewhere too.
-     *
-     * @return true if signed in and holding one of them.
-     */
+    /** @brief Whether the logged-in account may open the server settings' Members page. */
     bool mayOpenMembersPage() const {
         return isAuthenticated() && (can(model::KickMembers) || can(model::BanMembers) || can(model::DeleteAccounts)
                                      || can(model::ManageRoles) || can(model::ViewAccountIds));
@@ -531,97 +379,49 @@ public:
 
     // --- DM ephemeral conversation state ---------------------------------------
 
-    /**
-     * @brief Every in-memory-only message cached for one ephemeral session.
-     * @param peerUserId The conversation's peer.
-     * @return The cached messages, oldest first.
-     */
+    /** @brief Every in-memory-only message cached for one ephemeral session. @return The cached messages, oldest first. */
     QList<model::Message> ephemeralMessages(const QString& peerUserId) const;
 
-    /**
-     * @brief Appends a message to a peer's ephemeral cache.
-     * @param peerUserId The conversation's peer.
-     * @param message The message to cache.
-     */
+    /** @brief Appends a message to a peer's ephemeral cache. */
     void appendEphemeralMessage(const QString& peerUserId, const model::Message& message);
 
-    /**
-     * @brief Mutates one cached message in place.
-     * @param peerUserId The conversation's peer.
-     * @param messageId The message to change.
-     * @param mutator Applied to the first message with a matching id.
-     */
+    /** @brief Mutates one cached message in place. */
     void updateEphemeralMessage(const QString& peerUserId, const QString& messageId,
                                  const std::function<void(model::Message&)>& mutator);
 
-    /**
-     * @brief Drops all cached ephemeral messages for a peer.
-     * @param peerUserId The conversation's peer.
-     */
+    /** @brief Drops all cached ephemeral messages for a peer. */
     void clearEphemeralMessages(const QString& peerUserId);
 
     // --- DM pending-outgoing-request mode ---------------------------------------
 
-    /**
-     * @brief Whether a mode is stored for an outgoing request.
-     * @param peerUserId The peer the request went to.
-     * @return true if a request is pending for them.
-     */
+    /** @brief Whether a mode is stored for an outgoing request. @return true if a request is pending for them. */
     bool hasPendingOutgoingDmMode(const QString& peerUserId) const;
 
-    /**
-     * @brief The mode an outgoing request asked for.
-     * @param peerUserId The peer the request went to.
-     * @return true if it asked for an ephemeral conversation.
-     */
+    /** @brief The mode an outgoing request asked for. @return true if it asked for an ephemeral conversation. */
     bool pendingOutgoingDmMode(const QString& peerUserId) const;
 
-    /**
-     * @brief Records the mode of an outgoing request.
-     * @param peerUserId The peer the request went to.
-     * @param ephemeral true if it asked for an ephemeral conversation.
-     */
+    /** @brief Records the mode of an outgoing request. */
     void setPendingOutgoingDmMode(const QString& peerUserId, bool ephemeral);
 
-    /**
-     * @brief Reads and removes the stored mode.
-     * @param peerUserId The peer the request went to.
-     * @return The mode, or false if none was stored.
-     */
+    /** @brief Reads and removes the stored mode. @return The mode, or false if none was stored. */
     bool takePendingOutgoingDmMode(const QString& peerUserId);
 
-    /**
-     * @brief Forgets an outgoing request's mode.
-     * @param peerUserId The peer the request went to.
-     */
+    /** @brief Forgets an outgoing request's mode. */
     void clearPendingOutgoingDmMode(const QString& peerUserId);
 
     // --- Lifecycle ------------------------------------------------------------
 
-    /**
-     * @brief Drops all session state and scrubs what can be scrubbed.
-     *
-     * Emits @ref cleared last, so handlers observe a fully logged-out session.
-     */
+    /** @brief Drops all session state and scrubs what can be scrubbed. */
     void clear();
 
 signals:
-    /**
-     * @brief The logged-in account changed.
-     * @param user The account now logged in.
-     */
+    /** @brief The logged-in account changed. */
     void userChanged(const synapsys::model::User& user);
 
-    /**
-     * @brief A different channel was selected.
-     * @param channelId The channel now open, or 0 for none.
-     */
+    /** @brief A different channel was selected. @p channelId: The channel now open, or 0 for none. */
     void currentChannelChanged(quint64 channelId);
 
-    /**
-     * @brief A different DM conversation was selected.
-     * @param peerUserId The peer now on screen, empty for none.
-     */
+    /** @brief A different DM conversation was selected. @p peerUserId: The peer now on screen, empty for none. */
     void currentDmPeerChanged(const QString& peerUserId);
 
     /** @brief A different personal notebook is on screen; empty for none. */

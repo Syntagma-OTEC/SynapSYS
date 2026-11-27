@@ -21,7 +21,6 @@ namespace synapsys::ui {
     inline constexpr int kCrossFadeMs = 180;
 
     /**
-     * @class CrossFade
      * @brief Fades a widget from how it looked when this was made to how it looks when this goes.
      *
      * Made just before the widget changes what it shows, it takes a picture;
@@ -32,18 +31,14 @@ namespace synapsys::ui {
      * changed. The cover takes no input.
      *
      * @code
-     *     {
-     *         CrossFade fade(stack);
-     *         stack->setCurrentWidget(next);
-     *     }
+     * {
+     * CrossFade fade(stack);
+     * stack->setCurrentWidget(next);
+     * }
      * @endcode
      */
     class CrossFade {
     public:
-        /**
-         * @param host The widget whose content is about to change.
-         * @param ms How long the fade takes.
-         */
         explicit CrossFade(QWidget* host, int ms = kCrossFadeMs);
 
         /** @brief Starts the fade over whatever @p host now shows. */

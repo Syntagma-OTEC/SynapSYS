@@ -33,10 +33,7 @@ namespace synapsys::controller {
     class NotificationController;
     class UiController;
 
-    /**
-     * @class InboxController
-     * @brief Asks for the inbox, fills its panel, counts what is new and jumps to a card's message.
-     */
+    /** @brief Asks for the inbox, fills its panel, counts what is new and jumps to a card's message. */
     class InboxController : public QObject {
         Q_OBJECT
 

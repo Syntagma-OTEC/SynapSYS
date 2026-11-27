@@ -16,10 +16,7 @@ class QLineEdit;
 class QPushButton;
 class QSpinBox;
 
-/**
- * @class AvailabilityPollDialog
- * @brief Asking when people are free.
- */
+/** @brief Asking when people are free. */
 class AvailabilityPollDialog : public QDialog {
     Q_OBJECT
 public:
@@ -36,9 +33,6 @@ public:
         Closes  closes = Closes::AfterLastDay;
     };
 
-    /**
-     * @param replacing Whether a poll that is still open will be replaced by this one: said, before it is.
-     */
     explicit AvailabilityPollDialog(bool replacing, QWidget* parent = nullptr);
 
     Values values() const;

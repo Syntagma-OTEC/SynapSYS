@@ -2,11 +2,6 @@
  * @file ForumView.h
  * @brief A forum's list of posts: search, tags to filter by, an order, and a row per post.
  * @author SashexSRB
- *
- * Each row says a post's title, whether it is solved, the start of what it
- * says, its tags and author, and on the right how many replies it has and
- * when it last had one. Pinned posts come first and say so. The view holds
- * only what it is given; ForumController asks the server and fills it.
  */
 
 #pragma once
@@ -30,10 +25,7 @@ class QTimer;
 class QToolButton;
 class ForumListModel;
 
-/**
- * @class ForumView
- * @brief Lists a forum's posts, and says how the reader wants them filtered and ordered.
- */
+/** @brief Lists a forum's posts, and says how the reader wants them filtered and ordered. */
 class ForumView : public QFrame {
     Q_OBJECT
 public:
@@ -54,10 +46,7 @@ public:
 
     explicit ForumView(QWidget* parent = nullptr);
 
-    /**
-     * @brief The forum's tags, to filter by: ids and names, in order.
-     *        The one chosen stays chosen while the forum still has it.
-     */
+    /** @brief The forum's tags, to filter by: ids and names, in order. The one chosen stays chosen while the forum still has it. */
     void setTags(const QVector<QPair<QString, QString>>& tags);
 
     /** @return The tag to filter by; empty for all. */
