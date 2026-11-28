@@ -672,6 +672,55 @@ private slots:
                                                      .arg(alice.userId)), 0, 8000);
     }
 
+    void profilesCarryWhatThePersonShares() {
+        REQUIRE_ALL();
+        QString why;
+
+        Account alice, carol, bob;
+        QVERIFY(sideA_->registerAccount(QStringLiteral("alice"), &alice));
+        QVERIFY(sideA_->registerAccount(QStringLiteral("carol"), &carol));
+        QVERIFY(sideB_->registerAccount(QStringLiteral("bob"), &bob));
+        ProtocolClient a0, c0, b0;
+        QVERIFY2(sideA_->connect(a0, alice, 0, &why), qPrintable(why));
+        QVERIFY2(sideA_->connect(c0, carol, 0, &why), qPrintable(why));
+        QVERIFY2(sideB_->connect(b0, bob, 0, &why), qPrintable(why));
+        for (auto* c : { &a0, &c0, &b0 }) c->collect(400);
+        // Carol shows nobody there from the start (a change of it would take her one change in five minutes).
+        QVERIFY(ask(c0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"profile", "nobody"} }).status == 0);
+        QVERIFY(establish(a0, alice, b0, bob, hexA_, hexB_));
+        QVERIFY(establish(c0, carol, b0, bob, hexA_, hexB_));
+
+        // Shared, as by default: bio, status and banner go with alice's profile; the banner by its hash, to bob only.
+        b0.forget();
+        Frame f = ask(a0, MAGIC_UPDATE, MAGIC_UPDATE_RESPONSE, { {"bio", QStringLiteral("Makes benches")}, {"customStatus", QStringLiteral("At the workshop")},
+                                                                 {"banner", QString::fromLatin1(kTinyPng)} });
+        QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
+        Frame changed;
+        QVERIFY2(awaitWhere(b0, MAGIC_PLEXUS_PROFILE_CHANGED, [&](const QJsonObject& o) {
+            return o.value("userId").toString() == alice.userId && o.value("bio").toString() == QLatin1String("Makes benches");
+        }, &changed, 15000), "bob was not told alice's bio");
+        QCOMPARE(changed.payload.value("customStatus").toString(), QStringLiteral("At the workshop"));
+        const QString banner = changed.payload.value("bannerHash").toString();
+        QCOMPARE(banner.size(), 64);
+        f = ask(b0, MAGIC_PLEXUS_PROFILES_FETCH, MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE, { {"server", hexA_}, {"userIds", QJsonArray{ alice.userId }} });
+        QCOMPARE(f.payload.value("profiles").toArray().first().toObject().value("bannerHash").toString(), banner);
+        f = ask(b0, MAGIC_AVATAR_REQUEST, MAGIC_AVATAR_RESPONSE, { {"hashes", QJsonArray{ banner }} });
+        QVERIFY2(!f.payload.value("avatars").toObject().value(banner).toString().isEmpty(), qPrintable(describe(f.payload)));
+        f = ask(*adminB_, MAGIC_AVATAR_REQUEST, MAGIC_AVATAR_RESPONSE, { {"hashes", QJsonArray{ banner }} });
+        QVERIFY(!f.payload.value("avatars").toObject().contains(banner));
+
+        // Nobody: carol's name still goes, her bio, status and banner do not.
+        b0.forget();
+        f = ask(c0, MAGIC_UPDATE, MAGIC_UPDATE_RESPONSE, { {"displayName", QStringLiteral("Carol There")}, {"bio", QStringLiteral("Paints")},
+                                                          {"banner", QString::fromLatin1(kTinyPng)} });
+        QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
+        QVERIFY2(awaitWhere(b0, MAGIC_PLEXUS_PROFILE_CHANGED, [&](const QJsonObject& o) {
+            return o.value("userId").toString() == carol.userId && o.value("displayName").toString() == QLatin1String("Carol There");
+        }, &changed, 15000), "bob was not told carol's name");
+        QVERIFY2(!changed.payload.contains("bio") && !changed.payload.contains("customStatus") && !changed.payload.contains("bannerHash"),
+                 qPrintable(describe(changed.payload)));
+    }
+
     void aMembersBlockDropsWhatThePersonSendsWithoutAWord() {
         REQUIRE_ALL();
         QString why;
