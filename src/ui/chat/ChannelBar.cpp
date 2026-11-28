@@ -1032,7 +1032,7 @@ void ChannelBar::paintEvent(QPaintEvent* event) {
                             { { { hubName_, {} }, { hubHost_, { hubHost_, hubHostKey_, {}, hubHostIcon_ } } } });
         } else if (carried) {
             paintPlexusLine(p, *this, line + 1 + kSeparatorGap, right, QCoreApplication::translate("ChannelBar", "label.carriedBy"),
-                            { { { carriedHome_, synapsys::ui::servericon::linked(carriedHome_) },
+                            { { { carriedHome_, synapsys::ui::servericon::own() },
                                 { carriedAlias_, synapsys::ui::servericon::linked(carriedAlias_) } } });
         } else if (noted) {
             // The note in what is left, muted.

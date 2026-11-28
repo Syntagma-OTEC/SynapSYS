@@ -65,7 +65,7 @@ void DmConversationsDelegate::paintRow(QPainter* painter, const QStyleOptionView
     synapsys::ui::PersonFace face = remote ? synapsys::ui::personpicture::linked(name, serverOf_ ? serverOf_(peer) : QString(), pictureOf_ ? pictureOf_(peer) : QString())
                                            : synapsys::ui::PersonFace{ name, index.data(DmConversationsModel::PeerAvatarRole).toString(), {}, {} };
     if (!remote) face.presence = UsersTreeModel::markFor(presence);
-    synapsys::ui::personpicture::paint(painter, avatarRect, face, kBadge, synapsys::theme::ThemeColors::instance().color(QStringLiteral("bg-panel")));
+    synapsys::ui::personpicture::paint(painter, avatarRect, face, kBadge);
 
     QFont nameFont = option.font;
     nameFont.setWeight(unread > 0 ? QFont::Bold : QFont::Medium);

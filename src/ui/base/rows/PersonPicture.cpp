@@ -37,25 +37,35 @@ int reach(int badge) {
     return badge > 0 ? std::max(2, (badge + 2) / 5) : 0;
 }
 
-void paint(QPainter* painter, const QRect& box, const PersonFace& face, int badge, const QColor& ring) {
+void paint(QPainter* painter, const QRect& box, const PersonFace& face, int badge) {
     const QPixmap picture = avatar::of(face.name, face.picture, box.width(), false, face.pictureKey);
     if (face.presence != PresenceAvatar::Mark::None) {
         const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
         PresenceAvatar::paint(painter, box, picture, face.presence, ratio);
         return;
     }
-    painter->drawPixmap(box, picture);
-    if (face.server.name.isEmpty()) return;
+    if (face.server.name.isEmpty()) return painter->drawPixmap(box, picture);
 
+    // The gap round the server's square is cut out of the picture, as a presence dot's is: whatever is behind shows through.
     const int out = reach(badge);
+    const qreal radius = badge >= 22 ? 6 : badge >= 18 ? 5 : 4, gap = badge >= 22 ? 3 : 2;
     const QRectF place(box.right() + 1 + out - badge, box.bottom() + 1 + out - badge, badge, badge);
-    servericon::paint(painter, place, face.server, badge >= 22 ? 6 : badge >= 18 ? 5 : 4, ring, badge >= 22 ? 3 : 2);
+    QPixmap cut = picture;
+    {
+        QPainter p(&cut);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setCompositionMode(QPainter::CompositionMode_Clear);
+        p.setPen(Qt::NoPen);
+        p.setBrush(Qt::black);
+        p.drawRoundedRect(place.translated(-box.topLeft()).adjusted(-gap, -gap, gap, gap), radius + gap / 2, radius + gap / 2);
+    }
+    painter->drawPixmap(box, cut);
+    servericon::paint(painter, place, face.server, radius);
 }
 
 }
 
-PersonPicture::PersonPicture(int side, int badge, const QString& ringRole, QWidget* parent)
-    : QWidget(parent), side_(side), badge_(badge), ringRole_(ringRole) {
+PersonPicture::PersonPicture(int side, int badge, QWidget* parent) : QWidget(parent), side_(side), badge_(badge) {
     setFixedSize(sizeHint());
     setAttribute(Qt::WA_TranslucentBackground, true);
     connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { update(); });
@@ -74,7 +84,7 @@ QSize PersonPicture::sizeHint() const {
 void PersonPicture::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
-    personpicture::paint(&p, QRect(0, 0, side_, side_), face_, badge_, theme::ThemeColors::instance().color(ringRole_));
+    personpicture::paint(&p, QRect(0, 0, side_, side_), face_, badge_);
 }
 
 namespace {

@@ -1,4 +1,5 @@
 #include "DmCallController.h"
+#include "src/controllers/dm/DmNames.h"
 
 #include "src/controllers/session/AppLockController.h"
 #include "VoiceController.h"
@@ -244,7 +245,7 @@ void DmCallController::connectSignals() {
                 closeCompare();
                 return;
             }
-            page_->dmCallPanel()->comparePanel()->open(nameOf(call_.peer), compareWords_, compareAsked_);
+            page_->dmCallPanel()->comparePanel()->open(dmnames::onServer(call_.peer, members_), compareWords_, compareAsked_);
             refresh();
             return;
         }
@@ -635,7 +636,7 @@ void DmCallController::toggleCompare() {
 
     compareOpen_ = true;
     compareAsked_ = false;
-    page_->dmCallPanel()->comparePanel()->open(nameOf(call_.peer), compareWords_, false);
+    page_->dmCallPanel()->comparePanel()->open(dmnames::onServer(call_.peer, members_), compareWords_, false);
     refresh();
 }
 
@@ -647,7 +648,7 @@ void DmCallController::onVerifyCall(const QString& from, const QString& nonce) {
     compareNonce_ = nonce;
     compareOpen_ = true;
     compareAsked_ = true;
-    page_->dmCallPanel()->comparePanel()->open(nameOf(call_.peer), compareWords_, true);
+    page_->dmCallPanel()->comparePanel()->open(dmnames::onServer(call_.peer, members_), compareWords_, true);
     refresh();
 }
 
@@ -733,13 +734,7 @@ void DmCallController::onVoiceRefused(const QString& peer, const QString& error,
 // --- What is shown ------------------------------------------------------------------
 
 QString DmCallController::nameOf(const QString& key) const {
-    // Someone on a linked server: "name@alias" as their server told it.
-    if (peers::isRemote(key)) {
-        const QString shown = network::PlexusPeersStore::instance().shownName(key);
-        return shown.isEmpty() ? text("label.callSomeone") : shown;
-    }
-    const QString shown = members_->shownNameOf(key.toULongLong());
-    return shown.isEmpty() ? text("label.callSomeone") : shown;
+    return dmnames::shown(key, members_);
 }
 
 void DmCallController::picturesChanged() {

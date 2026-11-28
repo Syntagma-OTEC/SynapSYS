@@ -48,7 +48,7 @@ void MemberItemDelegate::paintRow(QPainter* painter, const QStyleOptionViewItem&
     const QString username = index.data(AdminUserModel::UsernameRole).toString();
     const int ax = row.left() + 8;
     synapsys::ui::personpicture::paint(painter, QRect(ax, row.center().y() - kAvatar / 2, kAvatar, kAvatar),
-                                       { username, index.data(AdminUserModel::AvatarRole).toString(), {}, {}, markOf(banned, online) }, 0, QColor());
+                                       { username, index.data(AdminUserModel::AvatarRole).toString(), {}, {}, markOf(banned, online) }, 0);
 
     const int tx = ax + kAvatar + 10;
     const int room = row.right() - 10 - tx;

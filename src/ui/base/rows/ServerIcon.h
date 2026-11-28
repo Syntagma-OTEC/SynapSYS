@@ -47,9 +47,8 @@ namespace synapsys::ui {
         /** @return The color a server is drawn on in a hub: one of eight, picked by its key, alike on every client. */
         QColor hubColor(const QByteArray& serverKey);
 
-        /** @brief Paints @p face into @p box with @p radius corners, inside an optional @p ring of @p ringWidth. */
-        void paint(QPainter* painter, const QRectF& box, const ServerFace& face, qreal radius, const QColor& ring = QColor(),
-                   qreal ringWidth = 0);
+        /** @brief Paints @p face into @p box with @p radius corners. */
+        void paint(QPainter* painter, const QRectF& box, const ServerFace& face, qreal radius);
 
         /** @return @p face as a pixmap @p size across; @p ratio 0 is the app's. */
         QPixmap pixmap(const ServerFace& face, int size, qreal radius, qreal ratio = 0);

@@ -140,9 +140,8 @@ void PlexusUiController::connectSignals() {
             const QString peer = session_->currentDmPeerId();
             if (!network::peer::isRemoteNumber(id) || !network::peer::isRemote(peer) || network::peer::numericId(peer) != id)
                 return std::nullopt;
-            // Their display name, always beside name@alias: a display name alone could be anyone's.
-            return UiMessageDelegate::RemoteAuthor{ nameShown(peer), network::PlexusPeersStore::instance().shownName(peer),
-                                                    aliasOf(peer), pictureHashOf(peer), false, {}, {}, {} };
+            return UiMessageDelegate::RemoteAuthor{ network::PlexusPeersStore::instance().personName(peer), aliasOf(peer),
+                                                    pictureHashOf(peer), false, {}, {}, {} };
         });
         delegate->setSendLine([this](const QModelIndex& index) {
             UiMessageDelegate::SendLineView view;
@@ -315,7 +314,7 @@ void PlexusUiController::refreshRequests() {
     // A linked server's person's display name and picture; their card still says name@alias under it.
     for (plexusui::RequestRow& row : rows) {
         if (!row.remote) continue;
-        row.name = nameShown(row.peer);
+        row.name = network::PlexusPeersStore::instance().personName(row.peer);
         row.pictureHash = network::PlexusPeersStore::instance().profileOf(row.peer).avatarHash;
     }
     page->requestsView()->setHome(homeName());
@@ -354,7 +353,7 @@ void PlexusUiController::refreshConversation() {
         if (model->item(row)->data(DmConversationsModel::PeerUserIdRole).toString() == peer)
             verified = model->item(row)->data(DmConversationsModel::VerifiedRole).toBool();
     const network::PlexusPeersStore::Profile shared = network::PlexusPeersStore::instance().profileOf(peer);
-    profile_->setPerson(nameShown(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified, shared.avatarHash);
+    profile_->setPerson(network::PlexusPeersStore::instance().personName(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified, shared.avatarHash);
     profile_->setAbout(shared.bio, shared.customStatus, shared.bannerHash);
     profile_->setActions(plexusui::copyLinkOffered(true, network::peer::isUnanswered(peer), verified),
                          plexusui::blockButton(true, network::BlockedUsers::instance().isBlocked(peer)) == plexusui::BlockButton::Unblock,
@@ -403,14 +402,6 @@ void PlexusUiController::repaintPictures() {
     repaintAll(page->messagesList());
     repaintAll(profile_);
     repaintAll(dialog_.data());
-}
-
-QString PlexusUiController::nameShown(const QString& peer) {
-    const network::PlexusPeersStore& store = network::PlexusPeersStore::instance();
-    const QString display = store.profileOf(peer).displayName;
-    if (!display.isEmpty()) return display;
-    const QString name = store.nameOf(peer);
-    return name.isEmpty() ? QLatin1Char('#') + network::peer::userIdOf(peer) : name;
 }
 
 QString PlexusUiController::pictureHashOf(const QString& peer) {

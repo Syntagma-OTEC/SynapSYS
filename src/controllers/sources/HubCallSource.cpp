@@ -174,19 +174,16 @@ void HubCallSource::nameFaces(const model::Place& place, QVector<CallFace>& face
     QHash<quint64, hubwire::CallMember> byNumber;
     for (const auto& [n, m] : numbered(hp)) byNumber.insert(n, m);
 
-    // Only what a verified card says; another server's people as name@alias.
+    // Only what a verified card says; another server's people with their server's badge, as a message's author.
     const QString ownFp = hubs_->ownFingerprint();
     bool unknown = false;
     for (CallFace& f : faces) {
         const hubwire::CallMember m = byNumber.value(f.userId);
         const Card* card = hubs_->card(place.hubId, m.fp, m.userId);
-        const QString base = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : QString();
-        if (base.isEmpty()) {
-            f.name = wordsOf("VoiceViewController", "label.voiceSomeone");
-            unknown = true;
-        } else {
-            f.name = m.fp == ownFp ? base : base + QLatin1Char('@') + hubs_->serverName(place.hubId, m.fp);
-        }
+        unknown = unknown || !card;
+        f.name = card ? hubs_->nameOf(place.hubId, m.fp, m.userId) : wordsOf("VoiceViewController", "label.voiceSomeone");
+        if (card && m.fp != ownFp)
+            f.server = { hubs_->serverName(place.hubId, m.fp), hubs_->serverKeyOf(place.hubId, m.fp), {}, hubs_->serverIconOf(place.hubId, m.fp) };
         f.username = card ? card->username : f.name;
         if (!card || card->avatarHash.isEmpty()) continue;
         f.avatar = utils::AvatarStore::instance().get(card->avatarHash);

@@ -89,7 +89,7 @@ FriendPanel::FriendPanel(QWidget* parent) : QFrame(parent) {
     v->setSpacing(12);
 
     // The picture, 64 px with their server's badge (22 px); the name; the address and since when.
-    picture_ = new synapsys::ui::PersonPicture(64, 22, QStringLiteral("bg-panel"), content);
+    picture_ = new synapsys::ui::PersonPicture(64, 22, content);
     v->addWidget(picture_, 0, Qt::AlignLeft);
     auto* who = new QVBoxLayout;
     who->setSpacing(2);
@@ -202,8 +202,7 @@ void FriendPanel::commitNickname() {
 void FriendPanel::refresh() {
     const bool local = synapsys::ui::friends::isLocal(friend_);
     const QString addr = synapsys::ui::friends::address(friend_);
-    // The panel names them as they call themselves (the board's "Juno"); the nickname is in its field under it.
-    const QString shown = look_.displayName.isEmpty() ? friend_.username : look_.displayName;
+    const QString shown = synapsys::ui::friends::shownName(friend_, look_);
     // The name they are shown by; the address after it, and since when (one call: names stay names).
     picture_->setPerson({ friend_.username.isEmpty() ? addr : friend_.username, look_.picture, look_.pictureKey,
                           synapsys::ui::servericon::linked(local ? QString() : (friend_.alias.isEmpty() ? QStringLiteral("?") : friend_.alias)),

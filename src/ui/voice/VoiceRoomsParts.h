@@ -17,6 +17,7 @@ namespace {
     constexpr int kPersonIndent = 50;
     constexpr int kFace = 22;
     constexpr int kStateIcon = 15;
+    constexpr int kBadge = 14;         ///< A linked server's badge after a name.
     constexpr int kAddHeight = 34;      ///< 32 and the 2 above it.
     constexpr int kBannerHeight = 48;   ///< 40 and 4 above and below.
 

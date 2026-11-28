@@ -18450,10 +18450,6 @@ Reached at %2</translation>
             <translation>Could not change the block</translation>
         </message>
         <message>
-            <source>label.thisPerson</source>
-            <translation>this person</translation>
-        </message>
-        <message>
             <source>messageBox.blockRemote.body</source>
             <translation>Blocking is silent: %1 is not told, and later messages from %2 are dropped on %3. To stop a whole server, ask your server&apos;s operator.</translation>
         </message>
@@ -20969,10 +20965,6 @@ Reached at %2</translation>
         <message>
             <source>label.callAcceptLeaves</source>
             <translation>Accepting leaves %1</translation>
-        </message>
-        <message>
-            <source>label.callSomeone</source>
-            <translation>Someone</translation>
         </message>
         <message>
             <source>label.callQualityAuto</source>
@@ -24153,6 +24145,10 @@ Reached at %2</translation>
         <message>
             <source>label.oldServerKey</source>
             <translation>%1 · old key</translation>
+        </message>
+        <message>
+            <source>label.personOnServer</source>
+            <translation>%1 on %2</translation>
         </message>
     </context>
     <context>

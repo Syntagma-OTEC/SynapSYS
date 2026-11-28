@@ -389,7 +389,7 @@ quint64 HubMessageSource::authorOf(const QString& key, const QString& fp, const 
     const QString username = card ? card->username : QLatin1Char('#') + userId;
     UiMessageDelegate::RemoteAuthor a;
     a.hub = true;
-    a.name = card && !card->displayName.isEmpty() ? card->displayName : username;
+    a.name = hubs_->nameOf(key, fp, userId);
     a.pictureHash = card ? card->avatarHash : QString();
     if (!fp.isEmpty()) {
         a.server = hubs_->serverName(key, fp);

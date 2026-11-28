@@ -1,4 +1,5 @@
 #include "DmMessageController.h"
+#include "DmNames.h"
 #include "src/crypto/SecretWipe.h"
 #include "src/model/Expressions.h"
 
@@ -367,23 +368,6 @@ QString DmMessageController::ownUserId() const {
     return QString::number(session_->user().userId());
 }
 
-QString DmMessageController::usernameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    // The roster keeps its members by id: a lookup, not a walk over every row.
-    const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
-    return name.isEmpty() ? userId : name;
-}
-
-QString DmMessageController::shownNameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    // For what is only shown: lists, the bar above a conversation, its events.
-    // Questions about who someone is name them by username, which nobody else can wear.
-    const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
-    return shown.isEmpty() ? usernameForUserId(userId) : shown;
-}
-
 QString DmMessageController::previewOf(const QString& plaintext) const {
     return MessageDocument::plainExcerpt(plaintext, [this](quint64 id) {
         return uiController_->getMessageModel()->nameForUserId(id);
@@ -505,9 +489,9 @@ void DmMessageController::recordEvent(const QString& peerUserId, Event event, bo
     const QDateTime now = QDateTime::currentDateTime();
     const QString ownUserId = QString::number(session_->user().userId());
     // A server's key change names the server (its alias, in target), not the person.
-    const QString text = event == Event::Call ? callLineText(target, byMe, shownNameForUserId(peerUserId))
+    const QString text = event == Event::Call ? callLineText(target, byMe, dmnames::shown(peerUserId, uiController_->getUsersTreeModel()))
                        : event == Event::ServerKeyChanged ? eventText(event, byMe, target)
-                                                          : eventText(event, byMe, shownNameForUserId(peerUserId));
+                                                          : eventText(event, byMe, dmnames::shown(peerUserId, uiController_->getUsersTreeModel()));
 
     // A notice of a pin leads to what was pinned; a call's line carries how it went; a device line, which way.
     auto shown = [&] {
@@ -760,7 +744,7 @@ void DmMessageController::recordCall(const QString& peerUserId, const QString& o
     recordEvent(peerUserId, Event::Call, byMe, state.keepOutgoing && state.keepIncoming, outcome);
 
     // A missed call shows in the list as anything new does.
-    const QString line = callLineText(outcome, byMe, shownNameForUserId(peerUserId));
+    const QString line = callLineText(outcome, byMe, dmnames::shown(peerUserId, uiController_->getUsersTreeModel()));
     const bool missed = outcome == QLatin1String("missed") || outcome.startsWith(QLatin1String("unavailable:"));
     emit lastMessagePreviewChanged(peerUserId, line, missed && peerUserId != session_->currentDmPeerId());
 }
@@ -1108,7 +1092,7 @@ void DmMessageController::fail(Outgoing out, const QString& reason) {
                     return;
                 }
                 const QString title = QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title");
-                const QString text = self->notSentText(reason, true, self->shownNameForUserId(out.peer));
+                const QString text = self->notSentText(reason, true, dmnames::shown(out.peer, self->uiController_->getUsersTreeModel()));
 
                 // Nothing to try again: said, and taken back.
                 if (!retryable(reason)) {
@@ -1146,7 +1130,7 @@ void DmMessageController::fail(Outgoing out, const QString& reason) {
         }
         case OutgoingKind::Control:
             prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
-                           notSentText(reason, false, shownNameForUserId(peer)));
+                           notSentText(reason, false, dmnames::shown(peer, uiController_->getUsersTreeModel())));
             break;
         case OutgoingKind::Call:
         case OutgoingKind::Own:
@@ -1370,7 +1354,7 @@ void DmMessageController::requestHistoryMode(const QString& peerUserId, bool kee
     if (step.pending) {
         prompts_->info(QCoreApplication::translate("DmMessageController", "messageBox.historyRequestPending.title"),
                        QCoreApplication::translate("DmMessageController", "messageBox.historyRequestPending.body")
-                           .arg(usernameForUserId(peerUserId)));
+                           .arg(dmnames::shown(peerUserId, uiController_->getUsersTreeModel())));
         return;
     }
 
@@ -1407,7 +1391,7 @@ void DmMessageController::onControl(const QString& fromUserId, DmControl::Kind k
         qWarning() << "DM: could not record the agreement with" << fromUserId << "-" << e.what();
     }
 
-    const QString peerName = shownNameForUserId(fromUserId);
+    const QString peerName = dmnames::shown(fromUserId, uiController_->getUsersTreeModel());
     if (step.event == Event::RequestedOn || step.event == Event::RequestedOff || step.event == Event::Exported)
         emit lastMessagePreviewChanged(fromUserId, eventText(step.event, false, peerName),
                                        fromUserId != session_->currentDmPeerId());
@@ -1483,7 +1467,7 @@ void DmMessageController::askHistoryQuestion(const QString& peerUserId, bool kee
     }
 
     // A question names the person by username, which nobody else can wear.
-    const QString askedBy = usernameForUserId(peerUserId);
+    const QString askedBy = dmnames::onServer(peerUserId, uiController_->getUsersTreeModel());
     const bool yes = prompts_->confirm(
         QCoreApplication::translate("DmMessageController", keep ? "messageBox.historyOnRequest.title"
                                                                  : "messageBox.historyOffRequest.title"),
@@ -1915,7 +1899,7 @@ void DmMessageController::onPeerMessage(const QString& fromUserId, bool keepBit,
     const bool keep = keepBit && state.keepIncoming && !historyUnreadable;
     noteKeepBit(fromUserId, keepBit, state.keepIncoming);
 
-    QString displayName = usernameForUserId(fromUserId);
+    QString displayName = dmnames::username(fromUserId, uiController_->getUsersTreeModel());
     Message msg(displayName, plaintext, QDateTime::fromMSecsSinceEpoch(timestampMs));
     msg.setId(id);
     msg.setUserId(network::peer::numericId(fromUserId));
@@ -1944,7 +1928,7 @@ void DmMessageController::onPeerMessage(const QString& fromUserId, bool keepBit,
     const bool seen = isActive && QGuiApplication::applicationState() == Qt::ApplicationActive;
     emit lastMessagePreviewChanged(fromUserId, previewOf(plaintext), !seen);
     emit messageArrived(fromUserId, id, timestampMs, seen);
-    if (!seen) emit directMessageArrived(fromUserId, displayName);
+    if (!seen) emit directMessageArrived(fromUserId, dmnames::shown(fromUserId, uiController_->getUsersTreeModel()));
 
     if (isActive) {
         UiMessageModel* model = uiController_->getMessageModel();
@@ -2169,7 +2153,7 @@ void DmMessageController::noteUnreadableHistory(const QString& peerUserId) {
     unreadableNoticed_.insert(peerUserId);
 
     // Said after this returns: the notice runs its own event loop, and the message is not shown until it is over.
-    const QString name = usernameForUserId(peerUserId);
+    const QString name = dmnames::shown(peerUserId, uiController_->getUsersTreeModel());
     QPointer<DmMessageController> self(this);
     QTimer::singleShot(0, this, [self, name] {
         if (!self) return;

@@ -193,6 +193,9 @@ namespace synapsys::controller {
         /** @return A server's shown name in a hub (D11): this server's name, a linked server's alias here, else the host's alias. */
         QString serverName(const QString& hubKey, const QString& fp) const;
 
+        /** @return How a member is shown: this account's nickname, else their card's display name, else username, else "#id". */
+        QString nameOf(const QString& hubKey, const QString& fp, const QString& userId) const;
+
         /** @return @p words with a hub's mention tokens as plain names, for excerpts: "@name" ("@name@alias" for another server's person), "#channel"; what is not known here as the words a linked server's unknown token gets. */
         QString plainMentions(const QString& hubKey, const QString& words) const;
 

@@ -1,4 +1,5 @@
 #include "DmSessionController.h"
+#include "DmNames.h"
 
 #include <algorithm>
 
@@ -106,7 +107,7 @@ void DmSessionController::restoreConversations() {
         if (waitsForFirst && !pendingOutgoingDmRequests_.contains(peer)) restorePendingFirst(peer);
         const plexusui::RestoredRow row = plexusui::restoredRow(waitsForFirst, quiet);
         if (row == plexusui::RestoredRow::None) continue;
-        emit conversationUpsertRequested(peer, shownNameForUserId(peer),
+        emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()),
                                          row == plexusui::RestoredRow::Pending ? DmConversationsModel::SessionState::Pending
                                                                                : DmConversationsModel::SessionState::Active,
                                          state.ephemeral());
@@ -127,7 +128,7 @@ void DmSessionController::restoreConversations() {
             hiddenHeld_.insert(held.fromUserId);
             continue;
         }
-        emit conversationUpsertRequested(held.fromUserId, shownNameForUserId(held.fromUserId),
+        emit conversationUpsertRequested(held.fromUserId, dmnames::shown(held.fromUserId, uiController_->getUsersTreeModel()),
                                          DmConversationsModel::SessionState::Held, held.ephemeral);
     }
 
@@ -206,7 +207,7 @@ void DmSessionController::showSafetyNumber(const QString& userId) {
         self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
         here(userId), peer.dhPublicKey, peer.signPublicKey);
 
-    const QString peerName = usernameForUserId(userId);
+    const QString peerName = dmnames::onServer(userId, uiController_->getUsersTreeModel());
     auto* dialog = new SafetyNumberDialog(peerName.isEmpty() ? userId : peerName, number, peer.verified, peer.verifiedAtMs);
 
     // Rejected means the user closed without deciding - leave the stored state
@@ -282,7 +283,7 @@ bool DmSessionController::pinVerified(const QString& userId, const QByteArray& d
     }
     try {
         if (!same) {
-            const QString knownAs = usernameForUserId(userId);
+            const QString knownAs = dmnames::username(userId, uiController_->getUsersTreeModel());
             network::DmPeerIdentityStore::pin(accountId, userId, masterKey, dhPublicKey, signPublicKey,
                                               knownAs == userId ? QString() : knownAs);
         }
@@ -324,7 +325,7 @@ void DmSessionController::holdRequest(const QString& fromUserId) {
     finishRequest(fromUserId);
 
     qInfo() << "DM request from" << fromUserId << "held until verified";
-    emit conversationUpsertRequested(fromUserId, shownNameForUserId(fromUserId), DmConversationsModel::SessionState::Held, held.ephemeral);
+    emit conversationUpsertRequested(fromUserId, dmnames::shown(fromUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Held, held.ephemeral);
     emit requestHeld(fromUserId);
 }
 
@@ -394,23 +395,6 @@ void DmSessionController::reportDamagedPeers() {
     }, Qt::QueuedConnection);
 }
 
-QString DmSessionController::usernameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    // The roster keeps its members by id: a lookup, not a walk over every row.
-    const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
-    return name.isEmpty() ? userId : name;
-}
-
-QString DmSessionController::shownNameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    // For what is only shown: lists, the bar above a conversation, its events.
-    // Questions about who someone is name them by username, which nobody else can wear.
-    const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
-    return shown.isEmpty() ? usernameForUserId(userId) : shown;
-}
-
 QString DmSessionController::ownUserId() const {
     return QString::number(session_->user().userId());
 }
@@ -435,7 +419,7 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
         return;
     }
 
-    emit conversationUpsertRequested(targetUserId, shownNameForUserId(targetUserId), DmConversationsModel::SessionState::Pending, ephemeral);
+    emit conversationUpsertRequested(targetUserId, dmnames::shown(targetUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Pending, ephemeral);
     refreshVerifiedBadge(targetUserId);
 
     session_->setPendingOutgoingDmMode(targetUserId, ephemeral);
@@ -460,7 +444,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
         accountId, userId, masterKey, dhPublicKey, signPublicKey);
 
     // The id this name is known under from the roster; the id itself when it has none.
-    const QString knownAs = usernameForUserId(userId);
+    const QString knownAs = dmnames::username(userId, uiController_->getUsersTreeModel());
     const QString name = knownAs == userId ? QString() : knownAs;
 
     reportDamagedPeers();
@@ -511,7 +495,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
     // Legitimate after the peer reinstalls or recovers, and indistinguishable
     // from a server handing us a key it can read. Only the user can tell those
     // apart, so ask, and make the stakes plain.
-    const QString peerName = usernameForUserId(userId);
+    const QString peerName = dmnames::onServer(userId, uiController_->getUsersTreeModel());
     const bool accept = prompts_->confirm(
         QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.title"),
         QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.body")
@@ -946,7 +930,7 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
             } catch (const std::exception& e) {
                 qWarning() << "DM: could not record the conversation with" << fromUserId << "-" << e.what();
             }
-            emit conversationUpsertRequested(fromUserId, shownNameForUserId(fromUserId), DmConversationsModel::SessionState::Active, false);
+            emit conversationUpsertRequested(fromUserId, dmnames::shown(fromUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active, false);
             refreshVerifiedBadge(fromUserId);
         }
         return;
@@ -1044,7 +1028,7 @@ void DmSessionController::onRequestAnsweredElsewhere(const QString& peerUserId, 
     if (!accepted) {
         qInfo() << "DM request from" << peerUserId << "was declined on another device";
         finishRequest(peerUserId);
-        prompts_->withdrawDmRequestQuestion(usernameForUserId(peerUserId));
+        prompts_->withdrawDmRequestQuestion(dmnames::shown(peerUserId, uiController_->getUsersTreeModel()));
         return;
     }
 
@@ -1054,7 +1038,7 @@ void DmSessionController::onRequestAnsweredElsewhere(const QString& peerUserId, 
     socketManager_->requestDmIdentity(peerUserId);
 
     // The question still up here has its answer: it goes, and its no is not sent (see askAboutRequest).
-    prompts_->withdrawDmRequestQuestion(usernameForUserId(peerUserId));
+    prompts_->withdrawDmRequestQuestion(dmnames::shown(peerUserId, uiController_->getUsersTreeModel()));
 }
 
 void DmSessionController::askAboutRequest(const QString& fromUserId, const QByteArray& ephemeralPublicKey,
@@ -1117,7 +1101,7 @@ void DmSessionController::askAboutRequest(const QString& fromUserId, const QByte
         return;
     }
 
-    QString displayName = usernameForUserId(fromUserId);
+    QString displayName = dmnames::onServer(fromUserId, uiController_->getUsersTreeModel());
 
     // One conversation per person. Accepting a request while one is live
     // replaces it, and the server can send one in that person's name: so
@@ -1256,7 +1240,7 @@ void DmSessionController::completeParked(const QString& userId, const QByteArray
     } catch (const std::exception& e) {
         qWarning() << "DM: could not record the conversation with" << userId << "-" << e.what();
     }
-    emit conversationUpsertRequested(userId, shownNameForUserId(userId), DmConversationsModel::SessionState::Active, false);
+    emit conversationUpsertRequested(userId, dmnames::shown(userId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active, false);
     refreshVerifiedBadge(userId);
 }
 
@@ -1350,7 +1334,7 @@ void DmSessionController::onDmIdentityReceived(
         }
         if (!p.silent && keyStore_->signedPrekeyPrivateKey(p.spkKeyId).isEmpty())
             prompts_->warn(QCoreApplication::translate("DmSessionController", "messageBox.dmRequestUnanswerable.title"),
-                QCoreApplication::translate("DmSessionController", "messageBox.dmRequestUnanswerable.body").arg(usernameForUserId(userId)));
+                QCoreApplication::translate("DmSessionController", "messageBox.dmRequestUnanswerable.body").arg(dmnames::shown(userId, uiController_->getUsersTreeModel())));
         return;
     }
 
@@ -1366,7 +1350,7 @@ void DmSessionController::onDmIdentityReceived(
         qWarning() << "DM: could not record the agreement with" << userId << "-" << e.what();
     }
 
-    QString displayName = shownNameForUserId(userId);
+    QString displayName = dmnames::shown(userId, uiController_->getUsersTreeModel());
     emit conversationUpsertRequested(userId, displayName, DmConversationsModel::SessionState::Active, p.ephemeral);
     // A held request's row is there already, and an upsert leaves a row as it is: a conversation now.
     emit conversationSessionStateChanged(userId, DmConversationsModel::SessionState::Active);
@@ -1482,7 +1466,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
 
         // It has one now; any other's is there already (an upsert leaves it as it is).
         if (rowless) {
-            emit conversationUpsertRequested(fromUserId, shownNameForUserId(fromUserId), DmConversationsModel::SessionState::Active,
+            emit conversationUpsertRequested(fromUserId, dmnames::shown(fromUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active,
                                              p.ephemeral);
             refreshVerifiedBadge(fromUserId);
         }
@@ -1512,7 +1496,7 @@ void DmSessionController::adoptAcceptElsewhere(const QString& peer) {
     }
 
     // The row (made now, or kept closed from before) is Active, and this device's own sessions are set up.
-    emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Active, false);
+    emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active, false);
     emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Active);
     emit outgoingRequestAccepted(peer);
     refreshVerifiedBadge(peer);
@@ -1561,7 +1545,7 @@ void DmSessionController::onDmRequestRejected(const QString& fromUserId, const Q
         return;
     }
 
-    QString displayName = usernameForUserId(fromUserId);
+    QString displayName = dmnames::shown(fromUserId, uiController_->getUsersTreeModel());
 
     // Not declined: their device could not answer a request made with keys it no longer had.
     if (keys) {
@@ -1594,7 +1578,7 @@ void DmSessionController::onDmSessionEndNoticed(const QString& fromUserId) {
                 socketManager_->releaseMailboxFrame(p.mailboxToken);
 
                 // Its question, if it is up, goes too: nothing is left to answer.
-                prompts_->withdrawDmRequestQuestion(usernameForUserId(fromUserId));
+                prompts_->withdrawDmRequestQuestion(dmnames::shown(fromUserId, uiController_->getUsersTreeModel()));
             }
             hiddenHeld_.remove(fromUserId);
             emit conversationRemoved(fromUserId);
@@ -1655,7 +1639,7 @@ void DmSessionController::askCancelRequest(const QString& peerUserId) {
     // Neutral words: nobody is told; their name is shown as text only (the box is plain text).
     const QString account = session_->dmAccountId();
     const bool yes = prompts_->confirmDanger(QCoreApplication::translate("DmSessionController", "messageBox.cancelRequest.title"),
-        QCoreApplication::translate("DmSessionController", "messageBox.cancelRequest.body").arg(shownNameForUserId(peerUserId)),
+        QCoreApplication::translate("DmSessionController", "messageBox.cancelRequest.body").arg(dmnames::shown(peerUserId, uiController_->getUsersTreeModel())),
         QCoreApplication::translate("DmSessionController", "button.cancelRequest"),
         QCoreApplication::translate("DmSessionController", "button.keepRequest"));
     if (yes && session_->dmAccountId() == account) cancelRequest(peerUserId);
@@ -1742,7 +1726,7 @@ void DmSessionController::onDmSessionEndedByPeer(const QString& fromUserId) {
     dmconv::forget(session_->dmAccountId(), fromUserId);
     emit conversationRemoved(fromUserId);
 
-    QString displayName = usernameForUserId(fromUserId);
+    QString displayName = dmnames::shown(fromUserId, uiController_->getUsersTreeModel());
     prompts_->info(
         QCoreApplication::translate("DmSessionController", "messageBox.dmSessionEnded.title"),
         QCoreApplication::translate("DmSessionController", "messageBox.dmSessionEnded.body").arg(displayName)
@@ -2020,7 +2004,7 @@ void DmSessionController::setUpUnanswered(const QString& name, const QString& al
     pendingOutgoingDmRequests_.insert(peer, pending);
 
     emit remoteNameLearned(peer, name);
-    emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Pending, false);
+    emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Pending, false);
     refreshVerifiedBadge(peer);
     emit conversationOpenRequested(peer);
     emit remoteLookupDone(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
@@ -2081,7 +2065,7 @@ void DmSessionController::takeRemotePendingElsewhere(const QString& peer, bool p
     p.remote = true;
     p.firstSent = true;
     pendingOutgoingDmRequests_.insert(peer, p);
-    emit conversationUpsertRequested(peer, shownNameForUserId(peer), DmConversationsModel::SessionState::Pending, false);
+    emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Pending, false);
     // A row made already (the sync log's copy of the first message may come first) is not changed by the upsert.
     emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Pending);
     refreshVerifiedBadge(peer);
@@ -2140,7 +2124,7 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle, bool quiet) 
     }
 
     const QByteArray serverKey = socketManager_->serverKeyOf(peer);
-    const QString address = shownNameForUserId(peer);
+    const QString address = dmnames::shown(peer, uiController_->getUsersTreeModel());
     try {
         // Signed by their server (pinned by its fingerprint at home), and proven in its key log under the
         // head MessageController just checked against this device's and the home server's (decision 9).
@@ -2336,7 +2320,7 @@ void DmSessionController::holdRemoteRequest(const dmwire::Request& r) {
         }
     } else {
         qInfo() << "DM request from" << from << "(a linked server) held under Requests";
-        emit conversationUpsertRequested(from, shownNameForUserId(from), DmConversationsModel::SessionState::Held, held.ephemeral);
+        emit conversationUpsertRequested(from, dmnames::shown(from, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Held, held.ephemeral);
         // A row kept from before (their server forgot the conversation or closed it, and they wrote again) is held too,
         // so the request shows under Requests and can be accepted; the upsert leaves an existing row's state as it was.
         emit conversationSessionStateChanged(from, DmConversationsModel::SessionState::Held);
@@ -2505,7 +2489,7 @@ void DmSessionController::settleHidden(const QString& userId, bool friendRequest
 
     // Anything else held unseen is shown under Requests now, as it would have been at once.
     if (!wasHidden) return;
-    emit conversationUpsertRequested(userId, shownNameForUserId(userId), DmConversationsModel::SessionState::Held, held->ephemeral);
+    emit conversationUpsertRequested(userId, dmnames::shown(userId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Held, held->ephemeral);
     emit conversationSessionStateChanged(userId, DmConversationsModel::SessionState::Held);
     emit requestHeld(userId);
 }

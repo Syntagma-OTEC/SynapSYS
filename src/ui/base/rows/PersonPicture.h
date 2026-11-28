@@ -36,15 +36,15 @@ namespace synapsys::ui {
         /** @return How far a server's square of @p badge reaches past the picture's corner. */
         int reach(int badge);
 
-        /** @brief Paints @p face into @p box; a server's square is @p badge across, ringed in @p ring. */
-        void paint(QPainter* painter, const QRect& box, const PersonFace& face, int badge, const QColor& ring);
+        /** @brief Paints @p face into @p box; a server's square is @p badge across, a gap cut round it. */
+        void paint(QPainter* painter, const QRect& box, const PersonFace& face, int badge);
     }
 
     /** @brief A person's picture as a widget; drawn again when a picture decodes. */
     class PersonPicture : public QWidget {
     public:
-        /** @brief A picture of @p side with a server's square of @p badge, ringed in the theme color @p ringRole. */
-        PersonPicture(int side, int badge, const QString& ringRole, QWidget* parent = nullptr);
+        /** @brief A picture of @p side with a server's square of @p badge. */
+        PersonPicture(int side, int badge, QWidget* parent = nullptr);
 
         /** @brief Whom it shows. */
         void setPerson(const PersonFace& face);
@@ -57,7 +57,6 @@ namespace synapsys::ui {
     private:
         int side_;
         int badge_;
-        QString ringRole_;
         PersonFace face_;
     };
 

@@ -183,7 +183,7 @@ QWidget* RequestsView::card(const RequestRow& row) {
     // Who: the picture with their server's badge, the name, where from and when.
     auto* head = new QHBoxLayout;
     head->setSpacing(12);
-    auto* picture = new synapsys::ui::PersonPicture(44, 18, QStringLiteral("bg-elevated"), card);
+    auto* picture = new synapsys::ui::PersonPicture(44, 18, card);
     picture->setPerson(synapsys::ui::personpicture::linked(row.name, row.alias, row.pictureHash));
     head->addWidget(picture, 0, Qt::AlignVCenter);
     auto* who = new QVBoxLayout;

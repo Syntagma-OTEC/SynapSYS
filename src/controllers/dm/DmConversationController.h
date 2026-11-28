@@ -317,19 +317,6 @@ private:
     bool ensureRow(const QString& peerUserId);
 
 
-    /**
-     * @brief The display name for a user id.
-     * @param userId The user to name.
-     * @return Their username, or the id itself if the roster has no entry.
-     */
-    QString usernameForUserId(const QString& userId) const;
-
-    /**
-     * @brief What a user id is shown as, where only showing is asked.
-     * @param userId The user to name.
-     * @return Their display name, else as usernameForUserId().
-     */
-    QString shownNameForUserId(const QString& userId) const;
 
     /**
      * @brief What the roster says about one peer.

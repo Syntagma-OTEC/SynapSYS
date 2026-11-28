@@ -5,6 +5,7 @@
  */
 
 #include "BlockController.h"
+#include "src/controllers/dm/DmNames.h"
 #include "MessageController.h"
 #include "src/controllers/core/UiController.h"
 #include "src/store/BlockedUsers.h"
@@ -88,14 +89,7 @@ void BlockController::onAnswered(const QString& userId, const QString& error) {
 }
 
 QString BlockController::nameOf(const QString& peerKey) const {
-    // A linked server's person: name@alias as their server told it (cleaned when it was taken).
-    if (network::peer::isRemote(peerKey)) {
-        const QString shown = network::PlexusPeersStore::instance().shownName(peerKey);
-        return shown.isEmpty() ? tr("label.thisPerson") : shown;
-    }
-    const UsersTreeModel* members = uiController_->getUsersTreeModel();
-    const QString shown = members ? members->shownNameOf(peerKey.toULongLong()) : QString();
-    return shown.isEmpty() ? tr("label.thisPerson") : shown;
+    return dmnames::onServer(peerKey, uiController_->getUsersTreeModel());
 }
 
 }

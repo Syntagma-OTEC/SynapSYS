@@ -18450,10 +18450,6 @@ Erreicht unter %2</translation>
             <translation>Blockierung konnte nicht geändert werden</translation>
         </message>
         <message>
-            <source>label.thisPerson</source>
-            <translation>diese Person</translation>
-        </message>
-        <message>
             <source>messageBox.blockRemote.body</source>
             <translation>Blockieren geschieht still: %1 erfährt nichts, und spätere Nachrichten von %2 werden auf %3 verworfen. Um einen ganzen Server zu stoppen, frag den Betreiber deines Servers.</translation>
         </message>
@@ -20969,10 +20965,6 @@ Erreicht unter %2</translation>
         <message>
             <source>label.callAcceptLeaves</source>
             <translation>Annehmen verlässt %1</translation>
-        </message>
-        <message>
-            <source>label.callSomeone</source>
-            <translation>Jemand</translation>
         </message>
         <message>
             <source>label.callQualityAuto</source>
@@ -24153,6 +24145,10 @@ Erreicht unter %2</translation>
         <message>
             <source>label.oldServerKey</source>
             <translation>%1 · alter Schlüssel</translation>
+        </message>
+        <message>
+            <source>label.personOnServer</source>
+            <translation>%1 auf %2</translation>
         </message>
     </context>
     <context>

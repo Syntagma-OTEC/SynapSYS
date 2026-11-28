@@ -298,7 +298,7 @@ void FriendsList::paintEvent(QPaintEvent*) {
         }
         const QRect picture(r.left() + kRowInset, r.center().y() - kPicture / 2 + 1, kPicture, kPicture);
         const synapsys::ui::PersonFace face{ name.isEmpty() ? addr : name, look.picture, look.pictureKey, synapsys::ui::servericon::linked(alias), presence };
-        synapsys::ui::personpicture::paint(&p, picture, face, kBadge, colors().color(QStringLiteral("bg-panel")));
+        synapsys::ui::personpicture::paint(&p, picture, face, kBadge);
 
         const QVector<Button> buttons = buttonsOf(row, r);
         const int textLeft = picture.right() + 1 + kRowGap;

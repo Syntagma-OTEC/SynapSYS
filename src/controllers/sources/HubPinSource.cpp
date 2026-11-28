@@ -49,10 +49,9 @@ void HubPinSource::give() {
         // What someone blocked wrote is not listed here either.
         if (hubs_->trust().blocked(key, p.authorFp, p.authorId)) continue;
         const Check check = pins.checks.value(p.postId, Check::NoCard);
-        const Card* card = check == Check::Valid ? hubs_->card(key, p.authorFp, p.authorId) : nullptr;
         PinsPanel::Entry e;
         e.messageId = p.postId;
-        e.author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : hubs_->trust().addressOf(key, p.authorFp, p.authorId);
+        e.author = check == Check::Valid ? hubs_->nameOf(key, p.authorFp, p.authorId) : hubs_->trust().addressOf(key, p.authorFp, p.authorId);
         e.sent = QDateTime::fromMSecsSinceEpoch(p.stored > 0 ? p.stored : p.time).toUTC();
         e.text = hubs_->trust().excerpt(key, p, check);
         page.pins.append(e);

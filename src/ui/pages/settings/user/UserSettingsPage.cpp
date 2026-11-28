@@ -1441,7 +1441,7 @@ void UserSettingsPage::rebuildPlexusBlocked() {
     const auto& blocks = synapsys::network::BlockedUsers::instance();
     const auto& peers = synapsys::network::PlexusPeersStore::instance();
     const QList<synapsys::controller::plexusui::BlockedAddress> rows = synapsys::controller::plexusui::blockedAddresses(
-        blocks.ids(), [&peers](const QString& key) { return peers.shownName(key); },
+        blocks.ids(), [&peers](const QString& key) { return peers.onServer(key); },
         [&blocks](const QString& key) { return blocks.blockedAt(key); });
     plexusBlockedHeading_->setText(tr("label.plexusBlockedAddresses").arg(rows.size()).toUpper());
 

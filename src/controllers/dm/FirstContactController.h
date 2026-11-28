@@ -151,10 +151,6 @@ namespace synapsys::controller {
         static QList<network::contact::KnownServer> knownServers();
         void showHeldWords(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
         QString userIdOf(const QString& username) const;
-        /** @return A linked server's person's name as the nudge says it: their username alone. */
-        QString nudgeName(const QString& userId) const;
-
-        QString shownName(const QString& userId) const;
         bool ready() const;
 
         session::ClientSession* session_;

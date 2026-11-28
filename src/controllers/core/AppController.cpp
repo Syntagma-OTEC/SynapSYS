@@ -35,6 +35,7 @@
 #include "src/ui/pages/settings/user/UserSettingsPage.h"
 #include "src/ui/pages/settings/user/VoiceSection.h"
 #include "src/controllers/voice/VoiceCues.h"
+#include "src/controllers/dm/DmNames.h"
 #include "src/controllers/personal/NotesController.h"
 #include "src/controllers/personal/MyCalendarSource.h"
 #include "src/store/PersonalNotes.h"
@@ -1260,6 +1261,13 @@ void AppController::connectSignals() {
         return out;
     });
     friendsController_->connectSignals();
+    // Friends' private nicknames name them everywhere they are shown.
+    connect(friendsController_, &synapsys::controller::FriendsController::changed, this, [this] {
+        QHash<QString, QString> nicknames;
+        for (const auto& f : friendsController_->friends())
+            if (!f.nickname.isEmpty()) nicknames.insert(f.fp + QLatin1Char('/') + f.userId, f.nickname);
+        network::PlexusPeersStore::instance().setNicknames(nicknames);
+    });
 
     // The page, its panel, Add friend, the Messages list's row and "Add friend" in people's menus (F2).
     synapsys::ui::FriendsUi::attach(friendsController_, uiController, session_,
@@ -1929,12 +1937,7 @@ void AppController::onChangeProfileTriggered() {
     // The muted list by the names the chat knows: a channel's, a category's, a person's.
     page->notifications()->setNames([this](network::NotifySettings::Kind kind, const QString& id) -> QString {
         const quint64 number = id.toULongLong();
-        if (kind == network::NotifySettings::Kind::Dm && network::peer::isRemote(id))
-            return network::PlexusPeersStore::instance().shownName(id);
-        if (kind == network::NotifySettings::Kind::Dm) {
-            const UsersTreeModel* members = uiController->getUsersTreeModel();
-            return members ? members->shownNameOf(number) : QString();
-        }
+        if (kind == network::NotifySettings::Kind::Dm) return synapsys::controller::dmnames::shown(id, uiController->getUsersTreeModel());
         if (kind == network::NotifySettings::Kind::Category) {
             const QStandardItemModel* channels = uiController->getChannelModel();
             for (int row = 0; channels && row < channels->rowCount(); ++row)

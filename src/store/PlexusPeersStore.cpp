@@ -316,6 +316,28 @@ void PlexusPeersStore::forgetProfile(const QString& peerKey) {
     emit namesChanged();
 }
 
+void PlexusPeersStore::setNicknames(const QHash<QString, QString>& byFriend) {
+    if (byFriend == nicknames_) return;
+    nicknames_ = byFriend;
+    emit namesChanged();
+}
+
+QString PlexusPeersStore::personName(const QString& peerKey) const {
+    const auto server = byTag(peer::tagOf(peerKey));
+    for (const QString& name : { server ? nickname(server->fingerprint, peer::userIdOf(peerKey)) : QString(), profileOf(peerKey).displayName, nameOf(peerKey) })
+        if (!name.isEmpty()) return name;
+    return QLatin1Char('#') + peer::userIdOf(peerKey);
+}
+
+QString PlexusPeersStore::onServer(const QString& peerKey) const {
+    const auto server = byTag(peer::tagOf(peerKey));
+    return server ? onServer(personName(peerKey), server->alias) : personName(peerKey);
+}
+
+QString PlexusPeersStore::onServer(const QString& name, const QString& server) {
+    return QCoreApplication::translate("PlexusPeersStore", "label.personOnServer").arg(name, server);
+}
+
 QString PlexusPeersStore::shownName(const QString& peerKey) const {
     if (!peer::isRemote(peerKey)) return {};
     const QString tag = peer::tagOf(peerKey);

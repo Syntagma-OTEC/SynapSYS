@@ -186,7 +186,6 @@ namespace synapsys::controller {
         void gossipSoon(int delayMs = 3000);
         bool ready() const;
         QByteArray serverKey() const;
-        QString shownName(const QString& userId) const;
         QByteArray linkedKeyOfOpen() const;                  ///< The open conversation's linked server key; empty for a local one.
         QString serverLabel(const QByteArray& key) const;    ///< A linked server as the alarm names it: its alias here.
 

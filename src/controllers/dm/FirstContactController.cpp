@@ -5,6 +5,7 @@
  */
 
 #include "FirstContactController.h"
+#include "src/controllers/dm/DmNames.h"
 
 #include "src/controllers/dm/DmConversationController.h"
 #include "src/store/dm/DmConversations.h"
@@ -224,13 +225,6 @@ QString FirstContactController::userIdOf(const QString& username) const {
     return loose;
 }
 
-QString FirstContactController::shownName(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    const QString shown = members_ ? members_->shownNameOf(userId.toULongLong()) : QString();
-    return shown.isEmpty() ? userId : shown;
-}
-
 void FirstContactController::openLink(const QString& linkText) {
     openLinkNow(linkText, true);
 }
@@ -372,7 +366,7 @@ void FirstContactController::onIdentityFailed(const QString& userId) {
     checks_.erase(it);
 
     if (check == Check::Held) {
-        prompts_->warn(text("messageBox.heldIdentityFailed.title"), text("messageBox.heldIdentityFailed.body").arg(shownName(userId)));
+        prompts_->warn(text("messageBox.heldIdentityFailed.title"), text("messageBox.heldIdentityFailed.body").arg(dmnames::onServer(userId, members_)));
         return;
     }
     if (!link_ || link_->userId != userId) return;
@@ -512,7 +506,7 @@ void FirstContactController::showHeldWords(const QString& userId, const QByteArr
     const QString number = sessions_->safetyNumberWith(userId, dhPublicKey, signPublicKey);
     if (number.isEmpty()) return;
 
-    auto* dialog = new SafetyNumberDialog(shownName(userId), number, false, 0, SafetyNumberDialog::Purpose::HeldRequest);
+    auto* dialog = new SafetyNumberDialog(dmnames::onServer(userId, members_), number, false, 0, SafetyNumberDialog::Purpose::HeldRequest);
 
     // They match: the keys compared are pinned, verified, and the request accepted.
     const QString account = session_->dmAccountId();
@@ -556,13 +550,7 @@ void FirstContactController::refresh() {
     }
 
     page_->channelBar()->setVerification(state);
-    page_->setFirstContactShown(banner, peer.isEmpty() ? QString() : remote ? nudgeName(peer) : shownName(peer), remote);
-}
-
-QString FirstContactController::nudgeName(const QString& userId) const {
-    // Their username alone, as the board's nudge says it ("Compare safety words with juno once").
-    const QString name = network::PlexusPeersStore::instance().nameOf(userId);
-    return name.isEmpty() ? shownName(userId) : name;
+    page_->setFirstContactShown(banner, peer.isEmpty() ? QString() : dmnames::onServer(peer, members_), remote);
 }
 
 }

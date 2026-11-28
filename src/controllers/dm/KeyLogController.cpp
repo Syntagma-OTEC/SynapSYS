@@ -5,6 +5,7 @@
  */
 
 #include "KeyLogController.h"
+#include "src/controllers/dm/DmNames.h"
 
 #include "src/controllers/chat/MessageController.h"
 #include "src/controllers/dm/DmConversationController.h"
@@ -196,13 +197,6 @@ QString KeyLogController::serverLabel(const QByteArray& key) const {
     if (server && !server->alias.isEmpty()) return server->alias;
     const QString fp = network::peer::fingerprintOf(key);
     return fp.left(4) + QLatin1Char(' ') + fp.mid(4, 4) + QStringLiteral(" …");
-}
-
-QString KeyLogController::shownName(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    const QString shown = members_ ? members_->shownNameOf(userId.toULongLong()) : QString();
-    return shown.isEmpty() ? userId : shown;
 }
 
 // --- Heads ----------------------------------------------------------------------------------
@@ -886,14 +880,14 @@ void KeyLogController::refresh() {
         const QList<KeyLogStore::Contradiction> theirs = KeyLogStore::instance().standing(linked);
         if (!theirs.isEmpty()) {
             const QString via = theirs.last().viaUserId;
-            page_->setKeyLogBanner(ChatPage::KeyLogBanner::Alarm, via.isEmpty() ? QString() : shownName(via), serverLabel(linked));
+            page_->setKeyLogBanner(ChatPage::KeyLogBanner::Alarm, via.isEmpty() ? QString() : dmnames::onServer(via, members_), serverLabel(linked));
             return;
         }
     }
     if (now) {
         const QString via = standing.last().viaUserId;
         page_->setKeyLogBanner(open ? ChatPage::KeyLogBanner::Alarm : ChatPage::KeyLogBanner::Hidden,
-                               via.isEmpty() ? QString() : shownName(via));
+                               via.isEmpty() ? QString() : dmnames::onServer(via, members_));
         return;
     }
     page_->setKeyLogBanner(open && cannotVerify() ? ChatPage::KeyLogBanner::CannotVerify : ChatPage::KeyLogBanner::Hidden);
@@ -916,7 +910,7 @@ void KeyLogController::showDetails() {
         const QString fp = network::peer::fingerprintOf(linked);
         QStringList groups;
         for (int i = 0; i < fp.size(); i += 4) groups << fp.mid(i, 4);
-        auto* dialog = new KeyLogAlarmDialog(newest, newest.viaUserId.isEmpty() ? QString() : shownName(newest.viaUserId),
+        auto* dialog = new KeyLogAlarmDialog(newest, newest.viaUserId.isEmpty() ? QString() : dmnames::onServer(newest.viaUserId, members_),
                                              static_cast<int>(theirs.size()) - 1, serverLabel(linked), groups.join(QLatin1Char(' ')));
         connect(dialog, &KeyLogAlarmDialog::resolveConfirmed, this, &KeyLogController::resolveByUser);
         ui::Overlay::open(dialog, page_->window(), options);
@@ -925,7 +919,7 @@ void KeyLogController::showDetails() {
 
     if (!standing.isEmpty()) {
         const KeyLogStore::Contradiction& newest = standing.last();
-        auto* dialog = new KeyLogAlarmDialog(newest, newest.viaUserId.isEmpty() ? QString() : shownName(newest.viaUserId),
+        auto* dialog = new KeyLogAlarmDialog(newest, newest.viaUserId.isEmpty() ? QString() : dmnames::onServer(newest.viaUserId, members_),
                                              static_cast<int>(standing.size()) - 1);
         connect(dialog, &KeyLogAlarmDialog::resolveConfirmed, this, &KeyLogController::resolveByUser);
         ui::Overlay::open(dialog, page_->window(), options);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "src/prefs/VoiceSettings.h"
+#include "src/ui/base/rows/ServerIcon.h"
 
 #include <QPixmap>
 #include <QString>
@@ -14,6 +15,7 @@ struct CallFace {
     QString name;      ///< What they are shown as.
     QString username;  ///< For their picture and initial.
     QString avatar;    ///< Their picture, base64; empty for their initial.
+    synapsys::ui::ServerFace server;   ///< A linked server's person: their server, as a badge after the name; empty name for none.
     QPixmap picture;   ///< Their face, already drawn, where a list needs it ready.
     bool you = false;
     bool speaking = false;

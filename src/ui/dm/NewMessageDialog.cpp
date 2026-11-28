@@ -105,7 +105,7 @@ NewMessageDialog::NewMessageDialog(const QString& homeName, const QStringList& l
     auto* card = new QHBoxLayout(identity_);
     card->setContentsMargins(12, 12, 12, 12);
     card->setSpacing(12);
-    picture_ = new synapsys::ui::PersonPicture(40, 16, QStringLiteral("bg-elevated"), identity_);
+    picture_ = new synapsys::ui::PersonPicture(40, 16, identity_);
     card->addWidget(picture_, 0, Qt::AlignVCenter);
     auto* lines = new QVBoxLayout;
     lines->setSpacing(2);

@@ -40,8 +40,7 @@ public:
 
     /** @brief A linked server's person as the author of a message: their name, their server's badge, then name@alias or a hub crown. */
     struct RemoteAuthor {
-        QString name;      ///< Their display name, else their username ("#<userId>" while not known), drawn bold.
-        QString address;   ///< name@alias, drawn after the badge.
+        QString name;      ///< Nickname, else display name, else username ("#<userId>" while not known), drawn bold.
         QString server;    ///< Their server's alias, on the badge.
         QString pictureHash; ///< Their picture's hash; empty for their initial.
         bool hub = false;    ///< A Plexus Hub author: the badge in the hub palette (D11); no badge for this server's people.

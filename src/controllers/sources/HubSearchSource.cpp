@@ -59,7 +59,7 @@ utils::SearchNames HubSearchSource::names() const {
         if (!c) continue;
         ++number;
         memberByNumber_.insert(number, qMakePair(fp, id));
-        n.members.append({ number, fp.isEmpty() ? c->username : c->username + QLatin1Char('@') + hubs_->serverName(key, fp) });
+        n.members.append({ number, hubs_->nameOf(key, fp, id) });
     }
     for (const Channel& c : h->channels) n.channels.append({ c.id, c.name });
     return n;
@@ -170,9 +170,8 @@ void HubSearchSource::refresh() {
         const QString channel = c ? c->name : QString();
         const QString where = f.post.isReply() ? searchText("label.searchInThread").arg(channel, text("label.hubThread")) : channel;
         const Check check = hubs_->searchCheckOf(f.post.postId);
-        const QString address = hubs_->trust().addressOf(key, f.post.authorFp, f.post.authorId);
-        const Card* card = check == Check::Valid ? hubs_->card(key, f.post.authorFp, f.post.authorId) : nullptr;
-        const QString author = card ? (card->displayName.isEmpty() ? card->username : card->displayName) : address;
+        const QString author = check == Check::Valid ? hubs_->nameOf(key, f.post.authorFp, f.post.authorId)
+                                                     : hubs_->trust().addressOf(key, f.post.authorFp, f.post.authorId);
         // Only verified words, mentions as names; one that fails says so, as its row does.
         const QString found = check == Check::Valid ? utils::MessageMarkup::body(hubs_->plainMentions(key, f.post.shownText())).left(kSearchExcerpt)
                                                     : hubs_->trust().quietLine(key, f.post.authorFp, f.post.authorId);

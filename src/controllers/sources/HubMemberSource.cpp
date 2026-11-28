@@ -232,7 +232,7 @@ void HubMemberSource::refresh() {
             if (!verified) continue;
             const Card& c = *verified;
             HubMemberRow p;
-            p.name = c.displayName.isEmpty() ? c.username : c.displayName;
+            p.name = hubs_->nameOf(key, c.fp, c.userId);
             p.letter = c.username;
             p.pictureHash = c.avatarHash;
             const bool you = c.fp.isEmpty() && c.userId == ownId;

@@ -2642,8 +2642,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         }
         painter->setFont(boldFont);
 
-        // The author's highest coloured role colours the name. A linked server's person: their name, then
-        // their server's badge and name@alias, as the board draws it.
+        // The author's highest coloured role colours the name. A linked server's person: their name, then their server's badge.
         const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
         const QString drawnName = remote ? remote->name : shownName;
         painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
@@ -2657,12 +2656,8 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
             synapsys::ui::servericon::paint(painter, QRectF(crownX, top, kBadge, kBadge),
                                             remote->hub ? synapsys::ui::ServerFace{ remote->server, remote->serverKey, {}, remote->iconHash }
                                                         : synapsys::ui::servericon::linked(remote->server), 4);
-            painter->setFont(smallFont);
-            painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
             crownX += kBadge + 4;
-            painter->drawText(crownX, headerBaselineY, remote->address);
-            tsX = crownX + smallMetrics.horizontalAdvance(remote->address) + 6;
-            painter->setFont(boldFont);
+            tsX = crownX + 6;
         }
 
         // A hub's rank: a filled crown of the badge's size, gold for admins, silver for moderators; 4 px after the badge.

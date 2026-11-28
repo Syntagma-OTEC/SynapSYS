@@ -51,7 +51,7 @@ namespace {
 class RemoteProfilePanel::BannerStrip : public QWidget {
 public:
     explicit BannerStrip(QWidget* parent)
-        : QWidget(parent), picture(new synapsys::ui::PersonPicture(kAvatar, 26, QStringLiteral("bg-panel"), this)),
+        : QWidget(parent), picture(new synapsys::ui::PersonPicture(kAvatar, 26, this)),
           status(new synapsys::ui::StatusBubble(this)) {
         picture->move(kPad, kBanner - kAvatar / 2);
         place();

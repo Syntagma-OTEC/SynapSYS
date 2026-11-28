@@ -98,7 +98,7 @@ QPixmap of(const QString& username, const QString& base64, int size, bool still,
 
 void paintCovered(QPainter* p, const QRect& box, const QPixmap& picture) {
     const QPixmap scaled = picture.scaled(box.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-    p->drawPixmap(box.topLeft() + QPoint((box.width() - scaled.width()) / 2, (box.height() - scaled.height()) / 2), scaled);
+    p->drawPixmap(box, scaled, QRect((scaled.width() - box.width()) / 2, (scaled.height() - box.height()) / 2, box.width(), box.height()));
 }
 
 void paintBanner(QPainter* p, const QRect& box, const QPixmap& picture, const QColor& band) {

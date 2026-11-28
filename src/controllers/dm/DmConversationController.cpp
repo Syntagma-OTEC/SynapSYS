@@ -1,4 +1,5 @@
 #include "DmConversationController.h"
+#include "DmNames.h"
 #include "src/controllers/plexus/PlexusPeople.h"
 
 #include <QGuiApplication>
@@ -170,7 +171,7 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
     // A request to a linked server's person still outstanding (here, or on another device of one's own): a request.
     const bool pending = network::peer::isRemote(peerUserId)
                          && network::DmSessionStore::pendingFirstExists(session_->dmAccountId(), peerUserId);
-    onConversationUpsertRequested(peerUserId, shownNameForUserId(peerUserId),
+    onConversationUpsertRequested(peerUserId, dmnames::shown(peerUserId, uiController_->getUsersTreeModel()),
                                   pending ? DmConversationsModel::SessionState::Pending : DmConversationsModel::SessionState::Active,
                                   ephemeral);
     return true;
@@ -206,7 +207,7 @@ void DmConversationController::connectSignals() {
         bool any = false;
         for (const QString& peer : model_->peers()) {
             if (network::peer::isRemote(peer) || !ids.contains(peer.toULongLong())) continue;
-            model_->setPeerName(peer, usernameForUserId(peer));
+            model_->setPeerName(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()));
             refreshPeerProfile(peer);
             any = true;
         }
@@ -226,22 +227,6 @@ void DmConversationController::connectSignals() {
     });
 }
 
-QString DmConversationController::usernameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    const QString name = uiController_->getUsersTreeModel()->usernameOf(userId.toULongLong());
-    return name.isEmpty() ? userId : name;
-}
-
-QString DmConversationController::shownNameForUserId(const QString& userId) const {
-    // Someone on a linked server: "name@alias" as their server last told it.
-    if (network::peer::isRemote(userId)) return network::PlexusPeersStore::instance().shownName(userId);
-    // For what is only shown: lists, the bar above a conversation, its events.
-    // Questions about who someone is name them by username, which nobody else can wear.
-    const QString shown = uiController_->getUsersTreeModel()->shownNameOf(userId.toULongLong());
-    return shown.isEmpty() ? usernameForUserId(userId) : shown;
-}
-
 DmConversationController::PeerPresence DmConversationController::presenceForUserId(const QString& userId) const {
     PeerPresence result;
     const synapsys::model::Roster& members = uiController_->getUsersTreeModel()->members();
@@ -257,7 +242,7 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
 QList<Message> DmConversationController::timelineFor(const QString& peerUserId, bool includeHeld) const {
     using Event = DmMessageController::Event;
     const QString ownUserId = QString::number(session_->user().userId());
-    const QString peerName = usernameForUserId(peerUserId);
+    const QString peerName = dmnames::username(peerUserId, uiController_->getUsersTreeModel());
 
     // In the order it reached this device, as it was shown when it came. The
     // file is written in that order; the sender's clock, which each
@@ -342,7 +327,7 @@ void DmConversationController::switchToDmConversation(const QString& peerUserId)
 
     // A conversation is not a channel, and has no welcome.
     ui_->listMessages->setChannelName(QString());
-    uiController_->chatPage()->channelBar()->setConversation(shownNameForUserId(peerUserId));
+    uiController_->chatPage()->channelBar()->setConversation(dmnames::shown(peerUserId, uiController_->getUsersTreeModel()));
     uiController_->chatPage()->clearComposerNotice();
     uiController_->chatPage()->showMessages();
 
@@ -503,7 +488,7 @@ void DmConversationController::refreshDmComposerState() {
     if (BlockedUsers::instance().isBlocked(peer)) {
         wireBlockNotice();
         page->setComposerNotice(ModerationTone::Blocking,
-            QCoreApplication::translate("DmConversationController", "label.youBlockedPeer").arg(shownNameForUserId(peer)),
+            QCoreApplication::translate("DmConversationController", "label.youBlockedPeer").arg(dmnames::shown(peer, uiController_->getUsersTreeModel())),
             QCoreApplication::translate("DmConversationController", "button.unblock"));
         return;
     }
@@ -540,7 +525,7 @@ void DmConversationController::refreshDmComposerState() {
     ui_->inputMessage->setEnabled(true);
     // To a linked server's person: "Message name@alias". One call: a name holding "%2" stays one.
     ui_->inputMessage->setPlaceholderText(remote
-        ? QCoreApplication::translate("DmConversationController", "placeholder.messageRemote").arg(shownNameForUserId(peer))
+        ? QCoreApplication::translate("DmConversationController", "placeholder.messageRemote").arg(dmnames::shown(peer, uiController_->getUsersTreeModel()))
         : QCoreApplication::translate("AppController", "placeholder.messageInput.text"));
 }
 
@@ -621,7 +606,7 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
     // so it is still there when the conversation is opened again.
     if (ephemeral) {
         const Message notice = DmMessageController::divider(
-            DmMessageController::eventText(DmMessageController::Event::SessionEphemeral, false, shownNameForUserId(peerUserId)),
+            DmMessageController::eventText(DmMessageController::Event::SessionEphemeral, false, dmnames::shown(peerUserId, uiController_->getUsersTreeModel())),
             QDateTime::currentDateTime());
         session_->appendEphemeralMessage(peerUserId, notice);
         if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->addMessage(notice);
@@ -682,7 +667,7 @@ void DmConversationController::onHistoryModeChanged(const QString& peerUserId, b
 void DmConversationController::onExportRequested(const QString& peerUserId) {
     if (peerUserId.isEmpty()) return;
 
-    const QString peerName = usernameForUserId(peerUserId);
+    const QString peerName = dmnames::username(peerUserId, uiController_->getUsersTreeModel());
     auto tr = [](const char* key) { return QCoreApplication::translate("DmConversationController", key); };
 
     // What is not saved is not exported either: an ephemeral conversation
@@ -761,7 +746,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 void DmConversationController::onUsersRosterChanged() {
     // Rows restored before the roster arrived were named by id.
     for (const QString& peer : model_->peers()) {
-        model_->setPeerName(peer, usernameForUserId(peer));
+        model_->setPeerName(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()));
         refreshPeerProfile(peer);
     }
 

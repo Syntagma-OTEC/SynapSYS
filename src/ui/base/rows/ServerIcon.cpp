@@ -103,20 +103,11 @@ QColor hubColor(const QByteArray& serverKey) {
     return palette[controller::hubwire::badgePaletteIndex(serverKey)];
 }
 
-void paint(QPainter* painter, const QRectF& box, const ServerFace& face, qreal radius, const QColor& ring, qreal ringWidth) {
+void paint(QPainter* painter, const QRectF& box, const ServerFace& face, qreal radius) {
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing, true);
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter->setPen(Qt::NoPen);
-
-    // The border first, in the color of what it sits on; the picture inside it.
-    QRectF inner = box;
-    if (ring.isValid() && ringWidth > 0) {
-        painter->setBrush(ring);
-        painter->drawRoundedRect(box, radius, radius);
-        inner = box.adjusted(ringWidth, ringWidth, -ringWidth, -ringWidth);
-        radius = std::max<qreal>(1, radius - ringWidth / 2);
-    }
 
     // Its picture: a round one through the avatar cache (animated ones play), a rounded square decoded here.
     const ServerFace shown = resolved(face);
@@ -124,28 +115,28 @@ void paint(QPainter* painter, const QRectF& box, const ServerFace& face, qreal r
     const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
     QPixmap picture;
     if (!base64.isEmpty())
-        picture = radius * 2 >= inner.width() ? AvatarCache::instance().get(key, base64, qRound(inner.width()))
-                                              : squarePicture(base64, key, std::max(1, int(std::ceil(inner.width() * ratio))));
+        picture = radius * 2 >= box.width() ? AvatarCache::instance().get(key, base64, qRound(box.width()))
+                                            : squarePicture(base64, key, std::max(1, int(std::ceil(box.width() * ratio))));
     if (!picture.isNull()) {
         QPainterPath clip;
-        clip.addRoundedRect(inner, radius, radius);
+        clip.addRoundedRect(box, radius, radius);
         painter->setClipPath(clip, Qt::IntersectClip);
-        painter->drawPixmap(inner, picture, QRectF(picture.rect()));
+        painter->drawPixmap(box, picture, QRectF(picture.rect()));
         painter->restore();
         return;
     }
 
     // Else its letter in white on its color, about half the square's height in small squares.
     painter->setBrush(shown.key.isEmpty() ? avatar::colorFor(QStringLiteral("server:") + shown.name.toLower()) : hubColor(shown.key));
-    painter->drawRoundedRect(inner, radius, radius);
+    painter->drawRoundedRect(box, radius, radius);
     const QFont letter = theme::textFont(theme::Text::Badge, painter->font());
-    const qreal cap = std::min(inner.height() * 0.5, 6 + inner.height() * 0.2);
+    const qreal cap = std::min(box.height() * 0.5, 6 + box.height() * 0.2);
     const qreal scale = cap / std::max<qreal>(1.0, QFontMetricsF(letter).capHeight());
     painter->setFont(letter);
     painter->setPen(Qt::white);
-    painter->translate(inner.center());
+    painter->translate(box.center());
     painter->scale(scale, scale);
-    const QRectF unscaled(-inner.width() / (2 * scale), -inner.height() / (2 * scale), inner.width() / scale, inner.height() / scale);
+    const QRectF unscaled(-box.width() / (2 * scale), -box.height() / (2 * scale), box.width() / scale, box.height() / scale);
     painter->drawText(unscaled, Qt::AlignCenter, avatar::initialOf(shown.name));
     painter->restore();
 }

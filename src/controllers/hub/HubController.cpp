@@ -1015,6 +1015,14 @@ const ServerEntry* HubController::server(const QString& key, const QString& fp) 
     return nullptr;
 }
 
+QString HubController::nameOf(const QString& key, const QString& fp, const QString& userId) const {
+    const Card* c = card(key, fp, userId);
+    for (const QString& name : { network::PlexusPeersStore::instance().nickname(fp == ownFingerprint() ? QString() : fp, userId),
+                                 c ? c->displayName : QString(), c ? c->username : QString() })
+        if (!name.isEmpty()) return name;
+    return QLatin1Char('#') + userId;
+}
+
 QString HubController::serverName(const QString& key, const QString& fp) const {
     const QString wanted = ownOrFp(fp);
     if (wanted.isEmpty()) return identity_.homeName ? identity_.homeName() : QString();

@@ -29,9 +29,7 @@ void HubTrust::forget() {
 }
 
 QString HubTrust::addressOf(const QString& key, const QString& fp, const QString& userId) const {
-    const Card* c = hubs_.card(key, fp, userId);
-    const QString name = c ? c->username : QLatin1Char('#') + userId;
-    return name + QLatin1Char('@') + hubs_.serverName(key, fp);
+    return network::PlexusPeersStore::onServer(hubs_.nameOf(key, fp, userId), hubs_.serverName(key, fp));
 }
 
 bool HubTrust::blocked(const QString& key, const QString& fp, const QString& userId) const {

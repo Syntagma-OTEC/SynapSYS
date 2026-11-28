@@ -220,16 +220,20 @@ protected:
         const QString pillText = t("label.voiceWhisperingToYou");
         const int pillWidth = f.whispering ? QFontMetrics(pillFont).horizontalAdvance(pillText) + 14 : 0;
 
+        // A linked server's person: their server's badge after the name, as a message's author.
         QFont name = font();
         const QString shown = f.you ? t("label.voiceYou").arg(f.name) : f.name;
-        const int room = std::max(0, right - 8 - x - (pillWidth > 0 ? pillWidth + 10 : 0));
+        const int badge = f.server.name.isEmpty() ? 0 : kBadge + 6;
+        const int room = std::max(0, right - 8 - x - badge - (pillWidth > 0 ? pillWidth + 10 : 0));
         const QString nameText = QFontMetrics(name).elidedText(shown, Qt::ElideRight, room);
         p.setFont(name);
         p.setPen(f.speaking ? token("text-bright") : token("text-primary"));
         p.drawText(QRect(x, top, room, kPersonHeight), Qt::AlignVCenter | Qt::AlignLeft, nameText);
+        x += QFontMetrics(name).horizontalAdvance(nameText);
+        if (badge > 0) synapsys::ui::servericon::paint(&p, QRectF(x + 6, top + (kPersonHeight - kBadge) / 2.0, kBadge, kBadge), f.server, 4);
 
         if (f.whispering) {
-            x += QFontMetrics(name).horizontalAdvance(nameText) + 10;
+            x += badge + 10;
             const QRectF pill(x, top + (kPersonHeight - 18) / 2.0, pillWidth, 18);
             p.setBrush(token("chip-on-surface"));
             p.setPen(QPen(token("chip-on-border"), 1));

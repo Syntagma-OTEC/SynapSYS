@@ -127,6 +127,21 @@ namespace synapsys::network {
         /** @return A remote person's profile as last heard; empty fields when none. */
         Profile profileOf(const QString& peerKey) const { return profiles_.value(peerKey); }
 
+        /** @brief This account's private nicknames for its friends, by "<fp>/<userId>" (an empty fp for this server's). */
+        void setNicknames(const QHash<QString, QString>& byFriend);
+
+        /** @return This account's nickname for @p userId of the server @p fp (empty for this one); empty for none. */
+        QString nickname(const QString& fp, const QString& userId) const { return nicknames_.value(fp + QLatin1Char('/') + userId); }
+
+        /** @return How a remote person is shown: nickname, else display name, else username, else "#id"; never their server. */
+        QString personName(const QString& peerKey) const;
+
+        /** @return personName() with their server, for texts about safety and keys ("Juno on kestrel"). */
+        QString onServer(const QString& peerKey) const;
+
+        /** @return @p name on the server @p server, as texts about safety and keys say it. */
+        static QString onServer(const QString& name, const QString& server);
+
         /** @brief Takes a remote person's @p profile, cleaned again here, and their @p username as noteName() does (none: not taken). */
         void noteProfile(const QString& peerKey, const QString& username, const Profile& profile);
 
@@ -175,6 +190,7 @@ namespace synapsys::network {
         QHash<QString, QString> names_;    ///< Remote store key -> username.
         QStringList nameOrder_;            ///< Oldest first, for kMaxNames.
         QHash<QString, Profile> profiles_; ///< Remote store key -> profile; only for keys in names_.
+        QHash<QString, QString> nicknames_; ///< "<fp>/<userId>" -> this account's nickname for that friend.
         bool fetched_ = false;
         QStringList superseded_;           ///< Tags whose server took a new key for the same alias, oldest first.
     };

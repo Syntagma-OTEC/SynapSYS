@@ -296,7 +296,7 @@ QWidget* MembersSection::buildDetailPane() {
     headerCard_ = new synapsys::ui::SettingsCard(column);
     auto* who = new QHBoxLayout;
     who->setSpacing(14);
-    avatar_ = new synapsys::ui::PersonPicture(kAvatarSize, 0, QString());
+    avatar_ = new synapsys::ui::PersonPicture(kAvatarSize, 0);
     who->addWidget(avatar_);
 
     auto* nameColumn = new QVBoxLayout;
