@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "src/model/Place.h"
+
 #include <QElapsedTimer>
 #include <QObject>
 #include <QSet>
@@ -15,6 +17,7 @@ namespace synapsys::ui { enum class Cue; }
 
 namespace synapsys::controller {
 
+    class ChannelSources;
     class VoiceController;
 
     /** @brief Watches the call this device is in and plays a cue for what changed in it. */
@@ -25,7 +28,7 @@ namespace synapsys::controller {
         /** @brief The least time between two cues of other people, so a busy room is not a drum roll. */
         static constexpr int kOtherGapMs = 1000;
 
-        VoiceCues(VoiceController* voice, session::ClientSession* session, QObject* parent = nullptr);
+        VoiceCues(VoiceController* voice, ChannelSources* sources, session::ClientSession* session, QObject* parent = nullptr);
 
         /** @brief Follows the voice controller. Call once. */
         void connectSignals();
@@ -41,10 +44,10 @@ namespace synapsys::controller {
         struct State {
             bool in = false;              ///< In a call, connected.
             bool out = true;              ///< In none and joining none.
-            quint64 channel = 0;
+            model::Place place;           ///< The channel call it is in; invalid outside one.
             quint64 dmPeer = 0;
             bool reconnecting = false;
-            bool listed = false;          ///< This device is in its channel's member list yet.
+            bool listed = false;          ///< This device is in its call's member list yet.
             quint64 room = 0;
             bool muted = false;           ///< By itself or a moderator.
             bool deafened = false;        ///< Likewise.
@@ -61,6 +64,7 @@ namespace synapsys::controller {
         void play(ui::Cue cue, bool other);
 
         VoiceController* voice_ = nullptr;
+        ChannelSources* sources_ = nullptr;
         session::ClientSession* session_ = nullptr;
 
         State last_;

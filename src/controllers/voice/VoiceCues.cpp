@@ -7,6 +7,8 @@
 #include "VoiceCues.h"
 #include "src/controllers/session/AppLockController.h"
 #include "VoiceController.h"
+#include "src/controllers/sources/ChannelSources.h"
+#include "src/controllers/sources/CallSource.h"
 #include "src/session/ClientSession.h"
 #include "src/ui/notify/SoundBank.h"
 #include "src/prefs/SoundPrefs.h"
@@ -33,8 +35,8 @@ namespace {
     }
 }
 
-VoiceCues::VoiceCues(VoiceController* voice, session::ClientSession* session, QObject* parent)
-    : QObject(parent), voice_(voice), session_(session) {}
+VoiceCues::VoiceCues(VoiceController* voice, ChannelSources* sources, session::ClientSession* session, QObject* parent)
+    : QObject(parent), voice_(voice), sources_(sources), session_(session) {}
 
 void VoiceCues::connectSignals() {
     connect(voice_, &VoiceController::stateChanged, this, &VoiceCues::update);
@@ -43,6 +45,7 @@ void VoiceCues::connectSignals() {
     connect(voice_, &VoiceController::callsChanged, this, [this](quint64 channelId) {
         if (channelId == 0 || channelId == voice_->channel()) update();
     });
+    connect(sources_, &ChannelSources::callsChanged, this, &VoiceCues::update);
     last_ = snapshot();
     inCall_ = last_.in;
 }
@@ -60,25 +63,27 @@ VoiceCues::State VoiceCues::snapshot() const {
     State s;
     s.in = voice_->phase() == VoiceController::Phase::In;
     s.out = voice_->phase() == VoiceController::Phase::Out;
-    s.channel = voice_->channel();
+    s.place = sources_->myCall();
     s.dmPeer = voice_->dmPeer();
     s.reconnecting = voice_->reconnecting();
     s.muted = voice_->muted();
     s.deafened = voice_->deafened();
     s.live = voice_->showing(voice::VideoKind::Screen) || voice_->showing(voice::VideoKind::Camera);
     s.heard = !s.muted;
-    if (!s.in || s.channel == 0) return s;
+    CallSource* calls = s.in ? sources_->calls(s.place) : nullptr;
+    if (!calls) return s;
 
-    // A channel's call lists who is in which room, and what a moderator did to whom.
-    const quint64 me = quint64(session_->user().userId());
-    const QVector<CallMember> members = voice_->members(s.channel);
+    // A channel's call, here or in a hub, lists who is in which room, and what a moderator did to whom.
+    const quint64 me = calls->me(s.place);
+    const QVector<CallMember> members = calls->members(s.place);
+    const VoiceChannelSetup setup = calls->setup(s.place);
     for (const CallMember& m : members) {
         if (m.userId != me) continue;
         s.listed = true;
         s.room = m.roomId;
         s.muted = s.muted || m.serverMuted;
         s.deafened = s.deafened || m.serverDeafened;
-        const VoiceRoomInfo* room = voice_->setup(s.channel).room(m.roomId);
+        const VoiceRoomInfo* room = setup.room(m.roomId);
         s.heard = !s.muted && (!room || !room->stage || m.onStage);
     }
     if (!s.listed) return s;
@@ -108,7 +113,7 @@ void VoiceCues::update() {
 
     // In: newly, in another call, back after a drop, or moved to another room. Who was already there says nothing.
     const bool moved = was.listed && now.listed && now.room != was.room;
-    if (!was.in || now.channel != was.channel || now.dmPeer != was.dmPeer
+    if (!was.in || now.place != was.place || now.dmPeer != was.dmPeer
         || (was.reconnecting && !now.reconnecting) || moved) {
         play(Cue::CallJoinSelf, false);
         return;

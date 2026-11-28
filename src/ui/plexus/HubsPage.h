@@ -14,6 +14,7 @@
 #include <QString>
 #include <QVector>
 
+#include "src/controllers/sources/CallFace.h"
 #include "src/model/ChannelType.h"
 
 class ChannelTreeView;
@@ -27,14 +28,6 @@ class QVBoxLayout;
 class HubsPage : public QFrame {
     Q_OBJECT
 public:
-    /** @brief Someone in a channel's call. */
-    struct CallPerson {
-        QString name;              ///< "robin", or "juno@kestrel" for another server's.
-        QString letter;            ///< Whose initial while no picture is held.
-        QString pictureHash;       ///< Empty for the initial.
-        bool voice = true;         ///< Talking along; false: only watching a streaming channel.
-    };
-
     /** @brief One channel of a joined hub. */
     struct Channel {
         QString id;
@@ -42,7 +35,7 @@ public:
         bool announcement = false;
         int unread = 0;
         synapsys::model::ChannelType kind = synapsys::model::ChannelType::Text;   ///< For its glyph and its call.
-        QVector<CallPerson> people;   ///< Voice and streaming: who is in its call now.
+        QVector<CallFace> people;     ///< Voice and streaming: who is in its call now, their faces drawn.
         bool callBlocked = false;     ///< Voice and streaming: its call cannot be joined from here; the row is off.
         QString callTip;              ///< Why, as its tooltip says ("Voice in <hub> needs <server> to relay calls.").
 
@@ -76,7 +69,7 @@ public:
     void setChosen(const QString& hubKey, const QString& channelId);
 
     /** @brief A call channel's people changed: its faces again, nothing else rebuilt; false when it is not listed. */
-    bool setCallPeople(const QString& hubKey, const QString& channelId, const QVector<CallPerson>& people);
+    bool setCallPeople(const QString& hubKey, const QString& channelId, const QVector<CallFace>& people);
 
     /** @brief A joined channel's unread posts, its row changed in place (finding 7). */
     void setUnread(const QString& hubKey, const QString& channelId, int count);
@@ -121,7 +114,7 @@ private:
     QString chosenHub_;
     QString chosenChannel_;
     QSet<QString> folded_;
-    QHash<QString, QVector<CallPerson>> people_;   ///< Who is in a call channel's call, by "<hubKey>|<channel>".
+    QHash<QString, QVector<CallFace>> people_;   ///< Who is in a call channel's call, by "<hubKey>|<channel>".
 
     QScrollArea* scroll_ = nullptr;
     QWidget* rows_ = nullptr;

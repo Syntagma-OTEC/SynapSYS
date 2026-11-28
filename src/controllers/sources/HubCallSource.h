@@ -1,7 +1,6 @@
 #pragma once
 
 #include "src/controllers/sources/CallSource.h"
-#include "src/ui/plexus/HubsPage.h"
 
 #include <QHash>
 #include <QSet>
@@ -44,7 +43,7 @@ namespace synapsys::controller {
         QString blockedWhy(const QString& hubKey) const;
 
         /** @return Who is in a call channel's call, as the Hubs list's rows under it show them. */
-        QVector<HubsPage::CallPerson> peopleOf(const QString& hubKey, const QString& channelId) const;
+        QVector<CallFace> peopleOf(const QString& hubKey, const QString& channelId) const;
 
         bool streaming(const model::Place& place) const override { return placeOf(place).streaming; }
         QVector<CallMember> members(const model::Place& place) const override;

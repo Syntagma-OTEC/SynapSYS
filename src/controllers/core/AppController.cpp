@@ -1294,7 +1294,7 @@ void AppController::connectSignals() {
     });
 
     // The short sounds of calls: who comes and goes, mute and deafen, streams.
-    auto* voiceCues = new synapsys::controller::VoiceCues(voiceController_, session_, this);
+    auto* voiceCues = new synapsys::controller::VoiceCues(voiceController_, channelSources_, session_, this);
     voiceCues->connectSignals();
     connect(dmCallController_, &synapsys::controller::DmCallController::peerAnswered, voiceCues, &synapsys::controller::VoiceCues::peerAnswered);
     connect(dmCallController_, &synapsys::controller::DmCallController::peerEnded, voiceCues, &synapsys::controller::VoiceCues::peerEnded);

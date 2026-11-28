@@ -100,7 +100,7 @@ namespace peek {
         }
         for (const HubsPage::Hub& hub : p->joined_)
             for (const HubsPage::Channel& c : hub.channels)
-                for (const HubsPage::CallPerson& person : p->people_.value(hub.key + QLatin1Char('|') + c.id)) out << person.name;
+                for (const CallFace& person : p->people_.value(hub.key + QLatin1Char('|') + c.id)) out << person.name;
         return out;
     }
 

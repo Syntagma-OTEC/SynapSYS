@@ -6,6 +6,8 @@
 #include "src/ui/prompts/IUserPrompts.h"
 #include "src/media/AvatarCache.h"
 #include "src/store/AvatarStore.h"
+#include "src/ui/base/Avatars.h"
+#include "src/ui/base/rows/PersonPicture.h"
 
 #include <QCoreApplication>
 #include <QTimer>
@@ -54,10 +56,15 @@ HubCallSource::HubCallSource(HubController* hubs, VoiceController* voice, sessio
         sayPeople(key);
         emit changed();
     });
-    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, &CallSource::changed);
-    connect(hubs_, &HubController::pictureStored, this, [this] {
+    // A picture stored or drawn: the faces under the rows again. Who talks: only the rings of the call this device is in.
+    const auto pictures = [this] {
         sayPeople();
         emit changed();
+    };
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, pictures);
+    connect(hubs_, &HubController::pictureStored, this, pictures);
+    connect(voice_, &VoiceController::speakingChanged, this, [this] {
+        if (voice_->inHubCall()) emit peopleChanged(voice_->hubPlace().hubKey(), voice_->hubPlace().channel);
     });
 }
 
@@ -190,14 +197,14 @@ void HubCallSource::nameFaces(const model::Place& place, QVector<CallFace>& face
     if (unknown) hubs_->fetchRanks(place.hubId);
 }
 
-QVector<HubsPage::CallPerson> HubCallSource::peopleOf(const QString& hubKey, const QString& channelId) const {
-    QVector<HubsPage::CallPerson> out;
+QVector<CallFace> HubCallSource::peopleOf(const QString& hubKey, const QString& channelId) const {
     const model::Place place = model::Place::hubChannel(hubKey, channelId);
-    const QVector<CallFace> named = faces(place);
+    QVector<CallFace> out = faces(place);
     const auto list = numbered(placeOf(place));
-    for (int i = 0; i < named.size() && i < list.size(); ++i) {
+    for (int i = 0; i < out.size() && i < list.size(); ++i) {
         const Card* card = hubs_->card(hubKey, list[i].second.fp, list[i].second.userId);
-        out.append({ named[i].name, named[i].username, card ? card->avatarHash : QString(), list[i].second.voice });
+        const QString linked = card && !out[i].avatar.isEmpty() ? ui::personpicture::linkedKey(card->avatarHash) : QString();
+        out[i].picture = ui::avatar::of(out[i].username, out[i].avatar, 20, true, linked);
     }
     return out;
 }

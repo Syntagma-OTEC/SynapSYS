@@ -9,7 +9,6 @@
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
-#include "src/ui/base/Avatars.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/base/PlainText.h"
@@ -20,8 +19,6 @@
 #include "src/ui/sidebar/ChannelTreeRoles.h"
 #include "src/ui/sidebar/ChannelTreeView.h"
 #include "src/ui/sidebar/UnreadBadge.h"
-#include "src/media/AvatarCache.h"
-#include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -94,19 +91,8 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
 
     // Who is in a call channel's call, as faces under its row.
     static_cast<ChannelItemDelegate*>(tree_->itemDelegate())->setCallFaces([this](const QModelIndex& channel) {
-        QVector<CallFace> faces;
-        for (const CallPerson& person : people_.value(keyOf(channel.data(HubKeyRole).toString(), channel.data(PersistentIdRole).toString()))) {
-            CallFace face;
-            face.name = person.name;
-            face.username = person.letter;
-            const QString b64 = person.pictureHash.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(person.pictureHash);
-            face.picture = synapsys::ui::avatar::of(person.letter, b64, 20, true,
-                                                    b64.isEmpty() ? QString() : synapsys::ui::personpicture::linkedKey(person.pictureHash));
-            faces.append(face);
-        }
-        return faces;
+        return people_.value(keyOf(channel.data(HubKeyRole).toString(), channel.data(PersistentIdRole).toString()));
     });
-    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, tree_->viewport(), qOverload<>(&QWidget::update));
 
     // A channel's row opens it; a hub's row folds (the tree's own), its right click opens the hub's menu.
     connect(tree_, &QAbstractItemView::clicked, this, [this](const QModelIndex& row) {
@@ -280,7 +266,7 @@ void HubsPage::setUnread(const QString& hubKey, const QString& channelId, int co
     if (QStandardItem* item = itemOf(hubKey, channelId)) item->setData(count > 0, UnreadBadge::ChannelUnreadRole);
 }
 
-bool HubsPage::setCallPeople(const QString& hubKey, const QString& channelId, const QVector<CallPerson>& people) {
+bool HubsPage::setCallPeople(const QString& hubKey, const QString& channelId, const QVector<CallFace>& people) {
     bool listed = false;
     for (Hub& hub : joined_)
         if (hub.key == hubKey)
