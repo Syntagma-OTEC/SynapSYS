@@ -144,11 +144,11 @@ namespace {
      */
     bool sameIn(const QVector<tmpl::PlanOverwrite>& a, const QVector<tmpl::PlanOverwrite>& b, quint64 meaningful) {
         const auto said = [meaningful](const QVector<tmpl::PlanOverwrite>& list) {
-            QHash<QString, std::pair<quint64, quint64>> out;
+            QHash<QString, std::tuple<quint64, quint64, bool>> out;
             for (const tmpl::PlanOverwrite& w : list) {
                 const quint64 allow = w.allow & meaningful;
                 const quint64 deny = w.deny & meaningful;
-                if (allow | deny) out.insert(w.role, { allow, deny });
+                if ((allow | deny) || w.required) out.insert(w.role, { allow, deny, w.required });
             }
             return out;
         };
@@ -762,7 +762,8 @@ namespace {
                 const QString ref = w.role == tmpl::everyoneRef() ? w.role : refOf.value(w.role);
                 const quint64 allow = w.allow & kChannelPermissions;
                 const quint64 deny = w.deny & kChannelPermissions & ~allow;
-                if (!ref.isEmpty() && (allow | deny)) out.append({ ref, allow, deny });
+                const bool required = w.required && ref != tmpl::everyoneRef();
+                if (!ref.isEmpty() && ((allow | deny) || required)) out.append({ ref, allow, deny, required });
             }
             return out;
         };
@@ -1088,7 +1089,8 @@ QByteArray exportTemplate(const ServerShape& shape) {
             const QString ref = w.member ? QString() : refOf.value(w.id);
             const quint64 allow = w.allow & kChannelPermissions;
             const quint64 deny = w.deny & kChannelPermissions & ~allow;
-            if (!ref.isEmpty() && (allow | deny)) out.append({ ref, allow, deny });
+            const bool required = w.required && ref != tmpl::everyoneRef();
+            if (!ref.isEmpty() && ((allow | deny) || required)) out.append({ ref, allow, deny, required });
         }
         return out;
     };

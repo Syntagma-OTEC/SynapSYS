@@ -1,6 +1,6 @@
 /**
  * @file PrivateAccessBox.h
- * @brief The private switch, and who may still see a private channel or category.
+ * @brief The private switch and who may still see a private channel or category; or the roles it requires.
  * @author SashexSRB
  */
 
@@ -28,16 +28,19 @@ public:
         QString name;                   ///< As shown.
         QColor colour;                  ///< Its dot; invalid for the muted one.
         bool removable = false;         ///< Its X may be used.
+        bool clash = false;             ///< A required role its own entry denies View Channel: holding it does not show the channel.
     };
 
     /** @brief What the box shows. */
     struct Look {
         bool category = false;   ///< About a category; a channel otherwise.
+        bool required = false;   ///< The required roles instead: no switch, roles a member must hold all of.
         bool isPrivate = false;  ///< The switch is on.
         bool canToggle = false;  ///< The switch may be flipped.
         bool canAdd = false;     ///< "Add members or roles" may be used.
         QString note;            ///< Shown under the switch's words instead of what they say; empty for none.
-        QVector<Entry> access;   ///< Who may see it, @everyone aside.
+        QVector<Entry> access;   ///< Who may see it, @everyone aside; or the required roles.
+        bool shutOut = false;    ///< Required roles on a private channel that lets nobody in: only administrators see it.
     };
 
     explicit PrivateAccessBox(const Look& look, QWidget* parent = nullptr);
@@ -51,6 +54,12 @@ signals:
 
     /** @brief Someone should no longer be allowed to see it. */
     void removed(const synapsys::model::Overwrite& who);
+
+    /** @brief A required role's clash should be resolved: its View Channel deny goes. */
+    void fixRequested(const synapsys::model::Overwrite& who);
+
+    /** @brief The required roles should be let into the private channel. */
+    void letInRequested();
 };
 
 namespace synapsys::ui {

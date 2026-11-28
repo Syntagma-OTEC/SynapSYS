@@ -839,6 +839,7 @@ QStringList AuditLogSection::detailLines(const QJsonObject& entry) {
         else if (d["member"].isObject()) lines << tr("audit.detail.member").arg(who(d["member"].toObject(), true));
         if (d["detached"].toBool()) lines << tr("audit.detail.detached");
         if (d["pickDropped"].toBool()) lines << tr("audit.detail.noLongerPickable");
+        if (d.contains("required")) lines << tr(d["required"].toBool() ? "audit.detail.nowRequired" : "audit.detail.noLongerRequired");
 
         const quint64 wasAllow = bits(d["allowBefore"]), wasDeny = bits(d["denyBefore"]);
         if (action == QLatin1String("overwrite.set")) {

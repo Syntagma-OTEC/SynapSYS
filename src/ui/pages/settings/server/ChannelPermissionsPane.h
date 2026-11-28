@@ -40,6 +40,9 @@ public:
         bool editable = false;          ///< Within the user's reach: a role below theirs, @everyone, a member they outrank.
     };
 
+    /** @brief What a picked role or member is added to: the subjects on the left, who may see it, or the required roles. */
+    enum class AddFor { Subjects, Access, Required };
+
     /** @brief Everything the tab shows for one target. */
     struct View {
         bool category = false;                 ///< A category; a channel otherwise.
@@ -56,6 +59,7 @@ public:
         bool canTakeOver = false;              ///< The user may take it over: Manage Channels.
         bool isPrivate = false;                ///< @everyone is denied View Channel in the set.
         QVector<Subject> access;               ///< Who is allowed View Channel, @everyone aside.
+        QVector<Subject> required;             ///< The roles a member must hold all of.
         QVector<Subject> subjects;             ///< @everyone, then everyone the set names or that was added.
         QVector<synapsys::model::Overwrite> set; ///< The set that applies.
         quint64 shown = 0;                     ///< The permissions offered here.
@@ -94,7 +98,7 @@ signals:
     void accessRemoved(const synapsys::model::Overwrite& who);
 
     /** @brief The user wants to add roles or members. */
-    void addRequested(bool forAccess, const QRect& anchor);
+    void addRequested(AddFor to, const QRect& anchor);
 
     /** @brief A subject should leave the list, and its entry go. */
     void removeRequested(const synapsys::model::Overwrite& who);
@@ -127,8 +131,8 @@ private:
     /** @brief The box saying whether the channel follows its category, or which channels follow it. */
     QWidget* buildSyncBox(QWidget* parent);
 
-    /** @brief The private switch and who may still see it. */
-    QWidget* buildPrivateBox(QWidget* parent);
+    /** @brief The private switch and who may still see it; or, @p required, the roles a member must hold all of. */
+    QWidget* buildAccessBox(QWidget* parent, bool required);
 
     /** @brief The subjects on the left and the switches for the picked one on the right. */
     QWidget* buildAdvanced(QWidget* parent);

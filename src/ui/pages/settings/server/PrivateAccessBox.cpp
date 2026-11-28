@@ -36,34 +36,36 @@ PrivateAccessBox::PrivateAccessBox(const Look& look, QWidget* parent) : QFrame(p
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
 
-    // The switch, with what it means.
+    // What it is and means; the private box adds its switch.
     auto* head = new QWidget(this);
     head->setObjectName(QStringLiteral("permissionPart"));
     auto* h = new QHBoxLayout(head);
     h->setContentsMargins(14, 14, 14, 14);
     h->setSpacing(12);
-    h->addWidget(new Glyph(kLockPath, "text-primary", 18, head), 0, Qt::AlignVCenter);
+    h->addWidget(new Glyph(look.required ? kKeyPath : kLockPath, "text-primary", 18, head), 0, Qt::AlignVCenter);
 
     auto* words = new QVBoxLayout;
     words->setSpacing(2);
-    const QString title = look.category ? text("label.privateCategory") : text("label.privateChannel");
+    const QString title = look.required ? text("label.requiredRoles") : look.category ? text("label.privateCategory") : text("label.privateChannel");
     words->addWidget(label(title, "permissionBoxTitle", head));
     const QString about = !look.note.isEmpty() ? look.note
+                        : look.required ? text(look.category ? "label.requiredRolesCategoryAbout" : "label.requiredRolesAbout")
                         : look.category ? text("label.privateCategoryAbout")
                         : look.isPrivate ? text("label.privateChannelOn") : text("label.privateChannelOff");
     words->addWidget(label(about, "permissionHint", head, true));
     h->addLayout(words, 1);
-
-    auto* toggle = new ToggleSwitch(head);
-    toggle->setObjectName(QStringLiteral("privateSwitch"));
-    toggle->setAccessibleName(title);
-    toggle->setChecked(look.isPrivate);
-    toggle->setEnabled(look.canToggle);
-    connect(toggle, &QAbstractButton::clicked, this, [this, toggle](bool on) { emit toggled(on, globalRect(toggle)); });
-    h->addWidget(toggle, 0, Qt::AlignVCenter);
     v->addWidget(head);
 
-    if (!look.isPrivate) return;
+    if (!look.required) {
+        auto* toggle = new ToggleSwitch(head);
+        toggle->setObjectName(QStringLiteral("privateSwitch"));
+        toggle->setAccessibleName(title);
+        toggle->setChecked(look.isPrivate);
+        toggle->setEnabled(look.canToggle);
+        connect(toggle, &QAbstractButton::clicked, this, [this, toggle](bool on) { emit toggled(on, globalRect(toggle)); });
+        h->addWidget(toggle, 0, Qt::AlignVCenter);
+        if (!look.isPrivate) return;
+    }
 
     // Who may still see it, and the button to add more.
     auto* access = new QWidget(this);
@@ -72,12 +74,12 @@ PrivateAccessBox::PrivateAccessBox(const Look& look, QWidget* parent) : QFrame(p
     a->setContentsMargins(14, 10, 14, 12);
     a->setSpacing(6);
 
-    // The question wraps beside the button rather than pushing it out of sight.
     auto* top = new QHBoxLayout;
     top->setSpacing(10);
-    top->addWidget(label(look.category ? text("label.whoCanAccessCategory") : text("label.whoCanAccessChannel"),
+    top->addWidget(label(look.required ? text("label.requiredRolesList") : look.category ? text("label.whoCanAccessCategory")
+                                                                                      : text("label.whoCanAccessChannel"),
                          "permissionBoxTitle", access, true), 1);
-    auto* add = new QPushButton(text("button.addMembersOrRoles"), access);
+    auto* add = new QPushButton(look.required ? text("button.addRole") : text("button.addMembersOrRoles"), access);
     add->setObjectName(QStringLiteral("btnAddAccess"));
     add->setCursor(Qt::PointingHandCursor);
     add->setEnabled(look.canAdd);
@@ -86,7 +88,18 @@ PrivateAccessBox::PrivateAccessBox(const Look& look, QWidget* parent) : QFrame(p
     a->addLayout(top);
 
     if (look.access.isEmpty())
-        a->addWidget(label(text("label.onlyAdministrators"), "permissionHint", access, true));
+        a->addWidget(label(look.required ? text("label.noRoleRequired") : text("label.onlyAdministrators"), "permissionHint", access, true));
+
+    if (look.shutOut && !look.access.isEmpty()) {
+        auto* note = new QHBoxLayout;
+        note->setSpacing(10);
+        note->addWidget(label(text("label.requiredShutOut"), "permissionHint", access, true), 1);
+        auto* letIn = new QPushButton(text("button.letThemIn"), access);
+        letIn->setEnabled(look.canAdd || look.canToggle);
+        connect(letIn, &QPushButton::clicked, this, &PrivateAccessBox::letInRequested);
+        note->addWidget(letIn, 0, Qt::AlignVCenter);
+        a->addLayout(note);
+    }
 
     for (const Entry& s : look.access) {
         auto* row = new QFrame(access);
@@ -103,11 +116,22 @@ PrivateAccessBox::PrivateAccessBox(const Look& look, QWidget* parent) : QFrame(p
         name->setObjectName(QStringLiteral("permissionName"));
         name->setToolTip(synapsys::ui::plainToolTip(s.name));
         r->addWidget(name, 1);
-        r->addWidget(label(s.who.member ? text("label.kindMember") : text("label.kindRole"), "permissionHint", row));
+        QLabel* kind = label(s.clash ? text("label.viewDeniedHere") : s.who.member ? text("label.kindMember") : text("label.kindRole"), "permissionHint", row);
+        if (s.clash) kind->setToolTip(text("tooltip.viewDeniedHere"));
+        r->addWidget(kind);
+        if (s.clash) {
+            auto* fix = new QPushButton(text("button.fixClash"), row);
+            fix->setToolTip(text("tooltip.fixClash"));
+            fix->setEnabled(s.removable);
+            const Overwrite who = s.who;
+            connect(fix, &QPushButton::clicked, this, [this, who] { emit fixRequested(who); });
+            r->addWidget(fix);
+        }
 
         auto* remove = new RoundButton(kCrossPath, 20, false, row);
-        remove->setToolTip(text("tooltip.removeAccess"));
-        remove->setAccessibleName(text("tooltip.removeAccess"));
+        const QString removeTip = look.required ? text("tooltip.stopRequiring") : text("tooltip.removeAccess");
+        remove->setToolTip(removeTip);
+        remove->setAccessibleName(removeTip);
         remove->setEnabled(s.removable);
         const Overwrite who = s.who;
         connect(remove, &QAbstractButton::clicked, this, [this, who] { emit removed(who); });

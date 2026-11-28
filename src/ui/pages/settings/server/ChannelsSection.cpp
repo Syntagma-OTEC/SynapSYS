@@ -409,11 +409,10 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
             return;
         }
 
-        // Made private: who may still see it is picked next, and only then
-        // is the user told if they would not be among them.
+        // Made private: who may still see it is picked next; only then is the user told if they are not among them.
         permissionsChanged(item, false);
         sightCheck_ = saw ? targetKey(item) : QString();
-        openPicker(true, anchor);
+        openPicker(ChannelPermissionsPane::AddFor::Access, anchor);
     });
 
     connect(permissionsPane_, &ChannelPermissionsPane::accessRemoved, this, [this](const Overwrite& who) {
@@ -461,15 +460,21 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
         QStandardItem* item = currentItem();
         if (!item || targetKey(item) != pickerTarget_) return;
 
-        if (pickerForAccess_) {
-            // Allowed to see it, whatever else their entry says.
+        // Allowed to see it, or required, whatever else their entry says.
+        if (pickerFor_ != ChannelPermissionsPane::AddFor::Subjects) {
+            const bool required = pickerFor_ == ChannelPermissionsPane::AddFor::Required;
+            const bool saw = required && seesIt(item);
             for (const Overwrite& who : picked) {
                 Overwrite entry = entryFor(appliedSet(item), who);
-                entry.allow |= ViewChannel;
-                entry.deny &= ~quint64(ViewChannel);
+                if (required) {
+                    entry.required = !who.member && !who.isEveryone();
+                } else {
+                    entry.allow |= ViewChannel;
+                    entry.deny &= ~quint64(ViewChannel);
+                }
                 if (!putEntry(item, entry)) break;
             }
-            permissionsChanged(item, false);
+            permissionsChanged(item, saw);
             return;
         }
 
@@ -1297,7 +1302,7 @@ bool ChannelsSection::putEntry(QStandardItem* item, const Overwrite& entry) {
     // A synced channel takes a copy of its category's set with the change, as
     // the server will; taking away what the category does not name changes nothing.
     ChannelSet& set = permissions_.channels[key];
-    if (set.synced && entry.allow == 0 && entry.deny == 0 && !names(applied, entry)) return true;
+    if (set.synced && entry.empty() && !names(applied, entry)) return true;
     set.synced = false;
     set.own = changed;
     return true;
@@ -1502,9 +1507,11 @@ void ChannelsSection::refreshPane() {
     for (const auto& r : std::as_const(roles)) view.subjects.append(r.first);
     for (const auto& m : std::as_const(members)) view.subjects.append(m.first);
 
-    // Who may see it, in the same order: those the set allows View Channel.
-    for (const auto& s : std::as_const(view.subjects))
+    // Who may see it, in the same order: those the set allows View Channel; and the roles it requires.
+    for (const auto& s : std::as_const(view.subjects)) {
         if (!s.who.isEveryone() && (entryFor(view.set, s.who).allow & ViewChannel)) view.access.append(s);
+        if (entryFor(view.set, s.who).required) view.required.append(s);
+    }
 
     permissionsPane_->setView(view);
     ui->itemPages->setCurrentWidget(permissionsPane_);
@@ -1533,23 +1540,25 @@ void ChannelsSection::refreshLocks() {
     }
 }
 
-void ChannelsSection::openPicker(bool forAccess, const QRect& anchor) {
+void ChannelsSection::openPicker(ChannelPermissionsPane::AddFor to, const QRect& anchor) {
     using namespace synapsys::model;
+    using AddFor = ChannelPermissionsPane::AddFor;
     QStandardItem* item = currentItem();
     if (!item || !session_) return;
 
-    // Who is there already: allowed to see it, or listed on the left.
+    // Who is there already: allowed to see it, required, or listed on the left.
     const QVector<Overwrite> set = appliedSet(item);
     QVector<Overwrite> present;
     for (const Overwrite& w : set)
-        if (!forAccess || (w.allow & ViewChannel)) present.append(w);
-    if (!forAccess) present += listed_.value(targetKey(item));
+        if (to == AddFor::Subjects || (to == AddFor::Access ? (w.allow & ViewChannel) != 0 : w.required)) present.append(w);
+    if (to == AddFor::Subjects) present += listed_.value(targetKey(item));
 
     QVector<SubjectPicker::Candidate> roles;
     QVector<SubjectPicker::Candidate> members;
     synapsys::ui::accessCandidates(*session_, members_, present, roles, members);
+    if (to == AddFor::Required) members.clear();
 
-    pickerForAccess_ = forAccess;
+    pickerFor_ = to;
     pickerTarget_ = targetKey(item);
     picker_->popUp(roles, members, anchor);
 }
@@ -1568,10 +1577,11 @@ std::vector<ChannelsSection::Operation> ChannelsSection::permissionOps() const {
         for (const Overwrite& subject : std::as_const(subjects)) {
             const Overwrite a = entryFor(from, subject);
             const Overwrite b = entryFor(to, subject);
-            if (a.allow == b.allow && a.deny == b.deny) continue;
+            if (a.allow == b.allow && a.deny == b.deny && a.required == b.required) continue;
 
-            const quint64 gives = (b.allow & ~a.allow) | (a.deny & ~b.deny);
-            const quint64 takes = (a.allow & ~b.allow) | (b.deny & ~a.deny);
+            // Requiring a role takes from everyone without it; no longer requiring it gives.
+            const quint64 gives = (b.allow & ~a.allow) | (a.deny & ~b.deny) | (a.required && !b.required ? ViewChannel : 0);
+            const quint64 takes = (a.allow & ~b.allow) | (b.deny & ~a.deny) | (b.required && !a.required ? ViewChannel : 0);
             int rank = takes == 0 ? 1 : gives == 0 ? 3 : 2;
             if (b.isEveryone() && rank == 1) rank = 0;
             if (b.isEveryone() && rank == 3) rank = 4;
@@ -1581,14 +1591,10 @@ std::vector<ChannelsSection::Operation> ChannelsSection::permissionOps() const {
 
         for (const auto& change : std::as_const(changes)) {
             const Overwrite& entry = change.second;
-            const bool clearing = entry.allow == 0 && entry.deny == 0;
-            Operation op(clearing ? Operation::Type::ClearPermissions : Operation::Type::SetPermissions,
+            Operation op(entry.empty() ? Operation::Type::ClearPermissions : Operation::Type::SetPermissions,
                          isTempId(key) ? key : QString{}, isTempId(key) ? 0 : key.toULongLong());
             op.category = category;
-            op.subjectId = entry.id;
-            op.member = entry.member;
-            op.allow = entry.allow;
-            op.deny = entry.deny;
+            op.entry = entry;
             out.push_back(op);
         }
     };
@@ -1700,11 +1706,10 @@ QByteArray ChannelsSection::buildBatchUpdatePayload() const {
         // About a role by "roleId", about a member by "userId".
         if (op.type == Operation::Type::SetPermissions || op.type == Operation::Type::ClearPermissions) {
             obj["kind"] = op.category ? "category" : "channel";
-            obj[op.member ? "userId" : "roleId"] = QString::number(op.subjectId);
-            if (op.type == Operation::Type::SetPermissions) {
-                obj["allow"] = QString::number(op.allow);
-                obj["deny"]  = QString::number(op.deny);
-            }
+            const QJsonObject entry = op.entry.toJson();
+            const QString subject = op.entry.member ? QStringLiteral("userId") : QStringLiteral("roleId");
+            for (auto it = entry.begin(); it != entry.end(); ++it)
+                if (op.type == Operation::Type::SetPermissions || it.key() == subject) obj[it.key()] = it.value();
         }
 
         // Send identifier: client_id if temp, real id otherwise

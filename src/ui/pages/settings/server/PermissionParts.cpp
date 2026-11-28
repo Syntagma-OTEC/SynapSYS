@@ -2,6 +2,7 @@
 
 #include "src/ui/base/PlainText.h"
 
+#include <cmath>
 #include <QFrame>
 #include <QLabel>
 #include <QPainter>
@@ -98,10 +99,18 @@ void RoundButton::paintEvent(QPaintEvent*) {
     const QRectF disc = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     const bool lit = underMouse() || hasFocus();
     p.setPen(outlined_ ? QPen(token(lit ? "accent" : "border-hover"), 1) : Qt::NoPen);
-    p.setBrush(outlined_ ? (lit ? token("hover-surface") : QColor(Qt::transparent))
-                         : token(lit ? "border-hover" : "border"));
+    p.setBrush(lit ? token("hover-surface") : QColor(Qt::transparent));
     p.drawEllipse(disc);
 
+    // A plain one is a small cross in whole-pixel lines, muted until pointed at; an outlined one carries its glyph.
+    if (!outlined_) {
+        const QPointF c = disc.center();
+        const qreal r = std::round(width() * 0.18);
+        p.setPen(QPen(token(lit ? "text-primary" : "text-muted"), 1.5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(c + QPointF(-r, -r), c + QPointF(r, r));
+        p.drawLine(c + QPointF(r, -r), c + QPointF(-r, r));
+        return;
+    }
     const qreal inset = width() * 0.27;
     paintGlyph(&p, disc.adjusted(inset, inset, -inset, -inset), path_, token("text-primary"), 3.0);
 }

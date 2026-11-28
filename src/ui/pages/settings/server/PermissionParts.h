@@ -24,6 +24,7 @@ namespace synapsys::ui::permissions {
 
     // The wireframe's glyphs, drawn in one colour.
     inline constexpr const char* kLockPath = "M6 11h12v9H6Z M8.5 11V8a3.5 3.5 0 0 1 7 0v3";
+    inline constexpr const char* kKeyPath = "M7.5 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M11 12h9 M17 12v3 M20 12v2.5";
     inline constexpr const char* kSyncPath = "M20 12a8 8 0 0 1-14 5.3 M4 12a8 8 0 0 1 14-5.3 M18 3v4h-4 M6 21v-4h4";
     inline constexpr const char* kWarnPath = "M12 8v5 M12 16.5v.5 M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z";
     inline constexpr const char* kCrossPath = "M6 6l12 12M18 6 6 18";

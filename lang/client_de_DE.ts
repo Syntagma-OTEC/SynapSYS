@@ -7386,6 +7386,14 @@ In deiner E-Mail-App öffnen?</translation>
             <source>audit.detail.hubMoveByOperator</source>
             <translation>Vom Betreiber des Hosts angefragt</translation>
         </message>
+        <message>
+            <source>audit.detail.nowRequired</source>
+            <translation>Jetzt erforderlich, um ihn zu sehen</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerRequired</source>
+            <translation>Nicht mehr erforderlich, um ihn zu sehen</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -12990,6 +12998,58 @@ Was entschieden wird, und warum jetzt.
         <message>
             <source>label.reflexChannelReadOnly</source>
             <translation>Übernimm den Kanal, um diese zu ändern.</translation>
+        </message>
+        <message>
+            <source>label.requiredRoles</source>
+            <translation>Erforderliche Rollen</translation>
+        </message>
+        <message>
+            <source>label.requiredRolesAbout</source>
+            <translation>Mitglieder sehen diesen Kanal nur, solange sie jede aufgeführte Rolle haben. Administratoren sehen ihn immer.</translation>
+        </message>
+        <message>
+            <source>label.requiredRolesCategoryAbout</source>
+            <translation>Mitglieder sehen diese Kategorie nur, solange sie jede aufgeführte Rolle haben; synchronisierte Kanäle folgen ihr. Administratoren sehen sie immer.</translation>
+        </message>
+        <message>
+            <source>label.requiredRolesList</source>
+            <translation>Mitglieder brauchen alle diese Rollen</translation>
+        </message>
+        <message>
+            <source>button.addRole</source>
+            <translation>Rolle hinzufügen</translation>
+        </message>
+        <message>
+            <source>label.noRoleRequired</source>
+            <translation>Keine Rolle ist erforderlich.</translation>
+        </message>
+        <message>
+            <source>tooltip.stopRequiring</source>
+            <translation>Diese Rolle nicht mehr verlangen</translation>
+        </message>
+        <message>
+            <source>label.viewDeniedHere</source>
+            <translation>Kanal ansehen hier verweigert</translation>
+        </message>
+        <message>
+            <source>tooltip.viewDeniedHere</source>
+            <translation>Diese Rolle ist erforderlich, aber ihr eigener Eintrag unten verweigert „Kanal ansehen“. Wer sie hat, sieht den Kanal nur, wenn eine andere Rolle es erlaubt.</translation>
+        </message>
+        <message>
+            <source>button.fixClash</source>
+            <translation>Beheben</translation>
+        </message>
+        <message>
+            <source>tooltip.fixClash</source>
+            <translation>Die Verweigerung von „Kanal ansehen“ für diese Rolle hier entfernen</translation>
+        </message>
+        <message>
+            <source>label.requiredShutOut</source>
+            <translation>Dieser Kanal ist privat und lässt niemanden hinein, daher sehen ihn nur Administratoren.</translation>
+        </message>
+        <message>
+            <source>button.letThemIn</source>
+            <translation>Diese Rollen hineinlassen</translation>
         </message>
     </context>
     <context>

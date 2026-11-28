@@ -263,8 +263,7 @@ ChannelPermissionsPane::Subject ChannelPermissionsPane::pickedSubject() const {
 }
 
 void ChannelPermissionsPane::rebuild() {
-    // The page is built again for every change. The old one goes later, not
-    // now: the switch that reported the change may still be in its click.
+    // Built again for every change; the old page goes later, as the switch that reported it may still be in its click.
     const int scrolled = scroll_->verticalScrollBar()->value();
     if (QWidget* old = scroll_->takeWidget()) {
         old->hide();
@@ -297,7 +296,8 @@ void ChannelPermissionsPane::rebuild() {
 
     // Whether it follows its category is no question while the reflex decides.
     if (!view_.madeByReflex) v->addWidget(buildSyncBox(page));
-    v->addWidget(buildPrivateBox(page));
+    v->addWidget(buildAccessBox(page, false));
+    v->addWidget(buildAccessBox(page, true));
     v->addWidget(label(tr("label.advancedPermissions"), "permissionSectionTitle", page));
     v->addWidget(buildAdvanced(page));
     v->addStretch(1);
@@ -366,20 +366,47 @@ QWidget* ChannelPermissionsPane::buildSyncBox(QWidget* parent) {
     return frame;
 }
 
-QWidget* ChannelPermissionsPane::buildPrivateBox(QWidget* parent) {
+QWidget* ChannelPermissionsPane::buildAccessBox(QWidget* parent, bool required) {
     const bool mayChange = view_.canEdit && (view_.grantable & ViewChannel);
 
     PrivateAccessBox::Look look;
     look.category = view_.category;
+    look.required = required;
     look.isPrivate = view_.isPrivate;
     look.canToggle = mayChange;
-    look.canAdd = mayChange;
-    for (const Subject& s : view_.access) look.access.append({ s.who, s.name, s.colour, mayChange && s.editable });
+    look.canAdd = mayChange && (!required || view_.required.size() < synapsys::model::kMaxRequiredRoles);
+    using synapsys::model::entryFor;
+    using synapsys::model::ViewChannel;
+    for (const Subject& s : required ? view_.required : view_.access)
+        look.access.append({ s.who, s.name, s.colour, mayChange && s.editable, required && (entryFor(view_.set, s.who).deny & ViewChannel) });
+    look.shutOut = required && view_.isPrivate && view_.access.isEmpty();
 
     auto* box = new PrivateAccessBox(look, parent);
     connect(box, &PrivateAccessBox::toggled, this, &ChannelPermissionsPane::privateToggled);
-    connect(box, &PrivateAccessBox::addRequested, this, [this](const QRect& anchor) { emit addRequested(true, anchor); });
-    connect(box, &PrivateAccessBox::removed, this, &ChannelPermissionsPane::accessRemoved);
+    connect(box, &PrivateAccessBox::addRequested, this, [this, required](const QRect& anchor) {
+        emit addRequested(required ? AddFor::Required : AddFor::Access, anchor);
+    });
+    connect(box, &PrivateAccessBox::removed, this, [this, required](const synapsys::model::Overwrite& who) {
+        if (!required) return emit accessRemoved(who);
+        synapsys::model::Overwrite entry = entryFor(view_.set, who);
+        entry.required = false;
+        emit entryChanged(entry);
+    });
+    connect(box, &PrivateAccessBox::fixRequested, this, [this](const synapsys::model::Overwrite& who) {
+        synapsys::model::Overwrite entry = entryFor(view_.set, who);
+        entry.deny &= ~quint64(ViewChannel);
+        emit entryChanged(entry);
+    });
+    connect(box, &PrivateAccessBox::letInRequested, this, [this] {
+        const QVector<Subject> roles = view_.required;
+        const QVector<synapsys::model::Overwrite> set = view_.set;
+        for (const Subject& s : roles) {
+            synapsys::model::Overwrite entry = entryFor(set, s.who);
+            entry.allow |= ViewChannel;
+            entry.deny &= ~quint64(ViewChannel);
+            emit entryChanged(entry);
+        }
+    });
     return box;
 }
 
@@ -408,7 +435,7 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
     plus->setToolTip(tr("tooltip.addSubject"));
     plus->setAccessibleName(tr("tooltip.addSubject"));
     plus->setEnabled(view_.canEdit);
-    connect(plus, &QAbstractButton::clicked, this, [this, plus] { emit addRequested(false, globalRect(plus)); });
+    connect(plus, &QAbstractButton::clicked, this, [this, plus] { emit addRequested(AddFor::Subjects, globalRect(plus)); });
     heading->addWidget(plus);
     l->addLayout(heading);
 
@@ -466,8 +493,7 @@ QWidget* ChannelPermissionsPane::buildAdvanced(QWidget* parent) {
         r->addWidget(note);
     }
 
-    // What a channel's kind offers; for a category, every one. Content and
-    // calls each come under a heading of their own.
+    // What a channel's kind offers (a category: every one); content and calls each under a heading of their own.
     const bool sections = (view_.shown & (kContentPermissions | kCallPermissions)) != 0;
     bool contentHeading = false;
     bool callHeading = false;

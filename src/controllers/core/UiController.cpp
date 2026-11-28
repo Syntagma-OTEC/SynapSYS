@@ -932,10 +932,13 @@ void UiController::createChannelIn(const QModelIndex& index) {
             // one who is not let in would no longer see the channel to let anyone else in. The batch applies whole or not at all.
             QVector<model::Overwrite> entries = synapsys::ui::privateEntries(session_->overwritesFor(categoryId, true), dialog->access());
             std::stable_partition(entries.begin(), entries.end(), [](const model::Overwrite& e) { return !e.isEveryone(); });
-            for (const model::Overwrite& entry : std::as_const(entries))
-                ops.append(QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"client_id", temp},
-                                        {entry.member ? "userId" : "roleId", QString::number(entry.id)},
-                                        {"allow", QString::number(entry.allow)}, {"deny", QString::number(entry.deny)} });
+            for (const model::Overwrite& entry : std::as_const(entries)) {
+                QJsonObject op = entry.toJson();
+                op["type"] = "set_permissions";
+                op["kind"] = "channel";
+                op["client_id"] = temp;
+                ops.append(op);
+            }
         }
 
         if (!session_->isAuthenticated()) return;

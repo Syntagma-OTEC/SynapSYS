@@ -7386,6 +7386,14 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
             <source>audit.detail.hubMoveByOperator</source>
             <translation>Asked by the host&apos;s operator</translation>
         </message>
+        <message>
+            <source>audit.detail.nowRequired</source>
+            <translation>Now required to see it</translation>
+        </message>
+        <message>
+            <source>audit.detail.noLongerRequired</source>
+            <translation>No longer required to see it</translation>
+        </message>
     </context>
     <context>
         <name>OwnerWelcomePage</name>
@@ -12990,6 +12998,58 @@ What is being decided, and why now.
         <message>
             <source>label.reflexChannelReadOnly</source>
             <translation>Take the channel over to change these.</translation>
+        </message>
+        <message>
+            <source>label.requiredRoles</source>
+            <translation>Required roles</translation>
+        </message>
+        <message>
+            <source>label.requiredRolesAbout</source>
+            <translation>Members see this channel only while they hold every role listed. Administrators always see it.</translation>
+        </message>
+        <message>
+            <source>label.requiredRolesCategoryAbout</source>
+            <translation>Members see this category only while they hold every role listed; synced channels follow it. Administrators always see it.</translation>
+        </message>
+        <message>
+            <source>label.requiredRolesList</source>
+            <translation>Members need all of these roles</translation>
+        </message>
+        <message>
+            <source>button.addRole</source>
+            <translation>Add role</translation>
+        </message>
+        <message>
+            <source>label.noRoleRequired</source>
+            <translation>No role is required.</translation>
+        </message>
+        <message>
+            <source>tooltip.stopRequiring</source>
+            <translation>Stop requiring this role</translation>
+        </message>
+        <message>
+            <source>label.viewDeniedHere</source>
+            <translation>View channel denied here</translation>
+        </message>
+        <message>
+            <source>tooltip.viewDeniedHere</source>
+            <translation>This role is required, but its own entry below denies View channel, so holding it does not show the channel unless another role allows it.</translation>
+        </message>
+        <message>
+            <source>button.fixClash</source>
+            <translation>Fix</translation>
+        </message>
+        <message>
+            <source>tooltip.fixClash</source>
+            <translation>Remove the View channel deny on this role here</translation>
+        </message>
+        <message>
+            <source>label.requiredShutOut</source>
+            <translation>This channel is private and lets nobody in, so only administrators see it.</translation>
+        </message>
+        <message>
+            <source>button.letThemIn</source>
+            <translation>Let these roles in</translation>
         </message>
     </context>
     <context>

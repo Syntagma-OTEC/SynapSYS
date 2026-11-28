@@ -25,6 +25,7 @@
 #pragma once
 
 #include "src/ui/base/panels/SettingsSection.h"
+#include "ChannelPermissionsPane.h"
 
 #include "src/model/ChannelType.h"
 #include "src/model/Role.h"
@@ -40,7 +41,6 @@
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class SaveBar; class SettingsCard; class SettingsRow; }
 class AdminUserModel;
-class ChannelPermissionsPane;
 class ChannelModerationEditor;
 class VoiceChannelEditor;
 class ChannelTreeView;
@@ -141,10 +141,7 @@ private:
         QString parentId;       ///< Parent category ID for channels
         QString name;           ///< Updated name
         bool    category = false; ///< For permission ops: whether the target is a category
-        quint64 subjectId = 0;  ///< For Set and ClearPermissions: the role, or the member's account
-        bool    member = false; ///< Whether subjectId names a member ("userId") rather than a role ("roleId")
-        quint64 allow = 0;      ///< For SetPermissions: bits allowed
-        quint64 deny = 0;       ///< For SetPermissions: bits denied
+        synapsys::model::Overwrite entry; ///< For Set and ClearPermissions: about whom, and for Set what it says
         synapsys::model::ChannelType channelType = synapsys::model::ChannelType::Text; ///< For CreateChannel: its kind
 
         /** @brief Builds one operation. @p realId: Server-assigned id, zero for new items. */
@@ -218,7 +215,7 @@ private:
     bool onVoiceTab_ = false;
 
     /** @brief What the open picker is for: to allow View Channel, or to list; and on which item, by targetKey(). */
-    bool pickerForAccess_ = false;
+    ChannelPermissionsPane::AddFor pickerFor_ = ChannelPermissionsPane::AddFor::Subjects;
     QString pickerTarget_;
 
     /** @brief An item just made private by someone who could see it, by targetKey(), until the picker closes. */
@@ -365,7 +362,7 @@ private:
     void refreshLocks();
 
     /** @brief Opens the picker for the selected item. */
-    void openPicker(bool forAccess, const QRect& anchor);
+    void openPicker(ChannelPermissionsPane::AddFor to, const QRect& anchor);
 
     /**
      * @brief After a channel moved to another category: keep what applies, or follow the new one.
