@@ -428,7 +428,9 @@ private:
                                                                        card.value("displayName").toString().toUtf8(),
                                                                        card.value("avatarHash").toString().toLatin1(),
                                                                        QByteArray::fromBase64(card.value("signPub").toString().toLatin1()),
-                                                                       static_cast<qint64>(card.value("issuedAt").toDouble()));
+                                                                       static_cast<qint64>(card.value("issuedAt").toDouble()),
+                                                                       card.value("bannerHash").toString().toLatin1(), card.value("bio").toString().toUtf8(),
+                                                                       card.value("customStatus").toString().toUtf8());
         return card.value("fp").toString() == fpOf(serverKey)
             && verified(serverKey, QByteArray::fromBase64(card.value("cardSig").toString().toLatin1()), message);
     }
@@ -1140,6 +1142,32 @@ private slots:
         QVERIFY(!e.payload.value("server").toObject().value("viaHost").toBool());
         QCOMPARE(e.payload.value("server").toObject().value("alias").toString(), QStringLiteral("syntagma"));
         QVERIFY(cardValid(e.payload.value("card").toObject(), keyA_));
+    }
+
+    void aCardSignsTheBioAndStatusOfOneWhoSharesThem() {
+        REQUIRE_ALL();
+
+        // c2 sets a bio and a status: the card is issued again with them (version 2), and nothing in it may change.
+        a1C_.forget();
+        c2C_.send(MAGIC_UPDATE, { {"bio", QStringLiteral("Makes\nbenches")}, {"customStatus", QStringLiteral("At the workshop")} });
+        Frame e;
+        QVERIFY(sawMemberEvent(a1C_, QStringLiteral("joined"), hexC_, c2_.userId, &e));
+        QJsonObject card = e.payload.value("card").toObject();
+        QCOMPARE(card.value("bio").toString(), QStringLiteral("Makes\nbenches"));
+        QCOMPARE(card.value("customStatus").toString(), QStringLiteral("At the workshop"));
+        QVERIFY2(cardValid(card, keyC_), qPrintable(describe(card)));
+        card.insert("customStatus", QStringLiteral("At the market"));
+        QVERIFY(!cardValid(card, keyC_));
+
+        // Shared with nobody: the next card carries neither (version 1 again); back to everyone, both again.
+        for (const char* audience : { "nobody", "everyone" }) {
+            a1C_.forget();
+            QCOMPARE(ask(c2C_, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"profile", audience} }).status, 0);
+            QVERIFY(sawMemberEvent(a1C_, QStringLiteral("joined"), hexC_, c2_.userId, &e));
+            card = e.payload.value("card").toObject();
+            QCOMPARE(card.contains("bio"), qstrcmp(audience, "everyone") == 0);
+            QVERIFY(cardValid(card, keyC_));
+        }
     }
 
     void anAccountDeletedWithItsMessagesKeepsOthersRepliesReadable() {

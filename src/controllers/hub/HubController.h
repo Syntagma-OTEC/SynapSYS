@@ -387,8 +387,8 @@ namespace synapsys::controller {
         /** @brief Asks for the list again. */
         void refresh();
 
-        /** @brief Asks for a member's picture from the host when it is not held. */
-        void wantPicture(const QString& hubKey, const hubwire::Card& card);
+        /** @brief Asks for a member's picture (or banner) from the host when it is not held. */
+        void wantPicture(const QString& hubKey, const hubwire::Card& card, bool banner = false);
 
         /** @brief For the UI harness: loads acts as if read from the hub file. */
         void setWaitingForTest(const QVector<hubwire::WaitingOp>& ops);

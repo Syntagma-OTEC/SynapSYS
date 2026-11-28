@@ -917,7 +917,9 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
     remote.message = linked && linked->linked;
     remote.peer = remote.message ? network::peer::remoteKey(linked->tag, userId) : QString();
     info.remote = remote;
-    if (!c->avatarHash.isEmpty() && info.avatarBase64.isEmpty()) hubs_->wantPicture(key, *c);
+    const auto about = network::PlexusPeersStore::Profile{ {}, {}, c->bio, c->customStatus, c->bannerHash }.cleaned();
+    std::tie(info.bio, info.customStatus, info.bannerHash) = std::tie(about.bio, about.customStatus, about.bannerHash);
+    for (const bool banner : { false, true }) hubs_->wantPicture(key, *c, banner);
     lists_->showCardAt(info, anchor, leftOf);
 }
 

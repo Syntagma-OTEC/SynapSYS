@@ -1060,17 +1060,18 @@ QString HubController::serverIconOf(const QString& key, const QString& fp) const
     return {};
 }
 
-void HubController::wantPicture(const QString& key, const Card& c) {
-    if (c.avatarHash.isEmpty() || !connected_) return;
-    const QString asked = key + QLatin1Char('|') + c.avatarHash;
+void HubController::wantPicture(const QString& key, const Card& c, bool banner) {
+    const QString& hash = banner ? c.bannerHash : c.avatarHash;
+    if (hash.isEmpty() || !connected_) return;
+    const QString asked = key + QLatin1Char('|') + hash;
     if (picturesAsked_.contains(asked) || picturesInFlight_ >= kPicturesInFlight || picturesAsked_.size() >= kPicturesPerHub * 4) return;
-    if (!synapsys::utils::AvatarStore::instance().get(c.avatarHash).isEmpty()) return;
+    if (!synapsys::utils::AvatarStore::instance().get(hash).isEmpty()) return;
     const Hub* h = hub(key);
     if (!h) return;
     picturesAsked_.insert(asked);
     ++picturesInFlight_;
     send(MAGIC_HUB_AVATAR, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "fp", c.fp }, { "userId", c.userId },
-                                        { "hash", c.avatarHash } });
+                                        { "hash", hash } });
 }
 
 void HubController::onAvatar(const QJsonObject& obj) {

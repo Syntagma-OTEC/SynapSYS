@@ -210,6 +210,7 @@ namespace synapsys::controller::hubwire {
         QByteArray cardSig;
         QString host;                ///< Protocol 68: the fingerprint of the former host it was issued for; empty for the current host.
         QByteArray serverKey;        ///< their home server's key, sent once that server left the hub; 32 bytes or empty.
+        QString bannerHash, bio, customStatus;  ///< Version 2: kept as signed, shown cleaned.
 
         QString key() const { return memberKey(fp, userId); }
     };

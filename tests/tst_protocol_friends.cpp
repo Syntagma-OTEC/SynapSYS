@@ -179,11 +179,13 @@ private slots:
         const QString fpB = page(*adminB_).value("ownFingerprint").toString();
         hexA_ = hexOf(fpA);
         hexB_ = hexOf(fpB);
-        const bool linked = add(*adminA_, QStringLiteral("kestrel"), addressOf(b_.port()), fpB).status == 0
-                         && add(*adminB_, QStringLiteral("syntagma"), addressOf(server_.port()), fpA).status == 0;
-        if (!linked || !waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up"))
+        const Frame addA = add(*adminA_, QStringLiteral("kestrel"), addressOf(b_.port()), fpB);
+        const Frame addB = add(*adminB_, QStringLiteral("syntagma"), addressOf(server_.port()), fpA);
+        if (addA.status != 0 || addB.status != 0 || !waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up"))
             || !waitState(*adminB_, QStringLiteral("syntagma"), QStringLiteral("up"))) {
-            extrasWhy_ = QStringLiteral("the link did not come up");
+            extrasWhy_ = QStringLiteral("the link did not come up (adds %1 %2, %3 %4; fingerprints %5 %6)")
+                             .arg(addA.status).arg(addB.status).arg(addA.payload.value("error").toString(), addB.payload.value("error").toString())
+                             .arg(fpA.size()).arg(fpB.size());
             return;
         }
 

@@ -8,6 +8,7 @@
 
 #include "src/model/Expressions.h"
 #include "src/model/PeerRef.h"
+#include "src/model/User.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/content/MessageMarkup.h"
 #include "src/content/TextSanitize.h"
@@ -425,6 +426,13 @@ std::optional<Card> parseCard(const QJsonObject& obj) {
         c.serverKey = base64Of(obj.value(QLatin1String("serverKey")), 32);
         if (c.serverKey.size() != 32) return std::nullopt;
     }
+
+    c.bannerHash = obj.value(QLatin1String("bannerHash")).toString();
+    c.bio = obj.value(QLatin1String("bio")).toString();
+    c.customStatus = obj.value(QLatin1String("customStatus")).toString();
+    if ((!c.bannerHash.isEmpty() && !model::ids::isLowerHex(c.bannerHash, 64)) || c.bio.size() > model::User::kBioMaxLength
+        || c.customStatus.size() > model::User::kStatusMaxLength)
+        return std::nullopt;
     return c;
 }
 
@@ -689,7 +697,8 @@ bool verifyCard(const QByteArray& serverKey, const QByteArray& hostKey, const QS
         return false;
     const QByteArray msg = synapsys::network::hubMemberMessage(hostKey, hub.toLatin1(), serverKey, card.userId.toULongLong(),
                                                                card.username.toUtf8(), card.displayName.toUtf8(),
-                                                               card.avatarHash.toLatin1(), card.signPub, card.issuedAt);
+                                                               card.avatarHash.toLatin1(), card.signPub, card.issuedAt, card.bannerHash.toLatin1(),
+                                                               card.bio.toUtf8(), card.customStatus.toUtf8());
     return crypto_sign_verify_detached(reinterpret_cast<const unsigned char*>(card.cardSig.constData()),
                                        reinterpret_cast<const unsigned char*>(msg.constData()), static_cast<unsigned long long>(msg.size()),
                                        reinterpret_cast<const unsigned char*>(serverKey.constData())) == 0;
