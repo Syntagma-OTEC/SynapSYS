@@ -28,9 +28,6 @@ public:
     /** @brief Constructs the delegate. */
     explicit ChannelItemDelegate(QTreeView* view);
 
-    /** @brief The '#' that marks a text channel, an icon rather than typed so it has the same weight at any size and in any font. */
-    static QPixmap hashGlyph(int size, const QColor& colour, qreal ratio);
-
     /** @brief The glyph of a kind of channel: the '#' for text, an icon for the rest. @return The glyph. */
     static QPixmap typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio);
 
@@ -42,6 +39,10 @@ public:
 
     /** @brief A channel's row, at 100 % text. */
     static constexpr int kChannelRowHeight = 32;
+
+    /** @brief A channel's row as every channel list draws it in @p box: its glyph, its name in @p ink, @p reserved kept clear at the end. */
+    static void paintChannelRow(QPainter* painter, const QRect& box, const QPixmap& glyph, const QString& name, const QFont& font,
+                                const QColor& ink, int reserved);
 
     /** @brief A category's row, at 100 % text, its name centred in it. */
     static constexpr int kCategoryRowHeight = 24;
@@ -79,20 +80,6 @@ private:
     /** @return Where a channel row's glyph stands in the row's box (its fill's): 8 px in, centered. */
     static QRect channelGlyphBox(const QRect& box);
 
-    /**
-     * @brief A channel's row as every channel list draws it, over its
-     *        fill: the glyph 8 px into the row's box, the name 8 px after it, elided 8 px (plus @p reserved) before the
-     *        box's right end.
-     * @param painter The row's painter.
-     * @param box The row's box, as its fill or its chosen mark covers it.
-     * @param glyph The channel's kind, kChannelGlyph px.
-     * @param name Its name.
-     * @param font The name's font.
-     * @param ink The name's color.
-     * @param reserved Kept clear before the right end (counts, LIVE).
-     */
-    static void paintChannelRow(QPainter* painter, const QRect& box, const QPixmap& glyph, const QString& name, const QFont& font,
-                                const QColor& ink, int reserved);
 
     /** @brief Where a channel's line to its threads runs, and how far its name sits from its glyph. */
     struct Spine {

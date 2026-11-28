@@ -46,11 +46,19 @@ namespace synapsys::ui {
         /** @return The tabs' group. */
         QButtonGroup* group() const { return group_; }
 
+    protected:
+        /** @brief Fits the tabs again when the strip is resized or a tab's words changed. */
+        bool event(QEvent* event) override;
+
     private:
+        /** @brief Packed tabs wider than the strip: the gaps closer, then each tab's words cut short, the whole in its tooltip. */
+        void fit();
+
         QString tabName_;
         QHBoxLayout* row_ = nullptr;
         QButtonGroup* group_ = nullptr;
         bool packed_ = false;
         int tabHeight_ = 0;
+        int spacing_ = 0;
     };
 }

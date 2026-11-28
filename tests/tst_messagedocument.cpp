@@ -18,7 +18,7 @@ class TestMessageDocument : public QObject {
         return s;
     }
 
-    static QString nameFor(quint64 id) { return id == 11 ? QStringLiteral("alice") : QStringLiteral("unknown"); }
+    static QString nameFor(quint64 id) { return id == 11 ? QStringLiteral("alice") : id == 12 ? QStringLiteral("robin@workbench") : QStringLiteral("unknown"); }
 
     MessageDocument::Built build(const QString& body, bool everyone = false) const {
         return MessageDocument::build(body, nameFor, everyone, style(), 400);
@@ -72,6 +72,10 @@ private slots:
         QCOMPARE(formatAt(b.doc.get(), "@alice").background().style(), Qt::NoBrush);
         // Somebody not allowed to ping everyone gets no pill for it.
         QCOMPARE(build(QStringLiteral("<@everyone>"), false).mentions.size(), 0);
+        // Someone on a linked server, shown as name@server: one pill, not two.
+        const auto remote = build(QStringLiteral("thanks <@12><@11>"));
+        QCOMPARE(remote.mentions.size(), 2);
+        QCOMPARE(remote.doc->toPlainText().mid(remote.mentions[0].start, remote.mentions[0].end - remote.mentions[0].start), QStringLiteral("@robin@workbench"));
     }
 
     void aRolePingsOnlyWhereTheServerSaidSo() {

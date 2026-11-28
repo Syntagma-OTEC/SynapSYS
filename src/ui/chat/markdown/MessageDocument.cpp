@@ -879,7 +879,7 @@ namespace {
         }
     }
 
-    /** @brief Marks the characters of a mention, so their pill can be found after later edits. */
+    /** @brief Marks the characters of a mention with its own number, so their pill can be found after later edits. */
     constexpr int kMentionProperty = QTextFormat::UserProperty + 1;
 
     /** @brief A role mention's own colour, carried on its characters to the pill. */
@@ -898,6 +898,7 @@ namespace {
         mention.setFontWeight(QFont::DemiBold);
         mention.setProperty(kMentionProperty, true);
 
+        int serial = 0;
         for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
             int from = 0;
             while (true) {
@@ -950,6 +951,7 @@ namespace {
                     }
                 }
 
+                if (f.hasProperty(kMentionProperty)) f.setProperty(kMentionProperty, ++serial);
                 c.insertText(shown, f);
                 from = m.capturedStart(0) + shown.size();
             }
@@ -971,19 +973,16 @@ namespace {
     QVector<Spoiler> mentionRanges(QTextDocument* doc) {
         QVector<Spoiler> ranges;
         const auto spans = fragments(doc, [](const QTextBlock&, QTextCharFormat& cf) {
-            return cf.boolProperty(kMentionProperty);
+            return cf.hasProperty(kMentionProperty);
         });
 
-        // One pill per mention, even two side by side, which share a run of
-        // formatting: each starts at its own '@' or '#'.
+        // One pill per mention, each by its own number: two side by side stay two, "@name@server" stays one.
+        int last = 0;
         for (const auto& sp : spans) {
-            for (int p = sp.pos; p < sp.pos + sp.len; ++p) {
-                const QChar c = doc->characterAt(p);
-                const bool starts = c == QLatin1Char('@') || c == QLatin1Char('#');
-                if (!ranges.isEmpty() && ranges.last().end == p && !starts) ranges.last().end = p + 1;
-                else if (!ranges.isEmpty() && ranges.last().end == p && starts) ranges.append({ p, p + 1 });
-                else if (ranges.isEmpty() || ranges.last().end != p) ranges.append({ p, p + 1 });
-            }
+            const int id = sp.format.intProperty(kMentionProperty);
+            if (!ranges.isEmpty() && ranges.last().end == sp.pos && id == last) ranges.last().end = sp.pos + sp.len;
+            else ranges.append({ sp.pos, sp.pos + sp.len });
+            last = id;
         }
 
         padRuns(doc, ranges);

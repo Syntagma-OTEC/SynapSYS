@@ -89,13 +89,9 @@ namespace {
 ChannelItemDelegate::ChannelItemDelegate(QTreeView* view)
     : QStyledItemDelegate(view), view_(view) {}
 
-QPixmap ChannelItemDelegate::hashGlyph(int size, const QColor& colour, qreal ratio) {
-    return synapsys::ui::iconPixmap(u"channel-types/text", size, colour, ratio);
-}
-
 QPixmap ChannelItemDelegate::typeGlyph(synapsys::model::ChannelType type, int size, const QColor& colour, qreal ratio) {
     using synapsys::model::ChannelType;
-    if (type == ChannelType::Text) return hashGlyph(size, colour, ratio);
+    if (type == ChannelType::Text) return synapsys::ui::iconPixmap(u"channel-types/text", size, colour, ratio);
     return synapsys::ui::tintedIcon(QStringLiteral(":/icons/assets/icons/channel-types/") + synapsys::model::channelTypeKey(type) + QStringLiteral(".svg"),
                                     size, colour, ratio, kBleed);
 }

@@ -16,6 +16,9 @@
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/ui/base/Avatars.h"
+#include "src/ui/base/Style.h"
+#include "src/ui/base/rows/PersonRowDelegate.h"
+#include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/people/friends/FriendMenu.h"
 #include "src/ui/chat/markdown/MessageDocument.h"
@@ -538,11 +541,18 @@ QString HubMessageSource::label(const QString& name) const {
 }
 
 QPixmap HubMessageSource::picture(const QString& name) const {
+    if (name.startsWith(QLatin1Char('#'))) {
+        const Hub* h = hubs_->hub(hubs_->openHub());
+        for (const Channel& c : h ? h->channels : QVector<Channel>())
+            if (c.name == name.mid(1))
+                return ChannelItemDelegate::typeGlyph(c.kind, ChannelItemDelegate::kChannelGlyphSize, ui::token("text-muted"), qApp->devicePixelRatio());
+        return {};
+    }
     buildMentionNames();
     const QString hash = mentionPictures_.value(name);
     const QString picture = hash.isEmpty() ? QString() : utils::AvatarStore::instance().get(hash);
     const int at = name.indexOf(QLatin1Char('@'));
-    return ui::avatar::of(at > 0 ? name.left(at) : name, picture, 20, false, picture.isEmpty() ? QString() : ui::personpicture::linkedKey(hash));
+    return ui::avatar::of(at > 0 ? name.left(at) : name, picture, ui::PersonRowDelegate::kPicture, false, picture.isEmpty() ? QString() : ui::personpicture::linkedKey(hash));
 }
 
 QStringList HubMessageSource::channels() const {

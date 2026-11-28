@@ -382,12 +382,20 @@ private slots:
             const Frame set = ask(s0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"mode", "off"} });
             QVERIFY2(set.status == 0, qPrintable(describe(set.payload)));
             QCOMPARE(set.payload.value("mode").toString(), QStringLiteral("off"));
+            QCOMPARE(set.payload.value("profile").toString(), QStringLiteral("everyone"));
+            const Frame profile = ask(s0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"profile", "nobody"} });
+            QVERIFY2(profile.status == 0, qPrintable(describe(profile.payload)));
+            QCOMPARE(profile.payload.value("mode").toString(), QStringLiteral("off"));
+            QCOMPARE(profile.payload.value("profile").toString(), QStringLiteral("nobody"));
+            QCOMPARE(ask(s0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"profile", "friends"} }).payload.value("error").toString(),
+                     QStringLiteral("INVALID_FORMAT"));
         }
         {
             ProtocolClient s1;
             Frame login;
             QVERIFY(sideB_->login(s1, shy, &login));
             QCOMPARE(login.payload.value("plexusRequests").toString(), QStringLiteral("off"));
+            QCOMPARE(login.payload.value("plexusProfile").toString(), QStringLiteral("nobody"));
         }
 
         const Frame found = lookup(a0, hexB_, bob_.user);

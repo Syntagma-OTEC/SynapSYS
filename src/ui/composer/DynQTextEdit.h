@@ -68,7 +68,7 @@ public:
     /** @brief Supplies the channel names the # autocomplete offers. */
     void setChannelCandidateProvider(std::function<QStringList()> provider);
 
-    /** @brief Supplies the small avatar shown beside each name the @ autocomplete offers. */
+    /** @brief Supplies each row's picture: a person's by name, a channel's kind for "#name". */
     void setMentionAvatarProvider(std::function<QPixmap(const QString&)> provider);
 
     /** @brief Supplies the name each username is shown by, when it is another. */

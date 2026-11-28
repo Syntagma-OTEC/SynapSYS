@@ -16,7 +16,9 @@
 #include "src/ui/sidebar/ChannelItemDelegate.h"
 #include "src/media/AvatarCache.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/base/rows/RowDelegate.h"
+#include "src/ui/base/rows/PersonRowDelegate.h"
+#include "src/theme/DisplayPrefs.h"
+#include "src/theme/ThemeColors.h"
 
 #include <QTextCursor>
 #include <QTextCharFormat>
@@ -39,40 +41,42 @@
 #include <algorithm>
 
 namespace {
-    /** @brief A member the @ autocomplete offers: the name they are shown by, then their username, quieter; others as any row. */
-    class MentionRowDelegate : public synapsys::ui::RowDelegate {
-    public:
-        explicit MentionRowDelegate(QObject* parent) : RowDelegate(parent, Selection::Cursor) {}
+    /** @brief Marks a # row of the autocomplete: drawn as the channel list draws a channel. */
+    constexpr int kChannelRowRole = Qt::UserRole + 2;
 
-        void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-            if (index.data(Qt::UserRole + 1).toString().isEmpty()) QStyledItemDelegate::paint(p, option, index);
-            else RowDelegate::paint(p, option, index);
+    /** @brief The autocomplete's rows as the lists draw them: a member as in the member list, a channel as in the channel list. */
+    class MentionRowDelegate : public synapsys::ui::PersonRowDelegate {
+    public:
+        using PersonRowDelegate::PersonRowDelegate;
+
+        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            if (!index.data(kChannelRowRole).toBool()) return PersonRowDelegate::sizeHint(option, index);
+            return QSize(option.rect.width(), synapsys::theme::DisplayPrefs::textPx(ChannelItemDelegate::kChannelRowHeight));
         }
 
     protected:
         void paintRow(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-            // The picture as the theme draws it, over the base's ground; the two names on top.
-            QStyleOptionViewItem row = option;
-            initStyleOption(&row, index);
-            row.text.clear();
-            row.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver);
-            QStyle* style = option.widget ? option.widget->style() : QApplication::style();
-            style->drawControl(QStyle::CE_ItemViewItem, &row, p, option.widget);
-
-            const QRect text = style->subElementRect(QStyle::SE_ItemViewItemText, &row, option.widget);
-            const QFontMetrics fm(row.font);
-            const QColor pen = row.palette.color(QPalette::Text);
-            const QString shown = fm.elidedText(index.data(Qt::UserRole + 1).toString(), Qt::ElideRight, text.width() * 2 / 3);
-            p->setFont(row.font);
-            p->setPen(pen);
-            p->drawText(text, Qt::AlignLeft | Qt::AlignVCenter, shown);
-
-            QColor muted = pen;
-            muted.setAlphaF(0.6);
-            const int x = text.left() + fm.horizontalAdvance(shown) + 10;
-            p->setPen(muted);
-            p->drawText(QRect(x, text.top(), std::max(0, text.right() - x), text.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                        fm.elidedText(index.data(Qt::UserRole).toString(), Qt::ElideRight, std::max(0, text.right() - x)));
+            const auto& colors = synapsys::theme::ThemeColors::instance();
+            const QColor ink = colors.color(option.state & QStyle::State_Selected ? QStringLiteral("text-bright") : QStringLiteral("text-primary"));
+            const QIcon picture = qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
+            const QString name = index.data(Qt::UserRole).toString(), label = index.data(Qt::UserRole + 1).toString();
+            if (index.data(kChannelRowRole).toBool()) {
+                const QRect box = option.rect.adjusted(ChannelItemDelegate::kRowInset, 0, -ChannelItemDelegate::kRowInset, 0);
+                const int size = ChannelItemDelegate::kChannelGlyphSize;
+                QPixmap glyph = picture.pixmap(QSize(size, size), p->device()->devicePixelRatioF());
+                // Chosen, the glyph is as bright as the name, as in the channel list.
+                if (option.state & QStyle::State_Selected) {
+                    QPainter tint(&glyph);
+                    tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                    tint.fillRect(glyph.rect(), ink);
+                }
+                ChannelItemDelegate::paintChannelRow(p, box, glyph, name, option.font, ink, 0);
+                return;
+            }
+            const QRect at = pictureRect(option.rect);
+            p->drawPixmap(at, picture.pixmap(at.size(), p->device()->devicePixelRatioF()));
+            paintLines(p, option.rect, at.right() + 11, option.rect.right() - 10 - at.right() - 11, label.isEmpty() ? name : label, option.font, ink,
+                       label.isEmpty() ? QString() : name, colors.color(QStringLiteral("text-faint")));
         }
     };
 
@@ -952,17 +956,12 @@ void DynQTextEdit::updateMentionPopup() {
         mentionPopup_->setFocusPolicy(Qt::NoFocus);
         mentionPopup_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         mentionPopup_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        mentionPopup_->setIconSize(QSize(20, 20));
         mentionPopup_->setItemDelegate(new MentionRowDelegate(mentionPopup_));
         connect(mentionPopup_, &QListWidget::itemClicked, this, [this] { acceptMention(); });
     }
 
     const QString previous = mentionPopup_->currentItem() ? mentionPopup_->currentItem()->data(Qt::UserRole).toString() : QString();
     mentionPopup_->clear();
-
-    QColor muted = palette().text().color();
-    muted.setAlpha(150);
-    const QPixmap hash = ChannelItemDelegate::hashGlyph(20, muted, devicePixelRatioF());
 
     QStringList names;
     for (const auto& [name, label] : std::as_const(matches)) {
@@ -971,11 +970,9 @@ void DynQTextEdit::updateMentionPopup() {
         auto* item = new QListWidgetItem(label.isEmpty() ? name : label + QStringLiteral("   ") + name, mentionPopup_);
         item->setData(Qt::UserRole, name);
         item->setData(Qt::UserRole + 1, label);
-        if (trigger == QLatin1Char('#')) item->setIcon(QIcon(hash));
-        else if (mentionAvatar_) {
-            const QPixmap avatar = mentionAvatar_(name);
-            if (!avatar.isNull()) item->setIcon(QIcon(avatar));
-        }
+        item->setData(kChannelRowRole, trigger == QLatin1Char('#'));
+        const QPixmap picture = mentionAvatar_ ? mentionAvatar_(trigger == QLatin1Char('#') ? QLatin1Char('#') + name : name) : QPixmap();
+        if (!picture.isNull()) item->setIcon(QIcon(picture));
     }
 
     const int keep = names.indexOf(previous);
@@ -994,10 +991,7 @@ void DynQTextEdit::positionMentionPopup() {
 
     const int rowHeight = mentionPopup_->count() > 0 ? mentionPopup_->sizeHintForRow(0) : fontMetrics().height() + 8;
     const int rows = std::max(1, mentionPopup_->count());
-
-    // Wide enough for a display name and the username after it, within the composer.
-    const int widest = mentionPopup_->count() > 0 ? mentionPopup_->sizeHintForColumn(0) + 12 : 0;
-    const QSize size(std::clamp(widest, 240, std::max(240, width())), rows * rowHeight + 4);
+    const QSize size(std::clamp(width(), 240, 360), rows * rowHeight + 4);
 
     const QPoint topLeft = mapTo(window(), QPoint(0, 0));
     mentionPopup_->setGeometry(topLeft.x(), topLeft.y() - size.height() - 2, size.width(), size.height());

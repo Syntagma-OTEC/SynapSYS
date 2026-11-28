@@ -22,6 +22,9 @@
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Style.h"
+#include "src/ui/base/rows/PersonRowDelegate.h"
+#include "src/ui/sidebar/ChannelItemDelegate.h"
+#include "src/ui/sidebar/ChannelTreeRoles.h"
 #include "src/ui/chat/UiMessageModel.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/people/UsersTreeModel.h"
@@ -234,11 +237,21 @@ void ComposerController::connectSignals() {
 
     input_->setMentionAvatarProvider([this](const QString& name) {
         if (MentionCodec* own = ownMentions()) return own->picture(name);
+        // A channel as # offers it: its kind's glyph, as the channel list shows it.
+        if (name.startsWith(QLatin1Char('#'))) {
+            QStandardItemModel* channels = uiController_->getChannelModel();
+            for (int cat = 0; cat < channels->rowCount(); ++cat)
+                for (int row = 0; row < channels->item(cat)->rowCount(); ++row)
+                    if (QStandardItem* c = channels->item(cat)->child(row); c->text() == name.mid(1))
+                        return ChannelItemDelegate::typeGlyph(static_cast<synapsys::model::ChannelType>(c->data(ChannelTypeRole).toInt()),
+                                                              ChannelItemDelegate::kChannelGlyphSize, synapsys::ui::token("text-muted"), input_->devicePixelRatioF());
+            return QPixmap();
+        }
         const quint64 id = mentionIndex().idByName.value(name.toLower());
         const QModelIndex row = id ? uiController_->getUsersTreeModel()->indexOfUser(id) : QModelIndex();
         const QString avatar = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
         const QString username = row.isValid() ? row.data(UsersTreeModel::UsernameRole).toString() : name;
-        return synapsys::ui::avatar::of(username, avatar, 20);
+        return synapsys::ui::avatar::of(username, avatar, synapsys::ui::PersonRowDelegate::kPicture);
     });
 
     // A member is offered under the name they are shown by, as well as their username.
