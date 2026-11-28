@@ -56,4 +56,8 @@ void ThemeColors::setSurfaceOpacity(qreal opacity) {
     emit changed();
 }
 
+QColor mix(const QColor& a, const QColor& b, qreal t) {
+    return QColor::fromRgbF(a.redF() * (1 - t) + b.redF() * t, a.greenF() * (1 - t) + b.greenF() * t, a.blueF() * (1 - t) + b.blueF() * t);
+}
+
 }

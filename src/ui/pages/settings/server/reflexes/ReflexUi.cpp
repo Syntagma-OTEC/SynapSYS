@@ -28,12 +28,6 @@ namespace synapsys::ui::reflexes {
             c.setAlphaF(alpha);
             return c;
         }
-
-        /** @return @p a moved toward @p b by a share of ten. */
-        QColor mixed(const QColor& a, const QColor& b, int tenthsOfB) {
-            const auto mix = [tenthsOfB](int x, int y) { return (x * (10 - tenthsOfB) + y * tenthsOfB) / 10; };
-            return QColor(mix(a.red(), b.red()), mix(a.green(), b.green()), mix(a.blue(), b.blue()));
-        }
     }
 
     QPixmap glyph(Glyph which, int size, const QColor& colour, qreal ratio) {
@@ -567,7 +561,7 @@ namespace synapsys::ui::reflexes {
         // The teal of the boards, settled into the theme: a faint wash, a darker edge, and the
         // label drawn toward the bright text so it reads on light themes as on dark ones.
         const QColor teal(0x5e, 0xc4, 0xb6);
-        const QColor ink = mixed(teal, theme.color(QStringLiteral("text-bright")), 3);
+        const QColor ink = synapsys::theme::mix(teal, theme.color(QStringLiteral("text-bright")), 0.3);
 
         const QFontMetricsF fm(font);
         constexpr qreal padX = 7, padY = 4;

@@ -38,4 +38,7 @@ namespace synapsys::ui::avatar {
 
     /** @brief Paints @p picture over the whole of @p box, centered and cut to it as a cover is (the painter's clip rounds it). */
     void paintCovered(QPainter* p, const QRect& box, const QPixmap& picture);
+
+    /** @brief Paints a banner into @p box: @p picture covering it, or @p band darkened while there is none. */
+    void paintBanner(QPainter* p, const QRect& box, const QPixmap& picture, const QColor& band);
 }

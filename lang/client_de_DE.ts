@@ -24264,18 +24264,6 @@ Erreicht unter %2</translation>
     <context>
         <name>RemoteProfilePanel</name>
         <message>
-            <source>label.server</source>
-            <translation>SERVER</translation>
-        </message>
-        <message>
-            <source>label.linkedBy</source>
-            <translation>%1 · verbunden über %2</translation>
-        </message>
-        <message>
-            <source>label.serverNote</source>
-            <translation>Name und Avatar von %1 zwischengespeichert. Keine Tippanzeige über Server hinweg.</translation>
-        </message>
-        <message>
             <source>label.safetyWords</source>
             <translation>SICHERHEITSWÖRTER</translation>
         </message>
@@ -24288,20 +24276,12 @@ Erreicht unter %2</translation>
             <translation>Noch nicht verglichen</translation>
         </message>
         <message>
-            <source>label.serverSees</source>
-            <translation>%1 sieht, dass ihr beiden schreibt, wann und wie viel, aber nie, was ihr sagt.</translation>
-        </message>
-        <message>
             <source>button.copyContactLink</source>
             <translation>Kontaktlink kopieren</translation>
         </message>
         <message>
             <source>button.copied</source>
             <translation>Kopiert</translation>
-        </message>
-        <message>
-            <source>label.copyLinkNote</source>
-            <translation>Vergleich zuerst die Sicherheitswörter, um einen Kontaktlink für %1 zu teilen.</translation>
         </message>
         <message>
             <source>button.blockAddress</source>
@@ -24316,8 +24296,8 @@ Erreicht unter %2</translation>
             <translation>Anfrage zurückziehen</translation>
         </message>
         <message>
-            <source>label.serverNoteCalls</source>
-            <translation>Name und Avatar von %1 zwischengespeichert. Anrufe werden über %2 und %1 weitergeleitet. Keine Tippanzeige über Server hinweg.</translation>
+            <source>label.linkedVia</source>
+            <translation>Verbunden über %1</translation>
         </message>
     </context>
     <context>

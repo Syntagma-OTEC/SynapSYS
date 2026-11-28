@@ -18,6 +18,7 @@
 #include "src/ui/base/rows/PresenceAvatar.h"
 
 namespace synapsys::session { class ClientSession; }
+namespace synapsys::ui { class StatusBubble; }
 
 class QLabel;
 class QHBoxLayout;
@@ -191,10 +192,7 @@ private:
     /** @brief Whether the buttons may show; see setActionsEnabled(). */
     bool actionsEnabled_ = true;
 
-    /** @brief Where the status bubble is drawn; empty for none. */
-    QRect bubble_;
-
-    QLabel*      status_    = nullptr;
+    synapsys::ui::StatusBubble* status_ = nullptr;
     QLabel*      name_      = nullptr;
 
     /** @brief The username, under a display name; hidden without one. */

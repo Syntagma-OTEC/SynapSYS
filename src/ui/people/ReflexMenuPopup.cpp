@@ -1,4 +1,5 @@
 #include "ReflexMenuPopup.h"
+#include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 
 #include "src/ui/base/Style.h"
@@ -32,8 +33,7 @@ namespace {
 
     /** @return The accent lightened toward white, for the dot in a round mark that is on. */
     QColor softAccent() {
-        const QColor a = token("accent"), w = token("selected-text");
-        return QColor::fromRgbF(a.redF() * 0.4 + w.redF() * 0.6, a.greenF() * 0.4 + w.greenF() * 0.6, a.blueF() * 0.4 + w.blueF() * 0.6);
+        return synapsys::theme::mix(token("accent"), token("selected-text"), 0.6);
     }
 }
 

@@ -356,15 +356,10 @@ void PlexusUiController::refreshConversation() {
     const network::PlexusPeersStore::Profile shared = network::PlexusPeersStore::instance().profileOf(peer);
     profile_->setPerson(nameShown(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified, shared.avatarHash);
     profile_->setAbout(shared.bio, shared.customStatus, shared.bannerHash);
-    profile_->setCallsRelayed(callWay_ && callWay_(peer));
     profile_->setActions(plexusui::copyLinkOffered(true, network::peer::isUnanswered(peer), verified),
                          plexusui::blockButton(true, network::BlockedUsers::instance().isBlocked(peer)) == plexusui::BlockButton::Unblock,
                          sessions_->outgoingRequestHere(peer));
     page->channelBar()->infoButton()->setChecked(page->sidePanel() == profile_);
-}
-
-void PlexusUiController::callWayChanged() {
-    QMetaObject::invokeMethod(this, &PlexusUiController::refreshConversation, Qt::QueuedConnection);
 }
 
 void PlexusUiController::setProfileShown(bool shown) {

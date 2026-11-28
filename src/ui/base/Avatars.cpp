@@ -101,4 +101,9 @@ void paintCovered(QPainter* p, const QRect& box, const QPixmap& picture) {
     p->drawPixmap(box.topLeft() + QPoint((box.width() - scaled.width()) / 2, (box.height() - scaled.height()) / 2), scaled);
 }
 
+void paintBanner(QPainter* p, const QRect& box, const QPixmap& picture, const QColor& band) {
+    if (picture.isNull()) p->fillRect(box, band.darker(115));
+    else paintCovered(p, box, picture);
+}
+
 }

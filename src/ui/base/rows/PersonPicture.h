@@ -1,6 +1,6 @@
 /**
  * @file PersonPicture.h
- * @brief A person's round picture, with their presence in its corner when it is known, else their server's square.
+ * @brief A person's round picture, with their presence in its corner when it is known, else their server's square; their status bubble.
  * @author SashexSRB
  */
 
@@ -9,6 +9,7 @@
 #include "src/ui/base/rows/PresenceAvatar.h"
 #include "src/ui/base/rows/ServerIcon.h"
 
+#include <QLabel>
 #include <QRect>
 #include <QString>
 #include <QWidget>
@@ -58,5 +59,20 @@ namespace synapsys::ui {
         int badge_;
         QString ringRole_;
         PersonFace face_;
+    };
+
+    /** @brief A custom status as a thought bubble beside a picture, a few lines at most; its owner paints paintBehind(). */
+    class StatusBubble : public QLabel {
+    public:
+        explicit StatusBubble(QWidget* parent);
+
+        /** @return The whole bubble for @p text with its top left at @p at, at most @p width wide; empty (and hidden) for none. */
+        QRect place(const QString& text, const QPoint& at, int width);
+
+        /** @brief Paints the bubble and the two circles rising to it, from the @p surface color it sits on. */
+        void paintBehind(QPainter* p, const QColor& surface) const;
+
+    private:
+        QRect bubble_;
     };
 }

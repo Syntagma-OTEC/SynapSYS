@@ -1358,7 +1358,7 @@ QLabel#memberCardMeta {
     font-weight: @type-meta-weight@;
 }
 
-QLabel#memberCardStatus {
+QLabel#statusBubble {
     color: @text-primary@;
 }
 
@@ -1787,7 +1787,8 @@ QPushButton#requestsSettings:hover {
 QFrame#remoteProfile QLabel,
 QScrollArea#remoteProfileScroll,
 QScrollArea#remoteProfileScroll QWidget#qt_scrollarea_viewport,
-QWidget#remoteProfileContent {
+QWidget#remoteProfileContent,
+QWidget#remoteProfileBanner {
     background: transparent;
     border: none;
 }
@@ -1811,12 +1812,6 @@ QLabel#remoteProfileAddress {
 }
 
 /* What they share: their status under the address, their bio under it. */
-QLabel#remoteProfileStatus {
-    color: @text-primary@;
-    font-size: @type-meta-size@;
-    font-weight: @type-meta-weight@;
-}
-
 QLabel#remoteProfileBio {
     color: @text-primary@;
     font-size: @type-body-size@;
@@ -1833,12 +1828,6 @@ QLabel#remoteProfileLine {
     color: @text-primary@;
     font-size: @type-meta-size@;
     font-weight: @type-meta-weight@;
-}
-
-QLabel#remoteProfileNote {
-    color: @text-faint@;
-    font-size: @type-fine-size@;
-    font-weight: @type-fine-weight@;
 }
 
 QLabel#remoteProfileWords {

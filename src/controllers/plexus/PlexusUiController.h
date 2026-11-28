@@ -49,12 +49,6 @@ namespace synapsys::controller {
         /** @brief What leaves the open channel's message routing when the Requests view opens (MessageController's). */
         void setLeavePlace(std::function<void()> leave) { leavePlace_ = std::move(leave); }
 
-        /** @brief Whether a call with a linked server's person has a way (DmCallController::hostFor()). */
-        void setCallWay(std::function<bool(const QString&)> way) { callWay_ = std::move(way); }
-
-        /** @brief What a call with linked servers' people can use changed (this server's flags): the panel again. */
-        void callWayChanged();
-
         /** @brief Opens the New message pop-up. */
         void openNewMessage();
 
@@ -129,7 +123,6 @@ namespace synapsys::controller {
         QPointer<UsersTreeModel> members_;
         std::function<QString()> homeName_;
         std::function<void()> leavePlace_;
-        std::function<bool(const QString&)> callWay_;
         QPointer<NewMessageDialog> dialog_;
         RemoteProfilePanel* profile_ = nullptr;
     };

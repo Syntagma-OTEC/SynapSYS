@@ -1,5 +1,6 @@
 #include "MemberCardView.h"
 #include "src/ui/base/Avatars.h"
+#include "src/ui/base/rows/PersonPicture.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/TimeText.h"
 #include "src/ui/people/friends/FriendMenu.h"
@@ -82,52 +83,9 @@ namespace {
         return QIcon(pixmap);
     }
 
-    /** @brief The status bubble: its left edge, padding, and the most lines it shows. */
-    constexpr int kBubbleX     = kPad + kAvatar + 14;
-    constexpr int kBubblePadX  = 9;
-    constexpr int kBubblePadY  = 6;
-    constexpr int kBubbleLines = 3;
+    /** @brief The status bubble's left edge. */
+    constexpr int kBubbleX = kPad + kAvatar + 14;
 
-    QColor mix(const QColor& a, const QColor& b, qreal t) {
-        return QColor::fromRgbF(a.redF() * (1 - t) + b.redF() * t, a.greenF() * (1 - t) + b.greenF() * t,
-                                a.blueF() * (1 - t) + b.blueF() * t);
-    }
-
-    /** @brief Text wrapped to a width, cut after a number of lines with an ellipsis. @return The lines, joined by line breaks. */
-    QString wrapLines(const QString& text, const QFont& font, int width, int maxLines, int* widest) {
-        QTextLayout layout(text, font);
-        QTextOption option;
-        option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-        layout.setTextOption(option);
-
-        const QFontMetrics fm(font);
-        QStringList lines;
-        qreal most = 0;
-
-        layout.beginLayout();
-        for (;;) {
-            QTextLine line = layout.createLine();
-            if (!line.isValid()) break;
-            line.setLineWidth(width);
-
-            QString piece = text.mid(line.textStart(), line.textLength());
-            if (lines.size() == maxLines - 1 && line.textStart() + line.textLength() < text.size()) {
-                // The last line kept takes the rest of the text, cut to fit.
-                piece = fm.elidedText(text.mid(line.textStart()), Qt::ElideRight, width);
-                lines << piece;
-                most = std::max<qreal>(most, fm.horizontalAdvance(piece));
-                break;
-            }
-
-            piece = piece.trimmed();
-            lines << piece;
-            most = std::max<qreal>(most, fm.horizontalAdvance(piece));
-        }
-
-        layout.endLayout();
-        if (widest) *widest = int(std::ceil(most));
-        return lines.join(QLatin1Char('\n'));
-    }
 }
 
 MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidget* parent)
@@ -147,16 +105,7 @@ MemberCardView::MemberCardView(synapsys::session::ClientSession* session, QWidge
     // works out where the text below it starts.
     // Whatever these say came from another account by way of the server:
     // shown as text, never read as markup.
-    status_ = new QLabel(this);
-    status_->setObjectName("memberCardStatus");
-    status_->setTextFormat(Qt::PlainText);
-    status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-
-    // Set here, not in the theme: the bubble is measured with it before it is shown.
-    QFont statusFont = status_->font();
-    statusFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, statusFont);
-    status_->setFont(statusFont);
-    status_->hide();
+    status_ = new synapsys::ui::StatusBubble(this);
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(kPad, kBannerHeight + kAvatar / 2 + 12, kPad, kPad);
@@ -713,31 +662,9 @@ void MemberCardView::layoutStatus() {
     const int avatarBottom = kBannerHeight + kAvatar / 2;
     const QString text = info_.customStatus.trimmed();
 
-    if (text.isEmpty()) {
-        bubble_ = QRect();
-        status_->hide();
-        v->setContentsMargins(kPad, avatarBottom + 12, kPad, kPad);
-        return;
-    }
-
-    // As wide as the text needs, up to the card's edge; a few lines at most.
-    const int maxText = kWidth - kPad - kBubbleX - 2 * kBubblePadX;
-    int widest = 0;
-    const QString wrapped = wrapLines(text, status_->font(), maxText, kBubbleLines, &widest);
-    const int lines = int(wrapped.count(QLatin1Char('\n'))) + 1;
-    const QFontMetrics fm(status_->font());
-    const QSize textSize(std::min(maxText, widest + 1), lines * fm.lineSpacing());
-
-    // Just under the banner's edge, level with the avatar's upper half.
-    bubble_ = QRect(kBubbleX, kBannerHeight + 6, textSize.width() + 2 * kBubblePadX, textSize.height() + 2 * kBubblePadY);
-    status_->setText(wrapped);
-
-    // A tooltip decides for itself whether it is rich text; escaped, it never is.
-    status_->setToolTip(QStringLiteral("<p style=\"white-space:pre-wrap\">%1</p>").arg(text.toHtmlEscaped()));
-    status_->setGeometry(bubble_.adjusted(kBubblePadX, kBubblePadY, -kBubblePadX, -kBubblePadY));
-    status_->show();
-    status_->raise();
-    v->setContentsMargins(kPad, std::max(avatarBottom, bubble_.bottom()) + 12, kPad, kPad);
+    // Just under the banner's edge, level with the avatar's upper half, up to the card's edge.
+    const QRect bubble = status_->place(text, QPoint(kBubbleX, kBannerHeight + 6), kWidth - kPad - kBubbleX);
+    v->setContentsMargins(kPad, std::max(avatarBottom, bubble.bottom()) + 12, kPad, kPad);
 }
 
 void MemberCardView::setActionsEnabled(bool enabled) {
@@ -823,7 +750,6 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     // rectangle, and show square in the rounded corners.
     const auto& colors = synapsys::theme::ThemeColors::instance();
     const QColor cardColour = colors.color(QStringLiteral("bg-panel"));
-    const QColor text = palette().text().color();
 
     // The card itself: rounded, in the panel colour the theme gives it.
     QPainterPath card;
@@ -834,19 +760,10 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     // role colour, or a hue from the name for someone with neither.
     p.save();
     p.setClipPath(card);
-    const QRect bannerRect(0, 0, width(), kBannerHeight);
-    if (!banner_.isNull()) {
-        const QImage frame = bannerMovie_ && moving() ? bannerMovie_->currentImage() : QImage();
-        synapsys::ui::avatar::paintCovered(&p, bannerRect, frame.isNull() ? banner_ : QPixmap::fromImage(frame));
-    } else {
-        QColor band = roleColour();
-        if (!band.isValid()) {
-            static const QColor hues[] = { QColor(0x7f, 0x77, 0xdd), QColor(0x1d, 0x9e, 0x75), QColor(0xd8, 0x5a, 0x30),
-                                           QColor(0xd4, 0x53, 0x7e), QColor(0x37, 0x8a, 0xdd), QColor(0xba, 0x75, 0x17) };
-            band = hues[qHash(info_.username) % (sizeof(hues) / sizeof(hues[0]))];
-        }
-        p.fillRect(bannerRect, band.darker(115));
-    }
+    const QImage frame = bannerMovie_ && moving() ? bannerMovie_->currentImage() : QImage();
+    const QColor band = roleColour();
+    synapsys::ui::avatar::paintBanner(&p, QRect(0, 0, width(), kBannerHeight), frame.isNull() ? banner_ : QPixmap::fromImage(frame),
+                                      band.isValid() ? band : synapsys::ui::avatar::colorFor(info_.username));
     p.restore();
 
     // The avatar straddles the banner's bottom edge, ringed with the card colour.
@@ -886,15 +803,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
 
     // The status as a thought bubble: two small circles rising from the
     // avatar, then the bubble with the text in it.
-    if (!bubble_.isEmpty()) {
-        const QColor fill = mix(cardColour, text, 0.07);
-        const QColor edge = mix(cardColour, text, 0.16);
-        p.setPen(QPen(edge, 1));
-        p.setBrush(fill);
-        p.drawEllipse(QPointF(bubble_.left() - 5, bubble_.top() - 13), 3, 3);
-        p.drawEllipse(QPointF(bubble_.left() + 4, bubble_.top() - 5), 5.5, 5.5);
-        p.drawRoundedRect(QRectF(bubble_).adjusted(0.5, 0.5, -0.5, -0.5), 9, 9);
-    }
+    status_->paintBehind(&p, cardColour);
 
     QPen border(colors.color(QStringLiteral("border")));
     p.setPen(border);

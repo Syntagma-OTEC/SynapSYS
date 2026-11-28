@@ -54,4 +54,7 @@ namespace synapsys::theme {
         qreal surfaceOpacity_ = 1.0;
     };
 
+    /** @return @p a moved toward @p b by @p t, from 0 (all @p a) to 1 (all @p b). */
+    QColor mix(const QColor& a, const QColor& b, qreal t);
+
 }

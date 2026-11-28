@@ -3,6 +3,7 @@
 #include "src/ui/base/rows/PersonPicture.h"
 #include "src/store/AvatarStore.h"
 #include "src/ui/base/Avatars.h"
+#include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
 #include "src/ui/people/RolePill.h"
 #include "src/theme/DisplayPrefs.h"
@@ -407,10 +408,7 @@ QFont UiMessageDelegate::contentFontFor(const QStyleOptionViewItem& option, bool
 MessageDocument::Style UiMessageDelegate::documentStyleFor(const QStyleOptionViewItem& option, bool isDeleted) const {
     const QColor text   = option.palette.text().color();
     const QColor accent = option.palette.highlight().color();
-    auto mix = [](const QColor& a, const QColor& b, float t) {
-        return QColor::fromRgbF(a.redF() * (1 - t) + b.redF() * t, a.greenF() * (1 - t) + b.greenF() * t,
-                                a.blueF() * (1 - t) + b.blueF() * t);
-    };
+    using synapsys::theme::mix;
 
     MessageDocument::Style s;
     s.font = contentFontFor(option, isDeleted);

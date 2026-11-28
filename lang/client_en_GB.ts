@@ -24264,18 +24264,6 @@ Reached at %2</translation>
     <context>
         <name>RemoteProfilePanel</name>
         <message>
-            <source>label.server</source>
-            <translation>SERVER</translation>
-        </message>
-        <message>
-            <source>label.linkedBy</source>
-            <translation>%1 · linked by %2</translation>
-        </message>
-        <message>
-            <source>label.serverNote</source>
-            <translation>Name and avatar cached from %1. No typing across servers.</translation>
-        </message>
-        <message>
             <source>label.safetyWords</source>
             <translation>SAFETY WORDS</translation>
         </message>
@@ -24288,20 +24276,12 @@ Reached at %2</translation>
             <translation>Not compared yet</translation>
         </message>
         <message>
-            <source>label.serverSees</source>
-            <translation>%1 sees that you two talk, when and how much, never what you say.</translation>
-        </message>
-        <message>
             <source>button.copyContactLink</source>
             <translation>Copy contact link</translation>
         </message>
         <message>
             <source>button.copied</source>
             <translation>Copied</translation>
-        </message>
-        <message>
-            <source>label.copyLinkNote</source>
-            <translation>Compare safety words to share a contact link for %1.</translation>
         </message>
         <message>
             <source>button.blockAddress</source>
@@ -24316,8 +24296,8 @@ Reached at %2</translation>
             <translation>Cancel request</translation>
         </message>
         <message>
-            <source>label.serverNoteCalls</source>
-            <translation>Name and avatar cached from %1. Calls are relayed by %2 and %1. No typing across servers.</translation>
+            <source>label.linkedVia</source>
+            <translation>Linked via %1</translation>
         </message>
     </context>
     <context>

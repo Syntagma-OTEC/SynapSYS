@@ -6,6 +6,7 @@
 
 #include "RemoteProfilePanel.h"
 
+#include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
@@ -38,41 +39,72 @@ namespace {
         return l;
     }
 
-    /** @return A card of the board's: 10 px in, 6 px between its lines. */
-    QFrame* card(QWidget* parent, QVBoxLayout*& lines) {
-        auto* c = new QFrame(parent);
-        c->setObjectName(QStringLiteral("remoteProfileCard"));
-        c->setAttribute(Qt::WA_StyledBackground, true);
-        lines = new QVBoxLayout(c);
-        lines->setContentsMargins(10, 10, 10, 10);
-        lines->setSpacing(6);
-        return c;
-    }
+    /** @brief The head as a member card's: banner, picture over its edge on a ring, the status bubble beside it. */
+    constexpr int kBanner = 100;
+    constexpr int kAvatar = 80;
+    constexpr int kRing   = 6;
+    constexpr int kPad    = 14;
+    constexpr int kBubbleX = kPad + kAvatar + 14;
 }
 
-/** @brief Their banner across the panel's top, its corners rounded; hidden while there is none. */
+/** @brief The panel's head: their banner (or a band of their color) across its top, their picture and status under it. */
 class RemoteProfilePanel::BannerStrip : public QWidget {
 public:
-    using QWidget::QWidget;
+    explicit BannerStrip(QWidget* parent)
+        : QWidget(parent), picture(new synapsys::ui::PersonPicture(kAvatar, 26, QStringLiteral("bg-panel"), this)),
+          status(new synapsys::ui::StatusBubble(this)) {
+        picture->move(kPad, kBanner - kAvatar / 2);
+        place();
+    }
 
-    void setPicture(const QPixmap& picture) {
-        picture_ = picture;
-        setVisible(!picture.isNull());
+    void setBanner(const QPixmap& banner, const QColor& band) {
+        banner_ = banner;
+        band_ = band;
         update();
     }
 
+    void setStatus(const QString& text) {
+        text_ = text;
+        place();
+    }
+
+    bool bare() const { return banner_.isNull(); }
+
+    synapsys::ui::PersonPicture* const picture;
+    synapsys::ui::StatusBubble* const status;
+
 protected:
+    void resizeEvent(QResizeEvent*) override { place(); }
+
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
+        const QColor surface = synapsys::theme::ThemeColors::instance().surface(QStringLiteral("bg-panel"));
+        // Square at its foot, rounded under the panel's corners (7: inside its 1 px border); the ring cut into it only.
         QPainterPath round;
-        round.addRoundedRect(QRectF(rect()), 8, 8);
+        round.addRoundedRect(QRectF(0, 0, width(), kBanner + 8), 7, 7);
+        p.save();
         p.setClipPath(round);
-        synapsys::ui::avatar::paintCovered(&p, rect(), picture_);
+        synapsys::ui::avatar::paintBanner(&p, QRect(0, 0, width(), kBanner), banner_, band_);
+        p.setClipRect(QRect(0, 0, width(), kBanner), Qt::IntersectClip);
+        p.setPen(Qt::NoPen);
+        p.setBrush(surface);
+        p.drawEllipse(QRect(picture->pos(), QSize(kAvatar, kAvatar)).adjusted(-kRing, -kRing, kRing, kRing));
+        p.restore();
+        status->paintBehind(&p, surface);
     }
 
 private:
-    QPixmap picture_;
+    /** @brief The bubble just under the banner, level with the picture's upper half; the head as tall as both, badge included. */
+    void place() {
+        const QRect bubble = status->place(text_, QPoint(kBubbleX, kBanner + 6), width() - kPad - kBubbleX);
+        setFixedHeight(std::max(picture->geometry().bottom(), bubble.bottom()) + 1);
+        update();
+    }
+
+    QPixmap banner_;
+    QColor band_;
+    QString text_;
 };
 
 RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
@@ -94,45 +126,38 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     scroll->setWidget(content);
     outer->addWidget(scroll);
 
-    // The board's panel: 16 px over and under, 14 px at the sides, 12 px between its parts.
-    auto* v = new QVBoxLayout(content);
-    v->setContentsMargins(14, 16, 14, 16);
-    v->setSpacing(12);
-
-    banner_ = new BannerStrip(this);
+    // The head across the whole top; under it 14 px at the sides, 16 px at the foot, 12 px between the parts.
+    auto* column = new QVBoxLayout(content);
+    column->setContentsMargins(0, 0, 0, 16);
+    column->setSpacing(12);
+    banner_ = new BannerStrip(content);
     banner_->setObjectName(QStringLiteral("remoteProfileBanner"));
-    banner_->setFixedHeight(72);
-    banner_->hide();
-    v->addWidget(banner_);
-    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { if (!bannerHash_.isEmpty() && banner_->isHidden()) refresh(); });
-    picture_ = new synapsys::ui::PersonPicture(64, 22, QStringLiteral("bg-panel"), this);
-    v->addWidget(picture_, 0, Qt::AlignLeft);
+    column->addWidget(banner_);
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { if (!bannerHash_.isEmpty() && banner_->bare()) refresh(); });
+    auto* v = new QVBoxLayout;
+    v->setContentsMargins(kPad, 0, kPad, 0);
+    v->setSpacing(12);
+    column->addLayout(v, 1);
 
     auto* who = new QVBoxLayout;
     who->setSpacing(2);
     nameLabel_ = label("remoteProfileName", this);
     addressLabel_ = label("remoteProfileAddress", this);
-    statusLabel_ = label("remoteProfileStatus", this);
+    linkedLabel_ = label("remoteProfileAddress", this);
     who->addWidget(nameLabel_);
     who->addWidget(addressLabel_);
-    who->addWidget(statusLabel_);
+    who->addWidget(linkedLabel_);
     v->addLayout(who);
     bioLabel_ = label("remoteProfileBio", this);
     v->addWidget(bioLabel_);
 
-    // SERVER: who carries them, and what is not taken from there.
-    QVBoxLayout* lines = nullptr;
-    QFrame* server = card(this, lines);
-    serverHead_ = label("remoteProfileHeading", server);
-    serverLine_ = label("remoteProfileLine", server);
-    serverNote_ = label("remoteProfileNote", server);
-    lines->addWidget(serverHead_);
-    lines->addWidget(serverLine_);
-    lines->addWidget(serverNote_);
-    v->addWidget(server);
-
     // SAFETY WORDS: compared or not.
-    QFrame* words = card(this, lines);
+    auto* words = new QFrame(this);
+    words->setObjectName(QStringLiteral("remoteProfileCard"));
+    words->setAttribute(Qt::WA_StyledBackground, true);
+    auto* lines = new QVBoxLayout(words);
+    lines->setContentsMargins(10, 10, 10, 10);
+    lines->setSpacing(6);
     wordsHead_ = label("remoteProfileHeading", words);
     wordsState_ = label("remoteProfileWords", words);
     lines->addWidget(wordsHead_);
@@ -141,9 +166,7 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
 
     v->addStretch(1);
 
-    // Their contact link, once verified; else what it takes. Then the block, in the danger style.
-    copyNote_ = label("remoteProfileNote", this);
-    v->addWidget(copyNote_);
+    // Their contact link, once verified. Then the block, in the danger style.
     copy_ = new QPushButton(this);
     copy_->setObjectName(QStringLiteral("remoteProfileCopy"));
     copy_->setProperty("class", "secondary");
@@ -165,10 +188,6 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     v->addWidget(block_);
     connect(copy_, &QPushButton::clicked, this, &RemoteProfilePanel::copyLinkClicked);
     connect(block_, &QPushButton::clicked, this, [this] { emit blockClicked(!blocked_); });
-
-    // What their server sees of the two of them.
-    foot_ = label("remoteProfileNote", this);
-    v->addWidget(foot_);
 }
 
 void RemoteProfilePanel::setPerson(const QString& name, const QString& address, const QString& alias, const QString& home,
@@ -197,12 +216,6 @@ void RemoteProfilePanel::setActions(bool copyOffered, bool blocked, bool cancelO
     refresh();
 }
 
-void RemoteProfilePanel::setCallsRelayed(bool relayed) {
-    if (callsRelayed_ == relayed) return;
-    callsRelayed_ = relayed;
-    refresh();
-}
-
 void RemoteProfilePanel::showCopied() {
     copied_ = true;
     refresh();
@@ -213,31 +226,25 @@ void RemoteProfilePanel::showCopied() {
 }
 
 void RemoteProfilePanel::refresh() {
-    picture_->setPerson(synapsys::ui::personpicture::linked(name_, alias_, pictureHash_));
+    banner_->picture->setPerson(synapsys::ui::personpicture::linked(name_, alias_, pictureHash_));
     nameLabel_->setText(name_);
     addressLabel_->setText(address_);
-    statusLabel_->setText(status_);
-    statusLabel_->setVisible(!status_.isEmpty());
+    linkedLabel_->setText(text("label.linkedVia").arg(home_));
+    banner_->setStatus(status_);
     bioLabel_->setText(bio_);
     bioLabel_->setVisible(!bio_.isEmpty());
     // Their banner through the one strict decoder, as every picture from another server.
     const QString stored = bannerHash_.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(bannerHash_);
-    banner_->setPicture(QPixmap::fromImage(AvatarCache::decodeUntrusted(QByteArray::fromBase64(stored.toLatin1()))));
+    banner_->setBanner(QPixmap::fromImage(AvatarCache::decodeUntrusted(QByteArray::fromBase64(stored.toLatin1()))),
+                       synapsys::ui::avatar::colorFor(name_));
 
-    // One call each: a name holding "%2" stays a name.
-    serverHead_->setText(text("label.server"));
-    serverLine_->setText(text("label.linkedBy").arg(alias_, home_));
-    serverNote_->setText(callsRelayed_ ? text("label.serverNoteCalls").arg(alias_, home_) : text("label.serverNote").arg(alias_));
     wordsHead_->setText(text("label.safetyWords"));
     wordsState_->setText(verified_ ? text("label.compared") : text("label.notCompared"));
     synapsys::ui::setStyleProperty(wordsState_, "verified", verified_);
-    foot_->setText(text("label.serverSees").arg(alias_));
 
     // The foot's actions: names stay names (one call each).
     copy_->setVisible(copyOffered_);
-    copyNote_->setVisible(!copyOffered_);
     copy_->setText(copied_ ? text("button.copied") : text("button.copyContactLink"));
-    copyNote_->setText(text("label.copyLinkNote").arg(name_));
     cancel_->setVisible(cancelOffered_);
     cancel_->setText(text("button.cancelRequest"));
     block_->setText(blocked_ ? text("button.unblockAddress").arg(address_) : text("button.blockAddress").arg(address_));
@@ -249,11 +256,12 @@ QSize RemoteProfilePanel::sizeHint() const {
 }
 
 QStringList RemoteProfilePanel::texts() const {
-    QStringList out{ nameLabel_->text(), addressLabel_->text() };
-    for (QLabel* about : { statusLabel_, bioLabel_ })
-        if (!about->isHidden()) out << about->text();
-    out << serverHead_->text() << serverLine_->text() << serverNote_->text() << wordsHead_->text() << wordsState_->text();
-    out << (copyOffered_ ? copy_->text() : copyNote_->text()) << block_->text() << foot_->text();
+    QStringList out{ nameLabel_->text(), addressLabel_->text(), linkedLabel_->text() };
+    for (const QString& about : { status_, bio_ })
+        if (!about.isEmpty()) out << about;
+    out << wordsHead_->text() << wordsState_->text();
+    if (copyOffered_) out << copy_->text();
+    out << block_->text();
     return out;
 }
 

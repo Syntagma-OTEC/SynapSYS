@@ -1033,12 +1033,6 @@ void AppController::connectSignals() {
     blockController_->setHomeName(homeName);
     plexusUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
 
-    // The profile panel's note says who relays a call when one can be made, as the call button has it.
-    plexusUiController_->setCallWay([calls = QPointer<synapsys::controller::DmCallController>(dmCallController_)](const QString& peer) {
-        return calls && calls->hostFor(peer) != synapsys::voice::callpeers::Host::None;
-    });
-    connect(messageController, &MessageController::ownCallFlagsReceived, plexusUiController_,
-            &synapsys::controller::PlexusUiController::callWayChanged);
     plexusUiController_->connectSignals();
     connect(messageController, &MessageController::imagesStored, plexusUiController_,
             &synapsys::controller::PlexusUiController::picturesStored);
