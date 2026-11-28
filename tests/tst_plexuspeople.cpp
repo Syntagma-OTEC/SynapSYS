@@ -522,18 +522,23 @@ private slots:
         // A profile: name, display name (cleaned again here), picture; told once per change.
         const QString juno = peer::remoteKey(k->tag, QStringLiteral("77"));
         QSignalSpy names(&store, &PlexusPeersStore::namesChanged);
-        store.noteProfile(juno, QStringLiteral("juno"), QStringLiteral("Juno\u0000 M."), QString(64, QLatin1Char('d')));
+        store.noteProfile(juno, QStringLiteral("juno"), { QStringLiteral("Juno\u0000 M."), QString(64, QLatin1Char('d')), QStringLiteral("Makes\u202e\nbenches"),
+                                                         QStringLiteral("At the\nworkshop"), QString(64, QLatin1Char('e')) });
         QCOMPARE(names.count(), 1);
+        QCOMPARE(store.profileOf(juno).bio, QStringLiteral("Makes\nbenches"));   // lines kept, nothing invisible
+        QCOMPARE(store.profileOf(juno).customStatus, QStringLiteral("At the workshop"));
+        QCOMPARE(store.profileOf(juno).bannerHash, QString(64, QLatin1Char('e')));
         QCOMPARE(store.nameOf(juno), QStringLiteral("juno"));
         QCOMPARE(store.profileOf(juno).displayName, QStringLiteral("Juno M."));
         QCOMPARE(store.profileOf(juno).avatarHash, QString(64, QLatin1Char('d')));
         QCOMPARE(store.shownName(juno), QStringLiteral("juno@kestrel"));   // the address never takes the display name
-        store.noteProfile(juno, QStringLiteral("juno"), QStringLiteral("Juno M."), QString(64, QLatin1Char('d')));
+        store.noteProfile(juno, QStringLiteral("juno"), { QStringLiteral("Juno M."), QString(64, QLatin1Char('d')), QStringLiteral("Makes\nbenches"),
+                                                         QStringLiteral("At the workshop"), QString(64, QLatin1Char('e')) });
         QCOMPARE(names.count(), 1);
 
         // Not for a local key, nor without a valid username.
-        store.noteProfile(QStringLiteral("77"), QStringLiteral("juno"), QStringLiteral("x"), QString());
-        store.noteProfile(peer::remoteKey(k->tag, QStringLiteral("78")), QStringLiteral("x"), QStringLiteral("x"), QString());
+        store.noteProfile(QStringLiteral("77"), QStringLiteral("juno"), { QStringLiteral("x") });
+        store.noteProfile(peer::remoteKey(k->tag, QStringLiteral("78")), QStringLiteral("x"), { QStringLiteral("x") });
         QVERIFY(store.profileOf(QStringLiteral("77")).displayName.isEmpty());
         QVERIFY(store.nameOf(peer::remoteKey(k->tag, QStringLiteral("78"))).isEmpty());
 
@@ -542,6 +547,7 @@ private slots:
         store.open(kAccount, kKey);
         QCOMPARE(store.profileOf(juno).displayName, QStringLiteral("Juno M."));
         QCOMPARE(store.profileOf(juno).avatarHash, QString(64, QLatin1Char('d')));
+        QCOMPARE(store.profileOf(juno).bannerHash, QString(64, QLatin1Char('e')));
         QCOMPARE(store.byTag(k->tag)->name, QStringLiteral("Kestrel Hall"));
         QCOMPARE(store.byTag(k->tag)->iconHash, QString(64, QLatin1Char('c')));
         QCOMPARE(store.byTag(k->tag)->maxFileMb, 0);

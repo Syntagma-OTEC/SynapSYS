@@ -96,4 +96,9 @@ QPixmap of(const QString& username, const QString& base64, int size, bool still,
     return initials(username, size);
 }
 
+void paintCovered(QPainter* p, const QRect& box, const QPixmap& picture) {
+    const QPixmap scaled = picture.scaled(box.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    p->drawPixmap(box.topLeft() + QPoint((box.width() - scaled.width()) / 2, (box.height() - scaled.height()) / 2), scaled);
+}
+
 }

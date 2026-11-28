@@ -7,6 +7,7 @@
 #include "PlexusPeersStore.h"
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
+#include "src/model/User.h"
 
 #include "src/content/TextSanitize.h"
 #include "src/shared/UsernamePolicy.h"
@@ -46,6 +47,13 @@ namespace {
 
     /** @brief The longest display name kept, as on this server. */
     constexpr int kDisplayNameMax = 32;
+}
+
+PlexusPeersStore::Profile PlexusPeersStore::Profile::cleaned() const {
+    using model::User;
+    return { text::displayName(displayName.left(4 * kDisplayNameMax), kDisplayNameMax), pictureHash(avatarHash),
+             text::withoutControlsKeepingLines(bio.left(4 * User::kBioMaxLength), User::kBioMaxLength).trimmed(),
+             text::displayName(customStatus.left(4 * User::kStatusMaxLength), User::kStatusMaxLength), pictureHash(bannerHash) };
 }
 
 PlexusPeersStore::PlexusPeersStore() : SealedAccountStore({ &PlexusPeersStore::pathFor, true }) {}
@@ -150,9 +158,9 @@ void PlexusPeersStore::readPlain(const QJsonDocument& file) {
         names_.insert(peerKey, name);
         nameOrder_.append(peerKey);
 
-        const Profile profile{ text::displayName(o.value("displayName").toString().left(4 * kDisplayNameMax), kDisplayNameMax),
-                               pictureHash(o.value("avatar").toString()) };
-        if (!profile.displayName.isEmpty() || !profile.avatarHash.isEmpty()) profiles_.insert(peerKey, profile);
+        const Profile profile = Profile{ o.value("displayName").toString(), o.value("avatar").toString(), o.value("bio").toString(),
+                                         o.value("status").toString(), o.value("banner").toString() }.cleaned();
+        if (!(profile == Profile())) profiles_.insert(peerKey, profile);
     }
 }
 
@@ -276,15 +284,13 @@ void PlexusPeersStore::noteName(const QString& peerKey, const QString& name) {
     emit namesChanged();
 }
 
-void PlexusPeersStore::noteProfile(const QString& peerKey, const QString& username, const QString& displayName,
-                                   const QString& avatarHash) {
+void PlexusPeersStore::noteProfile(const QString& peerKey, const QString& username, const Profile& given) {
     if (!peer::isRemote(peerKey) || !utils::isValidUsername(username)) return;
 
     // Cleaned again here: whoever calls, nothing that breaks a line or hides is kept or shown.
-    const Profile profile{ text::displayName(displayName.left(4 * kDisplayNameMax), kDisplayNameMax), pictureHash(avatarHash) };
-    const Profile before = profiles_.value(peerKey);
+    const Profile profile = given.cleaned();
     const bool nameChanged = names_.value(peerKey) != username;
-    if (!nameChanged && before.displayName == profile.displayName && before.avatarHash == profile.avatarHash) return;
+    if (!nameChanged && profiles_.value(peerKey) == profile) return;
 
     // The name first (it makes room within kMaxNames), then the profile beside it.
     if (nameChanged) {
@@ -296,7 +302,7 @@ void PlexusPeersStore::noteProfile(const QString& peerKey, const QString& userna
             profiles_.remove(gone);
         }
     }
-    if (profile.displayName.isEmpty() && profile.avatarHash.isEmpty()) profiles_.remove(peerKey);
+    if (profile == Profile()) profiles_.remove(peerKey);
     else profiles_.insert(peerKey, profile);
 
     save();
@@ -333,8 +339,10 @@ QJsonDocument PlexusPeersStore::writePlain() const {
     for (const QString& peerKey : nameOrder_) {
         QJsonObject o{ { "peer", peerKey }, { "name", names_.value(peerKey) } };
         const Profile profile = profiles_.value(peerKey);
-        if (!profile.displayName.isEmpty()) o["displayName"] = profile.displayName;
-        if (!profile.avatarHash.isEmpty()) o["avatar"] = profile.avatarHash;
+        for (const auto& [key, value] : { std::pair{ "displayName", &profile.displayName }, std::pair{ "avatar", &profile.avatarHash },
+                                          std::pair{ "bio", &profile.bio }, std::pair{ "status", &profile.customStatus },
+                                          std::pair{ "banner", &profile.bannerHash } })
+            if (!value->isEmpty()) o[QLatin1String(key)] = *value;
         names.append(o);
     }
 

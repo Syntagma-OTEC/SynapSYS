@@ -1858,6 +1858,14 @@ Your backup codes keep working. Continue?</translation>
             <translation>Only people you write to first can reach you.</translation>
         </message>
         <message>
+            <source>label.plexusProfileRow</source>
+            <translation>Show my banner, bio and status on other servers</translation>
+        </message>
+        <message>
+            <source>label.plexusProfileRowHint</source>
+            <translation>People on linked servers see them on your profile. Your name and picture always show.</translation>
+        </message>
+        <message>
             <source>label.plexusRequestsNote</source>
             <translation>From linked servers is the default for new accounts.</translation>
         </message>

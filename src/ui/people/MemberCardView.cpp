@@ -837,9 +837,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
     const QRect bannerRect(0, 0, width(), kBannerHeight);
     if (!banner_.isNull()) {
         const QImage frame = bannerMovie_ && moving() ? bannerMovie_->currentImage() : QImage();
-        const QPixmap source = frame.isNull() ? banner_ : QPixmap::fromImage(frame);
-        const QPixmap scaled = source.scaled(bannerRect.size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-        p.drawPixmap(bannerRect.topLeft() + QPoint((bannerRect.width() - scaled.width()) / 2, (bannerRect.height() - scaled.height()) / 2), scaled);
+        synapsys::ui::avatar::paintCovered(&p, bannerRect, frame.isNull() ? banner_ : QPixmap::fromImage(frame));
     } else {
         QColor band = roleColour();
         if (!band.isValid()) {

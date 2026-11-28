@@ -1240,7 +1240,10 @@ void AppController::connectSignals() {
     });
 
     // Requests from other servers: the login profile's word, until a change is taken.
-    connect(messageController, &MessageController::plexusRequestsReceived, this, [this](const QString& mode) { plexusRequests_ = mode; });
+    connect(messageController, &MessageController::plexusRequestsReceived, this, [this](const QString& mode, bool profile) {
+        plexusRequests_ = mode;
+        plexusProfile_ = profile;
+    });
 
     // --- Friends --------------------------------------------------------
     // The list sealed on the devices (sync log friends:list); requests and answers as sealed DM markers; friends skip
@@ -1895,10 +1898,18 @@ void AppController::onChangeProfileTriggered() {
         if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, QJsonObject{ { "mode", serverMode } }) && page)
             page->setPlexusRequests(shownRequests());
     });
+    page->setPlexusProfile(plexusProfile_);
+    connect(page, &UserSettingsPage::plexusProfileChanged, this, [this, page = QPointer<UserSettingsPage>(page)](bool everyone) {
+        const QJsonObject frame{ { "profile", everyone ? QStringLiteral("everyone") : QStringLiteral("nobody") } };
+        if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, frame) && page) page->setPlexusProfile(plexusProfile_);
+    });
     connect(messageController, &MessageController::plexusRequestsSetAnswered, page,
-            [this, shownRequests, page = QPointer<UserSettingsPage>(page)](bool ok, const QString& mode, const QString&) {
+            [this, shownRequests, page = QPointer<UserSettingsPage>(page)](bool ok, const QString& mode, bool profile) {
         if (ok && (mode == QLatin1String("linked") || mode == QLatin1String("off"))) plexusRequests_ = mode;
-        if (page) page->setPlexusRequests(shownRequests());
+        if (ok) plexusProfile_ = profile;
+        if (!page) return;
+        page->setPlexusRequests(shownRequests());
+        page->setPlexusProfile(plexusProfile_);
     });
     if (friendsController_)
         connect(friendsController_, &synapsys::controller::FriendsController::onlyFriendsChanged, page,

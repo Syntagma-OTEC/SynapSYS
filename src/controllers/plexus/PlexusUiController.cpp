@@ -353,8 +353,9 @@ void PlexusUiController::refreshConversation() {
     for (int row = 0; row < model->rowCount(); ++row)
         if (model->item(row)->data(DmConversationsModel::PeerUserIdRole).toString() == peer)
             verified = model->item(row)->data(DmConversationsModel::VerifiedRole).toBool();
-    profile_->setPerson(nameShown(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified,
-                        network::PlexusPeersStore::instance().profileOf(peer).avatarHash);
+    const network::PlexusPeersStore::Profile shared = network::PlexusPeersStore::instance().profileOf(peer);
+    profile_->setPerson(nameShown(peer), network::PlexusPeersStore::instance().shownName(peer), aliasOf(peer), homeName(), verified, shared.avatarHash);
+    profile_->setAbout(shared.bio, shared.customStatus, shared.bannerHash);
     profile_->setCallsRelayed(callWay_ && callWay_(peer));
     profile_->setActions(plexusui::copyLinkOffered(true, network::peer::isUnanswered(peer), verified),
                          plexusui::blockButton(true, network::BlockedUsers::instance().isBlocked(peer)) == plexusui::BlockButton::Unblock,

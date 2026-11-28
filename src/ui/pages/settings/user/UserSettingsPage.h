@@ -85,6 +85,9 @@ public:
     /** @brief Shows "Requests from other servers" as kept ("linked", "friends" or "off"), without saying it changed. */
     void setPlexusRequests(const QString& mode);
 
+    /** @brief Shows "Show my banner, bio and status on other servers" as kept, without saying it changed. */
+    void setPlexusProfile(bool everyone);
+
     /** @brief Turns to the security section, where the password is changed. */
     void showSecurity() { setCurrentSection(securitySection_); }
 
@@ -123,6 +126,9 @@ signals:
 
     /** @brief Privacy › Requests from other servers was changed: "linked", "friends" or "off". */
     void plexusRequestsChanged(const QString& mode);
+
+    /** @brief Privacy › Show my banner, bio and status on other servers was switched. */
+    void plexusProfileChanged(bool everyone);
 
     /** @brief Unblock on a row of BLOCKED ADDRESSES: a linked server's person, by store key. */
     void plexusUnblockRequested(const QString& peerKey);
@@ -407,6 +413,8 @@ private:
     synapsys::ui::SettingsRow* plexusLinkedRow_ = nullptr;
     synapsys::ui::SettingsRow* plexusFriendsRow_ = nullptr;
     synapsys::ui::SettingsRow* plexusOffRow_ = nullptr;
+    ToggleSwitch* plexusProfileSwitch_ = nullptr;
+    synapsys::ui::SettingsRow* plexusProfileRow_ = nullptr;
     QLabel* plexusNote_ = nullptr;
     QWidget* plexusBlocked_ = nullptr;
     QLabel* plexusBlockedHeading_ = nullptr;

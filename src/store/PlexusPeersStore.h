@@ -71,6 +71,17 @@ namespace synapsys::network {
         struct Profile {
             QString displayName;    ///< Cleaned and capped; empty for none.
             QString avatarHash;     ///< 64 lower-case hex digits; empty for none.
+            QString bio;            ///< What they share (profile/v1): lines kept, cleaned and capped; empty for none.
+            QString customStatus;   ///< What they share: one line, cleaned and capped.
+            QString bannerHash;     ///< What they share: 64 lower-case hex digits; empty for none.
+
+            bool operator==(const Profile& o) const {
+                return displayName == o.displayName && avatarHash == o.avatarHash && bio == o.bio && customStatus == o.customStatus
+                       && bannerHash == o.bannerHash;
+            }
+
+            /** @return This profile as kept and shown: every field cleaned and capped again, whoever gave it. */
+            Profile cleaned() const;
         };
 
         /** @return The one store. */
@@ -116,15 +127,8 @@ namespace synapsys::network {
         /** @return A remote person's profile as last heard; empty fields when none. */
         Profile profileOf(const QString& peerKey) const { return profiles_.value(peerKey); }
 
-        /**
-         * @brief Takes a remote person's profile: their username as noteName() does, their display name and
-         *        picture hash.
-         * @param peerKey Their remote store key.
-         * @param username Their username (utils::isValidUsername()); the profile is not taken without one.
-         * @param displayName Cleaned already (plexuspeople::parseProfile()); empty for none.
-         * @param avatarHash 64 lower-case hex digits; empty for none.
-         */
-        void noteProfile(const QString& peerKey, const QString& username, const QString& displayName, const QString& avatarHash);
+        /** @brief Takes a remote person's @p profile, cleaned again here, and their @p username as noteName() does (none: not taken). */
+        void noteProfile(const QString& peerKey, const QString& username, const Profile& profile);
 
         /** @brief Forgets a remote person's display name and picture (their account is gone there, or blocked); the name stays for history. */
         void forgetProfile(const QString& peerKey);

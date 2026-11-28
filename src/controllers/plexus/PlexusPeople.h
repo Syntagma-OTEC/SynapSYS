@@ -204,6 +204,9 @@ namespace synapsys::controller::plexuspeople {
         QString username;     ///< utils::isValidUsername().
         QString displayName;  ///< Cleaned (one line, nothing invisible) and capped; empty for none.
         QString avatarHash;   ///< 64 lower-case hex digits; empty for none.
+        QString bio;          ///< What they share (profile/v1), as their server passed it; the store cleans it.
+        QString customStatus; ///< Likewise.
+        QString bannerHash;   ///< 64 lower-case hex digits; empty for none.
     };
 
     /** @return Whether @p hash is a picture's hash as servers give them: 64 lower-case hex digits. */
@@ -227,8 +230,11 @@ namespace synapsys::controller::plexuspeople {
 
         p.displayName = text::displayName(o.value("displayName").toString().left(4 * model::User::kDisplayNameMaxLength),
                                           model::User::kDisplayNameMaxLength);
-        const QString hash = o.value("avatarHash").toString();
+        const QString hash = o.value("avatarHash").toString(), banner = o.value("bannerHash").toString();
         p.avatarHash = isPictureHash(hash) ? hash : QString();
+        p.bannerHash = isPictureHash(banner) ? banner : QString();
+        p.bio = o.value("bio").toString().left(4 * model::User::kBioMaxLength);
+        p.customStatus = o.value("customStatus").toString().left(4 * model::User::kStatusMaxLength);
         return p;
     }
 

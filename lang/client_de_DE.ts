@@ -1858,6 +1858,14 @@ Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
             <translation>Nur Leute, denen du zuerst schreibst, können dich erreichen.</translation>
         </message>
         <message>
+            <source>label.plexusProfileRow</source>
+            <translation>Banner, Bio und Status auf anderen Servern zeigen</translation>
+        </message>
+        <message>
+            <source>label.plexusProfileRowHint</source>
+            <translation>Leute auf verbundenen Servern sehen sie in deinem Profil. Name und Bild sind immer sichtbar.</translation>
+        </message>
+        <message>
             <source>label.plexusRequestsNote</source>
             <translation>„Von verbundenen Servern“ ist bei neuen Konten voreingestellt.</translation>
         </message>

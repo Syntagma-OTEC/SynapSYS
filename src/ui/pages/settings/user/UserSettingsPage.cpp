@@ -1390,6 +1390,10 @@ void UserSettingsPage::addFormCards() {
     plexusLinkedRow_ = plexusCard_->addRow(plexusLinked_);
     plexusFriendsRow_ = plexusCard_->addRow(plexusFriends_);
     plexusOffRow_ = plexusCard_->addRow(plexusOff_);
+    plexusProfileSwitch_ = new ToggleSwitch(plexusCard_);
+    plexusProfileSwitch_->setChecked(true);
+    plexusProfileRow_ = plexusCard_->addRow(plexusProfileSwitch_);
+    connect(plexusProfileSwitch_, &QAbstractButton::toggled, this, &UserSettingsPage::plexusProfileChanged);
 
     // BLOCKED ADDRESSES: linked servers' people this account blocked, each with Unblock.
     plexusBlocked_ = new QWidget(plexusCard_);
@@ -1476,6 +1480,11 @@ void UserSettingsPage::setPlexusRequests(const QString& mode) {
     (mode == QLatin1String("off") ? plexusOff_ : mode == QLatin1String("friends") ? plexusFriends_ : plexusLinked_)->setChecked(true);
 }
 
+void UserSettingsPage::setPlexusProfile(bool everyone) {
+    const QSignalBlocker quiet(plexusProfileSwitch_);
+    plexusProfileSwitch_->setChecked(everyone);
+}
+
 void UserSettingsPage::setVerifiedOnly(bool on) {
     const QSignalBlocker quiet(verifiedOnlySwitch_);
     verifiedOnlySwitch_->setChecked(on);
@@ -1518,6 +1527,7 @@ void UserSettingsPage::refreshFormCards() {
     plexusLinkedRow_->setText(tr("label.plexusRequestsLinked"), tr("label.plexusRequestsLinkedHint"));
     plexusFriendsRow_->setText(tr("label.plexusRequestsFriends"), tr("label.plexusRequestsFriendsHint"));
     plexusOffRow_->setText(tr("label.plexusRequestsOff"), tr("label.plexusRequestsOffHint"));
+    plexusProfileRow_->setText(tr("label.plexusProfileRow"), tr("label.plexusProfileRowHint"));
     plexusNote_->setText(tr("label.plexusRequestsNote"));
     rebuildPlexusBlocked();
     plexusLinked_->setAccessibleName(tr("label.plexusRequestsLinked"));

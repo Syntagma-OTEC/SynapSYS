@@ -737,11 +737,11 @@ namespace synapsys::controller {
         /** @brief MAGIC_PLEXUS_DM_STATUS: where a remote send stands now. */
         void plexusDmStatus(const synapsys::controller::dmwire::Status& status);
 
-        /** @brief The answer to MAGIC_PLEXUS_REQUESTS_SET. */
-        void plexusRequestsSetAnswered(bool ok, const QString& mode, const QString& error);
+        /** @brief The answer to MAGIC_PLEXUS_REQUESTS_SET; profileShared: banner, bio and status go to other servers. */
+        void plexusRequestsSetAnswered(bool ok, const QString& mode, bool profileShared);
 
-        /** @brief The login profile's "Requests from other servers": "linked" or "off". */
-        void plexusRequestsReceived(const QString& mode);
+        /** @brief The login profile's "Requests from other servers" ("linked" or "off") and whether the profile is shared. */
+        void plexusRequestsReceived(const QString& mode, bool profileShared);
 
         /** @brief The login profile's calls: whether this server can host a call with a linked server's person, and relay one. */
         void ownCallFlagsReceived(bool host, bool relay);

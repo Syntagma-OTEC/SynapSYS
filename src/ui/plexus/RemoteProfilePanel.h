@@ -28,6 +28,9 @@ public:
     void setPerson(const QString& name, const QString& address, const QString& alias, const QString& home, bool verified,
                    const QString& pictureHash = QString());
 
+    /** @brief What they share from their profile: @p bio, @p status and the banner under @p bannerHash; empty for none. */
+    void setAbout(const QString& bio, const QString& status, const QString& bannerHash);
+
     /** @brief The actions at its foot. */
     void setActions(bool copyOffered, bool blocked, bool cancelOffered = false);
 
@@ -79,7 +82,14 @@ private:
     QString home_;
     bool verified_ = false;
     QString pictureHash_;
+    QString bio_;
+    QString status_;
+    QString bannerHash_;
 
+    class BannerStrip;
+    BannerStrip* banner_ = nullptr;
+    QLabel* statusLabel_ = nullptr;
+    QLabel* bioLabel_ = nullptr;
     synapsys::ui::PersonPicture* picture_ = nullptr;
     QLabel* nameLabel_ = nullptr;
     QLabel* addressLabel_ = nullptr;

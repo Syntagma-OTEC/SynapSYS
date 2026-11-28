@@ -403,8 +403,9 @@ private:
     synapsys::controller::HubController* hubController_ = nullptr;       ///< Plexus Hub state and frames.
     synapsys::controller::HubUiController* hubUiController_ = nullptr;   ///< Plexus Hub screens.
 
-    /** @brief Requests from other servers, as the login profile or the last accepted change said: "linked" or "off". */
+    /** @brief Requests from other servers ("linked" or "off") and whether banner, bio and status show there, as the server last said. */
     QString plexusRequests_ = QStringLiteral("linked");
+    bool plexusProfile_ = true;
 
     /** @brief Asks for the linked servers (PLEXUS_PEERS_FETCH): after the device is named, and when they change. */
     void fetchPlexusPeers();

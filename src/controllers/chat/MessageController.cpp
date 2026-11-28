@@ -545,10 +545,10 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 const QJsonObject calls = obj.contains("calls") ? obj["calls"].toObject() : userObj["calls"].toObject();
                 emit ownCallFlagsReceived(calls["host"].toBool(false), calls["relay"].toBool(false));
 
-                // Requests from other servers: linked unless the profile says off.
-                const QString plexus = obj.contains("plexusRequests") ? obj["plexusRequests"].toString()
-                                                                      : userObj["plexusRequests"].toString();
-                emit plexusRequestsReceived(plexus == QLatin1String("off") ? QStringLiteral("off") : QStringLiteral("linked"));
+                // Requests from other servers: linked unless the profile says off; the profile shared unless it says nobody.
+                const QJsonObject& own = obj.contains("plexusRequests") ? obj : userObj;
+                emit plexusRequestsReceived(own["plexusRequests"].toString() == QLatin1String("off") ? QStringLiteral("off") : QStringLiteral("linked"),
+                                            own["plexusProfile"].toString() != QLatin1String("nobody"));
                 emit loginSuccessful(user);
 
                 if (obj.contains("channels") && obj["channels"].isArray()) {
@@ -1989,7 +1989,7 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
         if (const auto status = dmwire::parseStatus(obj)) emit plexusDmStatus(*status);
         break;
     case MAGIC_PLEXUS_REQUESTS_SET_RESPONSE:
-        emit plexusRequestsSetAnswered(isSuccessStatus(obj), obj["mode"].toString(), obj["error"].toString());
+        emit plexusRequestsSetAnswered(isSuccessStatus(obj), obj["mode"].toString(), obj["profile"].toString() != QLatin1String("nobody"));
         break;
     case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
     default:                                handleUnhandledMagic(magic, obj); break;
@@ -2169,9 +2169,10 @@ void MessageController::handlePlexusProfiles(quint32 magic, const QJsonObject& o
     QStringList peers;
     QStringList pictures;
     for (const plexuspeople::Profile& p : std::as_const(profiles)) {
-        network::PlexusPeersStore::instance().noteProfile(p.peer, p.username, p.displayName, p.avatarHash);
+        network::PlexusPeersStore::instance().noteProfile(p.peer, p.username, { p.displayName, p.avatarHash, p.bio, p.customStatus, p.bannerHash });
         peers << p.peer;
-        if (!p.avatarHash.isEmpty()) pictures << p.avatarHash;
+        for (const QString& hash : { p.avatarHash, p.bannerHash })
+            if (!hash.isEmpty()) pictures << hash;
     }
 
     // Their pictures as any member's: by hash, kept on disk by hash (the server rebuilt them).

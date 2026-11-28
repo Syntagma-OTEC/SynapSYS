@@ -10,10 +10,15 @@
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/rows/PersonPicture.h"
+#include "src/ui/base/Avatars.h"
+#include "src/media/AvatarCache.h"
+#include "src/store/AvatarStore.h"
 
 #include <QCoreApplication>
 #include <QEvent>
 #include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTimer>
@@ -45,6 +50,31 @@ namespace {
     }
 }
 
+/** @brief Their banner across the panel's top, its corners rounded; hidden while there is none. */
+class RemoteProfilePanel::BannerStrip : public QWidget {
+public:
+    using QWidget::QWidget;
+
+    void setPicture(const QPixmap& picture) {
+        picture_ = picture;
+        setVisible(!picture.isNull());
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPainterPath round;
+        round.addRoundedRect(QRectF(rect()), 8, 8);
+        p.setClipPath(round);
+        synapsys::ui::avatar::paintCovered(&p, rect(), picture_);
+    }
+
+private:
+    QPixmap picture_;
+};
+
 RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     setObjectName(QStringLiteral("remoteProfile"));
     setAttribute(Qt::WA_StyledBackground, true);
@@ -69,6 +99,12 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     v->setContentsMargins(14, 16, 14, 16);
     v->setSpacing(12);
 
+    banner_ = new BannerStrip(this);
+    banner_->setObjectName(QStringLiteral("remoteProfileBanner"));
+    banner_->setFixedHeight(72);
+    banner_->hide();
+    v->addWidget(banner_);
+    connect(&AvatarCache::instance(), &AvatarCache::avatarReady, this, [this] { if (!bannerHash_.isEmpty() && banner_->isHidden()) refresh(); });
     picture_ = new synapsys::ui::PersonPicture(64, 22, QStringLiteral("bg-panel"), this);
     v->addWidget(picture_, 0, Qt::AlignLeft);
 
@@ -76,9 +112,13 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     who->setSpacing(2);
     nameLabel_ = label("remoteProfileName", this);
     addressLabel_ = label("remoteProfileAddress", this);
+    statusLabel_ = label("remoteProfileStatus", this);
     who->addWidget(nameLabel_);
     who->addWidget(addressLabel_);
+    who->addWidget(statusLabel_);
     v->addLayout(who);
+    bioLabel_ = label("remoteProfileBio", this);
+    v->addWidget(bioLabel_);
 
     // SERVER: who carries them, and what is not taken from there.
     QVBoxLayout* lines = nullptr;
@@ -142,6 +182,13 @@ void RemoteProfilePanel::setPerson(const QString& name, const QString& address, 
     refresh();
 }
 
+void RemoteProfilePanel::setAbout(const QString& bio, const QString& status, const QString& bannerHash) {
+    bio_ = bio;
+    status_ = status;
+    bannerHash_ = bannerHash;
+    refresh();
+}
+
 void RemoteProfilePanel::setActions(bool copyOffered, bool blocked, bool cancelOffered) {
     if (copyOffered_ == copyOffered && blocked_ == blocked && cancelOffered_ == cancelOffered) return;
     copyOffered_ = copyOffered;
@@ -169,6 +216,13 @@ void RemoteProfilePanel::refresh() {
     picture_->setPerson(synapsys::ui::personpicture::linked(name_, alias_, pictureHash_));
     nameLabel_->setText(name_);
     addressLabel_->setText(address_);
+    statusLabel_->setText(status_);
+    statusLabel_->setVisible(!status_.isEmpty());
+    bioLabel_->setText(bio_);
+    bioLabel_->setVisible(!bio_.isEmpty());
+    // Their banner through the one strict decoder, as every picture from another server.
+    const QString stored = bannerHash_.isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(bannerHash_);
+    banner_->setPicture(QPixmap::fromImage(AvatarCache::decodeUntrusted(QByteArray::fromBase64(stored.toLatin1()))));
 
     // One call each: a name holding "%2" stays a name.
     serverHead_->setText(text("label.server"));
@@ -195,8 +249,10 @@ QSize RemoteProfilePanel::sizeHint() const {
 }
 
 QStringList RemoteProfilePanel::texts() const {
-    QStringList out{ nameLabel_->text(), addressLabel_->text(), serverHead_->text(), serverLine_->text(), serverNote_->text(),
-                     wordsHead_->text(), wordsState_->text() };
+    QStringList out{ nameLabel_->text(), addressLabel_->text() };
+    for (QLabel* about : { statusLabel_, bioLabel_ })
+        if (!about->isHidden()) out << about->text();
+    out << serverHead_->text() << serverLine_->text() << serverNote_->text() << wordsHead_->text() << wordsState_->text();
     out << (copyOffered_ ? copy_->text() : copyNote_->text()) << block_->text() << foot_->text();
     return out;
 }

@@ -35,4 +35,7 @@ namespace synapsys::ui::avatar {
      *        a conversation); the username when empty.
      */
     QPixmap of(const QString& username, const QString& base64, int size, bool still = false, const QString& key = QString());
+
+    /** @brief Paints @p picture over the whole of @p box, centered and cut to it as a cover is (the painter's clip rounds it). */
+    void paintCovered(QPainter* p, const QRect& box, const QPixmap& picture);
 }
