@@ -17,6 +17,7 @@
 
 #include "src/controllers/hub/HubTrust.h"
 #include "src/network/wire/HubWire.h"
+#include "src/ui/base/rows/ServerIcon.h"
 
 #include <QHash>
 #include <QMap>
@@ -210,6 +211,9 @@ namespace synapsys::controller {
 
         /** @return A server's icon hash in a hub: a linked server's from PEERS, else the host's report; empty for none. */
         QString serverIconOf(const QString& hubKey, const QString& fp) const;
+
+        /** @return A member's server as a badge: its shown name, key and icon. */
+        synapsys::ui::ServerFace serverFace(const QString& hubKey, const QString& fp) const { return { serverName(hubKey, fp), serverKeyOf(hubKey, fp), {}, serverIconOf(hubKey, fp) }; }
 
         /** @return The acts of this account waiting in a channel, oldest first (posts only: what the list shows). */
         QVector<hubwire::WaitingOp> waitingPosts(const QString& hubKey, const QString& channelId) const;

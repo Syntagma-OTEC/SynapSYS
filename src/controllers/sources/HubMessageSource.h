@@ -117,6 +117,7 @@ namespace synapsys::controller {
         QHash<quint64, Person> persons_;        ///< Model number -> whom it names.
         QHash<quint64, QString> names_;         ///< The models' usernames by number.
         QHash<quint64, QString> shown_;         ///< The models' shown names by number.
+        QHash<quint64, synapsys::ui::ServerFace> servers_;   ///< Another server's mentioned people's servers by number, for pills.
         QHash<quint64, QString> typed_;         ///< Model number -> how it is typed ("@ada@basalt", "#lobby").
         QHash<quint64, QString> channelOf_;     ///< Channel number -> the hub channel's id.
         QHash<QString, QString> channelNames_;  ///< The models' channel names by number.

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "src/ui/base/rows/ServerIcon.h"
 #include <QPixmap>
 #include <functional>
 
@@ -85,6 +86,7 @@ namespace MessageDocument {
         QVector<Spoiler> inlineCode;        ///< Inline code runs, drawn as pills.
         QVector<Spoiler> mentions;          ///< Mentions of people and channels, drawn as pills.
         QHash<int, QColor> mentionColours;  ///< A pill's own colour by its start, for role mentions.
+        QHash<int, synapsys::ui::ServerFace> mentionServers; ///< Another server's person's pill: the badge at its end, by its start.
         QVector<BlockRun> codeBlocks;       ///< Fenced code, drawn in a box.
         QVector<BlockRun> alerts;           ///< GitHub alerts.
         int tasks = 0;                      ///< Task list items, in document order.
@@ -92,7 +94,7 @@ namespace MessageDocument {
 
     /** @brief Builds a message body. @return The document. */
     Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width,
-                const NameForId& nameForChannel = {}, const Roles& roles = {});
+                const NameForId& nameForChannel = {}, const Roles& roles = {}, const QHash<quint64, synapsys::ui::ServerFace>& servers = {});
 
     /** @brief The address a channel link carries, followed by the channel's id. */
     inline constexpr const char* kChannelLinkScheme = "synapsys-channel:";

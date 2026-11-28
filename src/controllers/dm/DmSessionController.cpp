@@ -472,9 +472,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
     }
 
     if (trust == Trust::FirstContact) {
-        // First contact for these keys, but the name is one already talked
-        // to under another account: the server says who goes by which name,
-        // so the user is told, and nothing is pinned unless they go on.
+        // First contact for these keys under a name already talked to on another account: told, nothing pinned unless they go on.
         if (network::DmPeerIdentityStore::nameTakenByAnother(accountId, userId, masterKey, name)) {
             const bool goOn = prompts_->confirm(
                 QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.title"),
@@ -492,9 +490,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
         return true;
     }
 
-    // Legitimate after the peer reinstalls or recovers, and indistinguishable
-    // from a server handing us a key it can read. Only the user can tell those
-    // apart, so ask, and make the stakes plain.
+    // A reinstall looks just like a server handing over a key it can read: only the user can tell, so ask, stakes plain.
     const QString peerName = dmnames::onServer(userId, uiController_->getUsersTreeModel());
     const bool accept = prompts_->confirm(
         QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.title"),
@@ -507,9 +503,7 @@ bool DmSessionController::trustPeerIdentity(const QString& userId,
         return false;
     }
 
-    // The question waited for the user, and everything went on meanwhile:
-    // the login may have ended, or another account opened its vault. A key a
-    // rotation replaced meanwhile is still this vault's.
+    // The login may have ended or another vault opened while asked; a key a rotation replaced meanwhile is still this vault's.
     if (session_->dmAccountId() != accountId || !network::LocalVault::isSucceededBy(masterKey, session_->dmMasterKey())) {
         qWarning() << "The account changed while the identity question was up; not pinning for" << userId;
         return false;
@@ -1119,13 +1113,7 @@ void DmSessionController::askAboutRequest(const QString& fromUserId, const QByte
         }
 
         if (!stillPending()) return;
-        if (!replace) {
-            const QString device = pendingIncomingDmRequests_.value(fromUserId).fromDeviceId;
-            finishRequest(fromUserId);
-            socketManager_->sendDmRequestReject(fromUserId, device);
-            if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestAnswered(fromUserId, false));
-            return;
-        }
+        if (!replace) return rejectRequest(fromUserId);
     }
 
     const bool accepted = prompts_->askAcceptDmRequest(displayName);
@@ -1144,10 +1132,7 @@ void DmSessionController::askAboutRequest(const QString& fromUserId, const QByte
         pendingIncomingDmRequests_[fromUserId].accepted = true;
         socketManager_->requestDmIdentity(fromUserId);
     } else {
-        const QString device = pendingIncomingDmRequests_.value(fromUserId).fromDeviceId;
-        finishRequest(fromUserId);
-        socketManager_->sendDmRequestReject(fromUserId, device);
-        if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestAnswered(fromUserId, false));
+        rejectRequest(fromUserId);
     }
 }
 
@@ -1664,16 +1649,27 @@ void DmSessionController::cancelRequest(const QString& peerUserId) {
     if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestCanceled(peerUserId));
 }
 
-void DmSessionController::dropOutgoingRequest(const QString& peerUserId) {
-    const QString account = session_->dmAccountId();
-    if (account.isEmpty()) return;
+void DmSessionController::rejectRequest(const QString& fromUserId) {
+    const QString device = pendingIncomingDmRequests_.value(fromUserId).fromDeviceId;
+    finishRequest(fromUserId);
+    socketManager_->sendDmRequestReject(fromUserId, device);
+    if (ownControlSender_) ownControlSender_(utils::DmControl::encodeRequestAnswered(fromUserId, false));
+}
 
-    // What the request kept in memory, its keys zeroed (as closeByServer() drops one).
+void DmSessionController::wipeOutgoing(const QString& peerUserId) {
     if (auto it = pendingOutgoingDmRequests_.find(peerUserId); it != pendingOutgoingDmRequests_.end()) {
         for (auto& part : it->parts)
             if (!part.sessionKey.isEmpty()) sodium_memzero(part.sessionKey.data(), static_cast<size_t>(part.sessionKey.size()));
         pendingOutgoingDmRequests_.erase(it);
     }
+}
+
+void DmSessionController::dropOutgoingRequest(const QString& peerUserId) {
+    const QString account = session_->dmAccountId();
+    if (account.isEmpty()) return;
+
+    // What the request kept in memory, its keys zeroed (as closeByServer() drops one).
+    wipeOutgoing(peerUserId);
 
     // What it kept on disk: the first message waiting or sent, the sessions made for it, the agreement.
     DmSessionStore::removePendingFirst(account, peerUserId);
@@ -1706,11 +1702,7 @@ void DmSessionController::closeByServer(const QString& peerUserId) {
     if (held) firstContact.drop(peerUserId);
 
     // A request of ours still out to them, and what it kept in memory.
-    if (auto it = pendingOutgoingDmRequests_.find(peerUserId); it != pendingOutgoingDmRequests_.end()) {
-        for (auto& part : it->parts)
-            if (!part.sessionKey.isEmpty()) sodium_memzero(part.sessionKey.data(), static_cast<size_t>(part.sessionKey.size()));
-        pendingOutgoingDmRequests_.erase(it);
-    }
+    wipeOutgoing(peerUserId);
     pendingIncomingDmRequests_.remove(peerUserId);
 
     // The conversation: every device session and the agreement. Its row stays while this runs, closed.

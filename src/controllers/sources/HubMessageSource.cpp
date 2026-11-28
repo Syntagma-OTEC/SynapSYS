@@ -252,6 +252,7 @@ void HubMessageSource::clear() {
     authors_.clear();
     names_.clear();
     shown_.clear();
+    servers_.clear();
     blockKeys_.clear();
     quietWhy_.clear();
     persons_.clear();
@@ -262,7 +263,7 @@ void HubMessageSource::clear() {
 void HubMessageSource::showNames() {
     for (UiMessageModel* model : { rows_, threadRows_ }) {
         model->setOwnUserId(self());
-        model->setUserNames(names_, shown_);
+        model->setUserNames(names_, shown_, servers_);
         model->setChannelNames(channelNames_);
     }
     // A file waiting for the host says whom it waits for.
@@ -388,14 +389,10 @@ quint64 HubMessageSource::authorOf(const QString& key, const QString& fp, const 
     const Card* card = hubs_->card(key, fp, userId);
     const QString username = card ? card->username : QLatin1Char('#') + userId;
     UiMessageDelegate::RemoteAuthor a;
-    a.hub = true;
     a.name = hubs_->nameOf(key, fp, userId);
     a.pictureHash = card ? card->avatarHash : QString();
-    if (!fp.isEmpty()) {
-        a.server = hubs_->serverName(key, fp);
-        a.serverKey = hubs_->serverKeyOf(key, fp);
-        a.iconHash = hubs_->serverIconOf(key, fp);
-    }
+    a.hub = true;
+    if (!fp.isEmpty()) a.server = hubs_->serverFace(key, fp);
     const Rank rank = hubs_->rankOf(key, fp, userId);
     if (rank >= Rank::Admin) a.crown = UiMessageDelegate::RemoteAuthor::Crown::Gold;
     else if (rank == Rank::Moderator) a.crown = UiMessageDelegate::RemoteAuthor::Crown::Silver;
@@ -404,7 +401,7 @@ quint64 HubMessageSource::authorOf(const QString& key, const QString& fp, const 
     // Whom this account blocked: this server's people by id, others by their server's remote key.
     blockKeys_.insert(n, fp.isEmpty() ? userId : network::peer::remoteKey(network::peer::tagOfServerKey(hubs_->serverKeyOf(key, fp)), userId));
     // One's own username as it is (edit and delete are offered on it); another server's person's with their server.
-    names_.insert(n, fp.isEmpty() ? username : username + QLatin1Char('@') + a.server);
+    names_.insert(n, fp.isEmpty() ? username : username + QLatin1Char('@') + a.server.name);
     shown_.insert(n, a.name);
     if (card) hubs_->wantPicture(key, *card);
     return n;
@@ -598,12 +595,14 @@ QString HubMessageSource::showMentions(const QString& key, const QString& words)
             namesGrew_ = namesGrew_ || added;
             typed_.insert(n, QLatin1Char('@') + c->username);
         } else {
-            // Another server's person as name@alias, never a name alone: a number of its own, not their author entry's.
+            // Another server's person by name with their server's badge in the pill: a number of its own, not their author entry's.
             n = standInNumber(fp, userId, "mention");
             const QString address = c->username + QLatin1Char('@') + hubs_->serverName(key, fp);
-            if (names_.value(n) != address) {
+            const QString name = hubs_->nameOf(key, fp, userId);
+            if (names_.value(n) != address || shown_.value(n) != name) {
                 names_.insert(n, address);
-                shown_.insert(n, address);
+                shown_.insert(n, name);
+                servers_.insert(n, hubs_->serverFace(key, fp));
                 namesGrew_ = true;
             }
             typed_.insert(n, QLatin1Char('@') + address);

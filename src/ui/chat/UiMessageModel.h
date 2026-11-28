@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "src/ui/base/rows/ServerIcon.h"
 #include <optional>
 #include <QAbstractListModel>
 
@@ -148,8 +149,12 @@ public:
     static constexpr int kMaxCachedAvatars = 2000;
 
 
-    /** @brief Supplies the current username, and display name, for each user id. */
-    void setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId = {});
+    /** @brief Supplies the current username, and display name, for each user id; another server's person's server, for pills. */
+    void setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId = {},
+                      const QHash<quint64, synapsys::ui::ServerFace>& serversByUserId = {});
+
+    /** @return Another server's people's servers by user id, as setUserNames() gave them. */
+    const QHash<quint64, synapsys::ui::ServerFace>& userServers() const { return serverByUserId_; }
 
     /** @brief Records which roles each user holds, from the roster, for the author colour. */
     void setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId);
@@ -382,6 +387,7 @@ private:
 
     /** @brief Current display name per user id, for those who chose one; see setUserNames(). */
     QHash<quint64, QString> displayNameByUserId_;
+    QHash<quint64, synapsys::ui::ServerFace> serverByUserId_;   ///< See setUserNames().
 
     /** @brief The logged-in account; see setOwnUserId(). */
     quint64 ownUserId_ = 0;

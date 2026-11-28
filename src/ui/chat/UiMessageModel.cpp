@@ -347,7 +347,9 @@ QString UiMessageModel::shownNameFor(const Message& msg) const {
     return displayNameByUserId_.value(msg.userId(), usernameFor(msg));
 }
 
-void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId) {
+void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId,
+                                  const QHash<quint64, synapsys::ui::ServerFace>& serversByUserId) {
+    serverByUserId_ = serversByUserId;
     // The member list is every account there is, so it replaces what was
     // known: an id that has left it belongs to a deleted account.
     QHash<quint64, QString> names;

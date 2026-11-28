@@ -885,12 +885,12 @@ namespace {
     /** @brief A role mention's own colour, carried on its characters to the pill. */
     constexpr int kMentionColourProperty = QTextFormat::UserProperty + 2;
 
-    // Mentions and channel links are literal "<@id>" and "<#id>" text after
-    // import; each becomes "@name" or "#name", marked for a pill, unless it
-    // sits in code, where it stays exactly as typed. A channel is also a link,
-    // which only this client knows how to follow.
+    /** @brief Another server's person's number, carried on their pill's characters to its badge. */
+    constexpr int kMentionServerProperty = QTextFormat::UserProperty + 3;
+
+    // "<@id>" and "<#id>" become "@name" and "#name", marked for a pill, except in code; a channel is a link this client follows.
     void styleMentions(QTextDocument* doc, const NameForId& nameForId, bool allowEveryone, const Style& style,
-                       const NameForId& nameForChannel, const Roles& roles) {
+                       const NameForId& nameForChannel, const Roles& roles, const QHash<quint64, synapsys::ui::ServerFace>& servers) {
         static const QRegularExpression token(QStringLiteral("<@([0-9]{1,20}|everyone|here)>|<#([0-9]{1,20})>|<@&([0-9]{1,20})>"));
 
         QTextCharFormat mention;
@@ -942,8 +942,11 @@ namespace {
                     shown = QLatin1Char('@') + (broadcast ? target : (nameForId ? nameForId(target.toULongLong()) : target));
                     if (!broadcast || allowEveryone) f.merge(mention);
 
-                    // A person is a link to their card too, which says whose
-                    // username stands behind the name the pill shows.
+                    // A person links to their card; another server's person gets room for their server's badge at the pill's end.
+                    if (!broadcast && servers.contains(target.toULongLong())) {
+                        shown += QStringLiteral("\u2009\u2003");
+                        f.setProperty(kMentionServerProperty, target.toULongLong());
+                    }
                     if (!broadcast) {
                         f.setAnchor(true);
                         f.setAnchorHref(QLatin1String(kUserLinkScheme) + target);
@@ -958,16 +961,15 @@ namespace {
         }
     }
 
-    // Each pill that carries a colour of its own, by where it starts.
-    QHash<int, QColor> mentionColours(QTextDocument* doc, const QVector<Spoiler>& ranges) {
-        QHash<int, QColor> colours;
-        for (const Spoiler& r : ranges) {
-            QTextCursor c(doc);
+    // Each pill that carries a colour of its own, or another server's person's badge, by where it starts.
+    void pillLooks(Built& built, const QHash<quint64, synapsys::ui::ServerFace>& servers) {
+        for (const Spoiler& r : built.mentions) {
+            QTextCursor c(built.doc.get());
             c.setPosition(r.start + 1);
-            const QVariant own = c.charFormat().property(kMentionColourProperty);
-            if (own.isValid()) colours.insert(r.start, own.value<QColor>());
+            const QVariant own = c.charFormat().property(kMentionColourProperty), who = c.charFormat().property(kMentionServerProperty);
+            if (own.isValid()) built.mentionColours.insert(r.start, own.value<QColor>());
+            if (who.isValid()) built.mentionServers.insert(r.start, servers.value(who.toULongLong()));
         }
-        return colours;
     }
 
     QVector<Spoiler> mentionRanges(QTextDocument* doc) {
@@ -1124,7 +1126,7 @@ namespace {
 }
 
 Built build(const QString& body, const NameForId& nameForId, bool allowEveryone, const Style& style, int width,
-            const NameForId& nameForChannel, const Roles& roles) {
+            const NameForId& nameForChannel, const Roles& roles, const QHash<quint64, synapsys::ui::ServerFace>& servers) {
     Built built;
     built.doc = makeDocument(style, width);
     bool onlyEmoji = false;
@@ -1142,7 +1144,7 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
     renderMathBlocks(built.doc.get(), style, formulaBudget);
     renderInlineMath(built.doc.get(), style, formulaBudget);
 
-    styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles);
+    styleMentions(built.doc.get(), nameForId, allowEveryone, style, nameForChannel, roles, servers);
 
     // Before anything records positions: a custom emoji's placeholder is
     // longer than the one character it becomes, and a spoiler recorded
@@ -1158,7 +1160,7 @@ Built build(const QString& body, const NameForId& nameForId, bool allowEveryone,
 
     built.inlineCode = inlineCodeRanges(built.doc.get());
     built.mentions = mentionRanges(built.doc.get());
-    built.mentionColours = mentionColours(built.doc.get(), built.mentions);
+    pillLooks(built, servers);
     built.tasks = countTasks(built.doc.get());
 
     built.doc->setTextWidth(std::max(1, width));
@@ -1205,8 +1207,7 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
         }
     }
 
-    // Mentions are a pill in the accent's colour,
-    // so they stand out of the line without shouting.
+    // Mentions are a pill in the accent's colour, so they stand out of the line without shouting.
     if (!built.mentions.isEmpty()) {
         QColor pill = style.mention;
         pill.setAlpha(style.dark ? 105 : 60);
@@ -1216,8 +1217,14 @@ void paint(QPainter* painter, const Built& built, const QPointF& topLeft, const 
             QColor wash = built.mentionColours.value(m.start, style.mention);
             wash.setAlpha(pill.alpha());
             painter->setBrush(wash);
-            for (const QRectF& r : rectsFor(built.doc.get(), m.start, m.end))
-                painter->drawRoundedRect(r.adjusted(-kInlinePad + 1, 1, -1, -1), 4, 4);
+            const QVector<QRectF> rects = rectsFor(built.doc.get(), m.start, m.end);
+            for (const QRectF& r : rects) painter->drawRoundedRect(r.adjusted(-kInlinePad + 1, 1, -1, -1), 4, 4);
+            // Another server's person: their server's badge in the room left at the pill's end.
+            if (built.mentionServers.contains(m.start) && !rects.isEmpty()) {
+                const QRectF end = rects.last();
+                const qreal side = std::min<qreal>(14, end.height() - 4);
+                synapsys::ui::servericon::paint(painter, QRectF(end.right() - kInlinePad - side, end.center().y() - side / 2, side, side), built.mentionServers.value(m.start), 3);
+            }
         }
     }
 

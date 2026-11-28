@@ -140,8 +140,8 @@ void PlexusUiController::connectSignals() {
             const QString peer = session_->currentDmPeerId();
             if (!network::peer::isRemoteNumber(id) || !network::peer::isRemote(peer) || network::peer::numericId(peer) != id)
                 return std::nullopt;
-            return UiMessageDelegate::RemoteAuthor{ network::PlexusPeersStore::instance().personName(peer), aliasOf(peer),
-                                                    pictureHashOf(peer), false, {}, {}, {} };
+            return UiMessageDelegate::RemoteAuthor{ network::PlexusPeersStore::instance().personName(peer),
+                                                    synapsys::ui::servericon::linked(aliasOf(peer)), pictureHashOf(peer), false, {} };
         });
         delegate->setSendLine([this](const QModelIndex& index) {
             UiMessageDelegate::SendLineView view;

@@ -41,11 +41,9 @@ public:
     /** @brief A linked server's person as the author of a message: their name, their server's badge, then name@alias or a hub crown. */
     struct RemoteAuthor {
         QString name;      ///< Nickname, else display name, else username ("#<userId>" while not known), drawn bold.
-        QString server;    ///< Their server's alias, on the badge.
+        synapsys::ui::ServerFace server; ///< Their server's badge after the name; an empty name for none (a hub's own people).
         QString pictureHash; ///< Their picture's hash; empty for their initial.
-        bool hub = false;    ///< A Plexus Hub author: the badge in the hub palette (D11); no badge for this server's people.
-        QByteArray serverKey; ///< Hub: their server's key, for the badge's color.
-        QString iconHash;    ///< Hub: their server's icon; empty for the letter.
+        bool hub = false;    ///< A Plexus Hub author (a direct message's author pushes files through their server).
         enum class Crown { None, Gold, Silver } crown = Crown::None; ///< Hub: gold for its admins and owner, silver for its moderators.
     };
 

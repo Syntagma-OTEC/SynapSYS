@@ -903,6 +903,10 @@ private:
 
     /** @brief Drops a request this account sent, on this device only: keys zeroed, stores, row. */
     void dropOutgoingRequest(const QString& peerUserId);
+    /** @brief Says no to a pending request of @p fromUserId: forgotten here, refused to them, told to this account's devices. */
+    void rejectRequest(const QString& fromUserId);
+    /** @brief Forgets the request out to @p peerUserId held in memory, its keys zeroed. */
+    void wipeOutgoing(const QString& peerUserId);
 
     /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
     void setUpRemote(const dmwire::Bundle& bundle, bool quiet = false);

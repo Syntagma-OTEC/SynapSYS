@@ -557,7 +557,8 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
         for (quint64 id : index.data(UiMessageModel::MentionRolesRole).value<QVector<quint64>>()) roles.pinging.insert(id);
 
         entry->built = deleted ? MessageDocument::buildPlain(body, style, availableWidth)
-                               : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor, roles);
+                               : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor, roles,
+                                                        model ? model->userServers() : QHash<quint64, synapsys::ui::ServerFace>());
 
         // Compact: a plain first paragraph starts after the name; anything else has the name over it.
         entry->compact = compact_;
@@ -1194,11 +1195,11 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
     if (event->type() == QEvent::ToolTip && remoteAuthor_) {
         const std::optional<RemoteAuthor> pusher = remoteAuthor_(index.data(UiMessageModel::UserIdRole).toULongLong());
         // A hub's files are its host's, not pushed by the author's server: no such line there.
-        const int image = pusher && !pusher->hub && !pusher->server.isEmpty() ? imageAt(rowOption.rect, index, event->pos()) : -1;
+        const int image = pusher && !pusher->hub && !pusher->server.name.isEmpty() ? imageAt(rowOption.rect, index, event->pos()) : -1;
         const auto images = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
         if (image >= 0 && image < images.size()) {
             QToolTip::showText(event->globalPos(),
-                               synapsys::ui::plainToolTip(tr("label.filePushedBy").arg(FileGlyph::sizeText(images.at(image).bytes), pusher->server)),
+                               synapsys::ui::plainToolTip(tr("label.filePushedBy").arg(FileGlyph::sizeText(images.at(image).bytes), pusher->server.name)),
                                view);
             return true;
         }
@@ -1925,7 +1926,7 @@ void UiMessageDelegate::paintFiles(QPainter* painter, const QStyleOptionViewItem
 
         // What the second line says: the size, or how far a download or a save has got.
         QString status = FileGlyph::sizeText(f.bytes);
-        if (pusher && !pusher->hub && !pusher->server.isEmpty()) status = tr("label.filePushedBy").arg(status, pusher->server);
+        if (pusher && !pusher->hub && !pusher->server.name.isEmpty()) status = tr("label.filePushedBy").arg(status, pusher->server.name);
         if (st.saving) status = tr("label.fileSaving");
         else if (st.state == AttachmentFiles::State::Loading && st.total > 0)
             status = tr("label.fileDownloading").arg(int(100 * st.received / st.total));
@@ -2651,11 +2652,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         constexpr int kBadge = 16;
         int tsX = textX + boldMetrics.horizontalAdvance(drawnName) + usernameTimestampGap;
         int crownX = textX + boldMetrics.horizontalAdvance(drawnName) + 6;
-        if (remote && !(remote->hub && remote->server.isEmpty())) {
+        if (remote && !remote->server.name.isEmpty()) {
             const int top = headerBaselineY - boldMetrics.ascent() + (boldMetrics.height() - kBadge) / 2;
-            synapsys::ui::servericon::paint(painter, QRectF(crownX, top, kBadge, kBadge),
-                                            remote->hub ? synapsys::ui::ServerFace{ remote->server, remote->serverKey, {}, remote->iconHash }
-                                                        : synapsys::ui::servericon::linked(remote->server), 4);
+            synapsys::ui::servericon::paint(painter, QRectF(crownX, top, kBadge, kBadge), remote->server, 4);
             crownX += kBadge + 4;
             tsX = crownX + 6;
         }

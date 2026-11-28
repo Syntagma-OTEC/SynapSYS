@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QAbstractTextDocumentLayout>
+#include <QPainter>
 #include <QTextBlock>
 #include <QTextFrame>
 #include <QTextList>
@@ -76,6 +77,26 @@ private slots:
         const auto remote = build(QStringLiteral("thanks <@12><@11>"));
         QCOMPARE(remote.mentions.size(), 2);
         QCOMPARE(remote.doc->toPlainText().mid(remote.mentions[0].start, remote.mentions[0].end - remote.mentions[0].start), QStringLiteral("@robin@workbench"));
+    }
+
+    void anotherServersPersonHasTheirBadgeInThePill() {
+        const QHash<quint64, synapsys::ui::ServerFace> servers{ { 12, { QStringLiteral("workbench"), {}, {}, {} } } };
+        const auto b = MessageDocument::build(QStringLiteral("thanks <@12> and <@11>"), [](quint64 id) { return id == 12 ? QStringLiteral("Robin") : QStringLiteral("alice"); },
+                                              false, style(), 400, {}, {}, servers);
+        QCOMPARE(b.mentions.size(), 2);
+        // The name, then room for the badge (a thin and an em space), all one pill; the badge kept by the pill's start.
+        QCOMPARE(b.doc->toPlainText().mid(b.mentions[0].start, b.mentions[0].end - b.mentions[0].start), QStringLiteral("@Robin\u2009\u2003"));
+        QCOMPARE(b.mentionServers.size(), 1);
+        QCOMPARE(b.mentionServers.value(b.mentions[0].start).name, QStringLiteral("workbench"));
+        QVERIFY(!b.mentionServers.contains(b.mentions[1].start));
+        if (qEnvironmentVariableIsSet("SHOTS")) {
+            QImage img(420, 40, QImage::Format_ARGB32_Premultiplied);
+            img.fill(QColor(0x1e, 0x1f, 0x24));
+            QPainter p(&img);
+            MessageDocument::paint(&p, b, QPointF(4, 4), style(), {});
+            p.end();
+            img.save(qEnvironmentVariable("SHOTS") + QStringLiteral("/pill-badge.png"));
+        }
     }
 
     void aRolePingsOnlyWhereTheServerSaidSo() {

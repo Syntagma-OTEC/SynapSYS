@@ -183,7 +183,7 @@ void HubCallSource::nameFaces(const model::Place& place, QVector<CallFace>& face
         unknown = unknown || !card;
         f.name = card ? hubs_->nameOf(place.hubId, m.fp, m.userId) : wordsOf("VoiceViewController", "label.voiceSomeone");
         if (card && m.fp != ownFp)
-            f.server = { hubs_->serverName(place.hubId, m.fp), hubs_->serverKeyOf(place.hubId, m.fp), {}, hubs_->serverIconOf(place.hubId, m.fp) };
+            f.server = hubs_->serverFace(place.hubId, m.fp);
         f.username = card ? card->username : f.name;
         if (!card || card->avatarHash.isEmpty()) continue;
         f.avatar = utils::AvatarStore::instance().get(card->avatarHash);
