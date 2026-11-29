@@ -919,6 +919,7 @@ private slots:
                  QStringLiteral("stored"));
         QCOMPARE(fetchError(a2, one.id), QStringLiteral("NOT_FOUND"));
         QCOMPARE(fetchError(c1, two.id), QStringLiteral("NOT_FOUND"));
+        QVERIFY(waitUntil([&] { return !listed(b2C_, hub_).value("joined").toBool(); }));
         const Frame f = ask(*adminA_, MAGIC_HUB_ADMIN_ROLE, MAGIC_HUB_ADMIN_ROLE_RESPONSE,
                             { {"hub", hub_}, {"fp", hexB_}, {"userId", b2_.userId}, {"op", "unban"} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
