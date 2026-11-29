@@ -68,21 +68,6 @@ namespace {
         combo->setCurrentIndex(std::max(0, combo->findData(data)));
     }
 
-    /** @brief A field's label over it, as the boards have them. */
-    QWidget* labelled(const QString& label, QWidget* field, QWidget* parent) {
-        auto* box = new QWidget(parent);
-        box->setObjectName(QStringLiteral("reflexSentence"));
-        auto* v = new QVBoxLayout(box);
-        v->setContentsMargins(0, 0, 0, 0);
-        v->setSpacing(4);
-        auto* l = new QLabel(label, box);
-        l->setObjectName(QStringLiteral("reflexHint"));
-        v->addWidget(l);
-        field->setParent(box);
-        v->addWidget(field);
-        return box;
-    }
-
     QLineEdit* field(int maxLength, const QString& placeholder, QWidget* parent) {
         auto* f = new QLineEdit(parent);
         f->setObjectName(QStringLiteral("reflexField"));
@@ -832,7 +817,7 @@ QWidget* ReflexEditor::buildSoon(QWidget* parent) {
     grid->addField(rx::text("label.inCalendars"), soonIn_);
 
     // Which events of those calendars: every one, or the ones picked from a list.
-    soonEvents_ = new rx::IdPills([] { return QVector<QPair<QString, quint64>>(); }, [this](quint64 id) { return eventName(id); },
+    soonEvents_ = new rx::IdPills([this](quint64 id) { return eventName(id); },
                                   rx::text("tooltip.addEvent"), box);
     soonEvents_->setEmptyText(rx::text("label.everyEvent"));
     soonEvents_->setCustomPicker([this](const QRect& anchor, const QVector<quint64>& already) { openEventPicker(anchor, already); });

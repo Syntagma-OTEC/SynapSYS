@@ -1580,8 +1580,8 @@ std::vector<ChannelsSection::Operation> ChannelsSection::permissionOps() const {
             if (a.allow == b.allow && a.deny == b.deny && a.required == b.required) continue;
 
             // Requiring a role takes from everyone without it; no longer requiring it gives.
-            const quint64 gives = (b.allow & ~a.allow) | (a.deny & ~b.deny) | (a.required && !b.required ? ViewChannel : 0);
-            const quint64 takes = (a.allow & ~b.allow) | (b.deny & ~a.deny) | (b.required && !a.required ? ViewChannel : 0);
+            const quint64 gives = (b.allow & ~a.allow) | (a.deny & ~b.deny) | (a.required && !b.required ? quint64(ViewChannel) : 0);
+            const quint64 takes = (a.allow & ~b.allow) | (b.deny & ~a.deny) | (b.required && !a.required ? quint64(ViewChannel) : 0);
             int rank = takes == 0 ? 1 : gives == 0 ? 3 : 2;
             if (b.isEveryone() && rank == 1) rank = 0;
             if (b.isEveryone() && rank == 3) rank = 4;

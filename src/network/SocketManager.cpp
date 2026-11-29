@@ -2508,13 +2508,6 @@ void SocketManager::sendChannelViewers(quint64 channelId) {
                                                  .toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::uploadDmPublicKey(const QString& publicKeyHex) {
-    if (!isConnected() || !sessionReady) return;
-    QJsonObject obj;
-    obj["publicKey"] = publicKeyHex;
-    sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
 void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset) {
     if (!isConnected() || !sessionReady) return;
 

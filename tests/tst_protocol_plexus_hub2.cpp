@@ -31,6 +31,7 @@
 
 using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
+using synapsys::test::ownFingerprint;
 using synapsys::test::FakeLinkPeer;
 
 namespace {
@@ -564,9 +565,9 @@ private slots:
         hexC_ = fpOf(keyC_);
 
         // A–B and A–C; B and C know nothing of each other.
-        const QString fpA = plexusPage(*adminA_).value("ownFingerprint").toString();
-        const QString fpB = plexusPage(*adminB_).value("ownFingerprint").toString();
-        const QString fpC = plexusPage(*adminC_).value("ownFingerprint").toString();
+        const QString fpA = ownFingerprint(*adminA_);
+        const QString fpB = ownFingerprint(*adminB_);
+        const QString fpC = ownFingerprint(*adminC_);
         const bool linked = addLink(*adminA_, QStringLiteral("kestrel"), addressOf(b_.port()), fpB).status == 0
                          && addLink(*adminB_, QStringLiteral("syntagma"), addressOf(server_.port()), fpA).status == 0
                          && addLink(*adminA_, QStringLiteral("basalt"), addressOf(c_.port()), fpC).status == 0

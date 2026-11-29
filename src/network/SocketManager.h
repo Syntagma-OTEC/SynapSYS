@@ -315,9 +315,6 @@ namespace synapsys::network {
         /** @brief Asks who can see a channel, for the members list beside it. */
         void sendChannelViewers(quint64 channelId);
 
-        /** @brief Uploads this account's DM public key. */
-        void uploadDmPublicKey(const QString& publicKeyHex);
-
         /** @brief Uploads both halves of this account's DM identity. */
         void uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset = false);
 

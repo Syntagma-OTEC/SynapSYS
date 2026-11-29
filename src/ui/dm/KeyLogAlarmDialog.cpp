@@ -88,7 +88,7 @@ KeyLogAlarmDialog::KeyLogAlarmDialog(const KeyLogStore::Contradiction& c, const 
         case KeyLogStore::Reason::Range: why = tr("label.keyLogReasonRange"); break;
     }
     const QString introText = serverName.isEmpty() ? tr("label.keyLogDetailsIntro") : tr("label.keyLogDetailsIntroLinked").arg(serverName);
-    auto* intro = addText(introText + QLatin1Char(' ') + why);
+    addText(introText + QLatin1Char(' ') + why);
 
     // The two heads: the one held here, and the one that disagreed.
     v->addWidget(headBox(tr("label.keyLogHeldHead"), c.held));

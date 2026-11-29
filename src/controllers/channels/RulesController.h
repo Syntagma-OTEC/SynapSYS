@@ -31,8 +31,6 @@ namespace synapsys::controller {
         void connectSignals();
 
     public slots:
-        /** @brief Opens the rules channel, wherever one is. */
-        void openRules();
 
     private:
         /** @brief What is open changed: the rules' page and panel come or go. */

@@ -36,9 +36,6 @@ public:
     StreamGrid* grid() const { return grid_; }
     CallControlBar* controls() const { return bar_; }
 
-    /** @return Whether the tiles show, and so whether the panel wants the height. */
-    bool showsTiles() const;
-
     /** @return "Compare safety words" among the controls (board CallCompare). */
     QToolButton* compareButton() const { return compare_; }
 

@@ -154,10 +154,6 @@ QString ServerAddress::text() const {
     return shownHost + QLatin1Char(':') + QString::number(port);
 }
 
-bool ServerAddress::isIpAddress() const {
-    return !QHostAddress(host).isNull();
-}
-
 QString serviceRecordName(const QString& host) {
     return QStringLiteral("_synapsys._tcp.") + host;
 }

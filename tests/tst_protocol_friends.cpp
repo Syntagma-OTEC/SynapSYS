@@ -18,6 +18,7 @@
 
 using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
+using synapsys::test::ownFingerprint;
 
 namespace {
     using Account = DmSide::Account;
@@ -175,8 +176,8 @@ private slots:
         }
         for (auto* c : { adminA_.get(), adminB_.get() }) c->collect(300);
 
-        const QString fpA = page(*adminA_).value("ownFingerprint").toString();
-        const QString fpB = page(*adminB_).value("ownFingerprint").toString();
+        const QString fpA = ownFingerprint(*adminA_);
+        const QString fpB = ownFingerprint(*adminB_);
         hexA_ = hexOf(fpA);
         hexB_ = hexOf(fpB);
         const Frame addA = add(*adminA_, QStringLiteral("kestrel"), addressOf(b_.port()), fpB);

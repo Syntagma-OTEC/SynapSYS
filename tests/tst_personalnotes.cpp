@@ -105,7 +105,7 @@ private slots:
         QVERIFY(n.notebooks().isEmpty());
 
         QString id;
-        QCOMPARE(n.createNotebook(QStringLiteral("  big‮\nideas  "), &id), PersonalNotes::Result::Ok);
+        QCOMPARE(n.createNotebook(QStringLiteral("  big\u202e\nideas  "), &id), PersonalNotes::Result::Ok);
         QVERIFY(LocalVault::isPeerId(id));
         QCOMPARE(n.notebook(id)->name, QStringLiteral("big ideas"));
         QCOMPARE(n.createNotebook(QStringLiteral("   ")), PersonalNotes::Result::NameInvalid);
@@ -340,9 +340,9 @@ private slots:
     void markdownGoesOutAndComesBackAsItWas() {
         namespace md = synapsys::utils::notebookmd;
         QVector<md::Note> notes;
-        notes.append({ QStringLiteral("**first**\n\nsecond paragraph"), 1700000000123LL, true, {}, {} });
+        notes.append({ QStringLiteral("**first**\n\nsecond paragraph"), 1700000000123LL, true, {}, {}, {} });
         notes.append({ QStringLiteral("<!-- synapsys-note {} -->\n\\<!-- synapsys-note x -->\n---\nend"), 1700000001000LL, false,
-                       { { "place", QStringLiteral("#general --> x") }, { "server", QStringLiteral("S") } }, QStringLiteral("Saved from #general") });
+                       { { "place", QStringLiteral("#general --> x") }, { "server", QStringLiteral("S") } }, QStringLiteral("Saved from #general"), {} });
         const QString file = md::write(QStringLiteral("ideas\nmore"), notes);
         QVERIFY(file.startsWith(QStringLiteral("# ideas more\n")));
 
@@ -475,7 +475,7 @@ private slots:
         // Cleaned: names one line and cut, a reminder only of the known ones, no end to a repeat that is none.
         const qint64 start = QDateTime(QDate(2026, 11, 3), QTime(18, 0)).toMSecsSinceEpoch();
         PersonalCalendar::Event e;
-        e.title = QStringLiteral("Dentist‮\n") + QString(300, QLatin1Char('d'));
+        e.title = QStringLiteral("Dentist\u202e\n") + QString(300, QLatin1Char('d'));
         e.place = QStringLiteral("Market\nStreet 12");
         e.startMs = start;
         e.endMs = start + 45 * 60 * 1000;

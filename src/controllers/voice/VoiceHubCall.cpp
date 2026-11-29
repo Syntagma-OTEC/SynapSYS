@@ -430,14 +430,6 @@ QString VoiceController::hubSharer() const {
     return {};
 }
 
-int VoiceController::hubWatchers() const {
-    if (!inHubCall() || hub_.place.streaming) return 0;
-    int n = 0;
-    for (const hubwire::CallMember& m : hubCalls_.value(hub_.place.key()))
-        if (m.watching && !isMeInHub(m)) ++n;
-    return n;
-}
-
 void VoiceController::watchHubScreen(bool on) {
     if (!inHubCall() || hub_.place.streaming) return;
 

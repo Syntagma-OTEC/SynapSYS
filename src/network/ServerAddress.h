@@ -62,8 +62,6 @@ namespace synapsys::network {
         /** @brief The address as the user would type it. @return `host`, `host:port`, or `[v6]:port`. */
         QString text() const;
 
-        /** @return Whether the host is an IP address rather than a name. */
-        bool isIpAddress() const;
     };
 
     /** @brief A hostname checked and in the form it is looked up in. */

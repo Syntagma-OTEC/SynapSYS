@@ -79,7 +79,6 @@ namespace {
             if (it == cards_->constEnd()) return;
             const ListView::Card& c = *it;
 
-            const QColor ink = option.palette.text().color();
             const QColor muted = token("text-muted");
             const bool open = c.id == *open_;
             const bool pointed = option.state & QStyle::State_MouseOver;

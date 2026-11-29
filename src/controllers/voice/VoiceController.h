@@ -293,9 +293,6 @@ namespace synapsys::controller {
         /** @return Whose shared screen this device watches in its hub voice call: memberKey(); empty for none. */
         QString watchingHubScreen() const { return hubWatching_; }
 
-        /** @return How many others in this device's hub voice call watch its shared screen. */
-        int hubWatchers() const;
-
         /** @return Who shares a screen in this device's hub voice call other than this device: memberKey(); empty for nobody. */
         QString hubSharer() const;
 

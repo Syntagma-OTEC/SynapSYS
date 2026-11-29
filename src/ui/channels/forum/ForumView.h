@@ -82,9 +82,6 @@ public:
     /** @return How many posts are shown. */
     int shownCount() const;
 
-    /** @return The id of the post shown at @p row of the list, for its menu. */
-    QString postAt(const QPoint& viewportPos) const;
-
 signals:
     /** @brief The search, the tag or the order changed: the first page again. */
     void filtersChanged();

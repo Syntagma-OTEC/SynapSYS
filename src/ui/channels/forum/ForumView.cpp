@@ -495,11 +495,6 @@ int ForumView::shownCount() const {
     return model_->rowCount();
 }
 
-QString ForumView::postAt(const QPoint& viewportPos) const {
-    const QModelIndex index = list_->indexAt(viewportPos);
-    return index.isValid() ? model_->row(index.row()).id : QString();
-}
-
 void ForumView::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) retranslate();
     QFrame::changeEvent(event);

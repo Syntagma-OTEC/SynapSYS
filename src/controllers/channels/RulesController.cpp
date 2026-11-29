@@ -108,20 +108,6 @@ void RulesController::connectSignals() {
     });
 }
 
-void RulesController::openRules() {
-    const quint64 channel = context_.session->rules().channel;
-    if (channel == 0) return;
-
-    // As a click on it in the tree would.
-    QStandardItemModel* channels = context_.ui->getChannelModel();
-    for (int cat = 0; cat < channels->rowCount(); ++cat)
-        for (int r = 0; r < channels->item(cat)->rowCount(); ++r)
-            if (channels->item(cat)->child(r)->data(PersistentIdRole).toString() == QString::number(channel)) {
-                context_.page->form()->channelTree->setCurrentIndex(channels->item(cat)->child(r)->index());
-                return;
-            }
-}
-
 void RulesController::placeLeft() {
     askedFor_ = 0;
     if (context_.page->sidePanel() == panel_) context_.page->setSidePanel(nullptr);

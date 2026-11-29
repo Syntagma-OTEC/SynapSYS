@@ -61,7 +61,7 @@ class TestClientFlows : public QObject {
         QString out;
         bool done = false;
         socket_->credentialsFor({ password }, socket_, [&](const QStringList& credentials) { out = credentials.value(0); done = true; });
-        QTest::qWaitFor([&] { return done; }, 15000);
+        if (!QTest::qWaitFor([&] { return done; }, 15000)) qWarning() << "no credential came";
         return out;
     }
 

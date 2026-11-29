@@ -948,7 +948,7 @@ QString PlexusSection::userBlockErrorText(const QString& code, const QString& al
 void PlexusSection::setHomeName(const QString& home) {
     if (home_ == home) return;
     home_ = home;
-    ownIcon_->setServer({ home_, synapsys::ui::servericon::own().key });
+    ownIcon_->setServer({ home_, synapsys::ui::servericon::own().key, {}, {} });
     ownName_->setFullText(home_);
     ownName_->setToolTip(synapsys::ui::plainToolTip(home_));
     ownName_->setVisible(!home_.isEmpty());

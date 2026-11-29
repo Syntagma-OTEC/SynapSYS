@@ -273,10 +273,6 @@ QSize DmCallPanel::sizeHint() const {
     return QSize(QFrame::sizeHint().width(), pictures_ ? QFrame::sizeHint().height() : wantedHeight_);
 }
 
-bool DmCallPanel::showsTiles() const {
-    return stage_->currentIndex() == 1;
-}
-
 void DmCallPanel::setControls(CallControlBar::State c, bool ringing) {
     c.canShare = c.canCamera = !ringing;
     c.inVoice = c.canSpeak = c.canPopOut = true;

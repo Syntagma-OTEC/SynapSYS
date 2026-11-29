@@ -60,7 +60,7 @@ namespace {
         return LocalVault::open(key, LocalVault::readJson(path(name)));
     }
 
-    LinkTransfer::Header header(const QString& account = kAccount) { return { account, kUser, kTag }; }
+    LinkTransfer::Header header(const QString& account = kAccount) { return { account, kUser, kTag, {}, {} }; }
 
     /** @brief Hand-made streams, for what a correct writer never sends. */
     struct Forger {

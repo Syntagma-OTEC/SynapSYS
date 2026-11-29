@@ -537,8 +537,8 @@ private slots:
         QCOMPARE(names.count(), 1);
 
         // Not for a local key, nor without a valid username.
-        store.noteProfile(QStringLiteral("77"), QStringLiteral("juno"), { QStringLiteral("x") });
-        store.noteProfile(peer::remoteKey(k->tag, QStringLiteral("78")), QStringLiteral("x"), { QStringLiteral("x") });
+        store.noteProfile(QStringLiteral("77"), QStringLiteral("juno"), { QStringLiteral("x"), {}, {}, {}, {} });
+        store.noteProfile(peer::remoteKey(k->tag, QStringLiteral("78")), QStringLiteral("x"), { QStringLiteral("x"), {}, {}, {}, {} });
         QVERIFY(store.profileOf(QStringLiteral("77")).displayName.isEmpty());
         QVERIFY(store.nameOf(peer::remoteKey(k->tag, QStringLiteral("78"))).isEmpty());
 

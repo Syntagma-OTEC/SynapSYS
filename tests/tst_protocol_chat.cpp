@@ -339,7 +339,7 @@ private slots:
         QCOMPARE(refused({ {"name", "x"} }), QStringLiteral("NAME_INVALID"));
         QCOMPARE(refused({ {"name", QString(41, QLatin1Char('n'))} }), QStringLiteral("NAME_INVALID"));
         // Only invisible characters: nothing left once they are taken out.
-        QCOMPARE(refused({ {"name", QStringLiteral("‮​​")} }), QStringLiteral("NAME_INVALID"));
+        QCOMPARE(refused({ {"name", QStringLiteral("\u202e\u200b\u200b")} }), QStringLiteral("NAME_INVALID"));
         QCOMPARE(refused({ {"motd", QString(201, QLatin1Char('m'))} }), QStringLiteral("MOTD_TOO_LONG"));
         QCOMPARE(refused({ {"picture", "not a picture"} }), QStringLiteral("PICTURE_INVALID"));
         // A GIF goes only with the still frame shown before sign-in, and that frame is no GIF.
@@ -349,7 +349,7 @@ private slots:
         b.forget();
 
         // Cleaned, saved and told to everyone online: one line, nothing invisible.
-        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"name", QStringLiteral("  New ‮name  ")}, {"motd", QStringLiteral("Hello\nthere")},
+        owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"name", QStringLiteral("  New \u202ename  ")}, {"motd", QStringLiteral("Hello\nthere")},
                                                   {"picture", png} });
         QVERIFY(owner.await(MAGIC_SERVER_PROFILE_UPDATE_RESPONSE, &f));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));

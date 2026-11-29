@@ -482,4 +482,19 @@ namespace synapsys::test {
         bool autoPong_ = false;
     };
 
+
+    /** @brief A server's own fingerprint from its Plexus page, asked until it comes: one just started, under load, can be slow. */
+    inline QString ownFingerprint(ProtocolClient& c, int timeoutMs = 60000) {
+        QElapsedTimer clock;
+        clock.start();
+        do {
+            c.forget();
+            c.send(MAGIC_PLEXUS_LINKS_FETCH, {});
+            ProtocolClient::Frame f;
+            const QString fp = c.await(MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, &f, 5000) ? f.payload.value("ownFingerprint").toString() : QString();
+            if (!fp.isEmpty()) return fp;
+            QThread::msleep(300);
+        } while (c.connected() && clock.elapsed() < timeoutMs);
+        return {};
+    }
 }

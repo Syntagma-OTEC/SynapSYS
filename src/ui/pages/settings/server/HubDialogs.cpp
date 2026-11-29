@@ -117,7 +117,6 @@ void HubNewDialog::setBusy(bool busy) {
 
 HubCloseDialog::HubCloseDialog(const QString& hub, int servers, int members, QWidget* parent) : PopupDialog(QStringLiteral("hubCloseDialog"), tr("label.hubCloseTitle").arg(hub), false, parent) {
     // One call each: a name holding "%2" stays a name.
-    QVBoxLayout* v = body();
     addText(tr("label.hubCloseText").arg(QLocale().toString(members), QLocale().toString(servers)));
     connect(addButtons(tr("button.hubCloseConfirm"), QString(), true, false), &QPushButton::clicked, this, &QDialog::accept);
 }

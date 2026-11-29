@@ -13,7 +13,6 @@
 #include "src/ui/base/Style.h"
 #include "src/ui/base/TimeText.h"
 #include "src/ui/base/widgets/FlowLayout.h"
-#include "src/ui/people/RolePicker.h"
 #include "src/ui/people/RolePill.h"
 
 #include <QCheckBox>
@@ -32,7 +31,6 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
-#include <limits>
 
 namespace synapsys::ui::reflexes {
 
@@ -331,9 +329,8 @@ namespace synapsys::ui::reflexes {
 
     // --- Pills ---
 
-    IdPills::IdPills(std::function<QVector<QPair<QString, quint64>>()> offer, std::function<QString(quint64)> nameOf,
-                     const QString& addLabel, QWidget* parent)
-        : QWidget(parent), offer_(std::move(offer)), nameOf_(std::move(nameOf)), addLabel_(addLabel) {
+    IdPills::IdPills(std::function<QString(quint64)> nameOf, const QString& addLabel, QWidget* parent)
+        : QWidget(parent), nameOf_(std::move(nameOf)), addLabel_(addLabel) {
         setObjectName(QStringLiteral("reflexPills"));
         auto* flow = new FlowLayout(this, 6);
         flow->setContentsMargins(0, 0, 0, 0);
@@ -378,32 +375,13 @@ namespace synapsys::ui::reflexes {
         }, Qt::QueuedConnection);
     }
 
-    void IdPills::pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole) {
-        everyRole_ = std::move(everyRole);
-        if (!picker_) {
-            picker_ = new RolePicker(this);
-            connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
-                for (quint64 id : roleIds)
-                    if (!ids_.contains(id) && ids_.size() < kMaxListed) ids_.append(id);
-                rebuild();
-                emit changed();
-            });
-        }
-        scheduleRebuild();
-    }
-
     void IdPills::rebuild() {
         rebuildQueued_ = false;
         QLayout* flow = layout();
         synapsys::ui::clearLayout(flow);
 
-        // Roles in their own colour, as the member card shows them; channels plain.
-        QHash<quint64, quint32> colours;
-        if (everyRole_)
-            for (const synapsys::model::RoleDef& r : everyRole_()) colours.insert(r.id, r.color);
         for (quint64 id : ids_) {
-            const quint32 colour = colours.value(id, 0);
-            auto* pill = RolePill::chip(nameOf_(id), colour ? QColor::fromRgb(colour) : QColor(), this);
+            auto* pill = RolePill::chip(nameOf_(id), QColor(), this);
             pill->addRemove(text("tooltip.removeFromList").arg(nameOf_(id)), this, [this, id] {
                 ids_.removeAll(id);
                 rebuild();
@@ -431,45 +409,8 @@ namespace synapsys::ui::reflexes {
         plus->setToolTip(addLabel_);
         plus->setAccessibleName(addLabel_);
         plus->setEnabled(ids_.size() < kMaxListed);
-
         connect(plus, &QPushButton::clicked, this, [this, plus] {
-            // Something else to pick from, with a popup of its own.
-            if (customPicker_) {
-                customPicker_(QRect(plus->mapToGlobal(QPoint(0, 0)), plus->size()), ids_);
-                return;
-            }
-
-            // Roles in the picker, grouped under their dividers, several at a time; @everyone heads the list.
-            if (picker_ && everyRole_) {
-                QVector<quint64> offered;
-                for (const auto& [name, id] : offer_())
-                    if (!ids_.contains(id)) offered.append(id);
-                if (offered.isEmpty()) return;
-                QVector<synapsys::model::RoleDef> roles = everyRole_();
-                for (synapsys::model::RoleDef& r : roles)
-                    if (r.isEveryone()) {
-                        r.name = QStringLiteral("@everyone");
-                        r.position = std::numeric_limits<int>::max();
-                    }
-                picker_->popUp(roles, offered, QRect(plus->mapToGlobal(QPoint(0, 0)), plus->size()));
-                return;
-            }
-
-            // Heap menu, shown without waiting (see showPopup).
-            auto* menu = new QMenu(plus);
-            menu->setAttribute(Qt::WA_DeleteOnClose);
-            for (const auto& [name, id] : offer_())
-                if (!ids_.contains(id))
-                    menu->addAction(synapsys::ui::literalMnemonic(name), this, [this, id = id] {
-                        ids_.append(id);
-                        rebuild();
-                        emit changed();
-                    });
-            if (menu->isEmpty()) {
-                delete menu;
-                return;
-            }
-            menu->popup(plus->mapToGlobal(QPoint(0, plus->height())));
+            if (customPicker_) customPicker_(QRect(plus->mapToGlobal(QPoint(0, 0)), plus->size()), ids_);
         });
         centred->addWidget(plus, 0, Qt::AlignVCenter);
         flow->addWidget(holder);

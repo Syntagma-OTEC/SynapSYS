@@ -24,7 +24,6 @@ class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 class ReflexValueEdit;
-class RolePicker;
 
 namespace synapsys::controller { class ReflexController; }
 namespace synapsys::session { class ClientSession; }
@@ -145,13 +144,11 @@ namespace synapsys::ui::reflexes {
         int most_ = 25;
     };
 
-    /** @brief Roles or channels as pills with an X each, and a + to add one from a menu. */
+    /** @brief Ids as pills with an X each, and a + that opens the picker set with setCustomPicker(). */
     class IdPills : public QWidget {
         Q_OBJECT
     public:
-        /** @param offer Names and ids that can be added, asked each time the menu opens. */
-        IdPills(std::function<QVector<QPair<QString, quint64>>()> offer, std::function<QString(quint64)> nameOf,
-                const QString& addLabel, QWidget* parent = nullptr);
+        IdPills(std::function<QString(quint64)> nameOf, const QString& addLabel, QWidget* parent = nullptr);
 
         void setIds(const QVector<quint64>& ids);
         QVector<quint64> ids() const { return ids_; }
@@ -159,13 +156,7 @@ namespace synapsys::ui::reflexes {
         /** @brief What it says while there are none: "Every channel". */
         void setEmptyText(const QString& text);
 
-        /** @brief Roles, not channels: + opens the role picker over every role there is, several at a time. */
-        void pickRolesFrom(std::function<QVector<synapsys::model::RoleDef>()> everyRole);
-
-        /**
-         * @brief What + does in place of its menu: @p open gets the button's rectangle (global) and what is listed
-         *        already; whatever it picks goes in with addId().
-         */
+        /** @brief What + does: @p open gets the button's global rectangle and what is listed; picks go in with addId(). */
         void setCustomPicker(std::function<void(const QRect&, const QVector<quint64>&)> open);
 
         /** @brief Adds one id, unless it is listed or the list is full. */
@@ -186,11 +177,8 @@ namespace synapsys::ui::reflexes {
         /** @brief A rebuild is queued and not yet done. */
         bool rebuildQueued_ = false;
 
-        std::function<QVector<QPair<QString, quint64>>()> offer_;
         std::function<QString(quint64)> nameOf_;
-        std::function<QVector<synapsys::model::RoleDef>()> everyRole_;
         std::function<void(const QRect&, const QVector<quint64>&)> customPicker_;
-        RolePicker* picker_ = nullptr;
         QString addLabel_;
         QString emptyText_;
         QVector<quint64> ids_;

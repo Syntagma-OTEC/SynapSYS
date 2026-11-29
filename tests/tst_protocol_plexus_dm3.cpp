@@ -36,6 +36,7 @@
 
 using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
+using synapsys::test::ownFingerprint;
 using synapsys::test::FakeLinkPeer;
 
 namespace {
@@ -341,8 +342,8 @@ private slots:
         }
         for (auto* c : { adminA_.get(), adminB_.get() }) c->collect(300);
 
-        const QString fpA = page(*adminA_).value("ownFingerprint").toString();
-        const QString fpB = page(*adminB_).value("ownFingerprint").toString();
+        const QString fpA = ownFingerprint(*adminA_);
+        const QString fpB = ownFingerprint(*adminB_);
         hexA_ = hexOf(fpA);
         hexB_ = hexOf(fpB);
 
