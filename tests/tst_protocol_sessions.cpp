@@ -398,12 +398,26 @@ private slots:
         const QString theirs = loginForToken(there, name, pass);
         QVERIFY(synapsys::auth::isResumeToken(mine) && synapsys::auth::isResumeToken(theirs));
         there.close();
+        Frame f;
+        ProtocolClient stale;
+        QVERIFY(login(stale, name, pass, &f) && f.status == 0);
+        stale.collect(300); stale.forget();
         here.collect(300); here.forget();
 
-        here.send(MAGIC_UPDATE, { {"current", pass}, {"new", sha256Hex(name + QStringLiteral(" new password"))} });
-        Frame f;
+        const QString newPass = sha256Hex(name + QStringLiteral(" new password"));
+        here.send(MAGIC_UPDATE, { {"current", pass}, {"new", newPass} });
         QVERIFY(here.await(MAGIC_UPDATE_RESPONSE, &f));
         QCOMPARE(f.status, quint8(0));
+
+        // A login on the new password right after the answer stays; the session on the old one is told and ends.
+        ProtocolClient fresh;
+        QVERIFY(login(fresh, name, newPass, &f));
+        QCOMPARE(f.status, quint8(0));
+        QVERIFY2(stale.await(MAGIC_ERROR, &f), "the session on the old password was not told");
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGED"));
+        QVERIFY(stale.awaitDisconnect());
+        fresh.collect(300);
+        QVERIFY(fresh.connected());
 
         // The device that changed it goes on; every other one is asked for the new password.
         ProtocolClient elsewhere;
