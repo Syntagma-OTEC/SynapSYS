@@ -93,22 +93,11 @@ namespace synapsys::test {
         }
 
         void stop() {
-            if (process_.state() != QProcess::NotRunning) {
-                process_.terminate();
-                if (!process_.waitForFinished(5000)) process_.kill();
-                process_.waitForFinished(2000);
-            }
+            stopKeepingDatabases();
             dropDatabase();
         }
 
-        /**
-         * @brief Stops the server and starts it again on the same databases, as a restart would.
-         * @param why Set to the reason when it does not come back.
-         * @return Whether it accepts connections again.
-         */
-        /**
-         * @brief Stops the server and keeps both databases, for a case that starts it again its own way.
-         */
+        /** @brief Stops the server and keeps both databases, for a case that starts it again its own way. */
         void stopKeepingDatabases() {
             if (process_.state() == QProcess::NotRunning) return;
             process_.terminate();
@@ -131,10 +120,9 @@ namespace synapsys::test {
         /** @return The server binary these cases run. */
         QString binary() const { return binary_; }
 
+        /** @brief Stops the server and starts it again on the same databases; false with @p why if it fails. */
         bool restart(QString* why) {
-            process_.terminate();
-            if (!process_.waitForFinished(5000)) process_.kill();
-            process_.waitForFinished(2000);
+            stopKeepingDatabases();
             return launch(why);
         }
 
@@ -481,10 +469,15 @@ namespace synapsys::test {
             // kernel for it and the server binding it: another, a few times.
             for (int attempt = 0; ; ++attempt) {
                 if (launchOnce(why)) return true;
-                if (attempt == 2 || !serverOutput().contains(QStringLiteral("Error binding socket"))) return false;
+                if (attempt == 2 || !bindFailed()) return false;
+
+                // A server whose bind failed may still be on its way out; the next attempt needs a fresh process.
+                stopKeepingDatabases();
                 if (!movePort(why)) return false;
             }
         }
+
+        bool bindFailed() { return serverOutput().contains(QStringLiteral("Error binding socket")); }
 
         /** @brief Gives the server another free port, in its .env too. */
         bool movePort(QString* why) {
@@ -544,6 +537,10 @@ namespace synapsys::test {
                 if (serverOutput().contains(QStringLiteral("FATAL:"))) {
                     process_.waitForFinished(15000);
                     *why = QStringLiteral("server refused to start:\n%1").arg(serverOutput());
+                    return false;
+                }
+                if (bindFailed()) {
+                    *why = QStringLiteral("server could not bind port %1").arg(port_);
                     return false;
                 }
                 // Its own line too: with runs side by side, another run's server
