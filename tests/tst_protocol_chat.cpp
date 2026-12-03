@@ -371,6 +371,21 @@ private slots:
         QCOMPARE(f.payload.value("motd").toString(), QStringLiteral("Hello there"));
         QVERIFY(f.payload.value("serverPicture").toObject().value("animated").toString().isEmpty());
 
+        // Before any login the picture comes with the first answer only; asked again, the rest comes, signed the same.
+        ProtocolClient stranger;
+        QString error;
+        QVERIFY2(stranger.open(server_.port(), &error), qPrintable(error));
+        QVERIFY(QByteArray::fromBase64(stranger.serverIconBase64().toLatin1()).startsWith("\x89PNG"));
+        stranger.forget();
+        stranger.send(MAGIC_SERVER_INFO_REQUEST, {});
+        Frame again;
+        QVERIFY2(stranger.await(MAGIC_SERVER_INFO, &again), "asked again before login, it was not answered");
+        QVERIFY(again.payload.value("icon").toString().isEmpty());
+        QCOMPARE(QByteArray::fromBase64(again.payload.value("identityKey").toString().toLatin1()), stranger.serverIdentityKey());
+        QCOMPARE(again.payload.value("serverName").toString(), stranger.serverName());
+        QCOMPARE(QByteArray::fromBase64(again.payload.value("signature").toString().toLatin1()), stranger.serverSignature());
+        QVERIFY(stranger.connected());
+
         // An animated picture: its still frame for everyone, the GIF itself by its hash, to those signed in.
         b.forget();
         owner.send(MAGIC_SERVER_PROFILE_UPDATE, { {"picture", gif}, {"still", png} });

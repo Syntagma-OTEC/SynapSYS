@@ -1341,6 +1341,126 @@ private slots:
         QVERIFY(owner.await(MAGIC_DOCS_DELETE_RESPONSE, &f));
         QCOMPARE(f.payload.value("removed").toInt(), 2);
     }
+
+    void aFormIsCancelledOnlyByWhomItAsked() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("cancel-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+
+        // /ask asks with a form, then answers in the channel: a cancelled form never gets that far.
+        const QJsonObject ask{
+            {"name", "Ask"}, {"persona", "Asker"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "ask"}, {"description", "Ask"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{
+                QJsonObject{ {"kind", "ask_form"}, {"title", "One question"},
+                             {"questions", QJsonArray{ QJsonObject{ {"label", "Why?"}, {"type", "short"}, {"required", true} } }} },
+                QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"}, {"text", "Answered"} } }} };
+        const QString askId = saveReflex(owner, ask).value("id").toString();
+        QVERIFY(!askId.isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("asked"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+
+        quint8 status = 1;
+        useCommand(m, room, QStringLiteral("ask"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        Frame asked;
+        QVERIFY2(m.await(MAGIC_REFLEX_FORM, &asked), "the form never came");
+        const QString runId = asked.payload.value("runId").toString();
+
+        // Only the member it asked may cancel it, and only by a run id.
+        const auto cancel = [&](ProtocolClient& c, const QString& run) {
+            return reflexAsk(c, MAGIC_REFLEX_FORM_CANCEL, MAGIC_REFLEX_FORM_CANCEL_RESPONSE, { {"runId", run} }, &status);
+        };
+        QCOMPARE(cancel(owner, runId).value("error").toString(), QStringLiteral("NOT_FOUND"));
+        QCOMPARE(cancel(m, QStringLiteral("0")).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
+        owner.forget();
+        QCOMPARE(cancel(m, runId).value("runId").toString(), runId);
+        QCOMPARE(status, quint8(0));
+
+        // Ended unanswered: recorded so, and the step after the form never runs.
+        QVERIFY2(reflexPostIn(owner, room, 2500).isEmpty(), "a cancelled form carried on");
+        const QJsonArray runs = reflexAsk(owner, MAGIC_REFLEX_HISTORY, MAGIC_REFLEX_HISTORY_RESPONSE, { {"id", askId} }).value("runs").toArray();
+        QCOMPARE(runs.size(), 1);
+        QCOMPARE(runs.first().toObject().value("state").toString(), QStringLiteral("skipped"));
+        QCOMPARE(server_.mongoCount(QStringLiteral("reflex_runs_waiting"), QStringLiteral("{}")), 0);
+
+        // Gone from the waiting: neither cancelled again nor answered late.
+        QCOMPARE(cancel(m, runId).value("error").toString(), QStringLiteral("NOT_FOUND"));
+        QCOMPARE(reflexAsk(m, MAGIC_REFLEX_FORM_ANSWER, MAGIC_REFLEX_FORM_ANSWER_RESPONSE,
+                           { {"runId", runId}, {"answers", QJsonArray{ QJsonObject{ {"q", 0}, {"text", "Late"} } }} }).value("error").toString(),
+                 QStringLiteral("NOT_FOUND"));
+    }
+
+    void aRunRunsAgainOnItsTerms() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner case did not run");
+
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        owner.collect(300); owner.forget();
+        ReflexesGone gone{ *this, owner };
+
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("again-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+
+        const QJsonObject hello{
+            {"name", "Hello"}, {"persona", "Greeter"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "hello"}, {"description", "Hello"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "channel"}, {"pings", "none"}, {"text", "Hello, {user.name}."} } }} };
+        const QString helloId = saveReflex(owner, hello).value("id").toString();
+        const QString otherId = saveReflex(owner, QJsonObject{
+            {"name", "Other"}, {"persona", "Other"},
+            {"trigger", QJsonObject{ {"kind", "command"}, {"name", "other"}, {"description", "Other"}, {"roles", QJsonArray{ "1" }} }},
+            {"steps", QJsonArray{ QJsonObject{ {"kind", "reply"}, {"to", "user"}, {"text", "Other"} } }} }).value("id").toString();
+        QVERIFY(!helloId.isEmpty() && !otherId.isEmpty());
+
+        QString mName, mPass, mId;
+        QVERIFY(registerThrowaway(QStringLiteral("greeted"), &mName, &mPass, &mId));
+        ProtocolClient m;
+        QVERIFY(loginAs(m, mName, mPass));
+        m.collect(300); m.forget();
+
+        quint8 status = 1;
+        useCommand(m, room, QStringLiteral("hello"), {}, &status);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(reflexWordsIn(owner, room, key, 5000), QStringLiteral("Hello, %1.").arg(mName));
+        QJsonArray runs = reflexAsk(owner, MAGIC_REFLEX_HISTORY, MAGIC_REFLEX_HISTORY_RESPONSE, { {"id", helloId} }).value("runs").toArray();
+        QCOMPARE(runs.size(), 1);
+        const QString runId = runs.first().toObject().value("id").toString();
+
+        // Managing reflexes is what it takes; a run is named by its own reflex.
+        const auto again = [&](ProtocolClient& c, const QString& id, const QString& run) {
+            return reflexAsk(c, MAGIC_REFLEX_RUN_AGAIN, MAGIC_REFLEX_RUN_AGAIN_RESPONSE, { {"id", id}, {"runId", run} }, &status);
+        };
+        QCOMPARE(again(m, helloId, runId).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(again(owner, otherId, runId).value("error").toString(), QStringLiteral("NOT_FOUND"));
+        QCOMPARE(again(owner, helloId, QStringLiteral("0")).value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        // Run again: the same event, so the same member greeted once more, and a second run in its history.
+        owner.forget();
+        QCOMPARE(again(owner, helloId, runId).value("id").toString(), helloId);
+        QCOMPARE(status, quint8(0));
+        QCOMPARE(reflexWordsIn(owner, room, key, 5000), QStringLiteral("Hello, %1.").arg(mName));
+        runs = reflexAsk(owner, MAGIC_REFLEX_HISTORY, MAGIC_REFLEX_HISTORY_RESPONSE, { {"id", helloId} }).value("runs").toArray();
+        QCOMPARE(runs.size(), 2);
+    }
 };
 
 QTEST_MAIN(TestProtocolReflexForms)
