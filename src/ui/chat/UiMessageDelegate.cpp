@@ -4386,7 +4386,7 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
         static const QRegularExpression person(QStringLiteral("<@([0-9]{1,20})>"));
         static const QRegularExpression role(QStringLiteral("<@&([0-9]{1,20})>"));
         static const QRegularExpression channel(QStringLiteral("<#([0-9]{1,20})>"));
-        static const QRegularExpression escaped(QStringLiteral("\\\\([\\\\`*_{}\\[\\]()#+\\-.!|~>])"));
+        static const QRegularExpression escaped(QStringLiteral("\\\\([!-/:-@\\[-`{-~])"));
         const auto swap = [&](const QRegularExpression& re, QChar mark, auto nameOf) {
             QString out;
             int last = 0;
@@ -4431,7 +4431,7 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
             for (int c = 0; c < columns && i + c < fields.size(); ++c) {
                 const QJsonObject f = fields[i + c].toObject();
                 const int x = innerX + c * (columnW + ASK_PAD);
-                const QString name = sfm.elidedText(plain(f.value("name").toString()).toUpper(), Qt::ElideRight, columnW);
+                const QString name = sfm.elidedText(plain(f.value("name").toString()), Qt::ElideRight, columnW);
                 g.lines.append(Line{ QPoint(x, cy), name, 2, QStringLiteral("text-muted") });
                 const QStringList value = wrapped(plain(f.value("value").toString()), font, columnW, 4);
                 for (int v = 0; v < value.size(); ++v)
@@ -4648,14 +4648,14 @@ void UiMessageDelegate::paintReflexPost(QPainter* painter, const ReflexGeometry&
         if (!g.enabled[i]) {
             fill = colors.surface(QStringLiteral("hover-surface"));
             text = colors.color(QStringLiteral("text-disabled"));
-        } else if (style == QLatin1String("primary") || style == QLatin1String("danger")) {
-            const QString tone = style == QLatin1String("danger") ? QStringLiteral("danger") : QStringLiteral("accent");
-            fill = over ? colors.color(QStringLiteral("accent-hover")) : colors.color(tone);
+        } else if (style == QLatin1String("primary") || (style == QLatin1String("danger") && over)) {
+            const bool danger = style == QLatin1String("danger");
+            fill = colors.color(over && !danger ? QStringLiteral("accent-hover") : QStringLiteral("accent"));
             text = colors.color(QStringLiteral("selected-text"));
         } else {
-            fill = colors.surface(QStringLiteral("bg-panel"));
+            fill = style == QLatin1String("danger") ? QColor(Qt::transparent) : colors.surface(QStringLiteral("bg-panel"));
             pen = colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border"));
-            text = colors.color(QStringLiteral("text-primary"));
+            text = colors.color(style == QLatin1String("danger") ? QStringLiteral("danger") : QStringLiteral("text-primary"));
         }
         painter->setPen(pen == Qt::transparent ? QPen(Qt::NoPen) : QPen(pen, 1));
         painter->setBrush(fill);
