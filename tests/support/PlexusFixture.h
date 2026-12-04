@@ -483,6 +483,50 @@ namespace synapsys::test {
     };
 
 
+    /** @brief A random server identity seed, base64, as SERVER_IDENTITY_SEED_B64 takes it. */
+    inline QString freshSeed() {
+        if (sodium_init() < 0) return QString();
+        QByteArray seed(32, '\0');
+        randombytes_buf(seed.data(), seed.size());
+        return QString::fromLatin1(seed.toBase64());
+    }
+
+    /** @brief A server's fingerprint: the hex of its identity key's 32-byte hash. */
+    inline QString fpOf(const QByteArray& key) {
+        QByteArray out(32, '\0');
+        crypto_generichash(reinterpret_cast<unsigned char*>(out.data()), 32, reinterpret_cast<const unsigned char*>(key.constData()),
+                           static_cast<unsigned long long>(key.size()), nullptr, 0);
+        return QString::fromLatin1(out.toHex());
+    }
+
+    /** @brief Sends one request and waits for its answer; status 255 when none came or the connection is gone. */
+    inline ProtocolClient::Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, int timeoutMs = 15000) {
+        ProtocolClient::Frame f;
+        f.status = 255;
+        if (!c.connected()) return f;
+        c.send(magic, body);
+        if (!c.await(answer, &f, timeoutMs)) f.status = 255;
+        return f;
+    }
+
+    /** @brief Polls @p done every 250 ms until it holds or the time is up. */
+    inline bool waitUntil(const std::function<bool()>& done, int timeoutMs = 20000) {
+        QElapsedTimer clock;
+        clock.start();
+        do {
+            if (done()) return true;
+            QThread::msleep(250);
+        } while (clock.elapsed() < timeoutMs);
+        return false;
+    }
+
+    /** @brief The hub list's entry for @p hub, or empty. */
+    inline QJsonObject listed(ProtocolClient& c, const QString& hub) {
+        for (const QJsonValue& v : ask(c, MAGIC_HUB_LIST, MAGIC_HUB_LIST_RESPONSE, {}).payload.value("hubs").toArray())
+            if (v.toObject().value("hub").toString() == hub) return v.toObject();
+        return {};
+    }
+
     /** @brief A server's own fingerprint from its Plexus page, asked until it comes: one just started, under load, can be slow. */
     inline QString ownFingerprint(ProtocolClient& c, int timeoutMs = 60000) {
         QElapsedTimer clock;

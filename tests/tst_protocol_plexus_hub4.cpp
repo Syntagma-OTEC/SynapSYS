@@ -35,6 +35,8 @@ using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
 using synapsys::test::ownFingerprint;
 using synapsys::test::FakeLiveKit;
+using synapsys::test::freshSeed;
+using synapsys::test::fpOf;
 
 namespace {
     using Account = DmSide::Account;
@@ -49,8 +51,6 @@ namespace {
                            static_cast<unsigned long long>(data.size()), nullptr, 0);
         return out;
     }
-
-    QString fpOf(const QByteArray& key) { return QString::fromLatin1(blake(key).toHex()); }
 
     /** @brief The tag a client names a server's people by (client LocalVault::serverTag()). */
     QString serverTag(const QByteArray& key) {
@@ -154,13 +154,6 @@ private:
         REQUIRE_SERVER();                                                               \
         if (!extrasUp_) QFAIL(qPrintable(extrasWhy_));                                  \
     } while (false)
-
-    static QString freshSeed() {
-        if (sodium_init() < 0) return QString();
-        QByteArray seed(32, '\0');
-        randombytes_buf(seed.data(), seed.size());
-        return QString::fromLatin1(seed.toBase64());
-    }
 
     static QString addressOf(quint16 port) { return QStringLiteral("127.0.0.1:%1").arg(port); }
     static QString describe(const QJsonObject& o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }

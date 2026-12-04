@@ -35,6 +35,11 @@ using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
 using synapsys::test::ownFingerprint;
 using synapsys::test::FakeLinkPeer;
+using synapsys::test::freshSeed;
+using synapsys::test::ask;
+using synapsys::test::waitUntil;
+using synapsys::test::listed;
+using synapsys::test::fpOf;
 
 namespace {
     using Account = DmSide::Account;
@@ -52,8 +57,6 @@ namespace {
                            static_cast<unsigned long long>(data.size()), nullptr, 0);
         return out;
     }
-
-    QString fpOf(const QByteArray& key) { return QString::fromLatin1(blake(key).toHex()); }
 
     QString randomId() {
         QByteArray b(16, '\0');
@@ -116,37 +119,11 @@ private:
         if (!extrasUp_) QFAIL(qPrintable(extrasWhy_));                                  \
     } while (false)
 
-    static QString freshSeed() {
-        if (sodium_init() < 0) return QString();
-        QByteArray seed(32, '\0');
-        randombytes_buf(seed.data(), seed.size());
-        return QString::fromLatin1(seed.toBase64());
-    }
-
     static QString addressOf(quint16 port) { return QStringLiteral("127.0.0.1:%1").arg(port); }
     static QString describe(const QJsonObject& o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }
     static QString hexOf(const QString& formatted) { return QString(formatted).remove(QLatin1Char(':')).toLower(); }
     static QByteArray itemBody(const QJsonObject& o) { return QJsonDocument(o).toJson(QJsonDocument::Compact); }
     static QString b64(const QByteArray& b) { return QString::fromLatin1(b.toBase64()); }
-
-    static Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, int timeoutMs = 15000) {
-        Frame f;
-        f.status = 255;
-        if (!c.connected()) return f;
-        c.send(magic, body);
-        if (!c.await(answer, &f, timeoutMs)) f.status = 255;
-        return f;
-    }
-
-    static bool waitUntil(const std::function<bool()>& done, int timeoutMs = 20000) {
-        QElapsedTimer clock;
-        clock.start();
-        do {
-            if (done()) return true;
-            QThread::msleep(250);
-        } while (clock.elapsed() < timeoutMs);
-        return false;
-    }
 
     static bool awaitWhere(ProtocolClient& c, quint32 magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
                            int timeoutMs = 15000) {
@@ -209,12 +186,6 @@ private:
         for (const QJsonValue& v : hosted.value("servers").toArray())
             if (v.toObject().value("fp").toString() == fp) return v.toObject().value("state").toString();
         return QString();
-    }
-
-    static QJsonObject listed(ProtocolClient& c, const QString& hub) {
-        for (const QJsonValue& v : ask(c, MAGIC_HUB_LIST, MAGIC_HUB_LIST_RESPONSE, {}).payload.value("hubs").toArray())
-            if (v.toObject().value("hub").toString() == hub) return v.toObject();
-        return {};
     }
 
     static QString channelNamed(const QJsonObject& entry, const QString& name) {

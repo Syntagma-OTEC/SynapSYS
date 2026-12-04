@@ -19,6 +19,8 @@
 using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
 using synapsys::test::ownFingerprint;
+using synapsys::test::freshSeed;
+using synapsys::test::ask;
 
 namespace {
     using Account = DmSide::Account;
@@ -53,25 +55,9 @@ private:
         if (!extrasUp_) QFAIL(qPrintable(extrasWhy_));                                  \
     } while (false)
 
-    static QString freshSeed() {
-        if (sodium_init() < 0) return QString();
-        QByteArray seed(32, '\0');
-        randombytes_buf(seed.data(), seed.size());
-        return QString::fromLatin1(seed.toBase64());
-    }
-
     static QString addressOf(quint16 port) { return QStringLiteral("127.0.0.1:%1").arg(port); }
     static QString hexOf(const QString& formatted) { return QString(formatted).remove(QLatin1Char(':')).toLower(); }
     static QString describe(const QJsonObject& o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }
-
-    static Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, int timeoutMs = 15000) {
-        Frame f;
-        f.status = 255;
-        if (!c.connected()) return f;
-        c.send(magic, body);
-        if (!c.await(answer, &f, timeoutMs)) f.status = 255;
-        return f;
-    }
 
     static QJsonObject page(ProtocolClient& c) {
         c.forget();

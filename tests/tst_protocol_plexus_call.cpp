@@ -48,6 +48,8 @@ using synapsys::test::DmSide;
 using synapsys::test::ExtraServer;
 using synapsys::test::FakeLinkPeer;
 using synapsys::test::FakeLiveKit;
+using synapsys::test::freshSeed;
+using synapsys::test::ask;
 
 namespace {
     using Account = DmSide::Account;
@@ -134,27 +136,11 @@ private:
         if (!admin_ || !side_) QFAIL("no owner or DM side");                            \
     } while (false)
 
-    static QString freshSeed() {
-        if (sodium_init() < 0) return QString();
-        QByteArray seed(32, '\0');
-        randombytes_buf(seed.data(), seed.size());
-        return QString::fromLatin1(seed.toBase64());
-    }
-
     QString turnDb() const { return dir_.filePath(QStringLiteral("turndb")); }
 
     static QString describe(const QJsonObject& o) { return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact)); }
     static QString hexOf(const QString& formatted) { return QString(formatted).remove(QLatin1Char(':')).toLower(); }
     static QByteArray itemBody(const QJsonObject& o) { return QJsonDocument(o).toJson(QJsonDocument::Compact); }
-
-    static Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, int timeoutMs = 15000) {
-        Frame f;
-        f.status = 255;
-        if (!c.connected()) return f;
-        c.send(magic, body);
-        if (!c.await(answer, &f, timeoutMs)) f.status = 255;
-        return f;
-    }
 
     static QJsonObject page(ProtocolClient& c) {
         c.forget();

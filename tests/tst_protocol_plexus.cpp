@@ -26,6 +26,7 @@
 
 using synapsys::test::ExtraServer;
 using synapsys::test::FakeLinkPeer;
+using synapsys::test::freshSeed;
 
 namespace {
     /** @brief The test hooks' requests, which only a server with PLEXUS_TEST_HOOKS=1 knows (server PlexusHandler.h). */
@@ -71,12 +72,6 @@ private:
     } while (false)
 
     /** @brief A new identity seed, as SERVER_IDENTITY_SEED_B64 takes one. */
-    static QString freshSeed() {
-        if (sodium_init() < 0) return QString();
-        QByteArray seed(32, '\0');
-        randombytes_buf(seed.data(), seed.size());
-        return QString::fromLatin1(seed.toBase64());
-    }
 
     QString addressOf(quint16 port) const { return QStringLiteral("127.0.0.1:%1").arg(port); }
 

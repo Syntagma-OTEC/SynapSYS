@@ -234,7 +234,7 @@ synapsys_add_test(tst_readstatestore)
 # share is tests/support/ProtocolCase.h.
 # ---------------------------------------------------------------------------
 if(TARGET Qt6::Network AND TARGET Qt6::Sql)
-    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm plexus_dm3 plexus_call plexus_hub plexus_hub2 plexus_hub3 plexus_hub4 plexus_hub5 friends)
+    foreach(part apoptosis accounts channels calls chat roles dms media search sessions reflexes reflex_forms logins integrity sync plexus plexus_dm plexus_dm3 plexus_call plexus_hub plexus_hub2 plexus_hub3 plexus_hub4 plexus_hub5 friends members)
         set(name tst_protocol_${part})
         synapsys_add_test(${name} support/ProtocolCase.h)
         target_link_libraries(${name} PRIVATE Qt6::Network Qt6::Sql)
