@@ -1,6 +1,6 @@
 /**
  * @file tst_protocol_members.cpp
- * @brief Pins what each member path does today (ban, unban, kick, roles, owner, delete, erase), differences included.
+ * @brief Pins what each member path does (ban, unban, kick, roles, owner, delete, erase), the differences kept on purpose included.
  *
  * One part of the protocol tests, against a real server of its own (armed for Apoptosis Codes, with the test hooks
  * that run console lines) and, for the hub case, a second server linked with it. See support/ProtocolCase.h.
@@ -334,7 +334,7 @@ private slots:
         QVERIFY(logged(owner, QStringLiteral("member.ban"), ownerId_).isEmpty());
     }
 
-    void onlyTheClientBanAndUnbanRefreshTheRosterOfAnOfflineMember() {
+    void everyBanAndUnbanRefreshesTheRosterOfAnOfflineMember() {
         REQUIRE_PINS();
         Target t;
         QVERIFY(newTarget(QStringLiteral("offline"), &t));
@@ -349,30 +349,15 @@ private slots:
         QVERIFY2(rosterUntil(observer, [&] { return shownAs(observer, t.id) == QLatin1String("banned"); }), "a client's ban left the roster as it was");
         settle(observer);
 
-        // The console's unban does not: the roster shows the ban until something else sends one.
+        // So do the console's unban and ban.
         QVERIFY(consoleLine(owner, QStringLiteral("/unban ") + t.name));
         QVERIFY(server_.serverOutput().contains(QStringLiteral("[INFO] Unbanned ") + t.name));
-        QVERIFY2(!rosterUntil(observer, [&] { return shownAs(observer, t.id) == QLatin1String("active"); }, 2500),
-                 "the console's unban refreshed the roster");
-        {
-            ProtocolClient fresh;
-            QVERIFY(ownerIn(fresh));
-            QVERIFY(rosterUntil(fresh, [&] { return shownAs(fresh, t.id) == QLatin1String("active"); }));
-        }
+        QVERIFY2(rosterUntil(observer, [&] { return shownAs(observer, t.id) == QLatin1String("active"); }), "the console's unban left the roster as it was");
         settle(observer);
-        QCOMPARE(shownAs(observer, t.id), QStringLiteral("active"));
-        QTest::qWait(2000);
 
-        // Nor does the console's ban.
         QVERIFY(consoleLine(owner, QStringLiteral("/ban ") + t.name));
         QVERIFY(server_.serverOutput().contains(QStringLiteral("[INFO] Banned %1 (0 session(s) ended)").arg(t.name)));
-        QVERIFY2(!rosterUntil(observer, [&] { return shownAs(observer, t.id) == QLatin1String("banned"); }, 2500),
-                 "the console's ban refreshed the roster");
-        {
-            ProtocolClient fresh;
-            QVERIFY(ownerIn(fresh));
-            QVERIFY(rosterUntil(fresh, [&] { return shownAs(fresh, t.id) == QLatin1String("banned"); }));
-        }
+        QVERIFY2(rosterUntil(observer, [&] { return shownAs(observer, t.id) == QLatin1String("banned"); }), "the console's ban left the roster as it was");
         settle(observer);
 
         // A client's unban refreshes it.
@@ -390,7 +375,7 @@ private slots:
         QCOMPARE(bans.at(1).value("actor").toObject(), ownerActor());
     }
 
-    void aClientKickTakesAnyMemberAndTheConsoleKickOnlyAnOnlineOne() {
+    void aClientOrConsoleKickTakesAnyMember() {
         REQUIRE_PINS();
         ProtocolClient owner;
         QVERIFY(ownerIn(owner));
@@ -417,10 +402,11 @@ private slots:
         QCOMPARE(userAction(owner, QStringLiteral("kick"), t.id), QString());
         QCOMPARE(logged(owner, QStringLiteral("member.kick"), t.id).size(), 2);
 
-        // Offline: the console's kick refuses, by name only to the operator, and audits nothing.
+        // Offline: so does the console's, and it names the member only to the operator.
         QVERIFY(consoleLine(owner, QStringLiteral("/kick ") + t.name));
-        QVERIFY(server_.operatorSecrets().contains(QStringLiteral("[ERR] User not online: ") + t.name));
-        QCOMPARE(logged(owner, QStringLiteral("member.kick"), t.id).size(), 2);
+        QVERIFY(server_.serverOutput().contains(QStringLiteral("[INFO] Kicked a user (0 session(s))")));
+        QVERIFY(server_.operatorSecrets().contains(QStringLiteral("[INFO] Kicked: ") + t.name));
+        QCOMPARE(logged(owner, QStringLiteral("member.kick"), t.id).size(), 3);
 
         // Online: the console's kick ends every session.
         {
@@ -431,14 +417,13 @@ private slots:
             QCOMPARE(endedBy(s4), QStringLiteral("KICKED_BY_ADMIN"));
         }
         QVERIFY(server_.serverOutput().contains(QStringLiteral("[INFO] Kicked a user (2 session(s))")));
-        QVERIFY(server_.operatorSecrets().contains(QStringLiteral("[INFO] Kicked: ") + t.name));
         QVERIFY2(reflexPostIn(owner, room_, 1500).isEmpty(), "a console kick said goodbye");
         entries = logged(owner, QStringLiteral("member.kick"), t.id);
-        QCOMPARE(entries.size(), 3);
+        QCOMPARE(entries.size(), 4);
         QCOMPARE(entries.first().value("actor").toObject(), consoleActor());
     }
 
-    void aClientRoleChangeTellsTheTargetAndAConsoleOneTellsEveryone() {
+    void aRoleChangeTellsTheTargetAndTheRosterWhoeverMakesIt() {
         REQUIRE_PINS();
         ProtocolClient owner;
         QVERIFY(ownerIn(owner));
@@ -471,11 +456,11 @@ private slots:
                     QCOMPARE(userAction(owner, give ? QStringLiteral("add_role") : QStringLiteral("remove_role"), t.id, pinRole_), QString());
                 }
 
-                // The target gets its tree either way; only the console's change sends the role list and the tree to everyone.
+                // The target gets its tree; nobody else gets the role list or a tree.
                 QVERIFY2(ts.await(MAGIC_CHANNEL_STRUCTURE, &f, 5000), "the target's tree did not come");
                 const QVector<Frame> seen = observer.collect(1500);
-                QCOMPARE(any(seen, MAGIC_ROLE_LIST), console);
-                QCOMPARE(any(seen, MAGIC_CHANNEL_STRUCTURE), console);
+                QVERIFY(!any(seen, MAGIC_ROLE_LIST));
+                QVERIFY(!any(seen, MAGIC_CHANNEL_STRUCTURE));
                 QVERIFY(rosterUntil(observer, [&] { return rosterRoleOf(observer, t.id, pinRole_) == give; }));
 
                 const QList<QJsonObject> entries = logged(owner, action, t.id);
