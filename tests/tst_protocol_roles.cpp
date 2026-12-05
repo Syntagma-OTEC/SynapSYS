@@ -251,6 +251,12 @@ private slots:
         // Back to a plain member; the roles go with their holders' rights.
         QVERIFY2(changeRole(idB_, QStringLiteral("Staff"), false, &why), qPrintable(why));
         owner.collect(300); owner.forget();
+
+        // An id counts only as a server writes it: a leading zero names no role.
+        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", QLatin1Char('0') + crewId} });
+        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ROLE_NOT_FOUND"));
+
         for (const QString& id : { staffId, crewId }) {
             owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
             QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
