@@ -324,7 +324,7 @@ private:
     QStringList mentionCandidates() const;
 
     /** @brief The roles that can be mentioned in the open channel, by name and id. @return The roles. */
-    QVector<QPair<QString, quint64>> mentionableRoles() const;
+    model::NamedIds mentionableRoles() const;
 
     /** @brief The roster as the @ autocomplete and mention encoding read it. */
     struct MentionIndex {

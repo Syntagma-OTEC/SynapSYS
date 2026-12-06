@@ -294,10 +294,10 @@ void ReflexesSection::showTab(int tab) {
 }
 
 void ReflexesSection::prepareEditor() {
-    editor_->setChannels(textChannels(), textChannels(true));
-    editor_->setOtherChannels(channelsOf(synapsys::model::ChannelType::Calendar), channelsOf(synapsys::model::ChannelType::List),
-                              channelsOf(synapsys::model::ChannelType::Forum), channelsOf(synapsys::model::ChannelType::Roles),
-                              channelsOf(synapsys::model::ChannelType::Announcements));
+    using synapsys::model::ChannelType;
+    const auto of = [this](ChannelType type) { return visibleChannels([type](ChannelType t) { return t == type; }); };
+    editor_->setChannels(visibleChannels(synapsys::model::listsMessages), visibleChannels(synapsys::model::takesChat));
+    editor_->setOtherChannels(of(ChannelType::Calendar), of(ChannelType::List), of(ChannelType::Forum), of(ChannelType::Roles), of(ChannelType::Announcements));
     editor_->setCategories(categories());
     editor_->setNames(names());
     if (valuesPage_) editor_->setSavedValues(valuesPage_->infos());
@@ -650,27 +650,8 @@ void ReflexesSection::showList() {
 
 // --- What they name ---
 
-QVector<QPair<QString, quint64>> ReflexesSection::textChannels(bool chat) const {
-    QVector<QPair<QString, quint64>> out;
-    if (!channels_) return out;
-
-    // A category's channels shown as their messages, which the user sees.
-    const auto take = [&](QStandardItem* item) {
-        const auto type = static_cast<synapsys::model::ChannelType>(item->data(ChannelTypeRole).toInt());
-        const quint64 id = item->data(PersistentIdRole).toULongLong();
-        if (id == 0 || !(chat ? synapsys::model::takesChat(type) : synapsys::model::listsMessages(type))) return;
-        if (session_ && !session_->canIn(id, synapsys::model::ViewChannel)) return;
-        out.append({ item->text(), id });
-    };
-    for (int c = 0; c < channels_->rowCount(); ++c) {
-        QStandardItem* category = channels_->item(c);
-        for (int r = 0; r < category->rowCount(); ++r) take(category->child(r));
-    }
-    return out;
-}
-
-QVector<QPair<QString, quint64>> ReflexesSection::categories() const {
-    QVector<QPair<QString, quint64>> out;
+synapsys::model::NamedIds ReflexesSection::categories() const {
+    synapsys::model::NamedIds out;
     if (!channels_) return out;
     for (int c = 0; c < channels_->rowCount(); ++c) {
         const quint64 id = channels_->item(c)->data(PersistentIdRole).toULongLong();
@@ -679,15 +660,15 @@ QVector<QPair<QString, quint64>> ReflexesSection::categories() const {
     return out;
 }
 
-QVector<QPair<QString, quint64>> ReflexesSection::channelsOf(synapsys::model::ChannelType type) const {
-    QVector<QPair<QString, quint64>> out;
+template <typename Keep> synapsys::model::NamedIds ReflexesSection::visibleChannels(Keep keep) const {
+    synapsys::model::NamedIds out;
     if (!channels_) return out;
     for (int c = 0; c < channels_->rowCount(); ++c) {
         QStandardItem* category = channels_->item(c);
         for (int r = 0; r < category->rowCount(); ++r) {
             QStandardItem* item = category->child(r);
             const quint64 id = item->data(PersistentIdRole).toULongLong();
-            if (id == 0 || static_cast<synapsys::model::ChannelType>(item->data(ChannelTypeRole).toInt()) != type) continue;
+            if (id == 0 || !keep(static_cast<synapsys::model::ChannelType>(item->data(ChannelTypeRole).toInt()))) continue;
             if (session_ && !session_->canIn(id, synapsys::model::ViewChannel)) continue;
             out.append({ item->text(), id });
         }

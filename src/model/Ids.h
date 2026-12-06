@@ -10,6 +10,7 @@
 #pragma once
 
 #include <QString>
+#include <QVector>
 
 namespace synapsys::model::ids {
 
@@ -45,5 +46,16 @@ namespace synapsys::model::ids {
 
     /** @return Whether @p tag is a server tag (LocalVault::serverTag()): 32 lower-case hex digits. */
     inline bool isTag(const QString& tag) { return isHexId(tag); }
+
+}
+
+namespace synapsys::model {
+
+    /** @brief A channel, role, member or room as a list offers it: its shown name and its id. */
+    struct NamedId {
+        QString name;
+        quint64 id = 0;
+    };
+    using NamedIds = QVector<NamedId>;
 
 }

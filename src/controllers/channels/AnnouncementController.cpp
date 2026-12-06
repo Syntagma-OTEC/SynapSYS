@@ -393,8 +393,8 @@ void AnnouncementController::remind(const QString& messageId, const QString& tit
     });
 }
 
-QVector<QPair<QString, quint64>> AnnouncementController::otherPostChannels() const {
-    QVector<QPair<QString, quint64>> out;
+model::NamedIds AnnouncementController::otherPostChannels() const {
+    model::NamedIds out;
     const quint64 open = context_.session->currentChannelId();
     UiMessageModel* names = context_.ui->getMessageModel();
     for (quint64 id : context_.session->channelIds())
@@ -402,7 +402,7 @@ QVector<QPair<QString, quint64>> AnnouncementController::otherPostChannels() con
             && context_.session->canIn(id, model::ViewChannel) && context_.session->canIn(id, model::CreateAnnouncements)
             && context_.messages->hasChannelKey(QString::number(id)))
             out.append({ names->nameForChannelId(id), id });
-    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.name.localeAwareCompare(b.name) < 0; });
     return out;
 }
 

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "src/model/Ids.h"
 #include "src/model/Lists.h"
 
 #include <QDialog>
@@ -31,7 +32,7 @@ public:
     struct Choices {
         QVector<QPair<QString, QString>> columns;   ///< Ids and names, in order.
         QVector<QPair<QString, QString>> labels;
-        QVector<QPair<quint64, QString>> members;
+        synapsys::model::NamedIds members;
     };
 
     struct Values {

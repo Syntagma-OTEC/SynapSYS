@@ -132,7 +132,7 @@ DocsNewPageDialog::Choice DocsNewPageDialog::chosen() const {
 
 // --- Who may see a page ------------------------------------------------------------------
 
-DocsAccessDialog::DocsAccessDialog(const QString& pageTitle, const QVector<QPair<quint64, QString>>& roles,
+DocsAccessDialog::DocsAccessDialog(const QString& pageTitle, const synapsys::model::NamedIds& roles,
                                    const QVector<docs::AccessRow>& rows, const QString& editors, QWidget* parent)
     : QDialog(parent), roles_(roles) {
     setObjectName(QStringLiteral("docsAccessDialog"));
@@ -163,7 +163,7 @@ DocsAccessDialog::DocsAccessDialog(const QString& pageTitle, const QVector<QPair
         for (const docs::AccessRow& r : rows) if (r.roleId == roleId) return r;
         return std::nullopt;
     };
-    for (const auto& [id, name] : roles_) {
+    for (const auto& [name, id] : roles_) {
         const auto row = rowOf(id);
         if (id == synapsys::model::kEveryoneRoleId)
             addRow(id, text("label.docsEveryoneWithChannel"), row ? row->read : docs::Grant::Inherit, row ? row->edit : docs::Grant::Inherit);
@@ -176,7 +176,7 @@ DocsAccessDialog::DocsAccessDialog(const QString& pageTitle, const QVector<QPair
     add_->setCursor(Qt::PointingHandCursor);
     connect(add_, &QPushButton::clicked, this, [this] {
         synapsys::ui::Menu menu(this);
-        for (const auto& [id, name] : roles_) {
+        for (const auto& [name, id] : roles_) {
             const bool named = std::any_of(rows_.cbegin(), rows_.cend(), [id = id](const Row& r) { return r.roleId == id; });
             if (named) continue;
             menu.addAction(synapsys::ui::literalMnemonic(name), this, [this, id = id, name = name] {

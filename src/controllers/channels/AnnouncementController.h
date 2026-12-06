@@ -16,6 +16,7 @@
 #include "ChannelTypeController.h"
 
 #include "src/controllers/sources/ChannelSources.h"
+#include "src/model/Ids.h"
 #include "src/model/Post.h"
 
 #include <QDateTime>
@@ -100,7 +101,7 @@ namespace synapsys::controller {
         void remind(const QString& messageId, const QString& title);
 
         /** @return The other announcement channels this account may post in, named, the open one left out. */
-        QVector<QPair<QString, quint64>> otherPostChannels() const;
+        model::NamedIds otherPostChannels() const;
 
         ThreadController*       threadController_;
         ComposerController*     composer_;

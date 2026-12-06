@@ -9,6 +9,7 @@
 #include <QPair>
 #include <QStringList>
 #include <QVector>
+#include "src/model/Ids.h"
 #include "src/ui/base/panels/SidePanel.h"
 
 class QComboBox;
@@ -34,7 +35,7 @@ public:
         QString column;
         QVector<QPair<QString, QString>> labels;        ///< Ids and names.
         QString label;
-        QVector<QPair<quint64, QString>> members;       ///< Who it may be assigned to: ids and names.
+        synapsys::model::NamedIds members;       ///< Who it may be assigned to: ids and names.
         quint64 assignee = 0;
         QString assigneeName;                           ///< Even when they are not among the members.
         QString due;                                    ///< yyyy-MM-dd; empty for none.

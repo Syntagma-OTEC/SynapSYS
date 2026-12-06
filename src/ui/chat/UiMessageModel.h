@@ -15,7 +15,6 @@
 #include <QDir>
 #include <QTimer>
 #include <QSet>
-#include <QPair>
 #include <QVariantList>
 #include <vector>
 #include "src/model/Message.h"
@@ -24,6 +23,7 @@
 #include <QDate>
 #include <QJsonObject>
 #include "src/content/MessageMarkup.h"
+#include "src/model/Ids.h"
 
 using synapsys::model::Message;
 
@@ -214,7 +214,7 @@ public:
     QColor colorForRoleId(quint64 roleId) const;
 
     /** @return Every channel's name and id, for turning typed "#name" into links. */
-    QVector<QPair<QString, quint64>> channelList() const;
+    synapsys::model::NamedIds channelList() const;
 
     /** @brief Says whether every reply parent that exists is already loaded. */
     void setRepliesResolveLocally(bool local);

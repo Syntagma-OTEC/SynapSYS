@@ -12,6 +12,7 @@
 #pragma once
 
 #include "ChannelTypeController.h"
+#include "src/model/Ids.h"
 #include "src/model/Lists.h"
 #include "src/ui/channels/lists/ListView.h"
 
@@ -128,7 +129,7 @@ namespace synapsys::controller {
         QVector<model::lists::SettingsText::Entry> columns() const;
 
         /** @return Who an item may be assigned to, by name. */
-        QVector<QPair<quint64, QString>> members() const;
+        model::NamedIds members() const;
 
         QString unwrap(const QString& sealed) const;
         QString nameOf(quint64 userId) const;

@@ -561,66 +561,44 @@ Rendered render(const QString& body, const NameForId& nameForId, const NameForId
     return r;
 }
 
-QString encodeChannelMentions(const QString& text, const QVector<QPair<QString, quint64>>& channels) {
-    QVector<QPair<QString, quint64>> byLength = channels;
-    std::sort(byLength.begin(), byLength.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
-    auto isNameChar = [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-'); };
+namespace {
+    /** @brief Writes each "<sigil>name" as @p token + id + '>', the longest names first; @p dotted names may hold a full stop. */
+    QString encodeNames(const QString& text, model::NamedIds byLength, QChar sigil, const QString& token, QStringView notAfter, bool dotted) {
+        std::sort(byLength.begin(), byLength.end(), [](const auto& a, const auto& b) { return a.name.size() > b.name.size(); });
+        auto isNameChar = [dotted](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-') || (dotted && c == QLatin1Char('.')); };
 
-    QString out;
-    int last = 0;
-    for (int pos = text.indexOf(QLatin1Char('#')); pos >= 0; pos = text.indexOf(QLatin1Char('#'), pos + 1)) {
-        // Not in the middle of a word, a token ("<#1>") or an entity ("&#39;").
-        if (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('&')
-                        || text[pos - 1] == QLatin1Char('<') || text[pos - 1] == QLatin1Char('#')))
-            continue;
+        QString out;
+        int last = 0;
+        for (int pos = text.indexOf(sigil); pos >= 0; pos = text.indexOf(sigil, pos + 1)) {
+            if (pos > 0 && (isNameChar(text[pos - 1]) || notAfter.contains(text[pos - 1]))) continue;
 
-        for (const auto& [name, id] : byLength) {
-            if (name.isEmpty() || id == 0) continue;
-            if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
-            const int end = pos + 1 + static_cast<int>(name.size());
-            if (end < text.size() && isNameChar(text[end])) continue;
+            for (const auto& [name, id] : std::as_const(byLength)) {
+                if (name.isEmpty() || id == 0) continue;
+                if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
+                const int end = pos + 1 + static_cast<int>(name.size());
+                // A full stop ends the name unless a name character follows it, as in "@team.lead".
+                const bool continues = end < text.size() && isNameChar(text[end])
+                    && !(text[end] == QLatin1Char('.') && (end + 1 >= text.size() || !isNameChar(text[end + 1])));
+                if (continues) continue;
 
-            out += text.mid(last, pos - last);
-            out += QStringLiteral("<#") + QString::number(id) + QLatin1Char('>');
-            last = end;
-            pos = end - 1;
-            break;
+                out += text.mid(last, pos - last) + token + QString::number(id) + QLatin1Char('>');
+                last = end;
+                pos = end - 1;
+                break;
+            }
         }
+        return out + text.mid(last);
     }
-    out += text.mid(last);
-    return out;
 }
 
-QString encodeRoleMentions(const QString& text, const QVector<QPair<QString, quint64>>& roles) {
-    QVector<QPair<QString, quint64>> byLength = roles;
-    std::sort(byLength.begin(), byLength.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
-    auto isNameChar = [](QChar c) { return c.isLetterOrNumber() || c == QLatin1Char('_') || c == QLatin1Char('-') || c == QLatin1Char('.'); };
+// Not in the middle of a word, a token ("<#1>") or an entity ("&#39;").
+QString encodeChannelMentions(const QString& text, const model::NamedIds& channels) {
+    return encodeNames(text, channels, QLatin1Char('#'), QStringLiteral("<#"), u"&<#", false);
+}
 
-    QString out;
-    int last = 0;
-    for (int pos = text.indexOf(QLatin1Char('@')); pos >= 0; pos = text.indexOf(QLatin1Char('@'), pos + 1)) {
-        // Not in the middle of a word or an address, and not a token's own '@' ("<@1>").
-        if (pos > 0 && (isNameChar(text[pos - 1]) || text[pos - 1] == QLatin1Char('<') || text[pos - 1] == QLatin1Char('@')))
-            continue;
-
-        for (const auto& [name, id] : byLength) {
-            if (name.isEmpty() || id == 0) continue;
-            if (text.mid(pos + 1, name.size()).compare(name, Qt::CaseInsensitive) != 0) continue;
-            const int end = pos + 1 + static_cast<int>(name.size());
-            // A full stop ends the name unless a name character follows it, as in "@team.lead".
-            const bool continues = end < text.size() && isNameChar(text[end])
-                && !(text[end] == QLatin1Char('.') && (end + 1 >= text.size() || !isNameChar(text[end + 1])));
-            if (continues) continue;
-
-            out += text.mid(last, pos - last);
-            out += QStringLiteral("<@&") + QString::number(id) + QLatin1Char('>');
-            last = end;
-            pos = end - 1;
-            break;
-        }
-    }
-    out += text.mid(last);
-    return out;
+// Not in the middle of a word or an address, and not a token's own '@' ("<@1>").
+QString encodeRoleMentions(const QString& text, const model::NamedIds& roles) {
+    return encodeNames(text, roles, QLatin1Char('@'), QStringLiteral("<@&"), u"<@", true);
 }
 
 QVector<quint64> mentionedRoles(const QString& body) {

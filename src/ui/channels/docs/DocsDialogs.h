@@ -7,9 +7,9 @@
 #pragma once
 
 #include "src/model/Docs.h"
+#include "src/model/Ids.h"
 
 #include <QDialog>
-#include <QPair>
 #include <QString>
 #include <QVector>
 
@@ -55,7 +55,7 @@ class DocsAccessDialog : public QDialog {
     Q_OBJECT
 public:
     /** @brief @p editors: The roles that may write pages in the channel at all, named; empty for everyone who sees it. */
-    DocsAccessDialog(const QString& pageTitle, const QVector<QPair<quint64, QString>>& roles,
+    DocsAccessDialog(const QString& pageTitle, const synapsys::model::NamedIds& roles,
                      const QVector<synapsys::model::docs::AccessRow>& rows, const QString& editors, QWidget* parent = nullptr);
 
     /** @return The page's rows as set here: the ones that say something. */
@@ -74,7 +74,7 @@ private:
     /** @brief The "Add a role" menu offers only roles that have no row yet. */
     void refreshAdd();
 
-    QVector<QPair<quint64, QString>> roles_;
+    synapsys::model::NamedIds roles_;
     QVector<Row> rows_;
     QVBoxLayout* rowsColumn_ = nullptr;
     QPushButton* add_ = nullptr;

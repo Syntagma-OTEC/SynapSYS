@@ -53,6 +53,21 @@ namespace synapsys::ui::reflexes {
             combo->setCurrentIndex(std::max(0, combo->findData(data)));
         }
 
+        /** @return The server's roles, highest first, as the roles list shows them. */
+        QVector<synapsys::model::RoleDef> rolesHighFirst(const EditorContext& ctx) {
+            QVector<synapsys::model::RoleDef> roles = ctx.session ? ctx.session->roles() : QVector<synapsys::model::RoleDef>();
+            std::sort(roles.begin(), roles.end(), [](const auto& a, const auto& b) { return a.position > b.position; });
+            return roles;
+        }
+
+        void appendChannelRows(QStandardItemModel* rows, const model::NamedIds& channels) {
+            for (const auto& [name, id] : channels) {
+                auto* item = new QStandardItem(QLatin1Char('#') + name);
+                item->setData(QString::number(id), Qt::UserRole);
+                rows->appendRow(item);
+            }
+        }
+
         using synapsys::ui::repolish;
 
         /** @brief A small text button in a sentence: "+ Add a condition". */
@@ -102,11 +117,9 @@ namespace synapsys::ui::reflexes {
         return c;
     }
 
-    QVector<QPair<QString, quint64>> holdableRoles(const EditorContext& ctx, bool everyone) {
-        QVector<synapsys::model::RoleDef> roles = ctx.session ? ctx.session->roles() : QVector<synapsys::model::RoleDef>();
-        std::sort(roles.begin(), roles.end(), [](const auto& a, const auto& b) { return a.position > b.position; });
-        QVector<QPair<QString, quint64>> out;
-        for (const auto& r : roles) {
+    model::NamedIds holdableRoles(const EditorContext& ctx, bool everyone) {
+        model::NamedIds out;
+        for (const auto& r : rolesHighFirst(ctx)) {
             if (r.isEveryone()) {
                 if (everyone) out.append({ QStringLiteral("@everyone"), r.id });
                 continue;
@@ -116,12 +129,10 @@ namespace synapsys::ui::reflexes {
         return out;
     }
 
-    QVector<QPair<QString, quint64>> whoRoles(const EditorContext& ctx, bool everyone) {
+    model::NamedIds whoRoles(const EditorContext& ctx, bool everyone) {
         // The owner's role too: chosen alone, it leaves something to the owner, who may always.
-        QVector<synapsys::model::RoleDef> roles = ctx.session ? ctx.session->roles() : QVector<synapsys::model::RoleDef>();
-        std::sort(roles.begin(), roles.end(), [](const auto& a, const auto& b) { return a.position > b.position; });
-        QVector<QPair<QString, quint64>> out;
-        for (const auto& r : roles) {
+        model::NamedIds out;
+        for (const auto& r : rolesHighFirst(ctx)) {
             if (r.isEveryone()) {
                 if (everyone) out.prepend({ QStringLiteral("@everyone"), r.id });
             } else if (r.isOwner() || synapsys::model::isAssignable(r)) out.append({ r.name, r.id });
@@ -134,20 +145,11 @@ namespace synapsys::ui::reflexes {
         combo->clear();
         combo->addItem(text("placeholder.chooseRole"), QString());
 
-        // The roles that can be held, highest first, as the roles list shows them.
-        QVector<synapsys::model::RoleDef> roles = ctx.session ? ctx.session->roles() : QVector<synapsys::model::RoleDef>();
-        std::sort(roles.begin(), roles.end(), [](const auto& a, const auto& b) { return a.position > b.position; });
-        for (const auto& r : roles) {
-            if (r.isEveryone()) {
-                if (everyone) combo->addItem(QStringLiteral("@everyone"), QString::number(r.id));
-                continue;
-            }
-            if (synapsys::model::isAssignable(r)) combo->addItem(r.name, QString::number(r.id));
-        }
+        for (const auto& [name, id] : holdableRoles(ctx, everyone)) combo->addItem(name, QString::number(id));
         choose(combo, chosen ? QString::number(chosen) : QString());
     }
 
-    void fillChannels(QComboBox* combo, const QVector<QPair<QString, quint64>>& channels, quint64 chosen) {
+    void fillChannels(QComboBox* combo, const model::NamedIds& channels, quint64 chosen) {
         const QSignalBlocker hold(combo);
 
         // Filled before the combo sees it, then handed over whole: a server's
@@ -156,11 +158,7 @@ namespace synapsys::ui::reflexes {
         auto* none = new QStandardItem(text("placeholder.chooseChannel"));
         none->setData(QString(), Qt::UserRole);
         model->appendRow(none);
-        for (const auto& [name, id] : channels) {
-            auto* item = new QStandardItem(QLatin1Char('#') + name);
-            item->setData(QString::number(id), Qt::UserRole);
-            model->appendRow(item);
-        }
+        appendChannelRows(model, channels);
         combo->setModel(model); // the one it had was its own, and goes with this
         choose(combo, chosen ? QString::number(chosen) : QString());
     }
@@ -183,7 +181,7 @@ namespace synapsys::ui::reflexes {
         };
     }
 
-    RoleSelect::RoleSelect(std::function<QVector<QPair<QString, quint64>>()> offer, std::function<QString(quint64)> nameOf, QWidget* parent)
+    RoleSelect::RoleSelect(std::function<model::NamedIds()> offer, std::function<QString(quint64)> nameOf, QWidget* parent)
         : QComboBox(parent), offer_(std::move(offer)), nameOf_(std::move(nameOf)) {
         setObjectName(QStringLiteral("reflexPicker"));
 
@@ -224,9 +222,9 @@ namespace synapsys::ui::reflexes {
         menu->setMinimumWidth(width());
 
         // What is ticked and since gone is listed too, so it can be unticked.
-        QVector<QPair<QString, quint64>> listed = offer_ ? offer_() : QVector<QPair<QString, quint64>>();
+        model::NamedIds listed = offer_ ? offer_() : model::NamedIds();
         for (quint64 id : std::as_const(ids_)) {
-            const bool known = std::any_of(listed.cbegin(), listed.cend(), [id](const auto& r) { return r.second == id; });
+            const bool known = std::any_of(listed.cbegin(), listed.cend(), [id](const auto& r) { return r.id == id; });
             if (!known) listed.prepend({ nameOf_ ? nameOf_(id) : QString::number(id), id });
         }
         for (const auto& [name, id] : std::as_const(listed)) {
@@ -267,7 +265,7 @@ namespace synapsys::ui::reflexes {
         return box;
     }
 
-    void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const QVector<QPair<QString, quint64>>& channels, const QString& chosen) {
+    void fillPostChannels(QComboBox* combo, const EditorContext& ctx, const model::NamedIds& channels, const QString& chosen) {
         const QSignalBlocker hold(combo);
         auto* model = new QStandardItemModel(combo);
         auto* none = new QStandardItem(text("placeholder.chooseChannel"));
@@ -285,11 +283,7 @@ namespace synapsys::ui::reflexes {
             made->setData(QStringLiteral("@new"), Qt::UserRole);
             model->appendRow(made);
         }
-        for (const auto& [name, id] : channels) {
-            auto* item = new QStandardItem(QLatin1Char('#') + name);
-            item->setData(QString::number(id), Qt::UserRole);
-            model->appendRow(item);
-        }
+        appendChannelRows(model, channels);
         combo->setModel(model);
         choose(combo, chosen);
     }
@@ -1359,7 +1353,7 @@ namespace synapsys::ui::reflexes {
         if (kind == QLatin1String("create_channel")) {
             const QString who = ctx_->inButton || !hasMember(ctx_->trigger) ? QStringLiteral("user") : QStringLiteral("member");
             step["name"] = QStringLiteral("channel-{%1.name}").arg(who);
-            step["category"] = ctx_->categories.isEmpty() ? QString() : QString::number(ctx_->categories.first().second);
+            step["category"] = ctx_->categories.isEmpty() ? QString() : QString::number(ctx_->categories.first().id);
             step["type"] = QStringLiteral("text");
             step["target"] = who;
             step["roles"] = QJsonArray();

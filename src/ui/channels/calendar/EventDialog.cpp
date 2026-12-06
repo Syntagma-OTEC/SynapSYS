@@ -158,7 +158,7 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     placeRow->setSpacing(8);
     placeChannel_ = new QComboBox(this);
     placeChannel_->addItem(text("label.eventNoChannel"), QVariant::fromValue<quint64>(0));
-    for (const auto& [id, name] : choices.places) placeChannel_->addItem(QStringLiteral("#") + name, QVariant::fromValue<quint64>(id));
+    for (const auto& [name, id] : choices.places) placeChannel_->addItem(QStringLiteral("#") + name, QVariant::fromValue<quint64>(id));
     placeChannel_->setCurrentIndex(std::max(0, placeChannel_->findData(QVariant::fromValue<quint64>(start.placeChannelId))));
 
     place_ = new QLineEdit(start.place, this);
@@ -343,7 +343,7 @@ EventDialog::Values EventDialog::values() const {
     return v;
 }
 
-void EventDialog::setRooms(quint64 channelId, const QVector<QPair<quint64, QString>>& rooms) {
+void EventDialog::setRooms(quint64 channelId, const synapsys::model::NamedIds& rooms) {
     if (!choices_.voice.contains(channelId)) return;
     choices_.rooms.insert(channelId, rooms);
     if (placeChannel_->currentData().toULongLong() == channelId) showRooms();
@@ -351,14 +351,14 @@ void EventDialog::setRooms(quint64 channelId, const QVector<QPair<quint64, QStri
 
 void EventDialog::showRooms() {
     const quint64 channel = placeChannel_->currentData().toULongLong();
-    const QVector<QPair<quint64, QString>> rooms = choices_.voice.contains(channel) ? choices_.rooms.value(channel)
-                                                                                     : QVector<QPair<quint64, QString>>();
+    const synapsys::model::NamedIds rooms = choices_.voice.contains(channel) ? choices_.rooms.value(channel)
+                                                                                     : synapsys::model::NamedIds();
     const quint64 kept = room_->count() > 0 ? room_->currentData().toULongLong() : wantedRoom_;
 
     const QSignalBlocker hold(room_);
     room_->clear();
     room_->addItem(text("label.eventLobby"), QVariant::fromValue<quint64>(0));
-    for (const auto& [id, name] : rooms) room_->addItem(name, QVariant::fromValue<quint64>(id));
+    for (const auto& [name, id] : rooms) room_->addItem(name, QVariant::fromValue<quint64>(id));
     room_->setCurrentIndex(std::max(0, room_->findData(QVariant::fromValue<quint64>(kept != 0 ? kept : wantedRoom_))));
     room_->setVisible(!rooms.isEmpty());
 }

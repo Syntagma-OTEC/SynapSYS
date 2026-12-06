@@ -8,12 +8,12 @@
 
 #include "src/model/Card.h"
 #include "src/model/Events.h"
+#include "src/model/Ids.h"
 
 #include <QDate>
 #include <QDateTime>
 #include <QDialog>
 #include <QHash>
-#include <QPair>
 #include <QSet>
 #include <QVector>
 
@@ -33,9 +33,9 @@ class EventDialog : public QDialog {
 public:
     /** @brief What may be picked: the channels it can be in. */
     struct Choices {
-        QVector<QPair<quint64, QString>> places;
+        synapsys::model::NamedIds places;
         QSet<quint64> voice;                                        ///< Which of them are voice channels, with rooms.
-        QHash<quint64, QVector<QPair<quint64, QString>>> rooms;     ///< Their permanent rooms, as known now.
+        QHash<quint64, synapsys::model::NamedIds> rooms;     ///< Their permanent rooms, as known now.
         bool personal = false;      ///< For My calendar: a reminder and Yearly; no channel, rooms or questions.
         QString fromNote;           ///< My calendar: the notebook a note it was made from is in; empty for none.
     };
@@ -64,7 +64,7 @@ public:
     Values values() const;
 
     /** @brief A voice channel's permanent rooms became known, or changed. */
-    void setRooms(quint64 channelId, const QVector<QPair<quint64, QString>>& rooms);
+    void setRooms(quint64 channelId, const synapsys::model::NamedIds& rooms);
 
 private:
     /** @brief Offers saving once it is an event: named, and ending after it starts, within a fortnight. */

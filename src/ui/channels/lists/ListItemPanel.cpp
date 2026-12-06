@@ -290,7 +290,7 @@ void ListItemPanel::setData(const Data& data) {
         assignee_->clear();
         assignee_->addItem(text("label.listNobody"), QVariant::fromValue<quint64>(0));
         bool listed = false;
-        for (const auto& [id, name] : data.members) {
+        for (const auto& [name, id] : data.members) {
             assignee_->addItem(name, QVariant::fromValue<quint64>(id));
             listed = listed || id == data.assignee;
         }

@@ -819,18 +819,18 @@ EventDialog::Choices ChannelCalendarSource::placeChoices() const {
         if (context_.session->threadParent(id) != 0 || !context_.session->canIn(id, model::ViewChannel)) continue;
         const QString name = context_.ui->getMessageModel()->nameForChannelId(id);
         if (name.isEmpty()) continue;
-        choices.places.append({ id, name });
+        choices.places.append({ name, id });
 
         // A voice channel's permanent rooms, as known; asked for once, the dialog told when they come.
         if (context_.session->channelType(id) != model::ChannelType::Voice || !voice_) continue;
         choices.voice.insert(id);
         voice_->requestRooms(id);
-        QVector<QPair<quint64, QString>> rooms;
+        model::NamedIds rooms;
         for (const VoiceRoomInfo& r : voice_->setup(id).rooms)
-            if (!r.temporary) rooms.append({ r.id, r.name });
+            if (!r.temporary) rooms.append({ r.name, r.id });
         choices.rooms.insert(id, rooms);
     }
-    std::sort(choices.places.begin(), choices.places.end(), [](const auto& a, const auto& b) { return a.second.localeAwareCompare(b.second) < 0; });
+    std::sort(choices.places.begin(), choices.places.end(), [](const auto& a, const auto& b) { return a.name.localeAwareCompare(b.name) < 0; });
     return choices;
 }
 
@@ -1506,9 +1506,9 @@ void ChannelCalendarSource::setVoice(VoiceController* voice) {
     // Rooms known later: the dialog being written offers them, and the names shown follow.
     connect(voice_, &VoiceController::roomsChanged, this, [this](quint64 channelId) {
         if (dialog_) {
-            QVector<QPair<quint64, QString>> rooms;
+            model::NamedIds rooms;
             for (const VoiceRoomInfo& r : voice_->setup(channelId).rooms)
-                if (!r.temporary) rooms.append({ r.id, r.name });
+                if (!r.temporary) rooms.append({ r.name, r.id });
             dialog_->setRooms(channelId, rooms);
         }
         if (!isOpen()) return;

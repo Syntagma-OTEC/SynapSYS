@@ -380,8 +380,8 @@ void PostDialog::showAlso() {
     }
 
     // One more, while there are channels left and room for them.
-    QVector<QPair<QString, quint64>> left;
-    for (const auto& c : std::as_const(publishing_.channels)) if (!also_.contains(c.second)) left.append(c);
+    synapsys::model::NamedIds left;
+    for (const auto& c : std::as_const(publishing_.channels)) if (!also_.contains(c.id)) left.append(c);
     if (!publishing_.channelsFixed && !left.isEmpty() && also_.size() < p::kMaxAlsoPostIn) {
         auto* add = new QPushButton(text("button.postAlsoAdd"), holder);
         add->setProperty("class", QStringLiteral("link"));

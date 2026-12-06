@@ -1779,7 +1779,7 @@ MessageMenuRules::Offers HomeMenuRules::offers(const QModelIndex& index) const {
             if (session->channelType(id) == model::ChannelType::List && session->threadParent(id) == 0
                 && session->canIn(id, model::ViewChannel) && session->canIn(id, model::CreateListItems))
                 o.lists.append({ ui_->getMessageModel()->nameForChannelId(id), id });
-        std::sort(o.lists.begin(), o.lists.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
+        std::sort(o.lists.begin(), o.lists.end(), [](const auto& a, const auto& b) { return a.name.localeAwareCompare(b.name) < 0; });
         o.listWords = words;
     }
 

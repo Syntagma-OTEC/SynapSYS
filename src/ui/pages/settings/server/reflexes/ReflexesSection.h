@@ -8,6 +8,7 @@
 #include "src/ui/base/panels/SettingsSection.h"
 
 #include "src/model/ChannelType.h"
+#include "src/model/Ids.h"
 
 #include "ReflexPages.h"
 #include "ReflexUi.h"
@@ -80,14 +81,11 @@ private:
     /** @brief Shows the rows the search and the filter chip let through; builds nothing. */
     void filterRows();
 
-    /** @brief Channels from the channel tree that the user sees. */
-    QVector<QPair<QString, quint64>> textChannels(bool chat = false) const;
-
-    /** @return The channels of one kind the user sees: calendars, lists, forums. */
-    QVector<QPair<QString, quint64>> channelsOf(synapsys::model::ChannelType type) const;
+    /** @return The channels from the channel tree that the user sees and @p keep takes by type. */
+    template <typename Keep> synapsys::model::NamedIds visibleChannels(Keep keep) const;
 
     /** @return Every category, for where a Create channel step makes its channels. */
-    QVector<QPair<QString, quint64>> categories() const;
+    synapsys::model::NamedIds categories() const;
 
     /** @brief Names for sentences about reflexes. */
     synapsys::ui::reflexes::Names names() const;

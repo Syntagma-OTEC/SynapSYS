@@ -120,7 +120,7 @@ ListItemDialog::ListItemDialog(const Choices& choices, const Values& start, bool
 
     assignee_ = new QComboBox(this);
     assignee_->addItem(text("label.listNobody"), QVariant::fromValue<quint64>(0));
-    for (const auto& [id, name] : choices.members) assignee_->addItem(name, QVariant::fromValue<quint64>(id));
+    for (const auto& [name, id] : choices.members) assignee_->addItem(name, QVariant::fromValue<quint64>(id));
     assignee_->setCurrentIndex(std::max(0, assignee_->findData(QVariant::fromValue<quint64>(start.assignee))));
     form->addRow(text("label.listAssignee"), assignee_);
 

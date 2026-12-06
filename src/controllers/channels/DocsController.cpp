@@ -1572,9 +1572,9 @@ void DocsController::openAccessDialog() {
     if (!isOpen() || open_.isEmpty() || !accessKnown_ || !may(ChannelAction::ManageChannel)) return;
 
     // Every role but the owner's, which holds everything wherever it is; @everyone first.
-    QVector<QPair<quint64, QString>> roles{ { model::kEveryoneRoleId, QString() } };
+    model::NamedIds roles{ { QString(), model::kEveryoneRoleId } };
     for (const model::RoleDef& role : context_.session->roles())
-        if (!role.isEveryone() && role.id != model::kOwnerRoleId) roles.append({ role.id, role.name });
+        if (!role.isEveryone() && role.id != model::kOwnerRoleId) roles.append({ role.name, role.id });
 
     // Who may write pages here at all, as the channel says.
     QStringList editors;

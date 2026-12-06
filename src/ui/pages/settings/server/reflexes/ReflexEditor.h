@@ -45,14 +45,14 @@ public:
     explicit ReflexEditor(synapsys::session::ClientSession* session, QWidget* parent = nullptr);
 
     /** @brief The channels it can name. */
-    void setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat);
+    void setChannels(const synapsys::model::NamedIds& post, const synapsys::model::NamedIds& chat);
 
     /** @brief Calendars, lists and forums: where its steps can make an event, an item or a post. */
-    void setCategories(const QVector<QPair<QString, quint64>>& categories) { ctx_.categories = categories; }
+    void setCategories(const synapsys::model::NamedIds& categories) { ctx_.categories = categories; }
 
-    void setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                          const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages = {},
-                          const QVector<QPair<QString, quint64>>& announcements = {});
+    void setOtherChannels(const synapsys::model::NamedIds& calendars, const synapsys::model::NamedIds& lists,
+                          const synapsys::model::NamedIds& forums, const synapsys::model::NamedIds& rolesPages = {},
+                          const synapsys::model::NamedIds& announcements = {});
 
     /** @brief How channels, roles and members are named. */
     void setNames(const synapsys::ui::reflexes::Names& names) { ctx_.names = names; }

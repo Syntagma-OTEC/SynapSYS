@@ -486,14 +486,14 @@ QVector<lists::SettingsText::Entry> ListController::columns() const {
     return out;
 }
 
-QVector<QPair<quint64, QString>> ListController::members() const {
-    QVector<QPair<quint64, QString>> out;
+model::NamedIds ListController::members() const {
+    model::NamedIds out;
     for (auto it = memberNames_.constBegin(); it != memberNames_.constEnd(); ++it) {
         const quint64 id = it.key();
         const QString name = nameOf(id);
-        if (!name.isEmpty()) out.append({ id, name });
+        if (!name.isEmpty()) out.append({ name, id });
     }
-    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second.compare(b.second, Qt::CaseInsensitive) < 0; });
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
     return out;
 }
 

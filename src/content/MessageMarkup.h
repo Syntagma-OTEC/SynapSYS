@@ -38,7 +38,8 @@
 
 #pragma once
 
-#include <QPair>
+#include "src/model/Ids.h"
+
 #include <QSet>
 #include <QString>
 #include <QStringList>
@@ -269,14 +270,14 @@ namespace synapsys::utils::MessageMarkup {
     QString encodeMentions(const QString& text, const IdForName& idForName, bool allowEveryone = false);
 
     /** @brief Turns typed "#name" into channel tokens. @return The text with tokens in place of the channels that resolved. */
-    QString encodeChannelMentions(const QString& text, const QVector<QPair<QString, quint64>>& channels);
+    QString encodeChannelMentions(const QString& text, const model::NamedIds& channels);
 
     /** @brief Turns mention and channel tokens back into "@name" and "#name", for editing. */
     QString decodeMentions(const QString& body, const NameForId& nameForId, const NameForId& nameForChannel = {},
                            const NameForId& nameForRole = {});
 
     /** @brief Turns typed "@Role Name" into role tokens. @return The text with tokens in place of the roles that resolved. */
-    QString encodeRoleMentions(const QString& text, const QVector<QPair<QString, quint64>>& roles);
+    QString encodeRoleMentions(const QString& text, const model::NamedIds& roles);
 
     /** @brief Every role a body mentions. @return The role ids, once each, in the order they first appear. */
     QVector<quint64> mentionedRoles(const QString& body);

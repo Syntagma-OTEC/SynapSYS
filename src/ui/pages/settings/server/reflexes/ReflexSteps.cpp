@@ -107,7 +107,7 @@ namespace synapsys::ui::reflexes {
         };
 
         // Channels ticked from a list: the box says which, or what none means.
-        const auto channelSelect = [&](const QVector<QPair<QString, quint64>>* offered, const QJsonValue& ids, const QString& empty) {
+        const auto channelSelect = [&](const model::NamedIds* offered, const QJsonValue& ids, const QString& empty) {
             EditorContext* ctx = ctx_;
             auto* select = new RoleSelect([offered] { return *offered; },
                                           [ctx](quint64 id) { return ctx->names.channel ? ctx->names.channel(id) : QString(); }, this);

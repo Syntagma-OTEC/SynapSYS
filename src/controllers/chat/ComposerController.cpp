@@ -564,8 +564,8 @@ const ComposerController::MentionIndex& ComposerController::mentionIndex() const
     return mentionIndex_;
 }
 
-QVector<QPair<QString, quint64>> ComposerController::mentionableRoles() const {
-    QVector<QPair<QString, quint64>> out;
+model::NamedIds ComposerController::mentionableRoles() const {
+    model::NamedIds out;
     if (!inChannel()) return out;
 
     const bool any = session_->canIn(channelId(), synapsys::model::MentionEveryone);

@@ -496,8 +496,8 @@ QColor UiMessageModel::colorForRoleId(quint64 roleId) const {
     return {};
 }
 
-QVector<QPair<QString, quint64>> UiMessageModel::channelList() const {
-    QVector<QPair<QString, quint64>> out;
+synapsys::model::NamedIds UiMessageModel::channelList() const {
+    synapsys::model::NamedIds out;
     for (auto it = channelNames_.constBegin(); it != channelNames_.constEnd(); ++it)
         out.append({ it.value(), it.key().toULongLong() });
     return out;

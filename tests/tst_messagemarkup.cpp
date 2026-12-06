@@ -138,7 +138,7 @@ private slots:
     }
 
     void typedChannelsBecomeTokens() {
-        const QVector<QPair<QString, quint64>> channels = { {"general", 7}, {"Off Topic", 8}, {"Off", 9} };
+        const synapsys::model::NamedIds channels = { {"general", 7}, {"Off Topic", 8}, {"Off", 9} };
         // Longest name first, ignoring case, so a name with a space wins over its first word.
         QCOMPARE(MessageMarkup::encodeChannelMentions(QStringLiteral("look in #general, #off topic and #Off."), channels),
                  QStringLiteral("look in <#7>, <#8> and <#9>."));
@@ -159,7 +159,7 @@ private slots:
     }
 
     void typedRolesBecomeTokens() {
-        const QVector<QPair<QString, quint64>> roles = { {"Moderator", 4}, {"Server Staff", 30}, {"Server", 31} };
+        const synapsys::model::NamedIds roles = { {"Moderator", 4}, {"Server Staff", 30}, {"Server", 31} };
         // Longest name first, ignoring case, so a name with a space wins over its first word.
         QCOMPARE(MessageMarkup::encodeRoleMentions(QStringLiteral("ping @moderator, @Server Staff and @server."), roles),
                  QStringLiteral("ping <@&4>, <@&30> and <@&31>."));

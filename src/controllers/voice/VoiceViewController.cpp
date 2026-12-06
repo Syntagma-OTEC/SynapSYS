@@ -643,9 +643,9 @@ void VoiceViewController::showPersonMenu(quint64 userId, const QPoint& globalPos
             moveTo->setTitle(text("action.voiceMoveTo"));
             moveTo->setIcon(menuIcon(u"move"));
             const VoiceChannelSetup setup = voice_->setup(channel);
-            QVector<QPair<quint64, QString>> places{ { 0, roomName(open, 0) } };
-            for (const VoiceRoomInfo& r : setup.rooms) places.append({ r.id, r.name });
-            for (const auto& [roomId, name] : places) {
+            model::NamedIds places{ { roomName(open, 0), 0 } };
+            for (const VoiceRoomInfo& r : setup.rooms) places.append({ r.name, r.id });
+            for (const auto& [name, roomId] : places) {
                 if (roomId == theirRoom) continue;
                 moveTo->addAction(menuIcon(u"channel-types/voice"), name, this,
                                   [this, channel, userId, roomId = roomId] { voice_->moveTo(channel, roomId, userId); });

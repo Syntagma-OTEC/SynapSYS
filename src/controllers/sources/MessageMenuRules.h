@@ -6,8 +6,9 @@
 
 #pragma once
 
+#include "src/model/Ids.h"
+
 #include <QModelIndex>
-#include <QPair>
 #include <QPoint>
 #include <QString>
 #include <QVector>
@@ -33,7 +34,7 @@ namespace synapsys::controller {
             bool react = false;
             Thread thread = Thread::None;
             bool forward = false;
-            QVector<QPair<QString, quint64>> lists;   ///< Lists it may be added to, by name.
+            model::NamedIds lists;   ///< Lists it may be added to, by name.
             QString listWords;                         ///< What an added list item says.
             bool save = false;
             bool saved = false;

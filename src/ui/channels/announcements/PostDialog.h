@@ -7,10 +7,10 @@
 #pragma once
 
 #include "src/model/Post.h"
+#include "src/model/Ids.h"
 
 #include <QDateTime>
 #include <QDialog>
-#include <QPair>
 #include <QVector>
 
 class QAbstractButton;
@@ -28,7 +28,7 @@ class QPushButton;
 struct PostPublishing {
     bool offered = false;                         ///< Whether it may go out later and to other channels.
     QDateTime at;                                 ///< A waiting post's time; invalid to start from now.
-    QVector<QPair<QString, quint64>> channels;    ///< Other announcement channels this account may post in, named.
+    synapsys::model::NamedIds channels;    ///< Other announcement channels this account may post in, named.
     QVector<quint64> also;                        ///< Those picked.
     bool channelsFixed = false;                   ///< A waiting post's copies stay where they are.
     bool confirm = false;                         ///< It asks its readers to press Got it, to start from.

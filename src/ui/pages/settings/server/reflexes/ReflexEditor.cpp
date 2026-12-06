@@ -1157,7 +1157,7 @@ void ReflexEditor::showEventPicker(const QRect& anchor, const QVector<quint64>& 
     eventPicker_->popUp(choices, more ? rx::text("label.eventsMore") : QString(), anchor);
 }
 
-void ReflexEditor::setChannels(const QVector<QPair<QString, quint64>>& post, const QVector<QPair<QString, quint64>>& chat) {
+void ReflexEditor::setChannels(const synapsys::model::NamedIds& post, const synapsys::model::NamedIds& chat) {
     ctx_.postChannels = post;
     ctx_.chatChannels = chat;
 }
@@ -1169,9 +1169,9 @@ void ReflexEditor::refreshLists() {
     for (const auto& [row, condition] : conditions_) condition->refreshContext();
 }
 
-void ReflexEditor::setOtherChannels(const QVector<QPair<QString, quint64>>& calendars, const QVector<QPair<QString, quint64>>& lists,
-                                    const QVector<QPair<QString, quint64>>& forums, const QVector<QPair<QString, quint64>>& rolesPages,
-                                    const QVector<QPair<QString, quint64>>& announcements) {
+void ReflexEditor::setOtherChannels(const synapsys::model::NamedIds& calendars, const synapsys::model::NamedIds& lists,
+                                    const synapsys::model::NamedIds& forums, const synapsys::model::NamedIds& rolesPages,
+                                    const synapsys::model::NamedIds& announcements) {
     ctx_.calendars = calendars;
     ctx_.lists = lists;
     ctx_.forums = forums;
