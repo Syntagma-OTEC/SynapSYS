@@ -63,28 +63,15 @@ namespace synapsys::model::events {
     /** @brief How long before an event starts its place may be joined from it. */
     inline constexpr qint64 kJoinEarlyMs = 10ll * 60 * 1000;
 
-    /** @brief How often an event comes round. Yearly is My calendar's alone: no server keeps it. */
-    enum class Repeat { None, Daily, Weekly, Biweekly, Monthly, Yearly };
+    /** @brief How often an event comes round, as a list item's repeat counts it. Yearly is My calendar's alone: no server keeps it. */
+    using Repeat = lists::Repeat;
+    inline constexpr const char* kRepeatKeys[] = { "none", "daily", "weekly", "biweekly", "monthly", "yearly" };
 
-    inline QString repeatKey(Repeat r) {
-        switch (r) {
-            case Repeat::Daily:    return QStringLiteral("daily");
-            case Repeat::Weekly:   return QStringLiteral("weekly");
-            case Repeat::Biweekly: return QStringLiteral("biweekly");
-            case Repeat::Monthly:  return QStringLiteral("monthly");
-            case Repeat::Yearly:   return QStringLiteral("yearly");
-            case Repeat::None:     break;
-        }
-        return QStringLiteral("none");
-    }
+    inline QString repeatKey(Repeat r) { return QLatin1String(kRepeatKeys[r > Repeat::NoRepeat && r < lists::kRepeats ? r : 0]); }
 
     inline std::optional<Repeat> repeatFromKey(const QString& key) {
-        if (key == QLatin1String("none"))     return Repeat::None;
-        if (key == QLatin1String("daily"))    return Repeat::Daily;
-        if (key == QLatin1String("weekly"))   return Repeat::Weekly;
-        if (key == QLatin1String("biweekly")) return Repeat::Biweekly;
-        if (key == QLatin1String("monthly"))  return Repeat::Monthly;
-        if (key == QLatin1String("yearly"))   return Repeat::Yearly;
+        for (int r = 0; r < lists::kRepeats; ++r)
+            if (key == QLatin1String(kRepeatKeys[r])) return static_cast<Repeat>(r);
         return std::nullopt;
     }
 
@@ -120,7 +107,7 @@ namespace synapsys::model::events {
         qint64  startMs = 0;        ///< Its first occurrence.
         qint64  endMs = 0;
         bool    allDay = false;
-        Repeat  repeat = Repeat::None;
+        Repeat  repeat = Repeat::NoRepeat;
         qint64  untilMs = 0;        ///< The last occurrence starts no later; 0 for no end.
         QString zone;               ///< Where it repeats from.
         int     colour = 1;
@@ -153,7 +140,7 @@ namespace synapsys::model::events {
             e.startMs = o["start"].toInteger();
             e.endMs = o["end"].toInteger();
             e.allDay = o["allDay"].toBool();
-            e.repeat = repeatFromKey(o["repeat"].toString()).value_or(Repeat::None);
+            e.repeat = repeatFromKey(o["repeat"].toString()).value_or(Repeat::NoRepeat);
             e.untilMs = o["until"].toInteger();
             e.zone = o["zone"].toString().left(kMaxZoneChars);
             e.colour = std::clamp(o["colour"].toInt(1), 0, lists::kColours - 1);
@@ -198,7 +185,7 @@ namespace synapsys::model::events {
         const qint64 length = std::max<qint64>(0, e.endMs - e.startMs);
         auto overlaps = [&](qint64 s) { return s < toMs && (s + length > fromMs || (length == 0 && s >= fromMs)); };
 
-        if (e.repeat == Repeat::None) {
+        if (e.repeat == Repeat::NoRepeat) {
             if (overlaps(e.startMs)) out.append(e.startMs);
             return out;
         }

@@ -5,6 +5,8 @@
  */
 #pragma once
 
+#include "src/model/Reflex.h"
+
 #include <QCoreApplication>
 #include <QHash>
 #include <QJsonArray>
@@ -18,6 +20,9 @@
 #include <functional>
 
 namespace synapsys::ui::reflexes {
+
+    using synapsys::model::reflex::Trigger;
+    using synapsys::model::reflex::StepKind;
 
     /** @return A string of these pages, translated. */
     inline QString text(const char* key) {
@@ -62,10 +67,7 @@ namespace synapsys::ui::reflexes {
     }
 
     /** @return Whether a reflex is set off by a person using it: a command or an action. */
-    inline bool isUsed(const QString& triggerKind) {
-        return triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action")
-            || triggerKind == QLatin1String("member_action");
-    }
+    inline bool isUsed(Trigger t) { return t == Trigger::Command || t == Trigger::MessageAction || t == Trigger::MemberAction; }
 
     /** @return Whether a name is a command's or an option's: lower case letters, digits, - and _. */
     bool isCommandName(const QString& name);
@@ -82,10 +84,10 @@ namespace synapsys::ui::reflexes {
     QPixmap personaPixmap(const QString& base64, int size, qreal ratio);
 
     /** @return The glyph for what sets a reflex off. */
-    Glyph triggerGlyph(const QString& triggerKind);
+    Glyph triggerGlyph(Trigger trigger);
 
     /** @return The words for what sets it off, as the list's kind chip says it. */
-    QString kindLabel(const QString& triggerKind);
+    QString kindLabel(Trigger trigger);
 
     /** @brief A command's option, as the editor and the values panel need it. */
     struct OptionInfo {
@@ -93,12 +95,7 @@ namespace synapsys::ui::reflexes {
         QString type;   ///< text, number, member, role, channel, choice, yesno
     };
 
-    /** @brief A saved value, as the editor offers it. */
-    /**
-     * @brief A button laid out as a card, as tall as what its layout holds at the width it has.
-     *
-     * A plain QPushButton sizes to its own text and never asks its layout, so words in it get cut off.
-     */
+    /** @brief A button laid out as a card, as tall as its layout at its width: a plain QPushButton sizes to its own text and cuts words off. */
     class CardButton : public QPushButton {
     public:
         /** @brief As wide as there is room for, down to what its words need; as tall as they then are. */
@@ -116,6 +113,7 @@ namespace synapsys::ui::reflexes {
         }
     };
 
+    /** @brief A saved value, as the editor offers it. */
     struct SavedValueInfo {
         QString id;
         QString key;
@@ -123,44 +121,32 @@ namespace synapsys::ui::reflexes {
         bool perMember = true;
     };
 
-    /** @return Whether a trigger has a member a run is about: all but a schedule. */
     /** @return Whether a member's message sets it off, as protection counts them: a flood, mentions, a link. */
-    inline bool countsMessages(const QString& triggerKind) {
-        return triggerKind == QLatin1String("flood") || triggerKind == QLatin1String("mentions") || triggerKind == QLatin1String("new_links");
-    }
+    inline bool countsMessages(Trigger t) { return t == Trigger::Flood || t == Trigger::Mentions || t == Trigger::NewLinks; }
 
-    inline bool hasMember(const QString& triggerKind) {
-        return triggerKind != QLatin1String("schedule") && triggerKind != QLatin1String("join_wave") && triggerKind != QLatin1String("event_soon");
-    }
+    /** @return Whether a member's message or reaction sets it off. */
+    inline bool listens(Trigger t) { return t == Trigger::Message || t == Trigger::Reaction || countsMessages(t); }
+
+    /** @return Whether a trigger has a member a run is about: all but a schedule, a join wave and an event soon. */
+    inline bool hasMember(Trigger t) { return t != Trigger::Schedule && t != Trigger::JoinWave && t != Trigger::EventSoon; }
+
+    /** @return Whether a role given or taken, by hand or picked in a Roles channel, sets it off. */
+    inline bool isRoleChange(Trigger t) { return t == Trigger::RoleGiven || t == Trigger::RoleTaken || t == Trigger::RolePicked || t == Trigger::RoleDropped; }
 
     /** @return Whether a member picking or dropping a role in a Roles channel sets it off. */
-    inline bool isPick(const QString& triggerKind) {
-        return triggerKind == QLatin1String("role_picked") || triggerKind == QLatin1String("role_dropped");
-    }
+    inline bool isPick(Trigger t) { return t == Trigger::RolePicked || t == Trigger::RoleDropped; }
 
     /** @return Whether a list item added, moved or done sets it off. */
-    inline bool isListItem(const QString& triggerKind) {
-        return triggerKind == QLatin1String("list_item_added") || triggerKind == QLatin1String("list_item_moved")
-            || triggerKind == QLatin1String("list_item_done");
-    }
+    inline bool isListItem(Trigger t) { return t == Trigger::ListItemAdded || t == Trigger::ListItemMoved || t == Trigger::ListItemDone; }
 
     /** @return Whether someone did what set it off, who can be answered. */
-    inline bool hasUser(const QString& triggerKind) {
-        return isUsed(triggerKind) || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction")
-            || countsMessages(triggerKind);
-    }
+    inline bool hasUser(Trigger t) { return isUsed(t) || listens(t); }
 
     /** @return Whether it happened in a channel. */
-    inline bool hasPlace(const QString& triggerKind) {
-        return triggerKind == QLatin1String("command") || triggerKind == QLatin1String("message_action")
-            || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction") || countsMessages(triggerKind);
-    }
+    inline bool hasPlace(Trigger t) { return t == Trigger::Command || t == Trigger::MessageAction || listens(t); }
 
     /** @return Whether a message is what it is about. */
-    inline bool hasMessage(const QString& triggerKind) {
-        return triggerKind == QLatin1String("message_action") || triggerKind == QLatin1String("message") || triggerKind == QLatin1String("reaction")
-            || countsMessages(triggerKind);
-    }
+    inline bool hasMessage(Trigger t) { return t == Trigger::MessageAction || listens(t); }
 
     /** @brief Names things by id, for sentences about a reflex. */
     struct Names {
@@ -191,9 +177,8 @@ namespace synapsys::ui::reflexes {
         QString example;   ///< As the values panel says it beside the chip.
     };
 
-    /** @return The values a reflex set off by @p triggerKind, with these options, can use, by group heading. */
-    /** @brief @p formQuestions: The questions of the forms its steps ask with, the most; -1 for none. */
-    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options = {},
+    /** @return The values a reflex set off by @p trigger can use, by group heading; @p formQuestions the most its forms ask, -1 for none. */
+    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(Trigger trigger, const QVector<OptionInfo>& options = {},
                                                             const QVector<SavedValueInfo>& saved = {}, int formQuestions = -1,
                                                             bool presser = false, bool madeChannel = false);
 
@@ -221,13 +206,6 @@ namespace synapsys::ui::reflexes {
     /** @return Why a command or an action was refused, in words; @p option the option it is about. */
     QString useErrorText(const QString& error, const QString& option, int retryAfterSeconds);
 
-    /**
-     * @brief A value's chip as a picture, for the text box and the values panel alike.
-     * @param label What it says.
-     * @param font The text's font; the chip is a little smaller.
-     * @param ratio Device pixel ratio.
-     * @param inText Drawn for a line of text set in @p font, mid-aligned: its label on that
-     *               line's baseline. Otherwise the label sits in the middle of the picture.
-     */
+    /** @brief A value's chip as a picture, a little smaller than @p font; @p inText puts its label on a text line's baseline, else mid-picture. */
     QPixmap valueChip(const QString& label, const QFont& font, qreal ratio, bool inText = false);
 }

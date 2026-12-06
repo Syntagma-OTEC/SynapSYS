@@ -598,10 +598,10 @@ bool ChannelCalendarSource::fillPanel(const QString& eventId, qint64, EventPanel
     switch (e.info.repeat) {
         case events::Repeat::Daily:    byline << text("label.calendarRepeatsDaily"); break;
         case events::Repeat::Weekly:   byline << text("label.calendarRepeatsWeekly"); break;
-        case events::Repeat::Biweekly: byline << text("label.calendarRepeatsBiweekly"); break;
+        case events::Repeat::Fortnightly: byline << text("label.calendarRepeatsBiweekly"); break;
         case events::Repeat::Monthly:  byline << text("label.calendarRepeatsMonthly"); break;
         case events::Repeat::Yearly:   byline << text("label.calendarRepeatsYearly"); break;
-        case events::Repeat::None:     break;
+        case events::Repeat::NoRepeat:     break;
     }
     d.byline = byline.join(QStringLiteral(" · "));
 
@@ -784,7 +784,7 @@ namespace {
         request["repeat"] = events::repeatKey(v.repeat);
         request["zone"] = zoneId;
         request["colour"] = v.colour;
-        if (v.repeat != events::Repeat::None && v.until.isValid())
+        if (v.repeat != events::Repeat::NoRepeat && v.until.isValid())
             request["until"] = std::max(start, QDateTime(v.until.addDays(1), QTime(0, 0), zone).toMSecsSinceEpoch() - 1);
         if (v.placeChannelId != 0) request["placeChannelId"] = QString::number(v.placeChannelId);
         if (v.placeChannelId != 0 && v.placeRoomId != 0) request["placeRoomId"] = QString::number(v.placeRoomId);
@@ -922,7 +922,7 @@ void ChannelCalendarSource::edit(const QString& eventId) {
 QPair<QString, QString> ChannelCalendarSource::deleteQuestion(const QString& eventId) const {
     const auto it = events_.constFind(eventId);
     if (it == events_.constEnd()) return {};
-    const bool repeats = it->info.repeat != events::Repeat::None;
+    const bool repeats = it->info.repeat != events::Repeat::NoRepeat;
     return { text("dialog.calendarDelete.title"), text(repeats ? "label.calendarDeleteSeries" : "label.calendarDeleteBody").arg(it->title) };
 }
 
@@ -1224,12 +1224,12 @@ void ChannelCalendarSource::showImport() {
         switch (e.repeat) {
             case events::Repeat::Daily:    row.when += QStringLiteral(" · ") + text("label.calendarRepeatsDaily"); break;
             case events::Repeat::Weekly:   row.when += QStringLiteral(" · ") + text("label.calendarRepeatsWeekly"); break;
-            case events::Repeat::Biweekly: row.when += QStringLiteral(" · ") + text("label.calendarRepeatsBiweekly"); break;
+            case events::Repeat::Fortnightly: row.when += QStringLiteral(" · ") + text("label.calendarRepeatsBiweekly"); break;
             case events::Repeat::Monthly:  row.when += QStringLiteral(" · ") + text("label.calendarRepeatsMonthly"); break;
             case events::Repeat::Yearly:   row.when += QStringLiteral(" · ") + text("label.calendarRepeatsYearly"); break;
-            case events::Repeat::None:     break;
+            case events::Repeat::NoRepeat:     break;
         }
-        if (e.repeat != events::Repeat::None && e.until.isValid())
+        if (e.repeat != events::Repeat::NoRepeat && e.until.isValid())
             row.when += QLatin1Char(' ') + text("label.icsUntil").arg(DateTimeFormat::instance().formatDate(e.until));
 
         // What is amiss: already there, or something the file had that is not kept.

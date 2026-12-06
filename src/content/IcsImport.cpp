@@ -243,7 +243,7 @@ namespace {
 
     /** @brief What a rule comes to here: how often, until when, and whether any of it is lost. */
     struct Repeating {
-        ev::Repeat repeat = ev::Repeat::None;
+        ev::Repeat repeat = ev::Repeat::NoRepeat;
         QDate until;
         bool dropped = false;
     };
@@ -252,11 +252,11 @@ namespace {
         Repeating out;
 
         // Only the plain ones: every day, week, two weeks or month, on the day it starts.
-        ev::Repeat repeat = ev::Repeat::None;
+        ev::Repeat repeat = ev::Repeat::NoRepeat;
         if (rule.freq == QLatin1String("DAILY") && rule.interval == 1 && rule.byDay.isEmpty() && rule.byMonthDay.isEmpty()) repeat = ev::Repeat::Daily;
         else if (rule.freq == QLatin1String("WEEKLY") && (rule.interval == 1 || rule.interval == 2) && rule.byMonthDay.isEmpty()
                  && (rule.byDay.isEmpty() || (rule.byDay.size() == 1 && rule.byDay.first() == dayCode(first))))
-            repeat = rule.interval == 2 ? ev::Repeat::Biweekly : ev::Repeat::Weekly;
+            repeat = rule.interval == 2 ? ev::Repeat::Fortnightly : ev::Repeat::Weekly;
         else if (rule.freq == QLatin1String("MONTHLY") && rule.interval == 1 && rule.byDay.isEmpty()
                  && (rule.byMonthDay.isEmpty() || rule.byMonthDay == QString::number(first.day())))
             repeat = ev::Repeat::Monthly;
@@ -266,9 +266,9 @@ namespace {
             repeat = ev::Repeat::Yearly;
 
         // A month named, only for every year: anything else with one is not honoured here.
-        if (!rule.byMonth.isEmpty() && repeat != ev::Repeat::Yearly) repeat = ev::Repeat::None;
+        if (!rule.byMonth.isEmpty() && repeat != ev::Repeat::Yearly) repeat = ev::Repeat::NoRepeat;
 
-        if (rule.other || repeat == ev::Repeat::None) {
+        if (rule.other || repeat == ev::Repeat::NoRepeat) {
             out.dropped = true;
             return out;
         }
@@ -283,7 +283,7 @@ namespace {
             w = parseWhen(p);
             if (!w.valid) {
                 out.dropped = true;
-                out.repeat = ev::Repeat::None;
+                out.repeat = ev::Repeat::NoRepeat;
                 return out;
             }
             last = w.date;
@@ -293,10 +293,10 @@ namespace {
             switch (repeat) {
                 case ev::Repeat::Daily:    last = first.addDays(n); break;
                 case ev::Repeat::Weekly:   last = first.addDays(n * 7); break;
-                case ev::Repeat::Biweekly: last = first.addDays(n * 14); break;
+                case ev::Repeat::Fortnightly: last = first.addDays(n * 14); break;
                 case ev::Repeat::Monthly:  last = first.addMonths(static_cast<int>(std::min<qint64>(n, 12000))); break;
                 case ev::Repeat::Yearly:   last = first.addYears(static_cast<int>(std::min<qint64>(n, 1000))); break;
-                case ev::Repeat::None:     break;
+                case ev::Repeat::NoRepeat:     break;
             }
         }
 
@@ -388,8 +388,8 @@ namespace {
             e.repeat = r.repeat;
             e.until = r.until;
             if (r.dropped) e.notes |= NoteRepeatDropped;
-            if (r.repeat != ev::Repeat::None && f.datesLeftOut) e.notes |= NoteDatesLeftOut;
-            if (r.repeat != ev::Repeat::None && zone.isValid() && !e.allDay) e.zone = QString::fromUtf8(zone.id());
+            if (r.repeat != ev::Repeat::NoRepeat && f.datesLeftOut) e.notes |= NoteDatesLeftOut;
+            if (r.repeat != ev::Repeat::NoRepeat && zone.isValid() && !e.allDay) e.zone = QString::fromUtf8(zone.id());
         }
 
         *out = e;

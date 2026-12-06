@@ -40,7 +40,7 @@ namespace synapsys::ui::reflexes {
         Names names;
         model::NamedIds postChannels;   ///< Where it may post: channels shown as their messages.
         model::NamedIds chatChannels;   ///< Where a command can be used: channels with a composer.
-        QString trigger;                                 ///< What sets it off.
+        Trigger trigger = Trigger::Unknown;              ///< What sets it off.
         QVector<OptionInfo> options;                     ///< A command's options.
         QVector<SavedValueInfo> saved;                   ///< The saved values there are.
         model::NamedIds calendars;      ///< Calendars, lists and forums: where those steps make things.
@@ -330,7 +330,7 @@ namespace synapsys::ui::reflexes {
         QJsonObject form_;                          ///< Ask with a form: the questions, as edited in the app's form builder.
 
         EditorContext* ctx_;
-        QString kind_;
+        StepKind kind_;
         int depth_ = 0;
         QLabel* number_ = nullptr;
         QComboBox* channel_ = nullptr;

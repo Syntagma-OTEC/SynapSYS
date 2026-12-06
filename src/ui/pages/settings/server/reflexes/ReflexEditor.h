@@ -151,7 +151,7 @@ private:
     QJsonObject definition() const;
 
     /** @return The trigger kind as saved: an action is on messages or on members. */
-    QString triggerKind() const;
+    synapsys::ui::reflexes::Trigger triggerKind() const;
 
     /** @brief A condition's row in ONLY IF, with an X. */
     void addCondition(const QJsonObject& condition);

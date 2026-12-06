@@ -42,7 +42,7 @@ namespace synapsys::utils::ics {
         QDateTime start;              ///< In this device's time; for one all day, midnight of its first day.
         QDateTime end;                ///< For one all day, midnight of the day after its last.
         bool allDay = false;
-        synapsys::model::events::Repeat repeat = synapsys::model::events::Repeat::None;
+        synapsys::model::events::Repeat repeat = synapsys::model::events::Repeat::NoRepeat;
         QDate until;                  ///< Its last day; invalid for no end.
         QString zone;                 ///< Where its repeats are counted, when the file said and it is known; else empty.
         unsigned notes = 0;           ///< Note bits.

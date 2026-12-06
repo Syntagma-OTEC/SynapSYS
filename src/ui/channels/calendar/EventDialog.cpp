@@ -119,8 +119,8 @@ EventDialog::EventDialog(const Choices& choices, const Values& start, bool editi
     repeatRow->setSpacing(8);
     repeat_ = new QComboBox(this);
     const QVector<QPair<events::Repeat, const char*>> repeats = {
-        { events::Repeat::None, "label.repeatNone" }, { events::Repeat::Daily, "label.repeatDaily" },
-        { events::Repeat::Weekly, "label.repeatWeekly" }, { events::Repeat::Biweekly, "label.repeatBiweekly" },
+        { events::Repeat::NoRepeat, "label.repeatNone" }, { events::Repeat::Daily, "label.repeatDaily" },
+        { events::Repeat::Weekly, "label.repeatWeekly" }, { events::Repeat::Fortnightly, "label.repeatBiweekly" },
         { events::Repeat::Monthly, "label.repeatMonthly" } };
     for (const auto& [r, key] : repeats) repeat_->addItem(text(key), static_cast<int>(r));
     // Every year, as birthdays come: My calendar's alone, no server keeps it.
@@ -300,7 +300,7 @@ void EventDialog::refresh() {
     startTime_->setVisible(!allDay);
     endTime_->setVisible(!allDay);
 
-    const bool repeats = repeat_->currentData().toInt() != static_cast<int>(events::Repeat::None);
+    const bool repeats = repeat_->currentData().toInt() != static_cast<int>(events::Repeat::NoRepeat);
     hasUntil_->setVisible(repeats);
     until_->setVisible(repeats && hasUntil_->isChecked());
 
@@ -334,7 +334,7 @@ EventDialog::Values EventDialog::values() const {
     }
 
     v.repeat = static_cast<events::Repeat>(repeat_->currentData().toInt());
-    if (v.repeat != events::Repeat::None && hasUntil_->isChecked()) v.until = until_->date();
+    if (v.repeat != events::Repeat::NoRepeat && hasUntil_->isChecked()) v.until = until_->date();
 
     v.colour = colour_->currentData().toInt();
     v.questions = words_;

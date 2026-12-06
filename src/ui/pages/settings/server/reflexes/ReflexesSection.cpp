@@ -59,6 +59,8 @@ namespace {
     private:
         std::function<void()> open_;
     };
+
+    rx::Trigger triggerOf(const QJsonObject& r) { return synapsys::model::reflex::triggerOf(r.value("trigger").toObject().value("kind").toString()); }
 }
 
 ReflexesSection::ReflexesSection(QStandardItemModel* channels, synapsys::session::ClientSession* session, QWidget* parent)
@@ -445,19 +447,18 @@ void ReflexesSection::onList(const QJsonArray& reflexes, bool pausedAll, int lim
     pausedBanner_->setVisible(pausedAll_);
 
     // Counted by what sets them off, as the filters split them.
-    int events = 0, commands = 0, actions = 0;
+    int events = 0, commands = 0, actions = 0, schedules = 0;
     for (const QJsonValue& v : reflexes_) {
-        const QString kind = v.toObject().value("trigger").toObject().value("kind").toString();
-        if (kind == QLatin1String("command")) ++commands;
+        const rx::Trigger kind = triggerOf(v.toObject());
+        if (kind == rx::Trigger::Command) ++commands;
         else if (rx::isUsed(kind)) ++actions;
         else ++events;
+        schedules += kind == rx::Trigger::Schedule;
     }
 
     allChip_->setText(rx::text("filter.all").arg(reflexes_.size()));
     eventsChip_->setText(rx::text("filter.events").arg(events));
     commandsChip_->setText(rx::text("filter.commands").arg(commands));
-    int schedules = 0;
-    for (const QJsonValue& v : reflexes_) schedules += v.toObject().value("trigger").toObject().value("kind").toString() == QLatin1String("schedule");
     schedulesChip_->setText(rx::text("filter.schedules").arg(schedules));
     if (!tabButtons_.isEmpty()) tabButtons_[0]->setText(rx::text("tab.reflexes").arg(reflexes_.size()));
     actionsChip_->setText(rx::text("filter.actions").arg(actions));
@@ -480,8 +481,7 @@ void ReflexesSection::showRows() {
         const QString id = r.value("id").toString();
         const QString name = r.value("name").toString().isEmpty() ? rx::text("label.unnamedReflex") : r.value("name").toString();
         const QString what = rx::summaryLine(r, named);
-        const QString kind = r.value("trigger").toObject().value("kind").toString();
-        const bool schedule = kind == QLatin1String("schedule");
+        const rx::Trigger kind = triggerOf(r);
 
         auto* row = new ReflexRow([this, id] { openReflex(id); }, rows_);
         const QString pause = rx::pauseText(r, named);
@@ -536,7 +536,7 @@ void ReflexesSection::showRows() {
         h->addLayout(middle, 1);
 
         // A schedule runs now at a press, and says when it runs next.
-        if (schedule && r.value("enabled").toBool()) {
+        if (kind == rx::Trigger::Schedule && r.value("enabled").toBool()) {
             auto* now = new QPushButton(rx::text("button.runNow"), row);
             now->setObjectName(QStringLiteral("reflexSmallButton"));
             now->setCursor(Qt::PointingHandCursor);
@@ -575,8 +575,7 @@ void ReflexesSection::filterRows() {
         if (!listed.row) continue;
 
         // By its name or what it does, and only those of the kind the filter shows.
-        const bool command = listed.kind == QLatin1String("command"), action = !command && rx::isUsed(listed.kind);
-        const bool schedule = listed.kind == QLatin1String("schedule");
+        const bool command = listed.kind == rx::Trigger::Command, action = !command && rx::isUsed(listed.kind), schedule = listed.kind == rx::Trigger::Schedule;
         const bool found = wanted.isEmpty() || listed.name.contains(wanted, Qt::CaseInsensitive) || listed.what.contains(wanted, Qt::CaseInsensitive);
         const bool kindShown = !((eventsChip_->isChecked() && (command || action || schedule)) || (commandsChip_->isChecked() && !command)
                                  || (actionsChip_->isChecked() && !action) || (schedulesChip_->isChecked() && !schedule));

@@ -84,7 +84,7 @@ namespace synapsys::ui::reflexes {
 
     void StepCard::buildMore(const QJsonObject& step, QVBoxLayout* middle) {
         const auto changed = [this] { if (ctx_->changed) ctx_->changed(); };
-        const QString kind = kind_;
+        const StepKind kind = kind_;
         FieldGrid* grid = grid_;
 
         // A template box with values, as a message's; the grid gives it its height.
@@ -119,7 +119,7 @@ namespace synapsys::ui::reflexes {
             return select;
         };
 
-        if (kind == QLatin1String("mark")) {
+        if (kind == StepKind::Mark) {
             setHead(Glyph::Check, text("title.mark"));
             ReflexValueEdit* note = valueBox(step.value("text").toString(), text("field.note"));
             grid->addField(text("field.note"), note, true);
@@ -127,7 +127,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("ask_form")) {
+        if (kind == StepKind::AskForm) {
             // The app's own form builder writes the questions; the title is the reflex's.
             setHead(Glyph::Form, text("title.askForm"));
             auto* title = new QLineEdit(step.value("title").toString(), this);
@@ -186,7 +186,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("slow_mode")) {
+        if (kind == StepKind::SlowMode) {
             setHead(Glyph::Clock, text("title.slowMode"));
             QComboBox* seconds = picker(this);
             for (int s : kSlowModes) seconds->addItem(s == 0 ? text("slow.off") : TimeText::length(s), s);
@@ -210,7 +210,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("lock")) {
+        if (kind == StepKind::Lock) {
             setHead(Glyph::Lock, text("title.lock"));
             QComboBox* action = picker(this);
             action->addItem(text("step.lock"), true);
@@ -279,7 +279,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("pause_invites")) {
+        if (kind == StepKind::PauseInvites) {
             setHead(Glyph::Shield, text("title.pauseInvites"));
             QComboBox* minutes = picker(this);
             minutes->addItem(text("step.resumeInvites"), 0);
@@ -291,7 +291,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("delete")) {
+        if (kind == StepKind::Delete) {
             if (step.value("what").toString() != QLatin1String("recent")) {
                 setHead(Glyph::Trash, text("title.deleteMessage"));
                 auto* note = new QLabel(text("step.deleteMessage"), this);
@@ -322,7 +322,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("create_thread")) {
+        if (kind == StepKind::CreateThread) {
             setHead(Glyph::Thread, text("title.createThread"));
             channel_ = picker(this);
             if (hasMessage(ctx_->trigger)) channel_->addItem(text("step.onTheMessage"), QString());
@@ -378,7 +378,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("create_poll")) {
+        if (kind == StepKind::CreatePoll) {
             setHead(Glyph::Check, text("title.createPoll"));
             channel_ = picker(this);
             channelsOf_ = &ctx_->chatChannels;
@@ -429,7 +429,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("create_event")) {
+        if (kind == StepKind::CreateEvent) {
             setHead(Glyph::Calendar, text("title.createEvent"));
             channel_ = picker(this);
             channelsOf_ = &ctx_->calendars;
@@ -453,9 +453,9 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("lock_thread") || kind == QLatin1String("archive_thread")) {
+        if (kind == StepKind::LockThread || kind == StepKind::ArchiveThread) {
             // The thread it happened in: locked or archived, or opened again.
-            const bool archive = kind == QLatin1String("archive_thread");
+            const bool archive = kind == StepKind::ArchiveThread;
             const QString flag = archive ? QStringLiteral("archived") : QStringLiteral("locked");
             setHead(Glyph::Thread, text(archive ? "title.archiveThread" : "title.lockThread"));
             QComboBox* action = picker(this);
@@ -468,11 +468,11 @@ namespace synapsys::ui::reflexes {
             note->setWordWrap(true);
             grid->addWidget(note, true);
             connect(action, qOverload<int>(&QComboBox::currentIndexChanged), this, changed);
-            reader_ = [action, kind, flag] { return QJsonObject{ {"kind", kind}, {flag, action->currentData().toBool()} }; };
+            reader_ = [action, kind, flag] { return QJsonObject{ {"kind", keyOf(kind)}, {flag, action->currentData().toBool()} }; };
             return;
         }
 
-        if (kind == QLatin1String("move_list_item")) {
+        if (kind == StepKind::MoveListItem) {
             // The item that set it off, to a column of its list: that list's columns, asked for.
             setHead(Glyph::List, text("title.moveListItem"));
             auto* column = picker(this);
@@ -498,8 +498,8 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("create_list_item") || kind == QLatin1String("create_forum_post")) {
-            const bool forum = kind == QLatin1String("create_forum_post");
+        if (kind == StepKind::CreateListItem || kind == StepKind::CreateForumPost) {
+            const bool forum = kind == StepKind::CreateForumPost;
             setHead(forum ? Glyph::Thread : Glyph::List, text(forum ? "title.createForumPost" : "title.createListItem"));
             channel_ = picker(this);
             channelsOf_ = forum ? &ctx_->forums : &ctx_->lists;
@@ -515,14 +515,14 @@ namespace synapsys::ui::reflexes {
             }
 
             reader_ = [this, kind, title, body] {
-                QJsonObject o{ {"kind", kind}, {"channel", channel_->currentData().toString()}, {"title", title->templateText()} };
+                QJsonObject o{ {"kind", keyOf(kind)}, {"channel", channel_->currentData().toString()}, {"title", title->templateText()} };
                 if (body) o["text"] = body->templateText();
                 return o;
             };
             return;
         }
 
-        if (kind == QLatin1String("create_channel")) {
+        if (kind == StepKind::CreateChannel) {
             setHead(Glyph::Thread, text("title.createChannel"));
             ReflexValueEdit* name = valueBox(step.value("name").toString(), text("step.fieldName"));
             grid->addField(text("step.fieldName"), name, true);
@@ -586,7 +586,7 @@ namespace synapsys::ui::reflexes {
             return;
         }
 
-        if (kind == QLatin1String("delete_channel")) {
+        if (kind == StepKind::DeleteChannel) {
             setHead(Glyph::Trash, text("title.deleteChannel"));
             QComboBox* where = picker(this);
             if (hasPlace(ctx_->trigger) || ctx_->inButton) where->addItem(text("step.channelHere"), QStringLiteral("here"));
@@ -611,7 +611,7 @@ namespace synapsys::ui::reflexes {
 
         // A kind this client doesn't know: kept as it came, so saving it changes nothing.
         // The kind is the server's word: shown plain, cleaned, and cut short.
-        setHead(Glyph::Bolt, text("step.unknown").arg(synapsys::text::displayName(kind, 40)));
+        setHead(Glyph::Bolt, text("step.unknown").arg(synapsys::text::displayName(step.value("kind").toString(), 40)));
         Q_UNUSED(middle);
         reader_ = [step] { return step; };
     }

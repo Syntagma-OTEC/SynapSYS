@@ -27,7 +27,7 @@ namespace synapsys::utils::ics {
         qint64  endMs = 0;
         bool    allDay = false;
         QString zone;           ///< Where its whole days and repeats are counted.
-        synapsys::model::events::Repeat repeat = synapsys::model::events::Repeat::None;
+        synapsys::model::events::Repeat repeat = synapsys::model::events::Repeat::NoRepeat;
         qint64  untilMs = 0;
     };
 

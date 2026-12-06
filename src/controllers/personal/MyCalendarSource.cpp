@@ -261,10 +261,10 @@ QString MyCalendarSource::bylineOf(const PersonalCalendar::Event& e) const {
     switch (e.repeat) {
         case ev::Repeat::Daily:    byline << calendarText("label.calendarRepeatsDaily"); break;
         case ev::Repeat::Weekly:   byline << calendarText("label.calendarRepeatsWeekly"); break;
-        case ev::Repeat::Biweekly: byline << calendarText("label.calendarRepeatsBiweekly"); break;
+        case ev::Repeat::Fortnightly: byline << calendarText("label.calendarRepeatsBiweekly"); break;
         case ev::Repeat::Monthly:  byline << calendarText("label.calendarRepeatsMonthly"); break;
         case ev::Repeat::Yearly:   byline << calendarText("label.calendarRepeatsYearly"); break;
-        case ev::Repeat::None:     byline << text("label.doesNotRepeat"); break;
+        case ev::Repeat::NoRepeat:     byline << text("label.doesNotRepeat"); break;
     }
     return byline.join(QStringLiteral(" · "));
 }
@@ -492,7 +492,7 @@ void MyCalendarSource::save(const QString& id, const EventDialog::Values& v) {
         e.endMs = v.end.toMSecsSinceEpoch();
     }
     e.repeat = v.repeat;
-    e.untilMs = v.repeat != ev::Repeat::None && v.until.isValid()
+    e.untilMs = v.repeat != ev::Repeat::NoRepeat && v.until.isValid()
                     ? QDateTime(v.until, QTime(23, 59, 59, 999), zone).toMSecsSinceEpoch() : 0;
     e.colour = v.colour;
     e.reminder = v.reminder;
@@ -660,14 +660,14 @@ void MyCalendarSource::importPath(const QString& path) {
         e.startMs = in.allDay ? QDateTime(in.start.date(), QTime(0, 0), where).toMSecsSinceEpoch() : in.start.toMSecsSinceEpoch();
         e.endMs = in.allDay ? QDateTime(in.end.date(), QTime(0, 0), where).toMSecsSinceEpoch() : in.end.toMSecsSinceEpoch();
         e.repeat = in.repeat;
-        e.untilMs = in.repeat != ev::Repeat::None && in.until.isValid() ? QDateTime(in.until, QTime(23, 59, 59, 999), where).toMSecsSinceEpoch() : 0;
+        e.untilMs = in.repeat != ev::Repeat::NoRepeat && in.until.isValid() ? QDateTime(in.until, QTime(23, 59, 59, 999), where).toMSecsSinceEpoch() : 0;
         e.reminder = -1;
         made.append(e);
 
         IcsImportDialog::Row row;
         row.title = e.title;
         row.when = CalendarView::whenText(e.info(), e.startMs);
-        if (e.repeat != ev::Repeat::None) {
+        if (e.repeat != ev::Repeat::NoRepeat) {
             PersonalCalendar::Event repeating;
             repeating.repeat = e.repeat;
             row.when += QStringLiteral(" · ") + bylineOf(repeating);

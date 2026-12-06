@@ -293,11 +293,11 @@ namespace synapsys::ui::reflexes {
         combo->clear();
 
         // A command's member is whoever used it, as a message's and a reaction's is: offered once, as them.
-        if (ctx.trigger != QLatin1String("command") && ctx.trigger != QLatin1String("message") && ctx.trigger != QLatin1String("reaction")
+        if (ctx.trigger != Trigger::Command && ctx.trigger != Trigger::Message && ctx.trigger != Trigger::Reaction
             && !countsMessages(ctx.trigger) && hasMember(ctx.trigger)) {
-            const char* member = ctx.trigger == QLatin1String("message_action") ? "subject.author"
-                               : ctx.trigger == QLatin1String("member_action")  ? "subject.picked"
-                                                                                : "subject.member";
+            const char* member = ctx.trigger == Trigger::MessageAction ? "subject.author"
+                               : ctx.trigger == Trigger::MemberAction  ? "subject.picked"
+                                                                       : "subject.member";
             combo->addItem(text(member), QStringLiteral("member"));
         }
 
@@ -307,11 +307,11 @@ namespace synapsys::ui::reflexes {
         } else if (!hasMember(ctx.trigger)) {
             return;
         } else if (hasUser(ctx.trigger)) {
-            combo->addItem(text(ctx.trigger == QLatin1String("message") || countsMessages(ctx.trigger) ? "subject.author"
-                                : ctx.trigger == QLatin1String("reaction") ? "subject.reactor" : "subject.user"),
+            combo->addItem(text(ctx.trigger == Trigger::Message || countsMessages(ctx.trigger) ? "subject.author"
+                                : ctx.trigger == Trigger::Reaction ? "subject.reactor" : "subject.user"),
                            QStringLiteral("user"));
         }
-        if (ctx.trigger == QLatin1String("command"))
+        if (ctx.trigger == Trigger::Command)
             for (const OptionInfo& o : ctx.options)
                 if (o.type == QLatin1String("member") && !o.name.isEmpty())
                     combo->addItem(text("value.option").arg(o.name), QStringLiteral("option.") + o.name);
@@ -469,7 +469,7 @@ namespace synapsys::ui::reflexes {
             grid->addField(text("field.comparedWith"), operand_);
             connect(operand_, &QLineEdit::textEdited, this, &ConditionRow::changed);
         } else if (about == QLatin1String("channel")) {
-            const auto channels = ctx_->trigger == QLatin1String("message_action") ? ctx_->postChannels : ctx_->chatChannels;
+            const auto channels = ctx_->trigger == Trigger::MessageAction ? ctx_->postChannels : ctx_->chatChannels;
             const Names names = ctx_->names;
             channels_ = new RoleSelect([channels] { return channels; },
                                        [names](quint64 id) { return names.channel ? names.channel(id) : QString(); }, this);
@@ -876,7 +876,7 @@ namespace synapsys::ui::reflexes {
     }
 
     StepCard::StepCard(EditorContext* ctx, const QJsonObject& step, int depth, StepList* list)
-        : QFrame(list), ctx_(ctx), kind_(step.value("kind").toString()), depth_(depth) {
+        : QFrame(list), ctx_(ctx), kind_(model::reflex::stepOf(step.value("kind").toString())), depth_(depth) {
         setObjectName(QStringLiteral("reflexStep"));
         setProperty("nested", depth > 0);
 
@@ -906,8 +906,8 @@ namespace synapsys::ui::reflexes {
         middle->addWidget(grid_);
         const auto changed = [this] { if (ctx_->changed) ctx_->changed(); };
 
-        if (kind_ == QLatin1String("post") || kind_ == QLatin1String("reply")) {
-            if (kind_ == QLatin1String("post")) {
+        if (kind_ == StepKind::Post || kind_ == StepKind::Reply) {
+            if (kind_ == StepKind::Post) {
                 setHead(Glyph::Message, text("title.post"));
                 channel_ = picker(this);
                 channelsOf_ = &ctx_->postChannels;
@@ -918,7 +918,7 @@ namespace synapsys::ui::reflexes {
                 setHead(Glyph::Reply, text("title.reply"));
                 to_ = picker(this);
                 to_->addItem(text("reply.toUser"), QStringLiteral("user"));
-                if (ctx_->trigger != QLatin1String("member_action")) to_->addItem(text("reply.inChannel"), QStringLiteral("channel"));
+                if (ctx_->trigger != Trigger::MemberAction) to_->addItem(text("reply.inChannel"), QStringLiteral("channel"));
                 choose(to_, step.value("to").toString(QStringLiteral("user")));
                 grid_->addField(text("field.to"), to_);
             }
@@ -942,13 +942,13 @@ namespace synapsys::ui::reflexes {
             } else {
                 look_->setButtonsAllowed(true);
             }
-        } else if (kind_ == QLatin1String("if")) {
+        } else if (kind_ == StepKind::If) {
             setHead(Glyph::Branch, text("title.if"));
             condition_ = new ConditionRow(ctx_, step.value("condition").toObject(), this);
             grid_->addWidget(condition_, true);
             connect(condition_, &ConditionRow::changed, this, changed);
             buildBranches(step, middle);
-        } else if (kind_ == QLatin1String("wait")) {
+        } else if (kind_ == StepKind::Wait) {
             // As long as the step says, or as a number option of the command says, in minutes, hours or days.
             setHead(Glyph::Clock, text("title.wait"));
             waitFrom_ = picker(this);
@@ -980,8 +980,8 @@ namespace synapsys::ui::reflexes {
             shown();
             connect(waitFrom_, qOverload<int>(&QComboBox::currentIndexChanged), this, shown);
             connect(amount_, &QLineEdit::textEdited, this, changed);
-        } else if (kind_ == QLatin1String("change_value") || kind_ == QLatin1String("add_line")) {
-            const bool change = kind_ == QLatin1String("change_value");
+        } else if (kind_ == StepKind::ChangeValue || kind_ == StepKind::AddLine) {
+            const bool change = kind_ == StepKind::ChangeValue;
             setHead(Glyph::Database, text(change ? "title.changeValue" : "title.addLine"));
             value_ = picker(this);
             for (const SavedValueInfo& v : ctx_->saved)
@@ -1017,7 +1017,7 @@ namespace synapsys::ui::reflexes {
                 connect(lineText_, &QTextEdit::textChanged, this, changed);
                 connect(lineText_, &ReflexValueEdit::focused, this, [this] { if (ctx_->textFocused) ctx_->textFocused(lineText_); });
             }
-        } else if (kind_ == QLatin1String("timeout")) {
+        } else if (kind_ == StepKind::Timeout) {
             setHead(Glyph::Mute, text("title.timeout"));
             target_ = picker(this);
             fillSubjects(target_, *ctx_, step.value("target").toString(QStringLiteral("member")));
@@ -1026,10 +1026,10 @@ namespace synapsys::ui::reflexes {
             for (int seconds : { 60, 300, 600, 3600, 2 * 3600, 86400, 7 * 86400, 28 * 86400 }) duration_->addItem(TimeText::length(seconds), seconds);
             choose(duration_, step.value("seconds").toInt(3600));
             grid_->addField(text("field.for"), duration_);
-        } else if (kind_ != QLatin1String("give_role") && kind_ != QLatin1String("take_role")) {
+        } else if (kind_ != StepKind::GiveRole && kind_ != StepKind::TakeRole) {
             buildMore(step, middle);
         } else {
-            const bool give = kind_ == QLatin1String("give_role");
+            const bool give = kind_ == StepKind::GiveRole;
             setHead(Glyph::Role, text(give ? "title.give" : "title.take"));
             role_ = picker(this);
             fillRoles(role_, *ctx_, step.value("role").toString().toULongLong());
@@ -1131,18 +1131,18 @@ namespace synapsys::ui::reflexes {
 
     QJsonObject StepCard::step() const {
         if (reader_) return reader_();
-        QJsonObject o{ {"kind", kind_} };
-        if (kind_ == QLatin1String("post")) {
+        QJsonObject o{ {"kind", keyOf(kind_)} };
+        if (kind_ == StepKind::Post) {
             const QString where = channel_->currentData().toString();
             if (where.startsWith(QLatin1Char('@'))) o["into"] = where.mid(1);
             else o["channel"] = where;
             words_->write(o);
             look_->write(o);
-        } else if (kind_ == QLatin1String("reply")) {
+        } else if (kind_ == StepKind::Reply) {
             o["to"] = to_->currentData().toString();
             words_->write(o);
             look_->write(o);
-        } else if (kind_ == QLatin1String("wait")) {
+        } else if (kind_ == StepKind::Wait) {
             const QString option = waitFrom_->currentData().toString();
             const int unit = unit_->currentData().toInt();
             if (!option.isEmpty()) {
@@ -1151,7 +1151,7 @@ namespace synapsys::ui::reflexes {
             } else {
                 o["seconds"] = std::clamp(amount_->text().toInt() * unit, 60, kMaxWaitSeconds);
             }
-        } else if (kind_ == QLatin1String("change_value") || kind_ == QLatin1String("add_line")) {
+        } else if (kind_ == StepKind::ChangeValue || kind_ == StepKind::AddLine) {
             o["value"] = value_->currentData().toString();
             bool perMember = true;
             for (const SavedValueInfo& v : ctx_->saved)
@@ -1163,10 +1163,10 @@ namespace synapsys::ui::reflexes {
             } else {
                 o["text"] = lineText_->templateText();
             }
-        } else if (kind_ == QLatin1String("timeout")) {
+        } else if (kind_ == StepKind::Timeout) {
             o["target"] = target_->currentData().toString();
             o["seconds"] = duration_->currentData().toInt();
-        } else if (kind_ == QLatin1String("if")) {
+        } else if (kind_ == StepKind::If) {
             o["condition"] = condition_->condition();
             o["then"] = then_->steps();
             if (!otherwise_->isEmpty()) o["else"] = otherwise_->steps();
@@ -1187,10 +1187,9 @@ namespace synapsys::ui::reflexes {
     }
 
     bool StepCard::handsOutRoles() const {
-        if (kind_ == QLatin1String("give_role") || kind_ == QLatin1String("take_role") || kind_ == QLatin1String("timeout")
-            || kind_ == QLatin1String("slow_mode") || kind_ == QLatin1String("lock") || kind_ == QLatin1String("pause_invites")
-            || kind_ == QLatin1String("delete") || kind_ == QLatin1String("create_channel") || kind_ == QLatin1String("delete_channel"))
-            return true;
+        for (StepKind k : { StepKind::GiveRole, StepKind::TakeRole, StepKind::Timeout, StepKind::SlowMode, StepKind::Lock,
+                            StepKind::PauseInvites, StepKind::Delete, StepKind::CreateChannel, StepKind::DeleteChannel })
+            if (kind_ == k) return true;
         return (then_ && then_->handsOutRoles()) || (otherwise_ && otherwise_->handsOutRoles()) || (look_ && look_->handsOutRoles());
     }
 
@@ -1205,7 +1204,7 @@ namespace synapsys::ui::reflexes {
     void StepCard::refreshContext() {
         // Roles and channels made since it was built are offered too; what was chosen stays chosen.
         if (role_) fillRoles(role_, *ctx_, role_->currentData().toString().toULongLong());
-        if (channel_ && channelsOf_ && kind_ == QLatin1String("post"))
+        if (channel_ && channelsOf_ && kind_ == StepKind::Post)
             fillPostChannels(channel_, *ctx_, *channelsOf_, channel_->currentData().toString());
         else if (channel_ && channelsOf_)
             fillChannels(channel_, *channelsOf_, channel_->currentData().toString().toULongLong());
@@ -1217,7 +1216,7 @@ namespace synapsys::ui::reflexes {
             const QSignalBlocker hold(to_);
             to_->clear();
             to_->addItem(text("reply.toUser"), QStringLiteral("user"));
-            if (ctx_->trigger != QLatin1String("member_action")) to_->addItem(text("reply.inChannel"), QStringLiteral("channel"));
+            if (ctx_->trigger != Trigger::MemberAction) to_->addItem(text("reply.inChannel"), QStringLiteral("channel"));
             choose(to_, was);
         }
         if (condition_) condition_->refreshContext();
@@ -1338,19 +1337,19 @@ namespace synapsys::ui::reflexes {
     void StepList::addStep(const QString& kind) {
         if (ctx_->stepCount && ctx_->stepCount() >= kMaxSteps) return;
         QJsonObject step{ {"kind", kind} };
-        if (kind == QLatin1String("post") || kind == QLatin1String("reply")) step["pings"] = QStringLiteral("member");
-        if (kind == QLatin1String("wait")) step["seconds"] = 3600;
-        if (kind == QLatin1String("timeout")) step["seconds"] = 3600;
-        if (kind == QLatin1String("change_value")) step["amount"] = 1;
+        const StepKind k = model::reflex::stepOf(kind);
+        if (k == StepKind::Post || k == StepKind::Reply) step["pings"] = QStringLiteral("member");
+        if (k == StepKind::Wait || k == StepKind::Timeout) step["seconds"] = 3600;
+        if (k == StepKind::ChangeValue) step["amount"] = 1;
 
         // Two menu items, one kind of step.
         if (kind == QLatin1String("delete_message")) step = QJsonObject{ {"kind", "delete"}, {"what", "message"} };
         if (kind == QLatin1String("delete_recent")) step = QJsonObject{ {"kind", "delete"}, {"what", "recent"}, {"count", 10} };
-        if (kind == QLatin1String("slow_mode")) { step["seconds"] = 30; step["minutes"] = 15; }
-        if (kind == QLatin1String("lock")) { step["locked"] = true; step["minutes"] = 15; }
-        if (kind == QLatin1String("lock_thread")) step["locked"] = true;
-        if (kind == QLatin1String("archive_thread")) step["archived"] = true;
-        if (kind == QLatin1String("create_channel")) {
+        if (k == StepKind::SlowMode) { step["seconds"] = 30; step["minutes"] = 15; }
+        if (k == StepKind::Lock) { step["locked"] = true; step["minutes"] = 15; }
+        if (k == StepKind::LockThread) step["locked"] = true;
+        if (k == StepKind::ArchiveThread) step["archived"] = true;
+        if (k == StepKind::CreateChannel) {
             const QString who = ctx_->inButton || !hasMember(ctx_->trigger) ? QStringLiteral("user") : QStringLiteral("member");
             step["name"] = QStringLiteral("channel-{%1.name}").arg(who);
             step["category"] = ctx_->categories.isEmpty() ? QString() : QString::number(ctx_->categories.first().id);
@@ -1360,11 +1359,11 @@ namespace synapsys::ui::reflexes {
             step["perMember"] = 1;
             step["idleDays"] = 0;
         }
-        if (kind == QLatin1String("delete_channel")) { step["into"] = hasPlace(ctx_->trigger) || ctx_->inButton ? QStringLiteral("here") : QStringLiteral("new"); step["minutes"] = 0; }
-        if (kind == QLatin1String("pause_invites")) step["minutes"] = 15;
-        if (kind == QLatin1String("create_poll")) { step["choices"] = QJsonArray{ QString(), QString() }; step["closesIn"] = 86400; }
-        if (kind == QLatin1String("create_event")) { step["minutes"] = 60; step["duration"] = 60; }
-        if (kind == QLatin1String("ask_form"))
+        if (k == StepKind::DeleteChannel) { step["into"] = hasPlace(ctx_->trigger) || ctx_->inButton ? QStringLiteral("here") : QStringLiteral("new"); step["minutes"] = 0; }
+        if (k == StepKind::PauseInvites) step["minutes"] = 15;
+        if (k == StepKind::CreatePoll) { step["choices"] = QJsonArray{ QString(), QString() }; step["closesIn"] = 86400; }
+        if (k == StepKind::CreateEvent) { step["minutes"] = 60; step["duration"] = 60; }
+        if (k == StepKind::AskForm)
             step = QJsonObject{ {"kind", "ask_form"}, {"title", QString()}, {"questions", QJsonArray()} };
         addCard(step);
         renumber();

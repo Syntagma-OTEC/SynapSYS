@@ -46,7 +46,7 @@ namespace synapsys::network {
             qint64  startMs = 0;
             qint64  endMs = 0;           ///< For one all day, the start of the day after its last.
             bool    allDay = false;
-            model::events::Repeat repeat = model::events::Repeat::None;
+            model::events::Repeat repeat = model::events::Repeat::NoRepeat;
             qint64  untilMs = 0;         ///< When its repeats end; 0 for never.
             QString zone;                ///< Where it repeats from; this device's when it was made.
             int     colour = 1;          ///< An index of model::lists::colourOf().

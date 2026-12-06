@@ -659,7 +659,7 @@ private slots:
         // A server's reader drops every-year; My calendar's keeps it, and a month named for it.
         const ics::Parsed server = ics::read(file);
         QCOMPARE(server.events.size(), 2);
-        QCOMPARE(server.events.at(0).repeat, ev::Repeat::None);
+        QCOMPARE(server.events.at(0).repeat, ev::Repeat::NoRepeat);
         QVERIFY(server.events.at(0).notes & ics::NoteRepeatDropped);
         ics::Options mine;
         mine.yearly = true;
@@ -671,9 +671,9 @@ private slots:
         named.replace("RRULE:FREQ=YEARLY", "RRULE:FREQ=YEARLY;BYMONTH=11");
         QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::Yearly);
         named.replace("BYMONTH=11", "BYMONTH=12");
-        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::None);
+        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::NoRepeat);
         named.replace("FREQ=YEARLY;BYMONTH=12", "FREQ=MONTHLY;BYMONTH=11");
-        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::None);
+        QCOMPARE(ics::read(named, mine).events.at(0).repeat, ev::Repeat::NoRepeat);
     }
 
     // 16f audit: a notebook that does not read is refused, never written over; nothing throws out of the store.

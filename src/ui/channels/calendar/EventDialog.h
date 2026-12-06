@@ -50,7 +50,7 @@ public:
         QDateTime start;
         QDateTime end;                     ///< For one all day, the start of the day after its last.
         bool allDay = false;
-        synapsys::model::events::Repeat repeat = synapsys::model::events::Repeat::None;
+        synapsys::model::events::Repeat repeat = synapsys::model::events::Repeat::NoRepeat;
         QDate until;                       ///< Its last day; invalid for no end.
         int colour = 1;
         synapsys::model::cards::FormText questions;

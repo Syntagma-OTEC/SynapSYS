@@ -81,7 +81,7 @@ namespace {
         e.startMs = o.value("start").toString().toLongLong();
         e.endMs = o.value("end").toString().toLongLong();
         e.allDay = o.value("allDay").toBool();
-        e.repeat = ev::repeatFromKey(o.value("repeat").toString()).value_or(ev::Repeat::None);
+        e.repeat = ev::repeatFromKey(o.value("repeat").toString()).value_or(ev::Repeat::NoRepeat);
         e.untilMs = o.value("until").toString().toLongLong();
         e.zone = o.value("zone").toString();
         e.colour = o.value("colour").toInt(1);
@@ -149,7 +149,7 @@ std::optional<PersonalCalendar::Event> PersonalCalendar::clean(Event e) {
     const qint64 earliest = QDateTime(QDate(1900, 1, 1), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
     const qint64 latest = QDateTime(QDate(9000, 1, 1), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
     if (e.startMs < earliest || e.startMs > latest || e.endMs < e.startMs || e.endMs - e.startMs > ev::kMaxDurationMs) return std::nullopt;
-    if (e.untilMs != 0 && (e.untilMs < e.startMs || e.repeat == ev::Repeat::None)) e.untilMs = 0;
+    if (e.untilMs != 0 && (e.untilMs < e.startMs || e.repeat == ev::Repeat::NoRepeat)) e.untilMs = 0;
     if (!ev::isZone(e.zone)) e.zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
     e.colour = std::clamp(e.colour, 0, model::lists::kColours - 1);
     e.source = cleanSource(e.source);
@@ -165,7 +165,7 @@ namespace {
             if (const qint64 ms = snap.value(QLatin1String(key)).toString().toLongLong(); ms > 0) out.insert(QLatin1String(key), QString::number(ms));
         if (const QString title = synapsys::text::leftCodePoints(oneLine(snap.value("title").toString()), ev::kMaxTitleChars); !title.isEmpty())
             out.insert("title", title);
-        out.insert("repeat", ev::repeatKey(ev::repeatFromKey(snap.value("repeat").toString()).value_or(ev::Repeat::None)));
+        out.insert("repeat", ev::repeatKey(ev::repeatFromKey(snap.value("repeat").toString()).value_or(ev::Repeat::NoRepeat)));
         if (snap.value("allDay").toBool()) out.insert("allDay", true);
         return out;
     }
@@ -302,7 +302,7 @@ void PersonalCalendar::noteServerSpan(const QString& serverId, const QString& ch
         was.startMs = snap.value("start").toString().toLongLong();
         was.endMs = snap.value("end").toString().toLongLong();
         was.allDay = snap.value("allDay").toBool();
-        was.repeat = ev::repeatFromKey(snap.value("repeat").toString()).value_or(ev::Repeat::None);
+        was.repeat = ev::repeatFromKey(snap.value("repeat").toString()).value_or(ev::Repeat::NoRepeat);
         was.untilMs = snap.value("until").toString().toLongLong();
         was.zone = e.zone;
         if (was.startMs <= 0 || ev::occurrences(was, fromMs, toMs, 1).isEmpty()) continue;
@@ -333,7 +333,7 @@ PersonalCalendar::Result PersonalCalendar::resolveChange(const QString& id, bool
         copy.startMs = pending.value("start").toString().toLongLong();
         copy.endMs = pending.value("end").toString().toLongLong();
         if (const QString title = pending.value("title").toString(); !title.isEmpty()) copy.title = title;
-        copy.repeat = ev::repeatFromKey(pending.value("repeat").toString()).value_or(ev::Repeat::None);
+        copy.repeat = ev::repeatFromKey(pending.value("repeat").toString()).value_or(ev::Repeat::NoRepeat);
         copy.untilMs = pending.value("until").toString().toLongLong();
         copy.allDay = pending.value("allDay").toBool();
     }

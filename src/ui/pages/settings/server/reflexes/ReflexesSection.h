@@ -139,7 +139,7 @@ private:
         QPointer<QWidget> row;
         QString name;
         QString what;
-        QString kind;
+        synapsys::ui::reflexes::Trigger kind;
     };
     QVector<ListedRow> listed_;
 

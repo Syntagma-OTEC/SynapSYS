@@ -88,7 +88,7 @@ namespace synapsys::ui::reflexes {
 
         /** @return A step, in a line, for comparing versions. */
         QString stepLine(const QJsonObject& s, const Names& names) {
-            const QString kind = s.value("kind").toString();
+            const StepKind kind = model::reflex::stepOf(s.value("kind").toString());
             const auto quoted = [&] {
                 const QJsonArray choices = s.value("choices").toArray();
                 const int media = static_cast<int>(s.value("media").toArray().size());
@@ -97,20 +97,20 @@ namespace synapsys::ui::reflexes {
                                          : text("compare.choices").arg(choices.size());
             };
             const auto role = [&] { return names.role ? names.role(s.value("role").toString().toULongLong()) : QString(); };
-            if (kind == QLatin1String("post"))
+            if (kind == StepKind::Post)
                 return text("compare.post").arg(names.channel ? names.channel(s.value("channel").toString().toULongLong()) : QString(), quoted());
-            if (kind == QLatin1String("reply")) return text("compare.reply").arg(quoted());
-            if (kind == QLatin1String("give_role")) return text("compare.give").arg(role());
-            if (kind == QLatin1String("take_role")) return text("compare.take").arg(role());
-            if (kind == QLatin1String("if")) return text("compare.if");
-            if (kind == QLatin1String("wait"))
+            if (kind == StepKind::Reply) return text("compare.reply").arg(quoted());
+            if (kind == StepKind::GiveRole) return text("compare.give").arg(role());
+            if (kind == StepKind::TakeRole) return text("compare.take").arg(role());
+            if (kind == StepKind::If) return text("compare.if");
+            if (kind == StepKind::Wait)
                 return s.contains("option") ? text("summary.waitOption") : text("summary.wait").arg(TimeText::length(s.value("seconds").toInt()));
-            if (kind == QLatin1String("change_value"))
+            if (kind == StepKind::ChangeValue)
                 return text(s.value("op").toString() == QLatin1String("set") ? "compare.set" : "compare.add")
                     .arg(s.value("value").toString(), QString::number(static_cast<qint64>(s.value("amount").toDouble())));
-            if (kind == QLatin1String("add_line")) return text("summary.addLine").arg(s.value("value").toString());
-            if (kind == QLatin1String("timeout")) return text("summary.timeout");
-            return kind;
+            if (kind == StepKind::AddLine) return text("summary.addLine").arg(s.value("value").toString());
+            if (kind == StepKind::Timeout) return text("summary.timeout");
+            return s.value("kind").toString();
         }
 
         /** @return What sets it off, in words, from a definition. */
@@ -185,8 +185,7 @@ namespace synapsys::ui::reflexes {
             const QString trigger = run.value("trigger").toString();
             const bool knownTrigger = kTriggers.contains(trigger);
             QString what = knownTrigger ? text(QStringLiteral("who.%1").arg(trigger).toLatin1().constData()) : text("who.unknown");
-            if (knownTrigger && trigger != QLatin1String("schedule") && trigger != QLatin1String("join_wave")
-                && trigger != QLatin1String("event_soon"))
+            if (knownTrigger && hasMember(model::reflex::triggerOf(trigger)))
                 what = what.arg(names_.member ? names_.member(who) : QString());
             if (reflexName_) what = reflexName_(run.value("reflex").toString()) + QStringLiteral(" · ") + what;
             h->addWidget(plain(what, "reflexWord", head), 1);
@@ -344,10 +343,11 @@ namespace synapsys::ui::reflexes {
         // Who it pretends set it off: the tester first, then everyone. The
         // roster is listed and sorted once here, for every picker below.
         const QString kind = definition.value("trigger").toObject().value("kind").toString();
+        const Trigger trigger = model::reflex::triggerOf(kind);
         const QVector<QPair<QString, QString>> everyone = members ? members() : QVector<QPair<QString, QString>>();
         member_->clear();
         for (const auto& [shown, userId] : everyone) member_->addItem(shown, userId);
-        member_->setVisible(hasMember(kind));
+        member_->setVisible(hasMember(trigger));
         happened_->setText(text(QStringLiteral("pretend.%1").arg(kind).toLatin1().constData()));
 
         // A command's options, each as it would be given; a message's words.
@@ -378,8 +378,8 @@ namespace synapsys::ui::reflexes {
         optionsBox_->setVisible(!optionFields_.isEmpty());
 
         // A message's words; for a calendar event, its title.
-        text_->setVisible(hasMessage(kind) || kind == QLatin1String("event_soon"));
-        text_->setPlaceholderText(kind == QLatin1String("event_soon") ? text("placeholder.eventTitle") : text("placeholder.testText"));
+        text_->setVisible(hasMessage(trigger) || trigger == Trigger::EventSoon);
+        text_->setPlaceholderText(trigger == Trigger::EventSoon ? text("placeholder.eventTitle") : text("placeholder.testText"));
         text_->clear();
 
         clear(results_);

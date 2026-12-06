@@ -28,6 +28,42 @@ namespace synapsys::ui::reflexes {
             c.setAlphaF(alpha);
             return c;
         }
+
+        /** @brief A trigger's words: glyph, list chip, plain summary, dry-run line and the heading of its member's values. */
+        struct TriggerWords { Glyph glyph; const char* kind; const char* when; const char* test; const char* member; };
+
+        const TriggerWords& wordsOf(Trigger t) {
+            static const TriggerWords words[] = {
+                { Glyph::Join, "label.kindEvent", "summary.whenJoins", "test.joined", "values.memberJoined" },
+                { Glyph::Leave, "label.kindEvent", "summary.whenLeaves", "test.left", "values.memberLeft" },
+                { Glyph::Role, "label.kindEvent", "summary.whenGiven", "test.given", "values.member" },
+                { Glyph::Role, "label.kindEvent", "summary.whenTaken", "test.taken", "values.member" },
+                { Glyph::Command, "label.kindCommand", nullptr, "test.used", "values.member" },
+                { Glyph::Flag, "label.kindAction", nullptr, "test.used", "values.messageAuthor" },
+                { Glyph::Person, "label.kindAction", nullptr, "test.used", "values.memberPicked" },
+                { Glyph::Clock, "label.kindSchedule", nullptr, "test.schedule", "values.member" },
+                { Glyph::Message, "label.kindEvent", nullptr, "test.message", "values.member" },
+                { Glyph::Smile, "label.kindEvent", "summary.whenReaction", "test.reaction", "values.member" },
+                { Glyph::Join, "label.kindEvent", nullptr, "test.message", "values.member" },
+                { Glyph::Join, "label.kindEvent", nullptr, "test.message", "values.member" },
+                { Glyph::Join, "label.kindEvent", nullptr, "test.message", "values.member" },
+                { Glyph::Join, "label.kindEvent", nullptr, "test.joinWave", "values.member" },
+                { Glyph::Join, "label.kindEvent", nullptr, "test.eventSoon", "values.member" },
+                { Glyph::Role, "label.kindEvent", "summary.whenPicked", "test.picked", "values.member" },
+                { Glyph::Role, "label.kindEvent", "summary.whenDropped", "test.dropped", "values.member" },
+                { Glyph::List, "label.kindEvent", "summary.whenItemAdded", "test.itemAdded", "values.member" },
+                { Glyph::List, "label.kindEvent", "summary.whenItemMoved", "test.itemMoved", "values.member" },
+                { Glyph::List, "label.kindEvent", "summary.whenItemDone", "test.itemDone", "values.member" },
+                { Glyph::Clock, "label.kindEvent", nullptr, "test.postPublished", "values.member" },
+                { Glyph::Join, "label.kindEvent", "summary.whenJoins", "test.used", "values.member" } };
+            static_assert(std::size(words) == static_cast<int>(Trigger::Unknown) + 1);
+            return words[static_cast<int>(t)];
+        }
+
+        QString roleWord(Trigger t, quint64 role, const Names& names) {
+            if (isPick(t) && !(role && names.role)) return text("label.anyRole");
+            return names.role ? names.role(role) : QString();
+        }
     }
 
     QPixmap glyph(Glyph which, int size, const QColor& colour, qreal ratio) {
@@ -100,26 +136,10 @@ namespace synapsys::ui::reflexes {
         return re.match(name).hasMatch();
     }
 
-    Glyph triggerGlyph(const QString& kind) {
-        if (kind == QLatin1String("member_leave")) return Glyph::Leave;
-        if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || isPick(kind)) return Glyph::Role;
-        if (kind == QLatin1String("command")) return Glyph::Command;
-        if (kind == QLatin1String("message_action")) return Glyph::Flag;
-        if (kind == QLatin1String("member_action")) return Glyph::Person;
-        if (kind == QLatin1String("schedule")) return Glyph::Clock;
-        if (kind == QLatin1String("message")) return Glyph::Message;
-        if (kind == QLatin1String("reaction")) return Glyph::Smile;
-        if (isListItem(kind)) return Glyph::List;
-        if (kind == QLatin1String("post_published")) return Glyph::Clock;
-        return Glyph::Join;
-    }
+    Glyph triggerGlyph(Trigger trigger) { return wordsOf(trigger).glyph; }
 
-    QString kindLabel(const QString& kind) {
-        if (kind == QLatin1String("command")) return text("label.kindCommand");
-        if (kind == QLatin1String("message_action") || kind == QLatin1String("member_action")) return text("label.kindAction");
-        if (kind == QLatin1String("schedule")) return text("label.kindSchedule");
-        return text("label.kindEvent");
-    }
+    QString kindLabel(Trigger trigger) { return text(wordsOf(trigger).kind); }
+
     QString whenText(qint64 ms) {
         return ms <= 0 ? text("label.never") : TimeText::ago(ms);
     }
@@ -128,105 +148,72 @@ namespace synapsys::ui::reflexes {
         if (summary.value("unreadable").toBool()) return text("label.unreadable");
 
         const QJsonObject trigger = summary.value("trigger").toObject();
-        const QString kind = trigger.value("kind").toString();
-        const quint64 role = trigger.value("role").toString().toULongLong();
+        const Trigger kind = model::reflex::triggerOf(trigger.value("kind").toString());
+        const bool one = trigger.value("channels").toArray().size() == 1 && names.channel;
+        const QString where = one ? names.channel(trigger.value("channels").toArray().first().toString().toULongLong()) : QString();
 
         QString when;
-        if (kind == QLatin1String("member_leave"))        when = text("summary.whenLeaves");
-        else if (kind == QLatin1String("role_given"))     when = text("summary.whenGiven").arg(names.role ? names.role(role) : QString());
-        else if (kind == QLatin1String("role_taken"))     when = text("summary.whenTaken").arg(names.role ? names.role(role) : QString());
-        else if (isPick(kind)) {
-            const QString which = role && names.role ? names.role(role) : text("label.anyRole");
-            when = text(kind == QLatin1String("role_picked") ? "summary.whenPicked" : "summary.whenDropped").arg(which);
+        switch (kind) {
+            case Trigger::Command: when = text("summary.whenCommand").arg(trigger.value("name").toString()); break;
+            case Trigger::MessageAction: when = text("summary.whenMessageAction").arg(trigger.value("label").toString()); break;
+            case Trigger::MemberAction: when = text("summary.whenMemberAction").arg(trigger.value("label").toString()); break;
+            case Trigger::Schedule: when = scheduleText(trigger); break;
+            case Trigger::Message:
+                when = trigger.value("words").toInt() > 0 ? text("summary.whenWords").arg(trigger.value("words").toInt()) : text("summary.whenMessage");
+                break;
+            case Trigger::Flood: when = text("summary.whenFlood").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt()); break;
+            case Trigger::Mentions: when = text("summary.whenMentions").arg(trigger.value("count").toInt()); break;
+            case Trigger::NewLinks: when = text("summary.whenNewLinks").arg(TimeText::length(trigger.value("seconds").toInt())); break;
+            case Trigger::JoinWave: when = text("summary.whenJoinWave").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt()); break;
+            case Trigger::EventSoon: when = text("summary.whenEventSoon").arg(TimeText::length(trigger.value("minutes").toInt() * 60)); break;
+            case Trigger::PostPublished: when = text("summary.whenPostPublished").arg(one ? where : text("label.anyAnnouncements")); break;
+            default:
+                if (isRoleChange(kind)) when = text(wordsOf(kind).when).arg(roleWord(kind, trigger.value("role").toString().toULongLong(), names));
+                else if (isListItem(kind)) when = text(wordsOf(kind).when).arg(one ? where : text("label.anyList"));
+                else when = text(wordsOf(kind).when);
         }
-        else if (kind == QLatin1String("command"))        when = text("summary.whenCommand").arg(trigger.value("name").toString());
-        else if (kind == QLatin1String("message_action")) when = text("summary.whenMessageAction").arg(trigger.value("label").toString());
-        else if (kind == QLatin1String("member_action"))  when = text("summary.whenMemberAction").arg(trigger.value("label").toString());
-        else if (kind == QLatin1String("schedule"))       when = scheduleText(trigger);
-        else if (kind == QLatin1String("message"))
-            when = trigger.value("words").toInt() > 0 ? text("summary.whenWords").arg(trigger.value("words").toInt()) : text("summary.whenMessage");
-        else if (kind == QLatin1String("reaction"))       when = text("summary.whenReaction");
-        else if (kind == QLatin1String("flood"))
-            when = text("summary.whenFlood").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt());
-        else if (kind == QLatin1String("mentions"))       when = text("summary.whenMentions").arg(trigger.value("count").toInt());
-        else if (kind == QLatin1String("new_links"))      when = text("summary.whenNewLinks").arg(TimeText::length(trigger.value("seconds").toInt()));
-        else if (kind == QLatin1String("join_wave"))
-            when = text("summary.whenJoinWave").arg(trigger.value("count").toInt()).arg(trigger.value("seconds").toInt());
-        else if (kind == QLatin1String("event_soon"))     when = text("summary.whenEventSoon").arg(TimeText::length(trigger.value("minutes").toInt() * 60));
-        else if (kind == QLatin1String("post_published")) {
-            const QJsonArray in = trigger.value("channels").toArray();
-            when = text("summary.whenPostPublished").arg(in.size() == 1 && names.channel ? names.channel(in.first().toString().toULongLong())
-                                                                                        : text("label.anyAnnouncements"));
-        }
-        else if (isListItem(kind)) {
-            const QJsonArray in = trigger.value("channels").toArray();
-            const QString where = in.size() == 1 && names.channel ? names.channel(in.first().toString().toULongLong()) : text("label.anyList");
-            when = text(kind == QLatin1String("list_item_added") ? "summary.whenItemAdded"
-                        : kind == QLatin1String("list_item_moved") ? "summary.whenItemMoved" : "summary.whenItemDone").arg(where);
-        }
-        else                                              when = text("summary.whenJoins");
 
         QStringList steps;
         for (const QJsonValue& v : summary.value("steps").toArray()) {
             const QJsonObject s = v.toObject();
-            const QString step = s.value("kind").toString();
             const quint64 channel = s.value("channel").toString().toULongLong();
-            const quint64 stepRole = s.value("role").toString().toULongLong();
-            const QString roleName = names.role ? names.role(stepRole) : QString();
-
+            const QString roleName = names.role ? names.role(s.value("role").toString().toULongLong()) : QString();
+            const int seconds = s.value("seconds").toInt();
             const int buttons = s.value("buttons").toInt();
-            if (step == QLatin1String("post")) {
-                steps << (buttons > 0 ? text("summary.postButtons").arg(names.channel ? names.channel(channel) : QString(), QString::number(buttons))
-                                      : text("summary.post").arg(names.channel ? names.channel(channel) : QString()));
-            } else if (step == QLatin1String("give_role")) {
-                const int seconds = s.value("seconds").toInt();
-                steps << (seconds > 0 ? text("summary.giveFor").arg(roleName, TimeText::length(seconds)) : text("summary.give").arg(roleName));
-            } else if (step == QLatin1String("take_role")) {
-                steps << text("summary.take").arg(roleName);
-            } else if (step == QLatin1String("reply")) {
-                steps << (s.value("to").toString() == QLatin1String("channel") ? text("summary.replyInChannel") : text("summary.replyToUser"));
-            } else if (step == QLatin1String("if")) {
-                steps << text("summary.if");
-            } else if (step == QLatin1String("wait")) {
-                const int seconds = s.value("seconds").toInt();
-                steps << (seconds > 0 ? text("summary.wait").arg(TimeText::length(seconds)) : text("summary.waitOption"));
-            } else if (step == QLatin1String("change_value")) {
-                steps << text("summary.changeValue").arg(s.value("value").toString());
-            } else if (step == QLatin1String("add_line")) {
-                steps << text("summary.addLine").arg(s.value("value").toString());
-            } else if (step == QLatin1String("timeout")) {
-                steps << text("summary.timeout");
-            } else if (step == QLatin1String("ask_form")) {
-                steps << text("summary.askForm");
-            } else if (step == QLatin1String("slow_mode")) {
-                steps << (s.value("seconds").toInt() > 0 ? text("summary.slowMode").arg(TimeText::length(s.value("seconds").toInt()))
-                                                         : text("summary.slowModeOff"));
-            } else if (step == QLatin1String("lock")) {
-                steps << (s.value("locked").toBool(true) ? text("summary.lock") : text("summary.unlock"));
-            } else if (step == QLatin1String("pause_invites")) {
-                steps << (s.value("minutes").toInt() > 0 ? text("summary.pauseInvites") : text("summary.resumeInvites"));
-            } else if (step == QLatin1String("delete")) {
-                steps << (s.value("what").toString() == QLatin1String("recent") ? text("summary.deleteRecent") : text("summary.deleteMessage"));
-            } else if (step == QLatin1String("create_thread")) {
-                steps << (s.value("private").toBool() ? text("summary.createPrivateThread") : text("summary.createThread"));
-            } else if (step == QLatin1String("create_poll")) {
-                steps << text("summary.createPoll");
-            } else if (step == QLatin1String("create_event")) {
-                steps << text("summary.createEvent");
-            } else if (step == QLatin1String("create_list_item")) {
-                steps << text("summary.createListItem");
-            } else if (step == QLatin1String("move_list_item")) {
-                steps << text("summary.moveListItem");
-            } else if (step == QLatin1String("lock_thread")) {
-                steps << (s.value("locked").toBool(true) ? text("summary.lockThread") : text("summary.unlockThread"));
-            } else if (step == QLatin1String("archive_thread")) {
-                steps << (s.value("archived").toBool(true) ? text("summary.archiveThread") : text("summary.unarchiveThread"));
-            } else if (step == QLatin1String("create_forum_post")) {
-                steps << text("summary.createForumPost");
-            } else if (step == QLatin1String("create_channel")) {
-                steps << text("summary.createChannel");
-            } else if (step == QLatin1String("delete_channel")) {
-                steps << text("summary.deleteChannel");
+
+            switch (model::reflex::stepOf(s.value("kind").toString())) {
+                case StepKind::Post:
+                    steps << (buttons > 0 ? text("summary.postButtons").arg(names.channel ? names.channel(channel) : QString(), QString::number(buttons))
+                                          : text("summary.post").arg(names.channel ? names.channel(channel) : QString()));
+                    break;
+                case StepKind::GiveRole:
+                    steps << (seconds > 0 ? text("summary.giveFor").arg(roleName, TimeText::length(seconds)) : text("summary.give").arg(roleName));
+                    break;
+                case StepKind::TakeRole: steps << text("summary.take").arg(roleName); break;
+                case StepKind::Reply:
+                    steps << (s.value("to").toString() == QLatin1String("channel") ? text("summary.replyInChannel") : text("summary.replyToUser"));
+                    break;
+                case StepKind::If: steps << text("summary.if"); break;
+                case StepKind::Wait: steps << (seconds > 0 ? text("summary.wait").arg(TimeText::length(seconds)) : text("summary.waitOption")); break;
+                case StepKind::ChangeValue: steps << text("summary.changeValue").arg(s.value("value").toString()); break;
+                case StepKind::AddLine: steps << text("summary.addLine").arg(s.value("value").toString()); break;
+                case StepKind::Timeout: steps << text("summary.timeout"); break;
+                case StepKind::AskForm: steps << text("summary.askForm"); break;
+                case StepKind::SlowMode: steps << (seconds > 0 ? text("summary.slowMode").arg(TimeText::length(seconds)) : text("summary.slowModeOff")); break;
+                case StepKind::Lock: steps << text(s.value("locked").toBool(true) ? "summary.lock" : "summary.unlock"); break;
+                case StepKind::PauseInvites: steps << text(s.value("minutes").toInt() > 0 ? "summary.pauseInvites" : "summary.resumeInvites"); break;
+                case StepKind::Delete: steps << text(s.value("what").toString() == QLatin1String("recent") ? "summary.deleteRecent" : "summary.deleteMessage"); break;
+                case StepKind::CreateThread: steps << text(s.value("private").toBool() ? "summary.createPrivateThread" : "summary.createThread"); break;
+                case StepKind::CreatePoll: steps << text("summary.createPoll"); break;
+                case StepKind::CreateEvent: steps << text("summary.createEvent"); break;
+                case StepKind::CreateListItem: steps << text("summary.createListItem"); break;
+                case StepKind::MoveListItem: steps << text("summary.moveListItem"); break;
+                case StepKind::LockThread: steps << text(s.value("locked").toBool(true) ? "summary.lockThread" : "summary.unlockThread"); break;
+                case StepKind::ArchiveThread: steps << text(s.value("archived").toBool(true) ? "summary.archiveThread" : "summary.unarchiveThread"); break;
+                case StepKind::CreateForumPost: steps << text("summary.createForumPost"); break;
+                case StepKind::CreateChannel: steps << text("summary.createChannel"); break;
+                case StepKind::DeleteChannel: steps << text("summary.deleteChannel"); break;
+                case StepKind::Mark: case StepKind::Unknown: break;
             }
         }
         return when + QStringLiteral(" → ") + steps.join(QStringLiteral(", "));
@@ -364,7 +351,7 @@ namespace synapsys::ui::reflexes {
         return text("use.unknown");
     }
 
-    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(const QString& triggerKind, const QVector<OptionInfo>& options,
+    QVector<QPair<QString, QVector<ValueInfo>>> valueGroups(Trigger triggerKind, const QVector<OptionInfo>& options,
                                                             const QVector<SavedValueInfo>& saved, int formQuestions, bool presser,
                                                             bool madeChannel) {
         QVector<QPair<QString, QVector<ValueInfo>>> groups;
@@ -378,7 +365,7 @@ namespace synapsys::ui::reflexes {
                 { QStringLiteral("user.username"), text("value.userUsername"), text("example.userUsername") } } });
 
         // A command's options, each as its type has them.
-        if (triggerKind == QLatin1String("command") && !options.isEmpty()) {
+        if (triggerKind == Trigger::Command && !options.isEmpty()) {
             QVector<ValueInfo> values;
             for (const OptionInfo& o : options) {
                 const QString key = QStringLiteral("option.") + o.name;
@@ -404,13 +391,8 @@ namespace synapsys::ui::reflexes {
                 { QStringLiteral("message.channel"), text("value.messageChannel"), text("example.channel") } } });
 
         // The member it is about; a command's is whoever used it, so it has none of its own, and a schedule's nobody.
-        if (triggerKind != QLatin1String("command") && hasMember(triggerKind)) {
-            const QString heading = triggerKind == QLatin1String("member_leave")   ? text("values.memberLeft")
-                                  : triggerKind == QLatin1String("member_join")    ? text("values.memberJoined")
-                                  : triggerKind == QLatin1String("member_action")  ? text("values.memberPicked")
-                                  : triggerKind == QLatin1String("message_action") ? text("values.messageAuthor")
-                                                                                   : text("values.member");
-            groups.append({ heading, {
+        if (triggerKind != Trigger::Command && hasMember(triggerKind)) {
+            groups.append({ text(wordsOf(triggerKind).member), {
                 { QStringLiteral("member.mention"), text("value.memberMention"), text("example.memberMention") },
                 { QStringLiteral("member.name"), text("value.memberName"), text("example.memberName") },
                 { QStringLiteral("member.username"), text("value.memberUsername"), text("example.memberUsername") } } });
@@ -424,9 +406,9 @@ namespace synapsys::ui::reflexes {
 
         QVector<ValueInfo> run{ { QStringLiteral("date"), text("value.date"), text("example.date") } };
         if (hasPlace(triggerKind)) run.append({ QStringLiteral("here"), text("value.here"), text("example.channel") });
-        if (triggerKind == QLatin1String("flood") || triggerKind == QLatin1String("mentions") || triggerKind == QLatin1String("join_wave"))
+        if (triggerKind == Trigger::Flood || triggerKind == Trigger::Mentions || triggerKind == Trigger::JoinWave)
             run.append({ QStringLiteral("trigger.count"), text("value.triggerCount"), text("example.count") });
-        if (triggerKind == QLatin1String("join_wave"))
+        if (triggerKind == Trigger::JoinWave)
             run.append({ QStringLiteral("trigger.joined"), text("value.joined"), text("example.joined") });
         groups.append({ text("values.thisRun"), run });
 
@@ -441,7 +423,7 @@ namespace synapsys::ui::reflexes {
             groups.append({ text("values.role"), { { QStringLiteral("role.name"), text("value.roleName"), text("example.roleName") } } });
 
         // The post that went out.
-        if (triggerKind == QLatin1String("post_published"))
+        if (triggerKind == Trigger::PostPublished)
             groups.append({ text("values.post"), {
                 { QStringLiteral("post.title"), text("value.postTitle"), text("example.postTitle") },
                 { QStringLiteral("post.channel"), text("value.postChannel"), text("example.postChannel") } } });
@@ -454,7 +436,7 @@ namespace synapsys::ui::reflexes {
                 { QStringLiteral("item.list"), text("value.itemList"), text("example.itemList") } } });
 
         // A calendar event about to start.
-        if (triggerKind == QLatin1String("event_soon"))
+        if (triggerKind == Trigger::EventSoon)
             groups.append({ text("values.event"), {
                 { QStringLiteral("event.title"), text("value.eventTitle"), text("example.eventTitle") },
                 { QStringLiteral("event.start"), text("value.eventStart"), text("example.eventStart") },
@@ -475,7 +457,7 @@ namespace synapsys::ui::reflexes {
                 { QStringLiteral("user.name"), text("value.userName"), text("example.userName") } } });
 
         // Saved values: whoever the run is about, the server's, and a number's ranks.
-        const QString subject = triggerKind == QLatin1String("command") || !hasMember(triggerKind) ? QStringLiteral("user")
+        const QString subject = triggerKind == Trigger::Command || !hasMember(triggerKind) ? QStringLiteral("user")
                                                                                                   : QStringLiteral("member");
         QVector<ValueInfo> remembered;
         for (const SavedValueInfo& v : saved) {
@@ -492,7 +474,7 @@ namespace synapsys::ui::reflexes {
 
             // Whoever it is about, and each member a command's options name.
             QStringList subjects{ subject };
-            if (triggerKind == QLatin1String("command"))
+            if (triggerKind == Trigger::Command)
                 for (const OptionInfo& o : options)
                     if (o.type == QLatin1String("member")) subjects << QStringLiteral("option.") + o.name;
             for (const QString& s : subjects) {
@@ -547,8 +529,7 @@ namespace synapsys::ui::reflexes {
             if (parts.size() > 2) label += QStringLiteral(" · ") + text(QStringLiteral("part.%1").arg(parts.value(2)).toLatin1().constData());
             return label;
         }
-        for (const QString& kind : { QStringLiteral("command"), QStringLiteral("message_action"), QStringLiteral("member_join"),
-                                     QStringLiteral("join_wave"), QStringLiteral("event_soon"), QStringLiteral("list_item_added") })
+        for (Trigger kind : { Trigger::Command, Trigger::MessageAction, Trigger::MemberJoin, Trigger::JoinWave, Trigger::EventSoon, Trigger::ListItemAdded })
             for (const auto& group : valueGroups(kind, {}, {}, 20, false, true))
                 for (const ValueInfo& v : group.second)
                     if (v.key == key) return v.label;
@@ -673,29 +654,10 @@ namespace synapsys::ui::reflexes {
 
         if (where == QLatin1String("when")) {
             const QString who = member("member");
-            if (what == QLatin1String("member_join")) return text("test.joined").arg(who);
-            if (what == QLatin1String("member_leave")) return text("test.left").arg(who);
-            if (what == QLatin1String("role_given"))
-                return text("test.given").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
-            if (what == QLatin1String("role_taken"))
-                return text("test.taken").arg(who, names.role ? names.role(args.value("role").toString().toULongLong()) : QString());
-            if (isPick(what)) {
-                const quint64 role = args.value("role").toString().toULongLong();
-                const QString which = role && names.role ? names.role(role) : text("label.anyRole");
-                return text(what == QLatin1String("role_picked") ? "test.picked" : "test.dropped").arg(who, which);
-            }
-            if (what == QLatin1String("schedule")) return text("test.schedule");
-            if (what == QLatin1String("message") || what == QLatin1String("flood") || what == QLatin1String("mentions")
-                || what == QLatin1String("new_links"))
-                return text("test.message").arg(who);
-            if (what == QLatin1String("reaction")) return text("test.reaction").arg(who);
-            if (what == QLatin1String("join_wave")) return text("test.joinWave");
-            if (what == QLatin1String("event_soon")) return text("test.eventSoon");
-            if (what == QLatin1String("post_published")) return text("test.postPublished").arg(who);
-            if (isListItem(what))
-                return text(what == QLatin1String("list_item_added") ? "test.itemAdded"
-                            : what == QLatin1String("list_item_moved") ? "test.itemMoved" : "test.itemDone").arg(who);
-            return text("test.used").arg(who);
+            const Trigger kind = model::reflex::triggerOf(what);
+            if (!hasMember(kind)) return text(wordsOf(kind).test);
+            if (isRoleChange(kind)) return text(wordsOf(kind).test).arg(who, roleWord(kind, args.value("role").toString().toULongLong(), names));
+            return text(wordsOf(kind).test).arg(who);
         }
         if (where == QLatin1String("only_if"))
             return text(line.value("ok").toBool() ? "test.conditionYes" : "test.conditionNo").arg(line.value("index").toInt() + 1);

@@ -48,7 +48,9 @@
 #include <algorithm>
 
 namespace rx = synapsys::ui::reflexes;
+namespace reflex = synapsys::model::reflex;
 using synapsys::model::RoleDef;
+using rx::Trigger, rx::StepKind;
 
 namespace {
     /** @brief How long a cooldown may last, in seconds, as the menus offer them. */
@@ -1224,13 +1226,13 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
 
     // What sets it off, as the pickers have it.
     const QJsonObject trigger = definition.value("trigger").toObject();
-    const QString kind = trigger.value("kind").toString(QStringLiteral("member_join"));
-    const bool action = kind == QLatin1String("message_action") || kind == QLatin1String("member_action");
+    const Trigger kind = reflex::triggerOf(trigger.value("kind").toString(QStringLiteral("member_join")));
+    const bool action = kind == Trigger::MessageAction || kind == Trigger::MemberAction;
     {
         const QSignalBlocker hold(trigger_);
-        choose(trigger_, action ? QStringLiteral("action") : kind);
+        choose(trigger_, action ? QStringLiteral("action") : keyOf(kind));
     }
-    (kind == QLatin1String("member_action") ? onMembers_ : onMessages_)->setChecked(true);
+    (kind == Trigger::MemberAction ? onMembers_ : onMessages_)->setChecked(true);
     ctx_.trigger = kind;
 
     rx::fillRoles(triggerRole_, ctx_, trigger.value("role").toString().toULongLong());
@@ -1293,18 +1295,17 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     for (const QJsonValue& c : trigger.value("channels").toArray()) where.append(c.toString().toULongLong());
     roles_->setIds(roles);
     where_->setIds(where);
-    const bool listening = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
-    listenIn_->setIds(listening ? where : QVector<quint64>());
-    soonIn_->setIds(kind == QLatin1String("event_soon") ? where : QVector<quint64>());
+    listenIn_->setIds(rx::listens(kind) ? where : QVector<quint64>());
+    soonIn_->setIds(kind == Trigger::EventSoon ? where : QVector<quint64>());
     pickIn_->setIds(rx::isPick(kind) ? where : QVector<quint64>());
     itemIn_->setIds(rx::isListItem(kind) ? where : QVector<quint64>());
-    postIn_->setIds(kind == QLatin1String("post_published") ? where : QVector<quint64>());
-    wantedColumn_ = kind == QLatin1String("list_item_moved") ? trigger.value("column").toString() : QString();
+    postIn_->setIds(kind == Trigger::PostPublished ? where : QVector<quint64>());
+    wantedColumn_ = kind == Trigger::ListItemMoved ? trigger.value("column").toString() : QString();
     refreshItemColumns();
 
     // The events it names are looked up by id, for their names; those already known are not asked after again.
     QVector<quint64> picked;
-    if (kind == QLatin1String("event_soon"))
+    if (kind == Trigger::EventSoon)
         for (const QJsonValue& e : trigger.value("events").toArray())
             if (const quint64 id = e.toString().toULongLong(); id != 0 && picked.size() < rx::kMaxListed) picked.append(id);
     soonEvents_->setIds(picked);
@@ -1319,7 +1320,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
     {
         const QSignalBlocker a(protectCount_), b(protectSeconds_), c(protectScope_), d(protectAge_), e(soonLead_);
         protectCount_->setValue(trigger.value("count").toInt(5));
-        if (kind == QLatin1String("new_links")) choose(protectAge_, trigger.value("seconds").toInt(86400));
+        if (kind == Trigger::NewLinks) choose(protectAge_, trigger.value("seconds").toInt(86400));
         else protectSeconds_->setValue(trigger.value("seconds").toInt(10));
         choose(protectScope_, trigger.value("scope").toString(QStringLiteral("channel")));
         choose(soonLead_, trigger.value("minutes").toInt(60));
@@ -1343,10 +1344,10 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
 
 // --- What shows ---
 
-QString ReflexEditor::triggerKind() const {
+Trigger ReflexEditor::triggerKind() const {
     const QString kind = trigger_->currentData().toString();
-    if (kind != QLatin1String("action")) return kind;
-    return onMembers_->isChecked() ? QStringLiteral("member_action") : QStringLiteral("message_action");
+    if (kind != QLatin1String("action")) return reflex::triggerOf(kind);
+    return onMembers_->isChecked() ? Trigger::MemberAction : Trigger::MessageAction;
 }
 
 void ReflexEditor::refreshItemColumns() {
@@ -1376,30 +1377,29 @@ void ReflexEditor::refreshItemColumns() {
 }
 
 void ReflexEditor::refreshWhen() {
-    const QString kind = triggerKind();
+    const Trigger kind = triggerKind();
     const bool used = rx::isUsed(kind);
-    const bool command = kind == QLatin1String("command");
+    const bool command = kind == Trigger::Command;
 
-    const bool schedule = kind == QLatin1String("schedule");
-    const bool soon = kind == QLatin1String("event_soon");
-    const bool listens = kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind);
-    rx::FieldGrid::setFieldVisible(triggerRole_, kind == QLatin1String("role_given") || kind == QLatin1String("role_taken") || rx::isPick(kind));
+    const bool schedule = kind == Trigger::Schedule;
+    const bool soon = kind == Trigger::EventSoon;
+    rx::FieldGrid::setFieldVisible(triggerRole_, rx::isRoleChange(kind));
     rx::FieldGrid::setFieldVisible(pickIn_, rx::isPick(kind));
     rx::FieldGrid::setFieldVisible(itemIn_, rx::isListItem(kind));
-    rx::FieldGrid::setFieldVisible(postIn_, kind == QLatin1String("post_published"));
-    rx::FieldGrid::setFieldVisible(itemColumn_, kind == QLatin1String("list_item_moved") && itemIn_->ids().size() == 1);
+    rx::FieldGrid::setFieldVisible(postIn_, kind == Trigger::PostPublished);
+    rx::FieldGrid::setFieldVisible(itemColumn_, kind == Trigger::ListItemMoved && itemIn_->ids().size() == 1);
     ctx_.triggerList = rx::isListItem(kind) && itemIn_->ids().size() == 1 ? itemIn_->ids().first() : 0;
     // A pick may listen for any role; a role given or taken names one.
     triggerRole_->setItemText(0, rx::isPick(kind) ? rx::text("label.anyRole") : rx::text("placeholder.chooseRole"));
     rx::FieldGrid::setFieldVisible(cooldown_, !used && !schedule && !soon);
     rx::FieldGrid::setFieldVisible(cooldownLength_, !used && !schedule && !soon && cooldown_->currentData().toString() != QLatin1String("none"));
     scheduleBox_->setVisible(schedule);
-    listenBox_->setVisible(listens);
+    listenBox_->setVisible(rx::listens(kind));
     soonBox_->setVisible(soon);
 
     // A protection trigger's sentence, in its own words.
-    const bool flood = kind == QLatin1String("flood"), mentions = kind == QLatin1String("mentions");
-    const bool links = kind == QLatin1String("new_links"), wave = kind == QLatin1String("join_wave");
+    const bool flood = kind == Trigger::Flood, mentions = kind == Trigger::Mentions;
+    const bool links = kind == Trigger::NewLinks, wave = kind == Trigger::JoinWave;
     protectBox_->setVisible(flood || mentions || links || wave);
     rx::FieldGrid::setFieldLabel(protectCount_, flood ? rx::text("protect.fieldMessages") : mentions ? rx::text("protect.fieldMentions")
                                                 : wave ? rx::text("protect.fieldJoins") : rx::text("label.howMany"));
@@ -1410,9 +1410,9 @@ void ReflexEditor::refreshWhen() {
     rx::FieldGrid::setFieldVisible(protectScope_, flood);
     rx::FieldGrid::setFieldVisible(protectAge_, links);
 
-    wordsRow_->setVisible(kind == QLatin1String("message"));
-    matchRow_->setVisible(kind == QLatin1String("message"));
-    emojiRow_->setVisible(kind == QLatin1String("reaction"));
+    wordsRow_->setVisible(kind == Trigger::Message);
+    matchRow_->setVisible(kind == Trigger::Message);
+    emojiRow_->setVisible(kind == Trigger::Reaction);
     versionsButton_->setEnabled(!id_.isEmpty());
     commandBox_->setVisible(command);
     actionBox_->setVisible(used && !command);
@@ -1438,13 +1438,12 @@ void ReflexEditor::refreshWhen() {
 
 bool ReflexEditor::anyonePresses() const {
     // A button no role guards whose steps give or take roles, or moderate; a dropdown anyone may pick from.
-    const QStringList powers{ QStringLiteral("give_role"), QStringLiteral("take_role"), QStringLiteral("timeout"), QStringLiteral("slow_mode"),
-                              QStringLiteral("lock"), QStringLiteral("pause_invites"), QStringLiteral("delete"),
-                              QStringLiteral("create_channel"), QStringLiteral("delete_channel") };
+    const QVector<StepKind> powers{ StepKind::GiveRole, StepKind::TakeRole, StepKind::Timeout, StepKind::SlowMode, StepKind::Lock,
+                                    StepKind::PauseInvites, StepKind::Delete, StepKind::CreateChannel, StepKind::DeleteChannel };
     std::function<bool(const QJsonArray&)> powerful = [&](const QJsonArray& steps) {
         for (const QJsonValue& v : steps) {
             const QJsonObject s = v.toObject();
-            if (powers.contains(s.value("kind").toString()) || powerful(s.value("then").toArray()) || powerful(s.value("else").toArray()))
+            if (powers.contains(reflex::stepOf(s.value("kind").toString())) || powerful(s.value("then").toArray()) || powerful(s.value("else").toArray()))
                 return true;
         }
         return false;
@@ -1478,7 +1477,7 @@ QPair<int, bool> ReflexEditor::stepsAsk() const {
     std::function<void(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
         for (const QJsonValue& v : steps) {
             const QJsonObject s = v.toObject();
-            if (s.value("kind").toString() == QLatin1String("ask_form"))
+            if (reflex::stepOf(s.value("kind").toString()) == StepKind::AskForm)
                 forms = std::max(forms, static_cast<int>(s.value("questions").toArray().size()));
             walk(s.value("then").toArray());
             walk(s.value("else").toArray());
@@ -1497,7 +1496,7 @@ bool ReflexEditor::stepsMake() const {
     std::function<bool(const QJsonArray&)> walk = [&](const QJsonArray& steps) {
         for (const QJsonValue& v : steps) {
             const QJsonObject s = v.toObject();
-            if (s.value("kind").toString() == QLatin1String("create_channel") || walk(s.value("then").toArray()) || walk(s.value("else").toArray()))
+            if (reflex::stepOf(s.value("kind").toString()) == StepKind::CreateChannel || walk(s.value("then").toArray()) || walk(s.value("else").toArray()))
                 return true;
         }
         return false;
@@ -1580,9 +1579,8 @@ void ReflexEditor::refreshFooter() {
                          + QStringLiteral(" · ") + counted);
 
     // Who may use it, and whether they borrow the saver's permissions to hand out roles.
-    const QString kind = triggerKind();
-    const QString shownAs = kind == QLatin1String("command") ? QLatin1Char('/') + command_->text()
-                                                             : QStringLiteral("“%1”").arg(label_->text());
+    const Trigger kind = triggerKind();
+    const QString shownAs = kind == Trigger::Command ? QLatin1Char('/') + command_->text() : QStringLiteral("“%1”").arg(label_->text());
     rolesHint_->setText(rx::text("label.othersDontSee").arg(shownAs));
     const bool borrowed = rx::isUsed(kind) && steps_->handsOutRoles();
     const bool everyone = roles_->ids().contains(kEveryoneRoleId);
@@ -1612,11 +1610,11 @@ void ReflexEditor::edited() {
 }
 
 QJsonObject ReflexEditor::definition() const {
-    const QString kind = triggerKind();
-    QJsonObject trigger{ {"kind", kind} };
+    const Trigger kind = triggerKind();
+    QJsonObject trigger{ {"kind", keyOf(kind)} };
 
     if (rx::isUsed(kind)) {
-        if (kind == QLatin1String("command")) {
+        if (kind == Trigger::Command) {
             trigger["name"] = command_->text().trimmed();
             trigger["description"] = description_->text().trimmed();
             const QJsonArray options = options_->options();
@@ -1635,7 +1633,7 @@ QJsonObject ReflexEditor::definition() const {
         trigger["roles"] = roles;
         const int seconds = useCooldown_->currentData().toInt();
         if (seconds > 0) trigger["cooldown"] = QJsonObject{ {"per", "member"}, {"seconds", seconds} };
-    } else if (kind == QLatin1String("schedule")) {
+    } else if (kind == Trigger::Schedule) {
         const QString every = every_->currentData().toString();
         trigger["every"] = every;
         trigger["time"] = time_->time().toString(QStringLiteral("HH:mm"));
@@ -1649,8 +1647,8 @@ QJsonObject ReflexEditor::definition() const {
         if (every == QLatin1String("month")) trigger["day"] = monthDay_->value();
         if (every == QLatin1String("once")) trigger["date"] = date_->date().toString(Qt::ISODate);
     } else {
-        if (kind == QLatin1String("role_given") || kind == QLatin1String("role_taken")) trigger["role"] = triggerRole_->currentData().toString();
-        if (kind == QLatin1String("post_published")) {
+        if (kind == Trigger::RoleGiven || kind == Trigger::RoleTaken) trigger["role"] = triggerRole_->currentData().toString();
+        if (kind == Trigger::PostPublished) {
             QJsonArray in;
             for (quint64 id : postIn_->ids()) in.append(QString::number(id));
             if (!in.isEmpty()) trigger["channels"] = in;
@@ -1659,7 +1657,7 @@ QJsonObject ReflexEditor::definition() const {
             QJsonArray in;
             for (quint64 id : itemIn_->ids()) in.append(QString::number(id));
             if (!in.isEmpty()) trigger["channels"] = in;
-            if (kind == QLatin1String("list_item_moved") && in.size() == 1 && !wantedColumn_.isEmpty()) trigger["column"] = wantedColumn_;
+            if (kind == Trigger::ListItemMoved && in.size() == 1 && !wantedColumn_.isEmpty()) trigger["column"] = wantedColumn_;
         }
         if (rx::isPick(kind)) {
             if (!triggerRole_->currentData().toString().isEmpty()) trigger["role"] = triggerRole_->currentData().toString();
@@ -1668,18 +1666,17 @@ QJsonObject ReflexEditor::definition() const {
             if (!in.isEmpty()) trigger["channels"] = in;
         }
 
-        if (kind == QLatin1String("message") || kind == QLatin1String("reaction") || rx::countsMessages(kind)) {
+        if (rx::listens(kind)) {
             QJsonArray in;
             for (quint64 id : listenIn_->ids()) in.append(QString::number(id));
             if (!in.isEmpty()) trigger["channels"] = in;
         }
-        if (kind == QLatin1String("flood") || kind == QLatin1String("mentions") || kind == QLatin1String("join_wave"))
-            trigger["count"] = protectCount_->value();
-        if (kind == QLatin1String("flood") || kind == QLatin1String("join_wave")) trigger["seconds"] = protectSeconds_->value();
-        if (kind == QLatin1String("flood")) trigger["scope"] = protectScope_->currentData().toString();
-        if (kind == QLatin1String("new_links")) trigger["seconds"] = protectAge_->currentData().toInt();
+        if (kind == Trigger::Flood || kind == Trigger::Mentions || kind == Trigger::JoinWave) trigger["count"] = protectCount_->value();
+        if (kind == Trigger::Flood || kind == Trigger::JoinWave) trigger["seconds"] = protectSeconds_->value();
+        if (kind == Trigger::Flood) trigger["scope"] = protectScope_->currentData().toString();
+        if (kind == Trigger::NewLinks) trigger["seconds"] = protectAge_->currentData().toInt();
 
-        if (kind == QLatin1String("event_soon")) {
+        if (kind == Trigger::EventSoon) {
             QJsonArray in;
             for (quint64 id : soonIn_->ids()) in.append(QString::number(id));
             if (!in.isEmpty()) trigger["channels"] = in;
@@ -1688,19 +1685,19 @@ QJsonObject ReflexEditor::definition() const {
             if (!picked.isEmpty()) trigger["events"] = picked;
             trigger["minutes"] = soonLead_->currentData().toInt();
         }
-        if (kind == QLatin1String("message")) {
+        if (kind == Trigger::Message) {
             QJsonArray words;
             for (const QString& w : words_->text().split(QLatin1Char(','), Qt::SkipEmptyParts))
                 if (!w.trimmed().isEmpty() && words.size() < rx::kMaxWords) words.append(w.trimmed());
             if (!words.isEmpty()) trigger["words"] = words;
             trigger["match"] = match_->currentData().toString();
         }
-        if (kind == QLatin1String("reaction")) {
+        if (kind == Trigger::Reaction) {
             QJsonArray emoji;
             for (const QString& e : emoji_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts)) emoji.append(e);
             if (!emoji.isEmpty()) trigger["emoji"] = emoji;
         }
-        if (kind != QLatin1String("event_soon") && cooldown_->currentData().toString() != QLatin1String("none"))
+        if (kind != Trigger::EventSoon && cooldown_->currentData().toString() != QLatin1String("none"))
             trigger["cooldown"] = QJsonObject{ {"per", cooldown_->currentData().toString()}, {"seconds", cooldownLength_->currentData().toInt()} };
     }
 

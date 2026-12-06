@@ -35,7 +35,7 @@ private slots:
         QVERIFY(!e.allDay);
         QCOMPARE(e.start.toMSecsSinceEpoch(), utc(2026, 10, 6, 17, 0));
         QCOMPARE(e.end.toMSecsSinceEpoch(), utc(2026, 10, 6, 20, 0));
-        QCOMPARE(e.repeat, ev::Repeat::None);
+        QCOMPARE(e.repeat, ev::Repeat::NoRepeat);
         QCOMPARE(e.notes, 0u);
     }
 
@@ -88,7 +88,7 @@ private slots:
         };
         QCOMPARE(repeatOf(QStringLiteral("FREQ=DAILY")).events.first().repeat, ev::Repeat::Daily);
         QCOMPARE(repeatOf(QStringLiteral("FREQ=WEEKLY")).events.first().repeat, ev::Repeat::Weekly);
-        QCOMPARE(repeatOf(QStringLiteral("FREQ=WEEKLY;INTERVAL=2")).events.first().repeat, ev::Repeat::Biweekly);
+        QCOMPARE(repeatOf(QStringLiteral("FREQ=WEEKLY;INTERVAL=2")).events.first().repeat, ev::Repeat::Fortnightly);
         QCOMPARE(repeatOf(QStringLiteral("FREQ=MONTHLY")).events.first().repeat, ev::Repeat::Monthly);
         QCOMPARE(repeatOf(QStringLiteral("FREQ=MONTHLY;BYMONTHDAY=6")).events.first().repeat, ev::Repeat::Monthly);
 
@@ -105,7 +105,7 @@ private slots:
             // A Tuesday: Monday's rule does not fit it.
             const Parsed p = read(calendar({ QStringLiteral("SUMMARY:X\nDTSTART:20261006T170000Z\nDTEND:20261006T180000Z\nRRULE:%1").arg(QLatin1String(rule)) }));
             QCOMPARE(p.events.size(), 1);
-            QCOMPARE(p.events.first().repeat, ev::Repeat::None);
+            QCOMPARE(p.events.first().repeat, ev::Repeat::NoRepeat);
             QVERIFY2(p.events.first().notes & NoteRepeatDropped, rule);
         }
     }
@@ -220,7 +220,7 @@ private slots:
         out.location = QStringLiteral("Garage");
         out.startMs = utc(2026, 10, 6, 17, 0);
         out.endMs = utc(2026, 10, 6, 20, 0);
-        out.repeat = ev::Repeat::Biweekly;
+        out.repeat = ev::Repeat::Fortnightly;
         out.untilMs = utc(2026, 12, 1, 0, 0);
         out.zone = QStringLiteral("Europe/Berlin");
 
@@ -232,7 +232,7 @@ private slots:
         QCOMPARE(e.location, out.location);
         QCOMPARE(e.start.toMSecsSinceEpoch(), out.startMs);
         QCOMPARE(e.end.toMSecsSinceEpoch(), out.endMs);
-        QCOMPARE(e.repeat, ev::Repeat::Biweekly);
+        QCOMPARE(e.repeat, ev::Repeat::Fortnightly);
         QVERIFY(e.until.isValid());
     }
 
