@@ -942,6 +942,12 @@ private slots:
         QVERIFY(commandsIn(m, elsewhere).isEmpty());
         QCOMPARE(useCommand(m, elsewhere, QStringLiteral("hug"), { {"who", ownerId_} }).value("error").toString(), QStringLiteral("NOT_FOUND"));
 
+        // A channel they cannot see answers as missing before the command's channel list is looked at.
+        QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", elsewhere}, {"kind", "channel"},
+            {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} } }, &f));
+        m.collect(400); m.forget();
+        QCOMPARE(useCommand(m, elsewhere, QStringLiteral("hug"), { {"who", ownerId_} }).value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
+
         // Every option by its rules.
         const auto refusal = [&](const QJsonObject& options) {
             const QJsonObject a = useCommand(m, room, QStringLiteral("hug"), options);
