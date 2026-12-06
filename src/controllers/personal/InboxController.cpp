@@ -268,7 +268,7 @@ void InboxController::onAnswer(const QJsonObject& answer) {
     for (int i = 0; i < reminders.size() && i < search::kPageSize; ++i) {
         const QJsonObject r = reminders.at(i).toObject();
         const model::Message found = model::Message::fromJsonObject(r.value("message").toObject());
-        if (found.kind() != model::posts::kPost || !session_->canIn(found.channelId().toULongLong(), model::ViewChannel)) continue;
+        if (found.type() != model::MessageKind::Post || !session_->canIn(found.channelId().toULongLong(), model::ViewChannel)) continue;
         if (network::BlockedUsers::instance().isBlocked(found.userId())) continue;
 
         const model::Message m = messageController_->decryptForDisplay(found);
@@ -293,8 +293,8 @@ void InboxController::onAnswer(const QJsonObject& answer) {
 
         // How it pings, from its words as the notifications read them.
         const model::Message m = messageController_->decryptForDisplay(found);
-        const QString words = m.kind() == model::posts::kPost || m.kind() == model::forum::kForum ? utils::cards::postOf(m).body
-                            : m.kind() == model::media::kMedia ? utils::cards::mediaOf(m).title
+        const QString words = m.type() == model::MessageKind::Post || m.type() == model::MessageKind::Forum ? utils::cards::postOf(m).body
+                            : m.type() == model::MessageKind::Media ? utils::cards::mediaOf(m).title
                             : m.content();
         InboxPanel::Kind kind = InboxPanel::Kind::You;
         switch (utils::pingOf(words, found, me, roles).kind) {

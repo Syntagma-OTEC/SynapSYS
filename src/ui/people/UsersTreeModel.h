@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "src/ui/base/rows/PresenceAvatar.h"
+#include "src/model/ShownPresence.h"
 #include <QColor>
 #include <QStandardItemModel>
 #include <QJsonObject>
@@ -34,7 +34,7 @@ public:
         UsernameRole = Qt::UserRole + 1, ///< The user's username: what they are known by, never shown in their place.
         AvatarBase64Role,                ///< Their avatar, once it has been fetched; read from the picture store when asked for.
         AvatarHashRole,                  ///< The content hash naming that avatar.
-        StatusRole,                      ///< Their presence, as a UserStatus.
+        StatusRole,                      ///< Their presence, as a model::Shown.
         UserIdRole,                      ///< Their user id.
         MailboxEnabledRole,              ///< Whether they accept offline messages.
         RoleColorRole,                   ///< Their highest coloured role's colour, invalid for none.
@@ -54,32 +54,6 @@ public:
         PeerServerRole,                  ///< Their server's fingerprint; empty for this server.
         PeerUserRole,                    ///< Their user id on their server, as text.
     };
-
-    /** @brief How a user is shown in the tree. */
-    enum class UserStatus {
-        Online = 0,       ///< Connected.
-        Offline = 1,      ///< Not connected, or not showing it.
-        Banned = 2,       ///< Banned or deactivated.
-        Idle = 3,         ///< Connected, and away.
-        DoNotDisturb = 4  ///< Connected, with notifications held.
-    };
-
-    /** @brief Whether a status is someone connected: Online, Idle or Do Not Disturb. */
-    static bool isPresent(UserStatus status) {
-        return status == UserStatus::Online || status == UserStatus::Idle || status == UserStatus::DoNotDisturb;
-    }
-
-    /** @brief The mark a status puts in the corner of a picture. @return The mark; none for someone offline, whose row fades instead. */
-    static PresenceAvatar::Mark markFor(UserStatus status) {
-        switch (status) {
-            case UserStatus::Online:       return PresenceAvatar::Mark::Online;
-            case UserStatus::Idle:         return PresenceAvatar::Mark::Idle;
-            case UserStatus::DoNotDisturb: return PresenceAvatar::Mark::DoNotDisturb;
-            case UserStatus::Banned:       return PresenceAvatar::Mark::Banned;
-            case UserStatus::Offline:      break;
-        }
-        return PresenceAvatar::Mark::None;
-    }
 
     /** @brief Builds the model with only the members group. */
     explicit UsersTreeModel(QObject *parent = nullptr);
@@ -129,8 +103,8 @@ public:
         return hash.isEmpty() || !pictureSource_ ? QString() : pictureSource_(hash);
     }
 
-    /** @brief How a member is shown. @return Their status in the tree. */
-    static UserStatus statusOf(const synapsys::model::RosterMember& m);
+    /** @brief How a member is shown. @return Offline or Banned when not connected, else their presence. */
+    static synapsys::model::Shown statusOf(const synapsys::model::RosterMember& m);
 
 signals:
     /** @brief The tree was rebuilt, so views should restore their expansion state. */

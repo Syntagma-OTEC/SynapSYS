@@ -29,6 +29,8 @@
 
 #include <optional>
 
+#include "src/model/ShownPresence.h"
+
 namespace synapsys::controller {
 
     /** @brief The friends list, friend requests and status sharing. */
@@ -46,9 +48,6 @@ namespace synapsys::controller {
             Gone,        ///< The account was deleted or ended (Account gone).
         };
 
-        /** @brief Shown presence. Unknown: a friend on another server who does not share it with this account. */
-        enum class Presence { Unknown, Online, Away, Offline };
-
         /** @brief One friend. */
         struct Friend {
             QString fp;              ///< Their server's fingerprint; empty for this server.
@@ -60,7 +59,7 @@ namespace synapsys::controller {
             bool verified = false;   ///< Safety words compared.
             bool sharesStatus = false;   ///< They share online/away/offline with this account (other servers only).
             bool shareMyStatus = false;  ///< This account shares its status with them (other servers only).
-            Presence presence = Presence::Unknown;
+            model::Shown presence = model::Shown::Unknown; ///< Online, Idle or Offline; Unknown for one on another server not sharing it.
             Reach reach = Reach::Ok;
 
             /** @return The key this class names them by: "<fp>/<userId>" ("/<userId>" for this server). */

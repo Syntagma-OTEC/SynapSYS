@@ -253,7 +253,7 @@ void MediaController::connectSignals() {
     // What the server says.
     connect(context_.messages, &MessageController::mediaFrame, this, &MediaController::handleFrame);
     connect(context_.messages, &MessageController::channelMessageArrived, this, [this](const model::Message& m) {
-        if (!isOpen() || m.channelId() != channel_ || m.kind() != media::kMedia || m.deleted()) return;
+        if (!isOpen() || m.channelId() != channel_ || m.type() != model::MessageKind::Media || m.deleted()) return;
         if (!shows(filter_, m.target()) || sealed_.contains(m.id())) return;
 
         // One tile in front: the others are not opened again.
@@ -535,7 +535,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
         const QJsonArray items = obj["items"].toArray();
         for (const QJsonValue& v : items) {
             const model::Message m = model::Message::fromJsonObject(v.toObject());
-            if (m.kind() != media::kMedia || m.id().isEmpty() || m.channelId() != channel_) continue;
+            if (m.type() != model::MessageKind::Media || m.id().isEmpty() || m.channelId() != channel_) continue;
             pickerBefore_ = m.id();
             if (pickerSkip_.contains(m.id()) || network::BlockedUsers::instance().isBlocked(m.userId())) continue;
             const MediaView::Item item = itemFrom(m);
@@ -564,7 +564,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
     QVector<MediaView::Item> added;
     for (const QJsonValue& v : obj["items"].toArray()) {
         const model::Message m = model::Message::fromJsonObject(v.toObject());
-        if (m.kind() != media::kMedia || m.id().isEmpty() || m.channelId() != channel_ || sealed_.contains(m.id())) continue;
+        if (m.type() != model::MessageKind::Media || m.id().isEmpty() || m.channelId() != channel_ || sealed_.contains(m.id())) continue;
         keep(m, false);
         if (next && !network::BlockedUsers::instance().isBlocked(m.userId())) added.append(itemFrom(m));
     }
@@ -1002,7 +1002,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
     QHash<QString, model::Message> byId;
     for (const QJsonValue& v : obj["items"].toArray()) {
         const model::Message m = model::Message::fromJsonObject(v.toObject());
-        if (m.kind() == media::kMedia && m.channelId() == channel_) byId.insert(m.id(), m);
+        if (m.type() == model::MessageKind::Media && m.channelId() == channel_) byId.insert(m.id(), m);
     }
     albumItems_.clear();
     albumSealed_.clear();
@@ -1229,7 +1229,7 @@ Attachment MediaController::albumCover(const QJsonObject& summary) const {
 
     // Or an item's: one of its own, or a picture of the channel.
     const model::Message item = model::Message::fromJsonObject(summary["cover"].toObject());
-    if (item.kind() == media::kMedia && item.channelId() == channel_) return itemFrom(item).picture;
+    if (item.type() == model::MessageKind::Media && item.channelId() == channel_) return itemFrom(item).picture;
     return {};
 }
 

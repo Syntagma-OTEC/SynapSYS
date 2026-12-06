@@ -247,7 +247,7 @@ QJsonObject UiMessageModel::boundedReflexCard(const QJsonObject& card) {
 }
 
 Message UiMessageModel::admitted(const Message& msg) {
-    if (msg.kind() != QLatin1String("rcard") || msg.card().isEmpty()) return msg;
+    if (msg.type() != synapsys::model::MessageKind::ReflexCard || msg.card().isEmpty()) return msg;
     Message bounded = msg;
     bounded.setCard(boundedReflexCard(msg.card()));
     return bounded;
@@ -544,7 +544,7 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
     }
 
     // A post's text is its body; its one picture is its cover, drawn with the title.
-    if (msg.kind() == synapsys::model::posts::kPost) {
+    if (msg.type() == synapsys::model::MessageKind::Post) {
         const synapsys::model::posts::PostText post = synapsys::utils::cards::postOf(msg);
         m.postTitle = post.title;
         m.postLayout = static_cast<int>(post.layout);
@@ -558,8 +558,8 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
 
     // A forum post's body is a message's markup: pictures, files and all, under its title.
     // A media item's is what it shows, under its title, which stands for its words.
-    const bool item = msg.kind() == synapsys::model::media::kMedia;
-    const bool forum = msg.kind() == synapsys::model::forum::kForum;
+    const bool item = msg.type() == synapsys::model::MessageKind::Media;
+    const bool forum = msg.type() == synapsys::model::MessageKind::Forum;
     QString source = msg.content();
     if (forum) {
         const synapsys::model::posts::PostText post = synapsys::utils::cards::postOf(msg);
@@ -812,40 +812,40 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case ContentRole:
         // A channel's notice has no text of its own: it says who did what.
-        if (msg.kind() == QLatin1String("pin") && msg.content().isEmpty())
+        if (msg.type() == synapsys::model::MessageKind::Pin && msg.content().isEmpty())
             return tr("label.pinNotice").arg(shownNameFor(msg));
         // A card as what it asks: what is copied, quoted and searched for.
         return synapsys::utils::cards::summary(msg);
 
     case PostTitleRole:
         // Invalid for anything that is not a post, so a post with no title is still one: an announcement's, or a forum's.
-        if ((msg.kind() != synapsys::model::posts::kPost && msg.kind() != synapsys::model::forum::kForum) || msg.deleted())
+        if ((msg.type() != synapsys::model::MessageKind::Post && msg.type() != synapsys::model::MessageKind::Forum) || msg.deleted())
             return QVariant();
         return markupAt(row).postTitle;
 
     case ForumStateRole:
-        if (msg.kind() != synapsys::model::forum::kForum || msg.deleted()) return QVariant();
+        if (msg.type() != synapsys::model::MessageKind::Forum || msg.deleted()) return QVariant();
         return QVariant::fromValue(msg.card());
 
     case AnswerVotesRole:
-        if (!answers_ || !msg.kind().isEmpty() || msg.deleted() || isDivider(msg)) return -1;
+        if (!answers_ || msg.type() != synapsys::model::MessageKind::Message || msg.deleted() || isDivider(msg)) return -1;
         return std::max(0, msg.answer().value(QStringLiteral("votes")).toInt());
 
     case AnswerVotedRole:
         return answers_ && msg.answer().value(QStringLiteral("voted")).toBool();
 
     case PostCoverRole: {
-        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        if (msg.type() != synapsys::model::MessageKind::Post || msg.deleted()) return QVariant();
         const auto& cover = markupAt(row).previewImage;
         return cover.id.isEmpty() ? QVariant() : QVariant::fromValue(cover);
     }
 
     case PostLayoutRole:
-        if (msg.kind() != synapsys::model::posts::kPost || msg.deleted()) return QVariant();
+        if (msg.type() != synapsys::model::MessageKind::Post || msg.deleted()) return QVariant();
         return markupAt(row).postLayout;
 
     case PostConfirmRole:
-        return msg.kind() == synapsys::model::posts::kPost && !msg.deleted() && markupAt(row).postConfirm;
+        return msg.type() == synapsys::model::MessageKind::Post && !msg.deleted() && markupAt(row).postConfirm;
 
     case SendStateRole:
         return sendStates_.value(msg.id(), 0);
@@ -860,7 +860,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     }
 
     case ReflexCardRole:
-        if (msg.kind() != QLatin1String("rcard") || msg.deleted() || msg.card().isEmpty()) return QVariant();
+        if (msg.type() != synapsys::model::MessageKind::ReflexCard || msg.deleted() || msg.card().isEmpty()) return QVariant();
         return QVariant::fromValue(msg.card());
 
     case DividerRole: return isDivider(msg);
@@ -889,9 +889,9 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
 
     case StickerRole: return QVariant::fromValue<quint64>(markupAt(row).stickerId);
 
-    case NoticeTargetRole: return msg.kind() == QLatin1String("pin") ? msg.target() : QString();
-    case CallOutcomeRole: return msg.kind() == QLatin1String("call") ? msg.target() : QString();
-    case DeviceChangeRole: return msg.kind() == QLatin1String("device") ? msg.target() : QString();
+    case NoticeTargetRole: return msg.type() == synapsys::model::MessageKind::Pin ? msg.target() : QString();
+    case CallOutcomeRole: return msg.type() == synapsys::model::MessageKind::Call ? msg.target() : QString();
+    case DeviceChangeRole: return msg.type() == synapsys::model::MessageKind::Device ? msg.target() : QString();
     case TimestampRole: return DateTimeFormat::instance().messageTimestamp(msg.timestamp().toLocalTime());
     case ShortTimeRole: return DateTimeFormat::instance().formatTime(msg.timestamp().toLocalTime().time());
     case ContinuationRole: return continuesPrevious(row);
@@ -945,7 +945,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     }
 
     case LinkPreviewImageRole: {
-        if (msg.kind() == synapsys::model::posts::kPost) return QVariant();
+        if (msg.type() == synapsys::model::MessageKind::Post) return QVariant();
         const auto& image = markupAt(row).previewImage;
         return image.id.isEmpty() ? QVariant() : QVariant::fromValue(image);
     }
@@ -968,8 +968,8 @@ bool UiMessageModel::continuesPrevious(int row) const {
     // Each answer stands on its own, its author named.
     if (answers_) return false;
     // A post stands on its own, and so does what follows one.
-    if (msg.kind() == synapsys::model::posts::kPost || above.kind() == synapsys::model::posts::kPost
-        || msg.kind() == synapsys::model::forum::kForum || above.kind() == synapsys::model::forum::kForum) return false;
+    if (msg.type() == synapsys::model::MessageKind::Post || above.type() == synapsys::model::MessageKind::Post
+        || msg.type() == synapsys::model::MessageKind::Forum || above.type() == synapsys::model::MessageKind::Forum) return false;
     // A pinned one always shows its name, and that it is pinned beside it.
     if (msg.pinned()) return false;
     // The line between them starts it again.
@@ -1384,7 +1384,7 @@ bool UiMessageModel::setCard(const QString& messageId, const QJsonObject& state)
 
 bool UiMessageModel::setReflexDecided(const QString& messageId, const QJsonObject& decided) {
     const int row = rowForMessageId(messageId);
-    if (row < 0 || m_messages[row].kind() != QLatin1String("rcard")) return false;
+    if (row < 0 || m_messages[row].type() != synapsys::model::MessageKind::ReflexCard) return false;
     QJsonObject card = m_messages[row].card();
     if (card.value("decided").toObject() == decided) return true;
 
@@ -1400,7 +1400,7 @@ bool UiMessageModel::setReflexDecided(const QString& messageId, const QJsonObjec
 
 bool UiMessageModel::setForumState(const QString& messageId, const QJsonObject& state) {
     const int row = rowForMessageId(messageId);
-    if (row < 0 || m_messages[row].kind() != synapsys::model::forum::kForum || state.isEmpty()) return false;
+    if (row < 0 || m_messages[row].type() != synapsys::model::MessageKind::Forum || state.isEmpty()) return false;
     if (m_messages[row].card() == state) return true;
 
     m_messages[row].setCard(state);
@@ -1421,7 +1421,7 @@ void UiMessageModel::setAnswers(bool on) {
 
 bool UiMessageModel::setAnswerVotes(const QString& messageId, int votes, std::optional<bool> voted) {
     const int row = rowForMessageId(messageId);
-    if (row < 0 || !m_messages[row].kind().isEmpty()) return false;
+    if (row < 0 || m_messages[row].type() != synapsys::model::MessageKind::Message) return false;
 
     QJsonObject answer = m_messages[row].answer();
     answer[QStringLiteral("votes")] = std::max(0, votes);

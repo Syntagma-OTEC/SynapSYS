@@ -234,7 +234,7 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
     if (it == members.constEnd() || it->username.isEmpty()) return result;
 
     result.found = true;
-    result.online = UsersTreeModel::isPresent(UsersTreeModel::statusOf(*it));
+    result.online = synapsys::model::isPresent(UsersTreeModel::statusOf(*it));
     result.mailboxEnabled = it->mailboxOn;
     return result;
 }

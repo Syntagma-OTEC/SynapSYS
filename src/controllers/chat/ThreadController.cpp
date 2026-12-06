@@ -300,7 +300,7 @@ void ThreadController::connectSignals() {
     });
     connect(context_.messages, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
         if (open_ == 0 || m.channelId() != QString::number(open_)) return;
-        if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) return;
+        if (m.content().isEmpty() && !m.deleted() && m.type() == model::MessageKind::Message) return;
 
         QScrollBar* bar = panel_->view()->verticalScrollBar();
         const bool atEnd = bar->value() >= bar->maximum() - 4;
@@ -792,7 +792,7 @@ void ThreadController::orderAnswers(bool keepScroll) {
         else if (!solution.isEmpty() && m.id() == solution) head.append(m);
         else rest.append(m);
     }
-    auto votes = [](const Message& m) { return m.kind().isEmpty() ? m.answer().value(QStringLiteral("votes")).toInt() : -1; };
+    auto votes = [](const Message& m) { return m.type() == model::MessageKind::Message ? m.answer().value(QStringLiteral("votes")).toInt() : -1; };
     auto older = [](const Message& a, const Message& b) { return a.id().toULongLong() < b.id().toULongLong(); };
     if (order_ == AnswerOrder::Votes)
         std::stable_sort(rest.begin(), rest.end(), [&](const Message& a, const Message& b) {
@@ -965,7 +965,7 @@ QList<synapsys::model::Message> ThreadController::forDisplay(const QVector<synap
     for (const auto& m : messages) {
         // Only the thread's own; a page says where it is from, each message too.
         if (m.channelId() != QString::number(open_)) continue;
-        if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) continue;
+        if (m.content().isEmpty() && !m.deleted() && m.type() == model::MessageKind::Message) continue;
         out.append(context_.messages->decryptForDisplay(m));
     }
 

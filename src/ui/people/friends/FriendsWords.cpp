@@ -30,12 +30,12 @@ QString shownName(const Friend& f, const Look& look) {
     return f.username;
 }
 
-QString presenceWord(Presence presence, bool local) {
+QString presenceWord(Shown presence, bool local) {
     switch (presence) {
-        case Presence::Online:  return text("label.presenceOnline");
-        case Presence::Away:    return text(local ? "label.presenceIdle" : "label.presenceAway");
-        case Presence::Offline: return text("label.presenceOffline");
-        case Presence::Unknown: break;
+        case Shown::Online:  return text("label.presenceOnline");
+        case Shown::Idle:    return text(local ? "label.presenceIdle" : "label.presenceAway");
+        case Shown::Offline: return text("label.presenceOffline");
+        default:             break;
     }
     return {};
 }
@@ -50,9 +50,9 @@ QString subLine(const Friend& f) {
     }
 
     // Here: the presence the server shares. A linked server's friend: theirs only when they share it with this account.
-    if (isLocal(f)) return presenceWord(f.presence == Presence::Unknown ? Presence::Offline : f.presence, true);
+    if (isLocal(f)) return presenceWord(f.presence == Shown::Unknown ? Shown::Offline : f.presence, true);
     if (!f.sharesStatus) return text("label.statusNotShared").arg(f.alias);
-    return text("label.sharesStatus").arg(presenceWord(f.presence == Presence::Unknown ? Presence::Offline : f.presence, false));
+    return text("label.sharesStatus").arg(presenceWord(f.presence == Shown::Unknown ? Shown::Offline : f.presence, false));
 }
 
 QString requestError(const QString& error, const QString& who) {

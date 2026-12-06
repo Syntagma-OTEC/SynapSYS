@@ -43,6 +43,8 @@
 
 #include <optional>
 
+#include "src/model/ShownPresence.h"
+
 namespace synapsys::controller::friends {
 
     /** @brief Most friends one account keeps (MAX_FRIENDS). */
@@ -234,9 +236,6 @@ namespace synapsys::controller::friends {
         static constexpr int kMaxDevices = 16;
         static constexpr int kMaxPeople = 2 * kMaxSharing;
 
-        /** @brief What is shown. */
-        enum class Shown { Unknown, Online, Away, Offline };
-
         /**
          * @brief Takes one presence message.
          * @param key The friend.
@@ -248,8 +247,8 @@ namespace synapsys::controller::friends {
          */
         bool note(const QString& key, const QString& deviceId, const QString& state, qint64 untilMs, qint64 nowMs);
 
-        /** @return What @p key shows at @p nowMs. */
-        Shown shown(const QString& key, qint64 nowMs) const;
+        /** @return What @p key shows at @p nowMs: Online, Idle, Offline, or Unknown. */
+        model::Shown shown(const QString& key, qint64 nowMs) const;
 
         /** @return Whether @p key was heard from within kSharesForMs. */
         bool shares(const QString& key, qint64 nowMs) const;
@@ -263,7 +262,7 @@ namespace synapsys::controller::friends {
 
     private:
         struct Heard {
-            Shown state = Shown::Offline;
+            model::Shown state = model::Shown::Offline;
             qint64 untilMs = 0;
         };
         struct Person {

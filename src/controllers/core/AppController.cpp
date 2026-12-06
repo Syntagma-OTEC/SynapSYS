@@ -526,8 +526,8 @@ void AppController::connectSignals() {
     // later drops them), or once the vault failed to open.
     auto provisionRecovery = [this] {
         if (socketManager->provisionRecoveryIfDue()) {
-            recoveryReplacementDue_ = true;
-            provisionedAfterRecovery_ = true;
+            onboarding_.recoveryReplacement = true;
+            onboarding_.provisionedAfterRecovery = true;
         }
     };
     connect(dmIdentityController_, &DmIdentityController::deviceStateChanged, this, [provisionRecovery](DmIdentityController::DeviceState state) {
@@ -1651,16 +1651,8 @@ void AppController::leaveServer(bool toSignIn) {
 
     // A deletion asked for on this connection is not answered on the next.
     accountDeletionAsked_ = false;
-    ownerWelcomeDue_ = false;
-    recoveryReplacementDue_ = false;
-    provisionedAfterRecovery_ = false;
+    onboarding_.wipe();
     codeWraps_.reset();
-    startOverCodesDue_ = startOverCodesLine_ = false;
-    if (!startOverCredential_.isEmpty()) {
-        startOverCredential_.detach();
-        sodium_memzero(startOverCredential_.data(), static_cast<size_t>(startOverCredential_.size()) * sizeof(QChar));
-    }
-    startOverCredential_.clear();
 
     typingController_->resetAll();
     channelUnreadController_->reset();
@@ -2069,14 +2061,14 @@ void AppController::showForcedPasswordChange(const User& user) {
 
     // A bootstrapped owner has a server to set up; any other account a
     // console made to change its password has not.
-    connect(page, &ForcePasswordPage::passwordSet, this, [this] { ownerWelcomeDue_ = session_->isOwner(); });
+    connect(page, &ForcePasswordPage::passwordSet, this, [this] { onboarding_.ownerWelcome = session_->isOwner(); });
 
     // Its Apoptosis Code is set under the password just chosen: in the
     // owner's setup, or after the recovery details for anyone else.
     connect(page, &ForcePasswordPage::passwordSet, this, [this](const QString& newHash) {
         if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
         socketManager->holdApoptosisCredential(newHash);
-        apoptosisStepDue_ = !session_->isOwner();
+        onboarding_.apoptosisStep = !session_->isOwner();
     });
 
     connect(messageController, &MessageController::updateSuccessful,
@@ -2104,32 +2096,32 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     }
 
     // Issued because a recovery left none: the page says the old ones are spent.
-    const auto occasion = recoveryReplacementDue_ ? RecoveryDetailsPage::Occasion::ReplacedAfterRecovery
+    const auto occasion = onboarding_.recoveryReplacement ? RecoveryDetailsPage::Occasion::ReplacedAfterRecovery
                                                   : RecoveryDetailsPage::Occasion::NewRecovery;
-    const bool afterCode = recoveryReplacementDue_ && codeRecoveryController_->viaRecovery();
-    recoveryReplacementDue_ = false;
+    const bool afterCode = onboarding_.recoveryReplacement && codeRecoveryController_->viaRecovery();
+    onboarding_.recoveryReplacement = false;
 
     // The owner's first sign-in goes on as a setup: the details as its next step, on the login page's glow.
-    synapsys::ui::Page* details = ownerWelcomeDue_
+    synapsys::ui::Page* details = onboarding_.ownerWelcome
         ? static_cast<synapsys::ui::Page*>(new OwnerSetupPage(*socketManager, *authController_, session_->user().username(),
                                                               accountId, backupCodes, mnemonic))
         : new RecoveryDetailsPage(occasion, accountId, backupCodes, mnemonic);
 
     // After a recovery with a backup code: the code used is spent, and these are the new ones.
-    if (afterCode && !ownerWelcomeDue_)
+    if (afterCode && !onboarding_.ownerWelcome)
         static_cast<RecoveryDetailsPage*>(details)->setLeadLine(QCoreApplication::translate("EventController",
                                                                                             "label.codesAfterCodeRecovery"));
 
     // A console-made account's code comes after its details.
-    if (apoptosisStepDue_ && !ownerWelcomeDue_) {
-        apoptosisStepDue_ = false;
+    if (onboarding_.apoptosisStep && !onboarding_.ownerWelcome) {
+        onboarding_.apoptosisStep = false;
         const qint64 account = session_->user().userId();
         connect(details, &QObject::destroyed, this, [this, account] {
             if (account != 0 && session_->user().userId() == account) showApoptosisCodeStep();
         });
     }
-    if (ownerWelcomeDue_) {
-        ownerWelcomeDue_ = false;
+    if (onboarding_.ownerWelcome) {
+        onboarding_.ownerWelcome = false;
         // Once they are saved, and only if the session they were for is
         // still the one open: the details outlast a logout, the steps do not.
         const qint64 owner = session_->user().userId();
@@ -2175,7 +2167,7 @@ void AppController::wireCodeRecovery() {
 
     // The device that made room is off the list, and the rest of its removal wants the password: asked here.
     connect(recovery, &CodeRecoveryController::roomPasswordWanted, this, &AppController::showFinishRoom);
-    recovery->setProvisioningDue([this] { return provisionedAfterRecovery_; });
+    recovery->setProvisioningDue([this] { return onboarding_.provisionedAfterRecovery; });
 
     // What a fresh set of codes wraps: the code key and the keyring with the identity and the log's writers;
     // a removal's new pair.
@@ -2222,26 +2214,25 @@ void AppController::startOverHere() {
 
     // The server drops the codes with the old keys: new ones once this device is the account's only one,
     // with the sign-in's password when it left one (it is forgotten once the device is linked).
-    startOverCredential_ = socketManager->takeLoginCredential();
-    startOverCodesDue_ = true;
+    onboarding_.startOverCredential = socketManager->takeLoginCredential();
+    onboarding_.startOverCodes = true;
     if (dmIdentityController_->startOver()) return;
 
-    startOverCodesDue_ = false;
+    onboarding_.startOverCodes = false;
     socketManager->forgetLoginCredential();
-    sodium_memzero(startOverCredential_.data(), static_cast<size_t>(startOverCredential_.size()) * sizeof(QChar));
-    startOverCredential_.clear();
+    synapsys::crypto::wipeOwned(onboarding_.startOverCredential);
     prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
 }
 
 void AppController::makeCodesAfterStartOver() {
-    if (!std::exchange(startOverCodesDue_, false)) return;
-    QString credential = std::exchange(startOverCredential_, QString());
+    if (!std::exchange(onboarding_.startOverCodes, false)) return;
+    QString credential = std::exchange(onboarding_.startOverCredential, QString());
 
     // The sign-in's password: the codes page follows at once.
     if (!credential.isEmpty()) {
-        startOverCodesLine_ = true;
+        onboarding_.startOverCodesLine = true;
         socketManager->sendBackupCodeRegenerate(credential);
-        sodium_memzero(credential.data(), static_cast<size_t>(credential.size()) * sizeof(QChar));
+        synapsys::crypto::wipeOwned(credential);
         return;
     }
 
@@ -2253,14 +2244,14 @@ void AppController::makeCodesAfterStartOver() {
     step.button = words("button.makeCodes");
     step.busyButton = words("button.makingCodes");
     step.submit = [this](const QString& credential) {
-        startOverCodesLine_ = true;
+        onboarding_.startOverCodesLine = true;
         socketManager->sendBackupCodeRegenerate(credential);
     };
     auto* dialog = new RemoveDeviceDialog(authController_, std::move(step));
     connect(messageController, &MessageController::backupCodeRegenerationAccepted, dialog, &RemoveDeviceDialog::finish);
     connect(messageController, &MessageController::backupCodeRegenerationRefused, dialog,
             [this, dialog](const QString& code, const QString& error) {
-                startOverCodesLine_ = false;
+                onboarding_.startOverCodesLine = false;
                 dialog->refused(code == QLatin1String("WRONG_PASSWORD") ? code : error);
             });
     ui::OverlayOptions options;
@@ -2318,7 +2309,7 @@ QString AppController::codesLeadLine() {
         if (codeRecoveryController_->takeSpentCodeLine()) return words("label.codesAfterCodeRecovery") + QLatin1Char(' ') + room;
         return room;
     }
-    if (std::exchange(startOverCodesLine_, false)) return words("label.codesAfterStartOver");
+    if (std::exchange(onboarding_.startOverCodesLine, false)) return words("label.codesAfterStartOver");
     return {};
 }
 

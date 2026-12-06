@@ -12,17 +12,14 @@
 #include <QPixmap>
 #include <QRect>
 
+#include "src/model/ShownPresence.h"
+
 namespace PresenceAvatar {
 
-    /** @brief What is set into the corner of a picture. */
-    enum class Mark {
-        None,          ///< Nothing: not connected, which the row's fade says.
-        Online,        ///< A green dot.
-        Idle,          ///< An amber crescent.
-        DoNotDisturb,  ///< A red dot with a bar across it.
-        Invisible,     ///< A grey ring: one's own, chosen to show as not connected.
-        Banned         ///< A dark red dot.
-    };
+    using synapsys::model::Shown;
+
+    /** @return Whether @p mark puts anything in the corner; Offline and Unknown put nothing. */
+    inline bool hasMark(Shown mark) { return mark != Shown::Offline && mark != Shown::Unknown; }
 
     /** @brief The colour of someone connected. */
     inline QColor online() { return QColor(0x3b, 0xa5, 0x5d); }
@@ -39,22 +36,22 @@ namespace PresenceAvatar {
     /** @brief The colour of a banned account. */
     inline QColor banned() { return QColor(0xb0, 0x1e, 0x23); }
 
-    /** @return The colour a mark is drawn in; invalid for None. */
-    inline QColor colorOf(Mark mark) {
+    /** @return The colour a mark is drawn in; invalid for none. */
+    inline QColor colorOf(Shown mark) {
         switch (mark) {
-            case Mark::Online:       return online();
-            case Mark::Idle:         return idle();
-            case Mark::DoNotDisturb: return doNotDisturb();
-            case Mark::Invisible:    return offline();
-            case Mark::Banned:       return banned();
-            case Mark::None:         break;
+            case Shown::Online:       return online();
+            case Shown::Idle:         return idle();
+            case Shown::DoNotDisturb: return doNotDisturb();
+            case Shown::Invisible:    return offline();
+            case Shown::Banned:       return banned();
+            default:                  break;
         }
         return {};
     }
 
     /** @brief Draws a mark into a square, holes and all. */
-    inline void drawMark(QPainter* p, const QRectF& dot, Mark mark, bool cut, const QColor& hole = QColor()) {
-        if (mark == Mark::None) return;
+    inline void drawMark(QPainter* p, const QRectF& dot, Shown mark, bool cut, const QColor& hole = QColor()) {
+        if (!hasMark(mark)) return;
 
         p->save();
         p->setPen(Qt::NoPen);
@@ -75,18 +72,18 @@ namespace PresenceAvatar {
         const qreal d = dot.width();
         QPainterPath path;
         switch (mark) {
-            case Mark::Idle:
+            case Shown::Idle:
                 // A bite out of the upper left leaves a crescent.
                 path.addEllipse(QRectF(dot.left() - d * 0.12, dot.top() - d * 0.12, d * 0.68, d * 0.68));
                 punch(path.intersected([&] { QPainterPath c; c.addEllipse(dot); return c; }()));
                 break;
-            case Mark::DoNotDisturb: {
+            case Shown::DoNotDisturb: {
                 const QRectF bar(dot.left() + d * 0.2, dot.center().y() - d * 0.11, d * 0.6, d * 0.22);
                 path.addRoundedRect(bar, d * 0.11, d * 0.11);
                 punch(path);
                 break;
             }
-            case Mark::Invisible:
+            case Shown::Invisible:
                 path.addEllipse(QRectF(dot.center().x() - d * 0.25, dot.center().y() - d * 0.25, d * 0.5, d * 0.5));
                 punch(path);
                 break;
@@ -107,10 +104,10 @@ namespace PresenceAvatar {
      * @param painter Where to draw.
      * @param rect The avatar's square.
      * @param picture The picture; drawn clipped to a circle.
-     * @param mark What goes in the corner; None for nothing.
+     * @param mark What goes in the corner; Offline or Unknown for nothing.
      * @param dpr The device pixel ratio to render at.
      */
-    inline void paint(QPainter* painter, const QRect& rect, const QPixmap& picture, Mark mark, qreal dpr) {
+    inline void paint(QPainter* painter, const QRect& rect, const QPixmap& picture, Shown mark, qreal dpr) {
         const int size = rect.width();
         const qreal dotSize = std::max(8.0, size * 0.3);
         const qreal gap = std::max(2.0, size * 0.09);
@@ -130,7 +127,7 @@ namespace PresenceAvatar {
             p.drawPixmap(QRect(0, 0, size, size), picture);
             p.setClipping(false);
 
-            if (mark != Mark::None) {
+            if (hasMark(mark)) {
                 const QRectF dotRect(size - dotSize, size - dotSize, dotSize, dotSize);
                 p.setPen(Qt::NoPen);
                 p.setCompositionMode(QPainter::CompositionMode_Clear);

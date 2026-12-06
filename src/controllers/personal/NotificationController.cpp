@@ -4,7 +4,6 @@
 #include "src/store/BlockedUsers.h"
 #include "src/store/NotifySettings.h"
 #include "src/model/ChannelType.h"
-#include "src/model/Forum.h"
 #include "src/content/CardText.h"
 
 #include "src/controllers/chat/MessageController.h"
@@ -66,9 +65,9 @@ NotificationController::Reason NotificationController::reasonFor(const model::Me
     const model::Message opened = messageController_->decryptForDisplay(message);
 
     // A post mentions whoever its body does: an announcement's, a forum post's.
-    plaintext = message.kind() == synapsys::model::posts::kPost || message.kind() == synapsys::model::forum::kForum
+    plaintext = message.type() == synapsys::model::MessageKind::Post || message.type() == synapsys::model::MessageKind::Forum
               ? synapsys::utils::cards::postOf(opened).body
-              : message.kind() == synapsys::model::media::kMedia ? synapsys::utils::cards::mediaOf(opened).title
+              : message.type() == synapsys::model::MessageKind::Media ? synapsys::utils::cards::mediaOf(opened).title
               : opened.content();
 
     const utils::PingOf ping = utils::pingOf(plaintext, message, me, session_->user().roles());
@@ -116,7 +115,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
 
     // Muted, or set to nothing: not a word, not a sound.
     const auto& settings = NotifySettings::instance();
-    const bool post = message.kind() == synapsys::model::posts::kPost;
+    const bool post = message.type() == synapsys::model::MessageKind::Post;
     const NotifySettings::Level level = settings.levelFor(place, categoryId, post);
     if (level == NotifySettings::Level::Nothing || settings.channelMuted(place, categoryId)) return;
 

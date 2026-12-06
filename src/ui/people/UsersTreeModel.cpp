@@ -27,11 +27,11 @@ QModelIndex UsersTreeModel::indexOfUser(quint64 userId) const {
     return item ? item->index() : QModelIndex();
 }
 
-UsersTreeModel::UserStatus UsersTreeModel::statusOf(const RosterMember& m) {
-    if (!m.connected) return m.active ? UserStatus::Offline : UserStatus::Banned;
-    if (m.presence == QLatin1String("idle")) return UserStatus::Idle;
-    if (m.presence == QLatin1String("dnd")) return UserStatus::DoNotDisturb;
-    return UserStatus::Online;
+Shown UsersTreeModel::statusOf(const RosterMember& m) {
+    if (!m.connected) return m.active ? Shown::Offline : Shown::Banned;
+    if (m.presence == QLatin1String("idle")) return Shown::Idle;
+    if (m.presence == QLatin1String("dnd")) return Shown::DoNotDisturb;
+    return Shown::Online;
 }
 
 QStandardItem* UsersTreeModel::groupFor(const QVector<quint64>& held) const {
@@ -54,8 +54,8 @@ QStandardItem* UsersTreeModel::targetGroup(const RosterMember& m) const {
 bool UsersTreeModel::listedBefore(const RosterMember& a, const RosterMember& b) {
     // Idle and Do Not Disturb are among the present, not after them.
     auto rank = [](const RosterMember& m) {
-        const UserStatus s = statusOf(m);
-        return isPresent(s) ? 0 : s == UserStatus::Offline ? 1 : 2;
+        const Shown s = statusOf(m);
+        return isPresent(s) ? 0 : s == Shown::Offline ? 1 : 2;
     };
 
     const int ra = rank(a), rb = rank(b);

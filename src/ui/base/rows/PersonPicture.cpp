@@ -39,7 +39,7 @@ int reach(int badge) {
 
 void paint(QPainter* painter, const QRect& box, const PersonFace& face, int badge) {
     const QPixmap picture = avatar::of(face.name, face.picture, box.width(), false, face.pictureKey);
-    if (face.presence != PresenceAvatar::Mark::None) {
+    if (PresenceAvatar::hasMark(face.presence)) {
         const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
         PresenceAvatar::paint(painter, box, picture, face.presence, ratio);
         return;

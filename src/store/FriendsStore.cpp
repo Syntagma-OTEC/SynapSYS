@@ -429,10 +429,10 @@ void FriendsStore::pruneRemoved() {
 bool PresenceBook::note(const QString& key, const QString& deviceId, const QString& state, qint64 untilMs, qint64 nowMs) {
     if (key.isEmpty() || deviceId.isEmpty() || deviceId.size() > 64) return false;
 
-    Shown s;
-    if (state == QLatin1String("online")) s = Shown::Online;
-    else if (state == QLatin1String("away")) s = Shown::Away;
-    else if (state == QLatin1String("offline")) s = Shown::Offline;
+    model::Shown s;
+    if (state == QLatin1String("online")) s = model::Shown::Online;
+    else if (state == QLatin1String("away")) s = model::Shown::Idle;
+    else if (state == QLatin1String("offline")) s = model::Shown::Offline;
     else return false;
 
     // Never good for longer than one refresh window from now, whatever the sender's clock says.
@@ -457,7 +457,8 @@ bool PresenceBook::note(const QString& key, const QString& deviceId, const QStri
     return true;
 }
 
-PresenceBook::Shown PresenceBook::shown(const QString& key, qint64 nowMs) const {
+model::Shown PresenceBook::shown(const QString& key, qint64 nowMs) const {
+    using model::Shown;
     const auto it = people_.constFind(key);
     if (it == people_.constEnd()) return Shown::Unknown;
 
@@ -466,7 +467,7 @@ PresenceBook::Shown PresenceBook::shown(const QString& key, qint64 nowMs) const 
     for (const Heard& h : it->devices) {
         if (h.untilMs <= nowMs) continue;
         if (h.state == Shown::Online) return Shown::Online;
-        if (h.state == Shown::Away) best = Shown::Away;
+        if (h.state == Shown::Idle) best = Shown::Idle;
         else if (best == Shown::Unknown) best = Shown::Offline;
     }
     if (best != Shown::Unknown) return best;

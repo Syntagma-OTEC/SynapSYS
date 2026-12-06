@@ -75,7 +75,7 @@ void ConversationSearchSource::run(const utils::SearchQuery& query) {
     QSet<QString> seen;
     for (int i = static_cast<int>(messages.size()) - 1; i >= 0; --i) {
         const model::Message& m = messages.at(i);
-        if (m.deleted() || !m.kind().isEmpty() || UiMessageModel::isDivider(m)) continue;
+        if (m.deleted() || m.type() != model::MessageKind::Message || UiMessageModel::isDivider(m)) continue;
         if (!query.authorIds.isEmpty() && !query.authorIds.contains(m.userId())) continue;
         if (query.pinned && m.pinned() != *query.pinned) continue;
 

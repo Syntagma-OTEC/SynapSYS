@@ -22,7 +22,7 @@ public:
         EphemeralRole,                     ///< Whether the conversation keeps no history.
         VerifiedRole,                      ///< Whether the safety number was confirmed.
         PeerAvatarRole,                    ///< The peer's avatar as base64, empty until the roster has it.
-        PeerPresenceRole,                  ///< The peer's presence, as a UsersTreeModel::UserStatus.
+        PeerPresenceRole,                  ///< The peer's presence, as a model::Shown.
         PeerCustomStatusRole,              ///< The peer's custom status, empty for none.
         CallStateRole                      ///< A call with them, as the row says it ("Calling you…"); empty for none.
     };

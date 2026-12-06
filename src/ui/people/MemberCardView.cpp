@@ -599,8 +599,7 @@ void MemberCardView::refreshOwnPresence() {
     const bool self = info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
     if (!self) return;
 
-    const synapsys::model::Presence shown = session_->shownPresence();
-    info_.mark = PresenceMenu::markFor(shown);
+    info_.mark = shownOf(session_->shownPresence());
     update();
 }
 
@@ -788,12 +787,12 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
 
     // Presence, set into the avatar's corner on a ring of the card colour;
     // grey for someone not connected. None for someone this server does not hold: it is not known here.
-    const PresenceAvatar::Mark mark = info_.banned ? PresenceAvatar::Mark::Banned : info_.mark;
+    const Shown mark = info_.banned ? Shown::Banned : info_.mark;
     const QRectF dot = presenceDot().adjusted(4, 4, -4, -4);
     if (!info_.remote) {
         p.setBrush(cardColour);
         p.drawEllipse(dot.adjusted(-4, -4, 4, 4));
-        if (mark == PresenceAvatar::Mark::None) {
+        if (!PresenceAvatar::hasMark(mark)) {
             p.setBrush(PresenceAvatar::offline());
             p.drawEllipse(dot);
         } else {

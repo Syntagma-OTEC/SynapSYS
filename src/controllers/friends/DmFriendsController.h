@@ -195,7 +195,7 @@ namespace synapsys::controller {
         void sendRequestTo(const QString& peer);
 
         /** @return Shown presence of a friend (this server: the roster; another: PresenceBook). */
-        Presence presenceOf(const friends::Entry& e) const;
+        model::Shown presenceOf(const friends::Entry& e) const;
 
         /** @return Reach of a listed person. */
         Reach reachOf(const friends::Entry& e) const;

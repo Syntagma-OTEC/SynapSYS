@@ -13,7 +13,6 @@
 #include "src/shared/UsernamePolicy.h"
 #include "src/ui/chat/UiMessageModel.h"
 #include "src/ui/chat/UiMessageView.h"
-#include "src/model/Forum.h"
 #include "src/model/Post.h"
 #include "src/model/ThreadFromServer.h"
 #include <QJsonArray>
@@ -179,7 +178,7 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
 
         // A reflex's post with more than words: its words become the message, the rest its card, with how it was decided.
         // One that could not be opened says so, as any message does.
-        if (opened && displayMsg.kind() == QLatin1String("rcard") && displayMsg.userId() == Message::kReflexAuthorId) {
+        if (opened && displayMsg.type() == synapsys::model::MessageKind::ReflexCard && displayMsg.userId() == Message::kReflexAuthorId) {
             QJsonObject card = QJsonDocument::fromJson(displayMsg.content().toUtf8()).object();
             displayMsg.setContent(card.take(QStringLiteral("text")).toString());
             QJsonObject decided = msg.card().value("decided").toObject();
@@ -203,12 +202,12 @@ Message MessageController::decryptForDisplay(const Message& msg) const {
                                      : QApplication::translate("MessageController", "label.movedFiles").arg(files));
 
             const QString said = notes.join(QStringLiteral("\n"));
-            if (displayMsg.kind() == synapsys::model::forum::kForum) {
+            if (displayMsg.type() == synapsys::model::MessageKind::Forum) {
                 synapsys::model::posts::PostText words = synapsys::model::posts::PostText::fromJson(
                     QJsonDocument::fromJson(displayMsg.content().toUtf8()).object());
                 words.body = words.body.trimmed().isEmpty() ? said : words.body + QStringLiteral("\n\n") + said;
                 displayMsg.setContent(QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
-            } else if (displayMsg.kind().isEmpty()) {
+            } else if (displayMsg.type() == synapsys::model::MessageKind::Message) {
                 const QString body = displayMsg.content();
                 displayMsg.setContent(body.trimmed().isEmpty() ? said : body + QStringLiteral("\n\n") + said);
             }
@@ -231,7 +230,7 @@ void MessageController::dropLocalMessage(const QString& id) {
 
 void MessageController::displayChatMessage(const Message& msg) {
     // A notice has no text of its own; anything else without text is nothing to show.
-    if (msg.content().isEmpty() && !msg.deleted() && msg.kind().isEmpty()) return;
+    if (msg.content().isEmpty() && !msg.deleted() && msg.type() == synapsys::model::MessageKind::Message) return;
 
     Message displayMsg = decryptForDisplay(msg);
     messageModel->addMessage(displayMsg);
@@ -261,7 +260,7 @@ void MessageController::displayChatHistory(const QString& channelId, const QVect
     for (const auto& msg : messages) {
         // Only the page's own: each message is decrypted with its own channel's key.
         if (msg.channelId() != channelId) continue;
-        if (msg.content().isEmpty() && !msg.deleted() && msg.kind().isEmpty()) continue;
+        if (msg.content().isEmpty() && !msg.deleted() && msg.type() == synapsys::model::MessageKind::Message) continue;
         decrypted.append(decryptForDisplay(msg));
         inPage.insert(msg.id());
     }

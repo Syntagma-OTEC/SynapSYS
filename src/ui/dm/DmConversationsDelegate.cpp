@@ -3,7 +3,7 @@
 #include "src/model/PeerRef.h"
 #include "src/ui/base/rows/PersonPicture.h"
 #include "DmConversationsModel.h"
-#include "src/ui/people/UsersTreeModel.h"
+#include "src/model/ShownPresence.h"
 #include "src/ui/sidebar/UnreadBadge.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
@@ -58,13 +58,12 @@ void DmConversationsDelegate::paintRow(QPainter* painter, const QStyleOptionView
                          : call.isEmpty() ? index.data(DmConversationsModel::PeerCustomStatusRole).toString() : call;
     const int unread = index.data(DmConversationsModel::UnreadCountRole).toInt();
     const bool verified = index.data(DmConversationsModel::VerifiedRole).toBool();
-    const auto presence = static_cast<UsersTreeModel::UserStatus>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
 
     const QRect avatarRect = pictureRect(rect);
     // No presence across servers: a linked person shows their server where the presence would be.
     synapsys::ui::PersonFace face = remote ? synapsys::ui::personpicture::linked(name, serverOf_ ? serverOf_(peer) : QString(), pictureOf_ ? pictureOf_(peer) : QString())
                                            : synapsys::ui::PersonFace{ name, index.data(DmConversationsModel::PeerAvatarRole).toString(), {}, {} };
-    if (!remote) face.presence = UsersTreeModel::markFor(presence);
+    if (!remote) face.presence = static_cast<synapsys::model::Shown>(index.data(DmConversationsModel::PeerPresenceRole).toInt());
     synapsys::ui::personpicture::paint(painter, avatarRect, face, kBadge);
 
     QFont nameFont = option.font;

@@ -138,7 +138,7 @@ void AuthController::connectSignals() {
     // What a login was started with is for the answer on that connection. A
     // later login's answer (a retry, a remembered login) must not open a vault
     // with it: a wrong secret would set that vault aside.
-    connect(socketManager_, &network::SocketManager::connectionEnded, this, &AuthController::clearPendingSecrets);
+    connect(socketManager_, &network::SocketManager::connectionEnded, this, [this] { pending_.wipe(); });
 
     // A server no longer saved keeps nothing to sign in with.
     connect(serverListController_, &ServerListController::serverRemoved, this, &AuthController::forgetServer);
@@ -175,18 +175,18 @@ void AuthController::connectSignals() {
         this, [this](const User& user) {
             // A login the user asked for has its server noted; a retry does not.
             QByteArray deviceKey;
-            if (!pendingRememberServerId_.isEmpty()) deviceKey = confirmRememberedLogin(user.accountId());
+            if (!pending_.serverId.isEmpty()) deviceKey = confirmRememberedLogin(user.accountId());
             else refreshRememberedToken();
 
             // With the password, the vault opens under it and takes the
             // remembered login's device key; remembered, under that key alone.
-            emit dmIdentityProvisioningNeeded(user.accountId(), pendingStorageSecret_, deviceKey);
+            emit dmIdentityProvisioningNeeded(user.accountId(), pending_.storageSecret, deviceKey);
             synapsys::crypto::wipeOwned(deviceKey);
-            clearPendingSecrets();
+            pending_.wipe();
 
             // Not for an account that is about to choose a new password anyway.
-            if (pendingWeakPassword_ && !user.mustChangePassword()) emit weakPasswordInUse();
-            pendingWeakPassword_ = false;
+            if (pending_.weakPassword && !user.mustChangePassword()) emit weakPasswordInUse();
+            pending_.weakPassword = false;
         });
 
     // Whatever ends the session on the server's word ends what it would have
@@ -206,27 +206,20 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::registerSuccessful,
         this, [this](const User& user, const QString& accountId) {
             Q_UNUSED(user);
-            emit dmIdentityProvisioningNeeded(accountId, pendingStorageSecret_, QByteArray());
-            clearPendingSecrets();
+            emit dmIdentityProvisioningNeeded(accountId, pending_.storageSecret, QByteArray());
+            pending_.wipe();
         });
 
     connect(messageController_, &MessageController::loginFailed,
         this, [this](const QString&) {
             // Kept through a refusal that passes: what it holds is still good.
-            if (pendingRememberFlag_ && !socketManager_->lastLoginRefusalPasses()) {
-                clearRememberedCredentials(pendingRememberServerId_);
+            if (pending_.remember && !socketManager_->lastLoginRefusalPasses()) {
+                clearRememberedCredentials(pending_.serverId);
             }
 
-            pendingRememberFlag_ = false;
-            pendingRememberUsername_.clear();
-            pendingRememberServerId_.clear();
-            clearPendingSecrets();
+            pending_.note(false, {}, {});
+            pending_.wipe();
         });
-}
-
-void AuthController::clearPendingSecrets() {
-    synapsys::crypto::wipeOwned(pendingStorageSecret_);
-    synapsys::crypto::wipeOwned(pendingDeviceKey_);
 }
 
 AuthController::RememberedLogin AuthController::loadRememberedLogin(const QString& serverId) {
@@ -297,13 +290,11 @@ bool AuthController::signInTo(const QString& serverId, const QString& username, 
     QString storageSecret = storageSecretFor(password);
 
     // Judged now, while the password is at hand; only the verdict is kept until the login is through.
-    pendingWeakPassword_ = !synapsys::utils::checkPassword(password, username).passes();
+    pending_.weakPassword = !synapsys::utils::checkPassword(password, username).passes();
 
     // Only the wish is kept until the login is through: what is remembered
     // is what the login hands out, so a wrong password is never kept.
-    pendingRememberFlag_     = remember;
-    pendingRememberUsername_ = username;
-    pendingRememberServerId_ = serverId;
+    pending_.note(remember, username, serverId);
 
     // The password itself: the credential can only be derived once the
     // server has proved which server it is, and has said the salt.
@@ -315,8 +306,8 @@ bool AuthController::signInTo(const QString& serverId, const QString& username, 
     );
 
     // After: starting the connection ends any before it, which clears these.
-    clearPendingSecrets();
-    pendingStorageSecret_ = storageSecret;
+    pending_.wipe();
+    pending_.storageSecret = storageSecret;
     synapsys::crypto::wipeOwned(storageSecret);
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
     return true;
@@ -348,8 +339,8 @@ void AuthController::handleRegister(const QString& username, const QString& pass
     );
 
     // After: starting the connection ends any before it, which clears these.
-    clearPendingSecrets();
-    pendingStorageSecret_ = storageSecretFor(password);
+    pending_.wipe();
+    pending_.storageSecret = storageSecretFor(password);
 
     // What takes the time: the keys and the recovery details are made on this device.
     startWaiting(QCoreApplication::translate("AuthController", "label.creatingAccount") + QLatin1Char('\n')
@@ -442,7 +433,7 @@ void AuthController::removeApoptosisCode(const QString& password) {
 QByteArray AuthController::confirmRememberedLogin(const QString& accountId) {
     // The session is this server's now; remembered only if it is saved below.
     rememberedSession_ = false;
-    sessionServerId_ = pendingRememberServerId_;
+    sessionServerId_ = pending_.serverId;
 
     // The token the login handed out, and the key that opens the vault
     // without the password: the one remembered already, or for a login
@@ -451,20 +442,18 @@ QByteArray AuthController::confirmRememberedLogin(const QString& accountId) {
     // password, and a wrap left from before the lock goes.
     const QString token = socketManager_->sessionResumeToken();
     QByteArray deviceKey;
-    if (pendingRememberFlag_ && synapsys::auth::isResumeToken(token)) {
+    if (pending_.remember && synapsys::auth::isResumeToken(token)) {
         const bool locked = utils::appLock::enabled(accountId);
         if (locked) network::LocalVault::removeDeviceWrap(accountId);
-        else deviceKey = pendingDeviceKey_.isEmpty() ? network::LocalVault::newDeviceKey() : pendingDeviceKey_;
-        if (!persistRememberedCredentials(pendingRememberServerId_, pendingRememberUsername_, accountId, token, deviceKey))
+        else deviceKey = pending_.deviceKey.isEmpty() ? network::LocalVault::newDeviceKey() : pending_.deviceKey;
+        if (!persistRememberedCredentials(pending_.serverId, pending_.username, accountId, token, deviceKey))
             synapsys::crypto::wipeOwned(deviceKey);
     } else {
-        clearRememberedCredentials(pendingRememberServerId_);
+        clearRememberedCredentials(pending_.serverId);
     }
 
     // Asked once per login: a retry that follows only keeps the token up.
-    pendingRememberFlag_ = false;
-    pendingRememberUsername_.clear();
-    pendingRememberServerId_.clear();
+    pending_.note(false, {}, {});
     return deviceKey;
 }
 
@@ -527,7 +516,7 @@ AuthController::SavedSignIn AuthController::savedSignIn(const QString& serverId)
 }
 
 void AuthController::forgetPendingLogin() {
-    clearPendingSecrets();
+    pending_.wipe();
 }
 
 void AuthController::refreshRememberedToken() {
@@ -682,15 +671,13 @@ bool AuthController::resumeOn(const QString& serverId) {
         return false;
     }
 
-    pendingRememberFlag_     = true;
-    pendingRememberUsername_ = username;
-    pendingRememberServerId_ = serverId;
+    pending_.note(true, username, serverId);
 
     socketManager_->connectWithResumeToken(server.id, server.host, server.port, username, remembered.token);
 
     // After: starting the connection ends any before it, which clears these.
-    clearPendingSecrets();
-    pendingDeviceKey_ = remembered.deviceKey;
+    pending_.wipe();
+    pending_.deviceKey = remembered.deviceKey;
     synapsys::crypto::wipeOwned(remembered.deviceKey);
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
     return true;
@@ -709,16 +696,14 @@ void AuthController::resumeUnlocked(const QString& storageSecret) {
     synapsys::crypto::wipeOwned(remembered.deviceKey);
     if (remembered.token.isEmpty()) return;
 
-    pendingRememberFlag_     = true;
-    pendingRememberUsername_ = username;
-    pendingRememberServerId_ = serverId;
+    pending_.note(true, username, serverId);
 
     socketManager_->connectWithResumeToken(server.id, server.host, server.port, username, remembered.token);
 
     // After: starting the connection ends any before it, which clears these.
     // The password opens the vault this time, as at a sign-in.
-    clearPendingSecrets();
-    pendingStorageSecret_ = storageSecret;
+    pending_.wipe();
+    pending_.storageSecret = storageSecret;
     startWaiting(QCoreApplication::translate("AuthController", "label.signingIn"));
 }
 

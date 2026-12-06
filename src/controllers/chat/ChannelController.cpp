@@ -782,7 +782,7 @@ QList<synapsys::model::Message> ChannelController::forDisplay(const QVector<syna
     for (const auto& m : messages) {
         // Only the open channel's: each message is decrypted with its own channel's key.
         if (m.channelId() != open) continue;
-        if (m.content().isEmpty() && !m.deleted() && m.kind().isEmpty()) continue;
+        if (m.content().isEmpty() && !m.deleted() && m.type() == model::MessageKind::Message) continue;
         out.append(messageController_->decryptForDisplay(m));
     }
     return out;

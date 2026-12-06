@@ -130,7 +130,7 @@ void SelfPanel::paintEvent(QPaintEvent* event) {
     }
 
     const QRect avatarRect(kPad, (height() - kAvatar) / 2, kAvatar, kAvatar);
-    synapsys::ui::personpicture::paint(&p, avatarRect, { name_, avatar_, {}, {}, PresenceMenu::markFor(presence_) }, 0);
+    synapsys::ui::personpicture::paint(&p, avatarRect, { name_, avatar_, {}, {}, synapsys::model::shownOf(presence_) }, 0);
 
     QFont nameFont = font();
     nameFont.setWeight(QFont::DemiBold);

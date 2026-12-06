@@ -1,5 +1,5 @@
 #include "DmConversationsModel.h"
-#include "src/ui/people/UsersTreeModel.h"
+#include "src/model/ShownPresence.h"
 #include <QPixmap>
 #include <QPainter>
 #include <QIcon>
@@ -25,7 +25,7 @@ void DmConversationsModel::upsertConversation(const QString& peerUserId, const Q
     row->setData(false, VerifiedRole);
 
     // Offline until the roster says otherwise.
-    row->setData(static_cast<int>(UsersTreeModel::UserStatus::Offline), PeerPresenceRole);
+    row->setData(static_cast<int>(synapsys::model::Shown::Offline), PeerPresenceRole);
     appendRow(row);
 }
 

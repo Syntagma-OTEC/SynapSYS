@@ -221,7 +221,7 @@ private slots:
         QCOMPARE(rebuilt.count(), 0);
         QCOMPARE(changed.count(), 1);
         QCOMPARE(changed.first().first().value<QSet<quint64>>(), (QSet<quint64>{ 3, 4 }));
-        QCOMPARE(model_->indexOfUser(4).data(UsersTreeModel::StatusRole).toInt(), int(UsersTreeModel::UserStatus::Idle));
+        QCOMPARE(model_->indexOfUser(4).data(UsersTreeModel::StatusRole).toInt(), int(synapsys::model::Shown::Idle));
 
         QJsonObject expected = roster();
         QJsonArray connected = expected["activeUsers"].toArray();
@@ -261,7 +261,7 @@ private slots:
                               { "inactiveUsers", QJsonArray{ member(5, "ren") } } };
         QCOMPARE(layoutOf(*model_), freshLayout(expected));
         QVERIFY(!model_->indexOfUser(6).isValid());
-        QCOMPARE(model_->indexOfUser(7).data(UsersTreeModel::StatusRole).toInt(), int(UsersTreeModel::UserStatus::DoNotDisturb));
+        QCOMPARE(model_->indexOfUser(7).data(UsersTreeModel::StatusRole).toInt(), int(synapsys::model::Shown::DoNotDisturb));
     }
 
     void aWholeRosterAgainChangesOnlyWhatDiffers() {

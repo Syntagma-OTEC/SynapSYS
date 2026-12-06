@@ -24,7 +24,7 @@ public:
     static QString roleName(const synapsys::model::RoleDef& role);
 
     /** @return A member's mark in the server's lists: banned, online, else the grey not-connected ring. */
-    static PresenceAvatar::Mark markOf(bool banned, bool online);
+    static synapsys::model::Shown markOf(bool banned, bool online);
 
 protected:
     void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;

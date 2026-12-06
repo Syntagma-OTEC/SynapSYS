@@ -85,12 +85,11 @@ void UsersItemDelegate::paintRow(QPainter* painter, const QStyleOptionViewItem& 
     // Someone not connected steps back, and comes forward again when pointed at. Whose presence is not known (another
     // server's member in a hub) has no mark and never fades.
     const QVariant statusData = index.data(UsersTreeModel::StatusRole);
-    const auto status = static_cast<UsersTreeModel::UserStatus>(statusData.toInt());
-    if (statusData.isValid() && !UsersTreeModel::isPresent(status) && !(option.state & QStyle::State_MouseOver) && !chosenAt(option, index))
+    const auto status = statusData.isValid() ? static_cast<synapsys::model::Shown>(statusData.toInt()) : synapsys::model::Shown::Unknown;
+    if (statusData.isValid() && !synapsys::model::isPresent(status) && !(option.state & QStyle::State_MouseOver) && !chosenAt(option, index))
         painter->setOpacity(kOfflineOpacity);
     const QRect avatarRect = pictureRect(rect);
-    PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette),
-                          statusData.isValid() ? UsersTreeModel::markFor(status) : PresenceAvatar::Mark::None, dpr);
+    PresenceAvatar::paint(painter, avatarRect, avatarFor(index, kAvatar, option.palette), status, dpr);
 
     // A time-out in force: an amber clock at the right end, the text kept clear of it.
     const bool timedOut = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong() > QDateTime::currentMSecsSinceEpoch();

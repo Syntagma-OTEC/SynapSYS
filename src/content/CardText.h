@@ -12,7 +12,6 @@
 #pragma once
 
 #include "src/model/Card.h"
-#include "src/model/Forum.h"
 #include "src/model/Media.h"
 #include "src/model/Post.h"
 #include "src/model/Message.h"
@@ -63,7 +62,7 @@ namespace synapsys::utils::cards {
     /** @return A post's words, as its decrypted content holds them; empty for anything else. */
     inline synapsys::model::posts::PostText postOf(const synapsys::model::Message& m) {
         // An announcement's and a forum post's words are the same shape.
-        if ((m.kind() != synapsys::model::posts::kPost && m.kind() != synapsys::model::forum::kForum) || m.deleted()) return {};
+        if ((m.type() != synapsys::model::MessageKind::Post && m.type() != synapsys::model::MessageKind::Forum) || m.deleted()) return {};
         const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
         synapsys::model::posts::PostText words = synapsys::model::posts::PostText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
 
@@ -75,7 +74,7 @@ namespace synapsys::utils::cards {
 
     /** @return A media item's title and the markup of what it shows, as its decrypted content holds them; empty for anything else. */
     inline synapsys::model::media::MediaText mediaOf(const synapsys::model::Message& m) {
-        if (m.kind() != synapsys::model::media::kMedia || m.deleted()) return {};
+        if (m.type() != synapsys::model::MessageKind::Media || m.deleted()) return {};
         const QJsonDocument doc = QJsonDocument::fromJson(m.content().toUtf8());
         synapsys::model::media::MediaText words = synapsys::model::media::MediaText::fromJson(doc.isObject() ? doc.object() : QJsonObject());
         words.title = synapsys::text::displayName(words.title, synapsys::model::media::kMaxTitleChars);
@@ -86,12 +85,12 @@ namespace synapsys::utils::cards {
     inline QString summary(const synapsys::model::Message& m) {
         namespace c = synapsys::model::cards;
 
-        if (m.kind() == synapsys::model::posts::kPost)
+        if (m.type() == synapsys::model::MessageKind::Post)
             return QCoreApplication::translate("CardText", "label.postSummary").arg(postOf(m).title);
-        if (m.kind() == synapsys::model::forum::kForum)
+        if (m.type() == synapsys::model::MessageKind::Forum)
             return QCoreApplication::translate("CardText", "label.forumSummary").arg(postOf(m).title);
 
-        if (m.kind() == synapsys::model::media::kMedia) {
+        if (m.type() == synapsys::model::MessageKind::Media) {
             const QString title = mediaOf(m).title;
             if (m.target() == QLatin1String("video"))
                 return QCoreApplication::translate("CardText", "label.videoSummary").arg(title);
@@ -100,12 +99,12 @@ namespace synapsys::utils::cards {
             return QCoreApplication::translate("CardText", "label.pictureSummary").arg(title);
         }
 
-        if (m.kind() == c::kPoll) {
+        if (m.type() == synapsys::model::MessageKind::Poll) {
             const c::PollText t = pollTextOf(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.pollSummary").arg(t.question);
         }
 
-        if (m.kind() == c::kForm) {
+        if (m.type() == synapsys::model::MessageKind::Form) {
             const c::FormText t = formTextOf(wordsOf(m));
             return QCoreApplication::translate("CardText", "label.formSummary").arg(t.title);
         }

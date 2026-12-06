@@ -33,16 +33,6 @@ QString description(Presence presence) {
     return QCoreApplication::translate("PresenceMenu", "tooltip.presenceOnline");
 }
 
-PresenceAvatar::Mark markFor(Presence presence) {
-    switch (presence) {
-        case Presence::Idle:         return PresenceAvatar::Mark::Idle;
-        case Presence::DoNotDisturb: return PresenceAvatar::Mark::DoNotDisturb;
-        case Presence::Invisible:    return PresenceAvatar::Mark::Invisible;
-        case Presence::Online:       break;
-    }
-    return PresenceAvatar::Mark::Online;
-}
-
 QIcon icon(Presence presence, int size, qreal dpr) {
     QPixmap pixmap(QSize(size, size) * dpr);
     pixmap.setDevicePixelRatio(dpr);
@@ -51,7 +41,7 @@ QIcon icon(Presence presence, int size, qreal dpr) {
     QPainter p(&pixmap);
     p.setRenderHint(QPainter::Antialiasing);
     const qreal d = size * 0.7;
-    PresenceAvatar::drawMark(&p, QRectF((size - d) / 2, (size - d) / 2, d, d), markFor(presence), true);
+    PresenceAvatar::drawMark(&p, QRectF((size - d) / 2, (size - d) / 2, d, d), synapsys::model::shownOf(presence), true);
     return QIcon(pixmap);
 }
 

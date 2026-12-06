@@ -384,16 +384,16 @@ private slots:
     void presenceExpires() {
         PresenceBook b;
         const QString k = kFp + QLatin1Char('/') + id(1);
-        QCOMPARE(b.shown(k, 1000), PresenceBook::Shown::Unknown);
+        QCOMPARE(b.shown(k, 1000), synapsys::model::Shown::Unknown);
 
         QVERIFY(b.note(k, QStringLiteral("dev1"), QStringLiteral("online"), 1000 + 60000, 1000));
-        QCOMPARE(b.shown(k, 2000), PresenceBook::Shown::Online);
+        QCOMPARE(b.shown(k, 2000), synapsys::model::Shown::Online);
         QCOMPARE(b.nextChange(2000), qint64(61000));
 
         // Run out: offline, since they share; a day later nobody knows.
-        QCOMPARE(b.shown(k, 62000), PresenceBook::Shown::Offline);
+        QCOMPARE(b.shown(k, 62000), synapsys::model::Shown::Offline);
         QVERIFY(b.shares(k, 62000));
-        QCOMPARE(b.shown(k, 1000 + PresenceBook::kSharesForMs + 1), PresenceBook::Shown::Unknown);
+        QCOMPARE(b.shown(k, 1000 + PresenceBook::kSharesForMs + 1), synapsys::model::Shown::Unknown);
     }
 
     void presenceIsBoundedAndMostPresentWins() {
@@ -402,23 +402,23 @@ private slots:
 
         // A far future until counts for 25 minutes at most.
         QVERIFY(b.note(k, QStringLiteral("dev1"), QStringLiteral("away"), 1000LL * 1000 * 1000 * 1000, 0));
-        QCOMPARE(b.shown(k, PresenceBook::kValidMs - 1), PresenceBook::Shown::Away);
-        QCOMPARE(b.shown(k, PresenceBook::kValidMs + 1), PresenceBook::Shown::Offline);
+        QCOMPARE(b.shown(k, PresenceBook::kValidMs - 1), synapsys::model::Shown::Idle);
+        QCOMPARE(b.shown(k, PresenceBook::kValidMs + 1), synapsys::model::Shown::Offline);
 
         // Per device, the most present one shows.
         QVERIFY(b.note(k, QStringLiteral("dev1"), QStringLiteral("away"), 100000, 0));
         QVERIFY(b.note(k, QStringLiteral("dev2"), QStringLiteral("offline"), 100000, 0));
-        QCOMPARE(b.shown(k, 10), PresenceBook::Shown::Away);
+        QCOMPARE(b.shown(k, 10), synapsys::model::Shown::Idle);
         QVERIFY(b.note(k, QStringLiteral("dev3"), QStringLiteral("online"), 50000, 0));
-        QCOMPARE(b.shown(k, 10), PresenceBook::Shown::Online);
-        QCOMPARE(b.shown(k, 60000), PresenceBook::Shown::Away);
+        QCOMPARE(b.shown(k, 10), synapsys::model::Shown::Online);
+        QCOMPARE(b.shown(k, 60000), synapsys::model::Shown::Idle);
 
         QVERIFY(!b.note(k, QStringLiteral("dev4"), QStringLiteral("dnd"), 100000, 0));
         QVERIFY(!b.note(k, QString(), QStringLiteral("online"), 100000, 0));
 
         // A flood of devices keeps no more than the cap.
         for (int i = 0; i < 100; ++i) QVERIFY(b.note(k, QStringLiteral("d%1").arg(i), QStringLiteral("offline"), 100000, 0));
-        QVERIFY(b.shown(k, 10) != PresenceBook::Shown::Unknown);
+        QVERIFY(b.shown(k, 10) != synapsys::model::Shown::Unknown);
     }
 
     // 17h review M3: presence keeps out of the way of real DMs (the account's 30 per 10 s).

@@ -277,7 +277,7 @@ void WatchController::pickerPage(const QJsonObject& obj) {
     QVector<WatchPickDialog::Choice> choices;
     for (const QJsonValue& v : obj.value("items").toArray()) {
         const model::Message m = model::Message::fromJsonObject(v.toObject());
-        if (m.kind() != model::media::kMedia || m.target() != QLatin1String("video") || m.channelId() != channel) continue;
+        if (m.type() != model::MessageKind::Media || m.target() != QLatin1String("video") || m.channelId() != channel) continue;
         const model::media::MediaText words = utils::cards::mediaOf(messageController_->decryptForDisplay(m));
         markup::FileAttachment video;
         for (const markup::FileAttachment& f : markup::files(words.body))

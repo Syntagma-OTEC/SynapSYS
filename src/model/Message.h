@@ -6,10 +6,15 @@
 
 #pragma once
 
+#include "Card.h"
+#include "Forum.h"
 #include "Forward.h"
+#include "Media.h"
+#include "Post.h"
 #include "src/content/TextSanitize.h"
 
 #include <algorithm>
+#include <QHash>
 #include <QSet>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -18,6 +23,13 @@
 #include <QVector>
 
 namespace synapsys::model {
+    /** @brief What a message is, as its kind() names it. */
+    enum class MessageKind {
+        Message,                                    ///< An ordinary message: kind() is empty.
+        Post, Forum, Media, Poll, Form, ReflexCard, ///< A reflex's card: "rcard".
+        Pin, Call, Device, Other                    ///< A kind this list does not name.
+    };
+
     /** @brief One kind of reaction to a message, and everyone who chose it. */
     struct Reaction {
         QString          key;   ///< What was reacted with.
@@ -140,6 +152,15 @@ namespace synapsys::model {
          */
         QString kind() const { return kind_; }
 
+        /** @return What kind() names; Other for a kind MessageKind does not list. */
+        MessageKind type() const {
+            static const QHash<QString, MessageKind> kinds{ { QString(), MessageKind::Message }, { posts::kPost, MessageKind::Post },
+                { forum::kForum, MessageKind::Forum }, { media::kMedia, MessageKind::Media }, { cards::kPoll, MessageKind::Poll }, { cards::kForm, MessageKind::Form },
+                { QStringLiteral("rcard"), MessageKind::ReflexCard }, { QStringLiteral("pin"), MessageKind::Pin }, { QStringLiteral("call"), MessageKind::Call },
+                { QStringLiteral("device"), MessageKind::Device } };
+            return kinds.value(kind_, MessageKind::Other);
+        }
+
         /** @return The reflex that posted it; empty for anything a person wrote. */
         QString reflexId() const { return reflexId_; }
 
@@ -177,7 +198,7 @@ namespace synapsys::model {
         }
 
         /** @return Whether it is a notice the server wrote, with no text of its own. */
-        bool isNotice() const { return kind_ == QLatin1String("pin"); }
+        bool isNotice() const { return type() == MessageKind::Pin; }
 
         /** @brief Where a forward came from, as the server checked it (model/Forward.h). */
         const QJsonObject& forward() const { return forward_; }
@@ -375,11 +396,11 @@ namespace synapsys::model {
             msg.target_ = msg.kind_.isEmpty() ? QString() : obj["target"].toString();
 
             // A poll's or a form's state; a forum post's (model/Forum.h).
-            if (obj["card"].isObject() && (msg.kind_ == QLatin1String("poll") || msg.kind_ == QLatin1String("form")
-                                           || msg.kind_ == QLatin1String("forum") || msg.kind_ == QLatin1String("rcard")))
+            if (obj["card"].isObject() && (msg.type() == MessageKind::Poll || msg.type() == MessageKind::Form
+                                           || msg.type() == MessageKind::Forum || msg.type() == MessageKind::ReflexCard))
                 msg.card_ = obj["card"].toObject();
             // A reply's votes, kept to what they say.
-            if (obj["answer"].isObject() && msg.kind_.isEmpty()) {
+            if (obj["answer"].isObject() && msg.type() == MessageKind::Message) {
                 const QJsonObject a = obj["answer"].toObject();
                 msg.answer_ = QJsonObject{ {"votes", std::max(0, a["votes"].toInt())}, {"voted", a["voted"].toBool()} };
             }

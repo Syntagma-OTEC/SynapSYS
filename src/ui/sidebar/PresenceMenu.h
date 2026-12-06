@@ -25,9 +25,6 @@ namespace PresenceMenu {
     /** @brief What choosing a presence does. @return One sentence, translated. */
     QString description(synapsys::model::Presence presence);
 
-    /** @brief The mark one's own presence puts in the corner of one's picture. @return Its mark; a grey ring for Invisible. */
-    PresenceAvatar::Mark markFor(synapsys::model::Presence presence);
-
     /** @brief A presence's mark on its own, for a menu entry or a button. @return The icon. */
     QIcon icon(synapsys::model::Presence presence, int size, qreal dpr);
 

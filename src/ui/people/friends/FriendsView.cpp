@@ -21,7 +21,6 @@
 
 #include <algorithm>
 
-using synapsys::ui::friends::Presence;
 using synapsys::ui::friends::text;
 
 namespace {

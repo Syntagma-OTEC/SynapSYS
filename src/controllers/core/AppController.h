@@ -17,6 +17,7 @@
 #include <QString>
 
 #include "UiController.h"
+#include "src/crypto/SecretWipe.h"
 #include "src/controllers/chat/MessageController.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
@@ -200,17 +201,22 @@ private:
     /** @brief The server's animated picture arrived: kept and shown if it is the one asked for, whole and playable. */
     void onServerPictureReceived(const QString& hash, const QByteArray& gif);
 
-    /** @brief True from an owner's forced password change until its recovery details are shown. */
-    bool ownerWelcomeDue_ = false;
+    /** @brief The steps a sign-in still owes, and Start over's new codes; wipe() at sign-out. */
+    struct OnboardingState {
+        bool ownerWelcome = false;             ///< From an owner's forced password change until its recovery details are shown.
+        bool recoveryReplacement = false;      ///< From issuing new recovery details after a recovery until they are shown.
+        bool apoptosisStep = false;            ///< From a console-made account's first password until its details are shown.
+        bool provisionedAfterRecovery = false; ///< This sign-in issued a new recovery phrase and codes after a recovery.
+        bool startOverCodes = false;           ///< Start over is under way; new codes are made once it is through.
+        bool startOverCodesLine = false;       ///< The next codes page says Start over ended the old codes.
+        QString startOverCredential;           ///< The sign-in's password credential for those codes, when it left one.
 
-    /** @brief True from issuing new recovery details after a recovery until they are shown. */
-    bool recoveryReplacementDue_ = false;
+        /** @brief Clears every step and wipes the credential. */
+        void wipe() { synapsys::crypto::wipeOwned(startOverCredential); *this = {}; }
+    } onboarding_;
 
     /** @brief Tells an open user settings page whether its Recovery card says the codes work only on linked devices. */
     void refreshCodeWrapsLine();
-
-    /** @brief True from a console-made account's first password until its recovery details are shown, after which its code is. */
-    bool apoptosisStepDue_ = false;
 
     /** @brief Shows the Apoptosis Code step to an account that has no code yet. */
     void showApoptosisCodeStep();
@@ -288,15 +294,6 @@ private:
     /** @brief Whether the account's codes wrap its code key, as the server last said; unknown until it does. */
     std::optional<bool> codeWraps_;
 
-    /** @brief This sign-in issued a new recovery phrase and codes after a recovery. */
-    bool provisionedAfterRecovery_ = false;
-
-    /** @brief Start over is under way, and new codes are made once it is through. */
-    bool startOverCodesDue_ = false;
-    /** @brief The sign-in's password credential for those codes, when it left one; wiped once used. */
-    QString startOverCredential_;
-    /** @brief The next codes page says Start over ended the old codes. */
-    bool startOverCodesLine_ = false;
 
     /** @brief Start over here: the sync log's state, the identity, the list (the codes once it is through). */
     void startOverHere();

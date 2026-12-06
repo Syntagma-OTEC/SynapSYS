@@ -7,7 +7,6 @@
 #pragma once
 
 #include "src/controllers/friends/FriendsController.h"
-#include "src/ui/base/rows/PresenceAvatar.h"
 
 #include <QString>
 
@@ -15,7 +14,7 @@ namespace synapsys::ui::friends {
 
     using Friend = synapsys::controller::FriendsController::Friend;
     using Pending = synapsys::controller::FriendsController::Pending;
-    using Presence = synapsys::controller::FriendsController::Presence;
+    using synapsys::model::Shown;
     using Reach = synapsys::controller::FriendsController::Reach;
 
     /** @brief What the app knows about how someone looks, beyond what the controller says (their picture, their display name). */
@@ -41,18 +40,13 @@ namespace synapsys::ui::friends {
     inline bool isLocal(const Friend& f) { return f.fp.isEmpty(); }
 
     /** @return A friend's presence mark: theirs when known (not connected as the grey ring); none for a linked one not sharing it. */
-    inline PresenceAvatar::Mark markOf(const Friend& f) {
-        switch (f.presence) {
-            case Presence::Online:  return PresenceAvatar::Mark::Online;
-            case Presence::Away:    return PresenceAvatar::Mark::Idle;
-            case Presence::Offline: return PresenceAvatar::Mark::Invisible;
-            case Presence::Unknown: break;
-        }
-        return isLocal(f) ? PresenceAvatar::Mark::Invisible : PresenceAvatar::Mark::None;
+    inline Shown markOf(const Friend& f) {
+        if (f.presence == Shown::Offline || (f.presence == Shown::Unknown && isLocal(f))) return Shown::Invisible;
+        return f.presence;
     }
 
     /** @return Whether a friend shows online or away now. */
-    inline bool isPresent(const Friend& f) { return f.presence == Presence::Online || f.presence == Presence::Away; }
+    inline bool isPresent(const Friend& f) { return synapsys::model::isPresent(f.presence); }
 
     /**
      * @return The line under a friend's name: their presence here ("Online", "Idle", "Offline"); for a linked server's
@@ -62,7 +56,7 @@ namespace synapsys::ui::friends {
     QString subLine(const Friend& f);
 
     /** @return A presence in words, as this server's members show it (@p local: "Idle") or a linked server's ("Away"). */
-    QString presenceWord(Presence presence, bool local);
+    QString presenceWord(Shown presence, bool local);
 
     /** @return What a friend request's error word means, for the Add friend pop-up; @p who is what was typed. */
     QString requestError(const QString& error, const QString& who);

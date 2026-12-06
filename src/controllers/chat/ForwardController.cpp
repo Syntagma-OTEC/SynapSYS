@@ -116,7 +116,7 @@ bool ForwardController::mayForward(const QModelIndex& index) const {
 
     // A person's plain message: not a post, a poll, an item, a reflex's, or one only this user sees.
     const model::Message& m = model->messages().at(index.row());
-    if (m.deleted() || !m.kind().isEmpty() || !m.reflexId().isEmpty() || m.userId() == model::Message::kReflexAuthorId
+    if (m.deleted() || m.type() != model::MessageKind::Message || !m.reflexId().isEmpty() || m.userId() == model::Message::kReflexAuthorId
         || index.data(UiMessageModel::PrivateRole).toBool() || index.data(UiMessageModel::DividerRole).toBool())
         return false;
     if (m.content().trimmed().isEmpty() || m.id().isEmpty()) return false;

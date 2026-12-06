@@ -392,7 +392,7 @@ void UserSettingsPage::seedPreview() {
     info.customStatus = currentUser.customStatus();
     info.roles        = currentUser.roles();
     info.createdAt    = currentUser.createdAt();
-    info.mark         = PresenceAvatar::Mark::Online;
+    info.mark         = synapsys::model::Shown::Online;
 
     preview_->setActionsEnabled(false);
     preview_->setInfo(info);

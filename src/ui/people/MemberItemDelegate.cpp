@@ -27,8 +27,9 @@ QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
     return role.name;
 }
 
-PresenceAvatar::Mark MemberItemDelegate::markOf(bool banned, bool online) {
-    return banned ? PresenceAvatar::Mark::Banned : online ? PresenceAvatar::Mark::Online : PresenceAvatar::Mark::Invisible;
+synapsys::model::Shown MemberItemDelegate::markOf(bool banned, bool online) {
+    using synapsys::model::Shown;
+    return banned ? Shown::Banned : online ? Shown::Online : Shown::Invisible;
 }
 
 QSize MemberItemDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex&) const {

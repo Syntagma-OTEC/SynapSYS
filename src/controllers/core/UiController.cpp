@@ -662,7 +662,7 @@ void UiController::showOwnCard(const QRect& anchor) {
     info.customStatus = me.customStatus();
     info.roles        = me.roles();
     info.createdAt    = me.createdAt();
-    info.mark         = PresenceMenu::markFor(session_->shownPresence());
+    info.mark         = synapsys::model::shownOf(session_->shownPresence());
 
     memberCard()->showFor(info, anchor, MemberCard::Placement::Above);
 }
@@ -797,8 +797,7 @@ void UiController::openServerSettings() {
                 const QStandardItem* group = usersTreeModel->item(g);
                 for (int r = 0; group && r < group->rowCount(); ++r) {
                     const QStandardItem* user = group->child(r);
-                    const auto status = static_cast<UsersTreeModel::UserStatus>(user->data(UsersTreeModel::StatusRole).toInt());
-                    if (status == UsersTreeModel::UserStatus::Banned) continue;
+                    if (user->data(UsersTreeModel::StatusRole).toInt() == int(synapsys::model::Shown::Banned)) continue;
                     out.append({ user->data(UsersTreeModel::ShownNameRole).toString(),
                                  QString::number(user->data(UsersTreeModel::UserIdRole).toULongLong()) });
                 }
@@ -1083,9 +1082,8 @@ MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
     info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
     info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
     info.timedOutUntil = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong();
-    const auto status = static_cast<UsersTreeModel::UserStatus>(index.data(UsersTreeModel::StatusRole).toInt());
-    info.mark   = UsersTreeModel::markFor(status);
-    info.banned = status == UsersTreeModel::UserStatus::Banned;
+    info.mark   = static_cast<synapsys::model::Shown>(index.data(UsersTreeModel::StatusRole).toInt());
+    info.banned = info.mark == synapsys::model::Shown::Banned;
     return info;
 }
 

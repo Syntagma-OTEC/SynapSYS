@@ -19,6 +19,7 @@
 #include <functional>
 #include <QMainWindow>
 
+#include "src/crypto/SecretWipe.h"
 #include "src/ui/prompts/IUserPrompts.h"
 
 namespace synapsys::session { class ClientSession; }
@@ -258,9 +259,6 @@ private:
     bool selectedServer(model::SavedServer& server);
 
 
-    /** @brief Zeroes and drops the pending storage secret and device key. */
-    void clearPendingSecrets();
-
     /** @brief Forgets what was saved for a server, and the device wrap it opened. */
     void clearRememberedCredentials(const QString& serverId);
 
@@ -270,29 +268,26 @@ private:
     /** @brief The saved server a locked start signs in to, once resumeUnlocked() says. */
     QString lockedServerId_;
 
-    /** @brief Whether the user ticked "remember me" on the pending login. */
-    bool pendingRememberFlag_ = false;
-
-    /** @brief Whether the password the pending login was typed with misses PasswordPolicy's rules; never the password itself. */
-    bool pendingWeakPassword_ = false;
-
     /** @brief Whether the session that is up is a remembered one, whose newest token is saved. */
     bool rememberedSession_ = false;
 
     /** @brief The server the session that is up signed in to; whose remembered login is kept up. */
     QString sessionServerId_;
 
-    /** @brief Account name of the pending login, saved if it succeeds. */
-    QString pendingRememberUsername_;
+    /** @brief The login under way: what is remembered if it succeeds, and the secrets that open the vault then. */
+    struct PendingSignIn {
+        bool remember = false;     ///< The user ticked "remember me".
+        bool weakPassword = false; ///< The password misses PasswordPolicy's rules; never the password itself.
+        QString username;          ///< Saved if it succeeds.
+        QString serverId;          ///< Saved if it succeeds; empty for a retry.
+        QString storageSecret;     ///< With a password: emitted once it succeeds.
+        QByteArray deviceKey;      ///< Remembered: opens the vault once it succeeds.
 
-    /** @brief Server of the pending login, saved if it succeeds. */
-    QString pendingRememberServerId_;
-
-    /** @brief Storage secret of the pending login with a password, emitted once it succeeds. */
-    QString pendingStorageSecret_;
-
-    /** @brief Device key of the pending remembered login, which opens the vault once it succeeds. */
-    QByteArray pendingDeviceKey_;
+        /** @brief Notes whether to remember the login as @p name on @p server. */
+        void note(bool keep, const QString& name, const QString& server) { remember = keep; username = name; serverId = server; }
+        /** @brief Zeroes and drops the storage secret and the device key. */
+        void wipe() { synapsys::crypto::wipeOwned(storageSecret); synapsys::crypto::wipeOwned(deviceKey); }
+    } pending_;
 };
 
 } // namespace synapsys::controller

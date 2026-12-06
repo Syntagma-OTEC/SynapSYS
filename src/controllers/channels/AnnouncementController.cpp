@@ -678,7 +678,7 @@ void AnnouncementController::editPost(const QModelIndex& index) {
     const model::Message message = model->messages().at(row);
 
     // An announcement; a forum post is changed in its own dialog.
-    if (message.kind() != posts::kPost || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
+    if (message.type() != model::MessageKind::Post || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
 
     const posts::PostText words = synapsys::utils::cards::postOf(message);
     const auto pictures = MessageMarkup::attachments(words.body);

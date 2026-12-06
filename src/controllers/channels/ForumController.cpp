@@ -171,7 +171,7 @@ void ForumController::connectSignals() {
 
     // A post made, or deleted, here: the list again.
     connect(context_.messages, &MessageController::channelMessageArrived, this, [this](const Message& m) {
-        if (m.channelId() == channel_ && m.kind() == forum::kForum) refresh_->start();
+        if (m.channelId() == channel_ && m.type() == model::MessageKind::Forum) refresh_->start();
     });
     connect(context_.messages, &MessageController::messageDeleted, this, [this](const QString& messageId, const QString& channelId, bool) {
         if (channelId == channel_ && shown_.contains(messageId)) refresh_->start();
@@ -379,7 +379,7 @@ void ForumController::showList(const QJsonObject& page) {
 
     for (const QJsonValue& v : page["posts"].toArray()) {
         const Message sealed = Message::fromJsonObject(v.toObject());
-        if (sealed.kind() != forum::kForum || sealed.id().isEmpty()) continue;
+        if (sealed.type() != model::MessageKind::Forum || sealed.id().isEmpty()) continue;
 
         // A post by someone blocked is not listed; its replies stay where others wrote them.
         if (synapsys::network::BlockedUsers::instance().isBlocked(sealed.userId())) continue;
@@ -578,7 +578,7 @@ void ForumController::openPost(const QString& postId) {
 void ForumController::showPost(const QJsonObject& answer) {
     const Message post = Message::fromJsonObject(answer["post"].toObject());
     const auto thread = synapsys::model::threadFromServer(answer["thread"].toObject());
-    if (post.kind() != forum::kForum || thread.id == 0 || !isOpen() || post.channelId() != channel_) return;
+    if (post.type() != model::MessageKind::Forum || thread.id == 0 || !isOpen() || post.channelId() != channel_) return;
 
     const bool asked = openAsks_.remove(post.id());
     const bool open = threadController_->forumOpen() && threadController_->openThreadId() == thread.id;
@@ -681,7 +681,7 @@ void ForumController::editPost(const QModelIndex& index) {
     const int row = model->rowForMessageId(index.data(UiMessageModel::MessageIdRole).toString());
     if (row < 0) return;
     const Message message = model->messages().at(row);
-    if (message.kind() != forum::kForum || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
+    if (message.type() != model::MessageKind::Forum || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
 
     const posts::PostText words = synapsys::utils::cards::postOf(message);
     const forum::PostState state = forum::PostState::fromJson(message.card());
@@ -842,7 +842,7 @@ void ForumController::pickerPage(const QJsonObject& page) {
     QVector<ForumPostPickDialog::Choice> choices;
     for (const QJsonValue& v : page["posts"].toArray()) {
         const Message sealed = Message::fromJsonObject(v.toObject());
-        if (sealed.kind() != forum::kForum || sealed.id().isEmpty() || sealed.id() == pickerPost_) continue;
+        if (sealed.type() != model::MessageKind::Forum || sealed.id().isEmpty() || sealed.id() == pickerPost_) continue;
         const forum::PostState state = forum::PostState::fromJson(sealed.card());
 
         // A duplicate's original is a post that is not one itself.
@@ -865,7 +865,7 @@ void ForumController::showSimilar(const QJsonObject& answer) {
     QVector<ForumPostDialog::Similar> posts;
     for (const QJsonValue& v : answer["posts"].toArray()) {
         const Message sealed = Message::fromJsonObject(v.toObject());
-        if (sealed.kind() != forum::kForum || sealed.id().isEmpty()) continue;
+        if (sealed.type() != model::MessageKind::Forum || sealed.id().isEmpty()) continue;
         if (synapsys::network::BlockedUsers::instance().isBlocked(sealed.userId())) continue;
 
         const forum::PostState state = forum::PostState::fromJson(sealed.card());

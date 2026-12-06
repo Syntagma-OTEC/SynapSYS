@@ -21,7 +21,6 @@
 
 #include <algorithm>
 
-using synapsys::ui::friends::Presence;
 using synapsys::ui::friends::text;
 
 namespace {
@@ -276,7 +275,7 @@ void FriendsList::paintEvent(QPaintEvent*) {
         // The picture, then the words, then the buttons.
         QString name, addr, sub, alias;
         bool verified = false;
-        PresenceAvatar::Mark presence = PresenceAvatar::Mark::None;
+        synapsys::model::Shown presence = synapsys::model::Shown::Unknown;
         Look look;
         if (row.kind == Row::Kind::Friend) {
             const Friend& f = friends_[row.index];

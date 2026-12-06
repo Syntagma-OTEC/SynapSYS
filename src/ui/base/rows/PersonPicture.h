@@ -22,7 +22,7 @@ namespace synapsys::ui {
         QString picture;     ///< Their picture as base64; empty for none.
         QString pictureKey;  ///< What the picture is cached under; the name when empty.
         ServerFace server;   ///< Their server when it is another one; an empty name for someone here.
-        PresenceAvatar::Mark presence = PresenceAvatar::Mark::None; ///< Their presence when known; drawn instead of the server.
+        synapsys::model::Shown presence = synapsys::model::Shown::Unknown; ///< Their presence when known; drawn instead of the server.
     };
 
     namespace personpicture {

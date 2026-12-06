@@ -59,7 +59,7 @@ public:
         QString          customStatus; ///< Their custom status, or empty.
         QVector<quint64> roles;        ///< The roles they hold.
         QDateTime        createdAt;    ///< When they joined.
-        PresenceAvatar::Mark mark = PresenceAvatar::Mark::None; ///< Their presence, as the corner of their picture shows it.
+        synapsys::model::Shown mark = synapsys::model::Shown::Offline; ///< Their presence, as the corner of their picture shows it.
         bool             banned = false; ///< Whether they are banned.
         qint64           timedOutUntil = 0; ///< Until when they are timed out, in ms since the epoch; 0 when they are not.
         std::optional<Remote> remote;  ///< Someone the roster does not hold; userId is then only the card's own number.

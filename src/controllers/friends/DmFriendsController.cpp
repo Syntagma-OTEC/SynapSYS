@@ -392,29 +392,17 @@ QString DmFriendsController::localIdOf(const QString& username) const {
 
 // --- The list as the UI reads it ----------------------------------------------------------------------------
 
-FriendsController::Presence DmFriendsController::presenceOf(const Entry& e) const {
-    // This server: the presence it shares already.
-    if (e.fp.isEmpty()) {
-        if (!members_) return Presence::Unknown;
-        const model::Roster& roster = members_->members();
-        const auto it = roster.constFind(e.userId.toULongLong());
-        if (it == roster.constEnd()) return Presence::Offline;
-        switch (UsersTreeModel::statusOf(*it)) {
-            case UsersTreeModel::UserStatus::Online:
-            case UsersTreeModel::UserStatus::DoNotDisturb: return Presence::Online;
-            case UsersTreeModel::UserStatus::Idle:         return Presence::Away;
-            default:                                       return Presence::Offline;
-        }
-    }
-
+model::Shown DmFriendsController::presenceOf(const Entry& e) const {
     // Another server: only what they share with this account.
-    switch (presence_.shown(e.key(), nowMs())) {
-        case friends::PresenceBook::Shown::Online:  return Presence::Online;
-        case friends::PresenceBook::Shown::Away:    return Presence::Away;
-        case friends::PresenceBook::Shown::Offline: return Presence::Offline;
-        case friends::PresenceBook::Shown::Unknown: break;
-    }
-    return Presence::Unknown;
+    if (!e.fp.isEmpty()) return presence_.shown(e.key(), nowMs());
+
+    // This server: the presence it shares already; Do Not Disturb shows as Online to friends.
+    if (!members_) return model::Shown::Unknown;
+    const model::Roster& roster = members_->members();
+    const auto it = roster.constFind(e.userId.toULongLong());
+    const model::Shown s = it == roster.constEnd() ? model::Shown::Offline : UsersTreeModel::statusOf(*it);
+    if (s == model::Shown::DoNotDisturb) return model::Shown::Online;
+    return model::isPresent(s) ? s : model::Shown::Offline;
 }
 
 FriendsController::Reach DmFriendsController::reachOf(const Entry& e) const {
@@ -510,8 +498,7 @@ int DmFriendsController::onlineCount() const {
     int n = 0;
     for (const Entry& e : store_.entries()) {
         if (e.state != State::Friend) continue;
-        const Presence p = presenceOf(e);
-        n += p == Presence::Online || p == Presence::Away;
+        n += model::isPresent(presenceOf(e));
     }
     return n;
 }
