@@ -96,10 +96,11 @@ private slots:
     void notes() {
         NotesAdapter a;
         roundTrip(a, QStringLiteral("note:42"), QStringLiteral("met at the meetup"));
-        QCOMPARE(MemberNotes::instance().note(QStringLiteral("42")), QStringLiteral("met at the meetup"));
+        QCOMPARE(MemberNotes::instance().note(42), QStringLiteral("met at the meetup"));
         roundTrip(a, QStringLiteral("note:42"), QJsonValue(QJsonValue::Null));
         QVERIFY(!a.apply(ctx(), QStringLiteral("note:42"), 5));
         QVERIFY(!a.apply(ctx(), QStringLiteral("fav:42"), QStringLiteral("x")));
+        for (const char* bad : { "note:abc", "note:007", "note:0" }) QVERIFY2(!a.apply(ctx(), QLatin1String(bad), QStringLiteral("x")), bad);
     }
 
     // 17b: a banner dismissed per conversation, and the verified-only setting, reach one's other devices.

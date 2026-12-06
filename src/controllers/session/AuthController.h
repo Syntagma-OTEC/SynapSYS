@@ -107,7 +107,7 @@ public:
     bool connected() const;
 
     /** @brief Changes the password: storage secrets for the vault, both credentials, the profile update; passwordChangeSent() or passwordChangeFailed(). */
-    void changePassword(const QString& userId, const QString& current, const QString& next);
+    void changePassword(quint64 userId, const QString& current, const QString& next);
 
     /** @brief Sets the account's Apoptosis Code under @p password (empty: the credential held); answered by SocketManager::apoptosisAnswered(). */
     void setApoptosisCode(const QString& password, const QString& code, bool own);

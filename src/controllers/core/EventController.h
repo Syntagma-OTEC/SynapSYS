@@ -147,7 +147,7 @@ namespace synapsys::controller {
         void onServerUnreachable(const QString& message);
 
         /** @brief Reports the outcome of a moderation action. */
-        void onUserManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
+        void onUserManagementActionResult(bool success, const QString& action, quint64 userId, const QString& error);
 
         /** @brief Ends the session because the server cut it off. */
         void onForcedDisconnectReceived(const QString& reasonCode);

@@ -32,7 +32,7 @@ namespace synapsys::network {
     /** @brief A person a DM can be with. */
     struct PeerRef {
         QByteArray serverKey;   ///< Their server's identity key; empty for this server.
-        QString userId;         ///< Their userId on that server (decimal).
+        quint64 userId = 0;     ///< Their userId on that server; 0 for none.
         QString alias;          ///< What this server's operator calls that server; display only.
 
         /** @return Whether they are on another server. */
@@ -82,8 +82,8 @@ namespace synapsys::network {
 
         /** @brief The store key of @p ref. @return Their key; empty when the userId or the server key is off. */
         inline QString keyOf(const PeerRef& ref, const QByteArray& homeKey) {
-            if (!ref.remote() || ref.serverKey == homeKey) return model::ids::isUserId(ref.userId) ? ref.userId : QString();
-            return remoteKey(tagOfServerKey(ref.serverKey), ref.userId);
+            const QString id = ref.userId ? QString::number(ref.userId) : QString();
+            return !ref.remote() || ref.serverKey == homeKey ? id : remoteKey(tagOfServerKey(ref.serverKey), id);
         }
 
         /** @return The 64 lower-case hex digits of a server's fingerprint (BLAKE2b-256 of its key), as the wire names it. */

@@ -258,7 +258,7 @@ void InboxController::onAnswer(const QJsonObject& answer) {
     }
 
     UiMessageModel* model = uiController_->getMessageModel();
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
     const QVector<quint64> roles = session_->user().roles();
     QVector<InboxPanel::Item> items;
 

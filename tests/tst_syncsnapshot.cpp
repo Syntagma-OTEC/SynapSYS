@@ -35,7 +35,7 @@ namespace {
         s.heads.insert(kDevB, { 7, QByteArray(32, 'b') });
         SyncSnapshot::put(s, SyncKeys::fav("1"), rec(10, true));
         SyncSnapshot::put(s, SyncKeys::read("dm", "7"), rec(11, QJsonObject{ { "last", "m3" } }));
-        SyncSnapshot::put(s, SyncKeys::note("42"), rec(12, QJsonValue::Null));   // a deletion stays
+        SyncSnapshot::put(s, SyncKeys::note(42), rec(12, QJsonValue::Null));   // a deletion stays
         SyncSnapshot::put(s, SyncKeys::msg("42", "m1"), rec(20, QJsonObject{ { "body", "hello" }, { "own", true } }));
         SyncSnapshot::put(s, SyncKeys::edit("42", "m1"), rec(25, QJsonObject{ { "body", "hello!" } }));
         return s;
@@ -91,7 +91,7 @@ private slots:
             QVERIFY(back->records.value(it.key()).t == it->t);
             QCOMPARE(back->records.value(it.key()).value, it->value);
         }
-        QVERIFY(back->records.value(SyncKeys::note("42")).value.isNull());
+        QVERIFY(back->records.value(SyncKeys::note(42)).value.isNull());
 
         // Page 0's heads take a chain on from there.
         SyncChain chain;

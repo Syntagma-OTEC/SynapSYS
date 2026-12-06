@@ -232,9 +232,9 @@ namespace synapsys::network {
         QString read(const QString& scope, const QString& id);        ///< scope "channel" or "dm".
         QString saved(const QString& messageId);
         QString pin(const QString& conversation, const QString& messageId);
-        QString verified(const QString& userId);
-        QString agree(const QString& userId);
-        QString note(const QString& userId);
+        QString verified(const QString& peerKey);
+        QString agree(const QString& peerKey);
+        QString note(quint64 userId);
         QString fav(const QString& channelId);
         QString notify(const QString& scope, const QString& id);
         QString devname(const QString& deviceId);
@@ -243,7 +243,7 @@ namespace synapsys::network {
         QString del(const QString& peerUserId, const QString& messageId);
         QString sys(const QString& name);                              ///< "history" only.
         QString ident();                                               ///< "ident:dm".
-        QString hint(const QString& userId);                           ///< "hint:<userId>".
+        QString hint(const QString& peerKey);                          ///< "hint:<peerKey>".
         QString pref(const QString& name);                             ///< "verifiedOnly" only.
         QString friends();                                             ///< "friends:list".
     }

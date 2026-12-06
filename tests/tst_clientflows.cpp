@@ -444,11 +444,11 @@ private slots:
 
         // Known here, by the logins before, as the account it is.
         const QString tag = LocalVault::serverTag(socket_->currentServerIdentityKey());
-        QCOMPARE(KnownAccounts::check(tag, userId_, name_, accountId_), KnownAccounts::Verdict::Same);
+        QCOMPARE(KnownAccounts::check(tag, userId_.toULongLong(), name_, accountId_), KnownAccounts::Verdict::Same);
 
         // As if this device had known the user as another account.
         KnownAccounts::forgetServer(tag);
-        KnownAccounts::remember(tag, userId_, name_, QStringLiteral("0123456789ABCDEF0123456789ABCDEF"));
+        KnownAccounts::remember(tag, userId_.toULongLong(), name_, QStringLiteral("0123456789ABCDEF0123456789ABCDEF"));
 
         QString why;
         QVERIFY(!login(name_, password_, &why));
@@ -458,7 +458,7 @@ private slots:
         // Forgotten, as removing the server does, it is the account it is again.
         KnownAccounts::forgetServer(tag);
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        QCOMPARE(KnownAccounts::check(tag, userId_, name_, accountId_), KnownAccounts::Verdict::Same);
+        QCOMPARE(KnownAccounts::check(tag, userId_.toULongLong(), name_, accountId_), KnownAccounts::Verdict::Same);
     }
 
     void anAutomaticPortFollowsTheServiceRecordPastADeadEndpoint() {

@@ -24,7 +24,7 @@ namespace CodeWraps = synapsys::network::CodeWraps;
 
 namespace {
     const QString kAccount = QStringLiteral("A1B2C3D4E5F60718293A4B5C6D7E8F93");
-    const QString kUser = QStringLiteral("42");
+    const quint64 kUser = 42;
 
     QByteArray randomBytes(int n) {
         QByteArray b(n, '\0');
@@ -108,7 +108,7 @@ private slots:
         // The slot, the server and the account are in the associated data: moved, it fails.
         QVERIFY(!CodeWraps::openCk(code, *wrap, 1, serverKey(), kUser));
         QVERIFY(!CodeWraps::openCk(code, *wrap, 2, randomBytes(crypto_sign_PUBLICKEYBYTES), kUser));
-        QVERIFY(!CodeWraps::openCk(code, *wrap, 2, serverKey(), QStringLiteral("43")));
+        QVERIFY(!CodeWraps::openCk(code, *wrap, 2, serverKey(), 43));
         QVERIFY(CodeWraps::openCk(code, *wrap, 2, serverKey(), kUser));
     }
 
@@ -138,7 +138,7 @@ private slots:
         // Another version or code key: nothing.
         QVERIFY(!CodeWraps::openKeyring(keys.ck, blob, 4, serverKey(), kUser));
         QVERIFY(!CodeWraps::openKeyring(randomBytes(32), blob, 5, serverKey(), kUser));
-        QVERIFY(!CodeWraps::openKeyring(keys.ck, blob, 5, serverKey(), QStringLiteral("7")));
+        QVERIFY(!CodeWraps::openKeyring(keys.ck, blob, 5, serverKey(), 7));
 
         const auto opened = CodeWraps::openKeyring(keys.ck, blob, 5, serverKey(), kUser);
         QVERIFY(opened);

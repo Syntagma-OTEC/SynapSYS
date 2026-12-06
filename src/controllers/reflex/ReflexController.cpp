@@ -142,10 +142,10 @@ void ReflexController::requestActions() {
     if (session_->isAuthenticated()) send(MAGIC_REFLEX_ACTIONS, QJsonObject());
 }
 
-void ReflexController::runAction(const QString& id, const QString& messageId, const QString& userId) {
+void ReflexController::runAction(const QString& id, const QString& messageId, quint64 userId) {
     QJsonObject body{ {"id", id} };
     if (!messageId.isEmpty()) body["messageId"] = messageId;
-    else body["userId"] = userId;
+    else body["userId"] = QString::number(userId);
     send(MAGIC_REFLEX_ACTION, body);
 }
 

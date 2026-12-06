@@ -39,13 +39,13 @@ namespace {
     }
 }
 
-KnownAccounts::Verdict KnownAccounts::check(const QString& serverTag, const QString& userId,
+KnownAccounts::Verdict KnownAccounts::check(const QString& serverTag, quint64 userId,
                                             const QString& username, const QString& accountId)
 {
     if (!isServerTag(serverTag)) return Verdict::New;
 
     const QJsonObject server = load().value(serverTag).toObject();
-    const QString byId   = server.value("ids").toObject().value(userId).toString();
+    const QString byId   = server.value("ids").toObject().value(QString::number(userId)).toString();
     const QString byName = server.value("names").toObject().value(nameKey(username)).toString();
 
     // Kept in lower case, as they always were.
@@ -65,8 +65,7 @@ bool KnownAccounts::sameName(const QString& a, const QString& b) {
     return nameKey(a) == nameKey(b);
 }
 
-bool KnownAccounts::heldByAnother(const QString& serverTag, const QString& userId,
-                                  const QString& username, const QString& accountId)
+bool KnownAccounts::heldByAnother(const QString& serverTag, quint64 userId, const QString& username, const QString& accountId)
 {
     if (!isServerTag(serverTag)) return false;
 
@@ -75,7 +74,7 @@ bool KnownAccounts::heldByAnother(const QString& serverTag, const QString& userI
 
     const QJsonObject ids = server.value("ids").toObject();
     for (auto it = ids.constBegin(); it != ids.constEnd(); ++it)
-        if (it.value().toString() == id && it.key() != userId) return true;
+        if (it.value().toString() == id && it.key() != QString::number(userId)) return true;
 
     const QJsonObject names = server.value("names").toObject();
     for (auto it = names.constBegin(); it != names.constEnd(); ++it)
@@ -84,11 +83,9 @@ bool KnownAccounts::heldByAnother(const QString& serverTag, const QString& userI
     return false;
 }
 
-void KnownAccounts::remember(const QString& serverTag, const QString& userId,
-                             const QString& username, const QString& accountId)
+void KnownAccounts::remember(const QString& serverTag, quint64 userId, const QString& username, const QString& accountId)
 {
-    if (!isServerTag(serverTag) || userId.isEmpty() || username.trimmed().isEmpty()
-        || !LocalVault::isAccountId(accountId)) return;
+    if (!isServerTag(serverTag) || !userId || username.trimmed().isEmpty() || !LocalVault::isAccountId(accountId)) return;
 
     QJsonObject servers = load();
     const QJsonObject before = servers.value(serverTag).toObject();
@@ -103,7 +100,7 @@ void KnownAccounts::remember(const QString& serverTag, const QString& userId,
         else ++it;
     }
 
-    ids[userId] = id;
+    ids[QString::number(userId)] = id;
     names[nameKey(username)] = id;
 
     QJsonObject server;

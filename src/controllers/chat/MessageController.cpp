@@ -1077,7 +1077,8 @@ void MessageController::handleChannelResponse(const QJsonObject& obj) {
 
 void MessageController::handleUserManagementActionResponse(const QJsonObject& obj) {
     QString action  = obj["action"].toString();
-    QString userId  = obj["userId"].toString();
+    const QString wireId = obj["userId"].toString();
+    const quint64 userId = model::ids::isUserId(wireId) ? wireId.toULongLong() : 0;
 
     if (isSuccessStatus(obj)) {
         emit userManagementActionResult(true, action, userId, QString());
@@ -1229,19 +1230,19 @@ void MessageController::handleDmIdentityResponse(const QJsonObject& obj) {
         return;
     }
 
-    QString userId = obj["userId"].toString();
+    QString peerKey = obj["userId"].toString();
     QByteArray dhPublicKey      = QByteArray::fromHex(obj["dhPublicKey"].toString().toLatin1());
     QByteArray signPublicKey    = QByteArray::fromBase64(obj["signPublicKey"].toString().toLatin1());
     qint64 timestampMs          = obj["timestamp"].toString().toLongLong();
     QByteArray serverSignature  = QByteArray::fromBase64(obj["serverSignature"].toString().toLatin1());
 
-    if (userId.isEmpty() || !sized(dhPublicKey, crypto_scalarmult_BYTES)
+    if (peerKey.isEmpty() || !sized(dhPublicKey, crypto_scalarmult_BYTES)
         || !sized(signPublicKey, crypto_sign_PUBLICKEYBYTES) || !sized(serverSignature, crypto_sign_BYTES)) {
-        emit dmIdentityFailed(userId, "Identity response had malformed key material");
+        emit dmIdentityFailed(peerKey, "Identity response had malformed key material");
         return;
     }
 
-    emit dmIdentityReceived(userId, dhPublicKey, signPublicKey, timestampMs, serverSignature, obj["log"].toObject());
+    emit dmIdentityReceived(peerKey, dhPublicKey, signPublicKey, timestampMs, serverSignature, obj["log"].toObject());
 }
 
 void MessageController::handlePrekeyCountResponse(const QJsonObject& obj) {

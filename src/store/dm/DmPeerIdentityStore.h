@@ -227,11 +227,11 @@ namespace synapsys::network {
          * Raw storage for DeviceList::cached(); read it through that.
          *
          * @param ownAccountId The local account.
-         * @param userId A contact, or one's own user id.
+         * @param peerKey A contact, or one's own user id.
          * @param masterKey The local account's master key.
          * @return The object, empty when none is kept.
          */
-        static QJsonObject deviceListEntry(const QString& ownAccountId, const QString& userId,
+        static QJsonObject deviceListEntry(const QString& ownAccountId, const QString& peerKey,
                                            const QByteArray& masterKey);
 
         /**
@@ -243,7 +243,7 @@ namespace synapsys::network {
          *
          * @throws std::runtime_error when the file cannot be written.
          */
-        static void setDeviceListEntry(const QString& ownAccountId, const QString& userId,
+        static void setDeviceListEntry(const QString& ownAccountId, const QString& peerKey,
                                        const QByteArray& masterKey, const QJsonObject& devices);
 
         /** @return The file @p ownAccountId's pinned peers are sealed in. */

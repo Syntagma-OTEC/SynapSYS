@@ -382,7 +382,7 @@ void CodeRecoveryController::unwrap(const CodeWraps::Opening& opening, const QSt
     auto wrap = std::make_shared<CodeWraps::Opening>(opening);
     wrap->admit.clear();
     const QByteArray serverKey = socketManager_->currentServerIdentityKey();
-    const QString userId = QString::number(session_->user().userId());
+    const quint64 userId = session_->user().userId();
     const quint64 generation = generation_;
 
     auto* watcher = new QFutureWatcher<Unwrapped>(this);

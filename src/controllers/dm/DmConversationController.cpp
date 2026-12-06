@@ -81,9 +81,9 @@ DmConversationController::DmConversationController(
     // A block made or lifted, here or on another device, or a refusal that says the peer blocked
     // this account: the open conversation's composer says so at once.
     using synapsys::network::BlockedUsers;
-    const auto refreshFor = [this](const QString& userId) {
+    const auto refreshFor = [this](const QString& peerKey) {
         const QString peer = session_->currentDmPeerId();
-        if (!peer.isEmpty() && (userId.isEmpty() || userId == peer)) refreshDmComposerState();
+        if (!peer.isEmpty() && (peerKey.isEmpty() || peerKey == peer)) refreshDmComposerState();
     };
     connect(&BlockedUsers::instance(), &BlockedUsers::changed, this, refreshFor);
     connect(&BlockedUsers::instance(), &BlockedUsers::blockedByChanged, this, refreshFor);
@@ -227,10 +227,10 @@ void DmConversationController::connectSignals() {
     });
 }
 
-DmConversationController::PeerPresence DmConversationController::presenceForUserId(const QString& userId) const {
+DmConversationController::PeerPresence DmConversationController::presenceForUserId(const QString& peerKey) const {
     PeerPresence result;
     const synapsys::model::Roster& members = uiController_->getUsersTreeModel()->members();
-    const auto it = members.constFind(userId.toULongLong());
+    const auto it = members.constFind(peerKey.toULongLong());
     if (it == members.constEnd() || it->username.isEmpty()) return result;
 
     result.found = true;

@@ -320,7 +320,7 @@ AuditLogSection::AuditLogSection(QAbstractItemModel* members, QWidget* parent)
             // Only a member whose shown name is not the one in the filter.
             for (int r = first.row(); r <= last.row(); ++r) {
                 const QModelIndex i = members_->index(r, 0);
-                const qint64 id = i.data(AdminUserModel::UserIdRole).toLongLong();
+                const quint64 id = i.data(AdminUserModel::UserIdRole).toULongLong();
                 if (clean(i.data(Qt::DisplayRole).toString()) != actorNames_.value(id)) {
                     later();
                     return;
@@ -584,7 +584,7 @@ void AuditLogSection::fillActors() {
         actorNames_.reserve(rows);
         for (int r = 0; r < rows; ++r) {
             const QModelIndex i = members_->index(r, 0);
-            const qint64 userId = i.data(AdminUserModel::UserIdRole).toLongLong();
+            const quint64 userId = i.data(AdminUserModel::UserIdRole).toULongLong();
             const QString name = clean(i.data(Qt::DisplayRole).toString());
             actorNames_.insert(userId, name);
             if (!name.isEmpty() && userId != 0) people.append({ collator.sortKey(name), name, QString::number(userId) });

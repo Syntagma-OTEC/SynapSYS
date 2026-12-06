@@ -30,12 +30,10 @@ void DeviceIdentity::Device::wipeSecret() {
     signSecretKey.clear();
 }
 
-QByteArray DeviceIdentity::Device::signHello(const QByteArray& serverIdentityKey, const QString& userId,
-                                             const QByteArray& nonce) const {
-    if (!isValid() || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || nonce.size() != 32 || userId.isEmpty())
-        return {};
+QByteArray DeviceIdentity::Device::signHello(const QByteArray& serverIdentityKey, quint64 userId, const QByteArray& nonce) const {
+    if (!isValid() || serverIdentityKey.size() != crypto_sign_PUBLICKEYBYTES || nonce.size() != 32 || !userId) return {};
 
-    const QByteArray message = deviceHelloMessage(serverIdentityKey, userId.toLatin1(), deviceId.toLatin1(), nonce);
+    const QByteArray message = deviceHelloMessage(serverIdentityKey, QByteArray::number(userId), deviceId.toLatin1(), nonce);
     QByteArray signature(crypto_sign_BYTES, '\0');
     crypto_sign_detached(reinterpret_cast<unsigned char*>(signature.data()), nullptr,
                          reinterpret_cast<const unsigned char*>(message.constData()),

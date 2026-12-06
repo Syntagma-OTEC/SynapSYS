@@ -313,7 +313,7 @@ void ThreadController::connectSignals() {
         }
 
         // Written here, or read at its end: the newest stays in view.
-        if (atEnd || m.userId() == static_cast<quint64>(context_.session->user().userId())) panel_->view()->scrollToBottom();
+        if (atEnd || m.userId() == context_.session->user().userId()) panel_->view()->scrollToBottom();
     });
     connect(context_.messages, &MessageController::messageEdited, this,
             [this](const QString& messageId, const QString& content, const QString& channelId) {
@@ -562,7 +562,7 @@ void ThreadController::syncTreeRow(const Thread& thread) {
     if (!channel) return;
 
     const QString id = QString::number(thread.id);
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
 
     // A forum's posts, a list's items and a media channel's are found where they are: their threads
     // are never in the tree, as the server leaves them out of it too.
@@ -1044,7 +1044,7 @@ void ThreadController::askAndStart(const QString& messageId, const QString& sugg
         return;
 
     // A chat channel's thread may be private; a post's or an item's comments are its readers'.
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     auto* dialog = new ThreadStartDialog(context_.session, people(), context_.ui->getMessageModel()->nameForChannelId(channel), suggestion,
                                          model::takesChat(context_.session->channelType(channel)), me);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel, messageId] {
@@ -1073,7 +1073,7 @@ void ThreadController::showMenu() {
     if (it == threads_.constEnd()) return;
 
     const Thread thread = *it;
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     const bool following = thread.followers.contains(me);
     const bool manage = context_.session->canIn(thread.channelId, managing(thread));
     const bool forum = context_.session->channelType(thread.channelId) == model::ChannelType::Forum;
@@ -1189,7 +1189,7 @@ void ThreadController::showPeople() {
     if (it == threads_.constEnd() || !it->isPrivate) return;
     const Thread thread = *it;
 
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     const auto starter = roster_.constFind(thread.createdBy);
     const QString starterName = starter != roster_.constEnd() ? starter->name : text("label.unknownMember");
     auto* dialog = new ThreadPeopleDialog(context_.session, people(), thread.name, context_.ui->getMessageModel()->nameForChannelId(thread.channelId),
@@ -1218,7 +1218,7 @@ QVector<ThreadAudienceChips::Person> ThreadController::people() const {
 }
 
 bool ThreadController::mayChangePeople(const Thread& thread) const {
-    return thread.isPrivate && (thread.createdBy == static_cast<quint64>(context_.session->user().userId())
+    return thread.isPrivate && (thread.createdBy == context_.session->user().userId()
                                 || context_.session->canIn(thread.channelId, model::ManagePrivateThreads));
 }
 

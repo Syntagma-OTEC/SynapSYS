@@ -532,8 +532,8 @@ private slots:
         id.signPrivateKey = [&] { return author.priv; };
         id.signPublicKey = [&] { return author.pub; };
         id.homeName = [] { return QStringLiteral("Syntagma"); };
-        id.localMember = [&](const QString& userId) -> std::optional<QPair<QString, QString>> {
-            if (userId != QLatin1String("42")) return std::nullopt;
+        id.localMember = [&](quint64 userId) -> std::optional<QPair<QString, QString>> {
+            if (userId != 42) return std::nullopt;
             return qMakePair(localName, QString());
         };
         hubs.setIdentity(id);

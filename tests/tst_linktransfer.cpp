@@ -37,7 +37,7 @@ using Status = LinkTransfer::Reader::Status;
 namespace {
     const QString kAccount = QStringLiteral("A1B2C3D4E5F60718293A4B5C6D7E8F93");
     const QString kOther = QStringLiteral("B1B2C3D4E5F60718293A4B5C6D7E8F93");
-    const QString kUser = QStringLiteral("4242");
+    const quint64 kUser = 4242;
     const QString kTag = QStringLiteral("0123456789abcdef0123456789abcdef");
     const QString kDevice = QString(32, QLatin1Char('d'));
 
@@ -98,7 +98,7 @@ namespace {
 
         static QByteArray headerRecord(const QString& account = kAccount, const QString& deviceId = QString()) {
             QByteArray out;
-            QJsonObject h{ { "v", 1 }, { "accountId", account }, { "userId", kUser }, { "serverTag", kTag }, { "total", 10 } };
+            QJsonObject h{ { "v", 1 }, { "accountId", account }, { "userId", QString::number(kUser) }, { "serverTag", kTag }, { "total", 10 } };
             if (!deviceId.isEmpty()) h["deviceId"] = deviceId;
             record(out, 'H', json(h));
             return out;

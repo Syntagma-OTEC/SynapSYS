@@ -148,7 +148,7 @@ MembersSection::MembersSection(AdminUserModel* model, synapsys::session::ClientS
     // selection where it is, and one leaving the list must not select another.
     connect(proxy_, &QAbstractItemModel::layoutChanged, this, [this] {
         const QModelIndex current = list_->currentIndex();
-        if (!current.isValid() || current.data(AdminUserModel::UserIdRole).toLongLong() != selectedUserId_) restoreSelection();
+        if (!current.isValid() || current.data(AdminUserModel::UserIdRole).toULongLong() != selectedUserId_) restoreSelection();
     });
     connect(proxy_, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this] { restoringSelection_ = true; });
     connect(proxy_, &QAbstractItemModel::rowsRemoved, this, &MembersSection::restoreSelection);
@@ -249,7 +249,7 @@ QWidget* MembersSection::buildListPane() {
 
     connect(list_->selectionModel(), &QItemSelectionModel::currentChanged, this, [this](const QModelIndex& current) {
         if (restoringSelection_) return;
-        selectedUserId_ = current.isValid() ? current.data(AdminUserModel::UserIdRole).toLongLong() : 0;
+        selectedUserId_ = current.isValid() ? current.data(AdminUserModel::UserIdRole).toULongLong() : 0;
         refreshDetail();
     });
     return card;
@@ -395,10 +395,10 @@ void MembersSection::buildActionCards(synapsys::ui::SettingsColumn* column) {
         if (!e) return;
 
         // Held by id: the roster can change while the dialog is up.
-        const qint64 target = e->userId;
+        const quint64 target = e->userId;
         auto* dialog = new TimeoutDialog(e->displayName.isEmpty() ? e->username : e->displayName);
         connect(dialog, &QDialog::accepted, this, [this, dialog, target] {
-            if (selectedUserId_ == target) emit requestTimeout(QString::number(target), dialog->seconds(), dialog->reason());
+            if (selectedUserId_ == target) emit requestTimeout(target, dialog->seconds(), dialog->reason());
         });
         synapsys::ui::Overlay::open(dialog, this);
     });
@@ -412,7 +412,7 @@ void MembersSection::buildActionCards(synapsys::ui::SettingsColumn* column) {
 
         // Named, so a wrong selection is caught before it is too late. Held
         // by id: the roster can change while the question is up.
-        const qint64 target = e->userId;
+        const quint64 target = e->userId;
         synapsys::ui::askToConfirm(this, tr("messageBox.accountDelete.title"),
                                    tr("messageBox.accountDeleteNamed.body").arg(e->username),
                                    [this, target] {
@@ -492,7 +492,7 @@ void MembersSection::offer(QPushButton* button, bool allowed, const QString& rea
 
 void MembersSection::act(const QString& action, const QString& roleId) {
     if (const AdminUserEntry* e = selectedEntry())
-        emit requestUserAction(action, QString::number(e->userId), roleId);
+        emit requestUserAction(action, e->userId, roleId);
 }
 
 void MembersSection::refreshRoles(const AdminUserEntry& e) {
@@ -603,7 +603,7 @@ void MembersSection::openPicker(QWidget* anchor) {
         // One request to the server for each role ticked, one after another.
         connect(picker_, &RolePicker::picked, this, [this](const QVector<quint64>& roleIds) {
             for (quint64 roleId : roleIds)
-                emit requestUserAction(QStringLiteral("add_role"), QString::number(pickerFor_), QString::number(roleId));
+                emit requestUserAction(QStringLiteral("add_role"), pickerFor_, QString::number(roleId));
         });
     }
 

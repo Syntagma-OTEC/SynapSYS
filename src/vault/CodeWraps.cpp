@@ -117,7 +117,7 @@ std::optional<Opening> Opening::fromJson(const QJsonObject& answer) {
 
 bool Material::isValid() const {
     return ck.size() == kKeyBytes && !ringPlain.isEmpty() && version >= 1
-        && serverKey.size() == crypto_sign_PUBLICKEYBYTES && !userId.isEmpty();
+        && serverKey.size() == crypto_sign_PUBLICKEYBYTES && userId != 0;
 }
 
 void Material::wipe() {
@@ -153,10 +153,10 @@ QByteArray kek(const QString& code, const QByteArray& salt) {
     return out;
 }
 
-QByteArray ckAssociatedData(const QByteArray& serverKey, const QString& userId, int slot) {
+QByteArray ckAssociatedData(const QByteArray& serverKey, quint64 userId, int slot) {
     QByteArray ad = QByteArrayLiteral("SynapSYS/codes/ck/v1");
     appendFramed(ad, serverKey);
-    appendFramed(ad, userId.toUtf8());
+    appendFramed(ad, QByteArray::number(userId));
     ad.append(static_cast<char>(slot & 0xFF));
     return ad;
 }
@@ -171,16 +171,15 @@ QByteArray ringKey(const QByteArray& ck) {
     return out;
 }
 
-QByteArray ringAssociatedData(const QByteArray& serverKey, const QString& userId, quint32 version) {
+QByteArray ringAssociatedData(const QByteArray& serverKey, quint64 userId, quint32 version) {
     QByteArray ad = QByteArrayLiteral("SynapSYS/codes/ring/v1");
     appendFramed(ad, serverKey);
-    appendFramed(ad, userId.toUtf8());
+    appendFramed(ad, QByteArray::number(userId));
     appendU32(ad, version);
     return ad;
 }
 
-std::optional<Wrap> wrapCk(const QString& code, int slot, const QByteArray& ck,
-                           const QByteArray& serverKey, const QString& userId) {
+std::optional<Wrap> wrapCk(const QString& code, int slot, const QByteArray& ck, const QByteArray& serverKey, quint64 userId) {
     if (slot < 0 || slot >= kSlots || ck.size() != kKeyBytes || sodium_init() < 0) return std::nullopt;
 
     Wrap wrap;
@@ -195,8 +194,7 @@ std::optional<Wrap> wrapCk(const QString& code, int slot, const QByteArray& ck,
     return wrap;
 }
 
-std::optional<QByteArray> openCk(const QString& code, const Wrap& wrap, int slot,
-                                 const QByteArray& serverKey, const QString& userId) {
+std::optional<QByteArray> openCk(const QString& code, const Wrap& wrap, int slot, const QByteArray& serverKey, quint64 userId) {
     if (slot < 0 || slot >= kSlots || wrap.blob.size() != kWrapBlobBytes) return std::nullopt;
 
     QByteArray key = kek(code, wrap.salt);
@@ -211,7 +209,7 @@ std::optional<QByteArray> openCk(const QString& code, const Wrap& wrap, int slot
 }
 
 QByteArray sealKeyring(const QByteArray& ck, const QByteArray& plain, quint32 version,
-                       const QByteArray& serverKey, const QString& userId) {
+                       const QByteArray& serverKey, quint64 userId) {
     if (plain.isEmpty() || version < 1 || plain.size() + kNonceBytes + kMacBytes > kMaxKeyringBlobBytes) return {};
     QByteArray key = ringKey(ck);
     const QByteArray blob = seal(key, ringAssociatedData(serverKey, userId, version), plain);
@@ -220,7 +218,7 @@ QByteArray sealKeyring(const QByteArray& ck, const QByteArray& plain, quint32 ve
 }
 
 std::optional<QByteArray> openKeyring(const QByteArray& ck, const QByteArray& blob, quint32 version,
-                                      const QByteArray& serverKey, const QString& userId) {
+                                      const QByteArray& serverKey, quint64 userId) {
     QByteArray key = ringKey(ck);
     std::optional<QByteArray> plain = open(key, ringAssociatedData(serverKey, userId, version), blob);
     synapsys::crypto::wipeOwned(key);

@@ -56,7 +56,7 @@ bool NotificationController::inFront() {
 
 NotificationController::Reason NotificationController::reasonFor(const model::Message& message, QString& plaintext, quint64& roleId,
                                                                   bool everyoneCounts) const {
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
     if (me == 0 || message.deleted() || message.userId() == me) return Reason::None;
 
     // Someone blocked reaches nobody here: not by a mention, a reply or anything else.
@@ -104,7 +104,7 @@ bool NotificationController::silenced(const QString& channelId) const {
 
 void NotificationController::onChannelMessageArrived(const model::Message& message) {
     // Do Not Disturb holds every notification and every sound; the badges still count.
-    if (held() || message.deleted() || message.userId() == static_cast<quint64>(session_->user().userId())) return;
+    if (held() || message.deleted() || message.userId() == session_->user().userId()) return;
 
     // Said in a thread: named, opened and set, by its channel.
     const quint64 thread = message.channelId().toULongLong();

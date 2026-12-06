@@ -89,7 +89,7 @@ QByteArray SyncCrypto::tag(const QByteArray& tagKey, const QString& itemKey) {
 QByteArray SyncCrypto::associatedData(const Envelope& env) {
     QByteArray ad = QByteArrayLiteral("SynapSYS/sync/entry/v1");
     appendFramed(ad, env.serverKey);
-    appendFramed(ad, env.userId.toUtf8());
+    appendFramed(ad, QByteArray::number(env.userId));
     appendFramed(ad, bigEndian32(env.skv));
     appendFramed(ad, env.tag);
     appendFramed(ad, QByteArray(1, static_cast<char>(env.kind)));

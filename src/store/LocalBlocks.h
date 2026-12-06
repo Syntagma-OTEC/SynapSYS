@@ -26,8 +26,8 @@ namespace synapsys::network {
         /** @return The blocks, by address, with when each was set. */
         const QHash<QString, qint64>& blocks() const { return blocks_; }
 
-        /** @brief Keeps (@p blocked) or drops the block of @p userId set at @p atMs, and saves. */
-        void set(const QString& userId, bool blocked, qint64 atMs);
+        /** @brief Keeps (@p blocked) or drops the block of @p peerKey set at @p atMs, and saves. */
+        void set(const QString& peerKey, bool blocked, qint64 atMs);
 
     private:
         LocalBlocks();

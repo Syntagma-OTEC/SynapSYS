@@ -342,29 +342,29 @@ public slots:
      */
     bool sendOwnControl(const QString& marker);
 
-    /** @brief Sessions with @p userId's devices are known now: what waited for them goes. */
-    void onSessionsReady(const QString& userId);
+    /** @brief Sessions with @p peerKey's devices are known now: what waited for them goes. */
+    void onSessionsReady(const QString& peerKey);
 
     /**
-     * @brief This device set up sessions with devices of @p userId (DmSessionController::deviceSessionsStarted()).
+     * @brief This device set up sessions with devices of @p peerKey (DmSessionController::deviceSessionsStarted()).
      *
      * Unless a message to them goes out with the sessions' readiness, an
      * empty control follows at once, so their side has a chain to send on.
      */
-    void onSessionsStarted(const QString& userId);
+    void onSessionsStarted(const QString& peerKey);
 
     /**
      * @brief A request sent from here was accepted: an empty control to each of the peer's
      *        devices at once, so the accepting side has a chain and can write first.
-     * @param userId Who accepted.
+     * @param peerKey Who accepted.
      */
-    void onOutgoingRequestAccepted(const QString& userId);
+    void onOutgoingRequestAccepted(const QString& peerKey);
 
     /** @brief This device is linked now: what waited for that asks for its sessions, and goes. */
     void onDeviceLinked();
 
-    /** @brief Sessions with @p userId's devices could not be set up: what waited for them is not sent. */
-    void onSessionsFailed(const QString& userId, const QString& error);
+    /** @brief Sessions with @p peerKey's devices could not be set up: what waited for them is not sent. */
+    void onSessionsFailed(const QString& peerKey, const QString& error);
 
     /**
      * @brief Writes "added a device" / "removed a device" into a conversation (DmSessionController::peerDevicesChanged).
@@ -724,8 +724,8 @@ private:
     /** @brief Seals the body once and the key for every device, and sends. Throws when it cannot. */
     void transmit(Outgoing& out);
 
-    /** @brief Whether this device is linked and @p userId's sessions are known (the hooks, or false without them). */
-    bool ready(const QString& userId) const;
+    /** @brief Whether this device is linked and @p peerKey's sessions are known (the hooks, or false without them). */
+    bool ready(const QString& peerKey) const;
 
     /**
      * @brief Whether every session a message to @p peer goes through can send now.
@@ -857,10 +857,10 @@ private:
 
     /**
      * @brief Counts a message from a device that did not decrypt; the third in a row sets its session up again.
-     * @param userId The sender (one's own id for one's own devices).
+     * @param peerKey The sender (one's own id for one's own devices).
      * @param deviceId The device.
      */
-    void noteDecryptFailure(const QString& userId, const QString& deviceId);
+    void noteDecryptFailure(const QString& peerKey, const QString& deviceId);
 
     /** @brief How long a sent message is kept for a resend, in milliseconds. */
     static constexpr qint64 kRecentMs = 15 * 1000;
@@ -1007,9 +1007,9 @@ private:
 
     /**
      * @brief A party on this server, as DM associated data names them.
-     * @param userId Their id here, as it arrived.
+     * @param peerKey Their id here, as it arrived.
      */
-    crypto::DmAddress here(const QString& userId) const;
+    crypto::DmAddress here(const QString& peerKey) const;
 
     /** @brief This account, as DM associated data names it. */
     crypto::DmAddress self() const;

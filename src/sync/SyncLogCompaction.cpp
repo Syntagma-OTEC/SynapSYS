@@ -248,7 +248,7 @@ void SyncLogController::onFoldRead(const QJsonObject& obj) {
     const QList<syncwire::ReadEntry> rows = answer.entries;
     const QHash<quint32, QList<QByteArray>> sks = sksFor(rows);
     const QByteArray server = serverKey();
-    const QString user = ownUserId();
+    const quint64 user = ownUserId();
     const qint64 upto = answer.upto;
     const bool more = answer.more && (!rows.isEmpty() || upto > (work->pass == 1 ? work->cursor : work->cursor2));
     foldBusy_ = true;

@@ -135,9 +135,9 @@ std::optional<DeviceList> DeviceList::fromJson(const QJsonObject& obj) {
 
 // --- Cache ------------------------------------------------------------------------
 
-std::optional<DeviceList> DeviceList::cached(const QString& ownAccountId, const QString& userId,
+std::optional<DeviceList> DeviceList::cached(const QString& ownAccountId, const QString& peerKey,
                                              const QByteArray& masterKey) {
-    const QJsonObject entry = DmPeerIdentityStore::deviceListEntry(ownAccountId, userId, masterKey);
+    const QJsonObject entry = DmPeerIdentityStore::deviceListEntry(ownAccountId, peerKey, masterKey);
     if (entry.isEmpty()) return std::nullopt;
 
     // Kept as {version, ids, signature}; read as strictly as a frame.
@@ -148,13 +148,13 @@ std::optional<DeviceList> DeviceList::cached(const QString& ownAccountId, const 
     return fromJson(asFrame);
 }
 
-DeviceList::Update DeviceList::remember(const QString& ownAccountId, const QString& userId,
+DeviceList::Update DeviceList::remember(const QString& ownAccountId, const QString& peerKey,
                                         const QByteArray& masterKey, const DeviceList& verified) {
     Update out;
     // Kept under the person's store key: a userId here, or r<tag>-<userId> for someone on a linked server.
-    if (!verified.isWellFormed(true) || !peer::isKey(userId)) return out;
+    if (!verified.isWellFormed(true) || !peer::isKey(peerKey)) return out;
 
-    const std::optional<DeviceList> held = cached(ownAccountId, userId, masterKey);
+    const std::optional<DeviceList> held = cached(ownAccountId, peerKey, masterKey);
 
     if (held) {
         if (verified.version < held->version) {
@@ -177,16 +177,16 @@ DeviceList::Update DeviceList::remember(const QString& ownAccountId, const QStri
     }
 
     try {
-        DmPeerIdentityStore::setDeviceListEntry(ownAccountId, userId, masterKey, cacheEntry(verified));
+        DmPeerIdentityStore::setDeviceListEntry(ownAccountId, peerKey, masterKey, cacheEntry(verified));
     } catch (const std::exception&) {
         return Update{};
     }
     return out;
 }
 
-void DeviceList::forget(const QString& ownAccountId, const QString& userId, const QByteArray& masterKey) {
+void DeviceList::forget(const QString& ownAccountId, const QString& peerKey, const QByteArray& masterKey) {
     try {
-        DmPeerIdentityStore::setDeviceListEntry(ownAccountId, userId, masterKey, QJsonObject());
+        DmPeerIdentityStore::setDeviceListEntry(ownAccountId, peerKey, masterKey, QJsonObject());
     } catch (const std::exception&) {
     }
 }

@@ -93,7 +93,7 @@ namespace synapsys::network {
         const QList<HeldRequest>& held() const { return held_; }
 
         /** @return The request held from a person, if there is one. */
-        std::optional<HeldRequest> heldFrom(const QString& userId) const;
+        std::optional<HeldRequest> heldFrom(const QString& peerKey) const;
 
         /** @brief Holds a request, in place of one held from the same person. */
         void hold(const HeldRequest& request);
@@ -102,16 +102,16 @@ namespace synapsys::network {
          * @brief Keeps the preview of a held request's first message.
          * @return Whether a request with a first message was held from them.
          */
-        bool setPreview(const QString& userId, const QString& preview);
+        bool setPreview(const QString& peerKey, const QString& preview);
 
         /** @brief Marks a held request whose accept did not go through: its row says to try again. In memory. */
-        void setAcceptFailed(const QString& userId, bool failed);
+        void setAcceptFailed(const QString& peerKey, bool failed);
 
-        /** @return Whether accepting the request held from @p userId failed the last time. */
-        bool acceptFailed(const QString& userId) const { return acceptFailed_.contains(userId); }
+        /** @return Whether accepting the request held from @p peerKey failed the last time. */
+        bool acceptFailed(const QString& peerKey) const { return acceptFailed_.contains(peerKey); }
 
         /** @brief Lets the request held from a person go. @return Whether one was held. */
-        bool drop(const QString& userId);
+        bool drop(const QString& peerKey);
 
         /** @return Where an account's store is kept. */
         static QString pathFor(const QString& accountId);

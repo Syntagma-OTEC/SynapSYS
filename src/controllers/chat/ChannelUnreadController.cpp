@@ -185,7 +185,7 @@ void ChannelUnreadController::askUnread(const QStringList& channels) {
 
 void ChannelUnreadController::onUnreadStateReceived(const QJsonArray& channels) {
     if (!store_) return;
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
 
     for (const QJsonValue& v : channels) {
         const QJsonObject entry = v.toObject();
@@ -243,7 +243,7 @@ void ChannelUnreadController::onChannelMessageArrived(const Message& message) {
     // Only a channel in the tree: one the server names besides is not kept.
     if (!asked_.contains(channelId)) return;
     newest_.insert(channelId, message.id());
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
 
     // Writing in a channel is reading it.
     if (message.userId() == me || isBeingRead(channelId)) {
@@ -292,7 +292,7 @@ void ChannelUnreadController::placeNewMessagesLine(const QString& channelId, con
     // By id, which grows with time: the oldest newer than the last read,
     // from someone else, is where the line goes; one at or before the last
     // read in the page says nothing older is unread.
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
     bool reachedRead = !hasMore;
     for (const Message& m : page) {
         const quint64 id = m.id().toULongLong();
@@ -383,7 +383,7 @@ bool ChannelUnreadController::isBeingRead(const QString& channelId) const {
 }
 
 bool ChannelUnreadController::mentionsMe(const Message& message, bool live) const {
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
     if (me == 0 || message.deleted()) return false;
 
     // A mention by someone blocked is no mention: no number on the channel.

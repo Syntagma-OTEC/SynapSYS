@@ -56,7 +56,7 @@ private slots:
             QVERIFY2(peer::remoteKey(kTag, id).isEmpty(), what);
             QVERIFY2(!peer::isKey(QLatin1Char('r') + kTag + QLatin1Char('-') + id), what);
             QVERIFY2(peer::numericId(id) == 0, what);
-            QVERIFY2((PeerRef{ {}, id, {} }.key({}).isEmpty()), what);
+            QVERIFY2((PeerRef{ {}, peer::numericId(id), {} }.key({}).isEmpty()), what);
             QVERIFY2(!controller::dmwire::isPeer(id), what);
             QVERIFY2(!LocalVault::isPeerId(id), what);
             QVERIFY2(controller::hubwire::userIdOf(QJsonValue(id)).isEmpty(), what);
@@ -79,7 +79,7 @@ private slots:
             const QByteArray what = id.toUtf8();
             QVERIFY2(peer::isKey(id), what);
             QCOMPARE(peer::userIdOf(peer::remoteKey(kTag, id)), id);
-            QCOMPARE(PeerRef({ {}, id, {} }).key({}), id);
+            QCOMPARE(PeerRef({ {}, peer::numericId(id), {} }).key({}), id);
             QVERIFY2(controller::dmwire::isPeer(id), what);
             QVERIFY2(LocalVault::isPeerId(id), what);
             QCOMPARE(controller::hubwire::userIdOf(QJsonValue(id)), id);
@@ -95,8 +95,7 @@ private slots:
         blocks.apply(QStringLiteral("42"), true, 1);
 
         QVERIFY(blocks.isBlocked(quint64(42)));
-        QVERIFY(blocks.isBlocked(PeerRef{ {}, QStringLiteral("42"), {} }));
-        QVERIFY(!blocks.isBlocked(PeerRef{ {}, QStringLiteral("042"), {} }));
+        QVERIFY(blocks.isBlocked(PeerRef{ {}, 42, {} }));
         QVERIFY(!blocks.isBlocked(QStringLiteral("042")));
 
         blocks.apply(QStringLiteral("42"), false, 0);

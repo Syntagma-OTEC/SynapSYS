@@ -24,9 +24,9 @@ QString LocalBlocks::pathFor(const QString& accountId) {
     return LocalVault::accountFile(QStringLiteral("blocked_local_"), accountId);
 }
 
-void LocalBlocks::set(const QString& userId, bool blocked, qint64 atMs) {
-    if (blocked) blocks_.insert(userId, atMs);
-    else blocks_.remove(userId);
+void LocalBlocks::set(const QString& peerKey, bool blocked, qint64 atMs) {
+    if (blocked) blocks_.insert(peerKey, atMs);
+    else blocks_.remove(peerKey);
     save();
 }
 

@@ -70,7 +70,7 @@ private slots:
         server.alias = QStringLiteral("kestrel");
         server.linked = true;
         peers.applyPeers({ server });
-        QVERIFY(notes.setNote(QStringLiteral("20"), QStringLiteral("met at the workshop")));
+        QVERIFY(notes.setNote(20, QStringLiteral("met at the workshop")));
 
         LocalBlocks::instance().close();
         peers.close();

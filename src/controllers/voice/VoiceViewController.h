@@ -36,7 +36,7 @@ namespace synapsys::controller {
 
     signals:
         void profileRequested(quint64 userId, const QRect& anchor);
-        void messageRequested(const QString& userId, const QString& username);
+        void messageRequested(const QString& peerKey, const QString& username);
         /** @brief The call panel was clicked: the place of this device's call is to be opened. */
         void openPlaceRequested(const synapsys::model::Place& place);
 

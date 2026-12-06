@@ -325,7 +325,7 @@ private:
 
     /** @brief Opens and checks one row of the log; on a worker, nothing but its arguments. */
     static Opened openRow(const syncwire::ReadEntry& row, const QList<QByteArray>& sks, const QByteArray& serverKey,
-                          const QString& userId);
+                          quint64 userId);
 
     /** @return The SKs of every version @p rows name, copied apart from the key file's (wipe them with wipeSks()). */
     QHash<quint32, QList<QByteArray>> sksFor(const QList<syncwire::ReadEntry>& rows);
@@ -350,7 +350,7 @@ private:
     void saveCache(bool wait);
 
     network::SyncAdapter::Context context() const;
-    QString ownUserId() const;
+    quint64 ownUserId() const;
     QByteArray serverKey() const;
     network::AccountKeys::Keys keys() const;
     bool online() const;

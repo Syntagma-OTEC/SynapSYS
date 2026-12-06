@@ -78,8 +78,8 @@ QMap<QString, QJsonValue> NotesAdapter::items(const Context&, const QString& wit
 
 bool NotesAdapter::apply(const Context&, const QString& key, const QJsonValue& value) {
     const QString user = partOf(key, prefix());
-    if (user.isEmpty() || !(value.isString() || value.isNull())) return false;
-    return MemberNotes::instance().setNote(user, value.toString());
+    if (!model::ids::isUserId(user) || !(value.isString() || value.isNull())) return false;
+    return MemberNotes::instance().setNote(user.toULongLong(), value.toString());
 }
 
 // --- Favourite channels --------------------------------------------------------------

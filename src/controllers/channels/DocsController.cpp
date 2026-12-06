@@ -834,7 +834,7 @@ void DocsController::setMode(Mode mode) {
     if (mode == Mode::Editing) {
         // Someone else holding the page: said, and the reader stays where they were.
         const quint64 holder = pages_.value(open_).info.lockedBy;
-        if (!writingHere && holder != 0 && holder != static_cast<quint64>(context_.session->user().userId()))
+        if (!writingHere && holder != 0 && holder != context_.session->user().userId())
             context_.prompts->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
         else if (!writingHere)
             startEdit();
@@ -904,7 +904,7 @@ void DocsController::fillPanel() {
 
 QString DocsController::metaLine(const docs::PageInfo& info) const {
     QString line = text("label.docsLastEdited").arg(nameOf(info.editedBy), synapsys::ui::TimeText::ago(info.editedAtMs), QString::number(info.version));
-    if (info.lockedBy != 0 && info.lockedBy != static_cast<quint64>(context_.session->user().userId()))
+    if (info.lockedBy != 0 && info.lockedBy != context_.session->user().userId())
         line += QStringLiteral(" · ") + text("label.docsLockedBy").arg(nameOf(info.lockedBy));
     return line;
 }
@@ -1192,7 +1192,7 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
     }
     if (pageId == open_) menu.addAction(synapsys::ui::menuIcon(u"download"), text("menu.docsExport"), this, &DocsController::exportPage);
 
-    const bool creator = p.info.createdBy == static_cast<quint64>(context_.session->user().userId()) && may(ChannelAction::CreateItems);
+    const bool creator = p.info.createdBy == context_.session->user().userId() && may(ChannelAction::CreateItems);
     if (creator || may(ChannelAction::ManageItems)) {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.docsDelete"), this, [this, pageId, title = p.title] {
@@ -1364,7 +1364,7 @@ void DocsController::refreshHighlights() {
 }
 
 void DocsController::fillComments(QVBoxLayout* into) {
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     const bool editor = canEditPage(open_);
     const bool moderator = may(ChannelAction::ManageItems);
     UsersTreeModel* users = context_.ui->getUsersTreeModel();
@@ -1507,7 +1507,7 @@ void DocsController::acceptSuggestion(const QString& id) {
 
     // Someone else writing the page: nothing to save it into until they are done.
     const quint64 holder = pages_.value(open_).info.lockedBy;
-    if (holder != 0 && holder != static_cast<quint64>(context_.session->user().userId())) {
+    if (holder != 0 && holder != context_.session->user().userId()) {
         context_.prompts->warn(text("messageBox.docsEditRefused.title"), text("label.docsLockedBy").arg(nameOf(holder)));
         return;
     }

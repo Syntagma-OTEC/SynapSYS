@@ -427,7 +427,7 @@ void LinkController::onHandshake(const QJsonObject& msg) {
         const QString account = session_->dmAccountId();
         const QByteArray key = session_->dmMasterKey();
         const QString ownId = session_->dmDeviceId();
-        LinkTransfer::Header expected{ account, QString::number(session_->user().userId()),
+        LinkTransfer::Header expected{ account, session_->user().userId(),
                                        LocalVault::serverTag(socketManager_->currentServerIdentityKey()), ownId,
                                        QString() };
 
@@ -517,7 +517,7 @@ bool LinkController::accept(const QString& name) {
         names.erase(drop);
     }
 
-    LinkTransfer::Header header{ account, QString::number(session_->user().userId()),
+    LinkTransfer::Header header{ account, session_->user().userId(),
                                  LocalVault::serverTag(socketManager_->currentServerIdentityKey()), peerDeviceId_,
                                  peerPlatform_ };
     readerKey_ = std::make_shared<QByteArray>(session_->dmMasterKey().constData(), session_->dmMasterKey().size());

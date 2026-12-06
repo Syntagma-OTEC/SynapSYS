@@ -476,9 +476,9 @@ Message DmMessageController::divider(const QString& text, const QDateTime& when)
     return m;
 }
 
-crypto::DmAddress DmMessageController::here(const QString& userId) const {
+crypto::DmAddress DmMessageController::here(const QString& peerKey) const {
     // Where the person is: their server's key and their id there, for someone here or on a linked server.
-    return { socketManager_->serverKeyOf(userId), network::peer::userIdOf(userId) };
+    return { socketManager_->serverKeyOf(peerKey), network::peer::userIdOf(peerKey) };
 }
 
 crypto::DmAddress DmMessageController::self() const {
@@ -646,7 +646,7 @@ bool DmMessageController::applyReaction(const QString& peerUserId, const QString
 bool DmMessageController::sendDmReaction(const QString& peerUserId, const QString& messageId, const QString& key, bool on) {
     if (peerUserId.isEmpty() || messageId.isEmpty() || session_->dmAccountId().isEmpty()) return false;
 
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
 
     // Here first, so one kind too many is never sent at all.
     if (!applyReaction(peerUserId, messageId, key, on, me)) return false;
@@ -751,8 +751,8 @@ void DmMessageController::recordCall(const QString& peerUserId, const QString& o
 
 // --- Sending ---
 
-bool DmMessageController::ready(const QString& userId) const {
-    return linked_ && linked_() && sessionsReady_ && sessionsReady_(userId);
+bool DmMessageController::ready(const QString& peerKey) const {
+    return linked_ && linked_() && sessionsReady_ && sessionsReady_(peerKey);
 }
 
 QList<DmMessageController::Target> DmMessageController::targetsOf(const QString& peer, const DeviceList& ownList,
@@ -960,8 +960,8 @@ void DmMessageController::transmit(Outgoing& out) {
     if (targets.size() > theirs) emptyControlWanted_.remove(own);
 }
 
-void DmMessageController::noteDecryptFailure(const QString& userId, const QString& deviceId) {
-    const QString key = userId + QLatin1Char('/') + deviceId;
+void DmMessageController::noteDecryptFailure(const QString& peerKey, const QString& deviceId) {
+    const QString key = peerKey + QLatin1Char('/') + deviceId;
     if (++decryptFailures_[key] < kFailuresBeforeReset) return;
 
     // Once per kResetQuietMs per device: a backlog of what can never be read asks for one new session.
@@ -972,8 +972,8 @@ void DmMessageController::noteDecryptFailure(const QString& userId, const QStrin
 
     // The session no longer matches the device's: dropped, and set up again from its bundle
     // (device:true, saying it replaces one).
-    qWarning() << "DM: messages from a device of" << userId << "keep failing to decrypt; setting the session up again";
-    if (resetSession_) resetSession_(userId, deviceId);
+    qWarning() << "DM: messages from a device of" << peerKey << "keep failing to decrypt; setting the session up again";
+    if (resetSession_) resetSession_(peerKey, deviceId);
 }
 
 void DmMessageController::flushWaiting() {
@@ -1003,26 +1003,26 @@ void DmMessageController::flushWaiting() {
     for (Outgoing& out : failed) fail(out);
 }
 
-void DmMessageController::onSessionsReady(const QString& userId) {
+void DmMessageController::onSessionsReady(const QString& peerKey) {
     flushWaiting();
 
     // Sessions just set up that nothing went through: an empty control starts their chains, so the
     // other side can send at once rather than wait for this side's next message.
-    if (!emptyControlWanted_.remove(userId)) return;
-    if (userId == ownUserId()) sendOwnControl(DmControl::encodeEmpty());
-    else sealAndSend(userId, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
+    if (!emptyControlWanted_.remove(peerKey)) return;
+    if (peerKey == ownUserId()) sendOwnControl(DmControl::encodeEmpty());
+    else sealAndSend(peerKey, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
 }
 
-void DmMessageController::onOutgoingRequestAccepted(const QString& userId) {
-    if (userId.isEmpty() || userId == ownUserId()) return;
+void DmMessageController::onOutgoingRequestAccepted(const QString& peerKey) {
+    if (peerKey.isEmpty() || peerKey == ownUserId()) return;
 
     // Sealed for every device of theirs, as any message is; what waits for sessions goes once they are there.
-    emptyControlWanted_.remove(userId);
-    sealAndSend(userId, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
+    emptyControlWanted_.remove(peerKey);
+    sealAndSend(peerKey, DmControl::encodeEmpty(), QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Empty);
 }
 
-void DmMessageController::onSessionsStarted(const QString& userId) {
-    if (!userId.isEmpty()) emptyControlWanted_.insert(userId);
+void DmMessageController::onSessionsStarted(const QString& peerKey) {
+    if (!peerKey.isEmpty()) emptyControlWanted_.insert(peerKey);
 }
 
 void DmMessageController::onDeviceLinked() {
@@ -1038,14 +1038,14 @@ void DmMessageController::onDeviceLinked() {
     flushWaiting();
 }
 
-void DmMessageController::onSessionsFailed(const QString& userId, const QString& error) {
+void DmMessageController::onSessionsFailed(const QString& peerKey, const QString& error) {
     // One's own devices could not be had: nothing waits for anyone then. Someone else's: what is theirs.
-    const bool own = userId == ownUserId();
-    qWarning() << "DM: sessions with the devices of" << userId << "could not be set up:" << error;
+    const bool own = peerKey == ownUserId();
+    qWarning() << "DM: sessions with the devices of" << peerKey << "could not be set up:" << error;
     QList<Outgoing> failed;
     for (auto it = waiting_.begin(); it != waiting_.end();) {
         // A control for one's own devices waits on (see kOwnWaitMs), and asks again.
-        if ((own || it->peer == userId) && it->kind != OutgoingKind::Own) {
+        if ((own || it->peer == peerKey) && it->kind != OutgoingKind::Own) {
             failed.append(*it);
             it = waiting_.erase(it);
         } else {

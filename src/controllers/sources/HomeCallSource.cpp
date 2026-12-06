@@ -32,7 +32,7 @@ QVector<CallMember> HomeCallSource::members(const model::Place& place) const {
 }
 
 quint64 HomeCallSource::me(const model::Place&) const {
-    return quint64(session_->user().userId());
+    return session_->user().userId();
 }
 
 bool HomeCallSource::here(const model::Place& place) const {

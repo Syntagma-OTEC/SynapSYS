@@ -20,7 +20,7 @@
 
 /** @brief One account as the Members section shows it. */
 struct AdminUserEntry {
-    qint64      userId = 0;      ///< The account's identifier.
+    quint64     userId = 0;      ///< The account's identifier.
     QString     accountId;       ///< Its user-facing account id; empty when redacted.
     QString     username;        ///< Its username.
     QString     displayName;     ///< The name it chose to be shown by; empty for none.
@@ -68,13 +68,13 @@ public:
     const AdminUserEntry* entryAt(int row) const;
 
     /** @brief The entry of one member. @return A pointer to the entry, or null for someone not in the roster. */
-    const AdminUserEntry* entryFor(qint64 userId) const {
+    const AdminUserEntry* entryFor(quint64 userId) const {
         const auto it = rowById_.constFind(userId);
         return it == rowById_.constEnd() ? nullptr : &entries_.at(*it);
     }
 
     /** @brief The row of one member. @return The row, or an invalid index for someone not in the roster. */
-    QModelIndex indexOf(qint64 userId) const {
+    QModelIndex indexOf(quint64 userId) const {
         const auto it = rowById_.constFind(userId);
         return it == rowById_.constEnd() ? QModelIndex() : index(*it);
     }
@@ -112,7 +112,7 @@ private:
     QVector<AdminUserEntry> entries_;
 
     /** @brief Each account's row, by user id. */
-    QHash<qint64, int> rowById_;
+    QHash<quint64, int> rowById_;
 
     /** @brief Whether a roster has been applied since the model was made. */
     bool rosterKnown_ = false;

@@ -81,7 +81,7 @@ bool HubTrust::cardOk(const QString& key, const Card& c) const {
     // This server's own people in a hub hosted elsewhere: the card says what this client knows of them, or it is
     // refused (finding 2: the host could swap in a card from an old join).
     if (okay && h && !h->hostFp.isEmpty() && c.fp.isEmpty() && hubs_.identity().localMember)
-        if (const auto known = hubs_.identity().localMember(c.userId))
+        if (const auto known = hubs_.identity().localMember(c.userId.toULongLong()))
             okay = known->first == c.username && (known->second.isEmpty() || known->second == c.displayName);
     if (cardOk_.size() > 20000) cardOk_.clear();
     cardOk_.insert(cacheKey, okay);

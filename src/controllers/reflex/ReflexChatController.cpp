@@ -318,7 +318,7 @@ synapsys::model::Message ReflexChatController::toMessage(const QJsonObject& answ
 
     const QJsonObject invocation = answer.value("invocation").toObject();
     if (!invocation.isEmpty())
-        msg.setInvocation(static_cast<quint64>(session_->user().userId()),
+        msg.setInvocation(session_->user().userId(),
                           invocation.value("kind").toString() == QLatin1String("action") ? QStringLiteral("action") : QStringLiteral("command"),
                           invocation.value("name").toString(), invocation.value("args").toString());
     return msg;
@@ -345,7 +345,7 @@ void ReflexChatController::extendMessageMenu(QMenu& menu, const QModelIndex& ind
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
         QAction* action = menu.addAction(actionIcon(v.toObject()), actionLabel(menu, v.toObject()));
-        connect(action, &QAction::triggered, this, [this, id, messageId] { reflexes_->runAction(id, messageId, QString()); });
+        connect(action, &QAction::triggered, this, [this, id, messageId] { reflexes_->runAction(id, messageId, 0); });
     }
 }
 
@@ -358,7 +358,7 @@ void ReflexChatController::extendMemberMenu(QMenu& menu, quint64 userId) {
     for (const QJsonValue& v : actions) {
         const QString id = v.toObject().value("id").toString();
         QAction* action = menu.addAction(actionIcon(v.toObject()), actionLabel(menu, v.toObject()));
-        connect(action, &QAction::triggered, this, [this, id, userId] { reflexes_->runAction(id, QString(), QString::number(userId)); });
+        connect(action, &QAction::triggered, this, [this, id, userId] { reflexes_->runAction(id, QString(), userId); });
     }
 }
 

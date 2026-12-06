@@ -19,7 +19,7 @@ namespace {
     constexpr int kAvatar    = 32;
 }
 
-MemberItemDelegate::MemberItemDelegate(qint64 currentUserId, QObject* parent)
+MemberItemDelegate::MemberItemDelegate(quint64 currentUserId, QObject* parent)
     : RowDelegate(parent), currentUserId_(currentUserId) {}
 
 QString MemberItemDelegate::roleName(const synapsys::model::RoleDef& role) {
@@ -43,7 +43,7 @@ void MemberItemDelegate::paintRow(QPainter* painter, const QStyleOptionViewItem&
     const QString name  = index.data(Qt::DisplayRole).toString();
     const bool online   = index.data(AdminUserModel::OnlineRole).toBool();
     const bool banned   = index.data(AdminUserModel::BannedRole).toBool();
-    const bool self     = index.data(AdminUserModel::UserIdRole).toLongLong() == currentUserId_;
+    const bool self     = index.data(AdminUserModel::UserIdRole).toULongLong() == currentUserId_;
     const QColor roleColour = index.data(AdminUserModel::RoleColorRole).value<QColor>();
 
     const QString username = index.data(AdminUserModel::UsernameRole).toString();

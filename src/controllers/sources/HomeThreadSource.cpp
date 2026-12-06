@@ -24,7 +24,7 @@ HomeThreadSource::HomeThreadSource(const ControllerContext& wiring, const Channe
         pageAsked_ = false;
 
         Page page{ {}, more, false };
-        const quint64 me = static_cast<quint64>(w_.session->user().userId());
+        const quint64 me = w_.session->user().userId();
         for (const model::Thread& t : threads) {
             if (t.channelId != channelId_ || t.hidden || w_.session->threadParent(t.id) != channelId_) continue;
             page.threads.append({ QString::number(t.id), t.name, t.messageCount, t.lastActivity, t.followers.contains(me), t.locked,

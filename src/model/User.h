@@ -62,12 +62,12 @@ namespace synapsys::model {
         static constexpr int kDisplayNameMaxLength = 32;
 
         /** @brief Author of messages kept from an account deleted without its metadata. */
-        static constexpr qint64 kDeletedUserId = 1;
+        static constexpr quint64 kDeletedUserId = 1;
 
         User() = default;
 
         User(
-            qint64 userId,
+            quint64 userId,
             const QString& username,
             const QString& accountId = "",
             const QString& profilePicture = "",
@@ -87,7 +87,7 @@ namespace synapsys::model {
         {}
 
         /** @return The account's only identifier. */
-        qint64      userId()         const { return userId_; }
+        quint64     userId()         const { return userId_; }
 
         /** @return The display name, which the user may change. */
         QString     username()       const { return username_; }
@@ -261,7 +261,7 @@ namespace synapsys::model {
 
     private:
         /** @brief The account's only identifier. */
-        qint64      userId_         = 0;
+        quint64     userId_         = 0;
 
         /** @brief The display name. */
         QString     username_;

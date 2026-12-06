@@ -49,10 +49,10 @@ public:
 
     signals:
         /** @brief The user confirmed a moderation action. @p roleId: The role, for add_role and remove_role; empty otherwise. */
-        void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
+        void requestUserAction(const QString& action, quint64 userId, const QString& roleId);
 
         /** @brief The user chose to time a member out. @p reason: Why, for the audit log; empty for none. */
-        void requestTimeout(const QString& userId, int seconds, const QString& reason);
+        void requestTimeout(quint64 userId, int seconds, const QString& reason);
 
 protected:
     /** @brief Draws the empty state's picture again as the section comes up, at the screen's pixel ratio. */
@@ -69,10 +69,10 @@ private:
     synapsys::session::ClientSession* session_;
 
     /** @brief The acting account, which cannot act on itself. */
-    qint64 currentUserId_;
+    quint64 currentUserId_;
 
     /** @brief The member selected, kept by id so a roster update does not lose it. */
-    qint64 selectedUserId_ = 0;
+    quint64 selectedUserId_ = 0;
 
     /** @brief True while the selection is being put back after a roster update. */
     bool restoringSelection_ = false;
@@ -116,7 +116,7 @@ private:
     RolePicker*  picker_        = nullptr;
 
     /** @brief Who the roles picked go to: the member selected when the "+" was clicked. */
-    qint64       pickerFor_     = 0;
+    quint64      pickerFor_     = 0;
 
     synapsys::ui::SettingsCard* modSection_    = nullptr;
     synapsys::ui::SettingsCard* dangerSection_ = nullptr;

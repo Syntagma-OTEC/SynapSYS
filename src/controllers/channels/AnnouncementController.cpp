@@ -277,7 +277,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
     if (scheduledTab < 0) return;
     QVBoxLayout* waiting = panel_->addSection(QString(), scheduledTab);
     if (scheduled_.isEmpty()) waiting->addWidget(plainLabel(text("label.nothingScheduled"), "sidePanelMuted", panel_));
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     UiMessageModel* names = context_.ui->getMessageModel();
     for (const QJsonValue& v : std::as_const(scheduled_)) {
         const posts::ScheduledPost post = posts::ScheduledPost::fromJson(v.toObject());
@@ -678,7 +678,7 @@ void AnnouncementController::editPost(const QModelIndex& index) {
     const model::Message message = model->messages().at(row);
 
     // An announcement; a forum post is changed in its own dialog.
-    if (message.type() != model::MessageKind::Post || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
+    if (message.type() != model::MessageKind::Post || message.userId() != context_.session->user().userId()) return;
 
     const posts::PostText words = synapsys::utils::cards::postOf(message);
     const auto pictures = MessageMarkup::attachments(words.body);

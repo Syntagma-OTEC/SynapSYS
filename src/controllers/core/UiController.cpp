@@ -600,11 +600,11 @@ MemberCard* UiController::memberCard() {
         connect(memberCard_, &MemberCard::hidden, members, [members] { members->setChosenUserId(0); });
 
         connect(memberCard_, &MemberCard::roleAddRequested, this, [this](quint64 userId, quint64 roleId) {
-            emit requestUserManagementAction(QStringLiteral("add_role"), QString::number(userId), QString::number(roleId));
+            emit requestUserManagementAction(QStringLiteral("add_role"), userId, QString::number(roleId));
         });
         connect(memberCard_, &MemberCard::roleRemoveRequested, this, &UiController::removeRoleFromCard);
         connect(memberCard_, &MemberCard::endTimeoutRequested, this, [this](quint64 userId) {
-            emit requestUserManagementAction(QStringLiteral("end_timeout"), QString::number(userId), QString());
+            emit requestUserManagementAction(QStringLiteral("end_timeout"), userId, QString());
         });
 
         // The card follows the member's roles while it is open: what was just
@@ -630,12 +630,12 @@ void UiController::removeRoleFromCard(quint64 userId, quint64 roleId) {
     if (!role) return;
 
     auto send = [this, userId, roleId] {
-        emit requestUserManagementAction(QStringLiteral("remove_role"), QString::number(userId), QString::number(roleId));
+        emit requestUserManagementAction(QStringLiteral("remove_role"), userId, QString::number(roleId));
     };
 
     // Taking from oneself the role that lets one give roles back is asked about first:
     // nobody below can undo it.
-    const bool self = static_cast<qint64>(userId) == session_->user().userId();
+    const bool self = userId == session_->user().userId();
     if (!self || !(role->permissions & (model::ManageRoles | model::Administrator))) {
         send();
         return;
@@ -653,7 +653,7 @@ void UiController::showOwnCard(const QRect& anchor) {
 
     const User& me = session_->user();
     MemberCard::Info info;
-    info.userId       = static_cast<quint64>(me.userId());
+    info.userId       = me.userId();
     info.username     = me.username();
     info.displayName  = me.displayName();
     info.avatarBase64 = me.profilePicture();
@@ -907,7 +907,7 @@ void UiController::createChannelIn(const QModelIndex& index) {
         if (makePrivate)
             for (const model::Overwrite& entry : synapsys::ui::privateEntries(set, access)) set = model::withEntry(set, entry);
         const auto& user = session_->user();
-        return model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(), static_cast<quint64>(user.userId()), set);
+        return model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(), user.userId(), set);
     };
 
     // Private: the overwrites ask for Manage Permissions, and View Channel where it lands.
@@ -974,7 +974,7 @@ void UiController::onInvitePauseFailed(const QString& error) {
 
 void UiController::onInvitesReceived(const QJsonArray& invites) {
     if (!serverSettings_) return;
-    serverSettings_->invites()->setOwnUserId(static_cast<quint64>(session_->user().userId()));
+    serverSettings_->invites()->setOwnUserId(session_->user().userId());
     serverSettings_->invites()->setInvites(invites);
 }
 
@@ -1185,7 +1185,7 @@ void UiController::onMemberContextMenu(const QModelIndex& index, const QPoint& g
     using synapsys::ui::menuIcon;
     const QString username = index.data(UsersTreeModel::UsernameRole).toString();
     const QRect row(tree->viewport()->mapToGlobal(tree->visualRect(index).topLeft()), tree->visualRect(index).size());
-    const bool self = userId == static_cast<quint64>(session_->user().userId());
+    const bool self = userId == session_->user().userId();
 
     synapsys::ui::Menu menu;
     const QPersistentModelIndex member(index);

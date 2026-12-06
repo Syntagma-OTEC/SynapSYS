@@ -101,7 +101,7 @@ namespace synapsys::controller {
         QJsonArray memberActions() const { return memberActions_; }
 
         /** @brief Uses an action on a message (@p messageId) or on a member (@p userId). */
-        void runAction(const QString& id, const QString& messageId, const QString& userId);
+        void runAction(const QString& id, const QString& messageId, quint64 userId);
 
         /** @return The answers only the user sees, kept for a channel until dismissed. */
         QVector<QJsonObject> privateAnswers(quint64 channelId) const { return answers_.value(channelId); }

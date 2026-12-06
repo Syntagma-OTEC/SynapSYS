@@ -67,11 +67,11 @@ namespace synapsys::network {
 
         /**
          * @brief Applies one change the server announced to every session of the account.
-         * @param userId Who was blocked or unblocked.
+         * @param peerKey Who was blocked or unblocked.
          * @param blocked Whether they are blocked now.
          * @param atMs When, for a block.
          */
-        void apply(const QString& userId, bool blocked, qint64 atMs);
+        void apply(const QString& peerKey, bool blocked, qint64 atMs);
 
         /** @return Whether the person with store key @p key (PeerRef.h) is blocked. Empty or unknown keys are not. */
         bool isBlocked(const QString& key) const { return !key.isEmpty() && blocks_.contains(key); }
@@ -80,7 +80,7 @@ namespace synapsys::network {
         bool isBlocked(const PeerRef& who) const { return isBlocked(who.key({})); }
 
         /** @return Whether the member a home model numbers @p userId is blocked; a linked server's number never is. */
-        bool isBlocked(quint64 userId) const { return isBlocked(PeerRef{ {}, QString::number(userId), {} }); }
+        bool isBlocked(quint64 userId) const { return isBlocked(PeerRef{ {}, userId, {} }); }
 
         /** @return Whether anyone is blocked, so callers can skip their filtering cheaply. */
         bool isEmpty() const { return blocks_.isEmpty(); }
@@ -88,8 +88,8 @@ namespace synapsys::network {
         /** @return How many are blocked. */
         int size() const { return static_cast<int>(blocks_.size()); }
 
-        /** @return When @p userId was blocked, 0 if they are not. */
-        qint64 blockedAt(const QString& userId) const { return blocks_.value(userId); }
+        /** @return When @p peerKey was blocked, 0 if they are not. */
+        qint64 blockedAt(const QString& peerKey) const { return blocks_.value(peerKey); }
 
         /** @return Every blocked id. */
         QList<QString> ids() const { return blocks_.keys(); }
@@ -101,28 +101,28 @@ namespace synapsys::network {
         void setDisplay(Display display);
 
         /**
-         * @brief Records that the server refused a DM because @p userId blocked this account.
+         * @brief Records that the server refused a DM because @p peerKey blocked this account.
          *
          * Only a refusal tells; nothing announces a block to the person blocked.
          * Kept until logout, or until a DM from them gets through.
          */
-        void noteBlockedBy(const QString& userId);
+        void noteBlockedBy(const QString& peerKey);
 
-        /** @brief Forgets that @p userId blocked this account, once their messages arrive again. */
-        void forgetBlockedBy(const QString& userId);
+        /** @brief Forgets that @p peerKey blocked this account, once their messages arrive again. */
+        void forgetBlockedBy(const QString& peerKey);
 
-        /** @return Whether a refusal said @p userId blocked this account. */
-        bool blockedBy(const QString& userId) const { return blockedBy_.contains(userId); }
+        /** @return Whether a refusal said @p peerKey blocked this account. */
+        bool blockedBy(const QString& peerKey) const { return blockedBy_.contains(peerKey); }
 
     signals:
-        /** @brief @p userId was blocked or unblocked; empty for the whole list at once. */
-        void changed(const QString& userId);
+        /** @brief @p peerKey was blocked or unblocked; empty for the whole list at once. */
+        void changed(const QString& peerKey);
 
         /** @brief How blocked messages appear changed. */
         void displayChanged();
 
-        /** @brief A refusal said @p userId blocked this account, or that is forgotten. */
-        void blockedByChanged(const QString& userId);
+        /** @brief A refusal said @p peerKey blocked this account, or that is forgotten. */
+        void blockedByChanged(const QString& peerKey);
 
     private:
         BlockedUsers();

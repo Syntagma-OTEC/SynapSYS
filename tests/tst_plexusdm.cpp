@@ -91,11 +91,11 @@ private slots:
         QCOMPARE(tag.size(), 32);
 
         // Local: the userId alone, exactly as before; on this server whatever the ref says.
-        QCOMPARE(peer::keyOf(PeerRef{ {}, QStringLiteral("42"), {} }, home), QStringLiteral("42"));
-        QCOMPARE(peer::keyOf(PeerRef{ home, QStringLiteral("42"), {} }, home), QStringLiteral("42"));
+        QCOMPARE(peer::keyOf(PeerRef{ {}, 42, {} }, home), QStringLiteral("42"));
+        QCOMPARE(peer::keyOf(PeerRef{ home, 42, {} }, home), QStringLiteral("42"));
 
         // Remote: "r<tag>-<userId>", back to its parts.
-        const QString key = peer::keyOf(PeerRef{ other, QStringLiteral("42"), QStringLiteral("kestrel") }, home);
+        const QString key = peer::keyOf(PeerRef{ other, 42, QStringLiteral("kestrel") }, home);
         QCOMPARE(key, QStringLiteral("r") + tag + QStringLiteral("-42"));
         QVERIFY(peer::isRemote(key));
         QVERIFY(peer::isKey(key));
@@ -389,7 +389,7 @@ private slots:
                                     SyncKeys::del(remote, QStringLiteral("m1")), SyncKeys::verified(remote),
                                     SyncKeys::agree(remote), SyncKeys::hint(remote) })
             QVERIFY2(SyncKeys::isValid(key), qPrintable(key));
-        QVERIFY(!SyncKeys::isValid(SyncKeys::note(remote)));
+        QVERIFY(!SyncKeys::isValid(QStringLiteral("note:") + remote));
         QVERIFY(SyncKeys::isValid(SyncKeys::msg(QStringLiteral("55"), QStringLiteral("m1"))));
         QVERIFY(!SyncKeys::isValid(SyncKeys::msg(QStringLiteral("r55"), QStringLiteral("m1"))));
     }

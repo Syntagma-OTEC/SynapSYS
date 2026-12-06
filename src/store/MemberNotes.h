@@ -44,10 +44,10 @@ namespace synapsys::network {
          */
 
         /** @return The note about @p userId, empty if there is none. */
-        QString note(const QString& userId) const { return notes_.value(userId); }
+        QString note(quint64 userId) const { return notes_.value(userId); }
 
         /** @return Every note, by user id (the sync log reads them all). */
-        const QHash<QString, QString>& notes() const { return notes_; }
+        const QHash<quint64, QString>& notes() const { return notes_; }
 
         /**
          * @brief Sets or, when @p text is blank, removes the note about someone.
@@ -55,7 +55,7 @@ namespace synapsys::network {
          * @param text The note; control characters other than line breaks are dropped, and it is cut to kMaxLength.
          * @return true if it was kept; false if closed, not an id, or a new note past kMaxEntries.
          */
-        bool setNote(const QString& userId, const QString& text);
+        bool setNote(quint64 userId, const QString& text);
 
         /** @return @p text as it would be kept: no control characters but line breaks, trimmed, at most kMaxLength. */
         static QString cleaned(const QString& text);
@@ -65,7 +65,7 @@ namespace synapsys::network {
 
     signals:
         /** @brief The note about @p userId changed. */
-        void changed(const QString& userId);
+        void changed(quint64 userId);
 
     private:
         MemberNotes();
@@ -74,6 +74,6 @@ namespace synapsys::network {
         QJsonDocument writePlain() const override;
         void clearState() override;
 
-        QHash<QString, QString> notes_;
+        QHash<quint64, QString> notes_;
     };
 }

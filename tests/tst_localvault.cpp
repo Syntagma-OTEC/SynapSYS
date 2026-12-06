@@ -600,36 +600,36 @@ void TestLocalVault::aServerNamingAnotherAccountIsCaught() {
     const QString other = QStringLiteral("0123456789abcdef0123456789abcdef");
     const QString elsewhere = QStringLiteral("1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b");
 
-    QCOMPARE(KnownAccounts::check(kServer, "7", "Alice", kAccount), KnownAccounts::Verdict::New);
-    KnownAccounts::remember(kServer, "7", "Alice", kAccount);
-    QCOMPARE(KnownAccounts::check(kServer, "7", "alice", kAccount.toLower()), KnownAccounts::Verdict::Same);
+    QCOMPARE(KnownAccounts::check(kServer, 7, "Alice", kAccount), KnownAccounts::Verdict::New);
+    KnownAccounts::remember(kServer, 7, "Alice", kAccount);
+    QCOMPARE(KnownAccounts::check(kServer, 7, "alice", kAccount.toLower()), KnownAccounts::Verdict::Same);
 
     // The same user, or the same name, as another account.
-    QCOMPARE(KnownAccounts::check(kServer, "7", "Alice", other), KnownAccounts::Verdict::Changed);
-    QCOMPARE(KnownAccounts::check(kServer, "8", "ALICE", other), KnownAccounts::Verdict::Changed);
+    QCOMPARE(KnownAccounts::check(kServer, 7, "Alice", other), KnownAccounts::Verdict::Changed);
+    QCOMPARE(KnownAccounts::check(kServer, 8, "ALICE", other), KnownAccounts::Verdict::Changed);
 
     // Somebody else entirely, and the same names on another server, are new.
-    QCOMPARE(KnownAccounts::check(kServer, "8", "Bob", other), KnownAccounts::Verdict::New);
-    QCOMPARE(KnownAccounts::check(elsewhere, "7", "Alice", other), KnownAccounts::Verdict::New);
+    QCOMPARE(KnownAccounts::check(kServer, 8, "Bob", other), KnownAccounts::Verdict::New);
+    QCOMPARE(KnownAccounts::check(elsewhere, 7, "Alice", other), KnownAccounts::Verdict::New);
 
     // Nor may a new user come as this device's account: its vault would be set aside.
-    QCOMPARE(KnownAccounts::check(kServer, "8", "Bob", kAccount), KnownAccounts::Verdict::Changed);
-    QVERIFY(KnownAccounts::heldByAnother(kServer, "8", "Bob", kAccount));
-    QVERIFY(!KnownAccounts::heldByAnother(kServer, "7", "Alice", kAccount));
+    QCOMPARE(KnownAccounts::check(kServer, 8, "Bob", kAccount), KnownAccounts::Verdict::Changed);
+    QVERIFY(KnownAccounts::heldByAnother(kServer, 8, "Bob", kAccount));
+    QVERIFY(!KnownAccounts::heldByAnother(kServer, 7, "Alice", kAccount));
     QVERIFY(KnownAccounts::sameName(QStringLiteral(" Alice"), QStringLiteral("aLICE")));
     QVERIFY(!KnownAccounts::sameName(QStringLiteral("Alice"), QStringLiteral("AIice")));
 
     // A rename takes the name along: the old one is free for whoever has it now.
-    KnownAccounts::remember(kServer, "7", "Alicia", kAccount);
-    QCOMPARE(KnownAccounts::check(kServer, "9", "Alice", other), KnownAccounts::Verdict::New);
-    QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", kAccount), KnownAccounts::Verdict::Same);
+    KnownAccounts::remember(kServer, 7, "Alicia", kAccount);
+    QCOMPARE(KnownAccounts::check(kServer, 9, "Alice", other), KnownAccounts::Verdict::New);
+    QCOMPARE(KnownAccounts::check(kServer, 7, "Alicia", kAccount), KnownAccounts::Verdict::Same);
 
     // Forgotten only when the user starts over with the server, or deletes the account.
     KnownAccounts::forgetAccount(kServer, kAccount);
-    QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", other), KnownAccounts::Verdict::New);
-    KnownAccounts::remember(kServer, "7", "Alicia", kAccount);
+    QCOMPARE(KnownAccounts::check(kServer, 7, "Alicia", other), KnownAccounts::Verdict::New);
+    KnownAccounts::remember(kServer, 7, "Alicia", kAccount);
     KnownAccounts::forgetServer(kServer);
-    QCOMPARE(KnownAccounts::check(kServer, "7", "Alicia", other), KnownAccounts::Verdict::New);
+    QCOMPARE(KnownAccounts::check(kServer, 7, "Alicia", other), KnownAccounts::Verdict::New);
 
     QFile::remove(KnownAccounts::path());
 }

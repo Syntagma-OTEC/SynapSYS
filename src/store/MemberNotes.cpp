@@ -33,7 +33,7 @@ void MemberNotes::readPlain(const QJsonDocument& file) {
     // Read as if typed again: a file changed by hand gives no more than the editor would.
     for (auto it = saved.constBegin(); it != saved.constEnd() && notes_.size() < kMaxEntries; ++it) {
         const QString text = cleaned(it.value().toString());
-        if (model::ids::isUserId(it.key()) && !text.isEmpty()) notes_.insert(it.key(), text);
+        if (model::ids::isUserId(it.key()) && !text.isEmpty()) notes_.insert(it.key().toULongLong(), text);
     }
 }
 
@@ -41,8 +41,8 @@ void MemberNotes::clearState() {
     notes_.clear();
 }
 
-bool MemberNotes::setNote(const QString& userId, const QString& text) {
-    if (!isOpen() || !model::ids::isUserId(userId)) return false;
+bool MemberNotes::setNote(quint64 userId, const QString& text) {
+    if (!isOpen() || !userId) return false;
 
     const QString kept = cleaned(text);
     if (kept == notes_.value(userId)) return true;
@@ -76,7 +76,7 @@ QString MemberNotes::cleaned(const QString& text) {
 
 QJsonDocument MemberNotes::writePlain() const {
     QJsonObject notes;
-    for (auto it = notes_.constBegin(); it != notes_.constEnd(); ++it) notes.insert(it.key(), it.value());
+    for (auto it = notes_.constBegin(); it != notes_.constEnd(); ++it) notes.insert(QString::number(it.key()), it.value());
 
     return QJsonDocument(QJsonObject{ {"notes", notes} });
 }

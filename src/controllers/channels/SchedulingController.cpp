@@ -112,7 +112,7 @@ void SchedulingController::connectSignals() {
     connect(view, &SchedulingView::mineChanged, this, [this](const QByteArray& bitmap) {
         if (!mayAnswer()) return;
 
-        applyAnswer(static_cast<quint64>(context_.session->user().userId()), bitmap);
+        applyAnswer(context_.session->user().userId(), bitmap);
         unsaved_ = true;
         saveTimer_->start();
     });
@@ -236,7 +236,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
                 if (!valid || userId == 0) break;
 
                 // This account's own, while it paints more: what it painted stands.
-                if (userId == static_cast<quint64>(context_.session->user().userId()) && unsaved_) break;
+                if (userId == context_.session->user().userId() && unsaved_) break;
                 applyAnswer(userId, free);
             }
             break;
@@ -328,7 +328,7 @@ void SchedulingController::applyAnswer(quint64 userId, const QByteArray& free) {
     for (int i = 0; i < total; ++i)
         counts_[i] = std::max(0, counts_[i] + int(sc::isSet(free, i)) - int(sc::isSet(before, i)));
     answers_.insert(userId, free);
-    if (userId == static_cast<quint64>(context_.session->user().userId())) mine_ = free;
+    if (userId == context_.session->user().userId()) mine_ = free;
 
     // A first answer: one more has said, one fewer has not.
     if (!known) {

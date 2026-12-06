@@ -22,7 +22,7 @@ namespace synapsys::ui::friends {
         QPointer<synapsys::controller::FriendsController> controller;
         std::function<bool(const QString& fp, const QString& userId)> isSelf;   ///< Whether that is this account.
         std::function<void(const QString& fp, const QString& userId, const QString& who)> add;   ///< Add friend clicked (who: name or name@alias).
-        std::function<QString(const QString& userId)> localUsername;            ///< A member's username here, when a menu knows only the id.
+        std::function<QString(quint64 userId)> localUsername;                   ///< A member's username here, when a menu knows only the id.
     };
 
     /** @brief Sets the hooks (FriendsUi); an empty set takes the entries out of every menu. */

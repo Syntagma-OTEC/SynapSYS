@@ -356,9 +356,9 @@ std::optional<SyncKeys::MessageRef> SyncKeys::messageRef(const QString& key) {
 QString SyncKeys::read(const QString& scope, const QString& id) { return build("read", scope, id); }
 QString SyncKeys::saved(const QString& messageId) { return build("saved", messageId); }
 QString SyncKeys::pin(const QString& conversation, const QString& messageId) { return build("pin", conversation, messageId); }
-QString SyncKeys::verified(const QString& userId) { return build("verified", userId); }
-QString SyncKeys::agree(const QString& userId) { return build("agree", userId); }
-QString SyncKeys::note(const QString& userId) { return build("note", userId); }
+QString SyncKeys::verified(const QString& peerKey) { return build("verified", peerKey); }
+QString SyncKeys::agree(const QString& peerKey) { return build("agree", peerKey); }
+QString SyncKeys::note(quint64 userId) { return build("note", QString::number(userId)); }
 QString SyncKeys::fav(const QString& channelId) { return build("fav", channelId); }
 QString SyncKeys::notify(const QString& scope, const QString& id) { return build("notify", scope, id); }
 QString SyncKeys::devname(const QString& deviceId) { return build("devname", deviceId); }
@@ -367,7 +367,7 @@ QString SyncKeys::edit(const QString& peerUserId, const QString& messageId) { re
 QString SyncKeys::del(const QString& peerUserId, const QString& messageId) { return build("del", peerUserId, messageId); }
 QString SyncKeys::sys(const QString& name) { return build("sys", name); }
 QString SyncKeys::ident() { return build("ident", QStringLiteral("dm")); }
-QString SyncKeys::hint(const QString& userId) { return build("hint", userId); }
+QString SyncKeys::hint(const QString& peerKey) { return build("hint", peerKey); }
 QString SyncKeys::pref(const QString& name) { return build("pref", name); }
 QString SyncKeys::friends() { return build("friends", QStringLiteral("list")); }
 

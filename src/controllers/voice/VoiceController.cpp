@@ -161,14 +161,14 @@ void VoiceController::connectSignals() {
     connect(engine_.get(), &VoiceEngine::disconnected, this, [this](const QString& reason) { engineGone(reason, false); });
     connect(engine_.get(), &VoiceEngine::speakersChanged, this, [this](const QSet<quint64>& ids) {
         remoteSpeaking_ = ids;
-        const quint64 me = quint64(session_->user().userId());
+        const quint64 me = session_->user().userId();
         const bool meToo = speaking_.contains(me);
         speaking_ = ids;
         if (meToo) speaking_.insert(me);
         emit speakingChanged();
     });
     connect(engine_.get(), &VoiceEngine::localSpeaking, this, [this](bool on) {
-        const quint64 me = quint64(session_->user().userId());
+        const quint64 me = session_->user().userId();
         if (on == speaking_.contains(me)) return;
         if (on) speaking_.insert(me);
         else speaking_.remove(me);
@@ -269,7 +269,7 @@ bool VoiceController::inVoice() const {
             if (isMeInHub(m)) return m.voice;
         return hub_.joinVoice;
     }
-    const quint64 me = quint64(session_->user().userId());
+    const quint64 me = session_->user().userId();
     for (const CallMember& m : calls_.value(channel_))
         if (m.userId == me) return m.voice;
     return joinVoice_;
@@ -877,7 +877,7 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
 
     // Brought up by a moderator, one starts muted: the microphone opens only when they choose.
     if (channelId == channel_ && phase_ == Phase::In) {
-        const quint64 me = quint64(session_->user().userId());
+        const quint64 me = session_->user().userId();
         bool wasOn = false;
         for (const CallMember& m : calls_.value(channelId))
             if (m.userId == me) wasOn = m.onStage;
@@ -890,7 +890,7 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
 
     // A stream the server ended (a moderator, a lost permission) stops going out here too.
     if (channelId == channel_ && !streamAsked_) {
-        const quint64 me = quint64(session_->user().userId());
+        const quint64 me = session_->user().userId();
         for (const CallMember& m : std::as_const(members)) {
             if (m.userId != me) continue;
             if (!m.screen && screenOn_) engine_->stopScreen();
@@ -910,7 +910,7 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
 
 quint64 VoiceController::roomSharer() const {
     if (channel_ == 0 || phase_ != Phase::In || session_->channelType(channel_) != model::ChannelType::Voice) return 0;
-    const quint64 me = quint64(session_->user().userId());
+    const quint64 me = session_->user().userId();
     const QVector<CallMember> members = calls_.value(channel_);
     const auto mine = std::find_if(members.cbegin(), members.cend(), [me](const CallMember& m) { return m.userId == me; });
     if (mine == members.cend()) return 0;
@@ -1151,7 +1151,7 @@ void VoiceController::applyToEngine() {
     voice::VoiceOptions options = voice::settings::options();
 
     // Without Use voice activity in this channel, or in a push-to-talk room, push to talk it is.
-    const quint64 me = quint64(session_->user().userId());
+    const quint64 me = session_->user().userId();
     static const VoiceChannelSetup kNoSetup;
     const auto setupAt = setups_.constFind(channel_);
     const VoiceChannelSetup& setup = setupAt != setups_.cend() ? *setupAt : kNoSetup;

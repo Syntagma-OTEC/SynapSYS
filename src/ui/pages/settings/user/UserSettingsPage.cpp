@@ -383,7 +383,7 @@ void UserSettingsPage::refreshDeleteAccountGroup() {
 
 void UserSettingsPage::seedPreview() {
     MemberCardView::Info info;
-    info.userId       = static_cast<quint64>(currentUser.userId());
+    info.userId       = currentUser.userId();
     info.username     = currentUser.username();
     info.displayName  = currentUser.displayName();
     info.avatarBase64 = currentUser.profilePicture();
@@ -954,7 +954,7 @@ void UserSettingsPage::onUpdateSucceeded() {
             bannerLater_.clear();
             pendingSave_ = PendingSave::Profile;
             updateSaveButtons();
-            socketManager.sendUpdateProfile(QString::number(currentUser.userId()), QString(), QString(), QString(),
+            socketManager.sendUpdateProfile(currentUser.userId(), QString(), QString(), QString(),
                                             QString(), QString(), std::nullopt, banner, false, std::nullopt);
             return;
         }
@@ -1054,7 +1054,6 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
         username = currentUser.username();
     }
 
-    QString userId = QString::number(currentUser.userId());
     // Only a picture chosen since the last save: sending the one held again
     // would make an animated avatar its first frame. A still one goes as
     // the cropped, in-memory pixmap, not the uncropped file on disk.
@@ -1098,7 +1097,7 @@ void UserSettingsPage::onSaveProfileButtonClicked() {
     pendingSave_ = PendingSave::Profile;
     updateSaveButtons();
     socketManager.sendUpdateProfile(
-        userId,
+        currentUser.userId(),
         username,
         "", "", "",
         base64Image,
@@ -1137,7 +1136,7 @@ void UserSettingsPage::onSavePasswordButtonClicked() {
 
     passwordDeriving_ = true;
     updateSaveButtons();
-    auth_.changePassword(QString::number(currentUser.userId()), current, next);
+    auth_.changePassword(currentUser.userId(), current, next);
 }
 
 void UserSettingsPage::chooseOwnApoptosisCode() {

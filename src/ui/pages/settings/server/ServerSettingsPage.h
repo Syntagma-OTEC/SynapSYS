@@ -94,13 +94,13 @@ signals:
     void requestRoleManage(const QJsonObject& body);
 
     /** @brief See MembersSection::requestUserAction(). */
-    void requestUserAction(const QString& action, const QString& userId, const QString& roleId);
+    void requestUserAction(const QString& action, quint64 userId, const QString& roleId);
 
     /** @brief See InvitesSection::requestInvite(). */
     void requestInvite(int hours);
 
     /** @brief See MembersSection::requestTimeout(). */
-    void requestTimeout(const QString& userId, int seconds, const QString& reason);
+    void requestTimeout(quint64 userId, int seconds, const QString& reason);
 
     /** @brief See InvitesSection::requestInvitePause(). */
     void requestInvitePause(int minutes);

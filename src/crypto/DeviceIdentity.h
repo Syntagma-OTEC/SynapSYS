@@ -51,12 +51,11 @@ namespace synapsys::network {
             /**
              * @brief Signs the connection's nonce: what DEVICE_HELLO carries.
              * @param serverIdentityKey The server's Ed25519 identity key.
-             * @param userId The account, as its decimal id.
+             * @param userId The account.
              * @param nonce The connection's device nonce, 32 bytes.
              * @return The 64-byte signature over deviceHelloMessage(), or empty when invalid.
              */
-            QByteArray signHello(const QByteArray& serverIdentityKey, const QString& userId,
-                                 const QByteArray& nonce) const;
+            QByteArray signHello(const QByteArray& serverIdentityKey, quint64 userId, const QByteArray& nonce) const;
         };
 
         /**

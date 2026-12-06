@@ -41,8 +41,7 @@ namespace synapsys::network {
          *         another account id, or the account id with another user
          *         id or name.
          */
-        static Verdict check(const QString& serverTag, const QString& userId,
-                             const QString& username, const QString& accountId);
+        static Verdict check(const QString& serverTag, quint64 userId, const QString& username, const QString& accountId);
 
         /**
          * @brief Whether two account names are one, as the server compares them.
@@ -64,8 +63,7 @@ namespace synapsys::network {
          * @param accountId The account id the server sent.
          * @return true if the id is remembered under another user id or name.
          */
-        static bool heldByAnother(const QString& serverTag, const QString& userId,
-                                  const QString& username, const QString& accountId);
+        static bool heldByAnother(const QString& serverTag, quint64 userId, const QString& username, const QString& accountId);
 
         /**
          * @brief Remembers a login's account id.
@@ -78,8 +76,7 @@ namespace synapsys::network {
          * @param username The account name.
          * @param accountId The account id.
          */
-        static void remember(const QString& serverTag, const QString& userId,
-                             const QString& username, const QString& accountId);
+        static void remember(const QString& serverTag, quint64 userId, const QString& username, const QString& accountId);
 
         /**
          * @brief Forgets one account of one server: one deleted from this device.

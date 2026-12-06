@@ -320,10 +320,10 @@ private:
 
     /**
      * @brief What the roster says about one peer.
-     * @param userId The user to look up.
+     * @param peerKey The user to look up.
      * @return Their presence, with found false if there is no entry.
      */
-    PeerPresence presenceForUserId(const QString& userId) const;
+    PeerPresence presenceForUserId(const QString& peerKey) const;
 
     /**
      * @brief Copies the roster's picture, presence and status for a peer onto their conversation.

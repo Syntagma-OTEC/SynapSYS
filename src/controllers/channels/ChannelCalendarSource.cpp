@@ -577,7 +577,7 @@ bool ChannelCalendarSource::fillPanel(const QString& eventId, qint64, EventPanel
     if (it == events_.constEnd() || eventId != open_.eventId) return false;
 
     const Event& e = *it;
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     const events::EventText words = open_.loaded ? events::EventText::fromJson(
         QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object()) : events::EventText{};
 
@@ -903,7 +903,7 @@ void ChannelCalendarSource::editOpen() {
 bool ChannelCalendarSource::mayChange(const QString& eventId) const {
     const auto it = events_.constFind(eventId);
     return it != events_.constEnd()
-        && ((it->info.organizerId == static_cast<quint64>(context_.session->user().userId()) && may(ChannelAction::CreateItems))
+        && ((it->info.organizerId == context_.session->user().userId() && may(ChannelAction::CreateItems))
             || may(ChannelAction::ManageItems));
 }
 
@@ -1382,7 +1382,7 @@ void ChannelCalendarSource::finishImport(const QString& stoppedBecause) {
 
 QString ChannelCalendarSource::remindersGroup() const {
     const QString server = network::LocalVault::serverTag(context_.socket->currentServerIdentityKey());
-    const qint64 userId = context_.session->user().userId();
+    const quint64 userId = context_.session->user().userId();
     if (server.isEmpty() || userId == 0) return QString();
     return QStringLiteral("calendar/reminders/%1/%2").arg(server, QString::number(userId));
 }

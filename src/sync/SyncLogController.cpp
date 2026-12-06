@@ -116,7 +116,7 @@ void SyncLogController::wipeSks(const QHash<quint32, QList<QByteArray>>& sks) {
 }
 
 SyncLogController::Opened SyncLogController::openRow(const syncwire::ReadEntry& row, const QList<QByteArray>& sks,
-                                                     const QByteArray& serverKey, const QString& userId) {
+                                                     const QByteArray& serverKey, quint64 userId) {
     Opened o;
     o.seq = row.seq;
     o.kind = row.kind;
@@ -814,11 +814,11 @@ void SyncLogController::cacheEntry(const QString& device, quint64 counter, Kind 
 // --- Helpers ---
 
 network::SyncAdapter::Context SyncLogController::context() const {
-    return { accountId_, masterKey_, ownUserId() };
+    return { accountId_, masterKey_, QString::number(ownUserId()) };
 }
 
-QString SyncLogController::ownUserId() const {
-    return QString::number(session_->user().userId());
+quint64 SyncLogController::ownUserId() const {
+    return session_->user().userId();
 }
 
 QByteArray SyncLogController::serverKey() const {
@@ -1073,7 +1073,7 @@ void SyncLogController::pump() {
     // Sealed now, under the newest SK; tagged under it too, so a removed device cannot map new tags.
     const QByteArray tagKey = SyncCrypto::tagKey(k.sk);
     const QByteArray server = serverKey();
-    const QString user = ownUserId();
+    const quint64 user = ownUserId();
     QList<syncwire::AppendEntry> entries;
     for (const SyncWriter::Out& out : frame) {
         syncwire::AppendEntry e;
@@ -1210,7 +1210,7 @@ void SyncLogController::onReadAnswer(const QJsonObject& obj) {
 void SyncLogController::openEntries(const QList<syncwire::ReadEntry>& rows, std::function<void(QList<Opened>)> done) {
     const QHash<quint32, QList<QByteArray>> sks = sksFor(rows);
     const QByteArray server = serverKey();
-    const QString user = ownUserId();
+    const quint64 user = ownUserId();
     const auto cancel = cancel_;
     opening_ = true;
     runWorker<QList<Opened>>([rows, sks, server, user, cancel] {
@@ -1706,7 +1706,7 @@ void SyncLogController::continueBootstrap() {
     bootLoading_ = true;
     const QString account = accountId_;
     const QByteArray key = masterKey_;
-    const QString own = ownUserId();
+    const QString own = QString::number(ownUserId());
     const quint64 generation = generation_;
     network::DmHistoryStore::whenDurable(this, [this, account, key, own, next, generation](bool) {
         if (generation != generation_ || !active_) return;

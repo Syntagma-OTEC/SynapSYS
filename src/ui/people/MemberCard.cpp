@@ -14,8 +14,8 @@ MemberCard::MemberCard(synapsys::session::ClientSession* session, QWidget* paren
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(view_);
 
-    connect(view_, &MemberCardView::sendMessageRequested, this, [this](const QString& userId, const QString& username) {
-        emit sendMessageRequested(userId, username);
+    connect(view_, &MemberCardView::sendMessageRequested, this, [this](const QString& peerKey, const QString& username) {
+        emit sendMessageRequested(peerKey, username);
         hide();
     });
     connect(view_, &MemberCardView::presenceChosen, this, &MemberCard::presenceChosen);

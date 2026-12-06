@@ -114,9 +114,9 @@ bool FirstContactStore::setVerifiedOnly(bool on) {
     return true;
 }
 
-std::optional<FirstContactStore::HeldRequest> FirstContactStore::heldFrom(const QString& userId) const {
+std::optional<FirstContactStore::HeldRequest> FirstContactStore::heldFrom(const QString& peerKey) const {
     for (const HeldRequest& r : held_)
-        if (r.fromUserId == userId) return r;
+        if (r.fromUserId == peerKey) return r;
     return std::nullopt;
 }
 
@@ -141,9 +141,9 @@ void FirstContactStore::hold(const HeldRequest& request) {
     emit heldChanged();
 }
 
-bool FirstContactStore::setPreview(const QString& userId, const QString& preview) {
+bool FirstContactStore::setPreview(const QString& peerKey, const QString& preview) {
     for (HeldRequest& r : held_) {
-        if (r.fromUserId != userId || r.first.isEmpty()) continue;
+        if (r.fromUserId != peerKey || r.first.isEmpty()) continue;
         r.preview = preview.left(kMaxPreviewChars);
         save();
         emit heldChanged();
@@ -152,17 +152,17 @@ bool FirstContactStore::setPreview(const QString& userId, const QString& preview
     return false;
 }
 
-void FirstContactStore::setAcceptFailed(const QString& userId, bool failed) {
-    const bool changed = failed ? !acceptFailed_.contains(userId) && heldFrom(userId) : acceptFailed_.remove(userId);
-    if (failed && changed) acceptFailed_.insert(userId);
+void FirstContactStore::setAcceptFailed(const QString& peerKey, bool failed) {
+    const bool changed = failed ? !acceptFailed_.contains(peerKey) && heldFrom(peerKey) : acceptFailed_.remove(peerKey);
+    if (failed && changed) acceptFailed_.insert(peerKey);
     if (changed) emit heldChanged();
 }
 
-bool FirstContactStore::drop(const QString& userId) {
-    acceptFailed_.remove(userId);
+bool FirstContactStore::drop(const QString& peerKey) {
+    acceptFailed_.remove(peerKey);
     bool dropped = false;
     for (qsizetype i = held_.size() - 1; i >= 0; --i) {
-        if (held_.at(i).fromUserId != userId) continue;
+        if (held_.at(i).fromUserId != peerKey) continue;
         held_.removeAt(i);
         dropped = true;
     }

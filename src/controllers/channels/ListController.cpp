@@ -128,7 +128,7 @@ void ListController::connectSignals() {
         context_.send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", open_}, {"column", column}, {"index", 0} });
     });
     connect(panel_, &ListItemPanel::assigneePicked, this, [this](quint64 userId) {
-        if (userId == static_cast<quint64>(context_.session->user().userId())) selfAssigned_ << open_;
+        if (userId == context_.session->user().userId()) selfAssigned_ << open_;
         context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"assignee", QString::number(userId)} });
     });
     connect(panel_, &ListItemPanel::duePicked, this, [this](const QString& due) {
@@ -388,7 +388,7 @@ void ListController::showList(const QJsonObject& answer) {
 void ListController::applyUpdate(const QJsonObject& update) {
     if (update["channelId"].toString() != channel_ || !known_) return;
     const QString change = update["change"].toString();
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
 
     if (change == QLatin1String("item")) {
         const QJsonObject json = update["item"].toObject();
@@ -742,7 +742,7 @@ void ListController::newItem(const QString& columnId) {
         if (!v.label.isEmpty()) request["label"] = v.label;
         if (v.assignee != 0) {
             request["assignee"] = QString::number(v.assignee);
-            if (v.assignee == static_cast<quint64>(context_.session->user().userId())) selfAssigned_ << QString();
+            if (v.assignee == context_.session->user().userId()) selfAssigned_ << QString();
         }
         if (!v.due.isEmpty()) request["due"] = v.due;
         if (v.repeat != lists::NoRepeat) request["repeat"] = v.repeat;
@@ -789,7 +789,7 @@ void ListController::editItem() {
         if (v.label != start.label) request["label"] = v.label;
         if (v.assignee != start.assignee) {
             request["assignee"] = QString::number(v.assignee);
-            if (v.assignee == static_cast<quint64>(context_.session->user().userId())) selfAssigned_ << id;
+            if (v.assignee == context_.session->user().userId()) selfAssigned_ << id;
         }
         if (v.due != start.due) request["due"] = v.due;
         if (v.repeat != start.repeat) request["repeat"] = v.repeat;
@@ -880,7 +880,7 @@ void ListController::requestTemplates() {
 
 void ListController::showTemplates(const QJsonObject& answer) {
     // The built-in ones, then the server's, oldest first; each as it would be kept.
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     const bool serverWide = context_.session->can(model::ManageChannels);
     QVector<ListTemplatesDialog::Choice> choices;
     for (const QJsonObject& t : utils::builtInListTemplates())
@@ -1021,7 +1021,7 @@ void ListController::openComments() {
 // --- Helpers ---------------------------------------------------------------------
 
 bool ListController::mayChange(const lists::ItemInfo& item) const {
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     if (may(ChannelAction::ManageItems)) return true;
 
     const bool own = item.createdBy == me || item.assignee == me;

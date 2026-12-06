@@ -67,8 +67,7 @@ void ChannelController::connectSignals() {
 
     // Writing in the channel goes back to the present, where what was written shows.
     connect(messageController_, &MessageController::channelMessageArrived, this, [this](const synapsys::model::Message& m) {
-        if (messageController_->isDetached() && isOpenChannel(m.channelId())
-            && m.userId() == static_cast<quint64>(session_->user().userId()))
+        if (messageController_->isDetached() && isOpenChannel(m.channelId()) && m.userId() == session_->user().userId())
             jumpToPresent();
     });
 

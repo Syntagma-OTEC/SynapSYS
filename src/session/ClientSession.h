@@ -351,7 +351,7 @@ public:
     /** @brief Whether the logged-in account may give or take a member's roles at all. @return true if some of their roles may change. */
     bool mayChangeRolesOf(quint64 userId, const QVector<quint64>& theirRoles) const {
         if (!can(model::ManageRoles)) return false;
-        return static_cast<qint64>(userId) == user_.userId() || outranks(theirRoles);
+        return userId == user_.userId() || outranks(theirRoles);
     }
 
     /** @brief Whether the logged-in account may take a role from a member whose roles it may change. */

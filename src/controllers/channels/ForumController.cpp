@@ -482,7 +482,7 @@ void ForumController::fillPanel() {
         }
 
         const synapsys::model::Thread thread = threadController_->knownThread(threadController_->openThreadId());
-        const quint64 me = static_cast<quint64>(context_.session->user().userId());
+        const quint64 me = context_.session->user().userId();
         const bool following = thread.followers.contains(me);
 
         QVBoxLayout* follow = panel_->addSection(text("label.followingCount").arg(thread.followers.size()), peopleTab);
@@ -557,7 +557,7 @@ void ForumController::fillPanel() {
 
 bool ForumController::mayManagePost(const Message& post) const {
     if (post.id().isEmpty()) return false;
-    return post.userId() == static_cast<quint64>(context_.session->user().userId()) || may(ChannelAction::ManageItems);
+    return post.userId() == context_.session->user().userId() || may(ChannelAction::ManageItems);
 }
 
 // --- Opening a post ---------------------------------------------------------------
@@ -681,7 +681,7 @@ void ForumController::editPost(const QModelIndex& index) {
     const int row = model->rowForMessageId(index.data(UiMessageModel::MessageIdRole).toString());
     if (row < 0) return;
     const Message message = model->messages().at(row);
-    if (message.type() != model::MessageKind::Forum || message.userId() != static_cast<quint64>(context_.session->user().userId())) return;
+    if (message.type() != model::MessageKind::Forum || message.userId() != context_.session->user().userId()) return;
 
     const posts::PostText words = synapsys::utils::cards::postOf(message);
     const forum::PostState state = forum::PostState::fromJson(message.card());
@@ -742,8 +742,7 @@ void ForumController::refreshPostMenu() {
     auto* rows = context_.page->threadPanel()->view()->ownDelegate();
     const Message& post = threadController_->forumPost();
     const bool shown = isOpen() && threadController_->forumOpen() && !post.id().isEmpty()
-        && (post.userId() == static_cast<quint64>(context_.session->user().userId()) || may(ChannelAction::Pin)
-            || may(ChannelAction::ManageItems));
+        && (post.userId() == context_.session->user().userId() || may(ChannelAction::Pin) || may(ChannelAction::ManageItems));
 
     // The post's head is as tall as its row of chips, the button in it.
     rows->setForumMenu(shown);
@@ -754,7 +753,7 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
     if (!isOpen() || post.id().isEmpty()) return;
 
     const QString postId = post.id();
-    const bool own = post.userId() == static_cast<quint64>(context_.session->user().userId());
+    const bool own = post.userId() == context_.session->user().userId();
     const forum::PostState state = forum::PostState::fromJson(post.card());
     const bool pinned = state.pinned;
     const bool moderates = may(ChannelAction::ManageItems);

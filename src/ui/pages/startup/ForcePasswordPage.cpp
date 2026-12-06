@@ -13,7 +13,7 @@
 
 using namespace synapsys::ui::login;
 
-ForcePasswordPage::ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager,
+ForcePasswordPage::ForcePasswordPage(quint64 userId, synapsys::network::SocketManager& socketManager,
                                      synapsys::controller::AuthController& auth, QWidget* parent)
     : Page(pageKey(), synapsys::ui::Scope::Session, parent), userId_(userId), socketManager_(socketManager), auth_(auth) {
     // No closing it: a password, or disconnecting.

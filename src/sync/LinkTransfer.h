@@ -90,7 +90,7 @@ namespace synapsys::network {
         /** @brief Whose material it is; the reader refuses a transfer for anyone else. */
         struct Header {
             QString accountId;  ///< 32 upper-case hex digits.
-            QString userId;     ///< Decimal.
+            quint64 userId = 0; ///< The account.
             QString serverTag;  ///< LocalVault::serverTag() of the server.
             QString deviceId;   ///< The new device the old one puts on the list (32 lower-case hex).
             QString platform;   ///< That device's platform, as it said it.

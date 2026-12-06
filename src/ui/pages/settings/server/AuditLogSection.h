@@ -111,7 +111,7 @@ private:
     QAbstractItemModel* members_ = nullptr;
 
     /** @brief The names the who-did-it filter was last filled with, by account: a change of anything else leaves it be. */
-    QHash<qint64, QString> actorNames_;
+    QHash<quint64, QString> actorNames_;
 
     /** @brief The roster changed while this section was not on screen: the filter is filled when it comes into view. */
     bool actorsStale_ = false;

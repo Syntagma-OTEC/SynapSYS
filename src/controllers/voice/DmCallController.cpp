@@ -173,7 +173,7 @@ void DmCallController::connectSignals() {
     connect(voice_, &VoiceController::speakingChanged, this, [this] {
         if (!page_ || call_.peer.isEmpty()) return;
         QSet<quint64> talking;
-        for (const quint64 id : { peerNumber(), quint64(session_->user().userId()) })
+        for (const quint64 id : { peerNumber(), session_->user().userId() })
             if (voice_->speaking(id)) talking.insert(id);
         page_->dmCallPanel()->setSpeaking(talking);
         if (window_) window_->grid()->setSpeaking(talking);
@@ -775,7 +775,7 @@ quint64 DmCallController::peerNumber() const {
 }
 
 QString DmCallController::ownKey() const {
-    return QString::number(quint64(session_->user().userId()));
+    return QString::number(session_->user().userId());
 }
 
 QVector<CallFace> DmCallController::tiles() const {

@@ -347,9 +347,9 @@ namespace synapsys::controller::dmwire {
     }
 
     /** @brief Whether a DEVICE_HELLO answer's own list (listVersion, devices, signature) is in the key log. */
-    inline bool helloListLogged(const QJsonObject& hello, const QString& userId, const network::DeviceList& list,
+    inline bool helloListLogged(const QJsonObject& hello, quint64 userId, const network::DeviceList& list,
                                 const QByteArray& serverKey) {
-        return network::keylog::verifyDeviceList(hello.value("log"), userId, list, serverKey).has_value();
+        return network::keylog::verifyDeviceList(hello.value("log"), QString::number(userId), list, serverKey).has_value();
     }
 
     /** @brief The devices a message must carry a key for, given the sessions held and the list. */

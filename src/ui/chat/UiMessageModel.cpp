@@ -322,7 +322,7 @@ void UiMessageModel::askForReflexPictures(const QList<Message>& messages) {
 }
 
 bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
-    if (msg.userId() == static_cast<quint64>(synapsys::model::User::kDeletedUserId)) return true;
+    if (msg.userId() == synapsys::model::User::kDeletedUserId) return true;
     // A reflex has no account, and never had one.
     if (msg.userId() == Message::kReflexAuthorId) return false;
     if (msg.userId() == 0) return false;
@@ -475,7 +475,7 @@ QString UiMessageModel::nameForUserId(quint64 userId) const {
     const QString name = displayNameByUserId_.value(userId, currentNameByUserId_.value(userId));
     if (!name.isEmpty()) return name;
 
-    const bool deleted = userId == static_cast<quint64>(synapsys::model::User::kDeletedUserId) || rosterKnown_;
+    const bool deleted = userId == synapsys::model::User::kDeletedUserId || rosterKnown_;
     return deleted ? tr("label.deletedUser") : tr("label.unknownUser");
 }
 

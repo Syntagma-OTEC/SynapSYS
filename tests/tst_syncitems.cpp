@@ -337,7 +337,7 @@ private slots:
         const QString edit = SyncKeys::edit(QStringLiteral("9"), QStringLiteral("k"));
         ledger.holdEdit(edit, at(10), QJsonObject{ { "body", "first" } });
         ledger.holdEdit(edit, at(5), QJsonObject{ { "body", "older" } });
-        ledger.holdEdit(SyncKeys::note(QStringLiteral("1")), at(11), "not an edit");
+        ledger.holdEdit(SyncKeys::note(1), at(11), "not an edit");
         QCOMPARE(ledger.heldEdits(), 1);
         QCOMPARE(ledger.heldEdit(edit)->second.toObject().value("body").toString(), QStringLiteral("first"));
 

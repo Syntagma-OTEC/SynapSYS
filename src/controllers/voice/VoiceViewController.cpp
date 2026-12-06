@@ -164,7 +164,7 @@ void VoiceViewController::connectSignals() {
     });
     connect(rooms, &VoiceRoomsPanel::personDropped, this, [this](quint64 userId, quint64 roomId) {
         const quint64 channel = session_->currentChannelId();
-        if (channel != 0) voice_->moveTo(channel, roomId, userId == quint64(session_->user().userId()) ? 0 : userId);
+        if (channel != 0) voice_->moveTo(channel, roomId, userId == session_->user().userId() ? 0 : userId);
     });
     if (rooms->parentWidget()) rooms->parentWidget()->installEventFilter(this);
 
@@ -339,7 +339,7 @@ void VoiceViewController::editRoom(quint64 roomId) {
         temporary = !manages;
 
         // Managing the channel makes rooms permanent; a switch makes a temporary one, as the server allows it.
-        const quint64 me = quint64(session_->user().userId());
+        const quint64 me = session_->user().userId();
         const bool ownTemporary = std::any_of(setup.rooms.cbegin(), setup.rooms.cend(),
                                               [me](const VoiceRoomInfo& r) { return r.temporary && r.createdBy == me; });
         offerTemporary = manages && setup.tempRooms && !ownTemporary

@@ -140,7 +140,7 @@ public:
      * @param linkFp A contact link's identity fingerprint: keys that are not its are refused before anything is pinned
      *        (friendFirstFailed() with KEY_MISMATCH).
      */
-    void startFriendRequest(const QString& userId, const QByteArray& linkFp = QByteArray());
+    void startFriendRequest(const QString& peerKey, const QByteArray& linkFp = QByteArray());
 
     /**
      * @brief A friend request to a linked server's person: looked up quietly; friendLookupDone() says how it went.
@@ -160,11 +160,11 @@ public:
     /** @return Whether the request out to @p peer is a friend request's, waiting without a row. */
     bool quietRequestTo(const QString& peer);
 
-    /** @brief Drops the request held from @p userId without a word to them (Ignore); one's other devices drop theirs. */
-    void dropHeldQuietly(const QString& userId);
+    /** @brief Drops the request held from @p peerKey without a word to them (Ignore); one's other devices drop theirs. */
+    void dropHeldQuietly(const QString& peerKey);
 
-    /** @return Whether a request from @p userId is held here (Requests, or a friend request). */
-    static bool holdsRequestFrom(const QString& userId);
+    /** @return Whether a request from @p peerKey is held here (Requests, or a friend request). */
+    static bool holdsRequestFrom(const QString& peerKey);
 
     /** @brief Connects MessageController's and the DM view's session signals. Call once. */
     void connectSignals();
@@ -183,24 +183,24 @@ public:
     void setOwnControlSender(std::function<bool(const QString&)> sender);
 
     /**
-     * @brief Whether a message to @p userId can be sealed now: the sessions with their devices are known.
+     * @brief Whether a message to @p peerKey can be sealed now: the sessions with their devices are known.
      *
      * True once a bundle was handled at the list version held, or, after a
      * restart, when sessions are held with devices on the list kept. False
      * while a bundle is on its way or the devices are known to have changed.
      * For one's own user id: one's other devices, and true when there are none.
      */
-    bool sessionsReady(const QString& userId) const;
+    bool sessionsReady(const QString& peerKey) const;
 
     /**
-     * @brief Fetches @p userId's bundle and sets up a session with each of their devices that has none.
+     * @brief Fetches @p peerKey's bundle and sets up a session with each of their devices that has none.
      *
      * deviceSessionsReady() or deviceSessionsFailed() follows. Once at a time per user.
      */
-    void prepareSessions(const QString& userId);
+    void prepareSessions(const QString& peerKey);
 
-    /** @brief Takes what is held about @p userId's devices as out of date: the next send fetches their bundle. */
-    void invalidateSessions(const QString& userId);
+    /** @brief Takes what is held about @p peerKey's devices as out of date: the next send fetches their bundle. */
+    void invalidateSessions(const QString& peerKey);
 
     /**
      * @brief Drops the session with one device that keeps failing, and sets it up again.
@@ -208,25 +208,25 @@ public:
      * The new request says it replaces a session (see SocketManager::sendDmRequest()),
      * so the device takes it over even if it holds an unanswered setup of its own.
      *
-     * @param userId The user (one's own id for one's own devices).
+     * @param peerKey The user (one's own id for one's own devices).
      * @param deviceId The device.
      */
-    void resetDeviceSession(const QString& userId, const QString& deviceId);
+    void resetDeviceSession(const QString& peerKey, const QString& deviceId);
 
     // --- First contact ---
 
     /** @return The safety number of the conversation with a pinned peer; empty when none is pinned. */
-    QString safetyNumberFor(const QString& userId) const;
+    QString safetyNumberFor(const QString& peerKey) const;
 
     /** @return The safety number with a peer whose keys are given, pinned or not (a held request's). */
-    QString safetyNumberWith(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) const;
+    QString safetyNumberWith(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) const;
 
     /**
      * @brief Marks the pinned identity of a peer verified, or not, and says so to the list and the sync log.
      * @param by How: "words", "call" or "link".
      * @return Whether it was written.
      */
-    bool markVerified(const QString& userId, bool verified, const QString& by = QString());
+    bool markVerified(const QString& peerKey, bool verified, const QString& by = QString());
 
     /**
      * @brief Pins keys a human checked (a contact link, matching words), marked verified, without asking.
@@ -236,23 +236,23 @@ public:
      *
      * @return Whether they are pinned and verified.
      */
-    bool pinVerified(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey, const QString& by);
+    bool pinVerified(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey, const QString& by);
 
     /**
      * @brief Fetches a person's identity for a first-contact check; answered by identityFetched() or identityFetchFailed().
      *
      * The server's signature is checked here, as for every identity answer.
      */
-    void fetchIdentity(const QString& userId);
+    void fetchIdentity(const QString& peerKey);
 
     /** @brief Accepts the request held from a person (verified by now, or their contact link opened). */
-    void acceptHeld(const QString& userId);
+    void acceptHeld(const QString& peerKey);
 
     /** @brief Declines the request held from a person, and says so to them and to one's other devices. */
-    void declineHeld(const QString& userId);
+    void declineHeld(const QString& peerKey);
 
     /** @brief Opens the safety words of a conversation: the header, the banner, the list's menu. */
-    void openSafetyWords(const QString& userId) { showSafetyNumber(userId); }
+    void openSafetyWords(const QString& peerKey) { showSafetyNumber(peerKey); }
 
     /**
      * @brief Looks someone up on a linked server: "name@alias" typed in the quick switcher.
@@ -322,7 +322,7 @@ public:
     void retryPreviews();
 
     /** @brief Accepts a held request from a linked server (its row's Accept). */
-    void acceptRemoteHeld(const QString& userId) { acceptHeld(userId); }
+    void acceptRemoteHeld(const QString& peerKey) { acceptHeld(peerKey); }
 
 public slots:
     /**
@@ -330,10 +330,10 @@ public slots:
      *
      * Opens the existing conversation if there is one, otherwise starts a request.
      *
-     * @param userId The peer to message.
+     * @param peerKey The peer to message.
      * @param username Their display name, as the users list had it.
      */
-    void requestStartDm(const QString& userId, const QString& username);
+    void requestStartDm(const QString& peerKey, const QString& username);
 
     /**
      * @brief Fetches the peer's bundle and sends a DM request.
@@ -412,10 +412,10 @@ public slots:
 
     /**
      * @brief The server could not deliver a request to a device: it is no longer on that user's list.
-     * @param userId The user.
+     * @param peerKey The user.
      * @param deviceId The device.
      */
-    void onDeviceGone(const QString& userId, const QString& deviceId);
+    void onDeviceGone(const QString& peerKey, const QString& deviceId);
 
 
     /**
@@ -474,7 +474,7 @@ signals:
     void firstMessageAccepted(const synapsys::controller::dmwire::Incoming& message);
 
     /** @brief A held request's first message was opened for its preview. */
-    void heldPreviewChanged(const QString& userId, const QString& preview);
+    void heldPreviewChanged(const QString& peerKey, const QString& preview);
 
     /**
      * @brief A conversation's verified state changed.
@@ -484,13 +484,13 @@ signals:
     void conversationVerifiedChanged(const QString& peerUserId, bool verified);
 
     /** @brief The identity asked for by fetchIdentity() came, signed by the server. */
-    void identityFetched(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+    void identityFetched(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
 
     /** @brief The identity asked for by fetchIdentity() did not come, or was not signed by the server. */
-    void identityFetchFailed(const QString& userId);
+    void identityFetchFailed(const QString& peerKey);
 
     /** @brief A request was held for verification ("Only accept direct messages from verified contacts"). */
-    void requestHeld(const QString& userId);
+    void requestHeld(const QString& peerKey);
 
     /**
      * @brief A conversation row should be created or updated.
@@ -547,39 +547,39 @@ signals:
     void outgoingRequestAccepted(const QString& peerUserId);
 
     /**
-     * @brief A bundle asked for by prepareSessions() was handled: messages to @p userId may be sealed.
-     * @param userId The user (one's own id for one's own devices).
+     * @brief A bundle asked for by prepareSessions() was handled: messages to @p peerKey may be sealed.
+     * @param peerKey The user (one's own id for one's own devices).
      */
-    void deviceSessionsReady(const QString& userId);
+    void deviceSessionsReady(const QString& peerKey);
 
     /**
-     * @brief This device set up a session with at least one device of @p userId, as the initiator.
+     * @brief This device set up a session with at least one device of @p peerKey, as the initiator.
      *
      * Emitted before deviceSessionsReady(). The other side cannot send on its
      * end until it has received something: unless a message follows at once,
      * an empty control is sent (DmMessageController::onSessionsStarted()).
      *
-     * @param userId The user (one's own id for one's own devices).
+     * @param peerKey The user (one's own id for one's own devices).
      */
-    void deviceSessionsStarted(const QString& userId);
+    void deviceSessionsStarted(const QString& peerKey);
 
     /**
      * @brief A bundle asked for by prepareSessions() could not be had or used.
-     * @param userId The user.
+     * @param peerKey The user.
      * @param error Why: a server code, or UNTRUSTED, STALE_LIST.
      */
-    void deviceSessionsFailed(const QString& userId, const QString& error);
+    void deviceSessionsFailed(const QString& peerKey, const QString& error);
 
     /**
      * @brief A contact's verified device list changed: a device came or went.
      *
      * Recorded as a line in the conversation (no names, no count).
      *
-     * @param userId The contact.
+     * @param peerKey The contact.
      * @param added Whether a device came.
      * @param removed Whether a device went.
      */
-    void peerDevicesChanged(const QString& userId, bool added, bool removed);
+    void peerDevicesChanged(const QString& peerKey, bool added, bool removed);
 
     /** @brief startFriendRequest() / lookupRemoteForFriend() set up the sessions: the friend request may go first. */
     void friendFirstReady(const QString& peer);
@@ -608,10 +608,10 @@ private slots:
 
     /**
      * @brief Reports a bundle the server would not supply.
-     * @param userId The user it was asked for.
+     * @param peerKey The user it was asked for.
      * @param error Why it was refused.
      */
-    void onPrekeyBundleFailed(const QString& userId, const QString& error);
+    void onPrekeyBundleFailed(const QString& peerKey, const QString& error);
 
     /**
      * @brief Completes a silent device session, or holds a person's request and asks the user about it.
@@ -621,23 +621,23 @@ private slots:
 
     /**
      * @brief Checks a peer's identity keys before completing a handshake.
-     * @param userId The identity's owner.
+     * @param peerKey The identity's owner.
      * @param dhPublicKey Their X25519 identity key.
      * @param signPublicKey Their Ed25519 identity key.
      * @param timestampMs When the server assembled the response.
      * @param serverSignature The server's signature over it.
      * @param log Its proof in the key log; missing or bad, refused as a bad signature is.
      */
-    void onDmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
+    void onDmIdentityReceived(const QString& peerKey, const QByteArray& dhPublicKey,
                                const QByteArray& signPublicKey, qint64 timestampMs,
                                const QByteArray& serverSignature, const QJsonObject& log);
 
     /**
      * @brief Reports an identity the server would not supply.
-     * @param userId The user it was asked for.
+     * @param peerKey The user it was asked for.
      * @param error Why it was refused.
      */
-    void onDmIdentityFailed(const QString& userId, const QString& error);
+    void onDmIdentityFailed(const QString& peerKey, const QString& error);
 
     /**
      * @brief Completes a handshake the peer has accepted, with every device of theirs that was asked.
@@ -677,51 +677,51 @@ private:
 
     /**
      * @brief Ends a held request without an answer being sent for it, or after one was, and lets its frame go.
-     * @param userId The sender.
+     * @param peerKey The sender.
      */
-    void finishRequest(const QString& userId);
+    void finishRequest(const QString& peerKey);
 
     /** @brief Notes a request as dealt with, so the same one sent again is not asked about. */
     void rememberAnswered(const QByteArray& ephemeralPublicKey);
 
     /**
      * @brief Runs the responder's half of one device's request and stores the session.
-     * @param userId The requester (oneself for an own device).
+     * @param peerKey The requester (oneself for an own device).
      * @param request Its fields.
      * @param dhPublicKey The requester's X25519 identity key, verified or pinned.
      * @param answerKeys Whether a request this device can never answer is refused with KEYS (said to its sender).
      * @return Whether the session is stored.
      */
-    bool completeRequest(const QString& userId, const PendingIncomingDmRequest& request,
+    bool completeRequest(const QString& peerKey, const PendingIncomingDmRequest& request,
                          const QByteArray& dhPublicKey, bool answerKeys);
 
-    /** @brief Completes the silent device requests parked until @p userId's identity was known. */
-    void completeParked(const QString& userId, const QByteArray& dhPublicKey);
+    /** @brief Completes the silent device requests parked until @p peerKey's identity was known. */
+    void completeParked(const QString& peerKey, const QByteArray& dhPublicKey);
 
     /**
      * @brief A verified bundle's devices: sessions for those without one, none for those gone.
-     * @param userId Whose.
+     * @param peerKey Whose.
      * @param dhPublicKey Their identity key.
      * @param verified The verified list and parts.
      * @return How many sessions were set up.
      */
-    int setUpDeviceSessions(const QString& userId, const QByteArray& dhPublicKey,
+    int setUpDeviceSessions(const QString& peerKey, const QByteArray& dhPublicKey,
                             const network::DmHandshakeService::VerifiedBundle& verified);
 
     /**
      * @brief Keeps a verified list, and drops the sessions of devices no longer on it.
      * @return The update; refused (Stale, Conflict) when the server handed out an older list.
      */
-    network::DeviceList::Update keepList(const QString& userId, const network::DeviceList& list);
+    network::DeviceList::Update keepList(const QString& peerKey, const network::DeviceList& list);
 
     /** @return One's own user id, as a decimal. */
     QString ownUserId() const;
 
     /**
      * @brief A party on this server, as the safety number names them.
-     * @param userId Their id here, as it arrived.
+     * @param peerKey Their id here, as it arrived.
      */
-    crypto::DmAddress here(const QString& userId) const;
+    crypto::DmAddress here(const QString& peerKey) const;
 
     /** @brief A peer's store key as crypto names them: their server's key and their userId there (PeerRef.h). */
     crypto::DmAddress addressOf(const QString& peerKey) const;
@@ -806,11 +806,11 @@ private:
     /** @brief Sessions for a friend request to someone on this server, made from a verified bundle. */
     void setUpLocalFirst(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified);
 
-    /** @brief Whether @p userId is a friend, and a request of theirs is accepted unasked. */
-    bool isFriend(const QString& userId) const { return gates_.friendOf(userId); }
+    /** @brief Whether @p peerKey is a friend, and a request of theirs is accepted unasked. */
+    bool isFriend(const QString& peerKey) const { return gates_.friendOf(peerKey); }
 
     /** @brief After a decline: the row goes, or is Active again while a conversation is here (plexuspeople::afterDecline). */
-    void afterDecline(const QString& userId);
+    void afterDecline(const QString& peerKey);
 
     /** @brief Another own device's request was accepted: the conversation starts here (plexuspeople::acceptWithoutRequestHere). */
     void adoptAcceptElsewhere(const QString& peer);
@@ -848,12 +848,12 @@ private:
      * noticing the change is the only thing that catches it. Both bundle paths
      * go through here before any key agreement.
      *
-     * @param userId The identity's owner.
+     * @param peerKey The identity's owner.
      * @param dhPublicKey Their X25519 identity key.
      * @param signPublicKey Their Ed25519 identity key.
      * @return true if the handshake may proceed.
      */
-    bool trustPeerIdentity(const QString& userId,
+    bool trustPeerIdentity(const QString& peerKey,
                            const QByteArray& dhPublicKey,
                            const QByteArray& signPublicKey);
 
@@ -863,9 +863,9 @@ private:
      * Pinning catches a key that changes later; only a human comparing this
      * number catches one substituted at first contact.
      *
-     * @param userId The peer to show it for.
+     * @param peerKey The peer to show it for.
      */
-    void showSafetyNumber(const QString& userId);
+    void showSafetyNumber(const QString& peerKey);
 
     /** @brief Holds a pending request for verification, in place of asking; its frame is let go. */
     void holdRequest(const QString& fromUserId);
@@ -875,9 +875,9 @@ private:
 
     /**
      * @brief Pushes the stored verified state onto the conversation row.
-     * @param userId The conversation to refresh.
+     * @param peerKey The conversation to refresh.
      */
-    void refreshVerifiedBadge(const QString& userId);
+    void refreshVerifiedBadge(const QString& peerKey);
 
     /**
      * @brief Tells the user, once, that the pinned contacts' file was damaged and set aside.
@@ -890,13 +890,13 @@ private:
     void holdRemoteRequest(const dmwire::Request& r);
 
     /** @brief An accept from a held row did not go through: the row stays held, marked for a retry. */
-    void heldAcceptFailed(const QString& userId);
+    void heldAcceptFailed(const QString& peerKey);
 
     /** @brief Opens a held request's first message with this device's signed prekey alone, for its preview. */
-    void previewHeld(const QString& userId, const QByteArray& dhPublicKey);
+    void previewHeld(const QString& peerKey, const QByteArray& dhPublicKey);
 
     /** @brief After a preview: a friend request goes under Friends; anything else held hidden is shown, or dropped. */
-    void settleHidden(const QString& userId, bool friendRequest);
+    void settleHidden(const QString& peerKey, bool friendRequest);
 
     /** @brief Reads back requests made ready for a first message before a restart; whether any wait. */
     bool restorePendingFirst(const QString& peer);

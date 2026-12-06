@@ -235,7 +235,7 @@ void MediaController::connectSignals() {
     connect(view, &MediaView::reactionPickerRequested, this, [this](const QString& id, const QRect& anchor) {
         reactions_->pick(anchor, [this, id](const QString& key) {
             // Added, or taken back if it is already this account's.
-            const quint64 me = static_cast<quint64>(context_.session->user().userId());
+            const quint64 me = context_.session->user().userId();
             bool mine = false;
             const QVector<model::Reaction> reactions = sealedOf(id).reactions();
             for (const model::Reaction& r : reactions)
@@ -447,7 +447,7 @@ void MediaController::placeChanged() {
     MediaView::showFiltersIn(bar, filter_);
 
     MediaView* view = context_.page->mediaView();
-    view->setOwnUserId(static_cast<quint64>(context_.session->user().userId()));
+    view->setOwnUserId(context_.session->user().userId());
     view->setCanReact(may(ChannelAction::Post));
 
     const QString id = QString::number(channel);
@@ -673,7 +673,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     item.meta = meta.join(QStringLiteral(" · "));
 
     // Its maker changes its title or deletes it; a moderator deletes it.
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     item.mayChange = sealed.userId() == me || may(ChannelAction::ManageItems);
     return item;
 }
@@ -729,7 +729,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
     if (!it || !context_.page) return;
 
     const model::Message sealed = *it;
-    const quint64 me = static_cast<quint64>(context_.session->user().userId());
+    const quint64 me = context_.session->user().userId();
     const bool own = sealed.userId() == me;
     const bool manage = may(ChannelAction::ManageItems);
 
@@ -954,7 +954,7 @@ void MediaController::openAlbum(const QString& albumId) {
 }
 
 bool MediaController::mayEditAlbum(quint64 makerId) const {
-    return makerId == static_cast<quint64>(context_.session->user().userId()) || may(ChannelAction::ManageItems);
+    return makerId == context_.session->user().userId() || may(ChannelAction::ManageItems);
 }
 
 void MediaController::showAlbums(const QJsonObject& obj) {

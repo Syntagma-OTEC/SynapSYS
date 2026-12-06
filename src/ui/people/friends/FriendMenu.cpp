@@ -39,7 +39,7 @@ namespace {
     /** @return @p username, or for someone here the member list's when it is not known. */
     QString nameFor(const QString& fp, const QString& userId, const QString& username) {
         if (!username.isEmpty() || !fp.isEmpty() || !hooks().localUsername) return username;
-        return hooks().localUsername(userId);
+        return hooks().localUsername(userId.toULongLong());
     }
 }
 

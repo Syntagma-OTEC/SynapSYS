@@ -82,18 +82,18 @@ private slots:
     void anotherAccountOpensNothingOfTheFirst() {
         const QByteArray firstKey = randomKey(), secondKey = randomKey();
         SealedStores::openAll(kFirst, firstKey);
-        QVERIFY(MemberNotes::instance().setNote(QStringLiteral("20"), QStringLiteral("met at the workshop")));
+        QVERIFY(MemberNotes::instance().setNote(20, QStringLiteral("met at the workshop")));
         QVERIFY(FavouriteChannels::instance().add(QStringLiteral("101")));
         SealedStores::closeAll();
 
         SealedStores::openAll(kSecond, secondKey);
-        QVERIFY(MemberNotes::instance().note(QStringLiteral("20")).isEmpty());
+        QVERIFY(MemberNotes::instance().note(20).isEmpty());
         QVERIFY(!FavouriteChannels::instance().contains(QStringLiteral("101")));
         SealedStores::closeAll();
         QVERIFY(!MemberNotes::instance().isOpen());
 
         SealedStores::openAll(kFirst, firstKey);
-        QCOMPARE(MemberNotes::instance().note(QStringLiteral("20")), QStringLiteral("met at the workshop"));
+        QCOMPARE(MemberNotes::instance().note(20), QStringLiteral("met at the workshop"));
         QVERIFY(FavouriteChannels::instance().contains(QStringLiteral("101")));
         SealedStores::closeAll();
     }

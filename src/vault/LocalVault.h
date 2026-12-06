@@ -495,10 +495,10 @@ namespace synapsys::network {
         /**
          * @brief Whether a string names a DM peer: a user id as the server sends them (decimal digits), or the
          *        store key of someone on a linked server, "r<serverTag>-<userId>" (PeerRef.h).
-         * @param userId The id.
+         * @param peerKey The id.
          * @return true if it is shaped like one.
          */
-        static bool isPeerId(const QString& userId);
+        static bool isPeerId(const QString& peerKey);
 
 
         /**

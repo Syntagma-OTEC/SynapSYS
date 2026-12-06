@@ -398,7 +398,7 @@ bool AuthController::connected() const {
     return socketManager_->isConnected();
 }
 
-void AuthController::changePassword(const QString& userId, const QString& current, const QString& next) {
+void AuthController::changePassword(quint64 userId, const QString& current, const QString& next) {
     // The vault is sealed under the domain-separated storage secret, not the
     // credential the server sees, which is derived on a worker (Argon2id).
     const QString oldSecret = storageSecretFor(current);

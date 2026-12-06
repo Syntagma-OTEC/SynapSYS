@@ -51,7 +51,7 @@ void AdminUserModel::decorate(AdminUserEntry& e) const {
 
 AdminUserEntry AdminUserModel::entryFrom(const RosterMember& m) const {
     AdminUserEntry e;
-    e.userId        = static_cast<qint64>(m.userId);
+    e.userId        = m.userId;
     e.accountId     = m.accountId; // absent (redacted) → empty
     e.username      = m.username;
     e.displayName   = m.displayName;
@@ -112,7 +112,7 @@ void AdminUserModel::applyChanges(const QVector<RosterMember>& changed, const QV
     // Gone first, from the bottom up so the rows above keep their numbers.
     QVector<int> gone;
     for (const quint64 id : removed)
-        if (const auto it = rowById_.constFind(static_cast<qint64>(id)); it != rowById_.constEnd()) gone.append(*it);
+        if (const auto it = rowById_.constFind(id); it != rowById_.constEnd()) gone.append(*it);
     std::sort(gone.begin(), gone.end(), std::greater<int>());
     gone.erase(std::unique(gone.begin(), gone.end()), gone.end());
     for (const int row : std::as_const(gone)) {

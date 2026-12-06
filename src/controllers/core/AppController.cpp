@@ -825,7 +825,7 @@ void AppController::connectSignals() {
     // Replies to the forum posts this account follows are told of.
     notificationController_->setFollowedForumThreads([this](quint64 threadId) {
         const synapsys::model::Thread t = threadController_->knownThread(threadId);
-        return t.followers.contains(static_cast<quint64>(session_->user().userId())) ? t.name : QString();
+        return t.followers.contains(session_->user().userId()) ? t.name : QString();
     });
 
     docsController_ = new DocsController(feature_, attachmentTransfer_, this);
@@ -1042,7 +1042,7 @@ void AppController::connectSignals() {
     hubController_->setSender([this](quint32 magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
     synapsys::controller::HubController::Identity hubIdentity;
     hubIdentity.serverKey = [this] { return socketManager->currentServerIdentityKey(); };
-    hubIdentity.userId = [this] { return session_->user().userId() > 0 ? QString::number(session_->user().userId()) : QString(); };
+    hubIdentity.userId = [this] { return session_->user().userId() != 0 ? QString::number(session_->user().userId()) : QString(); };
     hubIdentity.username = [this] { return session_->user().username(); };
     // The account's identity signing key, the one the device list is signed with (DeviceList::sign).
     hubIdentity.signPrivateKey = [this] { return session_->dmIdentity().signPrivateKey; };
@@ -1062,10 +1062,9 @@ void AppController::connectSignals() {
         return last->second;
     };
     // This server's member as the roster has them: a card of one's own server in a hub hosted elsewhere must match it.
-    hubIdentity.localMember = [members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](const QString& userId)
+    hubIdentity.localMember = [members = QPointer<UsersTreeModel>(uiController->getUsersTreeModel())](quint64 id)
         -> std::optional<QPair<QString, QString>> {
         if (!members) return std::nullopt;
-        const quint64 id = userId.toULongLong();
         const QString username = members->usernameOf(id);
         if (username.isEmpty()) return std::nullopt;
         const QString shown = members->shownNameOf(id);
@@ -2049,7 +2048,7 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
 }
 
 void AppController::showForcedPasswordChange(const User& user) {
-    auto* page = new ForcePasswordPage(QString::number(user.userId()), *socketManager, *authController_);
+    auto* page = new ForcePasswordPage(user.userId(), *socketManager, *authController_);
     page->setUsername(user.username());
 
     // No codes asked for with it: the recovery provision below issues them.
@@ -2115,7 +2114,7 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     // A console-made account's code comes after its details.
     if (onboarding_.apoptosisStep && !onboarding_.ownerWelcome) {
         onboarding_.apoptosisStep = false;
-        const qint64 account = session_->user().userId();
+        const quint64 account = session_->user().userId();
         connect(details, &QObject::destroyed, this, [this, account] {
             if (account != 0 && session_->user().userId() == account) showApoptosisCodeStep();
         });
@@ -2124,7 +2123,7 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
         onboarding_.ownerWelcome = false;
         // Once they are saved, and only if the session they were for is
         // still the one open: the details outlast a logout, the steps do not.
-        const qint64 owner = session_->user().userId();
+        const quint64 owner = session_->user().userId();
         connect(details, &QObject::destroyed, this, [this, owner] {
             if (owner != 0 && session_->user().userId() == owner) showOwnerWelcome();
         });

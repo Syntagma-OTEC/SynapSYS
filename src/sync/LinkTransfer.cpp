@@ -350,7 +350,7 @@ QByteArray LinkTransfer::Writer::next() {
         QJsonObject h;
         h["v"] = kVersion;
         h["accountId"] = header_.accountId;
-        h["userId"] = header_.userId;
+        h["userId"] = QString::number(header_.userId);
         h["serverTag"] = header_.serverTag;
         h["deviceId"] = header_.deviceId;
         h["platform"] = header_.platform;
@@ -546,7 +546,7 @@ bool LinkTransfer::Reader::record(char type, const QByteArray& bytes, bool lastI
         if (!h || h->value("v").toInt(-1) != kVersion) return refuse(QStringLiteral("unknown version"));
 
         // For this account on this server, and nobody else's.
-        if (h->value("accountId").toString() != expected_.accountId || h->value("userId").toString() != expected_.userId
+        if (h->value("accountId").toString() != expected_.accountId || h->value("userId").toString() != QString::number(expected_.userId)
             || h->value("serverTag").toString() != expected_.serverTag || !LocalVault::isAccountId(expected_.accountId))
             return refuse(QStringLiteral("transfer for another account"));
 

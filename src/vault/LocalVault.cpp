@@ -1135,9 +1135,9 @@ bool LocalVault::isAccountId(const QString& accountId) {
     return accountId != reserved && shape.match(accountId).hasMatch();
 }
 
-bool LocalVault::isPeerId(const QString& userId) {
+bool LocalVault::isPeerId(const QString& peerKey) {
     // A remote key starts with a letter and holds no '_' or '.', so file names still split.
-    return peer::isKey(userId);
+    return peer::isKey(peerKey);
 }
 
 

@@ -196,7 +196,7 @@ private slots:
             { SyncKeys::pin("conv9", "m:2"), F::Pin },
             { SyncKeys::verified("42"), F::Verified },
             { SyncKeys::agree("42"), F::Agree },
-            { SyncKeys::note("42"), F::Note },
+            { SyncKeys::note(42), F::Note },
             { SyncKeys::fav("12"), F::Fav },
             { SyncKeys::notify("channel", "12"), F::Notify },
             { SyncKeys::devname(kDevA), F::DevName },

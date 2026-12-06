@@ -110,7 +110,7 @@ namespace synapsys::network::CodeWraps {
         QByteArray ringPlain;  ///< keyringPlaintext().
         quint32 version = 0;   ///< The keys' version.
         QByteArray serverKey;
-        QString userId;
+        quint64 userId = 0;
 
         bool isValid() const;
         void wipe();
@@ -142,21 +142,20 @@ namespace synapsys::network::CodeWraps {
     QByteArray kek(const QString& code, const QByteArray& salt);
 
     /** @return AD_ck of one slot. */
-    QByteArray ckAssociatedData(const QByteArray& serverKey, const QString& userId, int slot);
+    QByteArray ckAssociatedData(const QByteArray& serverKey, quint64 userId, int slot);
 
     /** @return K_ring; empty for a CK of the wrong size. */
     QByteArray ringKey(const QByteArray& ck);
 
     /** @return AD_ring of one version. */
-    QByteArray ringAssociatedData(const QByteArray& serverKey, const QString& userId, quint32 version);
+    QByteArray ringAssociatedData(const QByteArray& serverKey, quint64 userId, quint32 version);
 
     /**
      * @brief Wraps CK under one code for one slot, with a fresh salt.
      * @return The wrap; nothing for a malformed code, CK or slot.
      * @throws std::runtime_error if Argon2id fails.
      */
-    std::optional<Wrap> wrapCk(const QString& code, int slot, const QByteArray& ck,
-                               const QByteArray& serverKey, const QString& userId);
+    std::optional<Wrap> wrapCk(const QString& code, int slot, const QByteArray& ck, const QByteArray& serverKey, quint64 userId);
 
     /**
      * @brief Opens a slot's wrap with its code.
@@ -164,15 +163,15 @@ namespace synapsys::network::CodeWraps {
      * @throws std::runtime_error if Argon2id fails.
      */
     std::optional<QByteArray> openCk(const QString& code, const Wrap& wrap, int slot,
-                                     const QByteArray& serverKey, const QString& userId);
+                                     const QByteArray& serverKey, quint64 userId);
 
     /** @return The keyring wrap's blob; empty for a CK of the wrong size, an empty plaintext or one too large. */
     QByteArray sealKeyring(const QByteArray& ck, const QByteArray& plain, quint32 version,
-                           const QByteArray& serverKey, const QString& userId);
+                           const QByteArray& serverKey, quint64 userId);
 
     /** @return The keyring's plaintext (wipe it); nothing when it does not open under that CK and version. */
     std::optional<QByteArray> openKeyring(const QByteArray& ck, const QByteArray& blob, quint32 version,
-                                          const QByteArray& serverKey, const QString& userId);
+                                          const QByteArray& serverKey, quint64 userId);
 
     /**
      * @brief The keyring wrap's plaintext: the keys with their ring (no unacked), the identity, and who

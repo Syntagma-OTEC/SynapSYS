@@ -86,7 +86,7 @@ void WatchController::connectSignals() {
     });
     connect(view_, &WatchView::ended, this, [this] {
         // At its end the host's copy ends the session for everyone.
-        if (state_.value("hostId").toString().toULongLong() == static_cast<quint64>(session_->user().userId()))
+        if (state_.value("hostId").toString().toULongLong() == session_->user().userId())
             send(MAGIC_WATCH_STOP, { {"channelId", QString::number(call_)} });
     });
 
@@ -164,7 +164,7 @@ void WatchController::applyState(const QJsonObject& pushed) {
     const qint64 local = QDateTime::currentMSecsSinceEpoch();
     offsetMs_ = qint64(state.value("serverNowMs").toDouble()) - local;
 
-    const quint64 me = static_cast<quint64>(session_->user().userId());
+    const quint64 me = session_->user().userId();
     const quint64 host = state.value("hostId").toString().toULongLong();
     const quint64 source = state.value("sourceChannelId").toString().toULongLong();
 

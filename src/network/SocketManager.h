@@ -184,7 +184,7 @@ namespace synapsys::network {
 
         /** @brief Sends a profile update. */
         void sendUpdateProfile(
-            const QString& userId,
+            quint64 userId,
             const QString& username,
             const QString& currentHash,
             const QString& newHash,
@@ -252,10 +252,10 @@ namespace synapsys::network {
         );
 
         /** @brief Sends a moderation or administration action. */
-        void sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId = {});
+        void sendUserManagementAction(const QString& action, quint64 userId, const QString& roleId = {});
 
         /** @brief Times a member out. @p reason: Why, for the audit log; left out when empty. */
-        void sendTimeout(const QString& userId, int seconds, const QString& reason);
+        void sendTimeout(quint64 userId, int seconds, const QString& reason);
 
         /** @brief Pauses or resumes invites: {action: pause, minutes} or {action: resume}. */
         void sendInvitePause(const QJsonObject& body);
@@ -347,7 +347,7 @@ namespace synapsys::network {
                                    const QByteArray& admit = {});
 
         /** @brief Asks for a user's device list (one's own included). */
-        bool requestDeviceList(const QString& userId);
+        bool requestDeviceList(const QString& peerKey);
 
         /** @brief Opens a link as the device being linked: the account's one pending link. */
         void sendLinkWait(const QString& sid, const QString& platform);
@@ -372,10 +372,10 @@ namespace synapsys::network {
                            bool replace = false);
 
         /** @brief Asks for another user's prekey bundle. */
-        void requestPrekeyBundle(const QString& userId);
+        void requestPrekeyBundle(const QString& peerKey);
 
         /** @brief Asks for another user's DM identity keys. */
-        void requestDmIdentity(const QString& userId);
+        void requestDmIdentity(const QString& peerKey);
 
         /** @brief Fetches the avatar images behind a list of hashes. */
         void requestAvatars(const QStringList& hashes);
@@ -429,7 +429,7 @@ namespace synapsys::network {
         void sendDmSessionEnd(const QString& toUserId);
 
         /** @brief Blocks or unblocks someone for this account. */
-        void sendBlockSet(const QString& userId, bool blocked);
+        void sendBlockSet(const QString& peerKey, bool blocked);
 
         /**
          * @brief Replaces the account's backup codes with a fresh set made here.

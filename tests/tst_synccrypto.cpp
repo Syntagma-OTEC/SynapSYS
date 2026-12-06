@@ -37,7 +37,7 @@ private slots:
         sk_ = randomBytes(32);
         env_ = {};
         env_.serverKey = randomBytes(32);
-        env_.userId = QStringLiteral("42");
+        env_.userId = 42;
         env_.skv = 3;
         env_.tag = SyncCrypto::tag(SyncCrypto::tagKey(sk_), QStringLiteral("read:dm:7"));
         env_.kind = Kind::Item;
@@ -110,7 +110,7 @@ private slots:
             return SyncCrypto::open(sk_, e, blob).has_value();
         };
         QVERIFY(!changed([](SyncCrypto::Envelope& e) { e.serverKey[0] = static_cast<char>(e.serverKey[0] ^ 1); }));
-        QVERIFY(!changed([](SyncCrypto::Envelope& e) { e.userId = QStringLiteral("43"); }));
+        QVERIFY(!changed([](SyncCrypto::Envelope& e) { e.userId = 43; }));
         QVERIFY(!changed([](SyncCrypto::Envelope& e) { e.skv = 4; }));
         QVERIFY(!changed([](SyncCrypto::Envelope& e) { e.tag[31] = static_cast<char>(e.tag[31] ^ 1); }));
         QVERIFY(!changed([](SyncCrypto::Envelope& e) { e.kind = Kind::Message; }));
@@ -178,10 +178,10 @@ private slots:
     void associatedDataIsFramed() {
         // A user id cannot borrow bytes from the server key: framing keeps the fields apart.
         SyncCrypto::Envelope a = env_, b = env_;
-        a.serverKey = "ab";
-        a.userId = "c";
+        a.serverKey = "a1";
+        a.userId = 23;
         b.serverKey = "a";
-        b.userId = "bc";
+        b.userId = 123;
         QVERIFY(SyncCrypto::associatedData(a) != SyncCrypto::associatedData(b));
         QVERIFY(SyncCrypto::associatedData(env_).startsWith("SynapSYS/sync/entry/v1"));
     }

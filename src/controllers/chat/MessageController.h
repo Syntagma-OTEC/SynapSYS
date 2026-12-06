@@ -592,7 +592,7 @@ namespace synapsys::controller {
         void inboxAnswered(const QJsonObject& answer);
 
         /** @brief A moderation action was carried out, or refused. */
-        void userManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error);
+        void userManagementActionResult(bool success, const QString& action, quint64 userId, const QString& error);
 
         /** @brief The server cut the session off. */
         void forcedDisconnectReceived(const QString& reasonCode);
@@ -610,15 +610,15 @@ namespace synapsys::controller {
         void prekeyBundleReceived(const synapsys::controller::dmwire::Bundle& bundle);
 
         /** @brief A prekey bundle was refused. */
-        void prekeyBundleFailed(const QString& userId, const QString& error);
+        void prekeyBundleFailed(const QString& peerKey, const QString& error);
 
         /** @brief A user's DM identity keys arrived. */
-        void dmIdentityReceived(const QString& userId, const QByteArray& dhPublicKey,
+        void dmIdentityReceived(const QString& peerKey, const QByteArray& dhPublicKey,
                                  const QByteArray& signPublicKey, qint64 timestampMs,
                                  const QByteArray& serverSignature, const QJsonObject& log);
 
         /** @brief A DM identity was refused. */
-        void dmIdentityFailed(const QString& userId, const QString& error);
+        void dmIdentityFailed(const QString& peerKey, const QString& error);
 
         /** @brief The server reported how many one-time prekeys are left. */
         void prekeyCountReceived(int count);
@@ -637,7 +637,7 @@ namespace synapsys::controller {
         void dmSendAnswered(const QString& toUserId, const QString& error);
 
         /** @brief The server answered a block or an unblock. */
-        void blockSetAnswered(const QString& userId, const QString& error);
+        void blockSetAnswered(const QString& peerKey, const QString& error);
 
         /** @brief A device asked this one to open a DM session. */
         void dmRequestReceived(const synapsys::controller::dmwire::Request& request);

@@ -90,20 +90,20 @@ void BlockedUsers::clear() {
     if (had) emit changed(QString());
 }
 
-void BlockedUsers::apply(const QString& userId, bool blocked, qint64 atMs) {
-    if (!peer::isKey(userId)) return;
+void BlockedUsers::apply(const QString& peerKey, bool blocked, qint64 atMs) {
+    if (!peer::isKey(peerKey)) return;
 
     if (blocked) {
-        if (blocks_.contains(userId) || blocks_.size() >= kMaxEntries) return;
-        blocks_.insert(userId, qMax<qint64>(0, atMs));
-    } else if (blocks_.remove(userId) == 0) {
+        if (blocks_.contains(peerKey) || blocks_.size() >= kMaxEntries) return;
+        blocks_.insert(peerKey, qMax<qint64>(0, atMs));
+    } else if (blocks_.remove(peerKey) == 0) {
         return;
     }
 
     // An address nobody was found at: its block is this device's alone, kept here across restarts (limits 3a.12).
-    if (peer::isUnanswered(userId)) LocalBlocks::instance().set(userId, blocked, blocks_.value(userId));
+    if (peer::isUnanswered(peerKey)) LocalBlocks::instance().set(peerKey, blocked, blocks_.value(peerKey));
 
-    emit changed(userId);
+    emit changed(peerKey);
 }
 
 void BlockedUsers::takeLocal(const QHash<QString, qint64>& local) {
@@ -124,15 +124,15 @@ void BlockedUsers::setDisplay(Display display) {
     emit displayChanged();
 }
 
-void BlockedUsers::noteBlockedBy(const QString& userId) {
-    if (!peer::isKey(userId) || blockedBy_.contains(userId)) return;
+void BlockedUsers::noteBlockedBy(const QString& peerKey) {
+    if (!peer::isKey(peerKey) || blockedBy_.contains(peerKey)) return;
 
-    blockedBy_.insert(userId);
-    emit blockedByChanged(userId);
+    blockedBy_.insert(peerKey);
+    emit blockedByChanged(peerKey);
 }
 
-void BlockedUsers::forgetBlockedBy(const QString& userId) {
-    if (blockedBy_.remove(userId)) emit blockedByChanged(userId);
+void BlockedUsers::forgetBlockedBy(const QString& peerKey) {
+    if (blockedBy_.remove(peerKey)) emit blockedByChanged(peerKey);
 }
 
 }

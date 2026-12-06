@@ -46,14 +46,14 @@ QString mutedText(qint64 untilMs) {
     return text("label.mutedUntil").arg(QLocale().dayName(until.date().dayOfWeek(), QLocale::ShortFormat) + QLatin1Char(' ') + time);
 }
 
-void addDmMuteEntry(QMenu& menu, const QString& userId) {
+void addDmMuteEntry(QMenu& menu, const QString& peerKey) {
     using Settings = network::NotifySettings;
     auto& settings = Settings::instance();
 
-    if (settings.isMuted(Settings::Kind::Dm, userId)) {
-        const qint64 until = settings.place(Settings::Kind::Dm, userId).mutedUntilMs;
+    if (settings.isMuted(Settings::Kind::Dm, peerKey)) {
+        const qint64 until = settings.place(Settings::Kind::Dm, peerKey).mutedUntilMs;
         menu.addAction(menuIcon(u"bell"), withHint(text("menu.unmuteDms"), mutedText(until)), &menu,
-                       [userId] { Settings::instance().unmute(Settings::Kind::Dm, userId); });
+                       [peerKey] { Settings::instance().unmute(Settings::Kind::Dm, peerKey); });
         return;
     }
 
@@ -61,8 +61,8 @@ void addDmMuteEntry(QMenu& menu, const QString& userId) {
     lengths->setTitle(text("menu.muteDms"));
     lengths->setIcon(menuIcon(u"mute"));
     for (qint64 length : muteLengths())
-        lengths->addAction(lengthText(length), lengths, [userId, length] {
-            Settings::instance().mute(Settings::Kind::Dm, userId, length);
+        lengths->addAction(lengthText(length), lengths, [peerKey, length] {
+            Settings::instance().mute(Settings::Kind::Dm, peerKey, length);
         });
     menu.addMenu(lengths)->setEnabled(settings.isOpen());
 }

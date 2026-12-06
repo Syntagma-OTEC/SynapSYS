@@ -508,7 +508,7 @@ std::optional<network::CodeWraps::Material> DmIdentityController::codeMaterial(c
     m.ringPlain = network::CodeWraps::keyringPlaintext(use, &identity, gateSource_ ? gateSource_() : QJsonObject());
     m.version = use.version;
     m.serverKey = socketManager_->currentServerIdentityKey();
-    m.userId = QString::number(session_->user().userId());
+    m.userId = session_->user().userId();
     held.wipe();
     if (!m.isValid()) {
         m.wipe();
@@ -887,8 +887,7 @@ void DmIdentityController::sendHello() {
         return;
     }
 
-    const QByteArray signature = device.signHello(socketManager_->currentServerIdentityKey(),
-                                                  QString::number(session_->user().userId()),
+    const QByteArray signature = device.signHello(socketManager_->currentServerIdentityKey(), session_->user().userId(),
                                                   socketManager_->deviceNonce());
     if (signature.isEmpty()) {
         qWarning() << "DM: no device nonce on this connection; not naming the device";
@@ -1032,7 +1031,7 @@ void DmIdentityController::becomeLinked(const QJsonObject& hello) {
     std::optional<network::DeviceList> list = network::DeviceList::fromJson(listJson);
 
     // Only a list proven in the key log counts; without the proof it is as if none came.
-    if (list && !dmwire::helloListLogged(hello, userId, *list, socketManager_->currentServerIdentityKey())) {
+    if (list && !dmwire::helloListLogged(hello, session_->user().userId(), *list, socketManager_->currentServerIdentityKey())) {
         qWarning() << "DM: the server's list of this account's devices is not proven in its key log; not taken";
         list.reset();
     }

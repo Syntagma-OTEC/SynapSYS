@@ -149,16 +149,15 @@ private slots:
     }
 
     void notesNeedAnOpenAccount() {
-        QVERIFY(!MemberNotes::instance().setNote(QStringLiteral("20"), QStringLiteral("hi")));
-        QCOMPARE(MemberNotes::instance().note(QStringLiteral("20")), QString());
+        QVERIFY(!MemberNotes::instance().setNote(20, QStringLiteral("hi")));
+        QCOMPARE(MemberNotes::instance().note(20), QString());
     }
 
     void notesAreSealedAndComeBack() {
         auto& notes = MemberNotes::instance();
         notes.open(kAccount, QByteArray(32, '\x07'));
-        QVERIFY(notes.setNote(QStringLiteral("20"), QStringLiteral("works on the client")));
-        QVERIFY(!notes.setNote(QStringLiteral("0"), QStringLiteral("nobody")));
-        QVERIFY(!notes.setNote(QStringLiteral("abc"), QStringLiteral("nobody")));
+        QVERIFY(notes.setNote(20, QStringLiteral("works on the client")));
+        QVERIFY(!notes.setNote(0, QStringLiteral("nobody")));
 
         // On disk, nothing of what was written.
         QFile file(MemberNotes::pathFor(kAccount));
@@ -167,17 +166,17 @@ private slots:
         file.close();
 
         notes.open(kAccount, QByteArray(32, '\x07'));
-        QCOMPARE(notes.note(QStringLiteral("20")), QStringLiteral("works on the client"));
+        QCOMPARE(notes.note(20), QStringLiteral("works on the client"));
 
         // Blank removes it.
-        QVERIFY(notes.setNote(QStringLiteral("20"), QStringLiteral("   ")));
+        QVERIFY(notes.setNote(20, QStringLiteral("   ")));
         notes.open(kAccount, QByteArray(32, '\x07'));
-        QCOMPARE(notes.note(QStringLiteral("20")), QString());
+        QCOMPARE(notes.note(20), QString());
 
         // Another key reads nothing.
-        QVERIFY(notes.setNote(QStringLiteral("21"), QStringLiteral("x")));
+        QVERIFY(notes.setNote(21, QStringLiteral("x")));
         notes.open(kAccount, QByteArray(32, '\x08'));
-        QCOMPARE(notes.note(QStringLiteral("21")), QString());
+        QCOMPARE(notes.note(21), QString());
     }
 
     // 17g-7 (limits 3a.12): the block of an address nobody was found at never leaves the device, so it is kept here,

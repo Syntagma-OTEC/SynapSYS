@@ -117,9 +117,6 @@ namespace synapsys::controller {
         /** @return Owns language discovery and application. */
         TranslationManager* getTranslationManager() const { return translationManager; }
 
-        /** @brief Records who is logged in, so the views can tell self from others. */
-        void setCurrentUserId(qint64 id) { currentUserId_ = id; }
-
         /** @brief Records the logged-in account's display name. */
         void setCurrentUsername(const QString& u) { currentUsername_ = u; }
 
@@ -361,10 +358,10 @@ namespace synapsys::controller {
         void shareContactRequested();
 
         /** @brief The user asked for a moderation action. @p roleId: The role, for role actions; empty otherwise. */
-        void requestUserManagementAction(const QString& action, const QString& userId, const QString& roleId);
+        void requestUserManagementAction(const QString& action, quint64 userId, const QString& roleId);
 
         /** @brief The user asked to time a member out; see MembersSection::requestTimeout(). */
-        void requestTimeout(const QString& userId, int seconds, const QString& reason);
+        void requestTimeout(quint64 userId, int seconds, const QString& reason);
 
         /** @brief The user asked to pause invites, 0 minutes for until resumed. */
         void requestInvitePause(int minutes);
@@ -413,7 +410,7 @@ namespace synapsys::controller {
         void requestExpressionDelete(quint64 id);
 
         /** @brief The user asked to start a direct message. */
-        void requestStartDm(const QString& userId, const QString& username);
+        void requestStartDm(const QString& peerKey, const QString& username);
 
         /** @brief The user asked to block or unblock someone, from a menu, a card or a notice. */
         void blockChangeRequested(quint64 userId, bool block);
@@ -558,9 +555,6 @@ namespace synapsys::controller {
 
         /** @brief Model backing the server settings' Members section. */
         AdminUserModel* adminUserModel = nullptr;
-
-        /** @brief User id of the logged-in account. */
-        qint64 currentUserId_ = 0;
 
 
         /** @brief True while messages are being chosen in the message view. */

@@ -112,7 +112,7 @@ public:
 
 signals:
     /** @brief The user asked to message this member. */
-    void sendMessageRequested(const QString& userId, const QString& username);
+    void sendMessageRequested(const QString& peerKey, const QString& username);
 
     /** @brief The user asked, from their own card, to edit their profile. */
     void editProfileRequested();

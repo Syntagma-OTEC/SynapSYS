@@ -505,7 +505,7 @@ void ComposerController::editLastOwnMessage() {
     if (isEditingMessage_ || !attachments_->isEmpty() || !input_->isEnabled()) return;
 
     MessageSource* source = dmPeer().isEmpty() ? messages() : nullptr;
-    const quint64 home = static_cast<quint64>(session_->user().userId());
+    const quint64 home = session_->user().userId();
     const quint64 me = source ? source->selfNumber(home) : home;
     const QAbstractItemModel* model = view_->model();
     for (int row = model->rowCount() - 1; row >= 0; --row) {
@@ -961,8 +961,7 @@ void ComposerController::beginReply(const QModelIndex& index) {
     replyingToAuthor_ = index.data(UiMessageModel::UserIdRole).toULongLong();
 
     // Offered where it means something: in a channel, and not on your own message.
-    const bool offerMention = inChannel() && replyingToAuthor_ != 0
-        && replyingToAuthor_ != static_cast<quint64>(session_->user().userId())
+    const bool offerMention = inChannel() && replyingToAuthor_ != 0 && replyingToAuthor_ != session_->user().userId()
         && replyingToAuthor_ != synapsys::model::Message::kReflexAuthorId;
     input_->setReplyIndicator(index.data(UiMessageModel::ShownNameRole).toString(), offerMention);
     input_->setFocus();

@@ -30,7 +30,7 @@ public:
     static QString pageKey() { return QStringLiteral("forcePassword"); }
 
     /** @brief Builds the page. */
-    ForcePasswordPage(const QString& userId, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth,
+    ForcePasswordPage(quint64 userId, synapsys::network::SocketManager& socketManager, synapsys::controller::AuthController& auth,
                       QWidget* parent = nullptr);
 
     /** @brief Says whose password it is, so the new one is checked for the name. */
@@ -59,7 +59,7 @@ private:
     void submit();
 
     /** @brief The account changing its password. */
-    QString userId_;
+    quint64 userId_ = 0;
 
     /** @brief Where the change goes. */
     synapsys::network::SocketManager& socketManager_;

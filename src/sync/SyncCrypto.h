@@ -94,7 +94,7 @@ namespace synapsys::network {
         /** @brief What the seal binds besides the plaintext: the server-visible fields of the row. */
         struct Envelope {
             QByteArray serverKey;        ///< The pinned identity key of the account's server.
-            QString userId;              ///< The account, as its decimal id.
+            quint64 userId = 0;          ///< The account.
             quint32 skv = 0;             ///< The version of the SK that seals it (AccountKeys version).
             QByteArray tag;              ///< tag() of the item key, 32 bytes.
             Kind kind = Kind::Item;      ///< The row's kind.

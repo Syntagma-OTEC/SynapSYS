@@ -181,8 +181,8 @@ void FriendsUi::connectSignals() {
     hooks.add = [self = QPointer<FriendsUi>(this)](const QString& fp, const QString& userId, const QString& who) {
         if (self) self->addFrom(fp, userId, who);
     };
-    hooks.localUsername = [members = QPointer<UsersTreeModel>(ui_->getUsersTreeModel())](const QString& userId) {
-        return members ? members->usernameOf(userId.toULongLong()) : QString();
+    hooks.localUsername = [members = QPointer<UsersTreeModel>(ui_->getUsersTreeModel())](quint64 userId) {
+        return members ? members->usernameOf(userId) : QString();
     };
     friends::setMenuHooks(hooks);
 

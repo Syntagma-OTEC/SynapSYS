@@ -15,7 +15,7 @@ class MemberItemDelegate : public synapsys::ui::RowDelegate {
     Q_OBJECT
 public:
     /** @brief Builds the delegate. */
-    MemberItemDelegate(qint64 currentUserId, QObject* parent = nullptr);
+    MemberItemDelegate(quint64 currentUserId, QObject* parent = nullptr);
 
     /** @brief Every card is the same height. @return The size. */
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
@@ -31,5 +31,5 @@ protected:
 
 private:
     /** @brief The acting account. */
-    qint64 currentUserId_;
+    quint64 currentUserId_;
 };

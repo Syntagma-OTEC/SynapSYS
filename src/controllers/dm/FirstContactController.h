@@ -105,7 +105,7 @@ namespace synapsys::controller {
         void openQueued();
 
         /** @brief Opens the safety words of a request held until verified. */
-        void verifyHeld(const QString& userId);
+        void verifyHeld(const QString& peerKey);
 
         /** @brief Shows the banner and the header's verification for the open conversation. */
         void refresh();
@@ -124,9 +124,9 @@ namespace synapsys::controller {
         /** @brief A link being opened. */
         struct PendingLink {
             network::ContactLink link;
-            QString userId;
+            quint64 userId = 0;
             QPointer<ContactLinkDialog> dialog;
-            bool remote = false;   ///< On a linked server: looked up there, userId empty until it answers.
+            bool remote = false;   ///< On a linked server: looked up there, userId 0 until it answers.
             QString alias;         ///< That server's alias here.
         };
 
@@ -137,8 +137,8 @@ namespace synapsys::controller {
         void stopWaitingForPeers();
         void resumeAfterPeers();
 
-        void onIdentityFetched(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
-        void onIdentityFailed(const QString& userId);
+        void onIdentityFetched(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+        void onIdentityFailed(const QString& peerKey);
         void finishLink(const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
         void onRemoteLinkChecked(const QString& name, const QString& alias, int outcome, const QString& peer,
                                  const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
@@ -149,8 +149,8 @@ namespace synapsys::controller {
         void rememberLinkServer(const QString& peer, const QString& serverFpHex);
         /** @return The servers this one links with, as a link's server part is compared with them. */
         static QList<network::contact::KnownServer> knownServers();
-        void showHeldWords(const QString& userId, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
-        QString userIdOf(const QString& username) const;
+        void showHeldWords(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+        quint64 userIdOf(const QString& username) const;
         bool ready() const;
 
         session::ClientSession* session_;

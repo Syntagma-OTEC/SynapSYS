@@ -249,15 +249,15 @@ bool DmPeerIdentityStore::takeDamaged() {
     return g_peersDamaged.exchange(false);
 }
 
-QJsonObject DmPeerIdentityStore::deviceListEntry(const QString& ownAccountId, const QString& userId,
+QJsonObject DmPeerIdentityStore::deviceListEntry(const QString& ownAccountId, const QString& peerKey,
                                                  const QByteArray& masterKey) {
     const QJsonObject peers = readPeers(pathFor(ownAccountId), masterKey);
-    return peers.value(userId).toObject().value("devices").toObject();
+    return peers.value(peerKey).toObject().value("devices").toObject();
 }
 
-void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const QString& userId,
+void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const QString& peerKey,
                                              const QByteArray& masterKey, const QJsonObject& devices) {
-    if (!LocalVault::isPeerId(userId)) return;
+    if (!LocalVault::isPeerId(peerKey)) return;
 
     const QString path = pathFor(ownAccountId);
     if (path.isEmpty()) return;
@@ -267,7 +267,7 @@ void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const 
     const QMutexLocker locked(&LocalVault::fileLock(path));
     QJsonObject peers = readPeers(path, masterKey);
 
-    QJsonObject entry = peers.value(userId).toObject();
+    QJsonObject entry = peers.value(peerKey).toObject();
     if (devices.isEmpty()) {
         if (!entry.contains("devices")) return;
         entry.remove("devices");
@@ -275,8 +275,8 @@ void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const 
         entry["devices"] = devices;
     }
 
-    if (entry.isEmpty()) peers.remove(userId);
-    else peers[userId] = entry;
+    if (entry.isEmpty()) peers.remove(peerKey);
+    else peers[peerKey] = entry;
     LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 

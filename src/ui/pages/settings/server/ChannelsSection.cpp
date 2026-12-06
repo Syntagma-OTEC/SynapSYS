@@ -359,7 +359,7 @@ ChannelsSection::ChannelsSection(QStandardItemModel *sourceModelPtr, synapsys::s
 
     // A channel's slow mode and lock: what changes shows the save bar, and Save sends them.
     moderation_->setNameLookup([this](quint64 userId) {
-        const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(userId)) : nullptr;
+        const AdminUserEntry* entry = members_ ? members_->entryFor(userId) : nullptr;
         if (!entry) return QString();
         return entry->displayName.isEmpty() ? entry->username : entry->displayName;
     });
@@ -853,8 +853,7 @@ void ChannelsSection::onAddChannel() {
             for (const Overwrite& entry : synapsys::ui::privateEntries(will, access)) will = synapsys::model::withEntry(will, entry);
             const auto& user = session_->user();
             return synapsys::model::hasPermission(
-                synapsys::model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(),
-                                                    static_cast<quint64>(user.userId()), will),
+                synapsys::model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(), user.userId(), will),
                 synapsys::model::ViewChannel);
         });
     }
@@ -1319,7 +1318,7 @@ bool ChannelsSection::seesIt(const QStandardItem* item) const {
     if (!session_ || !item) return true;
     const auto& user = session_->user();
     const quint64 held = synapsys::model::channelPermissions(session_->roles(), user.roles(), session_->isOwner(),
-                                                             static_cast<quint64>(user.userId()), appliedSet(item));
+                                                             user.userId(), appliedSet(item));
     return synapsys::model::hasPermission(held, synapsys::model::ViewChannel);
 }
 
@@ -1337,7 +1336,7 @@ quint64 ChannelsSection::grantableIn(const QStandardItem* item) const {
     // changed entry is sent once, and checked against what applied before it.
     const auto& user = session_->user();
     const quint64 held = channelPermissions(session_->roles(), user.roles(), session_->isOwner(),
-                                            static_cast<quint64>(user.userId()), setBeforeChanges(item));
+                                            user.userId(), setBeforeChanges(item));
     if (held & Administrator) return kChannelPermissions;
     if (!item->parent()) return held & kChannelPermissions;
 
@@ -1375,7 +1374,7 @@ ChannelsSection::SubjectInfo ChannelsSection::describe(const Overwrite& who) con
 
     // A member by the roster: their name, their colour, and whether they are below the user.
     info.name = tr("label.unknownMember");
-    if (const AdminUserEntry* entry = members_ ? members_->entryFor(static_cast<qint64>(who.id)) : nullptr) {
+    if (const AdminUserEntry* entry = members_ ? members_->entryFor(who.id) : nullptr) {
         info.name = entry->displayName.isEmpty() ? entry->username : entry->displayName;
         info.colour = entry->colour;
         info.editable = session_ && entry->userId != session_->user().userId() && session_->outranks(entry->roles);

@@ -506,7 +506,7 @@ void MemberCardView::setInfo(const Info& info) {
     noteFor_ = info_.remote ? 0 : info_.userId;
     {
         QSignalBlocker quiet(note_);
-        note_->setPlainText(synapsys::network::MemberNotes::instance().note(QString::number(info_.userId)));
+        note_->setPlainText(synapsys::network::MemberNotes::instance().note(info_.userId));
     }
 
     showNames();
@@ -549,7 +549,7 @@ void MemberCardView::refreshTimeout() {
     timeoutIcon_->setPixmap(synapsys::ui::clockGlyph(15, amber, devicePixelRatioF()));
 
     // Ended early by whoever may time them out, as the server checks it.
-    const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
+    const bool self = info_.userId == session_->user().userId();
     endTimeout_->setVisible(actionsEnabled_ && !self && !info_.remote && session_->can(TimeoutMembers) && session_->outranks(info_.roles));
 
     if (!timeoutTick_->isActive() && isVisible()) timeoutTick_->start();
@@ -563,7 +563,7 @@ QRectF MemberCardView::presenceDot() const {
 }
 
 bool MemberCardView::presenceClickable() const {
-    return actionsEnabled_ && info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
+    return actionsEnabled_ && info_.userId != 0 && info_.userId == session_->user().userId();
 }
 
 void MemberCardView::mouseReleaseEvent(QMouseEvent* event) {
@@ -596,7 +596,7 @@ bool MemberCardView::event(QEvent* event) {
 }
 
 void MemberCardView::refreshOwnPresence() {
-    const bool self = info_.userId != 0 && static_cast<qint64>(info_.userId) == session_->user().userId();
+    const bool self = info_.userId != 0 && info_.userId == session_->user().userId();
     if (!self) return;
 
     info_.mark = shownOf(session_->shownPresence());
@@ -675,7 +675,7 @@ void MemberCardView::setActionsEnabled(bool enabled) {
 void MemberCardView::updateButtons() {
     // Nobody messages themselves, or someone who is banned; one's own card
     // offers the profile instead.
-    const bool self = static_cast<qint64>(info_.userId) == session_->user().userId();
+    const bool self = info_.userId == session_->user().userId();
 
     const bool message = actionsEnabled_ && !self && !info_.banned && info_.userId != 0 && (!info_.remote || info_.remote->message);
     const bool block = actionsEnabled_ && !self && info_.userId != 0;
@@ -815,7 +815,7 @@ void MemberCardView::paintEvent(QPaintEvent* event) {
 void MemberCardView::saveNote() {
     if (!noteSave_->isActive() || noteFor_ == 0) return;
     noteSave_->stop();
-    synapsys::network::MemberNotes::instance().setNote(QString::number(noteFor_), note_->toPlainText());
+    synapsys::network::MemberNotes::instance().setNote(noteFor_, note_->toPlainText());
 }
 
 void MemberCardView::refreshBlock() {

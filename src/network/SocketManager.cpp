@@ -1228,11 +1228,11 @@ bool SocketManager::acceptLoginAccount(const QJsonObject& login) {
     // left out, or sent as a number, would skip it, and a fresh vault and DM
     // identity would follow without a word. So would an account id in
     // another letter case, which names other files on a case-sensitive disk.
-    if (!LocalVault::isAccountId(accountId) || !LocalVault::isPeerId(userId) || username.trimmed().isEmpty())
+    if (!LocalVault::isAccountId(accountId) || !synapsys::model::ids::isUserId(userId) || username.trimmed().isEmpty())
         return refuseLoginAccount(QStringLiteral("BAD_ACCOUNT_ID"));
 
     const QString tag = LocalVault::serverTag(currentServerIdentityKey());
-    const KnownAccounts::Verdict verdict = KnownAccounts::check(tag, userId, username, accountId);
+    const KnownAccounts::Verdict verdict = KnownAccounts::check(tag, userId.toULongLong(), username, accountId);
 
     // An account never seen here is the one the user asked for, by name: a
     // look-alike name, with ids of its own, is another account, and so is
@@ -1240,7 +1240,7 @@ bool SocketManager::acceptLoginAccount(const QJsonObject& login) {
     const bool asked = pendingUsername.isEmpty()
         || KnownAccounts::sameName(username, pendingUsername);
     if (verdict == KnownAccounts::Verdict::Same || (verdict == KnownAccounts::Verdict::New && asked)) {
-        KnownAccounts::remember(tag, userId, username, accountId);
+        KnownAccounts::remember(tag, userId.toULongLong(), username, accountId);
         return true;
     }
 
@@ -1271,7 +1271,7 @@ bool SocketManager::acceptRegisteredAccount(const QByteArray& plain) {
         return false;
     };
 
-    if (!LocalVault::isAccountId(accountId) || !LocalVault::isPeerId(userId) || username.trimmed().isEmpty())
+    if (!LocalVault::isAccountId(accountId) || !synapsys::model::ids::isUserId(userId) || username.trimmed().isEmpty())
         return refuse(QStringLiteral("BAD_ACCOUNT_ID"));
 
     // A new account is new: an id this device keeps a vault or a record for
@@ -1279,13 +1279,13 @@ bool SocketManager::acceptRegisteredAccount(const QByteArray& plain) {
     // this password. Nor is it another name than the one asked for.
     const QString tag = LocalVault::serverTag(currentServerIdentityKey());
     if (LocalVault::exists(accountId)
-        || KnownAccounts::check(tag, userId, username, accountId) != KnownAccounts::Verdict::New
+        || KnownAccounts::check(tag, userId.toULongLong(), username, accountId) != KnownAccounts::Verdict::New
         || (!pendingUsername.isEmpty() && !KnownAccounts::sameName(username, pendingUsername))) {
         qWarning() << "The server names an account this device knows for a new registration; not going on.";
         return refuse(QStringLiteral("ACCOUNT_CHANGED"));
     }
 
-    KnownAccounts::remember(tag, userId, username, accountId);
+    KnownAccounts::remember(tag, userId.toULongLong(), username, accountId);
     return true;
 }
 
@@ -1895,7 +1895,7 @@ void SocketManager::sendMessage(const Message& msg, const QStringList& attachmen
 }
 
 void SocketManager::sendUpdateProfile(
-    const QString& userId, const QString& username,
+    quint64 userId, const QString& username,
     const QString& currentHash, const QString& newHash,
     const QString& email, const QString& base64Image,
     const std::optional<QString>& bio, const QString& bannerBase64, bool clearBanner,
@@ -1910,7 +1910,7 @@ void SocketManager::sendUpdateProfile(
     }
 
     QJsonObject obj;
-    obj["userId"]   = userId;
+    obj["userId"]   = QString::number(userId);
     obj["username"] = username;
     obj["current"]  = currentHash;
     obj["new"]      = newHash;
@@ -2367,20 +2367,20 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     pendingRecoveryPhrase      = phrase;
 }
 
-void SocketManager::sendUserManagementAction(const QString& action, const QString& userId, const QString& roleId) {
+void SocketManager::sendUserManagementAction(const QString& action, quint64 userId, const QString& roleId) {
     if (!isConnected()) return;
 
     QJsonObject obj;
     obj["action"] = action;
-    obj["userId"] = userId;
+    obj["userId"] = QString::number(userId);
     if (!roleId.isEmpty()) obj["roleId"] = roleId;
     sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendTimeout(const QString& userId, int seconds, const QString& reason) {
+void SocketManager::sendTimeout(quint64 userId, int seconds, const QString& reason) {
     if (!isConnected()) return;
 
-    QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", userId}, {"seconds", seconds} };
+    QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", QString::number(userId)}, {"seconds", seconds} };
     if (!reason.isEmpty()) obj["reason"] = reason;
     sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
@@ -2563,10 +2563,10 @@ void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QString
     sendSecureRequest(MAGIC_DEVICE_LIST_PUBLISH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-bool SocketManager::requestDeviceList(const QString& userId) {
+bool SocketManager::requestDeviceList(const QString& peerKey) {
     if (!isConnected() || !sessionReady || !loggedIn_) return false;
     QJsonObject obj;
-    if (!addressFetch(obj, userId)) return false;
+    if (!addressFetch(obj, peerKey)) return false;
     sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
@@ -2641,18 +2641,18 @@ void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
     sendSecureRequest(MAGIC_PREKEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::requestPrekeyBundle(const QString& userId) {
+void SocketManager::requestPrekeyBundle(const QString& peerKey) {
     if (!isConnected()) return;
     QJsonObject obj;
-    if (!addressFetch(obj, userId)) return;
+    if (!addressFetch(obj, peerKey)) return;
     sendSecureRequest(MAGIC_PREKEY_BUNDLE_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 // SocketManager.cpp
-void SocketManager::requestDmIdentity(const QString& userId) {
+void SocketManager::requestDmIdentity(const QString& peerKey) {
     if (!isConnected()) return;
     QJsonObject obj;
-    if (!addressFetch(obj, userId)) return;
+    if (!addressFetch(obj, peerKey)) return;
     sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
@@ -2789,14 +2789,14 @@ void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& 
     sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-void SocketManager::sendBlockSet(const QString& userId, bool blocked) {
+void SocketManager::sendBlockSet(const QString& peerKey, bool blocked) {
     if (!isConnected()) return;
 
     // Someone here: {userId, blocked} as ever. A linked server's person: {server, userId, blocked}; an
     // address nobody was found at never leaves (BlockController keeps that one here).
     QJsonObject obj{ {"blocked", blocked} };
-    if (peer::isUnanswered(userId) || !controller::dmwire::address(obj, userId, fingerprintOfPeer(userId), "userId", "server")) {
-        qWarning() << "Block: not sent - no server is known for" << userId;
+    if (peer::isUnanswered(peerKey) || !controller::dmwire::address(obj, peerKey, fingerprintOfPeer(peerKey), "userId", "server")) {
+        qWarning() << "Block: not sent - no server is known for" << peerKey;
         return;
     }
     sendSecureRequest(MAGIC_BLOCK_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));

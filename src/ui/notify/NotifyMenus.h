@@ -23,6 +23,6 @@ namespace synapsys::ui::notify {
     QString mutedText(qint64 untilMs);
 
     /** @brief Adds "Mute their DMs" with its lengths, or "Unmute their DMs" while they are muted. */
-    void addDmMuteEntry(QMenu& menu, const QString& userId);
+    void addDmMuteEntry(QMenu& menu, const QString& peerKey);
 
 }

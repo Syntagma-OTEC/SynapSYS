@@ -132,26 +132,26 @@ namespace synapsys::network {
         };
 
         /**
-         * @brief Keeps a verified list as the last one known for @p userId, if it is not older.
+         * @brief Keeps a verified list as the last one known for @p peerKey, if it is not older.
          *
          * Call only with a list verify() accepted under the person's pinned
          * identity key (one's own for self). A Stale or Conflict answer means
          * the server is handing out a list older than one already seen.
          *
          * @param ownAccountId The local account.
-         * @param userId Whose list it is (a contact, or one's own user id).
+         * @param peerKey Whose list it is (a contact, or one's own user id).
          * @param masterKey The local account's master key.
          * @param verified The list.
          */
-        static Update remember(const QString& ownAccountId, const QString& userId,
+        static Update remember(const QString& ownAccountId, const QString& peerKey,
                                const QByteArray& masterKey, const DeviceList& verified);
 
-        /** @brief The last list kept for @p userId. @return It, or nothing when none is kept (or what is kept is malformed). */
-        static std::optional<DeviceList> cached(const QString& ownAccountId, const QString& userId,
+        /** @brief The last list kept for @p peerKey. @return It, or nothing when none is kept (or what is kept is malformed). */
+        static std::optional<DeviceList> cached(const QString& ownAccountId, const QString& peerKey,
                                                 const QByteArray& masterKey);
 
-        /** @brief Drops the list kept for @p userId (their identity key changed, or Start over for self). */
-        static void forget(const QString& ownAccountId, const QString& userId, const QByteArray& masterKey);
+        /** @brief Drops the list kept for @p peerKey (their identity key changed, or Start over for self). */
+        static void forget(const QString& ownAccountId, const QString& peerKey, const QByteArray& masterKey);
 
         /** @brief Whether a device joining a full list takes another's place (recovery), and whose. */
         struct Room {

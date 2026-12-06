@@ -126,7 +126,7 @@ private slots:
         const DeviceIdentity::Device d = DeviceIdentity::loadOrCreate(kAccount, master_);
         const QByteArray serverKey = randomKey();
         const QByteArray nonce = randomKey();
-        const QByteArray sig = d.signHello(serverKey, QStringLiteral("42"), nonce);
+        const QByteArray sig = d.signHello(serverKey, 42, nonce);
         QCOMPARE(sig.size(), int(crypto_sign_BYTES));
 
         const QByteArray message = synapsys::network::deviceHelloMessage(serverKey, "42", d.deviceId.toLatin1(), nonce);
@@ -143,7 +143,7 @@ private slots:
                                             reinterpret_cast<const unsigned char*>(d.signPublicKey.constData())) != 0);
 
         // No nonce, no signature.
-        QVERIFY(d.signHello(serverKey, QStringLiteral("42"), QByteArray()).isEmpty());
+        QVERIFY(d.signHello(serverKey, 42, QByteArray()).isEmpty());
 
         DeviceIdentity::Device wiped = d;
         wiped.wipeSecret();

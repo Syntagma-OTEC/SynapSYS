@@ -50,7 +50,7 @@ namespace synapsys::controller {
             std::function<QString()> homeName;          ///< This server's name, shown for itself.
             std::function<QString()> homeIcon;          ///< This server's icon hash (in AvatarStore), shown for itself; empty for its letter.
             /** @brief This server's member by id as this client knows them (username, display name); nullopt when not known. */
-            std::function<std::optional<QPair<QString, QString>>(const QString& userId)> localMember;
+            std::function<std::optional<QPair<QString, QString>>(quint64 userId)> localMember;
         };
 
         /** @brief A hub's members as far as they are fetched. */

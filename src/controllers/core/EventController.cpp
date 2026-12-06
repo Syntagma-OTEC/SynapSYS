@@ -217,8 +217,7 @@ void EventController::applyIdentityToUi(const User& user) {
     delegate->setCurrentUsername(user.username());
 
     uiController->setCurrentUsername(user.username());
-    uiController->setCurrentUserId(user.userId());
-    uiController->getMessageModel()->setOwnUserId(static_cast<quint64>(user.userId()));
+    uiController->getMessageModel()->setOwnUserId(user.userId());
     uiController->getMessageModel()->setOwnRoles(user.roles());
 
     uiController->updateAdminAccess();
@@ -335,10 +334,10 @@ void EventController::applyOwnRoleFromRoster() {
     // The roster already carries our current roles, so reading them here is
     // what makes a role taken away close the server settings before a
     // reconnect. The channel tree follows on its own: the server re-sends it.
-    const qint64 ownUserId = session_->user().userId();
+    const quint64 ownUserId = session_->user().userId();
     if (ownUserId == 0) return;
 
-    const auto own = messageController->roster().constFind(static_cast<quint64>(ownUserId));
+    const auto own = messageController->roster().constFind(ownUserId);
     if (own == messageController->roster().constEnd()) return;
 
     // Our own time-out, for what the client offers and the notice in the composer.
@@ -516,7 +515,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
 
 QString EventController::lastChannelKey() const {
     const QString server = synapsys::network::LocalVault::serverTag(socketManager->currentServerIdentityKey());
-    const qint64 userId = session_->user().userId();
+    const quint64 userId = session_->user().userId();
     if (server.isEmpty() || userId == 0) return QString();
     return QStringLiteral("chat/lastChannel/%1/%2").arg(server, QString::number(userId));
 }
@@ -639,7 +638,7 @@ void EventController::onMessageDeleted(
     uiController->getMessageModel()->deleteMessage(messageId);
 }
 
-void EventController::onUserManagementActionResult(bool success, const QString& action, const QString& userId, const QString& error) {
+void EventController::onUserManagementActionResult(bool success, const QString& action, quint64 userId, const QString& error) {
     Q_UNUSED(userId)
     Q_UNUSED(action)
     if (!success) {

@@ -44,7 +44,7 @@ utils::SearchNames ConversationSearchSource::names() const {
     // Two people can have written in a conversation.
     utils::SearchNames n;
     const quint64 peer = session_->currentDmPeerId().toULongLong();
-    n.members.append({ static_cast<quint64>(session_->user().userId()), session_->user().username() });
+    n.members.append({ session_->user().userId(), session_->user().username() });
     n.members.append({ peer, ui_->getMessageModel()->nameForUserId(peer) });
     return n;
 }
