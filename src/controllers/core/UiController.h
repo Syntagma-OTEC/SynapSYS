@@ -4,7 +4,6 @@
  * @author SashexSRB
  */
 
-
 #pragma once
 
 #include "src/content/MessageMarkup.h"
@@ -62,8 +61,6 @@ namespace synapsys::ui { class Page; class PageStack; }
 namespace synapsys::controller {
 
     class InlineVideo;
-    class TemplateImportController;
-    class ReflexController;
 
     /** @brief Manages UI initialization, state transitions, and UI-related models. */
     class HomeMenuRules;
@@ -181,53 +178,8 @@ namespace synapsys::controller {
         /** @brief Opens the server settings at one section, or brings them forward there. */
         void openServerSettingsAt(ServerSettingsPage::Section section);
 
-        /** @brief Gives the server settings' Template section the controller that imports. */
-        void setTemplateImporter(TemplateImportController* importer) { templateImporter_ = importer; }
-
-        /** @brief The reflexes' controller, which the Reflexes section talks to. */
-        void setReflexController(ReflexController* reflexes) { reflexController_ = reflexes; }
-
         /** @brief The server answered a role change; forwarded to the server settings if open. */
         void onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
-
-        /** @brief The server minted an invite; shown in the server settings if open. */
-        void onInviteCreated(const QString& code, const QString& expiresAt);
-
-        /** @brief The server refused to mint an invite. */
-        void onInviteCreateFailed(const QString& error);
-
-        /** @brief Whether invites are paused, for the Invites page. */
-        void onInvitePauseReceived(const QJsonObject& state);
-
-        /** @brief A pause or resume was refused, for the Invites page. */
-        void onInvitePauseFailed(const QString& error);
-
-        /** @brief The invite codes still waiting, for the Invites page. */
-        void onInvitesReceived(const QJsonArray& invites);
-
-        /** @brief Withdrawing an invite was refused, for the Invites page. */
-        void onInviteRevokeFailed(const QString& error);
-
-        /** @brief A page of the audit log arrived; shown in the server settings if open. */
-        void onAuditLogReceived(const QJsonObject& response);
-
-        /** @brief A Plexus frame arrived; passed to Server Settings › Plexus if the page is open. */
-        void onPlexusFrame(quint32 magic, const QJsonObject& obj);
-
-        /** @brief The server's settings arrived; shown in the server settings if open. @p settings: Name to {value, min, max, default}. */
-        void onServerSettings(const QJsonObject& settings);
-
-        /** @brief A change to a server setting was refused. */
-        void onServerSettingRefused(const QString& error);
-
-        /** @brief Saving the server's profile went through. */
-        void onServerProfileSaved();
-
-        /** @brief Saving the server's profile was refused; @p error is the translated reason. */
-        void onServerProfileRefused(const QString& error);
-
-        /** @brief The server answered a change to its emoji and stickers. */
-        void onExpressionAnswered(const QString& op, const QJsonObject& answer);
 
         /** @brief Pictures arrived by hash; an open member card re-reads its banner. */
         void onImagesStored();
@@ -360,55 +312,6 @@ namespace synapsys::controller {
         /** @brief The user asked for a moderation action. @p roleId: The role, for role actions; empty otherwise. */
         void requestUserManagementAction(const QString& action, quint64 userId, const QString& roleId);
 
-        /** @brief The user asked to time a member out; see MembersSection::requestTimeout(). */
-        void requestTimeout(quint64 userId, int seconds, const QString& reason);
-
-        /** @brief The user asked to pause invites, 0 minutes for until resumed. */
-        void requestInvitePause(int minutes);
-
-        /** @brief The user asked to resume invites. */
-        void requestInviteResume();
-
-        /** @brief The Invites page asks whether invites are paused. */
-        void requestInvitePauseState();
-
-        /** @brief The Invites page asks for the codes still waiting. */
-        void requestInviteList();
-
-        /** @brief The user asked to withdraw an invite code. */
-        void requestInviteRevoke(const QString& code);
-
-        /** @brief The user asked for a role change. */
-        void requestRoleManage(const QJsonObject& body);
-
-        /** @brief The user asked for an invite code. */
-        void requestInviteCreate(int hours);
-
-        /** @brief The user asked for a page of the audit log. */
-        void requestAuditLog(const QJsonObject& query);
-
-        /** @brief Server Settings › Plexus sends a request about links. */
-        void requestPlexus(quint32 magic, const QJsonObject& body);
-
-        /** @brief Settings › Plexus › Hubs sends a request: SocketManager::sendHubRequest. */
-        void requestHub(quint32 magic, const QJsonObject& body);
-
-        /** @brief The server settings page wants the server's settings. */
-        void requestServerSettings();
-
-        /** @brief The user saved a server setting. */
-        void requestServerSettingUpdate(const QString& name, int value);
-
-        /** @brief The owner saved the server's profile: {name?, motd?, picture?, still?}. */
-        void requestServerProfileSave(const QJsonObject& changes);
-
-        /** @brief Adds one of the server's emoji or stickers. */
-        void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
-        /** @brief Renames one. */
-        void requestExpressionRename(quint64 id, const QString& name);
-        /** @brief Removes one. */
-        void requestExpressionDelete(quint64 id);
-
         /** @brief The user asked to start a direct message. */
         void requestStartDm(const QString& peerKey, const QString& username);
 
@@ -524,10 +427,6 @@ namespace synapsys::controller {
         /** @brief Shows the profile wherever it is shown: the header, and the server settings when open. */
         void showServerProfile();
 
-        /** @brief Imports server templates for the Template section; null until set. */
-        TemplateImportController* templateImporter_ = nullptr;
-        ReflexController* reflexController_ = nullptr;
-
         /** @brief See setMemberMenuExtension(). */
         std::function<void(QMenu&, quint64)> memberMenu_;
 
@@ -555,7 +454,6 @@ namespace synapsys::controller {
 
         /** @brief Model backing the server settings' Members section. */
         AdminUserModel* adminUserModel = nullptr;
-
 
         /** @brief True while messages are being chosen in the message view. */
         bool bulkModeActive_ = false;

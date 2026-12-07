@@ -27,10 +27,8 @@
 #include "src/store/AvatarStore.h"
 #include "src/ui/chat/UiMessageDelegate.h"
 #include "src/media/ExpressionCatalog.h"
-#include "src/ui/pages/settings/server/ExpressionsSection.h"
 #include "src/ui/sidebar/PresenceMenu.h"
 #include "src/ui/base/widgets/NoticeBar.h"
-#include "src/ui/pages/settings/server/LimitsSection.h"
 #include "ui_chatPage.h"
 #include "ui_loginPage.h"
 #include "src/ui/composer/emoji/EmojiPicker.h"
@@ -44,11 +42,7 @@
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/shell/PageStack.h"
 #include "src/ui/pages/settings/server/ServerSettingsPage.h"
-#include "src/ui/pages/settings/server/ServerProfileSection.h"
 #include "src/ui/pages/settings/server/ChannelsSection.h"
-#include "src/ui/pages/settings/server/AuditLogSection.h"
-#include "src/ui/pages/settings/server/PlexusSection.h"
-#include "src/ui/pages/settings/server/InvitesSection.h"
 #include "src/ui/pages/settings/server/RolesSection.h"
 
 #include <algorithm>
@@ -76,16 +70,12 @@
 #include "src/session/ClientSession.h"
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
-#include "src/controllers/servers/TemplateImportController.h"
-#include "src/controllers/reflex/ReflexController.h"
-#include "src/ui/pages/settings/server/reflexes/ReflexesSection.h"
 #include "src/ui/pages/settings/server/TemplateSection.h"
 #include "src/ui/base/widgets/CurrentPageStack.h"
 #include "src/store/PersonalNotes.h"
 #include "src/store/PersonalCalendar.h"
 
 using synapsys::controller::UiController;
-using synapsys::controller::TemplateImportController;
 
 namespace synapsys::controller {
 
@@ -746,83 +736,6 @@ void UiController::openServerSettings() {
         channelBatchesFromSidebar_.append(false);
         emit requestChannelUpdate(payload);
     });
-    connect(page, &ServerSettingsPage::requestRoleManage, this, &UiController::requestRoleManage);
-    connect(page, &ServerSettingsPage::requestUserAction, this, &UiController::requestUserManagementAction);
-    connect(page, &ServerSettingsPage::requestInvite, this, &UiController::requestInviteCreate);
-    connect(page, &ServerSettingsPage::requestTimeout, this, &UiController::requestTimeout);
-    connect(page, &ServerSettingsPage::requestInvitePause, this, &UiController::requestInvitePause);
-    connect(page, &ServerSettingsPage::requestInviteResume, this, &UiController::requestInviteResume);
-    connect(page, &ServerSettingsPage::requestInvitePauseState, this, &UiController::requestInvitePauseState);
-    connect(page, &ServerSettingsPage::requestInviteList, this, &UiController::requestInviteList);
-    connect(page, &ServerSettingsPage::requestInviteRevoke, this, &UiController::requestInviteRevoke);
-    page->invites()->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
-    connect(page, &ServerSettingsPage::requestAuditLog, this, &UiController::requestAuditLog);
-    connect(page, &ServerSettingsPage::requestPlexus, this, &UiController::requestPlexus);
-    connect(page, &ServerSettingsPage::requestHub, this, &UiController::requestHub);
-    connect(page, &ServerSettingsPage::requestSettings, this, &UiController::requestServerSettings);
-    connect(page, &ServerSettingsPage::requestSettingUpdate, this, &UiController::requestServerSettingUpdate);
-    connect(page, &ServerSettingsPage::requestServerProfileSave, this, &UiController::requestServerProfileSave);
-    connect(page, &ServerSettingsPage::requestExpressionAdd, this, &UiController::requestExpressionAdd);
-    connect(page, &ServerSettingsPage::requestExpressionRename, this, &UiController::requestExpressionRename);
-    connect(page, &ServerSettingsPage::requestExpressionDelete, this, &UiController::requestExpressionDelete);
-
-    page->expressions()->setUploaderNames([this](quint64 id) { return messageModel->nameForUserId(id); });
-
-    // The Template section talks to its controller; both ends go with the page.
-    if (templateImporter_) {
-        TemplateSection* templates = page->templates();
-        connect(templates, &TemplateSection::requestState, templateImporter_, &TemplateImportController::requestState);
-        connect(templates, &TemplateSection::requestImport, templateImporter_, &TemplateImportController::importPlan);
-        connect(templateImporter_, &TemplateImportController::stateReceived, templates, &TemplateSection::onState);
-        connect(templateImporter_, &TemplateImportController::importFailed, templates, &TemplateSection::onImportFailed);
-        connect(templateImporter_, &TemplateImportController::imported, templates, &TemplateSection::onImported);
-        connect(templateImporter_, &TemplateImportController::forumsSettled, templates, &TemplateSection::onForumsSettled);
-        connect(templateImporter_, &TemplateImportController::rolesPagesSettled, templates, &TemplateSection::onRolesPagesSettled);
-        connect(templateImporter_, &TemplateImportController::reflexesImported, templates, &TemplateSection::onReflexesImported);
-        connect(templates, &TemplateSection::requestExport, templateImporter_, &TemplateImportController::exportTemplate);
-        connect(templateImporter_, &TemplateImportController::exported, templates, &TemplateSection::onExported);
-        connect(templateImporter_, &TemplateImportController::exportFailed, templates, &TemplateSection::onExportFailed);
-    }
-    // The Reflexes section likewise: requests to its controller, answers back while the page is open.
-    if (reflexController_) {
-        using synapsys::controller::ReflexController;
-        ReflexesSection* reflexes = page->reflexes();
-        reflexes->setMemberNames([this](quint64 id) { return messageModel->nameForUserId(id); });
-        reflexes->setController(reflexController_);
-
-        // Members to test as and to look up in saved values: everyone in the roster but the banned, by name.
-        reflexes->setMemberList([this] {
-            QVector<QPair<QString, QString>> out;
-            for (int g = 0; g < usersTreeModel->rowCount(); ++g) {
-                const QStandardItem* group = usersTreeModel->item(g);
-                for (int r = 0; group && r < group->rowCount(); ++r) {
-                    const QStandardItem* user = group->child(r);
-                    if (user->data(UsersTreeModel::StatusRole).toInt() == int(synapsys::model::Shown::Banned)) continue;
-                    out.append({ user->data(UsersTreeModel::ShownNameRole).toString(),
-                                 QString::number(user->data(UsersTreeModel::UserIdRole).toULongLong()) });
-                }
-            }
-            std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first.localeAwareCompare(b.first) < 0; });
-            return out;
-        });
-        connect(reflexes, &ReflexesSection::requestList, reflexController_, &ReflexController::requestList);
-        connect(reflexes, &ReflexesSection::requestReflex, reflexController_, &ReflexController::requestReflex);
-        connect(reflexes, &ReflexesSection::requestSave, reflexController_,
-                [this](const QString& id, const QJsonObject& definition, bool enabled, const QString& picture, bool confirmEveryone) {
-                    reflexController_->save(id, definition, enabled, picture, confirmEveryone, QStringLiteral("editor"));
-                });
-        connect(reflexes, &ReflexesSection::requestRemove, reflexController_, &ReflexController::remove);
-        connect(reflexes, &ReflexesSection::requestEnable, reflexController_, &ReflexController::setEnabled);
-        connect(reflexes, &ReflexesSection::requestPauseAll, reflexController_, &ReflexController::setPausedAll);
-        connect(reflexController_, &ReflexController::listReceived, reflexes, &ReflexesSection::onList);
-        connect(reflexController_, &ReflexController::reflexReceived, reflexes, &ReflexesSection::onReflex);
-        connect(reflexController_, &ReflexController::reflexFailed, reflexes, &ReflexesSection::onReflexFailed);
-        connect(reflexController_, &ReflexController::saved, reflexes, &ReflexesSection::onSaved);
-        connect(reflexController_, &ReflexController::saveFailed, reflexes, &ReflexesSection::onSaveFailed);
-        connect(reflexController_, &ReflexController::removed, reflexes, &ReflexesSection::onRemoved);
-        connect(reflexController_, &ReflexController::actionFailed, reflexes, &ReflexesSection::onActionFailed);
-        connect(reflexController_, &ReflexController::enableRefused, reflexes, &ReflexesSection::onEnableRefused);
-    }
     connect(page->templates(), &TemplateSection::nextRequested, page, [page](TemplateSection::Next where) {
         switch (where) {
             case TemplateSection::Next::Members:  page->showSection(ServerSettingsPage::Section::Members);  break;
@@ -958,60 +871,6 @@ void UiController::onRoleManageResult(bool success, const QString& action, const
     if (serverSettings_) serverSettings_->roles()->onManageResult(success, action, roleId, error);
     else if (!success) synapsys::ui::showNotice(mainWindow, synapsys::ui::Notice::Warning,
                                                 QCoreApplication::translate("UiController", "messageBox.roleChangeFailed.title"), error);
-}
-
-void UiController::onInviteCreated(const QString& code, const QString& expiresAt) {
-    if (serverSettings_) serverSettings_->invites()->onInviteCreated(code, expiresAt);
-}
-
-void UiController::onInvitePauseReceived(const QJsonObject& state) {
-    if (serverSettings_) serverSettings_->invites()->setPause(state);
-}
-
-void UiController::onInvitePauseFailed(const QString& error) {
-    if (serverSettings_) serverSettings_->invites()->onPauseFailed(error);
-}
-
-void UiController::onInvitesReceived(const QJsonArray& invites) {
-    if (!serverSettings_) return;
-    serverSettings_->invites()->setOwnUserId(session_->user().userId());
-    serverSettings_->invites()->setInvites(invites);
-}
-
-void UiController::onInviteRevokeFailed(const QString& error) {
-    if (serverSettings_) serverSettings_->invites()->onRevokeFailed(error);
-}
-
-void UiController::onInviteCreateFailed(const QString& error) {
-    if (serverSettings_) serverSettings_->invites()->onInviteFailed(error);
-}
-
-void UiController::onAuditLogReceived(const QJsonObject& response) {
-    if (serverSettings_) serverSettings_->auditLog()->onPage(response);
-}
-
-void UiController::onPlexusFrame(quint32 magic, const QJsonObject& obj) {
-    if (serverSettings_) serverSettings_->plexus()->onFrame(magic, obj);
-}
-
-void UiController::onServerSettings(const QJsonObject& settings) {
-    if (serverSettings_) serverSettings_->limits()->onSettings(settings);
-}
-
-void UiController::onExpressionAnswered(const QString& op, const QJsonObject& answer) {
-    if (serverSettings_) serverSettings_->expressions()->onAnswer(op, answer);
-}
-
-void UiController::onServerSettingRefused(const QString& error) {
-    if (serverSettings_) serverSettings_->limits()->onRefused(error);
-}
-
-void UiController::onServerProfileSaved() {
-    if (serverSettings_) serverSettings_->profile()->onSaved();
-}
-
-void UiController::onServerProfileRefused(const QString& error) {
-    if (serverSettings_) serverSettings_->profile()->onRefused(error);
 }
 
 void UiController::onChannelBatchApplied(const QHash<QString, uint64_t>& mappings) {

@@ -40,6 +40,7 @@
 #include "src/controllers/personal/MyCalendarSource.h"
 #include "src/store/PersonalNotes.h"
 #include "src/controllers/servers/ServerSwitchController.h"
+#include "src/controllers/servers/ServerSettingsController.h"
 #include "src/ui/servers/ServerColumn.h"
 #include "src/ui/servers/ServerMenu.h"
 #include "src/ui/servers/ManageServersDialog.h"
@@ -96,7 +97,6 @@
 #include "src/controllers/sources/HubMessageSource.h"
 #include "src/ui/people/UsersTreeModel.h"
 #include "src/ui/pages/settings/server/HubSection.h"
-#include "src/ui/pages/settings/server/ServerSettingsPage.h"
 #include "src/ui/media/VideoPlayerDialog.h"
 #include "src/media/SoundQueue.h"
 #include "src/ui/servers/QuickSwitcher.h"
@@ -304,12 +304,7 @@ void AppController::connectSignals() {
             uiController->setServerIdentity(server.name.isEmpty() ? server.host : server.name, iconBase64);
     });
 
-    // The server's profile, as its owner saves it: told to everyone online; its animated picture asked for by hash.
-    connect(uiController, &UiController::requestServerProfileSave, this, [this](const QJsonObject& changes) {
-        socketManager->sendSecureRequest(MAGIC_SERVER_PROFILE_UPDATE, QJsonDocument(changes).toJson(QJsonDocument::Compact));
-    });
-    connect(messageController, &MessageController::serverProfileSaved, uiController, &UiController::onServerProfileSaved);
-    connect(messageController, &MessageController::serverProfileRefused, uiController, &UiController::onServerProfileRefused);
+    // The server's profile, as its owner saved it: told to everyone online; its animated picture asked for by hash.
     connect(messageController, &MessageController::serverPictureAnnounced, this, &AppController::onServerPictureAnnounced);
     connect(messageController, &MessageController::serverPictureReceived, this, &AppController::onServerPictureReceived);
     connect(messageController, &MessageController::serverProfileChanged, this,
@@ -410,57 +405,6 @@ void AppController::connectSignals() {
         // A contact link handed over before the sign-in finished opens now.
         if (firstContactController_) firstContactController_->openQueued();
     });
-
-    // --- User management: straight passthrough, no branching to do ----------
-    const auto send = [socket = socketManager](quint32 magic, const QJsonObject& body) { socket->sendRequest(magic, body); };
-    connect(uiController, &UiController::requestUserManagementAction, socketManager, [send](const QString& action, quint64 userId, const QString& roleId) {
-        QJsonObject obj{ {"action", action}, {"userId", QString::number(userId)} };
-        if (!roleId.isEmpty()) obj["roleId"] = roleId;
-        send(MAGIC_USER_MGMT_ACTION, obj);
-    });
-    connect(uiController, &UiController::requestTimeout, socketManager, [send](quint64 userId, int seconds, const QString& reason) {
-        QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", QString::number(userId)}, {"seconds", seconds} };
-        if (!reason.isEmpty()) obj["reason"] = reason;
-        send(MAGIC_USER_MGMT_ACTION, obj);
-    });
-    connect(uiController, &UiController::requestRoleManage, socketManager, [send](const QJsonObject& body) { send(MAGIC_ROLE_MANAGE, body); });
-    connect(uiController, &UiController::requestInviteCreate, socketManager, [send](int hours) { send(MAGIC_INVITE_CREATE, { {"hours", hours} }); });
-    connect(uiController, &UiController::requestInvitePause, socketManager, [send](int minutes) {
-        send(MAGIC_INVITE_PAUSE, { {"action", QStringLiteral("pause")}, {"minutes", minutes} });
-    });
-    connect(uiController, &UiController::requestInviteResume, socketManager, [send] { send(MAGIC_INVITE_PAUSE, { {"action", QStringLiteral("resume")} }); });
-    connect(uiController, &UiController::requestInvitePauseState, socketManager, [send] { send(MAGIC_INVITE_PAUSE_GET, {}); });
-    connect(uiController, &UiController::requestInviteList, socketManager, [send] { send(MAGIC_INVITE_LIST, {}); });
-    connect(uiController, &UiController::requestInviteRevoke, socketManager, [send](const QString& code) { send(MAGIC_INVITE_REVOKE, { {"code", code} }); });
-    connect(uiController, &UiController::requestAuditLog, socketManager, [send](const QJsonObject& query) { send(MAGIC_AUDIT_LOG_REQUEST, query); });
-    connect(uiController, &UiController::requestPlexus,
-            socketManager, &SocketManager::sendPlexusRequest);
-    connect(uiController, &UiController::requestHub,
-            socketManager, &SocketManager::sendHubRequest);
-
-    connect(uiController, &UiController::requestServerSettings, this, [this] {
-        socketManager->sendSecureRequest(MAGIC_SETTINGS_REQUEST, QByteArrayLiteral("{}"));
-    });
-    connect(uiController, &UiController::requestServerSettingUpdate, this, [this](const QString& name, int value) {
-        socketManager->sendSecureRequest(MAGIC_SETTINGS_UPDATE,
-            QJsonDocument(QJsonObject{ {"name", name}, {"value", value} }).toJson(QJsonDocument::Compact));
-    });
-    connect(uiController, &UiController::requestExpressionAdd, this, [this](const QString& kind, const QString& name, const QString& image) {
-        socketManager->sendSecureRequest(MAGIC_EXPRESSION_ADD,
-            QJsonDocument(QJsonObject{ {"kind", kind}, {"name", name}, {"image", image} }).toJson(QJsonDocument::Compact));
-    });
-    connect(uiController, &UiController::requestExpressionRename, this, [this](quint64 id, const QString& name) {
-        socketManager->sendSecureRequest(MAGIC_EXPRESSION_RENAME,
-            QJsonDocument(QJsonObject{ {"id", QString::number(id)}, {"name", name} }).toJson(QJsonDocument::Compact));
-    });
-    connect(uiController, &UiController::requestExpressionDelete, this, [this](quint64 id) {
-        socketManager->sendSecureRequest(MAGIC_EXPRESSION_DELETE,
-            QJsonDocument(QJsonObject{ {"id", QString::number(id)} }).toJson(QJsonDocument::Compact));
-    });
-
-    connect(messageController, &MessageController::expressionAnswered, uiController, &UiController::onExpressionAnswered);
-    connect(messageController, &MessageController::serverSettingsReceived, uiController, &UiController::onServerSettings);
-    connect(messageController, &MessageController::serverSettingRefused, uiController, &UiController::onServerSettingRefused);
 
     // --- Channel controller wiring ------------------------------------------
     connect(channelController_, &ChannelController::typingResetRequested,
@@ -1373,14 +1317,18 @@ void AppController::connectSignals() {
     rolesChannelController_->connectSignals();
 
     templateImportController_ = new TemplateImportController(messageController, socketManager, session_, this);
-    uiController->setTemplateImporter(templateImportController_);
 
     // The reflexes: their section's requests, and word when one pauses itself, wherever the user is.
     reflexController_ = new ReflexController(messageController, socketManager, session_, this);
     reflexController_->setMediaUploads(attachmentTransfer_, prompts_);
     connect(messageController, &MessageController::attachmentLimitReceived, reflexController_, &ReflexController::setMaxFileBytes);
-    uiController->setReflexController(reflexController_);
     templateImportController_->setReflexController(reflexController_);
+
+    // Server settings: each page wired as it opens; a member card's role and timeout actions go the same way.
+    auto* serverSettings = new ServerSettingsController(socketManager, messageController, session_, uiController,
+                                                        templateImportController_, reflexController_, this);
+    connect(uiController, &UiController::serverSettingsOpened, serverSettings, &ServerSettingsController::wire);
+    connect(uiController, &UiController::requestUserManagementAction, serverSettings, &ServerSettingsController::sendUserAction);
     connect(reflexController_, &ReflexController::pausedItself, this,
             [this](const QString&, const QString& name, const QString&, const QJsonObject&) {
         uiController->chatPage()->noticeBar()->showNotice(

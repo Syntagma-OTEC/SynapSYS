@@ -110,22 +110,6 @@ void EventController::connectSignals() {
 
     connect(messageController, &MessageController::roleManageResult,
             uiController, &UiController::onRoleManageResult);
-    connect(messageController, &MessageController::inviteCreated,
-            uiController, &UiController::onInviteCreated);
-    connect(messageController, &MessageController::inviteCreateFailed,
-            uiController, &UiController::onInviteCreateFailed);
-    connect(messageController, &MessageController::invitePauseReceived,
-            uiController, &UiController::onInvitePauseReceived);
-    connect(messageController, &MessageController::invitePauseFailed,
-            uiController, &UiController::onInvitePauseFailed);
-    connect(messageController, &MessageController::invitesReceived,
-            uiController, &UiController::onInvitesReceived);
-    connect(messageController, &MessageController::inviteRevokeFailed,
-            uiController, &UiController::onInviteRevokeFailed);
-    connect(messageController, &MessageController::auditLogReceived,
-            uiController, &UiController::onAuditLogReceived);
-    connect(messageController, &MessageController::plexusFrame,
-            uiController, &UiController::onPlexusFrame);
     connect(messageController, &MessageController::imagesStored,
             uiController, &UiController::onImagesStored);
 
