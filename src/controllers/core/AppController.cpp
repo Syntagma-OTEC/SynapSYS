@@ -412,28 +412,27 @@ void AppController::connectSignals() {
     });
 
     // --- User management: straight passthrough, no branching to do ----------
-    connect(uiController, &UiController::requestUserManagementAction,
-            socketManager, &SocketManager::sendUserManagementAction);
-    connect(uiController, &UiController::requestRoleManage,
-            socketManager, &SocketManager::sendRoleManage);
-    connect(uiController, &UiController::requestInviteCreate,
-            socketManager, &SocketManager::sendInviteCreate);
-    connect(uiController, &UiController::requestTimeout,
-            socketManager, &SocketManager::sendTimeout);
-    connect(uiController, &UiController::requestInvitePause, socketManager, [this](int minutes) {
-        socketManager->sendInvitePause(QJsonObject{ {"action", QStringLiteral("pause")}, {"minutes", minutes} });
+    const auto send = [socket = socketManager](quint32 magic, const QJsonObject& body) { socket->sendRequest(magic, body); };
+    connect(uiController, &UiController::requestUserManagementAction, socketManager, [send](const QString& action, quint64 userId, const QString& roleId) {
+        QJsonObject obj{ {"action", action}, {"userId", QString::number(userId)} };
+        if (!roleId.isEmpty()) obj["roleId"] = roleId;
+        send(MAGIC_USER_MGMT_ACTION, obj);
     });
-    connect(uiController, &UiController::requestInviteResume, socketManager, [this] {
-        socketManager->sendInvitePause(QJsonObject{ {"action", QStringLiteral("resume")} });
+    connect(uiController, &UiController::requestTimeout, socketManager, [send](quint64 userId, int seconds, const QString& reason) {
+        QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", QString::number(userId)}, {"seconds", seconds} };
+        if (!reason.isEmpty()) obj["reason"] = reason;
+        send(MAGIC_USER_MGMT_ACTION, obj);
     });
-    connect(uiController, &UiController::requestInvitePauseState,
-            socketManager, &SocketManager::sendInvitePauseGet);
-    connect(uiController, &UiController::requestInviteList,
-            socketManager, &SocketManager::sendInviteList);
-    connect(uiController, &UiController::requestInviteRevoke,
-            socketManager, &SocketManager::sendInviteRevoke);
-    connect(uiController, &UiController::requestAuditLog,
-            socketManager, &SocketManager::sendAuditLogRequest);
+    connect(uiController, &UiController::requestRoleManage, socketManager, [send](const QJsonObject& body) { send(MAGIC_ROLE_MANAGE, body); });
+    connect(uiController, &UiController::requestInviteCreate, socketManager, [send](int hours) { send(MAGIC_INVITE_CREATE, { {"hours", hours} }); });
+    connect(uiController, &UiController::requestInvitePause, socketManager, [send](int minutes) {
+        send(MAGIC_INVITE_PAUSE, { {"action", QStringLiteral("pause")}, {"minutes", minutes} });
+    });
+    connect(uiController, &UiController::requestInviteResume, socketManager, [send] { send(MAGIC_INVITE_PAUSE, { {"action", QStringLiteral("resume")} }); });
+    connect(uiController, &UiController::requestInvitePauseState, socketManager, [send] { send(MAGIC_INVITE_PAUSE_GET, {}); });
+    connect(uiController, &UiController::requestInviteList, socketManager, [send] { send(MAGIC_INVITE_LIST, {}); });
+    connect(uiController, &UiController::requestInviteRevoke, socketManager, [send](const QString& code) { send(MAGIC_INVITE_REVOKE, { {"code", code} }); });
+    connect(uiController, &UiController::requestAuditLog, socketManager, [send](const QJsonObject& query) { send(MAGIC_AUDIT_LOG_REQUEST, query); });
     connect(uiController, &UiController::requestPlexus,
             socketManager, &SocketManager::sendPlexusRequest);
     connect(uiController, &UiController::requestHub,
@@ -956,11 +955,11 @@ void AppController::connectSignals() {
     // --- Plexus DMs ---------------------------------------------------
     // Frames about people on linked servers: held for the servers' keys, their proofs checked by the key log.
     messageController->setPlexusHooks(
-        [this] { return socketManager->holdMailboxFrame(); },
-        [this](quint64 token) { socketManager->releaseMailboxFrame(token); },
+        [this] { return socketManager->mailbox().hold(); },
+        [this](quint64 token) { socketManager->mailbox().release(token); },
         [this] { fetchPlexusPeers(); },
         [this](const QByteArray& serverKey, const QJsonObject& answer) { return keyLogController_->takeRemote(serverKey, answer); },
-        [this](quint64 token, const std::function<void()>& read) { return socketManager->replayMailboxFrame(token, read); });
+        [this](quint64 token, const std::function<void()>& read) { return socketManager->mailbox().replay(token, read); });
     connect(messageController, &MessageController::plexusPeersChanged, this, &AppController::fetchPlexusPeers);
     connect(messageController, &MessageController::deviceFrame, this, [this](quint32 magic, const QJsonObject& obj) {
         if (magic != MAGIC_DEVICE_HELLO_RESPONSE || obj.value("status").toString() != QLatin1String("success")) return;

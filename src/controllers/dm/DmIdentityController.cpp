@@ -635,7 +635,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
     // A session that is retried still holds the identity it opened, and
     // handles what arrives with it, whether or not it is opened again.
     if (!accountId.isEmpty() && session_->dmAccountId() == accountId && !session_->dmMasterKey().isEmpty()) {
-        socketManager_->setDmIdentityOpen(true);
+        socketManager_->mailbox().setIdentityOpen(true);
 
         // A new connection names its device again.
         sendHello();
@@ -758,7 +758,7 @@ void DmIdentityController::installIdentity(const QString& accountId, const QByte
         });
 
         // What arrives from here on is handled with it, and may be acknowledged.
-        socketManager_->setDmIdentityOpen(true);
+        socketManager_->mailbox().setIdentityOpen(true);
 
         // A rotation a kill or a sign-out cut short goes on where it was.
         if (!oldKeys.isEmpty()) VaultRotation::start(accountId, masterKey, oldKeys);

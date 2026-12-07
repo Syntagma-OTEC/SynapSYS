@@ -18,8 +18,6 @@
 #include "src/shared/LoginCredential.h"
 #include "src/store/KnownAccounts.h"
 #include "src/vault/LocalVault.h"
-#include "src/store/dm/DmSessionStore.h"
-#include "src/store/dm/DmHistoryStore.h"
 #include "src/store/KeyLogStore.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
@@ -564,15 +562,10 @@ void SocketManager::beginConnection(
                         if (!sessionLegacy_) synapsys::crypto::wipeOwned(pendingLegacyCredential_);
                     }
 
-                    // What this connection's device signs to name itself (DEVICE_HELLO),
-                    // and the account it signs for. A failed login holds neither.
+                    // What this connection's device signs to name itself (DEVICE_HELLO). A failed login holds none.
                     deviceNonce_.clear();
                     helloInFlight_ = false;
-                    loggedInUserId_.clear();
-                    if (success) {
-                        takeDeviceNonce(login);
-                        loggedInUserId_ = login.value("user").toObject().value("userId").toString();
-                    }
+                    if (success) takeDeviceNonce(login);
 
                     // What the next login resumes with. Anything not shaped
                     // like a token is not kept, and the login goes on without.
@@ -662,7 +655,6 @@ void SocketManager::beginConnection(
         abandonIdentityQuestion();
         deviceNonce_.clear();
         helloInFlight_ = false;
-        loggedInUserId_.clear();
         emit connectionEnded();
 
         // What came before the drop is handled before it, in the order it came:
@@ -978,7 +970,7 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         watcher->deleteLater();
 
         // The connection it was made for has gone: nothing is sent on another.
-        if (generation != connectionGeneration_ || !isConnected() || !sessionReady || pendingUsername.isEmpty()) {
+        if (generation != connectionGeneration_ || !canSend() || pendingUsername.isEmpty()) {
             synapsys::crypto::wipeOwned(derived.credential);
             synapsys::crypto::wipeOwned(derived.legacy);
             return;
@@ -1060,7 +1052,7 @@ void SocketManager::prepareBackupCodeRecovery() {
         Prepared p = watcher->future().takeResult();
         watcher->deleteLater();
 
-        if (generation != connectionGeneration_ || !isConnected() || !sessionReady) {
+        if (generation != connectionGeneration_ || !canSend()) {
             synapsys::crypto::wipeOwned(p.newCredential);
             return;
         }
@@ -1135,7 +1127,7 @@ void SocketManager::answerRecoveryChallenge(const QJsonObject& challengeObj) {
         Signed done = watcher->future().takeResult();
         watcher->deleteLater();
 
-        if (generation != connectionGeneration_ || !isConnected() || !sessionReady) {
+        if (generation != connectionGeneration_ || !canSend()) {
             synapsys::crypto::wipeOwned(done.newCredential);
             return;
         }
@@ -1394,8 +1386,8 @@ void SocketManager::holdFirstLoginCode(const QString& code, bool own) {
 
 void SocketManager::sendApoptosisSet(const QString& current, const QString& code, bool own) {
     const QString held = current.isEmpty() ? apoptosisCredential_ : current;
-    if (!isConnected() || !sessionReady || code.isEmpty() || held.isEmpty()) {
-        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(isConnected() && sessionReady ? "SERVER_ERROR" : "NOT_CONNECTED")));
+    if (!canSend() || code.isEmpty() || held.isEmpty()) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(canSend() ? "SERVER_ERROR" : "NOT_CONNECTED")));
         return;
     }
 
@@ -1409,8 +1401,8 @@ void SocketManager::sendApoptosisSet(const QString& current, const QString& code
 }
 
 void SocketManager::sendApoptosisRemove(const QString& current) {
-    if (!isConnected() || !sessionReady || current.isEmpty()) {
-        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(isConnected() && sessionReady ? "SERVER_ERROR" : "NOT_CONNECTED")));
+    if (!canSend() || current.isEmpty()) {
+        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(canSend() ? "SERVER_ERROR" : "NOT_CONNECTED")));
         return;
     }
 
@@ -1426,14 +1418,14 @@ bool SocketManager::provisionRecoveryIfDue() {
     // Taken, so it is asked for once and not held after.
     QString credential = recoveryCredential_;
     recoveryCredential_.clear();
-    const bool sent = isConnected() && sessionReady;
+    const bool sent = canSend();
     if (sent) sendRecoveryProvision(credential);
     synapsys::crypto::wipeOwned(credential);
     return sent;
 }
 
 void SocketManager::sendLogout() {
-    if (!isConnected() || !sessionReady) return;
+    if (!canSend()) return;
 
     // Ends the session's chain of resume tokens on the server, which closes
     // the connection without an answer.
@@ -1709,7 +1701,6 @@ void SocketManager::teardownSocket() {
     loggedIn_ = false;
     deviceNonce_.clear();
     helloInFlight_ = false;
-    loggedInUserId_.clear();
 
     // A lookup or a move to the next endpoint still under way is for a
     // connection that is over.
@@ -1732,7 +1723,7 @@ void SocketManager::teardownSocket() {
     pendingFrameBytes_ = 0;
     framesHeld_ = false;
     awaitedAnswers_.clear();
-    resetMailboxAck();
+    mailbox_.reset();
 
     if (socket) {
         emit connectionEnded();
@@ -1776,7 +1767,7 @@ void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody
 }
 
 bool SocketManager::sendRequest(quint32 magic, const QJsonObject& body) {
-    if (!isConnected() || !sessionReady) return false;
+    if (!canSend()) return false;
     return secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, body);
 }
 
@@ -1992,7 +1983,7 @@ void SocketManager::sendBackupCodeRegenerate(const QString& currentHash, std::op
 }
 
 void SocketManager::sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    if (!canSend() || !loggedIn_) return;
     awaitedAnswers_.insert(MAGIC_CODE_WRAPS_SET_RESPONSE);
 
     // The set they wrap, as the server names it: wraps of a set replaced meanwhile are refused (SET_MISMATCH).
@@ -2001,7 +1992,7 @@ void SocketManager::sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject&
 }
 
 bool SocketManager::sendBackupCodeOpen(const QString& code) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    if (!canSend() || !loggedIn_) return false;
 
     // On a worker: the verifier is an Argon2id derivation. The code stays here.
     auto typed = std::make_shared<QString>(code.constData(), code.size());
@@ -2011,7 +2002,7 @@ bool SocketManager::sendBackupCodeOpen(const QString& code) {
         const QString verifier = watcher->future().result();
         watcher->deleteLater();
         // The connection it was for has gone: said here, as the server cannot.
-        if (generation != connectionGeneration_ || !isConnected() || !sessionReady) {
+        if (generation != connectionGeneration_ || !canSend()) {
             messageController->processMessage(QByteArrayLiteral("{\"error\":\"DISCONNECTED\"}"), MAGIC_BACKUP_CODE_OPEN_RESPONSE);
             return;
         }
@@ -2157,180 +2148,17 @@ void SocketManager::drainPendingFrames() {
         // Left from a connection that has ended while a handler waited.
         if (frame.generation != connectionGeneration_) continue;
 
-        // A frame from the server's mailbox is told of once it is handled,
-        // dropped as bad or as one seen already included; its row goes then.
-        const MailboxMark mark = mailboxMarkOf(frame.magic, frame.body);
-        if (mark.id != 0 && mailboxAck_[int(mark.table)].seen.count(mark.id)) continue;
-
-        currentMailbox_ = mark;
-        messageController->processMessage(frame.body, frame.magic);
-        currentMailbox_ = MailboxMark();
-        if (mark.id != 0 && frame.generation == connectionGeneration_) noteMailboxHandled(mark);
+        mailbox_.handle(frame.magic, frame.body, *messageController);
     }
 
     // A page of the mailbox is through: its acknowledgement does not wait for more.
-    kickMailboxAck();
+    mailbox_.kick();
 
     // The connection ended while this drain waited on the user, or frames were held: they are through now.
     if (endedWhileDraining_ && pendingFrames_.isEmpty()) {
         endedWhileDraining_ = false;
         emit connectionFramesHandled();
     }
-}
-
-SocketManager::MailboxMark SocketManager::mailboxMarkOf(quint32 magic, const QByteArray& body) {
-    MailboxMark mark;
-    if (magic != MAGIC_DM_MESSAGE_RECEIVE && magic != MAGIC_DM_MESSAGE_EDIT_RECEIVE && magic != MAGIC_DM_REQUEST
-        && magic != MAGIC_DM_MESSAGE_SENT_COPY
-        && magic != MAGIC_DM_REQUEST_ACCEPT && magic != MAGIC_DM_REQUEST_REJECT && magic != MAGIC_DM_SESSION_END)
-        return mark;
-
-    const QJsonObject obj = QJsonDocument::fromJson(body).object();
-    const QString idText = obj.value("mailboxId").toString();
-    const QString table = obj.value("mailbox").toString();
-
-    // Decimal and plausible, or the frame is treated as one from no mailbox.
-    static const QRegularExpression decimal(QStringLiteral("\\A[1-9][0-9]{0,17}\\z"));
-    if (!decimal.match(idText).hasMatch()) return mark;
-    if (table == QLatin1String("messages")) mark.table = MailboxTable::Messages;
-    else if (table == QLatin1String("controls")) mark.table = MailboxTable::Controls;
-    else return mark;
-
-    mark.id = idText.toULongLong();
-    return mark;
-}
-
-bool SocketManager::replayMailboxFrame(quint64 token, const std::function<void()>& handle) {
-    // Handled again under its own mark: a handler that holds it holds this very frame (see holdMailboxFrame()).
-    const MailboxMark before = currentMailbox_;
-    const bool heldBefore = replayHeld_;
-    MailboxMark mark;
-    if (token != 0) {
-        mark.table = (token >> 63) ? MailboxTable::Controls : MailboxTable::Messages;
-        mark.id = token & ~(quint64(1) << 63);
-    }
-    currentMailbox_ = mark;
-    replayHeld_ = false;
-    handle();
-    const bool held = replayHeld_ && token != 0;
-    currentMailbox_ = before;
-    replayHeld_ = heldBefore;
-    return held;
-}
-
-quint64 SocketManager::holdMailboxFrame() {
-    replayHeld_ = true;
-    if (currentMailbox_.id == 0) return 0;
-
-    mailboxAck_[int(currentMailbox_.table)].held.insert(currentMailbox_.id);
-    return currentMailbox_.id | (currentMailbox_.table == MailboxTable::Controls ? (quint64(1) << 63) : 0);
-}
-
-void SocketManager::releaseMailboxFrame(quint64 token) {
-    if (token == 0) return;
-
-    const MailboxTable table = (token >> 63) ? MailboxTable::Controls : MailboxTable::Messages;
-    const quint64 id = token & ~(quint64(1) << 63);
-    if (mailboxAck_[int(table)].held.remove(id)) kickMailboxAck();
-}
-
-void SocketManager::noteMailboxHandled(const MailboxMark& mark) {
-    // Nothing was done with it: the row stays for the next sign-in. The
-    // acknowledgement counts everything up to an id, so one such frame also
-    // keeps the later ones from being told of.
-    if (!dmIdentityOpen_) {
-        mailboxAckBlocked_ = true;
-        return;
-    }
-
-    MailboxAck& a = mailboxAck_[int(mark.table)];
-    if (mark.id > a.handled) a.handled = mark.id;
-
-    // A row held while this connection was still draining the mailbox comes
-    // live and again with the next page; the copy would meet a used ratchet key.
-    constexpr std::size_t kMailboxSeenIds = 4096;
-    a.seen.insert(mark.id);
-    if (a.seen.size() > kMailboxSeenIds) a.seen.erase(a.seen.begin());
-}
-
-quint64 SocketManager::mailboxLevel(MailboxTable table) const {
-    const MailboxAck& a = mailboxAck_[int(table)];
-    quint64 level = a.handled;
-    for (quint64 id : a.held)
-        if (id - 1 < level) level = id - 1;
-    return level;
-}
-
-void SocketManager::kickMailboxAck() {
-    constexpr int kMailboxAckMs = 300;
-    if (mailboxAckInFlight_ || !sessionReady || mailboxAckBlocked_) return;
-
-    bool due = false;
-    for (MailboxTable t : { MailboxTable::Messages, MailboxTable::Controls })
-        if (mailboxLevel(t) > mailboxAck_[int(t)].acked) due = true;
-    if (!due) return;
-
-    // At most every kMailboxAckMs, the rest waiting for the one after it.
-    const qint64 since = mailboxAckSince_.isValid() ? mailboxAckSince_.elapsed() : kMailboxAckMs;
-    if (since >= kMailboxAckMs) {
-        sendMailboxAck();
-        return;
-    }
-
-    if (!mailboxAckTimer_) {
-        mailboxAckTimer_ = new QTimer(this);
-        mailboxAckTimer_->setSingleShot(true);
-        connect(mailboxAckTimer_, &QTimer::timeout, this, &SocketManager::kickMailboxAck);
-    }
-    if (!mailboxAckTimer_->isActive()) mailboxAckTimer_->start(int(kMailboxAckMs - since));
-}
-
-void SocketManager::sendMailboxAck() {
-    const quint64 messages = mailboxLevel(MailboxTable::Messages);
-    const quint64 controls = mailboxLevel(MailboxTable::Controls);
-    const quint64 generation = connectionGeneration_;
-    mailboxAckInFlight_ = true;
-
-    // Told only once what the handled frames changed is on disk: a row the
-    // server has deleted is not sent again, and a ratchet step, or a message,
-    // still in memory when the app ends would be lost with it. The session
-    // files go first, then the histories, each on the thread that writes them.
-    DmSessionStore::whenDurable(this, [this, generation, messages, controls](bool sessionsOk) {
-        DmHistoryStore::whenDurable(this, [this, generation, messages, controls, sessionsOk](bool historyOk) {
-            // The connection it was for has gone: its rows stay, and come again at the next sign-in.
-            if (generation != connectionGeneration_) return;
-            mailboxAckInFlight_ = false;
-
-            // Nothing is told of what could not be written: it is handled again from the server's copy next time.
-            if (!sessionsOk || !historyOk) {
-                qWarning() << "Not acknowledging the mailbox: what it held could not be written";
-                return;
-            }
-
-            QJsonObject ack;
-            if (messages > mailboxAck_[int(MailboxTable::Messages)].acked) ack["messages"] = QString::number(messages);
-            if (controls > mailboxAck_[int(MailboxTable::Controls)].acked) ack["controls"] = QString::number(controls);
-            if (!ack.isEmpty() && sendRequest(MAGIC_DM_MAILBOX_ACK, ack)) {
-                mailboxAck_[int(MailboxTable::Messages)].acked = std::max(mailboxAck_[int(MailboxTable::Messages)].acked, messages);
-                mailboxAck_[int(MailboxTable::Controls)].acked = std::max(mailboxAck_[int(MailboxTable::Controls)].acked, controls);
-                mailboxAckSince_.restart();
-            }
-
-            // More came while this waited.
-            kickMailboxAck();
-        });
-    });
-}
-
-void SocketManager::resetMailboxAck() {
-    mailboxAck_[0] = MailboxAck();
-    mailboxAck_[1] = MailboxAck();
-    currentMailbox_ = MailboxMark();
-    mailboxAckInFlight_ = false;
-    dmIdentityOpen_ = false;
-    mailboxAckBlocked_ = false;
-    mailboxAckSince_.invalidate();
-    if (mailboxAckTimer_) mailboxAckTimer_->stop();
 }
 
 bool SocketManager::isConnected() const {
@@ -2362,39 +2190,6 @@ void SocketManager::sendSeedPhraseRecoveryRequest(
     pendingRecoveryAccountId   = accountId;
     pendingRecoveryNewPassword = newPassword;
     pendingRecoveryPhrase      = phrase;
-}
-
-void SocketManager::sendUserManagementAction(const QString& action, quint64 userId, const QString& roleId) {
-    if (!isConnected()) return;
-
-    QJsonObject obj;
-    obj["action"] = action;
-    obj["userId"] = QString::number(userId);
-    if (!roleId.isEmpty()) obj["roleId"] = roleId;
-    sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendTimeout(quint64 userId, int seconds, const QString& reason) {
-    if (!isConnected()) return;
-
-    QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", QString::number(userId)}, {"seconds", seconds} };
-    if (!reason.isEmpty()) obj["reason"] = reason;
-    sendSecureRequest(MAGIC_USER_MGMT_ACTION, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendInvitePause(const QJsonObject& body) {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_INVITE_PAUSE, QJsonDocument(body).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendInvitePauseGet() {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_INVITE_PAUSE_GET, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendInviteList() {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_INVITE_LIST, QJsonDocument(QJsonObject()).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendPlexusRequest(quint32 magic, const QJsonObject& body) {
@@ -2458,26 +2253,6 @@ bool SocketManager::sendHubRequest(quint32 magic, const QJsonObject& body) {
     }
 }
 
-void SocketManager::sendInviteRevoke(const QString& code) {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_INVITE_REVOKE, QJsonDocument(QJsonObject{ {"code", code} }).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendRoleManage(const QJsonObject& body) {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_ROLE_MANAGE, QJsonDocument(body).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendInviteCreate(int hours) {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_INVITE_CREATE, QJsonDocument(QJsonObject{ {"hours", hours} }).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendAuditLogRequest(const QJsonObject& query) {
-    if (!isConnected()) return;
-    sendSecureRequest(MAGIC_AUDIT_LOG_REQUEST, QJsonDocument(query).toJson(QJsonDocument::Compact));
-}
-
 void SocketManager::forgetServerIdentity(const QString &serverId) {
     // The accounts known for it go with it: the user chose to start over
     // with this server.
@@ -2486,27 +2261,8 @@ void SocketManager::forgetServerIdentity(const QString &serverId) {
     trustStore.forget(serverId);
 }
 
-void SocketManager::sendTypingStatus(const QString& channelId, bool isTyping) {
-    if (!isConnected() || !sessionReady) return;
-    QJsonObject obj;
-    obj["channelId"] = channelId;
-    sendSecureRequest(isTyping ? MAGIC_TYPING_START : MAGIC_TYPING_STOP, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendViewing(quint64 channelId) {
-    if (!isConnected() || !sessionReady) return;
-    sendSecureRequest(MAGIC_VIEWING, QJsonDocument(QJsonObject{ {"channelId", QString::number(channelId)} })
-                                         .toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendChannelViewers(quint64 channelId) {
-    if (!isConnected() || !sessionReady) return;
-    sendSecureRequest(MAGIC_CHANNEL_VIEWERS, QJsonDocument(QJsonObject{ {"channelId", QString::number(channelId)} })
-                                                 .toJson(QJsonDocument::Compact));
-}
-
 void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset) {
-    if (!isConnected() || !sessionReady) return;
+    if (!canSend()) return;
 
     if (!loggedIn_) {
         // Registration leaves the connection open but unauthenticated, and the
@@ -2537,7 +2293,7 @@ void SocketManager::takeDeviceNonce(const QJsonObject& answer) {
 bool SocketManager::sendDeviceHello(const QString& deviceId, const QByteArray& devicePublicKey, const QByteArray& signature) {
     // After a login only: the server names devices of accounts, and a
     // registration's connection has none yet.
-    if (!isConnected() || !sessionReady || !loggedIn_ || deviceNonce_.isEmpty() || helloInFlight_) return false;
+    if (!canSend() || !loggedIn_ || deviceNonce_.isEmpty() || helloInFlight_) return false;
 
     // One HELLO at a time. The nonce stays until its answer comes, which hands out the next
     // (or, refused before the nonce was spent, the same one again).
@@ -2553,7 +2309,7 @@ bool SocketManager::sendDeviceHello(const QString& deviceId, const QByteArray& d
 }
 
 void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QStringList& removed, const QByteArray& admit) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    if (!canSend() || !loggedIn_) return;
     QJsonObject obj = list;
     if (!removed.isEmpty()) obj["removed"] = QJsonArray::fromStringList(removed);
     if (!admit.isEmpty()) obj["admit"] = QString::fromLatin1(admit.toBase64());
@@ -2561,7 +2317,7 @@ void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QString
 }
 
 bool SocketManager::requestDeviceList(const QString& peerKey) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    if (!canSend() || !loggedIn_) return false;
     QJsonObject obj;
     if (!addressFetch(obj, peerKey)) return false;
     sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -2569,18 +2325,18 @@ bool SocketManager::requestDeviceList(const QString& peerKey) {
 }
 
 void SocketManager::sendLinkWait(const QString& sid, const QString& platform) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    if (!canSend() || !loggedIn_) return;
     sendSecureRequest(MAGIC_LINK_WAIT, QJsonDocument(QJsonObject{ {"sid", sid}, {"platform", platform} })
                                            .toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendLinkJoin() {
-    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    if (!canSend() || !loggedIn_) return;
     sendSecureRequest(MAGIC_LINK_JOIN, QByteArrayLiteral("{}"));
 }
 
 void SocketManager::sendLinkMessage(const QByteArray& payload, int ack) {
-    if (!isConnected() || !sessionReady || !loggedIn_ || (payload.isEmpty() && ack <= 0)) return;
+    if (!canSend() || !loggedIn_ || (payload.isEmpty() && ack <= 0)) return;
     QJsonObject obj;
     if (!payload.isEmpty()) obj["payload"] = QString::fromLatin1(payload.toBase64());
     if (ack > 0) obj["ack"] = ack;
@@ -2588,7 +2344,7 @@ void SocketManager::sendLinkMessage(const QByteArray& payload, int ack) {
 }
 
 void SocketManager::sendLinkEnd(const QString& reason) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return;
+    if (!canSend() || !loggedIn_) return;
     QJsonObject obj;
     if (!reason.isEmpty()) obj["reason"] = reason;
     sendSecureRequest(MAGIC_LINK_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -2596,21 +2352,21 @@ void SocketManager::sendLinkEnd(const QString& reason) {
 
 bool SocketManager::sendSyncFrame(quint32 magic, const QJsonObject& obj) {
     if (magic < MAGIC_SYNC_APPEND || magic > MAGIC_SYNC_PEER_END) return false;
-    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    if (!canSend() || !loggedIn_) return false;
     sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
 bool SocketManager::sendKeyLogFrame(quint32 magic, const QJsonObject& obj) {
     if (magic != MAGIC_KEYLOG_HEAD && magic != MAGIC_KEYLOG_CONSISTENCY) return false;
-    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    if (!canSend() || !loggedIn_) return false;
     sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
 void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
                                    const QVector<PrekeyService::OneTimePrekey>& opks, bool replace) {
-    if (!isConnected() || !sessionReady) return;
+    if (!canSend()) return;
 
     if (!loggedIn_) {
         qDebug() << "Not uploading prekeys yet: no login on this connection";
@@ -2710,7 +2466,7 @@ bool SocketManager::addressFetch(QJsonObject& obj, const QString& peerKey) const
 }
 
 bool SocketManager::sendDmEnvelope(const QJsonObject& envelope, bool edit) {
-    if (!isConnected() || !sessionReady) return false;
+    if (!canSend()) return false;
 
     // To someone on a linked server: the userId and their server, with the send id DmMessageController put in.
     QJsonObject frame = envelope;
@@ -2722,7 +2478,7 @@ bool SocketManager::sendDmEnvelope(const QJsonObject& envelope, bool edit) {
 }
 
 bool SocketManager::sendPlexusDmFrame(quint32 magic, const QJsonObject& body) {
-    if (!isConnected() || !sessionReady || !loggedIn_) return false;
+    if (!canSend() || !loggedIn_) return false;
 
     // Only a member's own Plexus DM frames: what a server says to a server never goes from here.
     switch (magic) {
@@ -2735,18 +2491,6 @@ bool SocketManager::sendPlexusDmFrame(quint32 magic, const QJsonObject& body) {
         default:
             return false;
     }
-}
-
-void SocketManager::sendDmMailboxPreference(bool enabled) {
-    if (!isConnected() || !sessionReady) return;
-    QJsonObject obj;
-    obj["enabled"] = enabled;
-    sendSecureRequest(MAGIC_DM_MAILBOX_PREF_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendPresence(const QJsonObject& fields) {
-    if (!isConnected() || !sessionReady) return;
-    sendSecureRequest(MAGIC_PRESENCE_SET, QJsonDocument(fields).toJson(QJsonDocument::Compact));
 }
 
 bool SocketManager::sendDmRequest(const QString& toUserId, const QString& toDeviceId, bool device,

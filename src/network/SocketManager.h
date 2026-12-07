@@ -12,11 +12,9 @@
 
 #include <functional>
 #include <optional>
-#include <set>
 
 #include <QTcpSocket>
 #include <QObject>
-#include <QElapsedTimer>
 #include <QList>
 #include <QSet>
 #include <QTimer>
@@ -27,6 +25,7 @@
 #include "src/shared/SecureLayer.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/EndpointResolver.h"
+#include "src/network/MailboxAcks.h"
 #include "src/model/Backoff.h"
 #include "src/store/ServerTrustStore.h"
 #include "src/crypto/DmRatchet.h"
@@ -61,9 +60,6 @@ namespace synapsys::network {
         /** @brief Closes the socket and wipes the session keys. */
         ~SocketManager();
 
-        /** @brief Sends a registration request. */
-        void sendRegister(const QString& username, const QString& password);
-
         /**
          * @brief The credential this session logged in with, for remembering the login.
          *
@@ -91,40 +87,8 @@ namespace synapsys::network {
         /** @brief Holds the frames received, in order, or lets them go on. */
         void holdFrames(bool hold);
 
-        /**
-         * @brief Keeps the frame being handled from being acknowledged until it is let go.
-         *
-         * Frames that came from the server's mailbox are acknowledged once they
-         * are handled, and the server then deletes them. One whose handling
-         * waits for the user (a request to talk) is not handled until the
-         * user has answered, and a crash before that must not lose it. Called
-         * from inside the handler of the frame, before anything is waited for.
-         *
-         * @return A token for releaseMailboxFrame(); 0 if the frame came from no mailbox.
-         */
-        quint64 holdMailboxFrame();
-
-        /** @brief The frame held by holdMailboxFrame() is handled now: it may be acknowledged. */
-        void releaseMailboxFrame(quint64 token);
-
-        /**
-         * @brief Hands a frame kept aside (MessageController's frames waiting for the linked servers) to
-         *        @p handle under its own mailbox mark, so a handler's holdMailboxFrame() holds that frame.
-         * @param token What holdMailboxFrame() returned when it was kept aside; 0 for a frame from no mailbox.
-         * @return Whether a handler held it: then the handler lets it go, and the token must not be released.
-         */
-        bool replayMailboxFrame(quint64 token, const std::function<void()>& handle);
-
-        /**
-         * @brief Says whether the DM identity is open, which decides if mailbox frames count as handled.
-         *
-         * Without it a message, request or control frame is a no-op, and
-         * acknowledging it would have the server delete what was never
-         * read. Cleared with the connection.
-         *
-         * @param open true once the identity is installed.
-         */
-        void setDmIdentityOpen(bool open) { dmIdentityOpen_ = open; }
+        /** @return The mailbox acknowledgements of this connection. */
+        MailboxAcks& mailbox() { return mailbox_; }
 
         /** @brief Shortens how long a connected server may stay silent before the sign-in is through. */
         void setSetupSilenceMs(int milliseconds) { setupTimer_->setInterval(milliseconds); }
@@ -132,18 +96,11 @@ namespace synapsys::network {
         /** @brief Encrypts a body and writes it as one frame. */
         void sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 layerFlags = LAYER_AEAD);
 
-        /**
-         * @brief Encrypts a body that is already an object and writes it as one frame.
-         *
-         * For large bodies, such as attachment chunks, which would otherwise be
-         * serialised, parsed and serialised again. Unlike sendSecureRequest(), a
-         * refused send is only reported to the caller.
-         *
-         * @param magic The protocol identifier for the frame.
-         * @param body The body to encrypt.
-         * @return false if there is no session to send it on.
-         */
+        /** @brief Encrypts an object body as one frame; unlike sendSecureRequest(), a refusal is only returned. @return false without a ready session. */
         bool sendRequest(quint32 magic, const QJsonObject& body);
+
+        /** @return Whether a frame can go now: connected, and the session key is ready. */
+        bool canSend() const { return isConnected() && sessionReady; }
 
         /**
          * @brief Connects, runs the handshake, and then does @p action.
@@ -252,21 +209,6 @@ namespace synapsys::network {
             const QString& newPassword
         );
 
-        /** @brief Sends a moderation or administration action. */
-        void sendUserManagementAction(const QString& action, quint64 userId, const QString& roleId = {});
-
-        /** @brief Times a member out. @p reason: Why, for the audit log; left out when empty. */
-        void sendTimeout(quint64 userId, int seconds, const QString& reason);
-
-        /** @brief Pauses or resumes invites: {action: pause, minutes} or {action: resume}. */
-        void sendInvitePause(const QJsonObject& body);
-
-        /** @brief Asks whether invites are paused. */
-        void sendInvitePauseGet();
-
-        /** @brief Asks for the invite codes still waiting. */
-        void sendInviteList();
-
         /** @brief Sends a request of Server Settings › Plexus. */
         void sendPlexusRequest(quint32 magic, const QJsonObject& body);
 
@@ -289,32 +231,11 @@ namespace synapsys::network {
         /** @return The fingerprint (64 hex) of a remote peer's server; empty for a local peer or an unknown server. */
         QString fingerprintOfPeer(const QString& peerKey) const;
 
-        /** @brief Withdraws an invite code nobody has used. */
-        void sendInviteRevoke(const QString& code);
-
-        /** @brief Sends a role change: create, update, delete or reorder. */
-        void sendRoleManage(const QJsonObject& body);
-
-        /** @brief Asks for a fresh single-use invite code. */
-        void sendInviteCreate(int hours);
-
-        /** @brief Asks for a page of the audit log. @p query: {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST. */
-        void sendAuditLogRequest(const QJsonObject& query);
-
         /** @brief Answers the prompt raised by newServerIdentityDiscovered(). */
         bool confirmNewServerIdentity(const QString& serverId, bool trust);
 
         /** @brief Drops a server's pinned identity key. */
         void forgetServerIdentity(const QString& serverId);
-
-        /** @brief Tells the server whether the user is typing. */
-        void sendTypingStatus(const QString& channelId, bool isTyping);
-
-        /** @brief Tells the server which channel this session shows, for the typing notices sent there. */
-        void sendViewing(quint64 channelId);
-
-        /** @brief Asks who can see a channel, for the members list beside it. */
-        void sendChannelViewers(quint64 channelId);
 
         /** @brief Uploads both halves of this account's DM identity. */
         void uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QByteArray& signPublicKey, bool reset = false);
@@ -339,9 +260,6 @@ namespace synapsys::network {
 
         /** @return The nonce this connection's next DEVICE_HELLO signs (32 bytes), or empty when none is held. */
         QByteArray deviceNonce() const { return deviceNonce_; }
-
-        /** @return The account this connection logged in to, as its decimal id; empty before a login. */
-        QString loggedInUserId() const { return loggedInUserId_; }
 
         /** @brief Publishes the account's signed device list. */
         void sendDeviceListPublish(const QJsonObject& list, const QStringList& removed = {},
@@ -386,12 +304,6 @@ namespace synapsys::network {
 
         /** @brief Sends one sealed direct message, or an edit, in the protocol-54 shape. */
         bool sendDmEnvelope(const QJsonObject& envelope, bool edit = false);
-
-        /** @brief Sets whether the server holds direct messages while offline. */
-        void sendDmMailboxPreference(bool enabled);
-
-        /** @brief Tells the server what this account shows of itself; see Presence.h. */
-        void sendPresence(const QJsonObject& fields);
 
         /**
          * @brief Asks one device of a user to open a DM session.
@@ -566,9 +478,6 @@ namespace synapsys::network {
         /** @brief A request about the Apoptosis Code was answered. @p error: What went wrong, translated; empty when ok. */
         void apoptosisAnswered(bool ok, const QString& error);
 
-        /** @brief The server reported how many one-time prekeys are left. */
-        void prekeyCountReceived(int count);
-
         /**
          * @brief A retry is scheduled.
          *
@@ -598,6 +507,9 @@ namespace synapsys::network {
         /** @brief Each password's login credential, derived on a worker (Argon2id); @p done on @p context's thread, wiped after. */
         void credentialsFor(const QStringList& passwords, QObject* context,
                             std::function<void(QStringList)> done) const;
+
+        /** @brief Sends a registration request. */
+        void sendRegister(const QString& username, const QString& password);
 
         /** @brief Completes the handshake once the server is known and trusted: requests may flow, and the pending action is taken. */
         void finishHandshake();
@@ -736,9 +648,6 @@ namespace synapsys::network {
         /** @brief New password for the seed-phrase recovery, as typed, until the challenge arrives. */
         QString    pendingRecoveryNewPassword;
 
-        /** @brief Key derived from the seed phrase, used to sign the challenge. */
-        QByteArray pendingRecoveryPrivKey;
-
         /** @brief The phrase to derive the recovery key from once the challenge brings its salt. */
         QStringList pendingRecoveryPhrase;
 
@@ -780,9 +689,6 @@ namespace synapsys::network {
 
         /** @brief A DEVICE_HELLO went and its answer has not come: no second one signs the same nonce. */
         bool helloInFlight_ = false;
-
-        /** @brief The account the login answer named, as its decimal id. */
-        QString loggedInUserId_;
 
         /** @brief Keeps a device nonce from a login or HELLO answer; anything not 32 bytes is no nonce. */
         void takeDeviceNonce(const QJsonObject& answer);
@@ -958,55 +864,7 @@ namespace synapsys::network {
         /** @brief Frames wait in the queue, undrained; see holdFrames(). */
         bool framesHeld_ = false;
 
-        /** @brief Which mailbox table a frame's row was in. */
-        enum class MailboxTable { Messages = 0, Controls = 1 };
-
-        /** @brief The mailbox row a frame came from; id 0 for a frame that came from none. */
-        struct MailboxMark {
-            MailboxTable table = MailboxTable::Messages;
-            quint64 id = 0;
-        };
-
-        /** @brief What of one mailbox table is handled and acknowledged on this connection. */
-        struct MailboxAck {
-            quint64 handled = 0;      ///< The highest id handled.
-            quint64 acked = 0;        ///< The highest id the server was told of.
-            QSet<quint64> held;       ///< Ids not yet handled for good; see holdMailboxFrame().
-            std::set<quint64> seen;   ///< Ids handled on this connection, the newest kMailboxSeenIds.
-        };
-
-        /** @return The row a frame came from, read from its body; id 0 if it came from none or says so wrongly. */
-        static MailboxMark mailboxMarkOf(quint32 magic, const QByteArray& body);
-
-        /** @brief The frame being handled has been; it counts towards the next acknowledgement. */
-        void noteMailboxHandled(const MailboxMark& mark);
-
-        /** @return The highest id of a table that may be acknowledged: handled, and below every one held. */
-        quint64 mailboxLevel(MailboxTable table) const;
-
-        /** @brief Acknowledges what is handled, now or at most every kMailboxAckMs. */
-        void kickMailboxAck();
-
-        /** @brief Waits until what the handled frames changed is on disk, then tells the server. */
-        void sendMailboxAck();
-
-        /** @brief Forgets what was handled on the connection that ended. */
-        void resetMailboxAck();
-
-        MailboxAck mailboxAck_[2];
-
-        /** @brief The DM identity is installed on this connection; see setDmIdentityOpen(). */
-        bool dmIdentityOpen_ = false;
-
-        /** @brief A mailbox frame came with no identity: nothing more is acknowledged on this connection. */
-        bool mailboxAckBlocked_ = false;
-        MailboxMark currentMailbox_;
-
-        /** @brief holdMailboxFrame() was called during replayMailboxFrame(). */
-        bool replayHeld_ = false;
-        bool mailboxAckInFlight_ = false;
-        QElapsedTimer mailboxAckSince_;
-        QTimer* mailboxAckTimer_ = nullptr;
+        MailboxAcks mailbox_{ *this };
 
         /** @brief Queues a decoded frame and schedules a drain if needed. */
         bool queueFrame(quint32 magic, const QByteArray& body);

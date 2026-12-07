@@ -90,7 +90,7 @@ void ChannelViewersController::ask() {
 
     // The list stays as it is until the answer comes.
     inFlight_.insert(open);
-    socketManager_->sendChannelViewers(open);
+    socketManager_->sendRequest(MAGIC_CHANNEL_VIEWERS, { { "channelId", QString::number(open) } });
 }
 
 void ChannelViewersController::askLater() {

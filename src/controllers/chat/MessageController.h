@@ -157,12 +157,11 @@ namespace synapsys::controller {
 
         /**
          * @brief What frames from linked servers need, set by whoever owns the socket and the key log.
-         * @param hold Holds the mailbox frame being handled (SocketManager::holdMailboxFrame), for one that waits.
-         * @param release Lets it go (SocketManager::releaseMailboxFrame).
+         * @param hold Holds the mailbox frame being handled (MailboxAcks::hold), for one that waits.
+         * @param release Lets it go (MailboxAcks::release).
          * @param askPeers Asks for the linked servers (MAGIC_PLEXUS_PEERS_FETCH).
          * @param checkProofs Checks an answer's proofs under a linked server's key (KeyLogController::takeRemote).
-         * @param replay Reads a kept frame again under its own mailbox mark; whether a handler held it
-         *        (SocketManager::replayMailboxFrame).
+         * @param replay Reads a kept frame again under its own mailbox mark; whether a handler held it (MailboxAcks::replay).
          */
         void setPlexusHooks(std::function<quint64()> hold, std::function<void(quint64)> release,
                             std::function<void()> askPeers,

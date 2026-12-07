@@ -951,9 +951,9 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
     // about twice. Its frame is still held, if the first one is.
     if (const auto held = pendingIncomingDmRequests_.find(fromUserId);
         held != pendingIncomingDmRequests_.end() && held->ephemeralPublicKey == r.ephemeralPublicKey) {
-        const quint64 again = socketManager_->holdMailboxFrame();
+        const quint64 again = socketManager_->mailbox().hold();
         if (again != 0) {
-            socketManager_->releaseMailboxFrame(held->mailboxToken == again ? 0 : held->mailboxToken);
+            socketManager_->mailbox().release(held->mailboxToken == again ? 0 : held->mailboxToken);
             held->mailboxToken = again;
         }
         qInfo() << "DM request from" << fromUserId << "came again while held; not asked twice";
@@ -968,7 +968,7 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
     finishRequest(fromUserId);
 
     // Not acknowledged to the server until it is answered: a request lost to a crash while it waits is lost for good.
-    pending.mailboxToken = socketManager_->holdMailboxFrame();
+    pending.mailboxToken = socketManager_->mailbox().hold();
     pendingIncomingDmRequests_[fromUserId] = pending;
 
     // Answered on another device of one's own already: that answer is this one's.
@@ -1304,7 +1304,7 @@ void DmSessionController::onDmIdentityReceived(
 
     // Answered from here on, whichever way it goes: its frame may be acknowledged.
     rememberAnswered(p.ephemeralPublicKey);
-    const QScopeGuard letGo([this, token = p.mailboxToken] { socketManager_->releaseMailboxFrame(token); });
+    const QScopeGuard letGo([this, token = p.mailboxToken] { socketManager_->mailbox().release(token); });
 
     // A new conversation in place of one there was: the old one's sessions go.
     if (!p.silent) DmSessionStore::removeAll(session_->dmAccountId(), peerKey);
@@ -1367,7 +1367,7 @@ void DmSessionController::finishRequest(const QString& peerKey) {
     const quint64 token = it->mailboxToken;
     rememberAnswered(it->ephemeralPublicKey);
     pendingIncomingDmRequests_.erase(it);
-    socketManager_->releaseMailboxFrame(token);
+    socketManager_->mailbox().release(token);
 }
 
 crypto::DmAddress DmSessionController::here(const QString& peerKey) const {
@@ -1557,7 +1557,7 @@ void DmSessionController::onDmSessionEndNoticed(const QString& fromUserId) {
             if (asking) {
                 const PendingIncomingDmRequest p = pendingIncomingDmRequests_.take(fromUserId);
                 rememberAnswered(p.ephemeralPublicKey);
-                socketManager_->releaseMailboxFrame(p.mailboxToken);
+                socketManager_->mailbox().release(p.mailboxToken);
 
                 // Its question, if it is up, goes too: nothing is left to answer.
                 prompts_->withdrawDmRequestQuestion(dmnames::shown(fromUserId, uiController_->getUsersTreeModel()));
