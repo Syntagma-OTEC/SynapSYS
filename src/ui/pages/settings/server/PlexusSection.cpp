@@ -12,7 +12,6 @@
 #include "src/network/wire/PlexusFormat.h"
 #include "src/model/PeerRef.h"
 #include "src/prefs/DateTimeFormat.h"
-#include "src/content/TextSanitize.h"
 #include "src/ui/base/Style.h"
 
 #include <algorithm>
@@ -25,7 +24,6 @@
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
-#include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPainter>
@@ -77,14 +75,6 @@ namespace {
     constexpr int kShortGroups = 3;
     constexpr int kOwnGroups = 8;
 
-    /** @brief What is kept of the server's words: a link's name, its address, its last error, a feature. */
-    constexpr qsizetype kErrorMax = 200;
-    constexpr qsizetype kFeatureMax = 32;
-    constexpr int kFeaturesMax = 16;
-
-    /** @brief The most links and blocked servers shown: the server's hard cap. */
-    constexpr int kLinksShown = 256;
-
     /** @brief How long Copy says Copied. */
     constexpr int kCopiedMs = 1500;
 
@@ -96,50 +86,6 @@ namespace {
         if (before == copied) return;
         shows->setText(copied);
         QTimer::singleShot(kCopiedMs, shows, [shows, before] { shows->setText(before); });
-    }
-
-    /** @return The server's text as it is shown: no controls, at most @p max code points. */
-    QString clean(const QString& text, qsizetype max) {
-        return synapsys::text::leftCodePoints(synapsys::text::withoutControls(text), max).trimmed();
-    }
-
-    /**
-     * @return A time the server sent, as ms since the epoch: a number of ms or of seconds, a string of either,
-     *         or an ISO date; 0 for none.
-     */
-    qint64 msFrom(const QJsonValue& value) {
-        qint64 n = 0;
-        if (value.isDouble()) n = static_cast<qint64>(value.toDouble());
-        else if (value.isString()) {
-            bool ok = false;
-            n = value.toString().toLongLong(&ok);
-            if (!ok) {
-                const QDateTime when = QDateTime::fromString(value.toString(), Qt::ISODate);
-                return when.isValid() ? when.toMSecsSinceEpoch() : 0;
-            }
-        }
-        if (n <= 0) return 0;
-
-        // Seconds rather than ms: before the year 5000 in seconds is before 1973 in ms.
-        return n < 100000000000LL ? n * 1000 : n;
-    }
-
-    /** @return A state as the server names it, in any case or spelling: "keyChanged", "key_changed", "KeyChanged". */
-    PlexusSection::State stateNamed(const QString& name) {
-        QString letters;
-        for (const QChar c : name)
-            if (c.isLetter()) letters.append(c.toLower());
-
-        using State = PlexusSection::State;
-        if (letters == QLatin1String("up")) return State::Up;
-        if (letters == QLatin1String("unreachable") || letters == QLatin1String("down") || letters == QLatin1String("failed")
-            || letters == QLatin1String("backoff")) return State::Unreachable;
-        if (letters == QLatin1String("keychanged")) return State::KeyChanged;
-        if (letters == QLatin1String("paused") || letters == QLatin1String("autopaused")) return State::Paused;
-        if (letters == QLatin1String("blocked")) return State::Blocked;
-        if (letters == QLatin1String("waiting") || letters == QLatin1String("waitingforpeer") || letters == QLatin1String("pending"))
-            return State::Waiting;
-        return State::Connecting;
     }
 
     /** @return A label of plain text with an object name for the style sheet. */
@@ -313,7 +259,7 @@ void PlexusSection::buildOwnCard(QVBoxLayout* column) {
     names->addWidget(ownName_);
     top->addLayout(names, 1);
     copy_ = rowButton(QString(), "plexusAction", ownCard_);
-    connect(copy_, &QPushButton::clicked, this, [this] { if (!ownFingerprint_.isEmpty()) copyWithFeedback(copy_, ownFingerprint_); });
+    connect(copy_, &QPushButton::clicked, this, [this] { if (!list_.ownFingerprint.isEmpty()) copyWithFeedback(copy_, list_.ownFingerprint); });
     top->addWidget(copy_, 0, Qt::AlignVCenter);
     v->addLayout(top);
 
@@ -678,12 +624,9 @@ void PlexusSection::setAllowed(bool allowed) {
 
     // Not for this viewer any more: nothing of the list stays.
     if (!allowed) {
-        links_.clear();
-        blocked_.clear();
-        blockedUsers_.clear();
+        list_ = {};
         if (userBlockDialog_) userBlockDialog_->reject();
         if (serverBlockDialog_) serverBlockDialog_->reject();
-        ownFingerprint_.clear();
         loaded_ = false;
         stale_ = true;
         refresh();
@@ -731,10 +674,10 @@ void PlexusSection::add() {
     if (linkNamed(alias)) return showAddError(0, errorText(QStringLiteral("ALIAS_TAKEN")));
     if (!plexus::plausibleAddress(address)) return showAddError(1, errorText(QStringLiteral("ADDRESS_INVALID")));
     if (fingerprint.isEmpty()) return showAddError(2, errorText(QStringLiteral("FINGERPRINT_INVALID")));
-    if (fingerprint == plexus::fingerprintWire(ownFingerprint_)) return showAddError(2, errorText(QStringLiteral("OWN_SERVER")));
-    for (const Link& link : std::as_const(links_))
+    if (fingerprint == plexus::fingerprintWire(list_.ownFingerprint)) return showAddError(2, errorText(QStringLiteral("OWN_SERVER")));
+    for (const Link& link : std::as_const(list_.links))
         if (plexus::fingerprintWire(link.fingerprint) == fingerprint) return showAddError(2, errorText(QStringLiteral("ALREADY_LINKED")));
-    for (const BlockedServer& server : std::as_const(blocked_))
+    for (const BlockedServer& server : std::as_const(list_.blockedServers))
         if (plexus::fingerprintWire(server.fingerprint) == fingerprint) return showAddError(2, errorText(QStringLiteral("BLOCKED")));
 
     showAddError(-1, QString());
@@ -773,70 +716,7 @@ void PlexusSection::onList(const QJsonObject& obj) {
     } else {
         lastFetchError_.clear();
         loaded_ = true;
-        ownFingerprint_ = plexus::fingerprintWire(obj.value("ownFingerprint").toString());
-        maxLinks_ = std::clamp(obj.value("max").toInt(), 0, kLinksShown);
-
-        // Every text as the server sent it is someone's typing or the network's: cleaned, never markup.
-        links_.clear();
-        const QJsonArray links = obj.value("links").toArray();
-        for (const QJsonValue& value : links) {
-            if (links_.size() >= kLinksShown) break;
-            const QJsonObject o = value.toObject();
-
-            Link link;
-            link.alias = clean(o.value("alias").toString(), plexus::kAliasMaxLength);
-            if (link.alias.isEmpty()) continue;
-            link.address = clean(o.value("address").toString(), plexus::kAddressMaxLength);
-            link.fingerprint = o.value("fingerprint").toString();
-            link.pendingFingerprint = o.value("pendingFingerprint").toString();
-            link.lastError = clean(o.value("lastError").toString(), kErrorMax);
-            for (const QJsonValue& f : o.value("features").toArray()) {
-                const QString feature = clean(f.toString(), kFeatureMax);
-                if (!feature.isEmpty() && link.features.size() < kFeaturesMax) link.features.append(feature);
-            }
-            link.sinceMs = msFrom(o.value("since"));
-            link.queued = std::max<qint64>(0, static_cast<qint64>(o.value("queued").toDouble()));
-
-            // The oldest item's time; an age instead, when it is too small to be a time.
-            const qint64 oldest = static_cast<qint64>(o.value("oldestQueuedMs").toDouble());
-            link.oldestQueuedMs = oldest <= 0 ? 0 : oldest < 100000000000LL ? QDateTime::currentMSecsSinceEpoch() - oldest : oldest;
-
-            // Blocked and a changed key say the most; then paused, by hand or by the limits; then the connection.
-            link.state = stateNamed(o.value("state").toString());
-            link.autoPaused = o.value("autoPaused").toBool();
-            if (link.state != State::Blocked && link.state != State::KeyChanged && (o.value("paused").toBool() || link.autoPaused))
-                link.state = State::Paused;
-            links_.append(link);
-        }
-
-        blocked_.clear();
-        const QJsonArray blocked = obj.value("blockedServers").toArray();
-        for (const QJsonValue& value : blocked) {
-            if (blocked_.size() >= kLinksShown) break;
-            const QJsonObject o = value.toObject();
-            BlockedServer server;
-            server.fingerprint = o.value("fingerprint").toString();
-            if (plexus::fingerprintHex(server.fingerprint).isEmpty()) continue;
-            server.alias = clean(o.value("alias").toString(), plexus::kAliasMaxLength);
-            server.sinceMs = msFrom(o.value("since"));
-            blocked_.append(server);
-        }
-
-        // The remote users this server's operator blocked: every text the server's, cleaned.
-        blockedUsers_.clear();
-        const QJsonArray users = obj.value("blockedUsers").toArray();
-        for (const QJsonValue& value : users) {
-            if (blockedUsers_.size() >= kLinksShown * 4) break;
-            const QJsonObject o = value.toObject();
-            BlockedUser user;
-            user.fingerprint = o.value("fingerprint").toString();
-            user.userId = o.value("userId").toString();
-            if (plexus::fingerprintHex(user.fingerprint).isEmpty() || !synapsys::model::ids::isUserId(user.userId)) continue;
-            user.alias = clean(o.value("alias").toString(), plexus::kAliasMaxLength);
-            user.name = clean(o.value("name").toString(), 32);
-            user.sinceMs = msFrom(o.value("since"));
-            blockedUsers_.append(user);
-        }
+        list_ = plexus::readLinkList(obj);
 
         // Asked about meanwhile and not seen yet: the answer comes on its own, as every answer does.
         refresh();
@@ -925,7 +805,7 @@ QString PlexusSection::errorText(const QString& code) const {
     if (code == QLatin1String("FINGERPRINT_INVALID"))  return tr("error.plexusFingerprintInvalid");
     if (code == QLatin1String("OWN_SERVER"))           return tr("error.plexusOwnServer");
     if (code == QLatin1String("ALREADY_LINKED"))       return tr("error.plexusAlreadyLinked");
-    if (code == QLatin1String("TOO_MANY_LINKS"))       return tr("error.plexusTooManyLinks").arg(maxLinks_);
+    if (code == QLatin1String("TOO_MANY_LINKS"))       return tr("error.plexusTooManyLinks").arg(list_.max);
     if (code == QLatin1String("BLOCKED"))              return tr("error.plexusBlocked");
     if (code == QLatin1String("NOT_FOUND"))            return tr("error.plexusNotFound");
     if (code == QLatin1String("NOT_KEY_CHANGED"))      return tr("error.plexusNotKeyChanged");
@@ -965,7 +845,7 @@ void PlexusSection::openUserBlock() {
 
     // The links by name; the person by a name their server sent here, or #id.
     QStringList aliases;
-    for (const Link& link : std::as_const(links_)) aliases << link.alias;
+    for (const Link& link : std::as_const(list_.links)) aliases << link.alias;
     auto* dialog = new PlexusUserBlockDialog(aliases);
     userBlockDialog_ = dialog;
     blockPending_ = false;
@@ -1011,11 +891,11 @@ void PlexusSection::onConnectionEnded() {
 
 QString PlexusSection::countText() const {
     if (!loaded_ || !allowed_) return {};
-    return tr("label.plexusCount").arg(QString::number(links_.size()), QString::number(maxLinks_));
+    return tr("label.plexusCount").arg(QString::number(list_.links.size()), QString::number(list_.max));
 }
 
 const PlexusSection::Link* PlexusSection::linkNamed(const QString& alias) const {
-    for (const Link& link : links_)
+    for (const Link& link : list_.links)
         if (link.alias == alias) return &link;
     return nullptr;
 }
@@ -1201,8 +1081,8 @@ void PlexusSection::rebuildRows() {
     }
     rows_.clear();
 
-    for (int i = 0; i < links_.size(); ++i) {
-        Row row = makeRow(links_.at(i));
+    for (int i = 0; i < list_.links.size(); ++i) {
+        Row row = makeRow(list_.links.at(i));
         row.widget->setProperty("first", i == 0);
         rowsLayout_->addWidget(row.widget);
         rows_.append(row);
@@ -1218,17 +1098,17 @@ void PlexusSection::refresh() {
     else empty_->setText(loaded_ ? tr("label.plexusEmpty") : tr("label.plexusLoading"));
 
     // This server's fingerprint whole, in two lines of eight groups, once the server said it.
-    const QStringList groups = plexus::fingerprintGroups(ownFingerprint_);
-    ownFingerprintText_->setText(groups.isEmpty() ? plexus::fingerprintShown(ownFingerprint_)
+    const QStringList groups = plexus::fingerprintGroups(list_.ownFingerprint);
+    ownFingerprintText_->setText(groups.isEmpty() ? plexus::fingerprintShown(list_.ownFingerprint)
                                                   : groups.mid(0, kOwnGroups).join(QLatin1Char(' ')) + QLatin1Char('\n')
                                                         + groups.mid(kOwnGroups).join(QLatin1Char(' ')));
-    ownCard_->setVisible(!ownFingerprint_.isEmpty());
+    ownCard_->setVisible(!list_.ownFingerprint.isEmpty());
 
     // The blocked servers, then the blocked remote users: each with Unblock, "None" while there are none.
     synapsys::ui::clearLayout(blockedList_);
-    blockedHeading_->setText(tr("label.plexusBlockedHeading").arg(blocked_.size()).toUpper());
-    if (blocked_.isEmpty()) blockedList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", blockedPanel_));
-    for (const BlockedServer& server : std::as_const(blocked_)) {
+    blockedHeading_->setText(tr("label.plexusBlockedHeading").arg(list_.blockedServers.size()).toUpper());
+    if (list_.blockedServers.isEmpty()) blockedList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", blockedPanel_));
+    for (const BlockedServer& server : std::as_const(list_.blockedServers)) {
         const QString wire = plexus::fingerprintWire(server.fingerprint), cut = plexus::fingerprintShown(server.fingerprint, kShortGroups);
         QPushButton* unblock = blockedLine(blockedList_, blockedPanel_, server.alias.isEmpty() ? cut : server.alias,
                                            plexus::fingerprintShown(server.fingerprint), server.alias.isEmpty() ? QString() : cut, busyBlocked_.contains(wire));
@@ -1238,11 +1118,11 @@ void PlexusSection::refresh() {
         });
     }
     synapsys::ui::clearLayout(usersList_);
-    usersHeading_->setText(tr("label.plexusUsersHeading").arg(blockedUsers_.size()).toUpper());
-    userBlock_->setEnabled(loaded_ && !links_.isEmpty());
+    usersHeading_->setText(tr("label.plexusUsersHeading").arg(list_.blockedUsers.size()).toUpper());
+    userBlock_->setEnabled(loaded_ && !list_.links.isEmpty());
     serverBlock_->setEnabled(loaded_);
-    if (blockedUsers_.isEmpty()) usersList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", usersPanel_));
-    for (const BlockedUser& user : std::as_const(blockedUsers_)) {
+    if (list_.blockedUsers.isEmpty()) usersList_->addWidget(label(tr("label.plexusNone"), "plexusPanelText", usersPanel_));
+    for (const BlockedUser& user : std::as_const(list_.blockedUsers)) {
         const QString wire = plexus::fingerprintWire(user.fingerprint), busyKey = wire + QLatin1Char('/') + user.userId, userId = user.userId;
         QPushButton* unblock = blockedLine(usersList_, usersPanel_, blockedUserShown(user),
                                            blockedUserShown(user) + QLatin1Char('\n') + plexus::fingerprintShown(user.fingerprint), QString(), busyUsers_.contains(busyKey));
@@ -1316,8 +1196,8 @@ void PlexusSection::openServerBlock(const QString& alias) {
     if (!alias.isEmpty() && (!link || link->state == State::Blocked)) return;
 
     // What cannot be blocked from here: this server, and the servers blocked already.
-    QStringList refused{ plexus::fingerprintWire(ownFingerprint_) };
-    for (const BlockedServer& server : std::as_const(blocked_)) refused << plexus::fingerprintWire(server.fingerprint);
+    QStringList refused{ plexus::fingerprintWire(list_.ownFingerprint) };
+    for (const BlockedServer& server : std::as_const(list_.blockedServers)) refused << plexus::fingerprintWire(server.fingerprint);
 
     auto* dialog = new PlexusServerBlockDialog(alias, link ? link->fingerprint : QString(), refused);
     serverBlockDialog_ = dialog;

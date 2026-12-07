@@ -257,9 +257,7 @@ RemoteLinkOutcome remoteLinkOutcome(bool found, bool verified, const QByteArray&
                                     const QByteArray& signPublicKey) {
     if (!found) return RemoteLinkOutcome::NoKeys;
     if (!verified) return RemoteLinkOutcome::Failed;
-    ContactLink link;
-    link.identityFp = identityFp;
-    return identityMatches(link, dhPublicKey, signPublicKey) ? RemoteLinkOutcome::Match : RemoteLinkOutcome::KeyMismatch;
+    return identityMatches(identityFp, dhPublicKey, signPublicKey) ? RemoteLinkOutcome::Match : RemoteLinkOutcome::KeyMismatch;
 }
 
 // --- Decisions -----------------------------------------------------------------------
@@ -277,10 +275,10 @@ ServerCheck checkServer(const ContactLink& link, const QString& host, quint16 po
     return ServerCheck::Same;
 }
 
-bool identityMatches(const ContactLink& link, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
+bool identityMatches(const QByteArray& identityFp, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
     const QByteArray fetched = identityFingerprint(dhPublicKey, signPublicKey);
-    return fetched.size() == ContactLink::kFingerprintBytes && link.identityFp.size() == fetched.size()
-        && sodium_memcmp(fetched.constData(), link.identityFp.constData(), static_cast<size_t>(fetched.size())) == 0;
+    return fetched.size() == ContactLink::kFingerprintBytes && identityFp.size() == fetched.size()
+        && sodium_memcmp(fetched.constData(), identityFp.constData(), static_cast<size_t>(fetched.size())) == 0;
 }
 
 RequestGate gateRequest(bool verifiedOnly, bool pinnedVerified) {

@@ -1,6 +1,7 @@
 #include "ComposerController.h"
 #include "src/controllers/personal/NotesController.h"
 #include "src/controllers/sources/ChannelSource.h"
+#include "src/controllers/sources/DmNoteSources.h"
 #include "src/ui/base/Avatars.h"
 #include "src/model/Card.h"
 #include "src/media/ExpressionCatalog.h"
@@ -68,7 +69,8 @@ ComposerController::ComposerController(
       session_(session),
       prompts_(prompts),
       channelController_(channelController),
-      dmMessageController_(dmMessageController)
+      dmMessageController_(dmMessageController),
+      dms_(new DmMessageSource(session, dmMessageController, this))
 {
     Q_ASSERT(input_ && view_ && model_ && channel_);
     Q_ASSERT(uiController_);
@@ -416,7 +418,14 @@ quint64 ComposerController::channelId() const {
     return channel_();
 }
 
+void ComposerController::setNotes(NotesController* notes) {
+    notes_ = notes;
+    notebook_ = new NoteMessageSource(notes, this);
+}
+
 MessageSource* ComposerController::messages() const {
+    if (inNotebook()) return notebook_;
+    if (!dmPeer().isEmpty()) return dms_;
     const ChannelSource* source = sources_ ? sources_->current() : nullptr;
     return source ? source->messages() : nullptr;
 }
@@ -428,13 +437,12 @@ QString ComposerController::where() const {
 }
 
 QString ComposerController::uploadTarget() const {
-    if (!dmPeer().isEmpty()) return dmPeer();
     MessageSource* source = messages();
     return source ? source->uploadTarget() : QString();
 }
 
 MentionCodec* ComposerController::ownMentions() const {
-    MessageSource* source = dmPeer().isEmpty() ? messages() : nullptr;
+    MessageSource* source = messages();
     return source ? source->mentions() : nullptr;
 }
 
@@ -459,7 +467,7 @@ void ComposerController::placeChanged() {
 }
 
 void ComposerController::applyPrompt() {
-    MessageSource* source = dmPeer().isEmpty() ? messages() : nullptr;
+    MessageSource* source = messages();
     if (source != prompting_.get()) {
         prompting_.set(source);
         if (source) connect(source, &MessageSource::promptChanged, prompting_.context(), [this] { applyPrompt(); });
@@ -504,7 +512,7 @@ void ComposerController::swapDraft() {
 void ComposerController::editLastOwnMessage() {
     if (isEditingMessage_ || !attachments_->isEmpty() || !input_->isEnabled()) return;
 
-    MessageSource* source = dmPeer().isEmpty() ? messages() : nullptr;
+    MessageSource* source = messages();
     const quint64 home = session_->user().userId();
     const quint64 me = source ? source->selfNumber(home) : home;
     const QAbstractItemModel* model = view_->model();
@@ -685,8 +693,8 @@ void ComposerController::sendMessage() {
         if (isEditingMessage_) {
             // Its pictures and files stay with it; only the words change.
             if (!written.isEmpty() || !editingAttachments_.isEmpty() || !editingFiles_.isEmpty())
-                notes_->editNote(editingMessageId_, MessageMarkup::withAttachments(editingAttachments_,
-                                                                                   MessageMarkup::withFiles(editingFiles_, written)));
+                shown(notebook_->edit(editingMessageId_, {}, MessageMarkup::withAttachments(editingAttachments_,
+                                                                                            MessageMarkup::withFiles(editingFiles_, written))));
             cancelMessageEdit();
             return;
         }
@@ -706,8 +714,7 @@ void ComposerController::sendMessage() {
         }
 
         const QString note = MessageMarkup::withAttachments(attachments_->attachments(), MessageMarkup::withFiles(attachments_->files(), written));
-        if (!notes_->addNote(note)) return;
-        attachments_->commitSent(false, true);
+        if (!shown(notebook_->send({}, note, { attachments_ }))) return;
         model_->clearNewMessagesLine();
         input_->clear();
         cancelReply();
@@ -737,10 +744,7 @@ void ComposerController::sendMessage() {
         }
 
         const QString content = composeOutgoing(typed, editingReplyRef_, editingReplyPing_, images, editingFiles_, preview);
-        if (!dmPeer().isEmpty())
-            dmMessageController_->sendDmMessageEdit(dmPeer(), editingMessageId_, content);
-        else if (MessageSource* target = messages())
-            shown(target->edit(editingMessageId_, editingChannelId_, content));
+        if (MessageSource* target = messages()) shown(target->edit(editingMessageId_, editingChannelId_, content));
 
         cancelMessageEdit();
         return;
@@ -786,15 +790,6 @@ void ComposerController::sendMessage() {
 }
 
 bool ComposerController::deliver(const QString& content, ComposerAttachments* images, ComposerAttachments* previewImage) {
-    if (!dmPeer().isEmpty()) {
-        const QString peer = dmPeer();
-        if (!dmMessageController_->sendDmMessage(peer, content)) return false;
-        const bool persist = !dmMessageController_->isEphemeral(peer);
-        images->commitSent(true, persist);
-        if (previewImage) previewImage->commitSent(true, persist);
-        return true;
-    }
-
     MessageSource* target = messages();
     if (where().isEmpty() || !target) return false;
 
@@ -839,17 +834,10 @@ void ComposerController::sendSticker(quint64 id) {
     const auto sticker = synapsys::utils::ExpressionCatalog::instance().byId(id);
     if (inNotebook() || !sticker || sticker->kind != synapsys::model::expressions::Kind::Sticker || !socketManager_->isConnected()) return;
 
-    const QString content = synapsys::model::expressions::stickerToken(sticker->id, sticker->name);
-
-    if (!dmPeer().isEmpty()) {
-        dmMessageController_->sendDmMessage(dmPeer(), content);
-        return;
-    }
-
-    if (channelId() == 0 || !channelController_->canEncryptFor(QString::number(channelId()))) return;
-    if (channelController_->slowModeWait(channelId()) > 0) return;
-    socketManager_->sendMessage(Message(session_->user().username(), content, QString::number(channelId())), {});
-    channelController_->noteSent(channelId());
+    // A conversation, or a channel of this server outside its slow mode.
+    if (dmPeer().isEmpty() && (channelId() == 0 || channelController_->slowModeWait(channelId()) > 0)) return;
+    if (MessageSource* target = messages())
+        shown(target->send(where(), synapsys::model::expressions::stickerToken(sticker->id, sticker->name), {}));
 }
 
 void ComposerController::sendQueuedGifs() {
@@ -865,20 +853,11 @@ void ComposerController::deleteMessage(const QModelIndex& index, bool confirm) {
 
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
 
-    // A note goes from its notebook, which asks first in its own words.
-    if (inNotebook()) {
-        notes_->deleteNote(messageId, confirm);
-        return;
-    }
-
-    MessageSource* target = dmPeer().isEmpty() ? messages() : nullptr;
+    MessageSource* target = messages();
     const MessageSource::Question question = target ? target->removeQuestion(index) : MessageSource::deleteQuestion();
     if ((confirm || question.always) && !question.title.isEmpty() && !prompts_->confirm(question.title, question.text)) return;
 
-    if (!dmPeer().isEmpty())
-        dmMessageController_->sendDmMessageDelete(dmPeer(), messageId);
-    else if (target)
-        shown(target->remove(messageId, where()));
+    if (target) shown(target->remove(messageId, where()));
 }
 
 // --- Edit state ---
@@ -977,17 +956,14 @@ void ComposerController::cancelReply() {
 
 void ComposerController::toggleTask(const QModelIndex& index, int taskIndex) {
     if (!index.isValid() || index.model() != model_ || index.data(UiMessageModel::DeletedRole).toBool()) return;
-    if (!socketManager_->isConnected()) return;
+    if (inNotebook() || !socketManager_->isConnected()) return;
 
     const QString raw = index.data(UiMessageModel::ContentRole).toString();
     const QString toggled = MessageMarkup::toggleTask(raw, taskIndex);
     if (toggled == raw) return;
 
     const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    if (!dmPeer().isEmpty())
-        dmMessageController_->sendDmMessageEdit(dmPeer(), messageId, toggled);
-    else if (MessageSource* target = messages())
-        shown(target->edit(messageId, QString::number(channelId()), toggled));
+    if (MessageSource* target = messages()) shown(target->edit(messageId, QString::number(channelId()), toggled));
 }
 
 void ComposerController::resetComposerMode() {

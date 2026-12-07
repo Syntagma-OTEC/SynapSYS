@@ -387,9 +387,9 @@ private slots:
     void identityMatch() {
         ContactLink l = *ContactLink::parse(link(QStringLiteral("syntagma.site")));
         l.identityFp = contact::identityFingerprint(bytes('d'), bytes('s'));
-        QVERIFY(contact::identityMatches(l, bytes('d'), bytes('s')));
-        QVERIFY(!contact::identityMatches(l, bytes('d'), bytes('t')));
-        QVERIFY(!contact::identityMatches(l, QByteArray(), QByteArray()));
+        QVERIFY(contact::identityMatches(l.identityFp, bytes('d'), bytes('s')));
+        QVERIFY(!contact::identityMatches(l.identityFp, bytes('d'), bytes('t')));
+        QVERIFY(!contact::identityMatches(l.identityFp, QByteArray(), QByteArray()));
     }
 
     void verifiedOnlyGate() {

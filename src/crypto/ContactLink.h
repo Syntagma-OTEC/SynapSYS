@@ -180,8 +180,8 @@ namespace synapsys::network {
          */
         ServerCheck checkServer(const ContactLink& link, const QString& host, quint16 port, const QByteArray& pinnedServerKey);
 
-        /** @return Whether an identity fetched from the server is the one the link pins. */
-        bool identityMatches(const ContactLink& link, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
+        /** @return Whether an identity fetched from the server is the one @p identityFp pins; an empty pin never is. */
+        bool identityMatches(const QByteArray& identityFp, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
 
         /** @brief What becomes of a person's DM request when it comes in. */
         enum class RequestGate {

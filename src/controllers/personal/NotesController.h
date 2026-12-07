@@ -67,8 +67,8 @@ public:
     /** @brief An edited note's new text. */
     void editNote(const QString& noteId, const QString& text);
 
-    /** @brief Deletes a note, after asking. */
-    void deleteNote(const QString& noteId, bool confirm);
+    /** @brief Deletes a note; the composer asks first (NoteMessageSource::removeQuestion). */
+    void deleteNote(const QString& noteId);
 
     /** @brief Pins or unpins a note. */
     void setPinned(const QString& noteId, bool pinned);

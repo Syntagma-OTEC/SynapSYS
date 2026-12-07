@@ -36,6 +36,8 @@ namespace synapsys::controller {
 class UiController;
 class ChannelController;
 class NotesController;
+class DmMessageSource;
+class NoteMessageSource;
 class DmMessageController;
 class ComposerAttachments;
 
@@ -93,7 +95,7 @@ public:
     void setThreadStarter(std::function<void()> start) { threadStarter_ = std::move(start); }
 
     /** @brief Where the main composer writes while a personal notebook is open: there, never to the server. */
-    void setNotes(NotesController* notes) { notes_ = notes; }
+    void setNotes(NotesController* notes);
 
     /** @brief Adds polls and forms to the attach button's menu. */
     void setCardStarter(std::function<void(const QString& kind, quint64 channelId)> start) { cardStarter_ = std::move(start); }
@@ -162,7 +164,7 @@ private:
     /** @return Where it sends now; 0 for nowhere. */
     quint64 channelId() const;
 
-    /** @return The open channel's messages, where a channel's words go; nullptr while none is open. */
+    /** @return Where its words go: the open notebook, conversation or channel; nullptr while none is open. */
     MessageSource* messages() const;
 
     /** @return Where it writes: this server's channel or thread by id, else its source's channel or open thread. */
@@ -223,6 +225,8 @@ private:
 
     /** @brief Where direct messages are routed. */
     DmMessageController*    dmMessageController_;
+    DmMessageSource*        dms_;
+    NoteMessageSource*      notebook_ = nullptr;
 
     /** @brief The message being edited, empty when composing a new one. */
     QString editingMessageId_;

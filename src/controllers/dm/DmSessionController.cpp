@@ -33,7 +33,6 @@
 #include "src/store/KeyLogStore.h"
 #include "src/network/wire/DmEnvelope.h"
 #include "src/store/dm/DmConversations.h"
-#include "src/controllers/friends/FriendLinkCheck.h"
 #include "src/network/wire/DmControl.h"
 #include "src/controllers/session/AppLockController.h"
 #include "src/controllers/chat/MessageController.h"
@@ -47,8 +46,6 @@ using synapsys::network::DmHandshakeService;
 using synapsys::network::DmSessionStore;
 using synapsys::network::DmConversationState;
 using synapsys::network::DeviceList;
-
-using synapsys::controller::friends::linkKeysMatch;
 
 namespace synapsys::controller {
 
@@ -674,7 +671,7 @@ void DmSessionController::onPrekeyBundleReceived(const dmwire::Bundle& bundle) {
         } else {
             // A friend request from a contact link: keys that are not the link's are refused before anything is
             // pinned, as opening the link refuses them.
-            if (!friendPin.isEmpty() && !linkKeysMatch(friendPin, bundle.dhPublicKey, bundle.signPublicKey)) {
+            if (!friendPin.isEmpty() && !network::contact::identityMatches(friendPin, bundle.dhPublicKey, bundle.signPublicKey)) {
                 qWarning() << "DM: the keys found for" << peerKey << "are not the contact link's; nothing pinned";
                 failSessions(QStringLiteral("KEY_MISMATCH"));
                 return;
@@ -1884,7 +1881,7 @@ void DmSessionController::onPlexusLookupAnswered(const QJsonObject& obj) {
         const QByteArray pin = friendPins_.take(key);
         if (l.status == dmwire::Lookup::Status::Found && l.bundle) {
             // A contact link's keys: the ones found must be its, or nothing is pinned or set up.
-            if (!pin.isEmpty() && !linkKeysMatch(pin, l.bundle->dhPublicKey, l.bundle->signPublicKey)) {
+            if (!pin.isEmpty() && !network::contact::identityMatches(pin, l.bundle->dhPublicKey, l.bundle->signPublicKey)) {
                 qWarning() << "Plexus: the keys" << asked.alias << "hands out for a friend request are not the contact link's";
                 emit friendLookupDone(asked.name, asked.alias, QString(), kFriendKeyMismatch);
                 return;

@@ -417,23 +417,14 @@ void NotesController::editNote(const QString& noteId, const QString& note) {
     uiController_->getMessageModel()->editMessage(noteId, kept);
 }
 
-void NotesController::deleteNote(const QString& noteId, bool confirm) {
+void NotesController::deleteNote(const QString& noteId) {
     if (!isOpen()) return;
-    const QString notebook = shown_;
-    auto drop = [this, notebook, noteId] {
-        if (shown_ != notebook) return;
-        QString text;
-        for (const auto& note : PersonalNotes::instance().notes(notebook))
-            if (note.id == noteId) text = note.plaintext;
-        if (PersonalNotes::instance().deleteNote(notebook, noteId) != PersonalNotes::Result::Ok) return;
-        dropFiles(text);
-        uiController_->getMessageModel()->deleteMessage(noteId);
-    };
-    if (!confirm) {
-        drop();
-        return;
-    }
-    synapsys::ui::askToConfirm(uiController_->chatPage(), text("messageBox.deleteNote.title"), text("messageBox.deleteNote.body"), drop);
+    QString text;
+    for (const auto& note : PersonalNotes::instance().notes(shown_))
+        if (note.id == noteId) text = note.plaintext;
+    if (PersonalNotes::instance().deleteNote(shown_, noteId) != PersonalNotes::Result::Ok) return;
+    dropFiles(text);
+    uiController_->getMessageModel()->deleteMessage(noteId);
 }
 
 void NotesController::setPinned(const QString& noteId, bool pinned) {

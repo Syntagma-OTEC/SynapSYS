@@ -6,9 +6,11 @@
 
 #pragma once
 
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 namespace synapsys::ui::plexus {
 
@@ -85,5 +87,51 @@ namespace synapsys::ui::plexus {
         const int number = port.toInt();
         return number >= 1 && number <= 65535;
     }
+
+    /** @brief A link's state, as the page shows it. */
+    enum class LinkState { Up, Connecting, Unreachable, KeyChanged, Paused, Blocked, Waiting };
+
+    /** @brief One link, as the server described it; every text already cleaned for showing. */
+    struct Link {
+        QString alias;
+        QString address;
+        QString fingerprint;
+        QString pendingFingerprint;   ///< The key a peer presented instead of the pinned one.
+        QString lastError;
+        QStringList features;
+        LinkState state = LinkState::Connecting;
+        qint64 sinceMs = 0;           ///< When it entered its state; 0 for unknown.
+        qint64 queued = 0;
+        qint64 oldestQueuedMs = 0;    ///< When the oldest queued item was made; 0 for none.
+        bool autoPaused = false;
+    };
+
+    /** @brief A blocked server. */
+    struct BlockedServer {
+        QString fingerprint;
+        QString alias;                ///< Its link's name when it was blocked; may be empty.
+        qint64 sinceMs = 0;
+    };
+
+    /** @brief A remote user this server's operator blocked. */
+    struct BlockedUser {
+        QString fingerprint;          ///< Their server's, as the server wrote it.
+        QString alias;                ///< Their server's link name now, else at the block; may be empty.
+        QString userId;               ///< Their id there, decimal.
+        QString name;                 ///< The name blocked by, cleaned; empty when blocked by id.
+        qint64 sinceMs = 0;
+    };
+
+    /** @brief The server's links answer (MAGIC_PLEXUS_LINKS_FETCH_RESPONSE). */
+    struct LinkList {
+        QString ownFingerprint;
+        int max = 0;
+        QVector<Link> links;
+        QVector<BlockedServer> blockedServers;
+        QVector<BlockedUser> blockedUsers;
+    };
+
+    /** @return A successful links answer, every text cleaned and every list within the server's caps. */
+    LinkList readLinkList(const QJsonObject& answer);
 
 }

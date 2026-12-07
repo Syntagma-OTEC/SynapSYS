@@ -383,7 +383,7 @@ void FirstContactController::finishLink(const QByteArray& dhPublicKey, const QBy
     if (!pending.dialog) return;
 
     // Another key than the link's: someone may be in between. Nothing is pinned or sent.
-    if (!contact::identityMatches(pending.link, dhPublicKey, signPublicKey)) {
+    if (!contact::identityMatches(pending.link.identityFp, dhPublicKey, signPublicKey)) {
         qWarning() << "Contact link: the server shows another key for" << pending.userId << "than the link holds";
         pending.dialog->setState(ContactLinkDialog::State::KeyMismatch);
         emit linkChecked(static_cast<int>(ContactLinkDialog::State::KeyMismatch));

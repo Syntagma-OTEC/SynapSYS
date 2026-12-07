@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "src/network/wire/PlexusFormat.h"
 #include "src/ui/base/panels/SettingsSection.h"
 
 #include <QJsonObject>
@@ -39,39 +40,10 @@ namespace synapsys::ui { class ServerIcon; }
 class PlexusSection : public synapsys::ui::SettingsSection {
     Q_OBJECT
 public:
-    /** @brief A link's state, as the page shows it. */
-    enum class State { Up, Connecting, Unreachable, KeyChanged, Paused, Blocked, Waiting };
-
-    /** @brief One link, as the server described it; every text already cleaned for showing. */
-    struct Link {
-        QString alias;
-        QString address;
-        QString fingerprint;
-        QString pendingFingerprint;   ///< The key a peer presented instead of the pinned one.
-        QString lastError;
-        QStringList features;
-        State state = State::Connecting;
-        qint64 sinceMs = 0;           ///< When it entered its state; 0 for unknown.
-        qint64 queued = 0;
-        qint64 oldestQueuedMs = 0;    ///< When the oldest queued item was made; 0 for none.
-        bool autoPaused = false;
-    };
-
-    /** @brief A blocked server. */
-    struct BlockedServer {
-        QString fingerprint;
-        QString alias;                ///< Its link's name when it was blocked; may be empty.
-        qint64 sinceMs = 0;
-    };
-
-    /** @brief A remote user this server's operator blocked (LINKS_FETCH blockedUsers). */
-    struct BlockedUser {
-        QString fingerprint;          ///< Their server's, as the server wrote it.
-        QString alias;                ///< Their server's link name now, else at the block; may be empty.
-        QString userId;               ///< Their id there, decimal.
-        QString name;                 ///< The name blocked by, cleaned; empty when blocked by id.
-        qint64 sinceMs = 0;
-    };
+    using State = synapsys::ui::plexus::LinkState;
+    using Link = synapsys::ui::plexus::Link;
+    using BlockedServer = synapsys::ui::plexus::BlockedServer;
+    using BlockedUser = synapsys::ui::plexus::BlockedUser;
 
     /** @brief Builds the section, empty until the server's list comes. */
     explicit PlexusSection(QWidget* parent = nullptr);
@@ -99,10 +71,10 @@ public:
     void retranslate() override;
 
     /** @return The links as last shown. */
-    const QVector<Link>& links() const { return links_; }
+    const QVector<Link>& links() const { return list_.links; }
 
     /** @return The blocked remote users as last shown. */
-    const QVector<BlockedUser>& blockedUsers() const { return blockedUsers_; }
+    const QVector<BlockedUser>& blockedUsers() const { return list_.blockedUsers; }
 
     /** @brief Opens "Block a remote user". */
     void openUserBlock();
@@ -233,11 +205,7 @@ private:
     QSet<QString> busyUsers_;      ///< Blocked remote users being unblocked, by "<fingerprint>/<userId>".
     bool blockPending_ = false;    ///< "Block a remote user" sent its frame and waits for the answer.
 
-    QVector<Link> links_;
-    QVector<BlockedServer> blocked_;
-    QVector<BlockedUser> blockedUsers_;
-    QString ownFingerprint_;
-    int maxLinks_ = 0;
+    synapsys::ui::plexus::LinkList list_;
     QString lastFetchError_;
 
     // --- Widgets ---

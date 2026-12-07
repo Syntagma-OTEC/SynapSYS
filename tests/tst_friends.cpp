@@ -10,7 +10,7 @@
 
 #include <sodium.h>
 
-#include "src/controllers/friends/FriendLinkCheck.h"
+#include "src/crypto/ContactLink.h"
 #include "src/store/FriendsStore.h"
 #include "src/sync/SyncEntry.h"
 #include "src/network/wire/DmControl.h"
@@ -507,11 +507,11 @@ private slots:
         const QByteArray pin = synapsys::network::contact::identityFingerprint(dh, sign);
         QVERIFY(!pin.isEmpty());
 
-        QVERIFY(linkKeysMatch(pin, dh, sign));
-        QVERIFY(!linkKeysMatch(pin, other, sign));
-        QVERIFY(!linkKeysMatch(pin, dh, other));
-        QVERIFY(!linkKeysMatch(QByteArray(), dh, sign));
-        QVERIFY(!linkKeysMatch(pin.left(pin.size() - 1), dh, sign));
+        QVERIFY(synapsys::network::contact::identityMatches(pin, dh, sign));
+        QVERIFY(!synapsys::network::contact::identityMatches(pin, other, sign));
+        QVERIFY(!synapsys::network::contact::identityMatches(pin, dh, other));
+        QVERIFY(!synapsys::network::contact::identityMatches(QByteArray(), dh, sign));
+        QVERIFY(!synapsys::network::contact::identityMatches(pin.left(pin.size() - 1), dh, sign));
     }
 };
 
