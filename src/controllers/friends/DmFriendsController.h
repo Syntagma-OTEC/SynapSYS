@@ -6,7 +6,7 @@
  *
  * - Add friend: someone here with no conversation gets a DM request carrying the friend request as its first message
  *   (DmSessionController::startFriendRequest()); a linked server's person is looked up quietly and gets the same
- *   (lookupRemoteForFriend()); anyone with a conversation gets the friend request inside it. No row and nothing opened
+ *   (DmRemoteLookup::findForFriend()); anyone with a conversation gets the friend request inside it. No row and nothing opened
  *   while it waits: it shows under Friends › Pending.
  * - A friend request held under the gate is shown under Friends › Pending, never under Requests; Accept accepts the
  *   held request (the conversation) and answers inside it once it is made. Ignore drops it without a word.

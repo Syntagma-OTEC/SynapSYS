@@ -32,6 +32,8 @@
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmMessageHooks.h"
+#include "src/controllers/dm/DmPeerTrust.h"
+#include "src/controllers/dm/DmRemoteLookup.h"
 #include "src/network/wire/DmWire.h"
 #include "src/crypto/DeviceList.h"
 #include "src/crypto/DmHandshakeService.h"
@@ -144,15 +146,6 @@ public:
     void startFriendRequest(const QString& peerKey, const QByteArray& linkFp = QByteArray());
 
     /**
-     * @brief A friend request to a linked server's person: looked up quietly; friendLookupDone() says how it went.
-     * @param linkFp As for startFriendRequest(): keys that are not the link's end it with kFriendKeyMismatch, nothing pinned.
-     */
-    void lookupRemoteForFriend(const QString& name, const QString& alias, const QByteArray& linkFp = QByteArray());
-
-    /** @brief friendLookupDone()'s status when the keys found are not the contact link's (nothing pinned, nothing set up). */
-    static constexpr int kFriendKeyMismatch = -1;
-
-    /**
      * @return Whether a conversation with @p peer is agreed here: one exists and no request of this account's to them is
      *         still out (a friend request's sessions are made before the other side answers).
      */
@@ -191,70 +184,17 @@ public:
 
     // --- First contact ---
 
-    /** @return The safety number of the conversation with a pinned peer; empty when none is pinned. */
-    QString safetyNumberFor(const QString& peerKey) const;
+    /** @brief The lookups on linked servers: typed, from contact links, for friend requests. */
+    DmRemoteLookup& lookup() { return lookup_; }
 
-    /** @return The safety number with a peer whose keys are given, pinned or not (a held request's). */
-    QString safetyNumberWith(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) const;
-
-    /**
-     * @brief Marks the pinned identity of a peer verified, or not, and says so to the list and the sync log.
-     * @param by How: "words", "call" or "link".
-     * @return Whether it was written.
-     */
-    bool markVerified(const QString& peerKey, bool verified, const QString& by = QString());
-
-    /**
-     * @brief Pins keys a human checked (a contact link, matching words), marked verified, without asking.
-     *
-     * Words: in place of whatever was pinned, since what was compared is the key shown now. A link
-     * ("link") never replaces a pinned key (false), and leaves one verified already as it is (true).
-     *
-     * @return Whether they are pinned and verified.
-     */
-    bool pinVerified(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey, const QString& by);
-
-    /**
-     * @brief Fetches a person's identity for a first-contact check; answered by identityFetched() or identityFetchFailed().
-     *
-     * The server's signature is checked here, as for every identity answer.
-     */
-    void fetchIdentity(const QString& peerKey);
+    /** @brief The pinned identities, safety numbers and verified state. */
+    DmPeerTrust& trust() { return trust_; }
 
     /** @brief Accepts the request held from a person (verified by now, or their contact link opened). */
     void acceptHeld(const QString& peerKey);
 
     /** @brief Declines the request held from a person, and says so to them and to one's other devices. */
     void declineHeld(const QString& peerKey);
-
-    /** @brief Opens the safety words of a conversation: the header, the banner, the list's menu. */
-    void openSafetyWords(const QString& peerKey) { showSafetyNumber(peerKey); }
-
-    /**
-     * @brief Looks someone up on a linked server: "name@alias" typed in the quick switcher.
-     *
-     * Found, the conversation opens and waits for its first message, which goes with the request. Not
-     * found, nothing is sent and the request is shown as sent (remoteLookupDone NotFound): the client never
-     * tells which. Any other answer is said with remoteLookupDone.
-     */
-    void lookupRemote(const QString& name, const QString& alias);
-
-    /**
-     * @brief Looks up a contact link's person on a linked server: nothing is set up, pinned or sent; the
-     *        answer is checked under that server's key against the link's identity fingerprint and said with
-     *        remoteLinkChecked(). A Match keeps the keys for openFromLink().
-     * @param name The link's username.
-     * @param alias The alias here of the server its server part names (never the link's label).
-     * @param identityFp What the link pins, 16 bytes.
-     * @param serverFp The link's server part, 16 bytes: the answer must come from, and be signed by, that server.
-     */
-    void lookupRemoteForLink(const QString& name, const QString& alias, const QByteArray& identityFp, const QByteArray& serverFp);
-
-    /**
-     * @brief Opens the conversation a contact link's Match was for, as a found lookup opens one (pinned already).
-     * @return false when nothing was kept for @p peer (asked again, or reset meanwhile).
-     */
-    bool openFromLink(const QString& peer);
 
     bool awaitingFirst(const QString& peer) override;
 
@@ -396,29 +336,7 @@ public slots:
      */
     void closeByServer(const QString& peerUserId);
 
-    /** @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, as MessageController::plexusLookupAnswered() hands it on. */
-    void onPlexusLookupAnswered(const QJsonObject& obj);
-
 signals:
-    /**
-     * @brief A lookup on a linked server is answered, or could not be asked.
-     * @param address "name@alias" as typed.
-     * @param status How it went; Found opens the conversation besides.
-     */
-    void remoteLookupDone(const QString& address, synapsys::controller::dmwire::Lookup::Status status);
-
-    /**
-     * @brief A contact link's lookup on a linked server came back.
-     * @param name The username asked for.
-     * @param alias The server's alias here.
-     * @param outcome A network::contact::RemoteLinkOutcome.
-     * @param peer Their store key (Match and KeyMismatch); empty otherwise.
-     * @param dhPublicKey Their X25519 key as their server signed it (Match); empty otherwise.
-     * @param signPublicKey Their Ed25519 key likewise.
-     */
-    void remoteLinkChecked(const QString& name, const QString& alias, int outcome, const QString& peer,
-                           const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
-
     /** @brief A request this account sent was canceled here or on another own device: its sends are forgotten. */
     void requestCanceled(const QString& peerUserId);
 
@@ -433,19 +351,6 @@ signals:
 
     /** @brief A held request's first message was opened for its preview. */
     void heldPreviewChanged(const QString& peerKey, const QString& preview);
-
-    /**
-     * @brief A conversation's verified state changed.
-     * @param peerUserId The conversation affected.
-     * @param verified Whether the safety number was confirmed.
-     */
-    void conversationVerifiedChanged(const QString& peerUserId, bool verified);
-
-    /** @brief The identity asked for by fetchIdentity() came, signed by the server. */
-    void identityFetched(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey);
-
-    /** @brief The identity asked for by fetchIdentity() did not come, or was not signed by the server. */
-    void identityFetchFailed(const QString& peerKey);
 
     /** @brief A request was held for verification ("Only accept direct messages from verified contacts"). */
     void requestHeld(const QString& peerKey);
@@ -539,17 +444,11 @@ signals:
      */
     void peerDevicesChanged(const QString& peerKey, bool added, bool removed);
 
-    /** @brief startFriendRequest() / lookupRemoteForFriend() set up the sessions: the friend request may go first. */
+    /** @brief startFriendRequest() / DmRemoteLookup::findForFriend() set up the sessions: the friend request may go first. */
     void friendFirstReady(const QString& peer);
 
     /** @brief startFriendRequest() could not set anything up: @p error is the server's word or a client one. */
     void friendFirstFailed(const QString& peer, const QString& error);
-
-    /**
-     * @brief A lookupRemoteForFriend() ended. @p peer is their store key when found (friendFirstReady() follows), or
-     *        an address nobody was found at kept by nobody; @p status a dmwire::Lookup::Status.
-     */
-    void friendLookupDone(const QString& name, const QString& alias, const QString& peer, int status);
 
     /** @brief A held request's first message is a friend request: it belongs under Friends › Pending. */
     void friendRequestHeld(const QString& peer, qint64 atMs);
@@ -675,6 +574,9 @@ private:
     /** @return One's own user id, as a decimal. */
     QString ownUserId() const;
 
+    /** @brief Checks a bundle's server signature and its key-log proof under @p serverKey; throws when either fails. */
+    static network::DmHandshakeService::VerifiedBundle verifyLogged(const dmwire::Bundle& bundle, const QByteArray& serverKey);
+
     /**
      * @brief A party on this server, as the safety number names them.
      * @param peerKey Their id here, as it arrived.
@@ -748,9 +650,6 @@ private:
     /** @brief People on this server a friend request is being set up for: their bundle is for that. */
     QSet<QString> friendFirst_;
 
-    /** @brief Remote lookups (tag/name) asked for a friend request: answered by friendLookupDone(), never a row. */
-    QSet<QString> friendLookups_;
-
     /** @brief A contact link's identity fingerprint per friend request being set up (by user id, or tag/name): checked
      *         against the keys found before anything is pinned. */
     QHash<QString, QByteArray> friendPins_;
@@ -799,50 +698,8 @@ private:
     QSet<QString> replacing_;
 
 
-    /**
-     * @brief Pins a peer's DM identity, or asks before accepting a changed one.
-     *
-     * A server that substitutes a key signs the substitute perfectly well, so
-     * noticing the change is the only thing that catches it. Both bundle paths
-     * go through here before any key agreement.
-     *
-     * @param peerKey The identity's owner.
-     * @param dhPublicKey Their X25519 identity key.
-     * @param signPublicKey Their Ed25519 identity key.
-     * @return true if the handshake may proceed.
-     */
-    bool trustPeerIdentity(const QString& peerKey,
-                           const QByteArray& dhPublicKey,
-                           const QByteArray& signPublicKey);
-
-    /**
-     * @brief Shows the safety number for a peer and records the answer.
-     *
-     * Pinning catches a key that changes later; only a human comparing this
-     * number catches one substituted at first contact.
-     *
-     * @param peerKey The peer to show it for.
-     */
-    void showSafetyNumber(const QString& peerKey);
-
     /** @brief Holds a pending request for verification, in place of asking; its frame is let go. */
     void holdRequest(const QString& fromUserId);
-
-    /** @brief Identities asked for by fetchIdentity(), not answered yet. */
-    QSet<QString> identityWanted_;
-
-    /**
-     * @brief Pushes the stored verified state onto the conversation row.
-     * @param peerKey The conversation to refresh.
-     */
-    void refreshVerifiedBadge(const QString& peerKey);
-
-    /**
-     * @brief Tells the user, once, that the pinned contacts' file was damaged and set aside.
-     *
-     * Asked after the call that found it, from the event loop, never from inside it.
-     */
-    void reportDamagedPeers();
 
     /** @brief Holds a person's request from a linked server: never asked about, kept with its first message. */
     void holdRemoteRequest(const dmwire::Request& r);
@@ -875,45 +732,19 @@ private:
      */
     void setUpUnanswered(const QString& name, const QString& alias);
 
-    /** @brief A lookup asked, by "<tag>/<name in lower case>". */
-    struct RemoteLookup {
-        QString name;
-        QString alias;
-        QByteArray linkIdentityFp;   ///< A contact link's lookup: what it pins; empty for a typed name.
-        QByteArray linkServerFp;     ///< A contact link's lookup: its server part (16 bytes).
-        QString tag;                 ///< The server asked (its tag).
-        quint64 seq = 0;             ///< When it was asked: the server answers in order, the oldest of a name first.
-    };
-
-    /** @brief Asks a linked server for a person; @p linkIdentityFp non-empty for a contact link's lookup. */
-    void askRemote(const QString& name, const QString& alias, const QByteArray& linkIdentityFp, const QByteArray& linkServerFp);
-
-    /** @brief Contact links' lookups, apart from typed ones: the same name on the same server never mixes them. */
-    QHash<QString, RemoteLookup> linkLookups_;
-
     /** @brief Accepts this device sent, by person, with when (protocol 62: a NO_REQUEST answer acts only on these). */
     QHash<QString, qint64> acceptsSent_;
-    quint64 lookupSeq_ = 0;
-
-    /** @brief A contact link's lookup answered: checked, kept on a Match, said with remoteLinkChecked(). */
-    void answerLinkLookup(const RemoteLookup& asked, const dmwire::Lookup& answer);
-
-    /** @brief Keys a contact link's lookup matched, by store key, until openFromLink() (at most a few). */
-    QHash<QString, dmwire::Bundle> linkBundles_;
-    QHash<QString, RemoteLookup> lookups_;
-
-    /** @brief Lookups typed before the linked servers were fetched, waiting for them (10 s at most). */
-    QList<RemoteLookup> lookupsWaiting_;
-    quint64 lookupsWaitRound_ = 0;
-
-    /** @brief Runs the waiting lookups again; @p timedOut: still nothing known, so said not linked. */
-    void flushWaitingLookups(bool timedOut);
 
     /** @brief Held requests from linked servers whose sender's identity was asked for, for the preview. */
     QSet<QString> previewWanted_;
 
     /** @brief Previews asked on this connection: once per row per connection. */
     QSet<QString> previewAsked_;
+
+    friend class DmRemoteLookup;
+    friend class DmPeerTrust;
+    DmRemoteLookup lookup_{ *this };
+    DmPeerTrust trust_{ *this };
 };
 
 } // namespace synapsys::controller

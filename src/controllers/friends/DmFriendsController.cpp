@@ -117,7 +117,7 @@ void DmFriendsController::connectSignals() {
                 changedHere();
             finishAdd(peer, wordOf(error));
         });
-        connect(sessions_, &DmSessionController::friendLookupDone, this,
+        connect(&sessions_->lookup(), &DmRemoteLookup::friendDone, this,
                 [this](const QString& name, const QString& alias, const QString& peer, int status) {
             const auto server = network::PlexusPeersStore::instance().byAlias(alias);
             const QString lookupKey = (server ? server->tag : QString()) + QLatin1Char('/') + name.toLower();
@@ -125,7 +125,7 @@ void DmFriendsController::connectSignals() {
             const QByteArray pin = linkPins_.take(lookupKey);
 
             // A contact link's keys were not the ones found: nothing was pinned or set up.
-            if (status == DmSessionController::kFriendKeyMismatch) {
+            if (status == DmRemoteLookup::kFriendKeyMismatch) {
                 if (!who.isEmpty()) emit requestDone(who, QStringLiteral("key-mismatch"));
                 return;
             }
@@ -180,7 +180,7 @@ void DmFriendsController::connectSignals() {
         });
         connect(sessions_, &DmSessionController::friendRequestHeld, this, &DmFriendsController::onFriendRequestHeld);
         connect(sessions_, &DmSessionController::heldRequestGone, this, &DmFriendsController::onHeldGone);
-        connect(sessions_, &DmSessionController::conversationVerifiedChanged, this, [this](const QString& peer, bool verified) {
+        connect(&sessions_->trust(), &DmPeerTrust::verifiedChanged, this, [this](const QString& peer, bool verified) {
             if (verified) verified_.insert(peer);
             else verified_.remove(peer);
             const QString key = keyOfPeer(peer);
@@ -655,7 +655,7 @@ void DmFriendsController::addRemote(const QString& who, const QString& username,
         return;
     }
 
-    // Looked up quietly; friendLookupDone says how it went.
+    // Looked up quietly; friendDone says how it went.
     const QString lookupKey = server->tag + QLatin1Char('/') + username.toLower();
     if (adds_.contains(lookupKey)) {
         emit requestDone(who, QStringLiteral("pending"));
@@ -663,7 +663,7 @@ void DmFriendsController::addRemote(const QString& who, const QString& username,
     }
     adds_.insert(lookupKey, who);
     if (!linkIdentityFp.isEmpty()) linkPins_.insert(lookupKey, linkIdentityFp);
-    sessions_->lookupRemoteForFriend(username, server->alias, linkIdentityFp);
+    sessions_->lookup().findForFriend(username, server->alias, linkIdentityFp);
 }
 
 void DmFriendsController::sendRequestTo(const QString& peer) {
@@ -698,7 +698,7 @@ void DmFriendsController::sendRequestTo(const QString& peer) {
             finishAdd(peer, QStringLiteral("key-mismatch"));
             return;
         }
-        sessions_->markVerified(peer, true, QStringLiteral("link"));
+        sessions_->trust().markVerified(peer, true, QStringLiteral("link"));
     }
 
     if (!sendMarker(peer, false)) {
@@ -744,7 +744,7 @@ void DmFriendsController::accept(const QString& fp, const QString& userId) {
         sessions_->startFriendRequest(peer);
     }
     else if (const auto server = network::PlexusPeersStore::instance().byFingerprint(fp); server && !e->username.isEmpty())
-        sessions_->lookupRemoteForFriend(e->username, server->alias);
+        sessions_->lookup().findForFriend(e->username, server->alias);
 }
 
 void DmFriendsController::ignore(const QString& fp, const QString& userId) {
@@ -834,7 +834,7 @@ void DmFriendsController::openConversation(const QString& fp, const QString& use
 
 void DmFriendsController::compareSafetyWords(const QString& fp, const QString& userId) {
     const QString peer = peerOf(fp, userId);
-    if (!peer.isEmpty() && sessions_) sessions_->openSafetyWords(peer);
+    if (!peer.isEmpty() && sessions_) sessions_->trust().showWords(peer);
 }
 
 void DmFriendsController::noteGone(const QString& peerKey) {

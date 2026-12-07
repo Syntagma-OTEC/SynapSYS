@@ -66,9 +66,9 @@ FirstContactController::FirstContactController(session::ClientSession* session, 
       socket_(socket), members_(members), page_(page), prompts_(prompts) {}
 
 void FirstContactController::connectSignals() {
-    connect(sessions_, &DmSessionController::identityFetched, this, &FirstContactController::onIdentityFetched);
-    connect(sessions_, &DmSessionController::identityFetchFailed, this, &FirstContactController::onIdentityFailed);
-    connect(sessions_, &DmSessionController::remoteLinkChecked, this, &FirstContactController::onRemoteLinkChecked);
+    connect(&sessions_->trust(), &DmPeerTrust::identityFetched, this, &FirstContactController::onIdentityFetched);
+    connect(&sessions_->trust(), &DmPeerTrust::identityFetchFailed, this, &FirstContactController::onIdentityFailed);
+    connect(&sessions_->lookup(), &DmRemoteLookup::linkChecked, this, &FirstContactController::onRemoteLinkChecked);
 
     // The open conversation's banner and header: when it changes, its verified state, its row, a banner dismissed.
     auto later = [this] { QMetaObject::invokeMethod(this, &FirstContactController::refresh, Qt::QueuedConnection); };
@@ -95,7 +95,7 @@ void FirstContactController::connectSignals() {
     if (!page_) return;
     connect(page_, &ChatPage::firstContactCompareClicked, this, [this] {
         const QString peer = session_->currentDmPeerId();
-        if (!peer.isEmpty()) sessions_->openSafetyWords(peer);
+        if (!peer.isEmpty()) sessions_->trust().showWords(peer);
     });
     connect(page_, &ChatPage::firstContactDismissClicked, this, [this] {
         const QString peer = session_->currentDmPeerId();
@@ -104,7 +104,7 @@ void FirstContactController::connectSignals() {
     });
     connect(page_->channelBar(), &ChannelBar::verifyClicked, this, [this] {
         const QString peer = session_->currentDmPeerId();
-        if (!peer.isEmpty()) sessions_->openSafetyWords(peer);
+        if (!peer.isEmpty()) sessions_->trust().showWords(peer);
     });
 
     // A request held until verified, under Requests: verify it, or decline it.
@@ -325,7 +325,7 @@ void FirstContactController::openLinkNow(const QString& linkText, bool mayWait) 
     // On a linked server: looked up there with the link's identity fingerprint kept here; nothing set up until it matches.
     if (remote) {
         dialog->setState(ContactLinkDialog::State::Checking);
-        sessions_->lookupRemoteForLink(link->username, resolved.alias, link->identityFp, link->serverFp);
+        sessions_->lookup().findForLink(link->username, resolved.alias, link->identityFp, link->serverFp);
         return;
     }
 
@@ -337,7 +337,7 @@ void FirstContactController::openLinkNow(const QString& linkText, bool mayWait) 
     link_->userId = userId;
     dialog->setState(ContactLinkDialog::State::Checking, members_ ? members_->avatarOf(userId) : QString());
     checks_.insert(QString::number(userId), Check::Link);
-    sessions_->fetchIdentity(QString::number(userId));
+    sessions_->trust().fetchIdentity(QString::number(userId));
 }
 
 void FirstContactController::openQueued() {
@@ -450,7 +450,7 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
     // request accepted, the conversation opened.
     if (exists || held) {
         const bool wasVerified = pin == contact::LinkPin::AlreadyVerified;
-        if (!wasVerified && !sessions_->pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) {
+        if (!wasVerified && !sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) {
             pending.dialog->setState(ContactLinkDialog::State::Failed);
             return;
         }
@@ -472,20 +472,20 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
             [this, peerKey, dhPublicKey, signPublicKey, remote, linkServer, account, linkText] {
         if (!ready() || session_->dmAccountId() != account) return;
         if (!remote) {
-            if (!sessions_->pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
+            if (!sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
             sessions_->startDmRequest(peerKey, false);
             return;
         }
 
         // On a linked server: the conversation first, from the keys the check kept; pinned verified only once it is
         // open, so a pin never stays without one. Keys gone meanwhile (another link, a reconnect): checked again.
-        if (!sessions_->openFromLink(peerKey)) {
+        if (!sessions_->lookup().openFromLink(peerKey)) {
             QMetaObject::invokeMethod(this, [this, linkText] { openLink(linkText); }, Qt::QueuedConnection);
             return;
         }
         const bool opened = sessions_->awaitingFirst(peerKey) || dmconv::exists(account, peerKey, QString::number(session_->user().userId()));
         if (!opened) return;
-        if (!sessions_->pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
+        if (!sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
         rememberLinkServer(peerKey, linkServer);
     });
     emit linkChecked(static_cast<int>(ContactLinkDialog::State::Match));
@@ -498,12 +498,12 @@ void FirstContactController::verifyHeld(const QString& peerKey) {
 
     // The words come from the request's identity, as the server signs it now.
     checks_.insert(peerKey, Check::Held);
-    sessions_->fetchIdentity(peerKey);
+    sessions_->trust().fetchIdentity(peerKey);
 }
 
 void FirstContactController::showHeldWords(const QString& peerKey, const QByteArray& dhPublicKey, const QByteArray& signPublicKey) {
     if (!page_ || !FirstContactStore::instance().heldFrom(peerKey)) return;
-    const QString number = sessions_->safetyNumberWith(peerKey, dhPublicKey, signPublicKey);
+    const QString number = sessions_->trust().safetyNumberWith(peerKey, dhPublicKey, signPublicKey);
     if (number.isEmpty()) return;
 
     auto* dialog = new SafetyNumberDialog(dmnames::onServer(peerKey, members_), number, false, 0, SafetyNumberDialog::Purpose::HeldRequest);
@@ -512,7 +512,7 @@ void FirstContactController::showHeldWords(const QString& peerKey, const QByteAr
     const QString account = session_->dmAccountId();
     connect(dialog, &QDialog::accepted, this, [this, dialog, peerKey, dhPublicKey, signPublicKey, account] {
         if (!dialog->verified() || session_->dmAccountId() != account) return;
-        if (!sessions_->pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("words"))) return;
+        if (!sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("words"))) return;
         sessions_->acceptHeld(peerKey);
     });
     ui::Overlay::open(dialog, page_->window(), popUpOptions());

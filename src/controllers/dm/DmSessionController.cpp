@@ -8,7 +8,6 @@
 #include <QPointer>
 #include <QScopeGuard>
 #include <QDateTime>
-#include <QStandardItem>
 #include <QTimer>
 #include <sodium.h>
 
@@ -19,9 +18,6 @@
 #include "src/network/SocketManager.h"
 #include "src/crypto/DmHandshakeService.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
-#include "src/vault/LocalVault.h"
-#include "src/ui/dm/SafetyNumberDialog.h"
-#include "src/ui/shell/Overlay.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversationState.h"
@@ -30,7 +26,6 @@
 #include "src/crypto/DeviceList.h"
 #include "src/crypto/ContactLink.h"
 #include "src/store/FirstContactStore.h"
-#include "src/store/KeyLogStore.h"
 #include "src/network/wire/DmEnvelope.h"
 #include "src/store/dm/DmConversations.h"
 #include "src/network/wire/DmControl.h"
@@ -82,7 +77,7 @@ void DmSessionController::restoreConversations() {
 
     // One read of the pinned peers for every row, not one per conversation.
     const QSet<QString> verified = network::DmPeerIdentityStore::verifiedPeers(session_->dmAccountId(), session_->dmMasterKey());
-    reportDamagedPeers();
+    trust_.reportDamaged();
 
     // Every conversation, whether or not sessions with the person's devices are held yet.
     for (const QString& peer : dmconv::peers(session_->dmAccountId(), ownUserId())) {
@@ -108,7 +103,7 @@ void DmSessionController::restoreConversations() {
                                          row == plexusui::RestoredRow::Pending ? DmConversationsModel::SessionState::Pending
                                                                                : DmConversationsModel::SessionState::Active,
                                          state.ephemeral());
-        emit conversationVerifiedChanged(peer, verified.contains(peer));
+        emit trust_.verifiedChanged(peer, verified.contains(peer));
 
         // Read ahead on another thread, so the first message or the first
         // open of a long history is not read, unsealed and parsed here.
@@ -159,7 +154,7 @@ void DmSessionController::connectSignals() {
 
     // Lookups typed before the linked servers were known go once they are.
     connect(messageController_, &MessageController::plexusPeersAnswered, this, [this] {
-        if (!lookupsWaiting_.isEmpty()) flushWaitingLookups(false);
+        if (!lookup_.waiting_.isEmpty()) lookup_.flushWaiting(false);
     });
 
     // What was asked on a connection that ended is answered on none: asked again when needed.
@@ -168,10 +163,10 @@ void DmSessionController::connectSignals() {
         listWanted_.clear();
 
         // A first-contact check waiting on this connection is not answered on the next (FirstContactController says so).
-        identityWanted_.clear();
+        trust_.wanted_.clear();
 
         // Lookups and previews asked on it are not answered either: a preview is asked again when the row is picked.
-        lookups_.clear();
+        lookup_.typed_.clear();
         previewWanted_.clear();
         previewAsked_.clear();
     });
@@ -181,127 +176,10 @@ void DmSessionController::connectSignals() {
     connect(ui_->dmConversationsView, &DmConversationsView::cancelRequestRequested,
         this, &DmSessionController::askCancelRequest);
     connect(ui_->dmConversationsView, &DmConversationsView::verifyIdentityRequested,
-        this, &DmSessionController::showSafetyNumber);
-}
-
-void DmSessionController::showSafetyNumber(const QString& peerKey) {
-    const QString accountId = session_->dmAccountId();
-    const QByteArray masterKey = session_->dmMasterKey();
-    if (accountId.isEmpty() || masterKey.isEmpty()) return;
-
-    const auto peer = network::DmPeerIdentityStore::load(accountId, peerKey, masterKey);
-    reportDamagedPeers();
-    if (!peer.isValid()) {
-        // Nothing pinned yet: no keys have been exchanged with this person, so
-        // there is no number for the two of you to compare.
-        prompts_->warn(
-            QCoreApplication::translate("DmSessionController", "messageBox.noSafetyNumber.title"),
-            QCoreApplication::translate("DmSessionController", "messageBox.noSafetyNumber.body"));
-        return;
-    }
-
-    const QString number = network::DmPeerIdentityStore::safetyNumber(
-        self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
-        here(peerKey), peer.dhPublicKey, peer.signPublicKey);
-
-    const QString peerName = dmnames::onServer(peerKey, uiController_->getUsersTreeModel());
-    auto* dialog = new SafetyNumberDialog(peerName.isEmpty() ? peerKey : peerName, number, peer.verified, peer.verifiedAtMs);
-
-    // Rejected means the user closed without deciding - leave the stored state
-    // exactly as it was rather than rewriting it with itself. The keys are read
-    // again when the answer comes: they must still be the ones the words were of.
-    const QByteArray shownDh = peer.dhPublicKey;
-    const QByteArray shownSign = peer.signPublicKey;
-    connect(dialog, &QDialog::accepted, this, [this, dialog, accountId, peerKey, shownDh, shownSign] {
-        if (session_->dmAccountId() != accountId) return;
-        const auto now = network::DmPeerIdentityStore::load(accountId, peerKey, session_->dmMasterKey());
-        if (now.dhPublicKey != shownDh || now.signPublicKey != shownSign) {
-            qWarning() << "DM: the keys of" << peerKey << "changed while their safety words were up; nothing recorded";
-            return;
-        }
-        markVerified(peerKey, dialog->verified(), QStringLiteral("words"));
-    });
-
-    // Its own title, with the cross beside it.
-    ui::Overlay::openSelfTitled(dialog, ui_->dmConversationsView->window());
+        &trust_, &DmPeerTrust::showWords);
 }
 
 // --- First contact ---
-
-QString DmSessionController::safetyNumberFor(const QString& peerKey) const {
-    const QString accountId = session_->dmAccountId();
-    if (accountId.isEmpty() || session_->dmMasterKey().isEmpty()) return {};
-
-    const auto peer = network::DmPeerIdentityStore::load(accountId, peerKey, session_->dmMasterKey());
-    if (!peer.isValid()) return {};
-    return safetyNumberWith(peerKey, peer.dhPublicKey, peer.signPublicKey);
-}
-
-QString DmSessionController::safetyNumberWith(const QString& peerKey, const QByteArray& dhPublicKey,
-                                              const QByteArray& signPublicKey) const {
-    if (dhPublicKey.isEmpty() || signPublicKey.isEmpty() || session_->dmIdentity().dhPublicKey.isEmpty()) return {};
-    return network::DmPeerIdentityStore::safetyNumber(self(), session_->dmIdentity().dhPublicKey,
-                                                      session_->dmIdentity().signPublicKey, here(peerKey),
-                                                      dhPublicKey, signPublicKey);
-}
-
-bool DmSessionController::markVerified(const QString& peerKey, bool verified, const QString& by) {
-    const QString accountId = session_->dmAccountId();
-    if (accountId.isEmpty() || session_->dmMasterKey().isEmpty()) return false;
-
-    try {
-        network::DmPeerIdentityStore::setVerified(accountId, peerKey, session_->dmMasterKey(), verified, by);
-    } catch (const std::exception& e) {
-        qWarning() << "DM: could not record the verified state of" << peerKey << "-" << e.what();
-        return false;
-    }
-    emit conversationVerifiedChanged(peerKey, verified);
-    return true;
-}
-
-bool DmSessionController::pinVerified(const QString& peerKey, const QByteArray& dhPublicKey,
-                                      const QByteArray& signPublicKey, const QString& by) {
-    const QString accountId = session_->dmAccountId();
-    const QByteArray masterKey = session_->dmMasterKey();
-    if (accountId.isEmpty() || masterKey.isEmpty() || peerKey == ownUserId()) return false;
-
-    // What a human compared is the key shown now: pinned in place of anything held, then marked.
-    const auto held = network::DmPeerIdentityStore::load(accountId, peerKey, masterKey);
-    const bool same = held.isValid() && held.dhPublicKey == dhPublicKey && held.signPublicKey == signPublicKey;
-
-    // A contact link compared nothing with a human: it never replaces a key pinned, and never turns a
-    // verification by words or in a call into one by link.
-    if (by == QLatin1String("link") && held.isValid()) {
-        if (!same) {
-            qWarning() << "DM: a contact link for" << peerKey << "holds another key than the one pinned; not replaced";
-            return false;
-        }
-        if (held.verified) return true;
-    }
-    try {
-        if (!same) {
-            const QString knownAs = dmnames::username(peerKey, uiController_->getUsersTreeModel());
-            network::DmPeerIdentityStore::pin(accountId, peerKey, masterKey, dhPublicKey, signPublicKey,
-                                              knownAs == peerKey ? QString() : knownAs);
-        }
-        network::DmPeerIdentityStore::setVerified(accountId, peerKey, masterKey, true, by);
-    } catch (const std::exception& e) {
-        qWarning() << "DM: could not pin the checked identity of" << peerKey << "-" << e.what();
-        return false;
-    }
-    reportDamagedPeers();
-
-    // A key replaced: sessions made with the old one are of no use, and are set up again when needed.
-    if (held.isValid() && !same) invalidateSessions(peerKey);
-    emit conversationVerifiedChanged(peerKey, true);
-    return true;
-}
-
-void DmSessionController::fetchIdentity(const QString& peerKey) {
-    if (peerKey.isEmpty() || session_->dmAccountId().isEmpty()) return;
-    identityWanted_.insert(peerKey);
-    socketManager_->requestDmIdentity(peerKey);
-}
 
 void DmSessionController::holdRequest(const QString& fromUserId) {
     const auto it = pendingIncomingDmRequests_.constFind(fromUserId);
@@ -372,24 +250,14 @@ void DmSessionController::afterDecline(const QString& peerKey) {
         emit conversationSessionStateChanged(peerKey, DmConversationsModel::SessionState::Active);
 }
 
-void DmSessionController::refreshVerifiedBadge(const QString& peerKey) {
-    const QString accountId = session_->dmAccountId();
-    const QByteArray masterKey = session_->dmMasterKey();
-    if (accountId.isEmpty() || masterKey.isEmpty()) return;
+DmHandshakeService::VerifiedBundle DmSessionController::verifyLogged(const dmwire::Bundle& bundle, const QByteArray& serverKey) {
+    const DmHandshakeService::VerifiedBundle verified = DmHandshakeService::verifyBundle(
+        serverKey, network::peer::userIdOf(bundle.userId).toUtf8(), bundle.dhPublicKey, bundle.signPublicKey, bundle.list,
+        bundle.devices, bundle.timestampMs, bundle.serverSignature);
 
-    const auto peer = network::DmPeerIdentityStore::load(accountId, peerKey, masterKey);
-    emit conversationVerifiedChanged(peerKey, peer.isValid() && peer.verified);
-    reportDamagedPeers();
-}
-
-void DmSessionController::reportDamagedPeers() {
-    if (!network::DmPeerIdentityStore::takeDamaged()) return;
-
-    QMetaObject::invokeMethod(this, [this] {
-        prompts_->warn(
-            QCoreApplication::translate("DmSessionController", "messageBox.dmPeersDamaged.title"),
-            QCoreApplication::translate("DmSessionController", "messageBox.dmPeersDamaged.body"));
-    }, Qt::QueuedConnection);
+    // In the key log, under a head the server signed: without that, as good as a bad signature.
+    if (!dmwire::bundleLogged(bundle, serverKey)) throw std::runtime_error("the bundle is not proven in its server's key log");
+    return verified;
 }
 
 QString DmSessionController::ownUserId() const {
@@ -401,7 +269,7 @@ void DmSessionController::requestStartDm(const QString& peerKey, const QString& 
     if (network::peer::isRemote(peerKey) && !dmconv::exists(session_->dmAccountId(), peerKey, ownUserId()) && !pendingOutgoingDmRequests_.contains(peerKey)) {
         const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(peerKey));
         const QString name = username.isEmpty() ? network::PlexusPeersStore::instance().nameOf(peerKey) : username;
-        if (server && !name.isEmpty()) lookupRemote(name, server->alias);
+        if (server && !name.isEmpty()) lookup_.find(name, server->alias);
         return;
     }
 
@@ -417,101 +285,12 @@ void DmSessionController::startDmRequest(const QString& targetUserId, bool ephem
     }
 
     emit conversationUpsertRequested(targetUserId, dmnames::shown(targetUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Pending, ephemeral);
-    refreshVerifiedBadge(targetUserId);
+    trust_.refreshBadge(targetUserId);
 
     session_->setPendingOutgoingDmMode(targetUserId, ephemeral);
     emit conversationOpenRequested(targetUserId);
 
     socketManager_->requestPrekeyBundle(targetUserId);
-}
-
-bool DmSessionController::trustPeerIdentity(const QString& peerKey,
-                                            const QByteArray& dhPublicKey,
-                                            const QByteArray& signPublicKey)
-{
-    const QString accountId = session_->dmAccountId();
-    const QByteArray masterKey = session_->dmMasterKey();
-    if (accountId.isEmpty() || masterKey.isEmpty()) {
-        qWarning() << "No open vault; refusing to agree a DM key with" << peerKey;
-        return false;
-    }
-
-    using Trust = network::DmPeerIdentityStore::Trust;
-    const Trust trust = network::DmPeerIdentityStore::check(
-        accountId, peerKey, masterKey, dhPublicKey, signPublicKey);
-
-    // The id this name is known under from the roster; the id itself when it has none.
-    const QString knownAs = dmnames::username(peerKey, uiController_->getUsersTreeModel());
-    const QString name = knownAs == peerKey ? QString() : knownAs;
-
-    reportDamagedPeers();
-
-    // A key is agreed on only once it is pinned: one that cannot be written
-    // (a full disk, a read-only folder) ends the handshake, not the app.
-    const auto pinKeys = [&]() {
-        try {
-            network::DmPeerIdentityStore::pin(accountId, peerKey, masterKey, dhPublicKey, signPublicKey, name);
-            return true;
-        } catch (const std::exception& e) {
-            qWarning() << "DM: could not pin the identity of" << peerKey << "-" << e.what();
-            return false;
-        }
-    };
-
-    // A name that could not be written is no reason to refuse a key that matches.
-    if (trust == Trust::Match) {
-        try {
-            network::DmPeerIdentityStore::noteName(accountId, peerKey, masterKey, name);
-        } catch (const std::exception& e) {
-            qWarning() << "DM: could not note the name of" << peerKey << "-" << e.what();
-        }
-        return true;
-    }
-
-    if (trust == Trust::FirstContact) {
-        // First contact for these keys under a name already talked to on another account: told, nothing pinned unless they go on.
-        if (network::DmPeerIdentityStore::nameTakenByAnother(accountId, peerKey, masterKey, name)) {
-            const bool goOn = prompts_->confirm(
-                QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.title"),
-                QCoreApplication::translate("DmSessionController", "messageBox.dmSameNameNewAccount.body").arg(name));
-            if (!goOn) return false;
-            if (session_->dmAccountId() != accountId || !network::LocalVault::isSucceededBy(masterKey, session_->dmMasterKey())) return false;
-        }
-
-        if (!pinKeys()) return false;
-        qInfo() << "Pinned DM identity for" << peerKey
-                << "- safety number"
-                << network::DmPeerIdentityStore::safetyNumber(
-                       self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
-                       here(peerKey), dhPublicKey, signPublicKey);
-        return true;
-    }
-
-    // A reinstall looks just like a server handing over a key it can read: only the user can tell, so ask, stakes plain.
-    const QString peerName = dmnames::onServer(peerKey, uiController_->getUsersTreeModel());
-    const bool accept = prompts_->confirm(
-        QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.title"),
-        QCoreApplication::translate("DmSessionController", "messageBox.dmIdentityChanged.body")
-            .arg(peerName.isEmpty() ? peerKey : peerName)
-    );
-
-    if (!accept) {
-        qWarning() << "DM identity change rejected for" << peerKey << "- no key agreed.";
-        return false;
-    }
-
-    // The login may have ended or another vault opened while asked; a key a rotation replaced meanwhile is still this vault's.
-    if (session_->dmAccountId() != accountId || !network::LocalVault::isSucceededBy(masterKey, session_->dmMasterKey())) {
-        qWarning() << "The account changed while the identity question was up; not pinning for" << peerKey;
-        return false;
-    }
-
-    if (!pinKeys()) return false;
-    qWarning() << "DM identity change accepted for" << peerKey << "- new safety number"
-               << network::DmPeerIdentityStore::safetyNumber(
-                      self(), session_->dmIdentity().dhPublicKey, session_->dmIdentity().signPublicKey,
-                      here(peerKey), dhPublicKey, signPublicKey);
-    return true;
 }
 
 // --- Device sessions ---
@@ -655,12 +434,7 @@ void DmSessionController::onPrekeyBundleReceived(const dmwire::Bundle& bundle) {
     const bool ephemeral = newConversation ? session_->takePendingOutgoingDmMode(peerKey) : false;
 
     try {
-        const DmHandshakeService::VerifiedBundle verified = DmHandshakeService::verifyBundle(
-            serverKey, network::peer::userIdOf(peerKey).toUtf8(), bundle.dhPublicKey, bundle.signPublicKey, bundle.list, bundle.devices,
-            bundle.timestampMs, bundle.serverSignature);
-
-        // Both in the key log, under heads the server signed: without that, as good as a bad signature.
-        if (!dmwire::bundleLogged(bundle, serverKey)) throw std::runtime_error("the bundle is not proven in the key log");
+        const DmHandshakeService::VerifiedBundle verified = verifyLogged(bundle, serverKey);
 
         // One's own: the keys this device holds, or the server is making them up.
         // Anyone else's: pinned, or asked about.
@@ -680,7 +454,7 @@ void DmSessionController::onPrekeyBundleReceived(const dmwire::Bundle& bundle) {
             const bool changed = network::DmPeerIdentityStore::check(session_->dmAccountId(), peerKey, session_->dmMasterKey(),
                                                                      bundle.dhPublicKey, bundle.signPublicKey)
                                  == network::DmPeerIdentityStore::Trust::Changed;
-            if (!trustPeerIdentity(peerKey, bundle.dhPublicKey, bundle.signPublicKey)) {
+            if (!trust_.trustIdentity(peerKey, bundle.dhPublicKey, bundle.signPublicKey)) {
                 if (newConversation) emit conversationRemoved(peerKey);
                 failSessions(QStringLiteral("UNTRUSTED"));
                 return;
@@ -922,7 +696,7 @@ void DmSessionController::onDmRequestReceived(const dmwire::Request& r) {
                 qWarning() << "DM: could not record the conversation with" << fromUserId << "-" << e.what();
             }
             emit conversationUpsertRequested(fromUserId, dmnames::shown(fromUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active, false);
-            refreshVerifiedBadge(fromUserId);
+            trust_.refreshBadge(fromUserId);
         }
         return;
     }
@@ -1223,7 +997,7 @@ void DmSessionController::completeParked(const QString& peerKey, const QByteArra
         qWarning() << "DM: could not record the conversation with" << peerKey << "-" << e.what();
     }
     emit conversationUpsertRequested(peerKey, dmnames::shown(peerKey, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active, false);
-    refreshVerifiedBadge(peerKey);
+    trust_.refreshBadge(peerKey);
 }
 
 void DmSessionController::onDmIdentityReceived(
@@ -1237,7 +1011,7 @@ void DmSessionController::onDmIdentityReceived(
     const auto asked = pendingIncomingDmRequests_.constFind(peerKey);
     const bool forRequest = asked != pendingIncomingDmRequests_.constEnd() && asked->accepted;
     const bool forParked = parkedDeviceRequests_.contains(peerKey);
-    const bool forCheck = identityWanted_.remove(peerKey);
+    const bool forCheck = trust_.wanted_.remove(peerKey);
     const bool forPreview = previewWanted_.remove(peerKey);
     if (!forRequest && !forParked && !forCheck && !forPreview) {
         qWarning() << "Ignoring an identity answer for" << peerKey << "that was not asked for";
@@ -1258,8 +1032,8 @@ void DmSessionController::onDmIdentityReceived(
 
     // A first-contact check: the keys go to it as fetched, signed; it decides against the link or the words.
     if (forCheck) {
-        if (signedByServer) emit identityFetched(peerKey, dhPublicKey, signPublicKey);
-        else emit identityFetchFailed(peerKey);
+        if (signedByServer) emit trust_.identityFetched(peerKey, dhPublicKey, signPublicKey);
+        else emit trust_.identityFetchFailed(peerKey);
         if (!forRequest && !forParked && !forPreview) return;
     }
 
@@ -1280,7 +1054,7 @@ void DmSessionController::onDmIdentityReceived(
 
     // The request this identity is for; trusting it can wait on the user.
     const QByteArray requestKey = pendingIncomingDmRequests_.value(peerKey).ephemeralPublicKey;
-    if (!trustPeerIdentity(peerKey, dhPublicKey, signPublicKey)) {
+    if (!trust_.trustIdentity(peerKey, dhPublicKey, signPublicKey)) {
         // Only if it is still the one this was for.
         if (forRequest && pendingIncomingDmRequests_.value(peerKey).ephemeralPublicKey == requestKey) {
             heldAcceptFailed(peerKey);
@@ -1336,7 +1110,7 @@ void DmSessionController::onDmIdentityReceived(
     emit conversationUpsertRequested(peerKey, displayName, DmConversationsModel::SessionState::Active, p.ephemeral);
     // A held request's row is there already, and an upsert leaves a row as it is: a conversation now.
     emit conversationSessionStateChanged(peerKey, DmConversationsModel::SessionState::Active);
-    refreshVerifiedBadge(peerKey);
+    trust_.refreshBadge(peerKey);
     emit dmSessionEstablished(peerKey, p.ephemeral);
 
     // The device that asked hears it from this one; one's other devices are told, and complete theirs silently.
@@ -1395,7 +1169,7 @@ void DmSessionController::rememberAnswered(const QByteArray& ephemeralPublicKey)
 
 void DmSessionController::onDmIdentityFailed(const QString& peerKey, const QString& error) {
     qWarning() << "DM identity fetch failed for" << peerKey << ":" << error;
-    if (identityWanted_.remove(peerKey)) emit identityFetchFailed(peerKey);
+    if (trust_.wanted_.remove(peerKey)) emit trust_.identityFetchFailed(peerKey);
     if (previewWanted_.remove(peerKey)) settleHidden(peerKey, false);
     heldAcceptFailed(peerKey);
     finishRequest(peerKey);
@@ -1450,7 +1224,7 @@ void DmSessionController::onDmRequestAccepted(const QString& fromUserId, const Q
         if (rowless) {
             emit conversationUpsertRequested(fromUserId, dmnames::shown(fromUserId, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active,
                                              p.ephemeral);
-            refreshVerifiedBadge(fromUserId);
+            trust_.refreshBadge(fromUserId);
         }
 
         // One's other devices: the request is over there too (they hold it as pending).
@@ -1481,7 +1255,7 @@ void DmSessionController::adoptAcceptElsewhere(const QString& peer) {
     emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Active, false);
     emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Active);
     emit outgoingRequestAccepted(peer);
-    refreshVerifiedBadge(peer);
+    trust_.refreshBadge(peer);
     takeParkedDevices(peer);
     qInfo() << "Plexus: another device's request was accepted by" << peer << "- taken here";
 }
@@ -1759,10 +1533,10 @@ void DmSessionController::clearPendingRequests() {
     pendingIncomingDmRequests_.clear();
     parkedDeviceRequests_.clear();
     devicesBeforeAccept_.clear();
-    identityWanted_.clear();
-    lookups_.clear();
-    linkLookups_.clear();
-    linkBundles_.clear();
+    trust_.wanted_.clear();
+    lookup_.typed_.clear();
+    lookup_.links_.clear();
+    lookup_.linkBundles_.clear();
     acceptsSent_.clear();
     previewWanted_.clear();
     siblingAnswers_.clear();
@@ -1775,195 +1549,6 @@ void DmSessionController::clearPendingRequests() {
 
 // --- Linked servers (Plexus) ---
 
-void DmSessionController::lookupRemote(const QString& name, const QString& alias) {
-    askRemote(name, alias, QByteArray(), QByteArray());
-}
-
-void DmSessionController::lookupRemoteForLink(const QString& name, const QString& alias, const QByteArray& identityFp,
-                                              const QByteArray& serverFp) {
-    if (identityFp.size() != network::ContactLink::kFingerprintBytes || serverFp.size() != network::ContactLink::kFingerprintBytes) {
-        emit remoteLinkChecked(name, alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
-        return;
-    }
-    askRemote(name, alias, identityFp, serverFp);
-}
-
-void DmSessionController::askRemote(const QString& name, const QString& alias, const QByteArray& linkIdentityFp,
-                                    const QByteArray& linkServerFp) {
-    const QString address = network::peer::shown(name, QString(), alias);
-    if (session_->dmAccountId().isEmpty()) return;
-    const bool forLink = !linkIdentityFp.isEmpty();
-
-    // A server this one does not link with (or no longer): said at once, nothing asked. Right after the start the
-    // linked servers may not have been fetched yet: waited for, 10 s at most.
-    const auto server = network::PlexusPeersStore::instance().byAlias(alias);
-    // A link's lookup goes only to the server its server part names.
-    if (forLink && (!server || !network::contact::serverPartIs(linkServerFp, server->fingerprint))) {
-        emit remoteLinkChecked(name, alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
-        return;
-    }
-    if (!server && !network::PlexusPeersStore::instance().fetched()) {
-        if (lookupsWaiting_.size() < 16) lookupsWaiting_.append(RemoteLookup{ name, alias, QByteArray(), QByteArray(), QString(), 0 });
-        socketManager_->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
-        const quint64 round = ++lookupsWaitRound_;
-        QPointer<DmSessionController> self(this);
-        QTimer::singleShot(10000, this, [self, round] {
-            if (self && self->lookupsWaitRound_ == round) self->flushWaitingLookups(true);
-        });
-        return;
-    }
-    if (!server) {
-        emit remoteLookupDone(address, dmwire::Lookup::Status::NotLinked);
-        return;
-    }
-
-    // Asked once at a time per name; a few at most (the server limits them too). A link's lookup in its own map.
-    const QString key = server->tag + QLatin1Char('/') + name.toLower();
-    QHash<QString, RemoteLookup>& asking = forLink ? linkLookups_ : lookups_;
-    if (!asking.contains(key) && asking.size() >= 16) asking.erase(asking.begin());
-    asking.insert(key, RemoteLookup{ name, server->alias, linkIdentityFp, linkServerFp, server->tag, ++lookupSeq_ });
-
-    const auto held = network::KeyLogStore::instance().remoteHead(server->key);
-    const QJsonObject body{ { "server", server->fingerprint },
-                            { "name", name },
-                            { "knownSize", static_cast<double>(held ? held->size : 0) } };
-    if (!socketManager_->sendPlexusDmFrame(MAGIC_PLEXUS_DM_LOOKUP, body)) {
-        asking.remove(key);
-        if (forLink) emit remoteLinkChecked(name, server->alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
-        else if (friendLookups_.remove(key)) emit friendLookupDone(name, server->alias, QString(), int(dmwire::Lookup::Status::Unreachable));
-        else emit remoteLookupDone(address, dmwire::Lookup::Status::Unreachable);
-    }
-}
-
-void DmSessionController::flushWaitingLookups(bool timedOut) {
-    ++lookupsWaitRound_;
-    const QList<RemoteLookup> waiting = std::exchange(lookupsWaiting_, {});
-    for (const RemoteLookup& l : waiting) {
-        if (timedOut && !network::PlexusPeersStore::instance().fetched())
-            emit remoteLookupDone(network::peer::shown(l.name, QString(), l.alias), dmwire::Lookup::Status::NotLinked);
-        else
-            lookupRemote(l.name, l.alias);
-    }
-}
-
-void DmSessionController::onPlexusLookupAnswered(const QJsonObject& obj) {
-    const dmwire::Lookup l = dmwire::parseLookup(obj);
-    const auto server = network::PlexusPeersStore::instance().byFingerprint(l.fingerprint);
-
-    // Only an answer to a lookup asked: by its server and the name, as typed (case aside). A typed lookup and a link's
-    // of the same name on the same server: the older one takes it (the server answers in order).
-    QString key = server ? server->tag + QLatin1Char('/') + l.name.toLower() : QString();
-    const auto typedSeq = lookups_.contains(key) ? std::optional<quint64>(lookups_.value(key).seq) : std::nullopt;
-    const auto linkSeq = linkLookups_.contains(key) ? std::optional<quint64>(linkLookups_.value(key).seq) : std::nullopt;
-    const plexusui::LookupOwner owner = plexusui::lookupOwner(typedSeq, linkSeq);
-
-    // A contact link's lookup: checked against the link before anything is set up. Never by name alone.
-    if (owner == plexusui::LookupOwner::Link) {
-        answerLinkLookup(linkLookups_.take(key), l);
-        return;
-    }
-    if (owner == plexusui::LookupOwner::None) {
-        // NOT_LINKED before any server was named: the one typed lookup of that name, whichever server it went to.
-        key.clear();
-        for (auto it = lookups_.constBegin(); it != lookups_.constEnd(); ++it)
-            if (!server && it->name.compare(l.name, Qt::CaseInsensitive) == 0) key = it.key();
-        if (key.isEmpty()) {
-            qWarning() << "Plexus: a lookup answer nothing was asked for; ignored";
-            return;
-        }
-    }
-    const RemoteLookup asked = lookups_.take(key);
-    const QString address = network::peer::shown(asked.name, QString(), asked.alias);
-
-    // A friend request's lookup: set up quietly (no row, nothing opened), or said as it ended; never an address
-    // kept for nobody.
-    if (friendLookups_.remove(key)) {
-        const QByteArray pin = friendPins_.take(key);
-        if (l.status == dmwire::Lookup::Status::Found && l.bundle) {
-            // A contact link's keys: the ones found must be its, or nothing is pinned or set up.
-            if (!pin.isEmpty() && !network::contact::identityMatches(pin, l.bundle->dhPublicKey, l.bundle->signPublicKey)) {
-                qWarning() << "Plexus: the keys" << asked.alias << "hands out for a friend request are not the contact link's";
-                emit friendLookupDone(asked.name, asked.alias, QString(), kFriendKeyMismatch);
-                return;
-            }
-            setUpRemote(*l.bundle, true);
-            return;
-        }
-        emit friendLookupDone(asked.name, asked.alias, QString(),
-                              int(l.status == dmwire::Lookup::Status::Found ? dmwire::Lookup::Status::Other : l.status));
-        return;
-    }
-
-    if (l.status == dmwire::Lookup::Status::Found && l.bundle) {
-        setUpRemote(*l.bundle);
-        return;
-    }
-
-    // Not found opens the same pending conversation a found one does (the client never tells);
-    // the others are said.
-    if (l.status == dmwire::Lookup::Status::NotFound) {
-        setUpUnanswered(asked.name, asked.alias);
-        return;
-    }
-    qInfo() << "Plexus: a lookup on" << asked.alias << "ended with status" << int(l.status);
-    emit remoteLookupDone(address, l.status == dmwire::Lookup::Status::Found ? dmwire::Lookup::Status::Other : l.status);
-}
-
-void DmSessionController::answerLinkLookup(const RemoteLookup& asked, const dmwire::Lookup& l) {
-    using network::contact::RemoteLinkOutcome;
-    const bool found = l.status == dmwire::Lookup::Status::Found && l.bundle;
-    if (!found) {
-        // Not found, or not asked: no keys to compare, nothing set up. A server that says nothing of a name looks the same.
-        const bool none = l.status == dmwire::Lookup::Status::NotFound;
-        emit remoteLinkChecked(asked.name, asked.alias, int(none ? RemoteLinkOutcome::NoKeys : RemoteLinkOutcome::Failed), QString(), {}, {});
-        return;
-    }
-
-    // Signed by the linked server whose fingerprint the link names, and proven in its key log: as setUpRemote()
-    // checks a found one, but nothing is pinned or stored here.
-    const dmwire::Bundle& bundle = *l.bundle;
-    const QString peer = bundle.userId;
-
-    // From the server asked, which is the server the link's server part names: anything else is not the link's person.
-    const auto server = network::PlexusPeersStore::instance().byTag(asked.tag);
-    const bool fromThatServer = network::peer::tagOf(peer) == asked.tag && server
-                             && network::contact::serverPartIs(asked.linkServerFp, server->fingerprint);
-    if (!fromThatServer) qWarning() << "Plexus: a contact link's answer from" << asked.alias << "names another server; not taken";
-    bool verified = fromThatServer && network::peer::isRemote(peer) && !network::peer::isUnanswered(peer);
-    if (verified) {
-        try {
-            const QByteArray serverKey = socketManager_->serverKeyOf(peer);
-            DmHandshakeService::verifyBundle(serverKey, network::peer::userIdOf(peer).toUtf8(), bundle.dhPublicKey,
-                                             bundle.signPublicKey, bundle.list, bundle.devices, bundle.timestampMs,
-                                             bundle.serverSignature);
-            verified = dmwire::bundleLogged(bundle, serverKey);
-        } catch (const std::exception& e) {
-            qWarning() << "Plexus: a contact link's keys from" << asked.alias << "do not verify:" << e.what();
-            verified = false;
-        }
-    }
-
-    const RemoteLinkOutcome outcome = network::contact::remoteLinkOutcome(true, verified, asked.linkIdentityFp,
-                                                                          bundle.dhPublicKey, bundle.signPublicKey);
-    if (outcome == RemoteLinkOutcome::Match) {
-        if (linkBundles_.size() >= 4 && !linkBundles_.contains(peer)) linkBundles_.erase(linkBundles_.begin());
-        linkBundles_.insert(peer, bundle);
-        network::PlexusPeersStore::instance().noteName(peer, asked.name);
-    }
-    const bool match = outcome == RemoteLinkOutcome::Match;
-    emit remoteLinkChecked(asked.name, asked.alias, int(outcome), verified ? peer : QString(),
-                           match ? bundle.dhPublicKey : QByteArray(), match ? bundle.signPublicKey : QByteArray());
-}
-
-bool DmSessionController::openFromLink(const QString& peer) {
-    const auto it = linkBundles_.constFind(peer);
-    if (it == linkBundles_.constEnd()) return false;
-    const dmwire::Bundle bundle = *it;
-    linkBundles_.erase(it);
-    setUpRemote(bundle);
-    return true;
-}
-
 void DmSessionController::setUpUnanswered(const QString& name, const QString& alias) {
     const QString account = session_->dmAccountId();
     const auto server = network::PlexusPeersStore::instance().byAlias(alias);
@@ -1975,7 +1560,7 @@ void DmSessionController::setUpUnanswered(const QString& name, const QString& al
     // Written to already: that conversation.
     if (dmconv::exists(account, peer, ownUserId()) || pendingOutgoingDmRequests_.contains(peer)) {
         emit conversationOpenRequested(peer);
-        emit remoteLookupDone(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
+        emit lookup_.done(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
         return;
     }
 
@@ -1994,9 +1579,9 @@ void DmSessionController::setUpUnanswered(const QString& name, const QString& al
 
     emit remoteNameLearned(peer, name);
     emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Pending, false);
-    refreshVerifiedBadge(peer);
+    trust_.refreshBadge(peer);
     emit conversationOpenRequested(peer);
-    emit remoteLookupDone(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
+    emit lookup_.done(network::peer::shown(name, QString(), alias), dmwire::Lookup::Status::Found);
 }
 
 bool DmSessionController::requestOutstanding(const QString& peer) {
@@ -2057,7 +1642,7 @@ void DmSessionController::takeRemotePendingElsewhere(const QString& peer, bool p
     emit conversationUpsertRequested(peer, dmnames::shown(peer, uiController_->getUsersTreeModel()), DmConversationsModel::SessionState::Pending, false);
     // A row made already (the sync log's copy of the first message may come first) is not changed by the upsert.
     emit conversationSessionStateChanged(peer, DmConversationsModel::SessionState::Pending);
-    refreshVerifiedBadge(peer);
+    trust_.refreshBadge(peer);
 }
 
 bool DmSessionController::reopenFirst(const QString& peer) {
@@ -2098,7 +1683,7 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle, bool quiet) 
         return server ? server->alias : QString();
     }();
     const auto friendDone = [&](dmwire::Lookup::Status status, const QString& who) {
-        if (quiet) emit friendLookupDone(name, alias, who, int(status));
+        if (quiet) emit lookup_.friendDone(name, alias, who, int(status));
     };
     if (!network::peer::isRemote(peer) || account.isEmpty() || session_->dmMasterKey().isEmpty()) {
         friendDone(dmwire::Lookup::Status::Other, QString());
@@ -2112,20 +1697,15 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle, bool quiet) 
         return;
     }
 
-    const QByteArray serverKey = socketManager_->serverKeyOf(peer);
     const QString address = dmnames::shown(peer, uiController_->getUsersTreeModel());
     try {
-        // Signed by their server (pinned by its fingerprint at home), and proven in its key log under the
-        // head MessageController just checked against this device's and the home server's (decision 9).
-        const DmHandshakeService::VerifiedBundle verified = DmHandshakeService::verifyBundle(
-            serverKey, network::peer::userIdOf(peer).toUtf8(), bundle.dhPublicKey, bundle.signPublicKey, bundle.list,
-            bundle.devices, bundle.timestampMs, bundle.serverSignature);
-        if (!dmwire::bundleLogged(bundle, serverKey)) throw std::runtime_error("the bundle is not proven in its server's key log");
+        // Their server's key is pinned by its fingerprint at home; its key log head was just checked by MessageController.
+        const DmHandshakeService::VerifiedBundle verified = verifyLogged(bundle, socketManager_->serverKeyOf(peer));
 
         const bool changed = network::DmPeerIdentityStore::check(account, peer, session_->dmMasterKey(), bundle.dhPublicKey,
                                                                  bundle.signPublicKey)
                              == network::DmPeerIdentityStore::Trust::Changed;
-        if (!trustPeerIdentity(peer, bundle.dhPublicKey, bundle.signPublicKey)) {
+        if (!trust_.trustIdentity(peer, bundle.dhPublicKey, bundle.signPublicKey)) {
             friendDone(dmwire::Lookup::Status::Other, QString());
             return;
         }
@@ -2164,7 +1744,7 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle, bool quiet) 
     } catch (const std::exception& e) {
         qWarning() << "Plexus: the keys of" << peer << "could not be used:" << e.what();
         if (quiet) friendDone(dmwire::Lookup::Status::Other, QString());
-        else emit remoteLookupDone(address, dmwire::Lookup::Status::Other);
+        else emit lookup_.done(address, dmwire::Lookup::Status::Other);
         return;
     }
 
@@ -2179,9 +1759,9 @@ void DmSessionController::setUpRemote(const dmwire::Bundle& bundle, bool quiet) 
 
     // Open, waiting for the first message: it goes with the request.
     emit conversationUpsertRequested(peer, address, DmConversationsModel::SessionState::Pending, false);
-    refreshVerifiedBadge(peer);
+    trust_.refreshBadge(peer);
     emit conversationOpenRequested(peer);
-    emit remoteLookupDone(address, dmwire::Lookup::Status::Found);
+    emit lookup_.done(address, dmwire::Lookup::Status::Found);
 }
 
 bool DmSessionController::awaitingFirst(const QString& peer) {
@@ -2568,21 +2148,6 @@ void DmSessionController::setUpLocalFirst(const dmwire::Bundle& bundle, const Dm
         return;
     }
     emit friendFirstReady(peer);
-}
-
-void DmSessionController::lookupRemoteForFriend(const QString& name, const QString& alias, const QByteArray& linkFp) {
-    const auto server = network::PlexusPeersStore::instance().byAlias(alias);
-    if (!server || session_->dmAccountId().isEmpty()) {
-        emit friendLookupDone(name, alias, QString(), int(dmwire::Lookup::Status::NotLinked));
-        return;
-    }
-    const QString key = server->tag + QLatin1Char('/') + name.toLower();
-    friendLookups_.insert(key);
-    while (friendLookups_.size() > 16) friendLookups_.erase(friendLookups_.begin());
-    if (!linkFp.isEmpty()) friendPins_.insert(key, linkFp);
-    else friendPins_.remove(key);
-    while (friendPins_.size() > 64) friendPins_.erase(friendPins_.begin());
-    askRemote(name, alias, QByteArray(), QByteArray());
 }
 
 } // namespace synapsys::controller

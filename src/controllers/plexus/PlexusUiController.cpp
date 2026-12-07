@@ -259,7 +259,7 @@ void PlexusUiController::openNewMessage() {
     auto* dialog = new NewMessageDialog(homeName(), aliases, network::PlexusPeersStore::instance().fetched());
     dialog_ = dialog;
     dialog->setLinkCheck([this](const QString& link) { return firstContact_->notLinkedLabel(link); });
-    connect(dialog, &NewMessageDialog::writeRemote, sessions_, &DmSessionController::lookupRemote);
+    connect(dialog, &NewMessageDialog::writeRemote, &sessions_->lookup(), &DmRemoteLookup::find);
     connect(dialog, &NewMessageDialog::openLink, this, &PlexusUiController::contactLinkOpened);
     connect(dialog, &NewMessageDialog::writeLocal, this, [this](const QString& name) {
         const QString userId = userIdOf(name);

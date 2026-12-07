@@ -472,7 +472,7 @@ void AppController::connectSignals() {
 
     connect(dmSessionController_, &DmSessionController::conversationUpsertRequested,
             dmConversationController_, &DmConversationController::onConversationUpsertRequested);
-    connect(dmSessionController_, &DmSessionController::conversationVerifiedChanged,
+    connect(&dmSessionController_->trust(), &DmPeerTrust::verifiedChanged,
             dmConversationController_, &DmConversationController::onConversationVerifiedChanged);
     connect(dmSessionController_, &DmSessionController::conversationSessionStateChanged,
             dmConversationController_, &DmConversationController::onConversationSessionStateChanged);
@@ -972,8 +972,8 @@ void AppController::connectSignals() {
 
     // Lookups, the first message riding in the request, and a held request's first message once accepted.
     connect(messageController, &MessageController::plexusLookupAnswered,
-            dmSessionController_, &DmSessionController::onPlexusLookupAnswered);
-    connect(dmSessionController_, &DmSessionController::remoteLookupDone, this,
+            &dmSessionController_->lookup(), &DmRemoteLookup::onAnswered);
+    connect(&dmSessionController_->lookup(), &DmRemoteLookup::done, this,
             [this](const QString& address, synapsys::controller::dmwire::Lookup::Status status) { showRemoteLookup(address, int(status)); });
     connect(dmSessionController_, &DmSessionController::firstMessageAccepted,
             dmMessageController_, &DmMessageController::takeFirstMessage);
@@ -1275,10 +1275,10 @@ void AppController::connectSignals() {
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, friendsController_,
             &synapsys::controller::DmFriendsController::sendOffline);
     dmCallController_->setSafetyWords([this](const QString& peer) {
-        return network::contact::safetyWords(dmSessionController_->safetyNumberFor(peer));
+        return network::contact::safetyWords(dmSessionController_->trust().safetyNumberFor(peer));
     });
     dmCallController_->setVerifier([this](const QString& peer) {
-        return dmSessionController_->markVerified(peer, true, QStringLiteral("call"));
+        return dmSessionController_->trust().markVerified(peer, true, QStringLiteral("call"));
     });
     dmCallController_->setPinnedKeys([this](const QString& peer) {
         const auto pinned = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
@@ -1567,7 +1567,7 @@ void AppController::wireSyncLog() {
     connect(dmMessageController_, &DmMessageController::pinsChanged, sync,
             [sync](const QString& peer) { sync->noteItemsChanged(QStringLiteral("pin:%1:").arg(peer)); });
     connect(dmMessageController_, &DmMessageController::historyModeChanged, sync, [sync] { sync->noteItemsChanged(QStringLiteral("agree:")); });
-    connect(dmSessionController_, &DmSessionController::conversationVerifiedChanged, sync,
+    connect(&dmSessionController_->trust(), &DmPeerTrust::verifiedChanged, sync,
             [sync] { sync->noteItemsChanged(QStringLiteral("verified:")); });
     connect(&network::MemberNotes::instance(), &network::MemberNotes::changed, sync, [sync] { sync->noteItemsChanged(QStringLiteral("note:")); });
     connect(&network::FirstContactStore::instance(), &network::FirstContactStore::hintsChanged, sync,
@@ -2459,7 +2459,7 @@ void AppController::openQuickSwitcher() {
         else if (t.kind == QuickSwitcher::Target::Kind::Server) serverSwitch_->switchTo(t.id);
         else if (t.kind == QuickSwitcher::Target::Kind::ContactLink) openContactLink(t.id);
         else if (t.kind == QuickSwitcher::Target::Kind::RemoteAddress) {
-            if (const auto address = network::peer::parseAddress(t.id)) dmSessionController_->lookupRemote(address->name, address->alias);
+            if (const auto address = network::peer::parseAddress(t.id)) dmSessionController_->lookup().find(address->name, address->alias);
         }
         else                                                    switchToDmConversation(t.id);
     });
