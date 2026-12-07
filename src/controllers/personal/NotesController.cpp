@@ -192,14 +192,14 @@ void NotesController::connectSignals() {
     connect(&utils::AttachmentFiles::instance(), &utils::AttachmentFiles::changed, this, arrived);
 
     // A message copied in; a note moved out.
-    connect(uiController_, &UiController::saveToNotesRequested, this, &NotesController::saveMessage);
-    connect(uiController_, &UiController::moveNoteRequested, this, &NotesController::moveNote);
+    connect(uiController_->messageLists(), &MessageListController::saveToNotesRequested, this, &NotesController::saveMessage);
+    connect(uiController_->messageLists(), &MessageListController::moveNoteRequested, this, &NotesController::moveNote);
 
     connect(panel_, &NotebookPanel::searchChanged, this, &NotesController::search);
     connect(panel_, &NotebookPanel::noteActivated, this, &NotesController::showNote);
 
     // A pin asked for from the list's hover bar or its menu.
-    connect(uiController_, &UiController::pinMessageRequested, this, [this](const QString& id, bool pin) {
+    connect(uiController_->messageLists(), &MessageListController::pinMessageRequested, this, [this](const QString& id, bool pin) {
         if (isOpen()) setPinned(id, pin);
     });
 

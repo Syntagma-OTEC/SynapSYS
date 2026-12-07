@@ -248,8 +248,8 @@ void ForumController::connectSignals() {
         }
     });
     connect(context_.messages, &MessageController::forumSimilarReceived, this, &ForumController::showSimilar);
-    context_.ui->setMessageMenuExtension(replies, [this](QMenu& menu, const QModelIndex& index) { extendReplyMenu(menu, index); });
-    connect(context_.ui, &UiController::postEditRequested, this, &ForumController::editPost);
+    context_.ui->messageLists()->setMessageMenuExtension(replies, [this](QMenu& menu, const QModelIndex& index) { extendReplyMenu(menu, index); });
+    connect(context_.ui->messageLists(), &MessageListController::postEditRequested, this, &ForumController::editPost);
 
     connect(files_, &ComposerAttachments::allUploaded, this, [this] {
         if (!pending_) return;

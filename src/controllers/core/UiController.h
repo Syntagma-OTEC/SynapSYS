@@ -6,7 +6,6 @@
 
 #pragma once
 
-#include "src/content/MessageMarkup.h"
 
 #include "src/ui/chat/UiMessageModel.h"
 #include "src/ui/sidebar/ChannelTreeRoles.h"
@@ -24,10 +23,9 @@
 #include "src/ui/people/MemberCard.h"
 #include "src/ui/pages/settings/server/AdminUserModel.h"
 #include "src/ui/people/UsersTreeModel.h"
+#include "src/controllers/chat/MessageListController.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
-#include "src/controllers/sources/MessageMenuRules.h"
-#include <memory>
 
 using synapsys::model::User;
 using synapsys::theme::ThemeManager;
@@ -47,8 +45,6 @@ class DynQTextEdit;
 class EmojiPicker;
 class SelfPanel;
 class UiMessageModel;
-class UiMessageDelegate;
-class UiMessageView;
 namespace synapsys::ui { class Menu; }
 class ServerHeader;
 class ServerSettingsPage;
@@ -60,16 +56,12 @@ namespace synapsys::ui { class Page; class PageStack; }
 
 namespace synapsys::controller {
 
-    class InlineVideo;
-
-    /** @brief Manages UI initialization, state transitions, and UI-related models. */
-    class HomeMenuRules;
     class HomeMemberSource;
     class MemberSource;
 
+    /** @brief Manages UI initialization, state transitions, and UI-related models. */
     class UiController : public QObject {
         Q_OBJECT
-        friend class HomeMenuRules;
         friend class HomeMemberSource;
     public:
         /** @brief Sets up the models and views of both pages and switches between them. */
@@ -99,6 +91,9 @@ namespace synapsys::controller {
         /** @return This server's roster as the members column lists it (MemberListController). */
         MemberSource* homeMembers() const { return homeMembers_; }
 
+        /** @return Every bound list of messages: their rows, hover, menus and requests. */
+        MessageListController* messageLists() const { return messageLists_; }
+
         /** @brief The model backing the message view. @return The model, owned here. */
         UiMessageModel* getMessageModel() const;
 
@@ -113,9 +108,6 @@ namespace synapsys::controller {
 
         /** @return Owns language discovery and application. */
         TranslationManager* getTranslationManager() const { return translationManager; }
-
-        /** @brief Records the logged-in account's display name. */
-        void setCurrentUsername(const QString& u) { currentUsername_ = u; }
 
         /**
          * @brief Hands over the session whose permissions gate every administrative control.
@@ -144,18 +136,8 @@ namespace synapsys::controller {
         /** @brief Heads @p picker's server emoji with the connected server, now and whenever it changes. */
         void followServerIdentity(EmojiPicker* picker);
 
-        /** @brief Makes a list of messages behave as the channel's does: drawn, hovered, clicked and right-clicked the same way. */
-        void bindMessageList(UiMessageView* view, UiMessageModel* model, DynQTextEdit* composer,
-                             std::function<quint64()> channel, bool main = false);
-
-        /** Another model for a bound list (a hub channel's posts on the channel's list), or the model of a list not bound yet (a hub thread's replies): drawn, hovered and its files handled as the channel's list; its cards, links, threads, pins and menu are its place's own. */
-        UiMessageDelegate* addListModel(UiMessageView* view, UiMessageModel* model, std::shared_ptr<MessageMenuRules> rules);
-
-        /** @brief Shows @p model (bindMessageList()'s or addListModel()'s) in @p view, with its delegate; nullptr for its own. */
-        void showListModel(UiMessageView* view, UiMessageModel* model);
-
-        /** @brief Lets something else add to a bound list's message menu. */
-        void setMessageMenuExtension(UiMessageView* view, std::function<void(QMenu&, const QModelIndex&)> extend);
+        /** @brief Shows the emoji picker anchored to a composer. */
+        void handleEmojiButton(QWidget* anchor);
 
         /** @brief More for a member's context menu: on their card, and in the members list. */
         void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
@@ -206,18 +188,9 @@ namespace synapsys::controller {
         /** @brief Ends what the session showed, for a switch to another saved server: the chat page stays. */
         void showSwitchingUI();
 
-        /** @brief Turns the message view's multi-select mode on or off. */
-        void setBulkSelectModeActive(bool active);
-
-        /** @brief Whether multi-select mode is on. @return true while messages are being chosen. */
-        bool bulkSelectModeActive() const { return bulkModeActive_; }
-
     signals:
         /** @brief Server Settings was opened afresh: whoever feeds a part of it connects to @p page now. */
         void serverSettingsOpened(ServerSettingsPage* page);
-
-        /** @brief Pictures by hash that a list shows and has not got: reflexes' pictures. */
-        void picturesNeeded(const QStringList& hashes);
 
         /** @brief The connected server's name or icon changed. */
         void serverIdentityChanged(const QString& name, const QString& iconBase64);
@@ -246,63 +219,6 @@ namespace synapsys::controller {
         /** @brief A channel structure change should be sent to the server. */
         void requestChannelUpdate(const QByteArray &payload);
 
-        /** @brief The user asked to edit a message. */
-        void editMessageRequested(const QModelIndex& index);
-
-        /** @brief The user asked to reply to a message. */
-        void replyMessageRequested(const QModelIndex& index);
-
-        /** @brief A thread is to start from a channel's message. */
-        void threadCreateRequested(const QModelIndex& index);
-
-        /** @brief A thread is to be opened, by its id. */
-        void threadOpenRequested(const QString& threadId);
-
-        /** @brief "Close poll" or "Close form" was chosen on a card. */
-        void cardCloseRequested(const QModelIndex& index);
-
-        /** @brief "View answers" was chosen on a form. */
-        void cardAnswersRequested(const QModelIndex& index);
-
-        /** @brief "Edit post" was chosen on a post of this account's. */
-        void postEditRequested(const QModelIndex& index);
-
-        /** @brief The user asked to delete a message. */
-        void deleteMessageRequested(const QModelIndex& index, bool confirm = true);
-
-        /** @brief The user asked to pin or unpin a message. */
-        void pinMessageRequested(const QString& messageId, bool pin);
-
-        /** @brief "Save message" or "Remove from saved" was picked on a message. */
-        void saveMessageRequested(const QModelIndex& index);
-
-        /** @brief A message is to be copied into a personal notebook; an empty @p notebookId is a new one, named first. */
-        void saveToNotesRequested(const QModelIndex& index, const QString& notebookId);
-
-        /** @brief A note is to be made into an event of My calendar. */
-        void noteToCalendarRequested(const QString& notebookId, const QString& noteId);
-
-        /** @brief A note is to be moved to another notebook. */
-        void moveNoteRequested(const QString& noteId, const QString& notebookId);
-
-        /** @brief "Forward" was picked on a message. */
-        void forwardMessageRequested(const QModelIndex& index);
-
-        /** @brief A channel message is to become an item of the list @p listId: its words, and where it is, to go back to. */
-        void addToListRequested(quint64 listId, const QString& channelId, const QString& messageId, const QString& words);
-
-        /** @brief Something to react to a message with is to be chosen, from its context menu. */
-        void reactionPickerRequested(const QModelIndex& index, const QRect& anchor);
-
-        /** @brief A reaction chip of another place's list clicked: on or off. */
-        void reactionToggleRequested(const QModelIndex& index, const QString& key);
-
-        /** @brief A reaction is to be taken off a message for everyone, from its chip's context menu. */
-        void reactionClearRequested(const QString& messageId, const QString& key);
-
-        /** @brief A channel is to be unread again from a message on, from its context menu. */
-        void markUnreadRequested(const QString& channelId, const QString& messageId);
-
         /** @brief The keyboard shortcuts sheet is to open, from the self panel's menu. */
         void shortcutsRequested();
 
@@ -324,23 +240,9 @@ namespace synapsys::controller {
         /** @brief The user chose a presence, from the account panel or their own card. */
         void presenceChosen(synapsys::model::Presence presence);
 
-        /** @brief The user asked to delete several messages at once. */
-        void bulkDeleteMessagesRequested(const QStringList& messageIds);
-
-        /** @brief The user asked to move several messages at once. */
-        void bulkMoveMessagesRequested(const QStringList& messageIds, const QString& targetChannelId);
-
-    protected:
-        /** @brief Watches the composer and the message view for key events. @return true if the event was handled here. */
-        bool eventFilter(QObject* obj, QEvent* event) override;
-
     private:
         /** @brief Builds the widgets, models and view configuration. */
         void setupUiComponents();
-
-        /** @brief Opens a message list's context menu. */
-        /** @brief A message's menu. @p shownAt: Where on screen it opens; null for at @p pos. */
-        void onMessageContextMenu(UiMessageView* view, const QPoint& pos, const QModelIndex& row = {}, const QPoint& shownAt = {});
 
         /** @brief Opens the channel tree's context menu, for those who may manage channels. */
         void onChannelTreeContextMenu(const QPoint& pos);
@@ -403,9 +305,6 @@ namespace synapsys::controller {
         /** @brief Text edit currently receiving inserted emojis. */
         DynQTextEdit* currentEmojiTarget = nullptr;
 
-        /** @brief Display name of the logged-in account. */
-        QString currentUsername_;
-
         /** @brief The session, for permissions; null until setSession(). */
         session::ClientSession* session_ = nullptr;
 
@@ -436,6 +335,7 @@ namespace synapsys::controller {
         /** @brief The member card, created on first use. */
         MemberCard* memberCard_ = nullptr;
         MemberSource* homeMembers_ = nullptr;   ///< See homeMembers().
+        MessageListController* messageLists_;   ///< See messageLists().
 
         /** @brief Chooses between the channels and the conversations in the left column. */
         SidebarSwitch* sidebarSwitch_ = nullptr;
@@ -455,60 +355,7 @@ namespace synapsys::controller {
         /** @brief Model backing the server settings' Members section. */
         AdminUserModel* adminUserModel = nullptr;
 
-        /** @brief True while messages are being chosen in the message view. */
-        bool bulkModeActive_ = false;
-
-        /** @brief A list of messages as bindMessageList() was given it. */
-    public:
-        /** @brief Which messages may be forwarded, as ForwardController decides; none until it says. */
-        void setForwardTest(std::function<bool(const QModelIndex&)> mayForward) { mayForward_ = std::move(mayForward); }
-
-    private:
-        std::function<bool(const QModelIndex&)> mayForward_;
-
-        struct MessageList {
-            UiMessageView*           view = nullptr;
-            UiMessageModel*          model = nullptr;
-            DynQTextEdit*            composer = nullptr;
-            std::function<quint64()> channel;
-            bool                     main = false;
-            /** @brief What else its menu offers for a message, as a forum post's replies offer "Mark as solution". */
-            std::function<void(QMenu&, const QModelIndex&)> extendMenu;
-            UiMessageDelegate*       delegate = nullptr;
-            /** @brief What its rows' menu offers: this server's (HomeMenuRules), or another place's (addListModel()). */
-            std::shared_ptr<MessageMenuRules> rules;
-        };
-
-        /** @return A delegate for @p model's rows in @p view, wired as every list's; @p homeActions adds this server's cards, threads, pins and links. */
-        UiMessageDelegate* wireRows(UiMessageView* view, UiMessageModel* model, bool homeActions, bool main);
-
-        /** @brief What every bound list does whatever model it shows: hover, menu, repaints. Once per list. */
-        void bindView(UiMessageView* view);
-
-        /** @return The list whose view or model @p viewOrModel is; null for none. */
-        const MessageList* listFor(const QObject* viewOrModel) const;
-
-        /** @brief The row's thread opened, or one started from it. */
-        void openThreadOf(const QModelIndex& index);
-
-        /** @brief Every list of messages bound, the channel's first. */
-        QVector<MessageList> lists_;
-
-        /** @brief A video playing in its message's card, in whichever list. */
-        InlineVideo* inlineVideo_ = nullptr;
-
-        /** @brief Messages picked while choosing messages. */
-        QSet<QString> bulkSelectedIds_;
-
-        /** @brief Asks which channel to move the selected messages to. */
-        void askForTargetChannel(std::function<void(const QString&)> onChosen);
     private slots:
-        /** @brief Shows the emoji picker anchored to a widget. */
-        void handleEmojiButton(QWidget* anchor);
-
-        /** @brief Stars a GIF from a message, or unstars it if it already is. */
-        void toggleGifFavorite(const synapsys::utils::MessageMarkup::Attachment& gif);
-
         /** @brief Opens the server settings page, or brings it forward if it is open. */
         void openServerSettings();
 
@@ -523,15 +370,6 @@ namespace synapsys::controller {
 
         /** @brief What a member's card shows, from their row in the roster. @return The card's contents. */
         MemberCard::Info cardInfoFor(const QModelIndex& index) const;
-
-        /** @brief Asks where to save a file from a message, then saves it there. */
-        void saveFileAttachment(const QModelIndex& index, int fileIndex);
-
-        /** @brief Plays a video or a sound from a message in its card, fetching it first if need be. */
-        void playFileAttachment(const QModelIndex& index, int fileIndex);
-
-        /** @brief Adds or removes one message from the multi-select set. */
-        void onBulkCheckToggled(const QModelIndex& index);
     };
 
 }

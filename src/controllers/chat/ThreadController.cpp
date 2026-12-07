@@ -88,7 +88,7 @@ ThreadController::ThreadController(const ControllerContext& context, QObject* pa
     model_->followContextOf(context_.ui->getMessageModel());
 
     // What may be done in it is what its channel allows.
-    context_.ui->bindMessageList(panel_->view(), model_, panel_->input(), [this] { return openParentId(); }, false);
+    context_.ui->messageLists()->bindMessageList(panel_->view(), model_, panel_->input(), [this] { return openParentId(); }, false);
     delegate_ = static_cast<UiMessageDelegate*>(panel_->view()->itemDelegate());
 
     // A thread's messages are not pinned: its channel's pins are the channel's.
@@ -366,8 +366,8 @@ void ThreadController::connectSignals() {
 
     // --- Where a thread is opened and started from --------------------------
     connect(context_.channels, &ChannelController::threadRowActivated, this, &ThreadController::open);
-    connect(context_.ui, &UiController::threadOpenRequested, this, &ThreadController::open);
-    connect(context_.ui, &UiController::threadCreateRequested, this, &ThreadController::startFromMessage);
+    connect(context_.ui->messageLists(), &MessageListController::threadOpenRequested, this, &ThreadController::open);
+    connect(context_.ui->messageLists(), &MessageListController::threadCreateRequested, this, &ThreadController::startFromMessage);
 
     auto* channelDelegate = ui->listMessages->ownDelegate();
     connect(channelDelegate, &UiMessageDelegate::threadChipClicked, this, &ThreadController::open);
@@ -872,7 +872,7 @@ void ThreadController::showOpened() {
 
     // Beside the channel as a thread of ours, its composer starting afresh for it.
     context_.page->setThreadInMiddle(false);
-    context_.ui->showListModel(panel_->view(), thread.replies);
+    context_.ui->messageLists()->showListModel(panel_->view(), thread.replies);
     if (composer_) composer_->placeChanged();
     context_.page->show(ChatPage::RightPanel::Thread, true);
     panel_->input()->setFocus();
@@ -880,7 +880,7 @@ void ThreadController::showOpened() {
 
 void ThreadController::hideOpened() {
     if (!std::exchange(openedShown_, false)) return;
-    context_.ui->showListModel(panel_->view(), nullptr);
+    context_.ui->messageLists()->showListModel(panel_->view(), nullptr);
     panel_->input()->clear();
     if (composer_) composer_->placeChanged();
     context_.page->show(ChatPage::RightPanel::Thread, false);

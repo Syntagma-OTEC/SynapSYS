@@ -112,6 +112,8 @@ void EventController::connectSignals() {
             uiController, &UiController::onRoleManageResult);
     connect(messageController, &MessageController::imagesStored,
             uiController, &UiController::onImagesStored);
+    connect(messageController, &MessageController::imagesStored,
+            uiController->messageLists(), &MessageListController::refreshPictures);
 
     uiController->setSession(session_);
 
@@ -194,13 +196,13 @@ void EventController::onLoginSuccessful(const User& user) {
 }
 
 void EventController::applyIdentityToUi(const User& user) {
-    // UiController and the message delegate each hold their own copy of who we
+    // MessageListController and the message delegate each hold their own copy of who we
     // are, so both are rewritten here: set once at login, they went on describing
     // the person we used to be after a rename or a role change.
     auto* delegate = ui->listMessages->ownDelegate();
     delegate->setCurrentUsername(user.username());
 
-    uiController->setCurrentUsername(user.username());
+    uiController->messageLists()->setCurrentUsername(user.username());
     uiController->getMessageModel()->setOwnUserId(user.userId());
     uiController->getMessageModel()->setOwnRoles(user.roles());
 

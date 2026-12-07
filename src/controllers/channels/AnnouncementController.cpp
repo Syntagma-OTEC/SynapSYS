@@ -90,7 +90,7 @@ void AnnouncementController::connectSignals() {
         if (ChannelBar::owns(context_.page->channelBar()->actionButton(), owner())) newPost();
     });
 
-    connect(context_.ui, &UiController::postEditRequested, this, &AnnouncementController::editPost);
+    connect(context_.ui->messageLists(), &MessageListController::postEditRequested, this, &AnnouncementController::editPost);
     connect(context_.messages, &MessageController::postArchiveReceived, this,
             [this](const QString& channelId, const QJsonArray& months, const QJsonArray& posters) {
         if (isOpen() && channelId == QString::number(context_.session->currentChannelId())) fillPanel(months, posters);

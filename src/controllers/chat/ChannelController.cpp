@@ -108,9 +108,9 @@ void ChannelController::connectSignals() {
     connect(session_, &session::ClientSession::rulesChanged,
             this, &ChannelController::applyChannelPermissions);
 
-    connect(uiController_, &UiController::bulkDeleteMessagesRequested,
+    connect(uiController_->messageLists(), &MessageListController::bulkDeleteMessagesRequested,
         this, &ChannelController::handleBulkDeleteMessages);
-    connect(uiController_, &UiController::bulkMoveMessagesRequested,
+    connect(uiController_->messageLists(), &MessageListController::bulkMoveMessagesRequested,
         this, &ChannelController::handleBulkMoveMessages);
     connect(messageController_, &MessageController::bulkMessagesChanged,
     this, [this](const QString& channelId) {

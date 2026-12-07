@@ -48,7 +48,7 @@ public:
         QObject*                 parent = nullptr
     );
 
-    /** @brief Connects the channel tree, the composer and UiController. Call once. */
+    /** @brief Connects the channel tree, the composer, UiController and its message lists. Call once. */
     void connectSignals();
 
 public slots:

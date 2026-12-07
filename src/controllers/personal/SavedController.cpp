@@ -127,7 +127,7 @@ void SavedController::connectSignals() {
     });
 
     // From a message's menu, or Ctrl+S over one, in the channel's list or the thread's.
-    connect(uiController_, &UiController::saveMessageRequested, this, [this](const QModelIndex& index) {
+    connect(uiController_->messageLists(), &MessageListController::saveMessageRequested, this, [this](const QModelIndex& index) {
         toggle(index, QCursor::pos());
     });
 

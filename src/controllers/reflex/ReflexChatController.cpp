@@ -217,7 +217,7 @@ ReflexChatController::ReflexChatController(UiController* ui, MessageController* 
     });
 
     // The REFLEXES part of the menus.
-    ui_->setMessageMenuExtension(page->form()->listMessages, [this](QMenu& menu, const QModelIndex& index) { extendMessageMenu(menu, index); });
+    ui_->messageLists()->setMessageMenuExtension(page->form()->listMessages, [this](QMenu& menu, const QModelIndex& index) { extendMessageMenu(menu, index); });
     ui_->setMemberMenuExtension([this](QMenu& menu, quint64 userId) { extendMemberMenu(menu, userId); });
 }
 
@@ -280,7 +280,7 @@ ReflexChatController::~ReflexChatController() {
     if (messages_) messages_->setLocalMessages({});
     if (ui_) {
         ui_->setMemberMenuExtension({});
-        if (auto* list = qobject_cast<UiMessageView*>(list_.data())) ui_->setMessageMenuExtension(list, {});
+        if (auto* list = qobject_cast<UiMessageView*>(list_.data())) ui_->messageLists()->setMessageMenuExtension(list, {});
     }
 }
 

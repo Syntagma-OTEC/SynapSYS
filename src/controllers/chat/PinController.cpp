@@ -57,7 +57,7 @@ void PinController::connectSignals() {
         if (!context_.session->currentDmPeerId().isEmpty()) showConversationPins();
         else if (listened_) listened_->open(panel_->searchText());
     });
-    connect(context_.ui, &UiController::pinMessageRequested, this, &PinController::setPinned);
+    connect(context_.ui->messageLists(), &MessageListController::pinMessageRequested, this, &PinController::setPinned);
 
     // The button is for whatever is open; a change of place closes the list.
     auto placeChanged = [this] {

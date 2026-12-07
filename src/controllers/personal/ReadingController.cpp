@@ -76,7 +76,7 @@ void ReadingController::connectSignals(ComposerController* composer) {
     connect(header, &QWidget::customContextMenuRequested, this, &ReadingController::showServerMenu);
 
     // Unread again from a message: its menu, or Alt+click on it in the channel's list.
-    connect(ui_, &UiController::markUnreadRequested, unread_, &ChannelUnreadController::markUnreadFrom);
+    connect(ui_->messageLists(), &MessageListController::markUnreadRequested, unread_, &ChannelUnreadController::markUnreadFrom);
     connect(page_->form()->listMessages, &UiMessageView::markUnreadClicked, this, [this](const QModelIndex& index) {
         const QString channel = openChannelId();
         const QString message = index.data(UiMessageModel::MessageIdRole).toString();

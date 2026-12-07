@@ -85,7 +85,7 @@ public:
     /** @return The largest file this composer takes for @p peer now (this server's limit for a channel or someone here); 0 for none. */
     qint64 fileCapFor(const QString& peer) const;
 
-    /** @brief Connects the composer widget's and UiController's message signals. Call once. */
+    /** @brief Connects the composer widget's and MessageListController's message signals. Call once. */
     void connectSignals();
 
     /** @brief Where it sends changed: ends an edit or reply, and keeps what was written for when it comes back. */

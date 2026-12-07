@@ -770,7 +770,7 @@ void AppController::connectSignals() {
     listController_ = new ListController(feature_, threadController_, notificationController_, this);
     listController_->connectSignals();
     // A channel message into a list, and back from the item to the message.
-    connect(uiController, &UiController::addToListRequested, listController_, &ListController::addFromMessage);
+    connect(uiController->messageLists(), &MessageListController::addToListRequested, listController_, &ListController::addFromMessage);
     connect(listController_, &ListController::messageRequested, channelController_, &ChannelController::openMessage);
 
     mediaController_ = new MediaController(feature_, attachmentTransfer_, threadController_, reactionController_, this);
@@ -1305,7 +1305,7 @@ void AppController::connectSignals() {
             openChannel(channelId);
         },
         [this](const QString& notebookId, const QString& noteId) { notesController_->openAt(notebookId, noteId); });
-    connect(uiController, &UiController::noteToCalendarRequested, myCalendarSource_, &MyCalendarSource::newFromNote);
+    connect(uiController->messageLists(), &MessageListController::noteToCalendarRequested, myCalendarSource_, &MyCalendarSource::newFromNote);
 
     schedulingController_ = new SchedulingController(feature_, calendarSource_, notificationController_, this);
     schedulingController_->connectSignals();
@@ -1338,7 +1338,7 @@ void AppController::connectSignals() {
     reflexChatController_ = new ReflexChatController(uiController, messageController, reflexController_, session_, prompts_, this);
     reflexChatController_->addList(threadController_->model(),
                                    uiController->chatPage()->threadPanel()->view()->ownDelegate());
-    connect(uiController, &UiController::picturesNeeded, messageController, &MessageController::requestPictures);
+    connect(uiController->messageLists(), &MessageListController::picturesNeeded, messageController, &MessageController::requestPictures);
 
     connect(searchController_, &SearchController::threadMessageRequested, threadController_, &ThreadController::openAt);
     connect(inboxController_, &InboxController::threadMessageRequested, threadController_, &ThreadController::openAt);

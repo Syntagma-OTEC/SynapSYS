@@ -356,7 +356,7 @@ void ComposerController::connectSignals() {
         });
 
     // Edit/delete arrive from two places: the hover buttons the delegate
-    // paints, and the list's context menu (via UiController).
+    // paints, and the list's context menu (via MessageListController).
     auto* delegate = static_cast<UiMessageDelegate*>(view_->itemDelegate());
     connect(delegate, &UiMessageDelegate::editRequested,
             this, &ComposerController::beginMessageEdit);
@@ -366,12 +366,12 @@ void ComposerController::connectSignals() {
             this, &ComposerController::beginReply);
     connect(delegate, &UiMessageDelegate::taskToggleRequested,
             this, &ComposerController::toggleTask);
-    connect(uiController_, &UiController::replyMessageRequested,
+    connect(uiController_->messageLists(), &MessageListController::replyMessageRequested,
             this, &ComposerController::beginReply);
 
-    connect(uiController_, &UiController::editMessageRequested,
+    connect(uiController_->messageLists(), &MessageListController::editMessageRequested,
             this, &ComposerController::beginMessageEdit);
-    connect(uiController_, &UiController::deleteMessageRequested,
+    connect(uiController_->messageLists(), &MessageListController::deleteMessageRequested,
             this, &ComposerController::deleteMessage);
 
     if (main_) {

@@ -36,9 +36,9 @@ void ReactionController::connectSignals() {
     auto* delegate = context_.ui->chatPage()->form()->listMessages->ownDelegate();
     connect(delegate, &UiMessageDelegate::reactionToggled, this, &ReactionController::toggle);
     connect(delegate, &UiMessageDelegate::reactionPickerRequested, this, &ReactionController::openPicker);
-    connect(context_.ui, &UiController::reactionPickerRequested, this, &ReactionController::openPicker);
-    connect(context_.ui, &UiController::reactionToggleRequested, this, &ReactionController::toggle);
-    connect(context_.ui, &UiController::reactionClearRequested, this, &ReactionController::clearForEveryone);
+    connect(context_.ui->messageLists(), &MessageListController::reactionPickerRequested, this, &ReactionController::openPicker);
+    connect(context_.ui->messageLists(), &MessageListController::reactionToggleRequested, this, &ReactionController::toggle);
+    connect(context_.ui->messageLists(), &MessageListController::reactionClearRequested, this, &ReactionController::clearForEveryone);
 
     // What the server says changed, in the channel that is open.
     connect(context_.messages, &MessageController::reactionChanged, this,

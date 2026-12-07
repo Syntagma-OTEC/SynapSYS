@@ -1,6 +1,6 @@
 /**
  * @file MessageMenuRules.h
- * @brief What a message's right-click menu offers in a list, and what its shared entries do: this server's rules for its channels, conversations and threads, a Plexus Hub's for a hub channel's posts. UiController lays the menu out.
+ * @brief What a message's right-click menu offers in a list, and what its shared entries do: this server's rules for its channels, conversations and threads, a Plexus Hub's for a hub channel's posts. MessageListController lays the menu out.
  * @author SashexSRB
  */
 

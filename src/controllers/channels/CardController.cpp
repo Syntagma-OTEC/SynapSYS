@@ -41,8 +41,8 @@ void CardController::connectSignals() {
         connect(list.delegate, &UiMessageDelegate::formAnswersClicked, this, &CardController::readAnswers);
     }
 
-    connect(context_.ui, &UiController::cardCloseRequested, this, &CardController::close);
-    connect(context_.ui, &UiController::cardAnswersRequested, this, &CardController::readAnswers);
+    connect(context_.ui->messageLists(), &MessageListController::cardCloseRequested, this, &CardController::close);
+    connect(context_.ui->messageLists(), &MessageListController::cardAnswersRequested, this, &CardController::readAnswers);
 
     // How a card stands, in whichever list shows it.
     connect(context_.messages, &MessageController::cardChanged, this,

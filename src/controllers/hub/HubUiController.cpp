@@ -199,8 +199,8 @@ void HubUiController::setMessageLists(UiController* lists, HubMessageSource* mes
     lists_ = lists;
     messages_ = messages;
     // Drawn as the channel's lists, with the hub's look and menu; a card or a channel it names opens here.
-    messages_->bindRows(lists_->addListModel(list(), messages_->rows(), messages_->menuRules()), false);
-    messages_->bindRows(lists_->addListModel(page_->threadPanel()->view(), messages_->threadRows(), messages_->menuRules()), true);
+    messages_->bindRows(lists_->messageLists()->addListModel(list(), messages_->rows(), messages_->menuRules()), false);
+    messages_->bindRows(lists_->messageLists()->addListModel(page_->threadPanel()->view(), messages_->threadRows(), messages_->menuRules()), true);
     connect(messages_, &HubMessageSource::cardWanted, this, [this](const QString& fp, const QString& userId, const QRect& anchor) {
         showCard(fp, userId, anchor);
     });
@@ -215,7 +215,7 @@ void HubUiController::setMessageLists(UiController* lists, HubMessageSource* mes
 
 void HubUiController::showRows(bool hub) {
     if (!lists_ || !page_) return;
-    lists_->showListModel(list(), hub ? messages_->rows() : lists_->getMessageModel());
+    lists_->messageLists()->showListModel(list(), hub ? messages_->rows() : lists_->getMessageModel());
 }
 
 void HubUiController::connectSignals() {

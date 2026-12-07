@@ -75,8 +75,8 @@ ForwardController::ForwardController(const ControllerContext& context, ThreadCon
 }
 
 void ForwardController::connectSignals() {
-    context_.ui->setForwardTest([this](const QModelIndex& index) { return mayForward(index); });
-    connect(context_.ui, &UiController::forwardMessageRequested, this, &ForwardController::open);
+    context_.ui->messageLists()->setForwardTest([this](const QModelIndex& index) { return mayForward(index); });
+    connect(context_.ui->messageLists(), &MessageListController::forwardMessageRequested, this, &ForwardController::open);
 
     // The boxes of forwards, in the channel's list and the thread's: where from, and the way there.
     const auto describer = [this](const QVariantMap& source) { return describe(source); };
