@@ -191,9 +191,9 @@ void DmIdentityController::connectSignals() {
         session_->setDmDeviceLinked(false);
     });
 
-    // The codes are made by SocketManager, which hands them on once the
+    // The codes are made by AccountSecurity, which hands them on once the
     // server has taken their verifiers.
-    connect(socketManager_, &network::SocketManager::backupCodesIssued,
+    connect(&socketManager_->account(), &network::AccountSecurity::backupCodesIssued,
         this, &DmIdentityController::onBackupCodesRegenerated);
 
     // A password change whose connection ended never got its answer on it:
@@ -469,7 +469,7 @@ void DmIdentityController::onBackupCodesAvailable(const QString& accountId, cons
 
     for (QString& code : pendingBackupCodes_) synapsys::crypto::wipeOwned(code);
     pendingCodesAccountId_ = accountId;
-    pendingCodesSetId_ = socketManager_->lastCodeSetId();
+    pendingCodesSetId_ = socketManager_->account().lastCodeSetId();
     pendingBackupCodes_.clear();
     for (const QString& code : codes) pendingBackupCodes_.append(QString(code.constData(), code.size()));
 
@@ -478,7 +478,7 @@ void DmIdentityController::onBackupCodesAvailable(const QString& accountId, cons
 
 void DmIdentityController::onBackupCodesRegenerated(const QStringList& codes) {
     // Their wraps went with them (BACKUP_REGENERATE); held only when there was no code key to wrap yet.
-    if (socketManager_->lastCodesCarriedWraps()) {
+    if (socketManager_->account().lastCodesCarriedWraps()) {
         emit codeWrapsReported(true);
         return;
     }
@@ -550,7 +550,7 @@ void DmIdentityController::applyPendingBackupCodeWraps() {
             qWarning() << "DM: the backup codes' wraps could not be made; they recover the account on a linked device only";
             return;
         }
-        socketManager_->sendCodeWrapsSet(made.wraps, made.keyring, setId);
+        socketManager_->account().sendCodeWrapsSet(made.wraps, made.keyring, setId);
     });
     watcher->setFuture(QtConcurrent::run([codes, held] {
         network::CodeWraps::Made made;
@@ -730,7 +730,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
     // An account its Apoptosis Code erased signs in with two secrets, and
     // this device's vault is under whichever was typed last: one that does
     // not open now holds nothing worth keeping.
-    const bool eraseUnreadable = socketManager_->accountErased();
+    const bool eraseUnreadable = socketManager_->account().accountErased();
     watcher->setFuture(QtConcurrent::run([accountId, serverTag, secret, device, eraseUnreadable] {
         OpenedVault opened = openVault(accountId, serverTag, *secret, *device, eraseUnreadable);
         synapsys::crypto::wipeOwned(*secret);

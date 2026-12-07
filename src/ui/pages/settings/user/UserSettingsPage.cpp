@@ -268,8 +268,8 @@ UserSettingsPage::UserSettingsPage(const User& user, SocketManager& socketManage
     privacy_->insertCard(dmCard_);
 
     // The account's Apoptosis Code, as the server last said, and the ways to change it.
-    privacy_->setApoptosis(socketManager.apoptosisState(), socketManager.apoptosisArmed());
-    connect(&socketManager, &SocketManager::apoptosisStateChanged, this, [this](const QJsonObject& state) {
+    privacy_->setApoptosis(socketManager.account().apoptosisState(), socketManager.apoptosisArmed());
+    connect(&socketManager.account(), &synapsys::network::AccountSecurity::apoptosisStateChanged, this, [this](const QJsonObject& state) {
         privacy_->setApoptosis(state, this->socketManager.apoptosisArmed());
     });
     connect(privacy_, &synapsys::ui::PrivacySection::ownCodeRequested, this, &UserSettingsPage::chooseOwnApoptosisCode);
@@ -1144,7 +1144,7 @@ void UserSettingsPage::chooseOwnApoptosisCode() {
     connect(dialog, &OwnCodeDialog::chosen, this, [this](const QString& code, const QString& password) {
         // Answered once: the notice says how it went.
         auto answered = std::make_shared<QMetaObject::Connection>();
-        *answered = connect(&socketManager, &SocketManager::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
+        *answered = connect(&socketManager.account(), &synapsys::network::AccountSecurity::apoptosisAnswered, this, [this, answered](bool ok, const QString& error) {
             disconnect(*answered);
             if (ok) showNotice(this, Notice::Info, tr("label.apoptosisSetTitle"), tr("label.apoptosisSetBody"));
             else showNotice(this, Notice::Warning, tr("label.apoptosisFailedTitle"), error);

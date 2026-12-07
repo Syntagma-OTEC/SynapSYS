@@ -534,7 +534,7 @@ namespace synapsys::controller {
          * @brief The server took the verifiers of a fresh set of backup codes.
          *
          * The codes themselves were made on this device and never sent;
-         * SocketManager::backupCodesIssued() hands them on.
+         * AccountSecurity::backupCodesIssued() hands them on.
          */
         void backupCodeRegenerationAccepted();
 

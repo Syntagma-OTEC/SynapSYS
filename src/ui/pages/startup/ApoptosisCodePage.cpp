@@ -19,7 +19,7 @@ void bindApoptosisStep(ApoptosisStep* step, synapsys::network::SocketManager& so
                      [step, &socketManager, &auth, done, waiting](const QString& code, bool own, const QString& password) {
         step->setBusy(true);
         QObject::disconnect(*waiting);
-        *waiting = QObject::connect(&socketManager, &synapsys::network::SocketManager::apoptosisAnswered, step,
+        *waiting = QObject::connect(&socketManager.account(), &synapsys::network::AccountSecurity::apoptosisAnswered, step,
                                     [step, done, waiting](bool ok, const QString& error) {
             QObject::disconnect(*waiting);
             if (!ok) {
@@ -49,7 +49,7 @@ ApoptosisCodePage::ApoptosisCodePage(synapsys::network::SocketManager& socketMan
     // Closed only by Finish, once the server has the code, or with the session it needs.
     step_ = new ApoptosisStep(stage());
     step_->setUp(ApoptosisStep::Occasion::NextSignIn, 0, 0, socketManager.apoptosisArmed(), username,
-                 !socketManager.holdsApoptosisCredential());
+                 !socketManager.account().holdsApoptosisCredential());
     stageLayout()->addStretch(1);
     stageLayout()->addWidget(step_, 0, Qt::AlignHCenter);
     stageLayout()->addStretch(1);

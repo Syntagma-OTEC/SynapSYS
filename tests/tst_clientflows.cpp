@@ -27,6 +27,7 @@
 
 using synapsys::controller::MessageController;
 using synapsys::network::SocketManager;
+using synapsys::network::AccountSecurity;
 using synapsys::network::PostHandshakeAction;
 using synapsys::test::ServerFixture;
 
@@ -253,7 +254,7 @@ private slots:
         name_ = QStringLiteral("flow%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000000);
         password_ = QStringLiteral(" a password with spaces round it ");
 
-        QSignalSpy done(socket_, &SocketManager::registrationComplete);
+        QSignalSpy done(&socket_->account(), &AccountSecurity::registrationComplete);
         QSignalSpy failed(messages_, &MessageController::registerFailed);
         socket_->connectAndAuthenticate(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
                                         PostHandshakeAction::Register, name_, password_, server_.inviteCode(0));
@@ -368,8 +369,8 @@ private slots:
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
 
-        QSignalSpy issued(socket_, &SocketManager::backupCodesIssued);
-        socket_->sendBackupCodeRegenerate(credentialOf(password_));
+        QSignalSpy issued(&socket_->account(), &AccountSecurity::backupCodesIssued);
+        socket_->account().sendBackupCodeRegenerate(credentialOf(password_));
         QTRY_VERIFY_WITH_TIMEOUT(!issued.isEmpty(), 15000);
 
         const QStringList fresh = issued.first().at(0).toStringList();
@@ -404,9 +405,9 @@ private slots:
         // issues a new phrase and codes, once.
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        QSignalSpy issued(socket_, &SocketManager::recoveryProvisioned);
-        QVERIFY(socket_->provisionRecoveryIfDue());
-        QVERIFY(!socket_->provisionRecoveryIfDue());
+        QSignalSpy issued(&socket_->account(), &AccountSecurity::recoveryProvisioned);
+        QVERIFY(socket_->account().provisionRecoveryIfDue());
+        QVERIFY(!socket_->account().provisionRecoveryIfDue());
         QTRY_VERIFY_WITH_TIMEOUT(!issued.isEmpty(), 20000);
 
         const QStringList fresh = issued.first().at(1).toStringList();
@@ -417,7 +418,7 @@ private slots:
 
         // Not again once it has them.
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        QVERIFY(!socket_->provisionRecoveryIfDue());
+        QVERIFY(!socket_->account().provisionRecoveryIfDue());
     }
 
     void theRecoveryPhraseSignsForThisServerAccountAndPassword() {

@@ -9,8 +9,6 @@
 #include <QScopeGuard>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QApplication>
-#include <QRegularExpression>
-#include <QSettings>
 
 #include "src/model/Message.h"
 
@@ -72,20 +70,6 @@ namespace {
 #endif
 #endif
     }
-
-    /** @brief The server's id of the set whose verifiers are @p verifiers (CodeWraps::setIdOf()). */
-    QByteArray setIdFor(const QJsonArray& verifiers) {
-        QStringList hex;
-        for (const QJsonValue& v : verifiers) hex << v.toString();
-        return synapsys::network::CodeWraps::setIdOf(hex);
-    }
-
-    /** @brief The verifiers the server is given for @p codes. */
-    QJsonArray verifiersOf(const QStringList& codes) {
-        QJsonArray out;
-        for (const QString& code : codes) out.append(synapsys::auth::backupCodeVerifier(code));
-        return out;
-    }
 }
 
 namespace {
@@ -111,55 +95,6 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
 {
     // Wired once: MessageController outlives every socket, so connecting these
     // per connection attempt added a handler each time.
-    // The codes are made here and never sent, so it is here that they are
-    // handed on once the server has taken their verifiers.
-    connect(messageController, &MessageController::registerSuccessful, this,
-        [this](const User& user, const QString& accountId) {
-            registeredSalt_ = pendingRegisterSalt_;
-            registeredUsername_ = user.username();
-            pendingRegisterSalt_.clear();
-            lastCodeSetId_ = pendingSetId_;
-            emit registrationComplete(user, accountId, pendingBackupCodes_, pendingMnemonic);
-            wipePendingBackupCodes();
-        }
-    );
-    connect(messageController, &MessageController::registerFailed, this,
-            [this](const QString&) { wipePendingBackupCodes(); });
-
-    // What the server says of the account's code after it was set or its extra sign-in removed.
-    connect(messageController, &MessageController::apoptosisAnswered, this,
-        [this](bool ok, const QJsonObject& state, const QString& error) {
-            if (ok) {
-                synapsys::crypto::wipeOwned(apoptosisCredential_);
-                apoptosisState_ = state;
-                emit apoptosisStateChanged(apoptosisState_);
-            }
-            emit apoptosisAnswered(ok, error);
-        }
-    );
-
-    connect(messageController, &MessageController::recoveryProvisionAccepted, this,
-        [this]() {
-            lastCodesWrapped_ = pendingCodesWrapped_;
-            lastCodeSetId_ = pendingSetId_;
-            emit recoveryProvisioned(pendingBackupCodes_, pendingMnemonic);
-            wipePendingBackupCodes();
-        }
-    );
-    connect(messageController, &MessageController::recoveryProvisionFailed, this,
-            [this](const QString&) { wipePendingBackupCodes(); });
-
-    connect(messageController, &MessageController::backupCodeRegenerationAccepted, this,
-        [this]() {
-            lastCodesWrapped_ = pendingCodesWrapped_;
-            lastCodeSetId_ = pendingSetId_;
-            emit backupCodesIssued(pendingBackupCodes_);
-            wipePendingBackupCodes();
-        }
-    );
-    connect(messageController, &MessageController::backupCodeRegenerationFailed, this,
-            [this](const QString&) { wipePendingBackupCodes(); });
-
     connect(messageController, &MessageController::loginSuccessful, this,
             [this](const User&) { onLoginSucceeded(); });
     connect(messageController, &MessageController::loginFailed, this,
@@ -512,32 +447,8 @@ void SocketManager::beginConnection(
                     // the one it named before; refused, the connection is gone.
                     if (success && !acceptLoginAccount(login)) return;
 
-                    // Logged in with the password, to an account the server
-                    // says has no recovery key: issued anew once the DM
-                    // identity is up, under the credential just sent.
-                    synapsys::crypto::wipeOwned(recoveryCredential_);
-                    if (success && pendingByPassword_ && login.value("recoveryUnset").toBool()
-                        && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword()) {
-                        recoveryCredential_ = pendingCredential_;
-                    }
-
-                    // Whether this device erases its copy of the account, now,
-                    // before any of it is opened; and the account's code. An
-                    // account with no code, logged in to with the password, has
-                    // one set up under the credential just sent.
-                    if (success) {
-                        onLoginApoptosis(login);
-                        synapsys::crypto::wipeOwned(firstLoginCode_.credential);
-                        firstLoginCode_ = FirstLoginCode();
-
-                        // A retry resumes the session it belongs to, and keeps what that session held.
-                        if (!reconnecting_) {
-                            synapsys::crypto::wipeOwned(apoptosisCredential_);
-                            if (pendingByPassword_ && apoptosisState_.value("state").toString() == QLatin1String("none")
-                                && !User::fromJsonObject(login.value("user").toObject()).mustChangePassword())
-                                apoptosisCredential_ = pendingCredential_;
-                        }
-                    }
+                    // What the answer says of recovery and the account's code.
+                    account_.onLoginAnswer(login, success);
 
                     // The salt the session derives its credential with, for
                     // the password checks made later. A remembered login or a
@@ -1000,12 +911,7 @@ void SocketManager::onLoginSalt(const QByteArray& plain) {
         if (!hints.device.isEmpty()) login["device"] = hints.device;
         if (!derived.nonce.isEmpty()) login["pow"] = QString::fromLatin1(derived.nonce.toBase64());
 
-        // A new account's code, chosen before it could sign in, goes with its first login.
-        if (!firstLoginCode_.credential.isEmpty() && firstLoginCode_.server == currentServerIdentityKey()
-            && firstLoginCode_.username == pendingUsername.trimmed().toCaseFolded()) {
-            login["apoptosis"] = firstLoginCode_.credential;
-            login["apoptosisOwn"] = firstLoginCode_.own;
-        }
+        account_.addFirstLoginCode(login);
         // A retry after a proof of work is still the login the password was typed for.
         pendingByPassword_ = pendingByPassword_ || typed;
         awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
@@ -1169,34 +1075,7 @@ void SocketManager::answerRecoveryChallenge(const QJsonObject& challengeObj) {
     }));
 }
 
-void SocketManager::sendCodeSet(quint32 magic, quint32 answer, const QStringList& codes, const QJsonArray& verifiers,
-                                const CodeWraps::Made& wraps, const QString& currentHash, QString& legacy, QJsonObject request) {
-    wipePendingBackupCodes();
-    pendingBackupCodes_ = codes;
-    pendingSetId_ = setIdFor(verifiers);
-    pendingCodesWrapped_ = wraps.ok;
-
-    request["current"] = currentHash;
-    if (!legacy.isEmpty()) request["currentLegacy"] = legacy;
-    synapsys::crypto::wipeOwned(legacy);
-    request["verifiers"] = verifiers;
-    if (wraps.ok) {
-        request["wraps"] = wraps.wraps;
-        request["keyring"] = wraps.keyring;
-    }
-    awaitedAnswers_.insert(answer);
-    sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::wipePendingBackupCodes() {
-    synapsys::crypto::wipeOwned(pendingBackupCodes_);
-
-    // The recovery phrase is made and shown with the codes, and goes with them.
-    synapsys::crypto::wipeOwned(pendingMnemonic);
-}
-
 void SocketManager::wipePendingSecrets() {
-    synapsys::crypto::wipeOwned(loginCredential_);
     synapsys::crypto::wipeOwned(pendingPassword_);
     synapsys::crypto::wipeOwned(pendingCredential_);
     synapsys::crypto::wipeOwned(pendingResumeToken_);
@@ -1205,9 +1084,8 @@ void SocketManager::wipePendingSecrets() {
     synapsys::crypto::wipeOwned(pendingBackupCode);
     synapsys::crypto::wipeOwned(pendingBackupNewPassword);
     synapsys::crypto::wipeOwned(pendingRecoveryNewPassword);
-    synapsys::crypto::wipeOwned(recoveryCredential_);
     synapsys::crypto::wipeOwned(pendingRecoveryPhrase);
-    wipePendingBackupCodes();
+    account_.wipe();
 }
 
 bool SocketManager::acceptLoginAccount(const QJsonObject& login) {
@@ -1293,137 +1171,6 @@ bool SocketManager::refuseLoginAccount(const QString& code) {
     return false;
 }
 
-void SocketManager::onLoginApoptosis(const QJsonObject& login) {
-    apoptosisState_ = login.value("apoptosis").toObject();
-
-    // Only a sign-in typed on this device can have been made with the code:
-    // on a resumed one these would be a server's word for something that
-    // cannot have happened, and they erase, so they are not taken.
-    const bool typed = pendingByPassword_;
-    accountErased_ = typed && login.value("erased").toInt() == 1;
-
-    const QJsonObject user = login.value("user").toObject();
-    const QString accountId = user.value("accountId").toString();
-    const quint64 userId = user.value("userId").toString().toULongLong();
-    const QString serverTag = LocalVault::serverTag(currentServerIdentityKey());
-    const QString mark = login.value("wipeMark").toString();
-
-    // The mark changes each time the account is erased: one that is not the
-    // one this device last saw means it was, from somewhere else. Kept per
-    // account and server, and random, so it tells nobody anything.
-    static const QRegularExpression markShape(QStringLiteral("\\A[0-9a-f]{32}\\z"));
-    const bool shaped = markShape.match(mark).hasMatch();
-    const QString key = QStringLiteral("apoptosis/marks/%1/%2").arg(serverTag, accountId);
-    QSettings settings;
-    const QString seen = settings.value(key).toString();
-    const bool markChanged = shaped && !seen.isEmpty() && seen != mark;
-
-    // Only on a sign-in typed here, whose password the server had to check:
-    // a resumed one, or a retry, never erases on the server's word.
-    const bool erase = typed && ((login.value("localPurge").toInt() == 1) || markChanged);
-
-    // Not in the middle of a session, whose stores are open: a retry
-    // resumes a chain, and erasing the account ends every one.
-    bool erased = !erase;
-    if (erase && !reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0) {
-        emit accountErasureDue(accountId, userId, serverTag, user.value("username").toString());
-
-        // Erased there and then (a direct connection): an erase cut short is
-        // not marked as seen, so the next sign-in tries it again.
-        erased = !LocalVault::holdsAnythingFor(accountId);
-    }
-
-    // A changed mark is kept only once the erase it asks for has been done;
-    // otherwise the next typed sign-in would see it as the one already seen.
-    const bool mayRecord = markChanged ? (erase && erased) : erased;
-    if (shaped && mayRecord && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
-
-    emit apoptosisStateChanged(apoptosisState_);
-}
-
-void SocketManager::holdApoptosisCredential(const QString& credential) {
-    synapsys::crypto::wipeOwned(apoptosisCredential_);
-    apoptosisCredential_ = credential;
-}
-
-void SocketManager::holdFirstLoginCode(const QString& code, bool own) {
-    synapsys::crypto::wipeOwned(firstLoginCode_.credential);
-    firstLoginCode_ = FirstLoginCode();
-    if (!synapsys::auth::isLoginSalt(registeredSalt_) || registeredUsername_.isEmpty() || code.isEmpty()) return;
-
-    // Derived on a worker, as every credential is; what is kept is only that.
-    FirstLoginCode pending;
-    pending.server = currentServerIdentityKey();
-    pending.username = registeredUsername_.trimmed().toCaseFolded();
-    pending.own = own;
-    const QString salt = registeredSalt_;
-    const QByteArray identity = pending.server;
-    auto secret = std::make_shared<QString>(code.constData(), code.size());
-
-    auto* watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, pending]() mutable {
-        pending.credential = watcher->future().takeResult();
-        watcher->deleteLater();
-        synapsys::crypto::wipeOwned(firstLoginCode_.credential);
-        firstLoginCode_ = pending;
-        synapsys::crypto::wipeOwned(pending.credential);
-    });
-    watcher->setFuture(QtConcurrent::run([secret, salt, identity] {
-        QString credential;
-        try {
-            credential = synapsys::auth::loginCredential(*secret, salt, identity);
-        } catch (const std::exception& e) {
-            qWarning() << "The code's credential could not be derived:" << e.what();
-        }
-        synapsys::crypto::wipeOwned(*secret);
-        return credential;
-    }));
-
-    // Kept for this one account's first sign-in, and nothing else.
-    registeredSalt_.clear();
-    registeredUsername_.clear();
-}
-
-void SocketManager::sendApoptosisSet(const QString& current, const QString& code, bool own) {
-    const QString held = current.isEmpty() ? apoptosisCredential_ : current;
-    if (!canSend() || code.isEmpty() || held.isEmpty()) {
-        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(canSend() ? "SERVER_ERROR" : "NOT_CONNECTED")));
-        return;
-    }
-
-    QJsonObject obj;
-    obj["current"] = held;
-    withLegacy(obj, QStringLiteral("current"), held);
-    obj["code"]    = code;
-    obj["own"]     = own;
-    awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
-    sendSecureRequest(MAGIC_APOPTOSIS_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendApoptosisRemove(const QString& current) {
-    if (!canSend() || current.isEmpty()) {
-        emit apoptosisAnswered(false, messageController->getErrorMessage(QLatin1String(canSend() ? "SERVER_ERROR" : "NOT_CONNECTED")));
-        return;
-    }
-
-    QJsonObject obj{ {"current", current} };
-    withLegacy(obj, QStringLiteral("current"), current);
-    awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
-    sendSecureRequest(MAGIC_APOPTOSIS_REMOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-bool SocketManager::provisionRecoveryIfDue() {
-    if (recoveryCredential_.isEmpty()) return false;
-
-    // Taken, so it is asked for once and not held after.
-    QString credential = recoveryCredential_;
-    recoveryCredential_.clear();
-    const bool sent = canSend();
-    if (sent) sendRecoveryProvision(credential);
-    synapsys::crypto::wipeOwned(credential);
-    return sent;
-}
-
 void SocketManager::sendLogout() {
     if (!canSend()) return;
 
@@ -1492,9 +1239,7 @@ void SocketManager::onLoginSucceeded() {
     if (!pendingUsername.isEmpty()) sessionUsername_ = pendingUsername;
 
     if (!pendingCredential_.isEmpty()) {
-        // Kept apart for a recovery on this device remaking the codes; dropped once linked otherwise.
-        synapsys::crypto::wipeOwned(loginCredential_);
-        loginCredential_ = QString(pendingCredential_.constData(), pendingCredential_.size());
+        account_.keepLoginCredential(pendingCredential_);
 
         synapsys::crypto::wipeOwned(sessionPasswordHash_);
         synapsys::crypto::wipeOwned(sessionLegacyCredential_);
@@ -1616,10 +1361,7 @@ void SocketManager::disarmReconnect() {
     sessionUsername_.clear();
     sessionLoginSalt_.clear();
 
-    // What the session held for its account's code: a retry keeps it, the end of the session does not.
-    synapsys::crypto::wipeOwned(apoptosisCredential_);
-    apoptosisState_ = QJsonObject();
-    accountErased_ = false;
+    account_.endSession();
     wipePendingSecrets();
 }
 
@@ -1813,13 +1555,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
             return;
         }
 
-        wipePendingBackupCodes();
-        pendingBackupCodes_ = p.codes;
-        pendingSetId_ = setIdFor(p.verifiers);
-        pendingMnemonic = p.mnemonic;
-
-        // The code shown after the account is made is derived under the same salt.
-        pendingRegisterSalt_ = p.loginSalt;
+        account_.holdRegistration(p.codes, p.verifiers, p.mnemonic, p.loginSalt);
 
         QJsonObject obj;
         obj["username"]    = username;
@@ -1842,7 +1578,7 @@ void SocketManager::sendRegister(const QString& username, const QString& passwor
             p.loginSalt  = synapsys::auth::newLoginSalt();
             p.credential = synapsys::auth::loginCredential(*secret, p.loginSalt, serverKey);
             p.codes      = synapsys::auth::newBackupCodes();
-            p.verifiers  = verifiersOf(p.codes);
+            p.verifiers  = AccountSecurity::verifiersOf(p.codes);
 
             // A random salt, sent with the key and stored by the server, so the
             // derivation does not depend on a username that can change.
@@ -1915,201 +1651,6 @@ void SocketManager::sendUpdateProfile(
     if (clearBanner) obj["clearBanner"] = true;
     if (clearAvatar) obj["clearAvatar"] = true;
     sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-template<typename Made, typename Work, typename Done>
-void SocketManager::runCodeWork(const QString& currentHash, Work work, Done done) {
-    const quint64 generation = connectionGeneration_;
-    auto* watcher = new QFutureWatcher<Made>(this);
-    // The old credential for it, taken now: credentialsFor() forgets it once its answer is handed on.
-    auto legacy = std::make_shared<QString>(legacyFor_.value(currentHash));
-    connect(watcher, &QFutureWatcher<Made>::finished, this, [this, watcher, generation, legacy, done] {
-        Made made = watcher->future().takeResult();
-        watcher->deleteLater();
-        done(made, *legacy, generation != connectionGeneration_ || !isConnected());
-    });
-    watcher->setFuture(QtConcurrent::run(work));
-}
-
-void SocketManager::sendBackupCodeRegenerate(const QString& currentHash, std::optional<CodeWraps::Material> material) {
-    if (!isConnected()) return;
-
-    struct Made {
-        QStringList codes;
-        QJsonArray verifiers;
-        CodeWraps::Made wraps;
-        bool ok = false;
-    };
-
-    // What the codes wrap: given, or the account's as it is now.
-    if (!material && codeMaterial_) material = codeMaterial_();
-    auto held = std::make_shared<CodeWraps::Material>();
-    if (material) {
-        *held = *material;
-        material->wipe();
-    }
-
-    // Made on a worker: a verifier is an Argon2id derivation, eight of them, and a wrap as many again.
-    runCodeWork<Made>(currentHash, [held] {
-        Made made;
-        try {
-            made.codes = synapsys::auth::newBackupCodes();
-            made.verifiers = verifiersOf(made.codes);
-            if (held->isValid()) {
-                made.wraps = CodeWraps::makeAll(made.codes, *held);
-                if (!made.wraps.ok) throw std::runtime_error("the code key could not be wrapped");
-            }
-            made.ok = true;
-        } catch (const std::exception& e) {
-            qWarning() << "Backup codes could not be made:" << e.what();
-            synapsys::crypto::wipeOwned(made.codes);
-        }
-        held->wipe();
-        return made;
-    }, [this, currentHash](Made& made, QString& legacy, bool stale) {
-        if (stale) {
-            synapsys::crypto::wipeOwned(made.codes);
-            return;
-        }
-        if (!made.ok) {
-            messageController->processMessage(
-                QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_BACKUP_REGENERATE_RESPONSE);
-            return;
-        }
-
-        sendCodeSet(MAGIC_BACKUP_REGENERATE, MAGIC_BACKUP_REGENERATE_RESPONSE, made.codes, made.verifiers, made.wraps, currentHash,
-                    legacy, QJsonObject());
-    });
-}
-
-void SocketManager::sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId) {
-    if (!canSend() || !loggedIn_) return;
-    awaitedAnswers_.insert(MAGIC_CODE_WRAPS_SET_RESPONSE);
-
-    // The set they wrap, as the server names it: wraps of a set replaced meanwhile are refused (SET_MISMATCH).
-    const QJsonObject body{ { "wraps", wraps }, { "keyring", keyring }, { "setId", QString::fromLatin1(setId.toBase64()) } };
-    sendSecureRequest(MAGIC_CODE_WRAPS_SET, QJsonDocument(body).toJson(QJsonDocument::Compact));
-}
-
-bool SocketManager::sendBackupCodeOpen(const QString& code) {
-    if (!canSend() || !loggedIn_) return false;
-
-    // On a worker: the verifier is an Argon2id derivation. The code stays here.
-    auto typed = std::make_shared<QString>(code.constData(), code.size());
-    const quint64 generation = connectionGeneration_;
-    auto* watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, generation] {
-        const QString verifier = watcher->future().result();
-        watcher->deleteLater();
-        // The connection it was for has gone: said here, as the server cannot.
-        if (generation != connectionGeneration_ || !canSend()) {
-            messageController->processMessage(QByteArrayLiteral("{\"error\":\"DISCONNECTED\"}"), MAGIC_BACKUP_CODE_OPEN_RESPONSE);
-            return;
-        }
-
-        // Not a code at all: refused here, as the server would refuse it.
-        if (verifier.isEmpty()) {
-            queueFrame(MAGIC_BACKUP_CODE_OPEN_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
-            return;
-        }
-        awaitedAnswers_.insert(MAGIC_BACKUP_CODE_OPEN_RESPONSE);
-        sendSecureRequest(MAGIC_BACKUP_CODE_OPEN, QJsonDocument(QJsonObject{ { "verifier", verifier } }).toJson(QJsonDocument::Compact));
-    });
-    watcher->setFuture(QtConcurrent::run([typed] {
-        QString verifier;
-        try {
-            verifier = synapsys::auth::backupCodeVerifier(*typed);
-        } catch (const std::exception& e) {
-            qWarning() << "The backup code's verifier could not be derived:" << e.what();
-        }
-        synapsys::crypto::wipeOwned(*typed);
-        return verifier;
-    }));
-    return true;
-}
-
-QString SocketManager::takeLoginCredential() {
-    QString out = loginCredential_;
-    loginCredential_.clear();
-    return out;
-}
-
-void SocketManager::forgetLoginCredential() {
-    synapsys::crypto::wipeOwned(loginCredential_);
-}
-
-void SocketManager::sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata) {
-    if (!isConnected()) return;
-
-    QJsonObject obj;
-    obj["current"]        = currentHash;
-    withLegacy(obj, QStringLiteral("current"), currentHash);
-    obj["removeMessages"] = removeMessages;
-    obj["removeMetadata"] = removeMetadata;
-    sendSecureRequest(MAGIC_ACCOUNT_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
-}
-
-void SocketManager::sendRecoveryProvision(const QString& currentHash) {
-    if (!isConnected()) return;
-
-    struct Made {
-        QStringList mnemonic, codes;
-        QByteArray pubKey, recoverySalt;
-        QJsonArray verifiers;
-        CodeWraps::Made wraps;
-        bool ok = false;
-    };
-
-    // The codes wrap the code key when the account has one here; otherwise CODE_WRAPS_SET follows.
-    auto held = std::make_shared<CodeWraps::Material>();
-    if (codeMaterial_) {
-        if (std::optional<CodeWraps::Material> m = codeMaterial_()) {
-            *held = *m;
-            m->wipe();
-        }
-    }
-
-    // Made on a worker: the phrase's key and each code's verifier are
-    // Argon2id derivations, seconds of them on a slow machine.
-    runCodeWork<Made>(currentHash, [held] {
-        Made made;
-        QByteArray privKey;
-        made.recoverySalt = QByteArray(crypto_pwhash_SALTBYTES, 0);
-        randombytes_buf(made.recoverySalt.data(), static_cast<size_t>(made.recoverySalt.size()));
-        try {
-            made.mnemonic = generateMnemonic();
-            deriveKeypairFromMnemonic(made.mnemonic, made.recoverySalt, made.pubKey, privKey);
-            made.codes = synapsys::auth::newBackupCodes();
-            made.verifiers = verifiersOf(made.codes);
-
-            // Without wraps the set still goes: they follow once this device can make them.
-            if (held->isValid()) made.wraps = CodeWraps::makeAll(made.codes, *held);
-            made.ok = true;
-        } catch (const std::exception& e) {
-            qWarning() << "Keypair generation failed:" << e.what();
-            synapsys::crypto::wipeOwned(made.codes);
-            synapsys::crypto::wipeOwned(made.mnemonic);
-        }
-        if (!privKey.isEmpty()) sodium_memzero(privKey.data(), static_cast<size_t>(privKey.size()));
-        held->wipe();
-        return made;
-    }, [this, currentHash](Made& made, QString& legacy, bool stale) {
-        if (stale) {
-            synapsys::crypto::wipeOwned(made.codes);
-            synapsys::crypto::wipeOwned(made.mnemonic);
-            return;
-        }
-        if (!made.ok) {
-            messageController->processMessage(
-                QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_RECOVERY_PROVISION_RESPONSE);
-            return;
-        }
-
-        sendCodeSet(MAGIC_RECOVERY_PROVISION, MAGIC_RECOVERY_PROVISION_RESPONSE, made.codes, made.verifiers, made.wraps, currentHash,
-                    legacy, QJsonObject{ { "recoveryKey", QString::fromLatin1(made.pubKey.toHex()) },
-                                         { "recoverySalt", QString::fromLatin1(made.recoverySalt.toHex()) } });
-        pendingMnemonic = made.mnemonic;   // after sendCodeSet: it wipes the phrase of the set before
-    });
 }
 
 bool SocketManager::queueFrame(quint32 magic, const QByteArray& body) {

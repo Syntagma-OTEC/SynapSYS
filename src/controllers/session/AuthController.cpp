@@ -123,7 +123,7 @@ void AuthController::connectSignals() {
     // account's details are up; a login from the moment it is asked for until
     // the chat page has its own wait up, for the channels and members. Either
     // ends early if it fails, whichever way.
-    connect(socketManager_, &network::SocketManager::registrationComplete, this, [this] {
+    connect(&socketManager_->account(), &network::AccountSecurity::registrationComplete, this, [this] {
         QMetaObject::invokeMethod(this, &AuthController::stopWaiting, Qt::QueuedConnection);
     });
     connect(messageController_, &MessageController::loginSuccessful, this, [this] {
@@ -420,13 +420,13 @@ void AuthController::setApoptosisCode(const QString& password, const QString& co
     credentialsFor(typed ? QStringList{ code, password } : QStringList{ code }, this, [this, typed, own](const QStringList& credentials) {
         // A typed password that gave no credential is refused, never answered with the held one.
         const QString code = typed && credentials.value(1).isEmpty() ? QString() : credentials.value(0);
-        socketManager_->sendApoptosisSet(typed ? credentials.value(1) : QString(), code, own);
+        socketManager_->account().sendApoptosisSet(typed ? credentials.value(1) : QString(), code, own);
     });
 }
 
 void AuthController::removeApoptosisCode(const QString& password) {
     credentialsFor({ password }, this, [this](const QStringList& credentials) {
-        socketManager_->sendApoptosisRemove(credentials.value(0));
+        socketManager_->account().sendApoptosisRemove(credentials.value(0));
     });
 }
 

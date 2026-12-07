@@ -85,7 +85,7 @@ void DevicesController::connectSignals() {
             held.wipe();
             if (material) {
                 rewrapping_ = true;
-                socketManager_->sendBackupCodeRegenerate(credential_, std::move(material));
+                socketManager_->account().sendBackupCodeRegenerate(credential_, std::move(material));
                 return;
             }
             failRemoval(QStringLiteral("WRITE_FAILED"));
@@ -358,17 +358,8 @@ bool DevicesController::remove(const QString& deviceId, const QString& credentia
     if (next_.isValid() && codeMaterial_) material = codeMaterial_(next_);
     if (!material) qWarning() << "Devices: the removal's new codes go without wraps of the new code key";
 
-    removing_ = deviceId;
-    roomMade_ = false;
-    rewrapping_ = false;
-    retriedStale_ = false;
-    publishing_.reset();
-    credential_ = credential;
-    setState(State::Removing);
-
     // The password first: a wrong one removes nothing. The codes page follows the codes.
-    socketManager_->sendBackupCodeRegenerate(credential_, std::move(material));
-    return true;
+    return beginRemoval(deviceId, false, credential, std::move(material));
 }
 
 bool DevicesController::completeRemoval(const QString& deviceId, const QString& credential) {
@@ -397,16 +388,20 @@ bool DevicesController::completeRemoval(const QString& deviceId, const QString& 
         return refuse(QStringLiteral("WRITE_FAILED"));
     }
 
+    // As a removal from here on: the codes with the new pair's wraps, the pair kept, then sent to the others.
+    return beginRemoval(deviceId, true, credential, std::move(material));
+}
+
+bool DevicesController::beginRemoval(const QString& deviceId, bool roomMade, const QString& credential,
+                                     std::optional<network::CodeWraps::Material> material) {
     removing_ = deviceId;
-    roomMade_ = true;
+    roomMade_ = roomMade;
     rewrapping_ = false;
     retriedStale_ = false;
     publishing_.reset();
     credential_ = credential;
     setState(State::Removing);
-
-    // As a removal from here on: the codes with the new pair's wraps, the pair kept, then sent to the others.
-    socketManager_->sendBackupCodeRegenerate(credential_, std::move(material));
+    socketManager_->account().sendBackupCodeRegenerate(credential_, std::move(material));
     return true;
 }
 
@@ -493,7 +488,7 @@ void DevicesController::finishRemoval(bool codesCleared) {
     if (codesCleared && !credential_.isEmpty()) {
         qInfo() << "Devices: the removed device had made the codes on file; making them again";
         reissueFor_ = gone;
-        socketManager_->sendBackupCodeRegenerate(credential_);
+        socketManager_->account().sendBackupCodeRegenerate(credential_);
     } else {
         synapsys::crypto::wipeOwned(credential_);
         roomMade_ = false;

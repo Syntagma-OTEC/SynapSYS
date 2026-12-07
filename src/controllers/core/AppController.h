@@ -221,7 +221,7 @@ private:
     /** @brief Shows the Apoptosis Code step to an account that has no code yet. */
     void showApoptosisCodeStep();
 
-    /** @brief Erases what this device keeps for an account; see SocketManager::accountErasureDue(). */
+    /** @brief Erases what this device keeps for an account; see AccountSecurity::accountErasureDue(). */
     void eraseAccountHere(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
 
     /** @brief Shows a new server's owner what there is to set up, and the way to each. */

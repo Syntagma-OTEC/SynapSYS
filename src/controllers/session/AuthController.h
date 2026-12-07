@@ -109,10 +109,10 @@ public:
     /** @brief Changes the password: storage secrets for the vault, both credentials, the profile update; passwordChangeSent() or passwordChangeFailed(). */
     void changePassword(quint64 userId, const QString& current, const QString& next);
 
-    /** @brief Sets the account's Apoptosis Code under @p password (empty: the credential held); answered by SocketManager::apoptosisAnswered(). */
+    /** @brief Sets the account's Apoptosis Code under @p password (empty: the credential held); answered by AccountSecurity::apoptosisAnswered(). */
     void setApoptosisCode(const QString& password, const QString& code, bool own);
 
-    /** @brief Removes the extra sign-in a used code left, under @p password; answered by SocketManager::apoptosisAnswered(). */
+    /** @brief Removes the extra sign-in a used code left, under @p password; answered by AccountSecurity::apoptosisAnswered(). */
     void removeApoptosisCode(const QString& password);
 
 public slots:

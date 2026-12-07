@@ -161,11 +161,11 @@ void EventController::connectSignals() {
             this, &EventController::onRecoverySuccessful);
     connect(messageController, &MessageController::recoveryFailed,
             this, &EventController::onRecoveryFailed);
-    connect(socketManager, &SocketManager::backupCodesIssued,
+    connect(&socketManager->account(), &synapsys::network::AccountSecurity::backupCodesIssued,
             this, &EventController::onBackupCodesRegenerated);
     connect(messageController, &MessageController::backupCodeRegenerationFailed,
             this, &EventController::onBackupCodeRegenerationFailed);
-    connect(socketManager, &SocketManager::registrationComplete,
+    connect(&socketManager->account(), &synapsys::network::AccountSecurity::registrationComplete,
             this, &EventController::onRegisterSuccessful);
     connect(socketManager, &SocketManager::serverUnreachable,
             this, &EventController::onServerUnreachable);

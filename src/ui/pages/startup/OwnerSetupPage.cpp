@@ -28,7 +28,7 @@ OwnerSetupPage::OwnerSetupPage(synapsys::network::SocketManager& socketManager, 
         step_->clearDetails();
         step_->hide();
         codeStep_->setUp(ApoptosisStep::Occasion::OwnerSetup, 3, kSteps, socketManager.apoptosisArmed(), username,
-                         !socketManager.holdsApoptosisCredential());
+                         !socketManager.account().holdsApoptosisCredential());
         codeStep_->show();
         scroll()->verticalScrollBar()->setValue(0);
         update();

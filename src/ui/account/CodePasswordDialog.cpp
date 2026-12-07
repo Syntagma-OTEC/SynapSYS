@@ -39,7 +39,7 @@ CodePasswordDialog::CodePasswordDialog(Change change, synapsys::network::SocketM
     }
 
     // The answer to what this dialog sent, while it is open; a connection that ends meanwhile never answers.
-    connect(&socketManager, &synapsys::network::SocketManager::apoptosisAnswered, this, [this](bool ok, const QString& error) {
+    connect(&socketManager.account(), &synapsys::network::AccountSecurity::apoptosisAnswered, this, [this](bool ok, const QString& error) {
         if (!busy()) return;
         if (ok) finish();
         else refuse(error);

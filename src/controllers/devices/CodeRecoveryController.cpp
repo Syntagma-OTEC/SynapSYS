@@ -130,7 +130,7 @@ bool CodeRecoveryController::takeSpentCodeLine() {
 }
 
 bool CodeRecoveryController::roomPasswordNeeded() const {
-    return roomNeeded() && !socketManager_->hasLoginCredential();
+    return roomNeeded() && !socketManager_->account().hasLoginCredential();
 }
 
 QHash<QString, qint64> CodeRecoveryController::lastActiveWith(const QHash<QString, qint64>& fetched) const {
@@ -290,7 +290,7 @@ void CodeRecoveryController::continueOpen() {
     }
 
     // Not a code at all: answered by the socket as the server would (INVALID_CODE). Nothing went: said so.
-    if (!socketManager_->sendBackupCodeOpen(openCode_)) fail(QStringLiteral("DISCONNECTED"));
+    if (!socketManager_->account().sendBackupCodeOpen(openCode_)) fail(QStringLiteral("DISCONNECTED"));
 }
 
 void CodeRecoveryController::noteRecoverySubmitted(const QString& accountId, const QString& code) {
@@ -669,7 +669,7 @@ void CodeRecoveryController::onFirstReadDone() {
 
 void CodeRecoveryController::finishCodes() {
     // The password for what follows: typed with the code (B), or the sign-in's.
-    QString credential = credential_.isEmpty() ? socketManager_->takeLoginCredential() : std::exchange(credential_, QString());
+    QString credential = credential_.isEmpty() ? socketManager_->account().takeLoginCredential() : std::exchange(credential_, QString());
     const auto wipeCredential = qScopeGuard([&credential] { synapsys::crypto::wipeOwned(credential); });
 
     // A device made room: it knew the code key, which opens the keyring wrap, so the rest of a removal
@@ -696,7 +696,7 @@ void CodeRecoveryController::finishCodes() {
     const bool provisioned = fromRecovery_ && provisioningDue_ && provisioningDue_();
     if (!provisioned && !credential.isEmpty()) {
         spentLine_ = true;
-        socketManager_->sendBackupCodeRegenerate(credential);
+        socketManager_->account().sendBackupCodeRegenerate(credential);
     } else if (!provisioned) {
         qInfo() << "Recovery with a backup code: no password at hand for a fresh set of codes";
     }

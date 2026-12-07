@@ -11,7 +11,7 @@
  *
  * Removing a device takes the password: the backup codes are made anew on
  * the server with it (BACKUP_REGENERATE; the codes page follows through
- * SocketManager::backupCodesIssued), then the list is published without the
+ * AccountSecurity::backupCodesIssued), then the list is published without the
  * device (the server ends its connection), and new account keys go to the
  * remaining devices as a sealed account-keys marker. The new
  * pair is made before the codes, which wrap its code key and keyring; it is
@@ -174,6 +174,9 @@ private:
 
     /** @brief Sets state() and says so. */
     void setState(State state);
+
+    /** @brief Starts removing @p deviceId: its state set, the codes remade under @p credential with @p material's wraps. @return true. */
+    bool beginRemoval(const QString& deviceId, bool roomMade, const QString& credential, std::optional<network::CodeWraps::Material> material);
 
     session::ClientSession* session_;
     MessageController* messageController_;

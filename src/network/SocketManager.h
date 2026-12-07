@@ -20,11 +20,11 @@
 #include <QTimer>
 
 #include "src/crypto/PrekeyService.h"
-#include "src/vault/CodeWraps.h"
 #include "src/controllers/chat/MessageController.h"
 #include "src/shared/SecureLayer.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/EndpointResolver.h"
+#include "src/network/AccountSecurity.h"
 #include "src/network/MailboxAcks.h"
 #include "src/model/Backoff.h"
 #include "src/store/ServerTrustStore.h"
@@ -134,9 +134,6 @@ namespace synapsys::network {
         /** @brief Tells the server this session is over, before disconnectFromServer(). */
         void sendLogout();
 
-        /** @brief Issues a new seed phrase and backup codes, if the login said they were due. @return true if the request went out. */
-        bool provisionRecoveryIfDue();
-
         /** @brief Sends a channel message. */
         void sendMessage(const Message& msg, const QStringList& attachmentIds = {}, const QJsonObject& forward = {});
 
@@ -166,32 +163,8 @@ namespace synapsys::network {
          */
         bool apoptosisArmed() const { return apoptosisArmed_; }
 
-        /** @brief The signed-in account's Apoptosis Code, as the server last said. */
-        QJsonObject apoptosisState() const { return apoptosisState_; }
-
-        /** @brief Whether a credential is held for setting the account's first code. */
-        bool holdsApoptosisCredential() const { return !apoptosisCredential_.isEmpty(); }
-
-        /**
-         * @brief Whether the signed-in account was ever erased by its Apoptosis Code.
-         *
-         * It then signs in with the password and the used code alike, and this
-         * device's vault is under whichever was typed last; see LocalVault::unlock().
-         * Never shown: a session that came in with the code is told nothing else of it.
-         */
-        bool accountErased() const { return accountErased_; }
-
-        /** @brief Holds @p credential for setting the account's first code, as a new password's. */
-        void holdApoptosisCredential(const QString& credential);
-
-        /** @brief Keeps a new account's Apoptosis Code for its first sign-in. */
-        void holdFirstLoginCode(const QString& code, bool own);
-
-        /** @brief Sets the signed-in account's Apoptosis Code. */
-        void sendApoptosisSet(const QString& current, const QString& code, bool own);
-
-        /** @brief Removes the extra sign-in a used code left; answered by apoptosisAnswered(). */
-        void sendApoptosisRemove(const QString& current);
+        /** @return The account's codes, recovery phrase, deletion and Apoptosis Code. */
+        AccountSecurity& account() { return account_; }
 
         /** @brief Sends a backup-code recovery request. */
         void sendBackupCodeRecovery(
@@ -344,71 +317,6 @@ namespace synapsys::network {
         /** @brief Blocks or unblocks someone for this account. */
         void sendBlockSet(const QString& peerKey, bool blocked);
 
-        /**
-         * @brief Replaces the account's backup codes with a fresh set made here.
-         *
-         * The server is sent their verifiers, never the codes, and wants the
-         * current password with them, since a backup code is one, so a
-         * session alone cannot mint one. The codes are emitted through
-         * backupCodesIssued() once the server has taken them.
-         *
-         * Each code wraps the account's code key, and the keyring
-         * goes with them (CodeWraps.h): the material is the one given, or
-         * what setCodeMaterialSource() hands out now. Without any, the set
-         * goes without wraps (an account with no device list yet).
-         *
-         * @param currentHash The current password's credential; see AuthController::credentialsFor().
-         * @param material What the codes wrap; nothing for the source's.
-         */
-        void sendBackupCodeRegenerate(const QString& currentHash,
-                                      std::optional<CodeWraps::Material> material = std::nullopt);
-
-        /** @brief Where a fresh set of codes takes the code key and keyring it wraps. */
-        void setCodeMaterialSource(std::function<std::optional<CodeWraps::Material>()> source) {
-            codeMaterial_ = std::move(source);
-        }
-
-        /** @return Whether the last set of codes the server took carried wraps of the code key. */
-        bool lastCodesCarriedWraps() const { return lastCodesWrapped_; }
-
-        /** @return The server's id of the last set of codes it took (CodeWraps::setIdOf()); empty before one. */
-        QByteArray lastCodeSetId() const { return lastCodeSetId_; }
-
-        /** @brief Stores the wraps of a set made without them (registration, a recovery phrase's set): CODE_WRAPS_SET. */
-        void sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId);
-
-        /**
-         * @brief Spends a backup code to open its wrap of the code key: BACKUP_CODE_OPEN.
-         *
-         * The verifier is derived on a worker; the code is never sent. A code
-         * that is not one is answered here, as the server would: INVALID_CODE.
-         *
-         * @param code The code as typed.
-         * @return false when nothing can go (no signed-in connection): no answer follows then.
-         */
-        bool sendBackupCodeOpen(const QString& code);
-
-        /**
-         * @brief The password credential of this connection's sign-in, once, for the codes a recovery remakes.
-         *
-         * Kept from a sign-in with the password only while takeLoginCredential() may still want it:
-         * forgetLoginCredential() drops it once the device is linked without a recovery.
-         * @return It, or empty.
-         */
-        QString takeLoginCredential();
-
-        /** @return Whether takeLoginCredential() would hand one out. */
-        bool hasLoginCredential() const { return !loginCredential_.isEmpty(); }
-
-        /** @brief Drops what takeLoginCredential() would hand out. */
-        void forgetLoginCredential();
-
-        /** @brief Asks the server to delete this account. */
-        void sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata);
-
-        /** @brief Gives the account a new seed phrase and a fresh set of backup codes. */
-        void sendRecoveryProvision(const QString& currentHash);
-
         /** @brief The identity key of the server currently connected to. @return The key, or an empty array if there is no session. */
         QByteArray currentServerIdentityKey() const;
 
@@ -418,20 +326,6 @@ namespace synapsys::network {
         /** @brief Replaces how hosts are turned into endpoints; for tests. */
         void setEndpointResolver(EndpointResolver* resolver);
     signals:
-        /** @brief A registration completed and the account exists. */
-        void registrationComplete(
-            const User& user,
-            const QString& accountId,
-            const QStringList& backupCodes,
-            const QStringList& mnemonic
-        );
-
-        /** @brief A new seed phrase and backup codes are in force for this account. */
-        void recoveryProvisioned(const QStringList& backupCodes, const QStringList& mnemonic);
-
-        /** @brief The server has taken a fresh set of backup codes in place of the old. */
-        void backupCodesIssued(const QStringList& backupCodes);
-
         /** @brief The server could not be reached, or dropped before login. */
         void serverUnreachable(const QString &message);
 
@@ -469,15 +363,6 @@ namespace synapsys::network {
         /** @brief What a server said of itself in a handshake, for its saved entry. */
         void serverDetailsUpdated(const QString& serverId, bool apoptosisArmed);
 
-        /** @brief The signed-in account's Apoptosis Code changed, or was read at login; see apoptosisState(). */
-        void apoptosisStateChanged(const QJsonObject& state);
-
-        /** @brief This device is to erase what it keeps for an account, before anything of it opens. */
-        void accountErasureDue(const QString& accountId, quint64 userId, const QString& serverTag, const QString& username);
-
-        /** @brief A request about the Apoptosis Code was answered. @p error: What went wrong, translated; empty when ok. */
-        void apoptosisAnswered(bool ok, const QString& error);
-
         /**
          * @brief A retry is scheduled.
          *
@@ -503,6 +388,7 @@ namespace synapsys::network {
         // Only AuthController turns a password into a credential (the test of the derivation aside).
         friend class synapsys::controller::AuthController;
         friend class ::TestClientFlows;
+        friend class AccountSecurity;
 
         /** @brief Each password's login credential, derived on a worker (Argon2id); @p done on @p context's thread, wiped after. */
         void credentialsFor(const QStringList& passwords, QObject* context,
@@ -535,17 +421,6 @@ namespace synapsys::network {
 
         /** @brief Overwrites and empties every pending password, credential and code. */
         void wipePendingSecrets();
-
-        /** @brief Overwrites and empties the backup codes made for a request in flight. */
-        void wipePendingBackupCodes();
-
-        /** @brief Takes a made code set as the pending one and sends it with its verifiers, wraps and @p request's fields. */
-        void sendCodeSet(quint32 magic, quint32 answer, const QStringList& codes, const QJsonArray& verifiers,
-                         const CodeWraps::Made& wraps, const QString& currentHash, QString& legacy, QJsonObject request);
-
-        /** @brief Runs @p work on a worker, then @p done here with its result, the old credential and whether the connection changed. */
-        template<typename Made, typename Work, typename Done>
-        void runCodeWork(const QString& currentHash, Work work, Done done);
 
         /** @brief Closes and forgets the socket, leaving the retry state alone. */
         void teardownSocket();
@@ -651,9 +526,6 @@ namespace synapsys::network {
         /** @brief The phrase to derive the recovery key from once the challenge brings its salt. */
         QStringList pendingRecoveryPhrase;
 
-        /** @brief Seed phrase generated during registration, shown once it succeeds. */
-        QStringList pendingMnemonic;
-
         /** @brief What to do once the handshake completes. */
         PostHandshakeAction pendingAction = PostHandshakeAction::None;
 
@@ -701,23 +573,6 @@ namespace synapsys::network {
 
         /** @brief Whether the login in flight was made with the password, not a token or a kept credential. */
         bool pendingByPassword_ = false;
-
-        /** @brief The credential provisionRecoveryIfDue() sends; empty when nothing is due. */
-        QString recoveryCredential_;
-
-        /** @brief See takeLoginCredential(). */
-        QString loginCredential_;
-
-        /** @brief See setCodeMaterialSource(). */
-        std::function<std::optional<CodeWraps::Material>()> codeMaterial_;
-
-        /** @brief See lastCodesCarriedWraps(); the set in flight's, until it is answered. */
-        bool lastCodesWrapped_ = false;
-        bool pendingCodesWrapped_ = false;
-
-        /** @brief See lastCodeSetId(); the set in flight's, until it is answered. */
-        QByteArray lastCodeSetId_;
-        QByteArray pendingSetId_;
 
         /** @brief Checks the account a successful login names against the one known for the user. */
         bool acceptLoginAccount(const QJsonObject& login);
@@ -786,9 +641,6 @@ namespace synapsys::network {
 
         /** @brief A new credential sent with a password change, kept until it is accepted. */
         QString pendingNewCredential_;
-
-        /** @brief The backup codes made for a registration, regeneration or provisioning in flight. */
-        QStringList pendingBackupCodes_;
 
         /** @brief Invite code held until the handshake completes. */
         QString pendingInviteCode;
@@ -902,31 +754,6 @@ namespace synapsys::network {
         /** @brief Whether the server said its Apoptosis Codes are armed, in this connection's handshake. */
         bool apoptosisArmed_ = false;
 
-        /** @brief See apoptosisState(). */
-        QJsonObject apoptosisState_;
-
-        /** @brief See holdsApoptosisCredential(). */
-        QString apoptosisCredential_;
-
-        /** @brief See accountErased(). */
-        bool accountErased_ = false;
-
-        /** @brief The salt and name of the account just registered, for holdFirstLoginCode(). */
-        QString registeredSalt_;
-        QString registeredUsername_;
-        QString pendingRegisterSalt_;
-
-        /** @brief A new account's first code, for its first login by password; see holdFirstLoginCode(). */
-        struct FirstLoginCode {
-            QByteArray server;   ///< The server's identity key.
-            QString username;    ///< Case-folded.
-            QString credential;  ///< The code's login credential.
-            bool own = false;
-        } firstLoginCode_;
-
-        /** @brief Reads the code's state, and whether to erase this device's copy, from a login's answer. */
-        void onLoginApoptosis(const QJsonObject& login);
-
         /** @brief The connection is a Probe: a server that cannot be reached is not worth a warning. */
         bool quietProbe_ = false;
 
@@ -935,5 +762,6 @@ namespace synapsys::network {
 
         /** @brief Where decrypted frames are delivered. */
         MessageController* messageController;
+        AccountSecurity account_{ *this, messageController };
     };
 }

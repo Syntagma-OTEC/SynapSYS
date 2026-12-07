@@ -275,17 +275,17 @@ void AppController::connectSignals() {
 
         // An account with no Apoptosis Code yet gets one now, once; one that
         // must choose a password first, once it has.
-        else if (socketManager->apoptosisState().value("state").toString() == QLatin1String("none"))
+        else if (socketManager->account().apoptosisState().value("state").toString() == QLatin1String("none"))
             QMetaObject::invokeMethod(this, [this] { showApoptosisCodeStep(); }, Qt::QueuedConnection);
     });
 
     // A new account's code, from the last step of making it, for its first sign-in.
     connect(uiController->loginPage(), &LoginPage::apoptosisStepFinished,
-            socketManager, &SocketManager::holdFirstLoginCode);
+            &socketManager->account(), &synapsys::network::AccountSecurity::holdFirstLoginCode);
 
     // The login came with the account's Apoptosis Code, or the account was
     // erased from another device: this device's copy goes before any of it opens.
-    connect(socketManager, &SocketManager::accountErasureDue, this, &AppController::eraseAccountHere);
+    connect(&socketManager->account(), &synapsys::network::AccountSecurity::accountErasureDue, this, &AppController::eraseAccountHere);
 
     // Which server this is, at the top of the left column: its name and icon
     // as the server list keeps them, the icon again whenever the server sends one.
@@ -330,7 +330,7 @@ void AppController::connectSignals() {
         onServerPictureAnnounced(animatedHash);
     });
 
-    connect(socketManager, &SocketManager::recoveryProvisioned,
+    connect(&socketManager->account(), &synapsys::network::AccountSecurity::recoveryProvisioned,
             this, &AppController::onRecoveryProvisioned);
     connect(messageController, &MessageController::recoveryProvisionFailed, this, [this](const QString& error) {
         prompts_->warn(text("messageBox.recoveryProvisionFailed.title"), error);
@@ -355,7 +355,7 @@ void AppController::connectSignals() {
 
     // Registration is the only moment the client holds the plaintext codes, so it
     // is the only chance to wrap the master key with them.
-    connect(socketManager, &SocketManager::registrationComplete, dmIdentityController_,
+    connect(&socketManager->account(), &synapsys::network::AccountSecurity::registrationComplete, dmIdentityController_,
             [this](const User& user, const QString& accountId,
                    const QStringList& backupCodes, const QStringList& mnemonic) {
                 Q_UNUSED(user);
@@ -524,7 +524,7 @@ void AppController::connectSignals() {
     // the server notes which device wrote the codes, so removing that device
     // later drops them), or once the vault failed to open.
     auto provisionRecovery = [this] {
-        if (socketManager->provisionRecoveryIfDue()) {
+        if (socketManager->account().provisionRecoveryIfDue()) {
             onboarding_.recoveryReplacement = true;
             onboarding_.provisionedAfterRecovery = true;
         }
@@ -591,7 +591,7 @@ void AppController::connectSignals() {
         // unless a backup code's restore still shows on it (it closes once the history is here).
         if (state == DmIdentityController::DeviceState::Linked || state == DmIdentityController::DeviceState::First) {
             if (!codeRecoveryController_->busy()) {
-                socketManager->forgetLoginCredential();
+                socketManager->account().forgetLoginCredential();
                 if (synapsys::ui::Page* page = uiController->pages()->find(LinkNewDevicePage::pageKey()))
                     uiController->pages()->close(page, true);
             }
@@ -1834,16 +1834,16 @@ void AppController::onChangeProfileTriggered() {
     connect(dmIdentityController_, &DmIdentityController::localKeysReplaced,
             page, &UserSettingsPage::onLocalKeysReplaced);
     connect(page, &UserSettingsPage::backupCodeRegenerationRequested, socketManager,
-            [this](const QString& currentHash) { socketManager->sendBackupCodeRegenerate(currentHash); });
+            [this](const QString& currentHash) { socketManager->account().sendBackupCodeRegenerate(currentHash); });
     connect(page, &UserSettingsPage::recoveryProvisionRequested,
-            socketManager, &SocketManager::sendRecoveryProvision);
+            &socketManager->account(), &synapsys::network::AccountSecurity::sendRecoveryProvision);
 
     // Remembered, so that an answer to a deletion this client never asked
     // for, which would wipe every local trace of the account, is ignored.
     connect(page, &UserSettingsPage::accountDeletionRequested, this,
             [this](const QString& currentHash, bool removeMessages, bool removeMetadata) {
                 accountDeletionAsked_ = true;
-                socketManager->sendAccountDelete(currentHash, removeMessages, removeMetadata);
+                socketManager->account().sendAccountDelete(currentHash, removeMessages, removeMetadata);
             });
 
     connect(page, &UserSettingsPage::disconnectRequested,
@@ -1985,7 +1985,7 @@ void AppController::onAccountDeleted() {
 void AppController::showApoptosisCodeStep() {
     // Once per sign-in, and only while the account still has none.
     if (!socketManager->isConnected() || uiController->pages()->find(ApoptosisCodePage::pageKey())) return;
-    if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
+    if (socketManager->account().apoptosisState().value("state").toString() != QLatin1String("none")) return;
 
     uiController->pages()->open(new ApoptosisCodePage(*socketManager, *authController_, session_->user().username()));
 }
@@ -2041,7 +2041,7 @@ void AppController::showForcedPasswordChange(const User& user) {
     // since only the client can hold either. Issued now, under the password
     // just chosen, and shown once like after a registration.
     connect(page, &ForcePasswordPage::passwordSet,
-            socketManager, &SocketManager::sendRecoveryProvision);
+            &socketManager->account(), &synapsys::network::AccountSecurity::sendRecoveryProvision);
 
     // A bootstrapped owner has a server to set up; any other account a
     // console made to change its password has not.
@@ -2050,8 +2050,8 @@ void AppController::showForcedPasswordChange(const User& user) {
     // Its Apoptosis Code is set under the password just chosen: in the
     // owner's setup, or after the recovery details for anyone else.
     connect(page, &ForcePasswordPage::passwordSet, this, [this](const QString& newHash) {
-        if (socketManager->apoptosisState().value("state").toString() != QLatin1String("none")) return;
-        socketManager->holdApoptosisCredential(newHash);
+        if (socketManager->account().apoptosisState().value("state").toString() != QLatin1String("none")) return;
+        socketManager->account().holdApoptosisCredential(newHash);
         onboarding_.apoptosisStep = !session_->isOwner();
     });
 
@@ -2072,7 +2072,7 @@ void AppController::onRecoveryProvisioned(const QStringList& backupCodes, const 
     const QString accountId = session_->dmAccountId();
 
     // Their wraps of the code key went with them, or follow once this device holds it.
-    if (socketManager->lastCodesCarriedWraps()) {
+    if (socketManager->account().lastCodesCarriedWraps()) {
         codeWraps_ = true;
         refreshCodeWrapsLine();
     } else {
@@ -2156,7 +2156,7 @@ void AppController::wireCodeRecovery() {
     // What a fresh set of codes wraps: the code key and the keyring with the identity and the log's writers;
     // a removal's new pair.
     dmIdentityController_->setGateSource([this] { return syncLogController_ ? syncLogController_->gateSeed() : QJsonObject(); });
-    socketManager->setCodeMaterialSource([this] { return dmIdentityController_->codeMaterial(); });
+    socketManager->account().setCodeMaterialSource([this] { return dmIdentityController_->codeMaterial(); });
     devicesController_->setCodeMaterialSource([this](const synapsys::network::AccountKeys::Keys& keys) {
         return dmIdentityController_->codeMaterial(&keys);
     });
@@ -2187,7 +2187,7 @@ void AppController::wireCodeRecovery() {
 
     // The account and its history are here: the link page has done its part.
     connect(recovery, &CodeRecoveryController::restored, this, [this] {
-        socketManager->forgetLoginCredential();
+        socketManager->account().forgetLoginCredential();
         if (synapsys::ui::Page* page = uiController->pages()->find(LinkNewDevicePage::pageKey()))
             uiController->pages()->close(page, true);
     });
@@ -2198,12 +2198,12 @@ void AppController::startOverHere() {
 
     // The server drops the codes with the old keys: new ones once this device is the account's only one,
     // with the sign-in's password when it left one (it is forgotten once the device is linked).
-    onboarding_.startOverCredential = socketManager->takeLoginCredential();
+    onboarding_.startOverCredential = socketManager->account().takeLoginCredential();
     onboarding_.startOverCodes = true;
     if (dmIdentityController_->startOver()) return;
 
     onboarding_.startOverCodes = false;
-    socketManager->forgetLoginCredential();
+    socketManager->account().forgetLoginCredential();
     synapsys::crypto::wipeOwned(onboarding_.startOverCredential);
     prompts_->warn(text("messageBox.startOverFailed.title"), text("messageBox.startOverFailed.body"));
 }
@@ -2215,7 +2215,7 @@ void AppController::makeCodesAfterStartOver() {
     // The sign-in's password: the codes page follows at once.
     if (!credential.isEmpty()) {
         onboarding_.startOverCodesLine = true;
-        socketManager->sendBackupCodeRegenerate(credential);
+        socketManager->account().sendBackupCodeRegenerate(credential);
         synapsys::crypto::wipeOwned(credential);
         return;
     }
@@ -2229,7 +2229,7 @@ void AppController::makeCodesAfterStartOver() {
     step.busyButton = words("button.makingCodes");
     step.submit = [this](const QString& credential) {
         onboarding_.startOverCodesLine = true;
-        socketManager->sendBackupCodeRegenerate(credential);
+        socketManager->account().sendBackupCodeRegenerate(credential);
     };
     auto* dialog = new RemoveDeviceDialog(authController_, std::move(step));
     connect(messageController, &MessageController::backupCodeRegenerationAccepted, dialog, &RemoveDeviceDialog::finish);

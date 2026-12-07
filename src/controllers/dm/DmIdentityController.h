@@ -589,7 +589,7 @@ private:
      */
     QStringList pendingBackupCodes_;
 
-    /** @brief The server's id of that set (SocketManager::lastCodeSetId()), sent with its wraps. */
+    /** @brief The server's id of that set (AccountSecurity::lastCodeSetId()), sent with its wraps. */
     QByteArray pendingCodesSetId_;
     std::function<QJsonObject()> gateSource_;
 
