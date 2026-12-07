@@ -172,7 +172,7 @@ bool DmSendStates::retry(const QString& peerUserId, const QString& messageId) {
     }
 
     // A first message goes with its requests again, while they are not answered.
-    if (e->first) owner_.sessions_->reopenFirst(peerUserId);
+    if (e->first) owner_.firsts_->reopenFirst(peerUserId);
 
     // The same message id, a new send id (transmit() makes one); the receiver keeps one copy.
     if (!owner_.sealAndSend(peerUserId, text, QDateTime::currentMSecsSinceEpoch(), DmMessageController::OutgoingKind::Message, messageId))

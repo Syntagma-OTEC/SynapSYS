@@ -32,6 +32,7 @@
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmMessageHooks.h"
+#include "src/controllers/dm/DmOutgoingRequests.h"
 #include "src/controllers/dm/DmPeerTrust.h"
 #include "src/controllers/dm/DmRemoteLookup.h"
 #include "src/network/wire/DmWire.h"
@@ -80,39 +81,6 @@ public:
         bool silent = false;           ///< Answered on another own device: completed, or dropped, without a word to the sender.
     };
 
-    /** @brief A request we sent, held until the peer accepts it. */
-    struct PendingOutgoingDmRequest {
-        /** @brief What one device's request holds until the person accepts. */
-        struct Part {
-            QByteArray sessionKey; ///< Already computed; held until the accept confirms.
-
-            /**
-             * @brief The device's signed prekey, kept for the ratchet's first step.
-             *
-             * The initiator's first message has to be addressed to a ratchet key of
-             * theirs, and this is the only one it can know before they reply. Held
-             * because the bundle is gone by the time the accept arrives.
-             */
-            QByteArray peerSpkPublicKey;
-        };
-
-        QHash<QString, Part> parts; ///< One per device of the person that was asked, by device id.
-        bool ephemeral = false;     ///< Whether we asked for no history.
-
-        /** @brief What a request to a device on a linked server sends with the first message. */
-        struct RemotePart {
-            QByteArray ephemeralPublicKey;
-            qint64 spkKeyId = 0;
-            bool hasOpk = false;
-            qint64 opkKeyId = 0;
-        };
-
-        bool remote = false;                    ///< To someone on a linked server: the ratchets are stored at once.
-        bool firstSent = false;                 ///< Its requests went, with the first message.
-        QHash<QString, RemotePart> remoteParts; ///< By device id, until the first message goes.
-        bool quiet = false;                     ///< A friend request's: no row while it waits.
-    };
-
     /**
      * @brief Builds the controller.
      * @param session The per-login session state.
@@ -136,24 +104,6 @@ public:
 
     // --- Friends ----------------------------------------------------------------------------------------
 
-    /**
-     * @brief A friend request to someone on this server with no conversation: their bundle is fetched, a session per
-     *        device of theirs made at once (no one-time prekeys, so their devices can read it before accepting), and
-     *        friendFirstReady() says the friend request may go as the request's first message. No row, nothing opened.
-     * @param linkFp A contact link's identity fingerprint: keys that are not its are refused before anything is pinned
-     *        (friendFirstFailed() with KEY_MISMATCH).
-     */
-    void startFriendRequest(const QString& peerKey, const QByteArray& linkFp = QByteArray());
-
-    /**
-     * @return Whether a conversation with @p peer is agreed here: one exists and no request of this account's to them is
-     *         still out (a friend request's sessions are made before the other side answers).
-     */
-    bool conversationAgreed(const QString& peer);
-
-    /** @return Whether the request out to @p peer is a friend request's, waiting without a row. */
-    bool quietRequestTo(const QString& peer);
-
     /** @brief Drops the request held from @p peerKey without a word to them (Ignore); one's other devices drop theirs. */
     void dropHeldQuietly(const QString& peerKey);
 
@@ -162,7 +112,6 @@ public:
 
     /** @brief Connects MessageController's and the DM view's session signals. Call once. */
     void connectSignals();
-
 
     /**
      * @brief Sets how the peer is told, inside the conversation, that this side is ending it.
@@ -190,31 +139,14 @@ public:
     /** @brief The pinned identities, safety numbers and verified state. */
     DmPeerTrust& trust() { return trust_; }
 
+    /** @brief The requests this account sent, until answered. */
+    DmOutgoingRequests& outgoing() { return outgoing_; }
+
     /** @brief Accepts the request held from a person (verified by now, or their contact link opened). */
     void acceptHeld(const QString& peerKey);
 
     /** @brief Declines the request held from a person, and says so to them and to one's other devices. */
     void declineHeld(const QString& peerKey);
-
-    bool awaitingFirst(const QString& peer) override;
-
-    /**
-     * @return Whether a request to @p peer on a linked server went with its first message and is not answered yet
-     *         ("Request sent"); for an address nobody was found at, always once its first message was written.
-     */
-    bool requestOutstanding(const QString& peer);
-
-    bool keepFirstHere(const QString& peer) override;
-    bool reopenFirst(const QString& peer) override;
-
-    /**
-     * @brief Another device of one's own sent a request to a linked server's person (@p pending), or it ended there
-     *: this device shows the same outstanding request, "Request sent", until the accept that reaches
-     *        every own device (found) — or for good (an address nobody was found at).
-     */
-    void takeRemotePendingElsewhere(const QString& peer, bool pending);
-
-    bool sendRemoteFirst(const QString& peer, const QJsonObject& first) override;
 
     /** @brief Asks again for the previews of held requests from linked servers not opened yet (once per connection). */
     void retryPreviews();
@@ -223,22 +155,6 @@ public:
     void acceptRemoteHeld(const QString& peerKey) { acceptHeld(peerKey); }
 
 public slots:
-    /**
-     * @brief Entry point from the users list "Send Direct Message" action.
-     *
-     * Opens the existing conversation if there is one, otherwise starts a request.
-     *
-     * @param peerKey The peer to message.
-     * @param username Their display name, as the users list had it.
-     */
-    void requestStartDm(const QString& peerKey, const QString& username);
-
-    /**
-     * @brief Fetches the peer's bundle and sends a DM request.
-     * @param targetUserId The peer to message.
-     * @param ephemeral true to ask for a conversation that keeps no history.
-     */
-    void startDmRequest(const QString& targetUserId, bool ephemeral);
 
     /**
      * @brief Closes a session and tells the peer.
@@ -247,30 +163,10 @@ public slots:
     void endDmSession(const QString& peerUserId);
 
     /**
-     * @brief Cancels a request this account sent, once the user says so ("Cancel request?").
-     *
-     * The server is told when anything reached it (cancelSendsEnd()); the pending request, its kept keys and first
-     * message, the conversation's stores and the sends followed to them go; the row goes; one's other devices are told
-     * by a sealed "request-canceled:" marker.
-     */
-    void askCancelRequest(const QString& peerUserId);
-
-    /**
      * @brief An accept of @p peerUserId's request found no request left (NO_REQUEST, protocol 62): while that accept is in
      *        flight, the conversation it made and any held entry go quietly (no notice, no history line).
      */
     void onRequestGone(const QString& peerUserId);
-
-    /** @brief The same without the question (the harness, and askCancelRequest() once answered). */
-    void cancelRequest(const QString& peerUserId);
-
-    /** @return Whether a request this account sent to @p peerUserId is still out here (not accepted, not canceled). */
-    bool outgoingRequestHere(const QString& peerUserId);
-
-    /** @brief Another own device canceled its request to @p peerUserId ("request-canceled:"): dropped here, nothing sent. */
-    void takeCanceledElsewhere(const QString& peerUserId) {
-        if (outgoingRequestHere(peerUserId)) dropOutgoingRequest(peerUserId);
-    }
 
     /** @brief Scrubs and drops all in-flight handshake state. Call on logout. */
     void clearPendingRequests();
@@ -282,7 +178,6 @@ public slots:
      * message arriving in one had nowhere to show that it had arrived.
      */
     void restoreConversations();
-
 
     /**
      * @brief Closes a session the peer ended.
@@ -314,7 +209,6 @@ public slots:
      * @param deviceId The device.
      */
     void onDeviceGone(const QString& peerKey, const QString& deviceId);
-
 
     /**
      * @brief The server says the peer ended the conversation.
@@ -444,10 +338,10 @@ signals:
      */
     void peerDevicesChanged(const QString& peerKey, bool added, bool removed);
 
-    /** @brief startFriendRequest() / DmRemoteLookup::findForFriend() set up the sessions: the friend request may go first. */
+    /** @brief A friend request's sessions are made (DmOutgoingRequests, DmRemoteLookup::findForFriend()): it may go first. */
     void friendFirstReady(const QString& peer);
 
-    /** @brief startFriendRequest() could not set anything up: @p error is the server's word or a client one. */
+    /** @brief A friend request's sessions could not be made: @p error is the server's word or a client one. */
     void friendFirstFailed(const QString& peer, const QString& error);
 
     /** @brief A held request's first message is a friend request: it belongs under Friends › Pending. */
@@ -495,21 +389,6 @@ private slots:
      * @param error Why it was refused.
      */
     void onDmIdentityFailed(const QString& peerKey, const QString& error);
-
-    /**
-     * @brief Completes a handshake the peer has accepted, with every device of theirs that was asked.
-     * @param fromUserId The peer who accepted.
-     * @param fromDeviceId Their device that answered.
-     */
-    void onDmRequestAccepted(const QString& fromUserId, const QString& fromDeviceId);
-
-    /**
-     * @brief Drops a request the peer refused, or one device's that could not answer.
-     * @param fromUserId The peer who refused.
-     * @param fromDeviceId Their device that answered.
-     * @param reason "KEYS" when their device could not answer it; empty when they declined.
-     */
-    void onDmRequestRejected(const QString& fromUserId, const QString& fromDeviceId, const QString& reason);
 
     /**
      * @brief A device-list frame: the LIST_CHANGED push, or the answer to a list fetch.
@@ -617,8 +496,6 @@ private:
     QList<QByteArray> answeredOrder_;
     QSet<QByteArray> answeredRequests_;
 
-    /** @brief Requests we sent, awaiting the peer's answer. */
-    QHash<QString, PendingOutgoingDmRequest> pendingOutgoingDmRequests_;
     /** @brief Sends the end marker inside the conversation; set by the app controller. */
     std::function<bool(const QString&)> endMarkerSender_;
 
@@ -647,30 +524,14 @@ private:
     /** @brief See setGates(). */
     DmGates gates_;
 
-    /** @brief People on this server a friend request is being set up for: their bundle is for that. */
-    QSet<QString> friendFirst_;
-
-    /** @brief A contact link's identity fingerprint per friend request being set up (by user id, or tag/name): checked
-     *         against the keys found before anything is pinned. */
-    QHash<QString, QByteArray> friendPins_;
-
-    /** @brief When this device canceled a request, by peer: an accept crossing the cancel is not taken. */
-    QHash<QString, qint64> canceledAt_;
-
     /** @brief Held requests not shown yet: their preview says whether they are friend requests (settleHidden()). */
     QSet<QString> hiddenHeld_;
-
-    /** @brief Sessions for a friend request to someone on this server, made from a verified bundle. */
-    void setUpLocalFirst(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified);
 
     /** @brief Whether @p peerKey is a friend, and a request of theirs is accepted unasked. */
     bool isFriend(const QString& peerKey) const { return gates_.friendOf(peerKey); }
 
     /** @brief After a decline: the row goes, or is Active again while a conversation is here (plexuspeople::afterDecline). */
     void afterDecline(const QString& peerKey);
-
-    /** @brief Another own device's request was accepted: the conversation starts here (plexuspeople::acceptWithoutRequestHere). */
-    void adoptAcceptElsewhere(const QString& peer);
 
     /** @brief Completes the device sessions kept for @p peer until their accept. */
     void takeParkedDevices(const QString& peer);
@@ -697,7 +558,6 @@ private:
      */
     QSet<QString> replacing_;
 
-
     /** @brief Holds a pending request for verification, in place of asking; its frame is let go. */
     void holdRequest(const QString& fromUserId);
 
@@ -713,24 +573,8 @@ private:
     /** @brief After a preview: a friend request goes under Friends; anything else held hidden is shown, or dropped. */
     void settleHidden(const QString& peerKey, bool friendRequest);
 
-    /** @brief Reads back requests made ready for a first message before a restart; whether any wait. */
-    bool restorePendingFirst(const QString& peer);
-
-    /** @brief Drops a request this account sent, on this device only: keys zeroed, stores, row. */
-    void dropOutgoingRequest(const QString& peerUserId);
     /** @brief Says no to a pending request of @p fromUserId: forgotten here, refused to them, told to this account's devices. */
     void rejectRequest(const QString& fromUserId);
-    /** @brief Forgets the request out to @p peerUserId held in memory, its keys zeroed. */
-    void wipeOutgoing(const QString& peerUserId);
-
-    /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
-    void setUpRemote(const dmwire::Bundle& bundle, bool quiet = false);
-
-    /**
-     * @brief A lookup found nobody at @p name on the server aliased @p alias: the same pending conversation
-     *        a found one opens, under peer::unansweredKey(); its first message stays here.
-     */
-    void setUpUnanswered(const QString& name, const QString& alias);
 
     /** @brief Accepts this device sent, by person, with when (protocol 62: a NO_REQUEST answer acts only on these). */
     QHash<QString, qint64> acceptsSent_;
@@ -743,8 +587,10 @@ private:
 
     friend class DmRemoteLookup;
     friend class DmPeerTrust;
+    friend class DmOutgoingRequests;
     DmRemoteLookup lookup_{ *this };
     DmPeerTrust trust_{ *this };
+    DmOutgoingRequests outgoing_{ *this };
 };
 
 } // namespace synapsys::controller

@@ -30,10 +30,7 @@ void DmRemoteLookup::findForFriend(const QString& name, const QString& alias, co
     const QString key = keyOf(server->tag, name);
     friends_.insert(key);
     while (friends_.size() > 16) friends_.erase(friends_.begin());
-    QHash<QString, QByteArray>& pins = owner_.friendPins_;
-    if (!linkFp.isEmpty()) pins.insert(key, linkFp);
-    else pins.remove(key);
-    while (pins.size() > 64) pins.erase(pins.begin());
+    owner_.outgoing_.pinFriend(key, linkFp);
     ask(name, alias, QByteArray(), QByteArray());
 }
 
@@ -125,7 +122,7 @@ void DmRemoteLookup::onAnswered(const QJsonObject& obj) {
     // A friend request's lookup: set up quietly (no row, nothing opened), or said as it ended; never an address
     // kept for nobody.
     if (friends_.remove(key)) {
-        const QByteArray pin = owner_.friendPins_.take(key);
+        const QByteArray pin = owner_.outgoing_.friendPins_.take(key);
         if (l.status == dmwire::Lookup::Status::Found && l.bundle) {
             // A contact link's keys: the ones found must be its, or nothing is pinned or set up.
             if (!pin.isEmpty() && !network::contact::identityMatches(pin, l.bundle->dhPublicKey, l.bundle->signPublicKey)) {
@@ -133,7 +130,7 @@ void DmRemoteLookup::onAnswered(const QJsonObject& obj) {
                 emit friendDone(asked.name, asked.alias, QString(), kFriendKeyMismatch);
                 return;
             }
-            owner_.setUpRemote(*l.bundle, true);
+            owner_.outgoing_.setUpRemote(*l.bundle, true);
             return;
         }
         emit friendDone(asked.name, asked.alias, QString(),
@@ -142,14 +139,14 @@ void DmRemoteLookup::onAnswered(const QJsonObject& obj) {
     }
 
     if (l.status == dmwire::Lookup::Status::Found && l.bundle) {
-        owner_.setUpRemote(*l.bundle);
+        owner_.outgoing_.setUpRemote(*l.bundle);
         return;
     }
 
     // Not found opens the same pending conversation a found one does (the client never tells);
     // the others are said.
     if (l.status == dmwire::Lookup::Status::NotFound) {
-        owner_.setUpUnanswered(asked.name, asked.alias);
+        owner_.outgoing_.setUpUnanswered(asked.name, asked.alias);
         return;
     }
     qInfo() << "Plexus: a lookup on" << asked.alias << "ended with status" << int(l.status);
@@ -203,7 +200,7 @@ bool DmRemoteLookup::openFromLink(const QString& peer) {
     if (it == linkBundles_.constEnd()) return false;
     const dmwire::Bundle bundle = *it;
     linkBundles_.erase(it);
-    owner_.setUpRemote(bundle);
+    owner_.outgoing_.setUpRemote(bundle);
     return true;
 }
 

@@ -5,7 +5,7 @@
  * @author SashexSRB
  *
  * - Add friend: someone here with no conversation gets a DM request carrying the friend request as its first message
- *   (DmSessionController::startFriendRequest()); a linked server's person is looked up quietly and gets the same
+ *   (DmOutgoingRequests::startFriendRequest()); a linked server's person is looked up quietly and gets the same
  *   (DmRemoteLookup::findForFriend()); anyone with a conversation gets the friend request inside it. No row and nothing opened
  *   while it waits: it shows under Friends › Pending.
  * - A friend request held under the gate is shown under Friends › Pending, never under Requests; Accept accepts the

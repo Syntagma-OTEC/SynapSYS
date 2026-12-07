@@ -127,9 +127,10 @@ void DmMessageController::connectSignals() {
     });
 }
 
-void DmMessageController::setHooks(DmSessionHooks* sessions, const DmDeviceLink* link) {
-    Q_ASSERT(sessions && link);
+void DmMessageController::setHooks(DmSessionHooks* sessions, DmFirstMessageHooks* firsts, const DmDeviceLink* link) {
+    Q_ASSERT(sessions && firsts && link);
     sessions_ = sessions;
+    firsts_ = firsts;
     link_ = link;
 }
 
@@ -507,14 +508,14 @@ void DmMessageController::transmit(Outgoing& out) {
     // Their first message rides in the requests, as a whole send: their devices' keys and one's own (the home
     // server makes the copies for one's other devices once per send id). Someone on this server only for a friend
     // request: their server hands each device its key, and no status follows.
-    if (out.editOf.isEmpty() && sessions_->awaitingFirst(out.peer)) {
+    if (out.editOf.isEmpty() && firsts_->awaitingFirst(out.peer)) {
         const QString firstId = remote ? out.sendId : dmwire::newSendId();
         const QJsonObject first = dmwire::firstMessage(firstId, out.timestampMs, body, keys, peerList->version, ownList->version);
 
         // Never one their side could not keep with the request (FirstContactStore's cap): sendDmMessage() says so first.
         if (QJsonDocument(first).toJson(QJsonDocument::Compact).size() > network::FirstContactStore::kMaxFirstBytes)
             throw std::runtime_error("the first message is too large to ride in a request");
-        if (!sessions_->sendRemoteFirst(out.peer, first))
+        if (!firsts_->sendRemoteFirst(out.peer, first))
             throw std::runtime_error("the request with a first message could not go");
         emptyControlWanted_.remove(out.peer);
         if (!remote) return;
@@ -760,7 +761,7 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
     // rides in it. A marker sent before it (the key log's heads, once a contact link verified the person) would take
     // the request's place and leave the user's first message nowhere to go: it is not sent.
     // A friend request is the one marker that may be a request's first message.
-    if (kind != OutgoingKind::Message && !DmControl::isFriendMarker(body) && sessions_->awaitingFirst(toUserId)) {
+    if (kind != OutgoingKind::Message && !DmControl::isFriendMarker(body) && firsts_->awaitingFirst(toUserId)) {
         qInfo() << "DM: only the first message goes to" << toUserId << "before the request; a marker was not sent";
         return false;
     }
@@ -816,7 +817,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
 
     // A first message to someone on a linked server rides in the request, which their side keeps whole until it
     // is accepted: never larger than that can be.
-    if (network::peer::isRemote(toUserId) && sessions_->awaitingFirst(toUserId) && plaintext.toUtf8().size() > kMaxFirstPlainBytes) {
+    if (network::peer::isRemote(toUserId) && firsts_->awaitingFirst(toUserId) && plaintext.toUtf8().size() > kMaxFirstPlainBytes) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
                        QCoreApplication::translate("DmMessageController", "messageBox.dmFirstTooLong.body").arg(kMaxFirstPlainBytes / 1024));
         return false;
@@ -835,7 +836,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     // A later message (another device of one's own, which holds no waiting request) is answered here as a found
     // pending conversation's server answers it.
     const bool unanswered = network::peer::isUnanswered(toUserId);
-    const bool firstKept = unanswered && sessions_->awaitingFirst(toUserId) && sessions_->keepFirstHere(toUserId);
+    const bool firstKept = unanswered && firsts_->awaitingFirst(toUserId) && firsts_->keepFirstHere(toUserId);
     if (!unanswered && !sealAndSend(toUserId, plaintext, timestampMs, OutgoingKind::Message, messageId)) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));

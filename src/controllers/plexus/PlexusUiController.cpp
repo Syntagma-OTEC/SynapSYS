@@ -120,7 +120,7 @@ void PlexusUiController::connectSignals() {
                 if (SendWaitGate::shown(e.sentMs, now)) ++queued;
                 else waitLater(e.sentMs);
             }
-            const plexusui::RowLine line = plexusui::rowLine(queued, linkUp(peer), sessions_->requestOutstanding(peer));
+            const plexusui::RowLine line = plexusui::rowLine(queued, linkUp(peer), sessions_->outgoing().requestOutstanding(peer));
             DmConversationsDelegate::RowLine out;
             // One call each: an alias holding "%2" stays an alias.
             if (line.kind == plexusui::RowLine::Kind::Waiting) {
@@ -191,7 +191,7 @@ void PlexusUiController::connectSignals() {
         conversationsView->viewport()->update();
         if (peer == session_->currentDmPeerId()) conversations_->refreshDmComposerState();
     });
-    conversations_->setRequestOutstanding([this](const QString& peer) { return sessions_->requestOutstanding(peer); });
+    conversations_->setRequestOutstanding([this](const QString& peer) { return sessions_->outgoing().requestOutstanding(peer); });
 
     // The open conversation: its header's chip and info button, its panel, its state lines.
     auto later = [this] { QMetaObject::invokeMethod(this, &PlexusUiController::refreshConversation, Qt::QueuedConnection); };
@@ -211,7 +211,7 @@ void PlexusUiController::connectSignals() {
     });
     connect(profile_, &RemoteProfilePanel::cancelRequestClicked, this, [this] {
         const QString peer = session_->currentDmPeerId();
-        if (network::peer::isRemote(peer)) sessions_->askCancelRequest(peer);
+        if (network::peer::isRemote(peer)) sessions_->outgoing().askCancelRequest(peer);
     });
     connect(profile_, &RemoteProfilePanel::blockClicked, this, [this](bool block) {
         const QString peer = session_->currentDmPeerId();
@@ -357,7 +357,7 @@ void PlexusUiController::refreshConversation() {
     profile_->setAbout(shared.bio, shared.customStatus, shared.bannerHash);
     profile_->setActions(plexusui::copyLinkOffered(true, network::peer::isUnanswered(peer), verified),
                          plexusui::blockButton(true, network::BlockedUsers::instance().isBlocked(peer)) == plexusui::BlockButton::Unblock,
-                         sessions_->outgoingRequestHere(peer));
+                         sessions_->outgoing().outgoingRequestHere(peer));
     page->channelBar()->infoButton()->setChecked(page->sidePanel() == profile_);
 }
 

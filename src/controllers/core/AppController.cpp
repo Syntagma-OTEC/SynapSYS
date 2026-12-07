@@ -467,8 +467,8 @@ void AppController::connectSignals() {
             typingController_, &TypingController::clearTypingIndicators);
 
     // --- Direct Messages: cross-controller wiring ---------------------------
-    connect(uiController, &UiController::requestStartDm,
-            dmSessionController_, &DmSessionController::requestStartDm);
+    connect(uiController, &UiController::requestStartDm, dmSessionController_,
+            [this](const QString& peer, const QString& name) { dmSessionController_->outgoing().requestStartDm(peer, name); });
 
     connect(dmSessionController_, &DmSessionController::conversationUpsertRequested,
             dmConversationController_, &DmConversationController::onConversationUpsertRequested);
@@ -543,7 +543,7 @@ void AppController::connectSignals() {
 
     // --- Linked devices ------------------------------------------------
     // Messages wait for the sessions the session controller sets up; nothing is sent from a device that is not linked.
-    dmMessageController_->setHooks(dmSessionController_, dmIdentityController_);
+    dmMessageController_->setHooks(dmSessionController_, &dmSessionController_->outgoing(), dmIdentityController_);
     connect(dmSessionController_, &DmSessionController::deviceSessionsStarted,
             dmMessageController_, &DmMessageController::onSessionsStarted);
     connect(dmSessionController_, &DmSessionController::outgoingRequestAccepted,
@@ -983,7 +983,7 @@ void AppController::connectSignals() {
     // A request this account sent, canceled here or on another own device: its sends are no longer followed.
     connect(dmSessionController_, &DmSessionController::requestCanceled, &dmMessageController_->sendStates(), &DmSendStates::forgetPeer);
     connect(&dmMessageController_->ownDevices(), &DmOwnDevices::requestCanceledElsewhere, dmSessionController_,
-            &DmSessionController::takeCanceledElsewhere);
+            [this](const QString& peer) { dmSessionController_->outgoing().takeCanceledElsewhere(peer); });
 
     // Where each remote send stands: queued at home, then delivered, expired or refused.
     connect(messageController, &MessageController::dmSendQueued, &dmMessageController_->sendStates(), &DmSendStates::onSendQueued);
@@ -1174,7 +1174,7 @@ void AppController::connectSignals() {
         const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(peer));
         const bool accepted = !network::peer::isUnanswered(peer)
             && synapsys::controller::dmconv::exists(session_->dmAccountId(), peer, QString::number(session_->user().userId()))
-            && !dmSessionController_->awaitingFirst(peer) && !dmSessionController_->requestOutstanding(peer);
+            && !dmSessionController_->outgoing().awaitingFirst(peer) && !dmSessionController_->outgoing().requestOutstanding(peer);
         return synapsys::controller::plexuspeople::fileCapBytes(homeBytes, true, server && server->linked ? server->maxFileMb : 0,
                                                                 accepted);
     });
@@ -1202,8 +1202,8 @@ void AppController::connectSignals() {
     connect(dmSessionController_, &DmSessionController::remotePendingChanged, this, [this](const QString& peer, bool pending) {
         dmMessageController_->ownDevices().send(synapsys::utils::DmControl::encodePeerPending(peer, pending));
     });
-    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::remotePendingElsewhere,
-            dmSessionController_, &DmSessionController::takeRemotePendingElsewhere);
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::remotePendingElsewhere, dmSessionController_,
+            [this](const QString& peer, bool pending) { dmSessionController_->outgoing().takeRemotePendingElsewhere(peer, pending); });
     connect(dmSessionController_, &DmSessionController::remoteNameLearned, this, [this](const QString& peer, const QString& name) {
         dmMessageController_->ownDevices().send(synapsys::utils::DmControl::encodePeerName(peer, name));
     });

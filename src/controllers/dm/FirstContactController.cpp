@@ -473,7 +473,7 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
         if (!ready() || session_->dmAccountId() != account) return;
         if (!remote) {
             if (!sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
-            sessions_->startDmRequest(peerKey, false);
+            sessions_->outgoing().startDmRequest(peerKey, false);
             return;
         }
 
@@ -483,7 +483,8 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
             QMetaObject::invokeMethod(this, [this, linkText] { openLink(linkText); }, Qt::QueuedConnection);
             return;
         }
-        const bool opened = sessions_->awaitingFirst(peerKey) || dmconv::exists(account, peerKey, QString::number(session_->user().userId()));
+        const bool opened = sessions_->outgoing().awaitingFirst(peerKey)
+                         || dmconv::exists(account, peerKey, QString::number(session_->user().userId()));
         if (!opened) return;
         if (!sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
         rememberLinkServer(peerKey, linkServer);

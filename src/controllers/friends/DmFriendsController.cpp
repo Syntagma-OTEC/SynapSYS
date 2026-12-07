@@ -156,7 +156,7 @@ void DmFriendsController::connectSignals() {
                 return;
             }
             const auto e = store_.get(key);
-            const bool talking = sessions_->conversationAgreed(peer);
+            const bool talking = sessions_->outgoing().conversationAgreed(peer);
             if (e && e->state == State::Friend && talking) {
                 if (!who.isEmpty()) emit requestDone(who, QStringLiteral("already"));
                 return;
@@ -627,8 +627,8 @@ void DmFriendsController::addLocal(const QString& who, const QString& username, 
 
     // Talking already: the request goes in the conversation. Else a request carrying it (startFriendRequest()), whose
     // keys are compared with a contact link before anything is pinned.
-    if (sessions_->conversationAgreed(id)) sendRequestTo(id);
-    else sessions_->startFriendRequest(id, linkIdentityFp);
+    if (sessions_->outgoing().conversationAgreed(id)) sendRequestTo(id);
+    else sessions_->outgoing().startFriendRequest(id, linkIdentityFp);
 }
 
 void DmFriendsController::addRemote(const QString& who, const QString& username, const QString& alias,
@@ -672,11 +672,11 @@ void DmFriendsController::sendRequestTo(const QString& peer) {
         finishAdd(peer, QStringLiteral("failed"));
         return;
     }
-    const bool talking = sessions_->conversationAgreed(peer);
+    const bool talking = sessions_->outgoing().conversationAgreed(peer);
 
     // Canceled (or refused) while it was being set up: it does not go, and what was set up for it goes too.
     if (const auto e = store_.get(key); !talking && (!e || (e->state != State::Outgoing && e->state != State::Friend))) {
-        if (sessions_->quietRequestTo(peer)) sessions_->cancelRequest(peer);
+        if (sessions_->outgoing().quietRequestTo(peer)) sessions_->outgoing().cancelRequest(peer);
         finishAdd(peer, QStringLiteral("failed"));
         return;
     }
@@ -691,8 +691,8 @@ void DmFriendsController::sendRequestTo(const QString& peer) {
         if (fp.size() != pin.size() || fp.isEmpty()
             || sodium_memcmp(fp.constData(), pin.constData(), static_cast<size_t>(fp.size())) != 0) {
             qWarning() << "Friends: the keys found are not the contact link's; no request sent";
-            if (plexusui::friendCancelWithdraws(sessions_->outgoingRequestHere(peer), sessions_->quietRequestTo(peer)))
-                sessions_->cancelRequest(peer);
+            if (plexusui::friendCancelWithdraws(sessions_->outgoing().outgoingRequestHere(peer), sessions_->outgoing().quietRequestTo(peer)))
+                sessions_->outgoing().cancelRequest(peer);
             if (const auto e = store_.get(key); e && e->state == State::Outgoing && store_.remove(key, nowMs()) == FriendsStore::Result::Ok)
                 changedHere();
             finishAdd(peer, QStringLiteral("key-mismatch"));
@@ -735,13 +735,13 @@ void DmFriendsController::accept(const QString& fp, const QString& userId) {
     // conversation unasked). Held under the gate: accepting it makes the conversation; its first message (the request)
     // is read then, and answered as a request from a friend is (onFriendMarker()). Neither (held on another device
     // only, or pushed out): asked back, which their side takes as the two requests crossing.
-    if (sessions_->conversationAgreed(peer)) {
+    if (sessions_->outgoing().conversationAgreed(peer)) {
         sendMarker(peer, true);
         if (DmSessionController::holdsRequestFrom(peer)) sessions_->dropHeldQuietly(peer);
     } else if (DmSessionController::holdsRequestFrom(peer)) {
         sessions_->acceptHeld(peer);
     } else if (fp.isEmpty()) {
-        sessions_->startFriendRequest(peer);
+        sessions_->outgoing().startFriendRequest(peer);
     }
     else if (const auto server = network::PlexusPeersStore::instance().byFingerprint(fp); server && !e->username.isEmpty())
         sessions_->lookup().findForFriend(e->username, server->alias);
@@ -769,8 +769,8 @@ void DmFriendsController::cancelRequest(const QString& fp, const QString& userId
     // answer to it later is not taken (onFriendMarker()).
     const QString peer = peerOf(fp, userId);
     if (peer.isEmpty() || !sessions_) return;
-    if (plexusui::friendCancelWithdraws(sessions_->outgoingRequestHere(peer), sessions_->quietRequestTo(peer)))
-        sessions_->cancelRequest(peer);
+    if (plexusui::friendCancelWithdraws(sessions_->outgoing().outgoingRequestHere(peer), sessions_->outgoing().quietRequestTo(peer)))
+        sessions_->outgoing().cancelRequest(peer);
 }
 
 void DmFriendsController::remove(const QString& fp, const QString& userId) {
@@ -829,7 +829,7 @@ void DmFriendsController::setOnlyFriends(bool on) {
 void DmFriendsController::openConversation(const QString& fp, const QString& userId) {
     const QString peer = peerOf(fp, userId);
     const auto e = store_.get(fp + QLatin1Char('/') + userId);
-    if (!peer.isEmpty() && sessions_) sessions_->requestStartDm(peer, e ? e->username : QString());
+    if (!peer.isEmpty() && sessions_) sessions_->outgoing().requestStartDm(peer, e ? e->username : QString());
 }
 
 void DmFriendsController::compareSafetyWords(const QString& fp, const QString& userId) {
@@ -901,7 +901,7 @@ void DmFriendsController::onFriendRequestHeld(const QString& peer, qint64 atMs) 
             }
             if (r == FriendsStore::Result::Ok) changedHere();
         }
-        if (sessions_->conversationAgreed(peer)) {
+        if (sessions_->outgoing().conversationAgreed(peer)) {
             sendMarker(peer, true);
             sessions_->dropHeldQuietly(peer);
             return;
@@ -1022,7 +1022,7 @@ void DmFriendsController::sendPresenceTo(const QString& peer, const QString& sta
     if (network::BlockedUsers::instance().isBlocked(peer)) return;
 
     // Only inside an agreed conversation: a friend has one, and presence never starts one nor rides a request.
-    if (!sessions_->conversationAgreed(peer)) return;
+    if (!sessions_->outgoing().conversationAgreed(peer)) return;
     messages_->sendFriendMarker(peer, utils::DmControl::encodePresence(state, nowMs() + friends::PresenceBook::kValidMs));
     sentState_.insert(peer, state);
 }

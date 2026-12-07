@@ -10,7 +10,7 @@
 
 namespace synapsys::controller {
 
-    /** Device sessions and a linked server's first message (DmSessionController); unwired, nothing is ready or sent. */
+    /** Device sessions (DmSessionController); unwired, nothing is ready. */
     class DmSessionHooks {
     public:
         virtual ~DmSessionHooks() = default;
@@ -26,6 +26,12 @@ namespace synapsys::controller {
 
         /** @brief Drops the session with one device that keeps failing and sets it up again, replacing it there too. */
         virtual void resetDeviceSession(const QString&, const QString&) {}
+    };
+
+    /** A request's first message (DmOutgoingRequests); unwired, nothing waits or is sent. */
+    class DmFirstMessageHooks {
+    public:
+        virtual ~DmFirstMessageHooks() = default;
 
         /** @return Whether a request to the linked server's person waits for its first message. */
         virtual bool awaitingFirst(const QString&) { return false; }

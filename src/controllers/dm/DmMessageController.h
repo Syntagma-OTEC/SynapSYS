@@ -83,8 +83,8 @@ public:
     /** @brief Connects MessageController's message signals. Call once. */
     void connectSignals();
 
-    /** @brief Wires the session side (DmSessionController) and the device's link state (DmIdentityController); never null. */
-    void setHooks(DmSessionHooks* sessions, const DmDeviceLink* link);
+    /** @brief Wires the sessions, the first messages (DmOutgoingRequests) and the device's link state (DmIdentityController); never null. */
+    void setHooks(DmSessionHooks* sessions, DmFirstMessageHooks* firsts, const DmDeviceLink* link);
 
     /** @brief How long a message waits for sessions with every device before it is shown as not sent. */
     static constexpr qint64 kWaitMs = 10 * 1000;
@@ -540,8 +540,10 @@ private:
 
     /** @brief See setHooks(); the defaults answer as if unwired: nothing ready, not linked, nothing sent. */
     DmSessionHooks unwiredSessions_;
+    DmFirstMessageHooks unwiredFirsts_;
     DmDeviceLink unwiredLink_;
     DmSessionHooks* sessions_ = &unwiredSessions_;
+    DmFirstMessageHooks* firsts_ = &unwiredFirsts_;
     const DmDeviceLink* link_ = &unwiredLink_;
 
     /** @brief Users with sessions set up just now that no message has gone through yet (onSessionsStarted()). */
