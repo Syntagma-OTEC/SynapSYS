@@ -43,6 +43,7 @@
 #include "src/crypto/PrekeyService.h"
 #include "src/crypto/DmIdentityService.h"
 #include "src/controllers/dm/IDmKeyStore.h"
+#include "src/controllers/dm/DmMessageHooks.h"
 
 namespace synapsys::session { class ClientSession; }
 
@@ -55,7 +56,7 @@ namespace synapsys::controller {
 class MessageController;
 
 /** @brief Generates/loads DM identity + prekeys and keeps the prekey supply healthy. */
-class DmIdentityController : public QObject, public IDmKeyStore {
+class DmIdentityController : public QObject, public IDmKeyStore, public DmDeviceLink {
     Q_OBJECT
 public:
     /** @brief Where this device stands with the server, as the last DEVICE_HELLO answer said. */
@@ -96,6 +97,7 @@ public:
 
     /** @return Where this device stands; see DeviceState. */
     DeviceState deviceState() const { return deviceState_; }
+    bool deviceLinked() const override { return deviceState_ == DeviceState::Linked; }
 
     /** @return The most devices the server allows an account (from DEVICE_HELLO), 5 until it said. */
     int maxDevices() const { return maxDevices_; }

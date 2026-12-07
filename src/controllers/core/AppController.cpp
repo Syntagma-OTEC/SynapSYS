@@ -543,16 +543,8 @@ void AppController::connectSignals() {
     dmSessionController_->setEndMarkerSender([this](const QString& peer) { return dmMessageController_->sendEndMarker(peer); });
 
     // --- Linked devices ------------------------------------------------
-    // Messages wait for the sessions with every device, which the session controller sets up.
-    dmMessageController_->setSessionHooks(
-        [this](const QString& user) { return dmSessionController_->sessionsReady(user); },
-        [this](const QString& user) { dmSessionController_->prepareSessions(user); },
-        [this](const QString& user) { dmSessionController_->invalidateSessions(user); });
-
-    // Nothing is sent from a device that is not linked; a session that keeps failing is set up again.
-    dmMessageController_->setDeviceHooks(
-        [this] { return dmIdentityController_->deviceState() == DmIdentityController::DeviceState::Linked; },
-        [this](const QString& user, const QString& device) { dmSessionController_->resetDeviceSession(user, device); });
+    // Messages wait for the sessions the session controller sets up; nothing is sent from a device that is not linked.
+    dmMessageController_->setHooks(dmSessionController_, dmIdentityController_);
     connect(dmSessionController_, &DmSessionController::deviceSessionsStarted,
             dmMessageController_, &DmMessageController::onSessionsStarted);
     connect(dmSessionController_, &DmSessionController::outgoingRequestAccepted,
@@ -986,9 +978,6 @@ void AppController::connectSignals() {
             [this](const QString& address, synapsys::controller::dmwire::Lookup::Status status) { showRemoteLookup(address, int(status)); });
     connect(dmSessionController_, &DmSessionController::firstMessageAccepted,
             dmMessageController_, &DmMessageController::takeFirstMessage);
-    dmMessageController_->setRemoteFirstHooks(
-        [this](const QString& peer) { return dmSessionController_->awaitingFirst(peer); },
-        [this](const QString& peer, const QJsonObject& first) { return dmSessionController_->sendRemoteFirst(peer, first); });
     connect(ui->dmConversationsView, &DmConversationsView::heldRequestAccepted,
             dmSessionController_, &DmSessionController::acceptRemoteHeld);
 
@@ -1219,9 +1208,6 @@ void AppController::connectSignals() {
     connect(dmSessionController_, &DmSessionController::remoteNameLearned, this, [this](const QString& peer, const QString& name) {
         dmMessageController_->sendOwnControl(synapsys::utils::DmControl::encodePeerName(peer, name));
     });
-    dmMessageController_->setFirstMessageHooks(
-        [this](const QString& peer) { return dmSessionController_->keepFirstHere(peer); },
-        [this](const QString& peer) { return dmSessionController_->reopenFirst(peer); });
     connect(plexusUiController_, &synapsys::controller::PlexusUiController::contactLinkOpened, this, &AppController::openContactLink);
     connect(plexusUiController_, &synapsys::controller::PlexusUiController::localNameUnknown, this, [this](const QString& name) {
         // One call: a name holding "%2" stays a name.

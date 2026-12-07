@@ -31,6 +31,7 @@
 #include "src/ui/dm/DmConversationsModel.h"
 #include "src/crypto/DmMessageCrypto.h"
 #include "src/controllers/dm/DmGates.h"
+#include "src/controllers/dm/DmMessageHooks.h"
 #include "src/network/wire/DmWire.h"
 #include "src/crypto/DeviceList.h"
 #include "src/crypto/DmHandshakeService.h"
@@ -49,7 +50,7 @@ class UiController;
 class IDmKeyStore;
 
 /** @brief Drives the DM handshake protocol and session lifecycle. */
-class DmSessionController : public QObject {
+class DmSessionController : public QObject, public DmSessionHooks {
     Q_OBJECT
 public:
     /**
@@ -182,36 +183,11 @@ public:
      */
     void setOwnControlSender(std::function<bool(const QString&)> sender);
 
-    /**
-     * @brief Whether a message to @p peerKey can be sealed now: the sessions with their devices are known.
-     *
-     * True once a bundle was handled at the list version held, or, after a
-     * restart, when sessions are held with devices on the list kept. False
-     * while a bundle is on its way or the devices are known to have changed.
-     * For one's own user id: one's other devices, and true when there are none.
-     */
-    bool sessionsReady(const QString& peerKey) const;
-
-    /**
-     * @brief Fetches @p peerKey's bundle and sets up a session with each of their devices that has none.
-     *
-     * deviceSessionsReady() or deviceSessionsFailed() follows. Once at a time per user.
-     */
-    void prepareSessions(const QString& peerKey);
-
-    /** @brief Takes what is held about @p peerKey's devices as out of date: the next send fetches their bundle. */
-    void invalidateSessions(const QString& peerKey);
-
-    /**
-     * @brief Drops the session with one device that keeps failing, and sets it up again.
-     *
-     * The new request says it replaces a session (see SocketManager::sendDmRequest()),
-     * so the device takes it over even if it holds an unanswered setup of its own.
-     *
-     * @param peerKey The user (one's own id for one's own devices).
-     * @param deviceId The device.
-     */
-    void resetDeviceSession(const QString& peerKey, const QString& deviceId);
+    // DmSessionHooks, documented there.
+    bool sessionsReady(const QString& peerKey) const override;
+    void prepareSessions(const QString& peerKey) override;
+    void invalidateSessions(const QString& peerKey) override;
+    void resetDeviceSession(const QString& peerKey, const QString& deviceId) override;
 
     // --- First contact ---
 
@@ -280,8 +256,7 @@ public:
      */
     bool openFromLink(const QString& peer);
 
-    /** @return Whether a request to @p peer on a linked server waits for its first message. */
-    bool awaitingFirst(const QString& peer);
+    bool awaitingFirst(const QString& peer) override;
 
     /**
      * @return Whether a request to @p peer on a linked server went with its first message and is not answered yet
@@ -289,19 +264,8 @@ public:
      */
     bool requestOutstanding(const QString& peer);
 
-    /**
-     * @brief Keeps the first message to an address nobody was found at: it never leaves this device, and
-     *        the conversation shows "Request sent" as a found one does.
-     * @return Whether one was waiting for it.
-     */
-    bool keepFirstHere(const QString& peer);
-
-    /**
-     * @brief Makes a request whose first message was not sent (refused or expired) wait for it again, with the
-     *        same device requests.
-     * @return Whether it does now (false: none went, it was answered, or its sessions are gone).
-     */
-    bool reopenFirst(const QString& peer);
+    bool keepFirstHere(const QString& peer) override;
+    bool reopenFirst(const QString& peer) override;
 
     /**
      * @brief Another device of one's own sent a request to a linked server's person (@p pending), or it ended there
@@ -310,13 +274,7 @@ public:
      */
     void takeRemotePendingElsewhere(const QString& peer, bool pending);
 
-    /**
-     * @brief Sends the requests to someone on a linked server, carrying their first message.
-     * @param peer Their store key.
-     * @param first dmwire::firstMessage() of it, their devices' keys only.
-     * @return Whether the requests went (false: none waited for it).
-     */
-    bool sendRemoteFirst(const QString& peer, const QJsonObject& first);
+    bool sendRemoteFirst(const QString& peer, const QJsonObject& first) override;
 
     /** @brief Asks again for the previews of held requests from linked servers not opened yet (once per connection). */
     void retryPreviews();

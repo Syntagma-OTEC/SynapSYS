@@ -45,6 +45,7 @@
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/dm/DmConversationState.h"
 #include "src/controllers/dm/DmGates.h"
+#include "src/controllers/dm/DmMessageHooks.h"
 #include "src/network/wire/DmWire.h"
 #include "src/controllers/plexus/PlexusPeople.h"
 #include "src/model/Message.h"
@@ -83,24 +84,8 @@ public:
     /** @brief Connects MessageController's message signals. Call once. */
     void connectSignals();
 
-    /**
-     * @brief How messages learn whether sessions with a user's devices are known, and ask for them.
-     *
-     * Wired by the composition root to DmSessionController: sessionsReady(),
-     * prepareSessions() and invalidateSessions(). Its deviceSessionsReady()
-     * and deviceSessionsFailed() go to onSessionsReady() and onSessionsFailed().
-     */
-    void setSessionHooks(std::function<bool(const QString&)> ready, std::function<void(const QString&)> prepare,
-                         std::function<void(const QString&)> invalidate);
-
-    /**
-     * @brief How messages learn whether this device is linked, and have one device's session set up again.
-     *
-     * Wired by the composition root: DmIdentityController::deviceState() is
-     * Linked, and DmSessionController::resetDeviceSession(). Nothing is sent
-     * while the device is not linked; without the hook it never is.
-     */
-    void setDeviceHooks(std::function<bool()> linked, std::function<void(const QString&, const QString&)> reset);
+    /** @brief Wires the session side (DmSessionController) and the device's link state (DmIdentityController); never null. */
+    void setHooks(DmSessionHooks* sessions, const DmDeviceLink* link);
 
     /** @brief How long a message waits for sessions with every device before it is shown as not sent. */
     static constexpr qint64 kWaitMs = 10 * 1000;
@@ -386,21 +371,6 @@ public:
 
     /** @return What a linked server's person's stickers, mentions, channels and roles become here, translated. */
     static plexuspeople::NeutralWords neutralWords();
-
-    /**
-     * @brief How a request to someone on a linked server takes its first message: DmSessionController's.
-     * @param awaiting Whether a request to the peer waits for its first message.
-     * @param sendFirst Sends the requests with it (dmwire::firstMessage()); false when none waited.
-     */
-    void setRemoteFirstHooks(std::function<bool(const QString&)> awaiting,
-                             std::function<bool(const QString&, const QJsonObject&)> sendFirst);
-
-    /**
-     * @brief The rest of a request's first message: DmSessionController's.
-     * @param keepHere Keeps the first message to an address nobody was found at (it never leaves); false when none waited.
-     * @param reopen Makes a request whose first message was not sent wait for it again (Retry); false when it cannot.
-     */
-    void setFirstMessageHooks(std::function<bool(const QString&)> keepHere, std::function<bool(const QString&)> reopen);
 
     /**
      * @brief Retry under a message to a linked server's person that was refused or expired: sealed again
@@ -704,9 +674,6 @@ private:
     QSet<QString> autoResent_;                         ///< Messages sent once more by themselves after DEVICES_CHANGED.
     QHash<QString, QString> remoteTexts_;              ///< Message id -> words of a recent remote send (resend source).
     QList<qint64> recentSends_;                        ///< When this device sent DMs other than presence lately (sentWithin()).
-    std::function<bool(const QString&)> awaitingFirst_;
-    std::function<bool(const QString&, const QJsonObject&)> sendFirst_;
-    std::function<bool(const QString&)> keepFirstHere_;
     QString sendStatesAccount_;              ///< Whose send states sendStates_ holds; empty before loadSendStates().
     QTimer* sendStatesSave_ = nullptr;       ///< Writes them a moment after a change.
     QTimer* unansweredTick_ = nullptr;       ///< tickUnanswered() hourly.
@@ -716,7 +683,6 @@ private:
 
     /** @brief Kept here instead of sent, for an address nobody was found at: edits, deletes, reactions, later messages. */
     void keepUnansweredHere(const Outgoing& out);
-    std::function<bool(const QString&)> reopenFirst_;
 
     /** @brief Sends now if sessions are known, else waits for them (and asks). */
     bool deliver(Outgoing out);
@@ -819,14 +785,11 @@ private:
     /** @return One's own user id, as a decimal. */
     QString ownUserId() const;
 
-    /** @brief See setSessionHooks(). */
-    std::function<bool(const QString&)> sessionsReady_;
-    std::function<void(const QString&)> prepareSessions_;
-    std::function<void(const QString&)> invalidateSessions_;
-
-    /** @brief See setDeviceHooks(). */
-    std::function<bool()> linked_;
-    std::function<void(const QString&, const QString&)> resetSession_;
+    /** @brief See setHooks(); the defaults answer as if unwired: nothing ready, not linked, nothing sent. */
+    DmSessionHooks unwiredSessions_;
+    DmDeviceLink unwiredLink_;
+    DmSessionHooks* sessions_ = &unwiredSessions_;
+    const DmDeviceLink* link_ = &unwiredLink_;
 
     /** @brief Users with sessions set up just now that no message has gone through yet (onSessionsStarted()). */
     QSet<QString> emptyControlWanted_;

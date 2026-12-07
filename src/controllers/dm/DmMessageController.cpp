@@ -122,7 +122,7 @@ DmMessageController::DmMessageController(
         if (waiting_.isEmpty() && recent_.isEmpty()) waitTimer_->stop();
 
         // Waited out while this device was not linked: said so, not that a device was out of reach.
-        const QString why = linked_ && linked_() ? QString() : QStringLiteral("DEVICE_NOT_LINKED");
+        const QString why = link_->deviceLinked() ? QString() : QStringLiteral("DEVICE_NOT_LINKED");
         for (Outgoing& out : late) fail(out, why);
     });
 }
@@ -146,22 +146,10 @@ void DmMessageController::connectSignals() {
     });
 }
 
-void DmMessageController::setSessionHooks(std::function<bool(const QString&)> ready, std::function<void(const QString&)> prepare,
-                                          std::function<void(const QString&)> invalidate) {
-    sessionsReady_ = std::move(ready);
-    prepareSessions_ = std::move(prepare);
-    invalidateSessions_ = std::move(invalidate);
-}
-
-void DmMessageController::setRemoteFirstHooks(std::function<bool(const QString&)> awaiting,
-                                              std::function<bool(const QString&, const QJsonObject&)> sendFirst) {
-    awaitingFirst_ = std::move(awaiting);
-    sendFirst_ = std::move(sendFirst);
-}
-
-void DmMessageController::setFirstMessageHooks(std::function<bool(const QString&)> keepHere, std::function<bool(const QString&)> reopen) {
-    keepFirstHere_ = std::move(keepHere);
-    reopenFirst_ = std::move(reopen);
+void DmMessageController::setHooks(DmSessionHooks* sessions, const DmDeviceLink* link) {
+    Q_ASSERT(sessions && link);
+    sessions_ = sessions;
+    link_ = link;
 }
 
 QString DmMessageController::sendStatesPath(const QString& accountId) {
@@ -292,7 +280,7 @@ bool DmMessageController::retrySend(const QString& peerUserId, const QString& me
     }
 
     // A first message goes with its requests again, while they are not answered.
-    if (e->first && reopenFirst_) reopenFirst_(peerUserId);
+    if (e->first) sessions_->reopenFirst(peerUserId);
 
     // The same message id, a new send id (transmit() makes one); the receiver keeps one copy.
     if (!sealAndSend(peerUserId, text, QDateTime::currentMSecsSinceEpoch(), OutgoingKind::Message, messageId)) return false;
@@ -334,9 +322,9 @@ void DmMessageController::onPlexusStatus(const dmwire::Status& status) {
     if (status.state == dmwire::SendState::Refused && status.error == QLatin1String("DEVICES_CHANGED")) {
         const std::optional<dmwire::SendStates::Entry> e = sendStates_.entry(status.sendId);
         const QString peer = e && !e->peer.isEmpty() ? e->peer : status.peer;
-        if (peer.isEmpty() || isClosed(peer) || network::peer::isUnanswered(peer) || !invalidateSessions_ || !prepareSessions_) return;
-        invalidateSessions_(peer);
-        prepareSessions_(peer);
+        if (peer.isEmpty() || isClosed(peer) || network::peer::isUnanswered(peer)) return;
+        sessions_->invalidateSessions(peer);
+        sessions_->prepareSessions(peer);
 
         if (e && !e->messageId.isEmpty() && plexuspeople::resendOnce(autoResent_.contains(e->messageId))) {
             if (autoResent_.size() >= 1024) autoResent_.clear();
@@ -357,11 +345,6 @@ void DmMessageController::noteSendState(const QString& sendId, dmwire::SendState
     if (!e->messageId.isEmpty() && e->peer == session_->currentDmPeerId())
         uiController_->getMessageModel()->setSendState(e->messageId, static_cast<int>(e->state));
     emit sendStateChanged(e->peer, e->messageId, static_cast<int>(e->state));
-}
-
-void DmMessageController::setDeviceHooks(std::function<bool()> linked, std::function<void(const QString&, const QString&)> reset) {
-    linked_ = std::move(linked);
-    resetSession_ = std::move(reset);
 }
 
 QString DmMessageController::ownUserId() const {
@@ -752,7 +735,7 @@ void DmMessageController::recordCall(const QString& peerUserId, const QString& o
 // --- Sending ---
 
 bool DmMessageController::ready(const QString& peerKey) const {
-    return linked_ && linked_() && sessionsReady_ && sessionsReady_(peerKey);
+    return link_->deviceLinked() && sessions_->sessionsReady(peerKey);
 }
 
 QList<DmMessageController::Target> DmMessageController::targetsOf(const QString& peer, const DeviceList& ownList,
@@ -803,7 +786,7 @@ bool DmMessageController::ownDevicesUnreached(const DeviceList& ownList) const {
 }
 
 void DmMessageController::askOwnSessions() {
-    if (!linked_ || !linked_() || !prepareSessions_) return;
+    if (!link_->deviceLinked()) return;
     if (ownAsked_.isValid() && ownAsked_.elapsed() < kWaitMs / 2) return;
 
     // Known, and some device reached: a session that cannot send yet waits for that device's first message.
@@ -813,8 +796,8 @@ void DmMessageController::askOwnSessions() {
 
     // Set up from a bundle without that device: fetched again, which has its keys once it put them up.
     ownAsked_.start();
-    if (ready(own) && invalidateSessions_) invalidateSessions_(own);
-    prepareSessions_(own);
+    if (ready(own)) sessions_->invalidateSessions(own);
+    sessions_->prepareSessions(own);
 }
 
 void DmMessageController::wipe(Outgoing& out) {
@@ -859,9 +842,9 @@ bool DmMessageController::deliver(Outgoing out) {
 
     // Sessions with some device are still to be set up: asked for, and waited on. Not
     // before this device is linked; onDeviceLinked() asks then.
-    if (linked_ && linked_()) {
-        if (out.peer != own && !ready(out.peer) && prepareSessions_) prepareSessions_(out.peer);
-        if (!ready(own) && prepareSessions_) prepareSessions_(own);
+    if (link_->deviceLinked()) {
+        if (out.peer != own && !ready(out.peer)) sessions_->prepareSessions(out.peer);
+        if (!ready(own)) sessions_->prepareSessions(own);
         else if (out.peer == own) askOwnSessions();
     }
     waiting_.append(out);
@@ -925,14 +908,14 @@ void DmMessageController::transmit(Outgoing& out) {
     // Their first message rides in the requests, as a whole send: their devices' keys and one's own (the home
     // server makes the copies for one's other devices once per send id). Someone on this server only for a friend
     // request: their server hands each device its key, and no status follows.
-    if (out.editOf.isEmpty() && awaitingFirst_ && awaitingFirst_(out.peer)) {
+    if (out.editOf.isEmpty() && sessions_->awaitingFirst(out.peer)) {
         const QString firstId = remote ? out.sendId : dmwire::newSendId();
         const QJsonObject first = dmwire::firstMessage(firstId, out.timestampMs, body, keys, peerList->version, ownList->version);
 
         // Never one their side could not keep with the request (FirstContactStore's cap): sendDmMessage() says so first.
         if (QJsonDocument(first).toJson(QJsonDocument::Compact).size() > network::FirstContactStore::kMaxFirstBytes)
             throw std::runtime_error("the first message is too large to ride in a request");
-        if (!sendFirst_ || !sendFirst_(out.peer, first))
+        if (!sessions_->sendRemoteFirst(out.peer, first))
             throw std::runtime_error("the request with a first message could not go");
         emptyControlWanted_.remove(out.peer);
         if (!remote) return;
@@ -973,7 +956,7 @@ void DmMessageController::noteDecryptFailure(const QString& peerKey, const QStri
     // The session no longer matches the device's: dropped, and set up again from its bundle
     // (device:true, saying it replaces one).
     qWarning() << "DM: messages from a device of" << peerKey << "keep failing to decrypt; setting the session up again";
-    if (resetSession_) resetSession_(peerKey, deviceId);
+    sessions_->resetDeviceSession(peerKey, deviceId);
 }
 
 void DmMessageController::flushWaiting() {
@@ -1032,9 +1015,9 @@ void DmMessageController::onDeviceLinked() {
     for (const Outgoing& out : std::as_const(waiting_)) {
         if (out.peer == own || asked.contains(out.peer) || ready(out.peer)) continue;
         asked.insert(out.peer);
-        if (prepareSessions_) prepareSessions_(out.peer);
+        sessions_->prepareSessions(out.peer);
     }
-    if (!waiting_.isEmpty() && !ready(own) && prepareSessions_) prepareSessions_(own);
+    if (!waiting_.isEmpty() && !ready(own)) sessions_->prepareSessions(own);
     flushWaiting();
 }
 
@@ -1116,10 +1099,8 @@ void DmMessageController::fail(Outgoing out, const QString& reason) {
                 }
                 if (retry) {
                     out.resent = false;
-                    if (self->invalidateSessions_) {
-                        self->invalidateSessions_(out.peer);
-                        self->invalidateSessions_(self->ownUserId());
-                    }
+                    self->sessions_->invalidateSessions(out.peer);
+                    self->sessions_->invalidateSessions(self->ownUserId());
                     self->deliver(out);
                     return;
                 }
@@ -1184,7 +1165,7 @@ bool DmMessageController::sealAndSend(const QString& toUserId, const QString& bo
     // rides in it. A marker sent before it (the key log's heads, once a contact link verified the person) would take
     // the request's place and leave the user's first message nowhere to go: it is not sent.
     // A friend request is the one marker that may be a request's first message.
-    if (kind != OutgoingKind::Message && !DmControl::isFriendMarker(body) && awaitingFirst_ && awaitingFirst_(toUserId)) {
+    if (kind != OutgoingKind::Message && !DmControl::isFriendMarker(body) && sessions_->awaitingFirst(toUserId)) {
         qInfo() << "DM: only the first message goes to" << toUserId << "before the request; a marker was not sent";
         return false;
     }
@@ -1248,7 +1229,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
 
     // A first message to someone on a linked server rides in the request, which their side keeps whole until it
     // is accepted: never larger than that can be.
-    if (network::peer::isRemote(toUserId) && awaitingFirst_ && awaitingFirst_(toUserId) && plaintext.toUtf8().size() > kMaxFirstPlainBytes) {
+    if (network::peer::isRemote(toUserId) && sessions_->awaitingFirst(toUserId) && plaintext.toUtf8().size() > kMaxFirstPlainBytes) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
                        QCoreApplication::translate("DmMessageController", "messageBox.dmFirstTooLong.body").arg(kMaxFirstPlainBytes / 1024));
         return false;
@@ -1267,7 +1248,7 @@ bool DmMessageController::sendDmMessage(const QString& toUserId, const QString& 
     // A later message (another device of one's own, which holds no waiting request) is answered here as a found
     // pending conversation's server answers it.
     const bool unanswered = network::peer::isUnanswered(toUserId);
-    const bool firstKept = unanswered && awaitingFirst_ && awaitingFirst_(toUserId) && keepFirstHere_ && keepFirstHere_(toUserId);
+    const bool firstKept = unanswered && sessions_->awaitingFirst(toUserId) && sessions_->keepFirstHere(toUserId);
     if (!unanswered && !sealAndSend(toUserId, plaintext, timestampMs, OutgoingKind::Message, messageId)) {
         prompts_->warn(QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.title"),
             QCoreApplication::translate("DmMessageController", "messageBox.dmMessageNotSent.body"));
@@ -1965,10 +1946,8 @@ void DmMessageController::onDmMessageRejected(const QString& toUserId, const QSt
     // (an id already seen is dropped at the other end).
     if (reason == QLatin1String("DEVICES_CHANGED")) {
         const QString own = ownUserId();
-        if (invalidateSessions_) {
-            invalidateSessions_(toUserId);
-            if (toUserId != own) invalidateSessions_(own);
-        }
+        sessions_->invalidateSessions(toUserId);
+        if (toUserId != own) sessions_->invalidateSessions(own);
 
         QList<Outgoing> again;
         QList<Outgoing> failed;
