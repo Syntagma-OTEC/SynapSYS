@@ -391,7 +391,7 @@ public slots:
      *        there, or this server's operator blocked them. No word of theirs will come, so this one ends it here:
      *        the device sessions and the agreement go, a held request from them goes without a word, a request out
      *        to them is dropped. The row stays until the next start, its history with the line that closes it
-     *        (written by DmMessageController::recordClosedByServer() first).
+     *        (written by DmEventLog::recordKept() first).
      * @param peerUserId Their store key.
      */
     void closeByServer(const QString& peerUserId);

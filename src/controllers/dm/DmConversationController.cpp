@@ -240,7 +240,7 @@ DmConversationController::PeerPresence DmConversationController::presenceForUser
 }
 
 QList<Message> DmConversationController::timelineFor(const QString& peerUserId, bool includeHeld) const {
-    using Event = DmMessageController::Event;
+    using Event = DmEventLog::Event;
     const QString ownUserId = QString::number(session_->user().userId());
     const QString peerName = dmnames::username(peerUserId, uiController_->getUsersTreeModel());
 
@@ -260,17 +260,8 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
             arrived = std::max(arrived, m.arrivedAtMs);
 
             if (!m.event.isEmpty()) {
-                const Event event = DmMessageController::eventFromName(m.event);
-                const bool byMe = m.fromUserId == ownUserId;
-                Message divider = DmMessageController::divider(
-                    event == Event::Call ? DmMessageController::callLineText(m.plaintext, byMe, peerName)
-                    : event == Event::ServerKeyChanged ? DmMessageController::eventText(event, byMe, m.plaintext)
-                                         : DmMessageController::eventText(event, byMe, peerName), when
-                );
-                if (event == Event::Pinned) divider.setKind(QStringLiteral("pin"), m.plaintext);
-                if (event == Event::Call) divider.setKind(QStringLiteral("call"), m.plaintext);
-                if (const QString change = DmMessageController::deviceChangeOf(event); !change.isEmpty())
-                    divider.setKind(QStringLiteral("device"), change);
+                const Event event = DmEventLog::eventFromName(m.event);
+                Message divider = DmEventLog::line(event, m.fromUserId == ownUserId, peerName, m.plaintext, when);
                 divider.setArrivedAtMs(arrived);
                 timeline.push_back(divider);
                 endsWithHistoryOff = event == Event::HistoryOff;
@@ -308,8 +299,8 @@ QList<Message> DmConversationController::timelineFor(const QString& peerUserId, 
         ephemeral = session_->pendingOutgoingDmMode(peerUserId);
     }
     if (ephemeral && held.isEmpty() && !endsWithHistoryOff) {
-        Message notice = DmMessageController::divider(
-            DmMessageController::eventText(Event::SessionEphemeral, false, peerName), QDateTime::currentDateTime()
+        Message notice = DmEventLog::divider(
+            DmEventLog::eventText(Event::SessionEphemeral, false, peerName), QDateTime::currentDateTime()
         );
         notice.setArrivedAtMs(std::max(arrived, QDateTime::currentMSecsSinceEpoch()));
         session_->appendEphemeralMessage(peerUserId, notice);
@@ -605,8 +596,8 @@ void DmConversationController::onDmSessionEstablished(const QString& peerUserId,
     // Said where the session starts, and kept with what this session holds,
     // so it is still there when the conversation is opened again.
     if (ephemeral) {
-        const Message notice = DmMessageController::divider(
-            DmMessageController::eventText(DmMessageController::Event::SessionEphemeral, false, dmnames::shown(peerUserId, uiController_->getUsersTreeModel())),
+        const Message notice = DmEventLog::divider(
+            DmEventLog::eventText(DmEventLog::Event::SessionEphemeral, false, dmnames::shown(peerUserId, uiController_->getUsersTreeModel())),
             QDateTime::currentDateTime());
         session_->appendEphemeralMessage(peerUserId, notice);
         if (peerUserId == session_->currentDmPeerId()) uiController_->getMessageModel()->addMessage(notice);

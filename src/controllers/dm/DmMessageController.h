@@ -46,6 +46,8 @@
 #include "src/store/dm/DmConversationState.h"
 #include "src/controllers/dm/DmGates.h"
 #include "src/controllers/dm/DmMessageHooks.h"
+#include "src/controllers/dm/DmEventLog.h"
+#include "src/controllers/dm/DmSendStates.h"
 #include "src/network/wire/DmWire.h"
 #include "src/controllers/plexus/PlexusPeople.h"
 #include "src/model/Message.h"
@@ -123,43 +125,11 @@ public:
     /** @brief Events in a conversation's timeline that are not messages. */
     using Event = utils::DmHistoryMode::Event;
 
-    /**
-     * @brief The line shown for an event.
-     * @param event What happened.
-     * @param byMe Whether this side caused it.
-     * @param peerName The other person's name.
-     * @return The translated text.
-     */
-    static QString eventText(Event event, bool byMe, const QString& peerName);
+    /** @return The conversation's event lines: history switches, pins, calls, devices, keys. */
+    DmEventLog& events() { return events_; }
 
-    /**
-     * @brief The name an event has in the history file.
-     * @param event The event.
-     * @return Its name, empty for events never written to disk.
-     */
-    static QString eventName(Event event);
-
-    /**
-     * @brief The event named in the history file.
-     * @param name As written by eventName().
-     * @return The event, or SessionEphemeral for an unknown name.
-     */
-    static Event eventFromName(const QString& name);
-
-    /**
-     * @brief Which way a device line goes, for the message list to draw it.
-     * @param event The event.
-     * @return "added" or "removed" for a contact's device change; empty for any other event.
-     */
-    static QString deviceChangeOf(Event event);
-
-    /**
-     * @brief A timeline divider showing an event.
-     * @param text Its line.
-     * @param when Where it goes in the timeline.
-     * @return A message the list draws as a divider.
-     */
-    static model::Message divider(const QString& text, const QDateTime& when);
+    /** @return Where each send to a linked server's person stands, and its Retry. */
+    DmSendStates& sendStates() { return sendStates_; }
 
 public slots:
     /**
@@ -281,39 +251,6 @@ public slots:
     bool sendPeerHead(const QString& peerUserId, const QString& payload);
 
     /**
-     * @brief Writes "Verified with robin's contact link" into the conversation.
-     * @param peerUserId The person whose link was opened.
-     */
-    void recordVerifiedByLink(const QString& peerUserId);
-
-    /**
-     * @brief Writes "<alias>'s key changed. This conversation was with its old key." into a conversation with a
-     *        person on a linked server whose key was replaced; once per conversation (PlexusPeersStore).
-     */
-    void recordServerKeyChanged(const QString& peerUserId, const QString& alias);
-
-    /**
-     * @brief After recordServerKeyChanged(): the person was verified with a contact link for their server's old key
-     *, so the verification says nothing about whoever answers under the new one.
-     */
-    void recordLinkKeyOld(const QString& peerUserId);
-
-    /** @brief Forgets every send followed to @p peerUserId (a request canceled). */
-    void forgetSendsTo(const QString& peerUserId);
-
-    /**
-     * @brief Writes the line that closes a conversation with a linked server's person: "<name@alias> can no
-     *        longer be reached here; write again to start a new request." or "Your server blocked <name@alias>."
-     * @param peerUserId Their store key.
-     * @param forgotten Their account is gone there (END forgotten), else this server's operator blocked them.
-     */
-    void recordClosedByServer(const QString& peerUserId, bool forgotten);
-
-
-    /** @return The words of a call's line; see recordCall(). */
-    static QString callLineText(const QString& outcome, bool byMe, const QString& peerName);
-
-    /**
      * @brief Reacts to a message of the conversation, or takes the reaction back, on both sides.
      * @param key What with; see expressions::isReactionKey().
      * @return false if it could not be sent, or would be one kind too many.
@@ -351,14 +288,6 @@ public slots:
     /** @brief Sessions with @p peerKey's devices could not be set up: what waited for them is not sent. */
     void onSessionsFailed(const QString& peerKey, const QString& error);
 
-    /**
-     * @brief Writes "added a device" / "removed a device" into a conversation (DmSessionController::peerDevicesChanged).
-     * @param peerUserId The contact.
-     * @param added Whether a device came.
-     * @param removed Whether a device went.
-     */
-    void recordDeviceChange(const QString& peerUserId, bool added, bool removed);
-
 public:
     /**
      * @brief Which conversations the home server closed (DmConversationController::isClosed()): nothing more
@@ -372,51 +301,8 @@ public:
     /** @return What a linked server's person's stickers, mentions, channels and roles become here, translated. */
     static plexuspeople::NeutralWords neutralWords();
 
-    /**
-     * @brief Retry under a message to a linked server's person that was refused or expired: sealed again
-     *        with the same message id and a new send id; a first message goes with its requests again.
-     * @return Whether it went on its way.
-     */
-    bool retrySend(const QString& peerUserId, const QString& messageId);
-
-    /** @brief Puts what is known of the sends to @p peerUserId into the open conversation's rows (opened again). */
-    void showSendStates(const QString& peerUserId);
-
-    /** @brief Reads the account's kept send states back, once its vault is open. */
-    void loadSendStates();
-
-    /** @brief Writes what is pending and forgets every send state (sign-out). */
-    void forgetSendStates();
-
-    /**
-     * @brief Moves the kept first messages to addresses nobody was found at along their lifecycle (
-     *        plexusui::unansweredState()): on every change of the linked servers, hourly, and when one is kept.
-     */
-    void tickUnanswered();
-
-    /** @return The file the account's send states are kept in. */
-    static QString sendStatesPath(const QString& accountId);
-
     /** @brief A held request's first message, now that its session is made: read like any message. */
     void takeFirstMessage(const synapsys::controller::dmwire::Incoming& message) { onDmMessageReceived(message); }
-
-    /** @brief Where each send to someone on a linked server stands, by its send id. */
-    const dmwire::SendStates& sendStates() const { return sendStates_; }
-
-    /** @brief The home server queued a remote send (SEND_RESPONSE {queued, sendId}). */
-    void onSendQueued(const QString& sendId);
-
-    /** @brief The home server refused a remote send outright (SEND_RESPONSE or MAGIC_ERROR naming its send id). */
-    void onSendRefused(const QString& sendId, const QString& error);
-
-    /**
-     * @brief A frame to a linked server's person was refused (MAGIC_ERROR without a send id): a request carrying their
-     *        first message is that message's refusal.
-     */
-    void onPlexusRefused(const QString& peerUserId, const QString& code);
-
-    /** @brief MAGIC_PLEXUS_DM_STATUS: a remote send was delivered, expired or refused. */
-    void onPlexusStatus(const synapsys::controller::dmwire::Status& status);
 
     /** @brief A message another device of the account kept, read from the sync log or a sibling. */
     struct SyncedMessage {
@@ -447,14 +333,6 @@ public:
     bool adoptSyncedPin(const QString& peerUserId, const QString& messageId, qint64 pinnedAtMs, const QString& pinnedBy);
 
 signals:
-    /**
-     * @brief A send to someone on a linked server changed state: the state lines read it.
-     * @param peerUserId The conversation.
-     * @param messageId The message it carries; empty for a control.
-     * @param state An int of dmwire::SendState.
-     */
-    void sendStateChanged(const QString& peerUserId, const QString& messageId, int state);
-
     /**
      * @brief A message of a conversation was pinned or unpinned, by either side.
      * @param peerUserId The conversation.
@@ -661,28 +539,11 @@ private:
         QStringList files;     ///< To a linked server's person: the attachment ids its home server pushes first.
     };
 
-    /** @brief Records a remote send's state and tells the message model and whoever listens. */
-    void noteSendState(const QString& sendId, dmwire::SendState state, const QString& error = QString(),
-                       const QString& peer = QString(), bool named = true);
-
-    dmwire::SendStates sendStates_;
     /** @brief The longest first message to a linked server's person, in UTF-8 bytes: sealed, it fits the request's cap. */
     static constexpr int kMaxFirstPlainBytes = 60 * 1024;
 
-    QHash<QString, QString> firstSendIds_;   ///< Peer -> the send id of the first message its requests carried.
     DmGates gates_;   ///< See setGates().
-    QSet<QString> autoResent_;                         ///< Messages sent once more by themselves after DEVICES_CHANGED.
-    QHash<QString, QString> remoteTexts_;              ///< Message id -> words of a recent remote send (resend source).
     QList<qint64> recentSends_;                        ///< When this device sent DMs other than presence lately (sentWithin()).
-    QString sendStatesAccount_;              ///< Whose send states sendStates_ holds; empty before loadSendStates().
-    QTimer* sendStatesSave_ = nullptr;       ///< Writes them a moment after a change.
-    QTimer* unansweredTick_ = nullptr;       ///< tickUnanswered() hourly.
-
-    /** @brief Writes the send states now (sealed under the master key; only conversations that keep history). */
-    void saveSendStates();
-
-    /** @brief Kept here instead of sent, for an address nobody was found at: edits, deletes, reactions, later messages. */
-    void keepUnansweredHere(const Outgoing& out);
 
     /** @brief Sends now if sessions are known, else waits for them (and asks). */
     bool deliver(Outgoing out);
@@ -959,16 +820,6 @@ private:
     void askHistoryQuestion(const QString& peerUserId, bool keep);
 
     /**
-     * @brief Records an event in the timeline and shows it if the conversation is open.
-     * @param peerUserId The conversation.
-     * @param event What happened.
-     * @param byMe Whether this side caused it.
-     * @param toDisk Written to the history file, rather than kept for this session only.
-     * @param target For a pin, the message pinned.
-     */
-    void recordEvent(const QString& peerUserId, Event event, bool byMe, bool toDisk, const QString& target = {});
-
-    /**
      * @brief A party on this server, as DM associated data names them.
      * @param peerKey Their id here, as it arrived.
      */
@@ -991,6 +842,10 @@ private:
 
     /** @brief How the user is asked questions. */
     ui::IUserPrompts*       prompts_;
+
+    friend class DmSendStates;
+    DmEventLog events_{ session_, uiController_ };
+    DmSendStates sendStates_{ *this };
 
     /**
      * @brief Per peer, the disagreement last noted by noteKeepBit().

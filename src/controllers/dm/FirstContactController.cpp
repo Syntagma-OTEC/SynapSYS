@@ -457,7 +457,7 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
         // The link's server part beside the pin: a later key of their server is not the one it vouched for.
         if (remote && !wasVerified) rememberLinkServer(peerKey, linkServer);
         if (held) sessions_->acceptHeld(peerKey);
-        if (exists && !wasVerified) messages_->recordVerifiedByLink(peerKey);
+        if (exists && !wasVerified) messages_->events().recordKept(peerKey, DmEventLog::Event::VerifiedByLink, true);
         pending.dialog->accept();
         if (exists) conversations_->switchToDmConversation(peerKey);
         emit linkChecked(static_cast<int>(ContactLinkDialog::State::Match));

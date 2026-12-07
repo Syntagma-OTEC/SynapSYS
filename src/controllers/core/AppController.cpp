@@ -402,7 +402,7 @@ void AppController::connectSignals() {
 
         // Sealed under the same key as DM history.
         network::SealedStores::openAll(session_->dmAccountId(), session_->dmMasterKey());
-        if (dmMessageController_) dmMessageController_->loadSendStates();
+        if (dmMessageController_) dmMessageController_->sendStates().load();
         if (keyLogController_) keyLogController_->storeOpened();
         if (hubController_) hubController_->identityReady();
         if (friendsController_) friendsController_->open();
@@ -552,8 +552,8 @@ void AppController::connectSignals() {
             dmMessageController_, &DmMessageController::onSessionsReady);
     connect(dmSessionController_, &DmSessionController::deviceSessionsFailed,
             dmMessageController_, &DmMessageController::onSessionsFailed);
-    connect(dmSessionController_, &DmSessionController::peerDevicesChanged,
-            dmMessageController_, &DmMessageController::recordDeviceChange);
+    connect(dmSessionController_, &DmSessionController::peerDevicesChanged, dmMessageController_,
+            [this](const QString& peer, bool added, bool removed) { dmMessageController_->events().recordDeviceChange(peer, added, removed); });
 
     // A request the server could not deliver to a device no longer listed: that device's session goes.
     connect(messageController, &MessageController::deviceRefusal, this, [this](const QString& code, const QJsonObject& obj) {
@@ -981,15 +981,15 @@ void AppController::connectSignals() {
             dmSessionController_, &DmSessionController::acceptRemoteHeld);
 
     // A request this account sent, canceled here or on another own device: its sends are no longer followed.
-    connect(dmSessionController_, &DmSessionController::requestCanceled, dmMessageController_, &DmMessageController::forgetSendsTo);
+    connect(dmSessionController_, &DmSessionController::requestCanceled, &dmMessageController_->sendStates(), &DmSendStates::forgetPeer);
     connect(dmMessageController_, &DmMessageController::requestCanceledElsewhere, dmSessionController_,
             &DmSessionController::takeCanceledElsewhere);
 
     // Where each remote send stands: queued at home, then delivered, expired or refused.
-    connect(messageController, &MessageController::dmSendQueued, dmMessageController_, &DmMessageController::onSendQueued);
-    connect(messageController, &MessageController::plexusDmStatus, dmMessageController_, &DmMessageController::onPlexusStatus);
-    connect(messageController, &MessageController::dmSendRefused, dmMessageController_, &DmMessageController::onSendRefused);
-    connect(messageController, &MessageController::plexusRefused, dmMessageController_, &DmMessageController::onPlexusRefused);
+    connect(messageController, &MessageController::dmSendQueued, &dmMessageController_->sendStates(), &DmSendStates::onSendQueued);
+    connect(messageController, &MessageController::plexusDmStatus, &dmMessageController_->sendStates(), &DmSendStates::onPlexusStatus);
+    connect(messageController, &MessageController::dmSendRefused, &dmMessageController_->sendStates(), &DmSendStates::onSendRefused);
+    connect(messageController, &MessageController::plexusRefused, &dmMessageController_->sendStates(), &DmSendStates::onPlexusRefused);
 
     // A linked server took a new key: each old conversation with its people says so, once.
     connect(&network::PlexusPeersStore::instance(), &network::PlexusPeersStore::serverKeyChanged, this,
@@ -997,12 +997,12 @@ void AppController::connectSignals() {
         const QString own = QString::number(session_->user().userId());
         for (const QString& peer : synapsys::controller::dmconv::peers(session_->dmAccountId(), own))
             if (network::peer::tagOf(peer) == oldTag) {
-                dmMessageController_->recordServerKeyChanged(peer, alias);
+                dmMessageController_->events().recordKept(peer, DmEventLog::Event::ServerKeyChanged, false, alias);
 
                 // Verified by a contact link for the old key: said so, as the link vouched for that key only.
                 const auto identity = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
                 if (identity.verified && identity.verifiedBy == QLatin1String("link") && !identity.linkServerFp.isEmpty())
-                    dmMessageController_->recordLinkKeyOld(peer);
+                    dmMessageController_->events().recordKept(peer, DmEventLog::Event::LinkKeyOld);
             }
     });
 
@@ -1194,7 +1194,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::dmClosedByServer, this, [this](const QString& peer, bool forgotten) {
         const bool existed = synapsys::controller::dmconv::exists(session_->dmAccountId(), peer,
                                                                   QString::number(session_->user().userId()));
-        if (existed) dmMessageController_->recordClosedByServer(peer, forgotten);
+        if (existed) dmMessageController_->events().recordKept(peer, forgotten ? DmEventLog::Event::PeerForgotten : DmEventLog::Event::ServerBlocked);
         dmSessionController_->closeByServer(peer);
         network::PlexusPeersStore::instance().forgetProfile(peer);
         if (existed) dmConversationController_->markClosed(peer);
@@ -1670,7 +1670,7 @@ void AppController::leaveServer(bool toSignIn) {
     synapsys::utils::AttachmentImages::instance().clear();
     synapsys::utils::AttachmentFiles::instance().clear();
     network::SealedStores::closeAll();
-    if (dmMessageController_) dmMessageController_->forgetSendStates();
+    if (dmMessageController_) dmMessageController_->sendStates().forget();
     messageController->clearPlexusParked();
     if (hubController_) hubController_->onSignedOut();
     if (firstContactController_) firstContactController_->reset();

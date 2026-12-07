@@ -115,7 +115,7 @@ void PlexusUiController::connectSignals() {
             // What waits counts once it has waited SendWaitGate::kShownAfterMs: a send delivered sooner shows nothing.
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
             int queued = 0;
-            for (const dmwire::SendStates::Entry& e : messages_->sendStates().messagesTo(peer)) {
+            for (const dmwire::SendStates::Entry& e : messages_->sendStates().entries().messagesTo(peer)) {
                 if (e.state != dmwire::SendState::Queued) continue;
                 if (SendWaitGate::shown(e.sentMs, now)) ++queued;
                 else waitLater(e.sentMs);
@@ -152,7 +152,7 @@ void PlexusUiController::connectSignals() {
             view.alias = aliasOf(peer);
             // "Waiting for <server>" only once the send has waited SendWaitGate::kShownAfterMs.
             if (view.kind == UiMessageDelegate::SendLineKind::Waiting) {
-                const auto entry = messages_->sendStates().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
+                const auto entry = messages_->sendStates().entries().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
                 if (entry && !SendWaitGate::shown(entry->sentMs, QDateTime::currentMSecsSinceEpoch())) {
                     waitLater(entry->sentMs);
                     view.kind = UiMessageDelegate::SendLineKind::None;
@@ -161,7 +161,7 @@ void PlexusUiController::connectSignals() {
             }
             if (view.kind == UiMessageDelegate::SendLineKind::NotSent) {
                 // Why, in words; the server's error word in brackets. One call each: an alias holding "%2" stays one.
-                const auto entry = messages_->sendStates().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
+                const auto entry = messages_->sendStates().entries().entryOfMessage(peer, index.data(UiMessageModel::MessageIdRole).toString());
                 // Never a Retry that cannot work: a closed conversation, or a file reason no second try mends.
                 view.retry = !conversations_->isClosed(peer)
                           && !(entry && entry->state == dmwire::SendState::Refused && !plexuspeople::retryHelps(entry->error));
@@ -182,12 +182,12 @@ void PlexusUiController::connectSignals() {
             return view;
         });
         connect(delegate, &UiMessageDelegate::retryRequested, this, [this](const QString& messageId) {
-            messages_->retrySend(session_->currentDmPeerId(), messageId);
+            messages_->sendStates().retry(session_->currentDmPeerId(), messageId);
         });
     }
 
     // A send's state changed: the rows that count what waits, and the composer of a request whose first message went.
-    connect(messages_, &DmMessageController::sendStateChanged, this, [this, conversationsView](const QString& peer, const QString&, int) {
+    connect(&messages_->sendStates(), &DmSendStates::changed, this, [this, conversationsView](const QString& peer, const QString&, int) {
         conversationsView->viewport()->update();
         if (peer == session_->currentDmPeerId()) conversations_->refreshDmComposerState();
     });
@@ -345,7 +345,7 @@ void PlexusUiController::refreshConversation() {
         if (page->sidePanel() == profile_) page->setSidePanel(nullptr);
         return;
     }
-    messages_->showSendStates(peer);
+    messages_->sendStates().show(peer);
 
     bool verified = false;
     DmConversationsModel* model = conversations_->model();
