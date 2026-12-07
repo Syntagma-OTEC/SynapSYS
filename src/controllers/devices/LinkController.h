@@ -93,7 +93,7 @@ public:
     /** @brief Sets how the new device checks what it was sent before saying "done" (DmIdentityController::transferredIdentityValid). */
     void setIdentityCheck(std::function<bool()> check);
 
-    /** @brief Sets how the new device's name reaches the account's other devices (DmMessageController::sendOwnControl). */
+    /** @brief Sets how the new device's name reaches the account's other devices (DmOwnDevices::send). */
     void setOwnControlSender(std::function<bool(const QString&)> sender);
 
     /** @brief Sets who wrote to the sync log, as the old device sends it and the new one takes it. */

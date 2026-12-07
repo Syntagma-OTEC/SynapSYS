@@ -93,7 +93,7 @@ public:
     bool isClosed(const QString& peerUserId) const { return closed_.contains(peerUserId); }
 
     /**
-     * @brief How the other person is told of an export; see DmMessageController::sendExportNotice.
+     * @brief How the other person is told of an export; see DmHistoryAgreement::sendExportNotice.
      * @param sender Returns false when the notice could not be sent; the file is then removed.
      */
     void setExportNoticeSender(std::function<bool(const QString&)> sender) { exportNoticeSender_ = std::move(sender); }

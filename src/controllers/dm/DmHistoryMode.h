@@ -23,7 +23,7 @@
  * withheld, delayed or forged therefore changes what is shown, never what is
  * kept against either side's choice.
  *
- * Pure rules, no I/O: DmMessageController sends, stores and asks as a Step
+ * Pure rules, no I/O: DmHistoryAgreement sends, stores and asks as a Step
  * says, and the simulation test drives two sides against each other.
  */
 

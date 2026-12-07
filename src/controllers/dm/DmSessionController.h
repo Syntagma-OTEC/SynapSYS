@@ -171,7 +171,7 @@ public:
     void setEndMarkerSender(std::function<bool(const QString&)> sender);
 
     /**
-     * @brief Sets how a marker goes to one's own other devices (DmMessageController::sendOwnControl).
+     * @brief Sets how a marker goes to one's own other devices (DmOwnDevices::send).
      * @param sender Sends the marker; returns whether it went.
      */
     void setOwnControlSender(std::function<bool(const QString&)> sender);

@@ -7,11 +7,6 @@
  * it, whether on disk or in ClientSession's ephemeral cache, and updates the
  * message list when the affected peer is the one on screen.
  *
- * It also carries the conversation's history mode. Switching it, either way,
- * takes both people: one asks, the other agrees, and each direction then
- * switches at a marker sent inside the conversation's own encryption (see
- * DmControl.h). What each side kept is therefore always the same.
- *
  * Since protocol 54 (linked devices) a message is sealed once (the body) and
  * its key once per device: each device of the person, each other device of
  * one's own (DM-v4, DmMessageCrypto). A message waits, up to kWaitMs, while
@@ -48,6 +43,8 @@
 #include "src/controllers/dm/DmMessageHooks.h"
 #include "src/controllers/dm/DmEventLog.h"
 #include "src/controllers/dm/DmSendStates.h"
+#include "src/controllers/dm/DmHistoryAgreement.h"
+#include "src/controllers/dm/DmOwnDevices.h"
 #include "src/network/wire/DmWire.h"
 #include "src/controllers/plexus/PlexusPeople.h"
 #include "src/model/Message.h"
@@ -131,25 +128,13 @@ public:
     /** @return Where each send to a linked server's person stands, and its Retry. */
     DmSendStates& sendStates() { return sendStates_; }
 
+    /** @return The history agreement of each conversation: requests, questions, markers. */
+    DmHistoryAgreement& history() { return history_; }
+
+    /** @return The controls and synced history one's own other devices send. */
+    DmOwnDevices& ownDevices() { return ownDevices_; }
+
 public slots:
-    /**
-     * @brief Asks the other person to switch the conversation's history on or off.
-     *
-     * Nothing changes until they agree; both directions then switch at
-     * markers in the conversation itself.
-     *
-     * @param peerUserId The other participant.
-     * @param keep true to keep history from here, false to stop keeping it.
-     */
-    void requestHistoryMode(const QString& peerUserId, bool keep);
-
-    /**
-     * @brief Tells the other person the conversation was saved elsewhere.
-     * @param peerUserId The other participant.
-     * @return false if the notice could not be sent.
-     */
-    bool sendExportNotice(const QString& peerUserId);
-
     /**
      * @brief Seals and sends one direct message.
      * @param toUserId The recipient.
@@ -257,13 +242,6 @@ public slots:
      */
     bool sendDmReaction(const QString& peerUserId, const QString& messageId, const QString& key, bool on);
 
-    /**
-     * @brief Sends a marker to one's own other devices only (request-answered, device-name, account-keys).
-     * @param marker As DmControl encodes it.
-     * @return false if it could not be sealed; true too when there is no other device to tell.
-     */
-    bool sendOwnControl(const QString& marker);
-
     /** @brief Sessions with @p peerKey's devices are known now: what waited for them goes. */
     void onSessionsReady(const QString& peerKey);
 
@@ -303,34 +281,6 @@ public:
 
     /** @brief A held request's first message, now that its session is made: read like any message. */
     void takeFirstMessage(const synapsys::controller::dmwire::Incoming& message) { onDmMessageReceived(message); }
-
-    /** @brief A message another device of the account kept, read from the sync log or a sibling. */
-    struct SyncedMessage {
-        QString id;
-        bool own = false;         ///< Written by this account (else by the peer).
-        QString body;
-        qint64 timestampMs = 0;
-    };
-
-    /**
-     * @brief Adds the messages this device lacks to a kept conversation, each where its time puts it.
-     *
-     * Never unread, never notified. A conversation that keeps nothing here
-     * takes none; one this device has not heard of is made, as an own copy
-     * makes it.
-     *
-     * @return How many were added.
-     */
-    int adoptSyncedMessages(const QString& peerUserId, const QList<SyncedMessage>& messages);
-
-    /** @brief An edit another device kept: the stored message takes the text. @return Whether it was there. */
-    bool adoptSyncedEdit(const QString& peerUserId, const QString& messageId, const QString& body);
-
-    /** @brief A deletion another device kept: the stored message goes. @return Whether it was there. */
-    bool adoptSyncedRemoval(const QString& peerUserId, const QString& messageId);
-
-    /** @brief A pin another device set or took off (@p pinnedAtMs 0): stored, and the pins redrawn. */
-    bool adoptSyncedPin(const QString& peerUserId, const QString& messageId, qint64 pinnedAtMs, const QString& pinnedBy);
 
 signals:
     /**
@@ -377,12 +327,6 @@ signals:
     /** @brief Another device of one's own sent its presence to a friend (its copy): which of them refreshes it. */
     void ownPresenceSeen(const QString& deviceId, const QString& state, qint64 untilMs);
 
-    /** @brief Another device of one's own says a request to a linked server's person went (or ended). */
-    void remotePendingElsewhere(const QString& peerUserId, bool pending);
-
-    /** @brief Another own device canceled the request it sent to @p peerUserId. */
-    void requestCanceledElsewhere(const QString& peerUserId);
-
     /** @brief A linked server's person told a server's head as they hold it; KeyLogController checks it. */
     void peerHeadReceived(const QString& peerUserId, const QString& payload);
 
@@ -401,27 +345,6 @@ signals:
      * @param peerUserId The conversation.
      */
     void sessionEndedByOwnDevice(const QString& peerUserId);
-
-    /**
-     * @brief Another device of one's own answered a person's request.
-     * @param peerUserId Who asked.
-     * @param accepted Whether it was accepted.
-     */
-    void requestAnsweredElsewhere(const QString& peerUserId, bool accepted);
-
-    /**
-     * @brief Another device of one's own named a device of the account.
-     * @param deviceId The device.
-     * @param name Its name, cleaned.
-     */
-    void ownDeviceNamed(const QString& deviceId, const QString& name);
-
-    /**
-     * @brief Another device of one's own sent the account keys (after a device was removed).
-     * @param stored Whether they were taken (not older, not conflicting).
-     * @param ringGrew Whether an SK came that this device did not hold, even with an older pair.
-     */
-    void accountKeysReceived(bool stored, bool ringGrew);
 
     /**
      * @brief The conversation list's preview for this peer should update.
@@ -445,13 +368,6 @@ signals:
     void composerRefreshNeeded(const QString& peerUserId);
 
     /**
-     * @brief A conversation's history mode changed.
-     * @param peerUserId The conversation.
-     * @param ephemeral Whether any of it is now kept off disk.
-     */
-    void historyModeChanged(const QString& peerUserId, bool ephemeral);
-
-    /**
      * @brief A message was written to a conversation's history (sent, an own copy, or received): for the sync log.
      * @param own Written by this account.
      */
@@ -463,32 +379,12 @@ signals:
     /** @brief A stored message was taken back: for the sync log. */
     void messageRemovalKept(const QString& peerUserId, const QString& messageId);
 
-    /** @brief Messages from the sync log went into a conversation's history, perhaps between older ones. */
-    void historyMerged(const QString& peerUserId);
-
     /**
      * @brief A message came from @p peerUserId (@p seen: in front of the user).
      *
      * Not for own messages: read positions come from the peer's messages only.
      */
     void messageArrived(const QString& peerUserId, const QString& messageId, qint64 timestampMs, bool seen);
-
-    /** @brief Another own device's head in the sync log (sync-head control). */
-    void syncHeadReceived(const QString& deviceId, quint64 counter, const QByteArray& hash);
-
-    /**
-     * @brief Another own device lacks the sync key of a version (keys-need marker).
-     * @param deviceId The device asking.
-     * @param version The SK version it lacks.
-     */
-    void keysNeeded(const QString& deviceId, quint32 version);
-
-    /**
-     * @brief Another device of one's own holds no SK of @p version either (its keys-none marker).
-     * @param deviceId The device that said so.
-     * @param version The version.
-     */
-    void keysAbsent(const QString& deviceId, quint32 version);
 
 private slots:
     /**
@@ -607,13 +503,6 @@ private:
     static void wipe(Outgoing& out);
 
     /**
-     * @brief Acts on a marker another device of one's own sent to oneself.
-     * @param body The marker.
-     * @param fromDeviceId The device that sent it.
-     */
-    void onOwnControl(const QString& body, const QString& fromDeviceId);
-
-    /**
      * @brief Shows what another device of one's own sent to a person, as one's own.
      * @param peerUserId The conversation.
      * @param keep Whether its sender keeps it (the envelope's bit).
@@ -622,6 +511,9 @@ private:
      * @param timestampMs When it was sent.
      */
     void onOwnCopy(const QString& peerUserId, bool keep, const QString& id, QString body, qint64 timestampMs);
+
+    /** @brief Records a conversation this device has not heard of yet. @return false if it could not be written. */
+    bool ensureConversation(const QString& peerUserId);
 
     /**
      * @brief Applies an edit, the peer's or another own device's.
@@ -754,19 +646,6 @@ private:
     void noteUnreadableHistory(const QString& peerUserId);
 
     /**
-     * @brief Notes, once, a peer whose keep bit says other than this side expects.
-     *
-     * They differ only if the two sides were told different modes, or one
-     * side is not doing what it said. Either way the message is kept only if
-     * both say so; this tells the user that the two sides disagree.
-     *
-     * @param peerUserId The other participant.
-     * @param peerKeeps The bit the message came with.
-     * @param keepIncoming Whether this side has agreed to keep what the peer sends.
-     */
-    void noteKeepBit(const QString& peerUserId, bool peerKeeps, bool keepIncoming);
-
-    /**
      * @brief Seals @p body in its envelope and sends it to every device of the conversation.
      *
      * The envelope carries this side's keep bit and the message's id, sealed
@@ -792,32 +671,6 @@ private:
      */
     bool sendControl(const QString& toUserId, utils::DmControl::Kind kind,
                      const std::function<void(network::DmConversationState::State&)>& change = {});
-
-    /**
-     * @brief Acts on a history marker that arrived from the peer.
-     * @param fromUserId Its sender.
-     * @param kind What it says.
-     */
-    void onControl(const QString& fromUserId, utils::DmControl::Kind kind);
-
-    /**
-     * @brief Carries out one step of a history switch: its marker, state and event.
-     * @param peerUserId The conversation.
-     * @param step What the rules say to do.
-     * @return false if its marker could not be sent; nothing else is done then.
-     */
-    bool applyStep(const QString& peerUserId, const utils::DmHistoryMode::Step& step);
-
-    /**
-     * @brief Asks whether to switch a conversation's history as the peer asked, once the app lock is not up.
-     *
-     * A question put while the lock covers the window is closed by it, and
-     * that is no answer: the question is held and asked when the lock closes.
-     *
-     * @param peerUserId The conversation.
-     * @param keep Whether the peer asked to keep history (else to stop keeping it).
-     */
-    void askHistoryQuestion(const QString& peerUserId, bool keep);
 
     /**
      * @brief A party on this server, as DM associated data names them.
@@ -846,43 +699,13 @@ private:
     friend class DmSendStates;
     DmEventLog events_{ session_, uiController_ };
     DmSendStates sendStates_{ *this };
-
-    /**
-     * @brief Per peer, the disagreement last noted by noteKeepBit().
-     *
-     * 0 none, 1 the peer keeps what this side does not, 2 the peer keeps
-     * nothing although this side would. For this login only.
-     */
-    QHash<QString, int> keepNotices_;
+    friend class DmHistoryAgreement;
+    friend class DmOwnDevices;
+    DmHistoryAgreement history_{ *this };
+    DmOwnDevices ownDevices_{ *this };
 
     /** @brief Peers whose unreadable history has been said so, this run. */
     QSet<QString> unreadableNoticed_;
-
-    /** @brief A history question held back by the app lock. */
-    struct HeldQuestion {
-        QString accountId;  ///< The account it came to.
-        bool keep = false;  ///< Whether the peer asked to keep history.
-    };
-
-    /** @brief Per peer, the question waiting for the lock to close (the last one asked wins). */
-    QHash<QString, HeldQuestion> heldQuestions_;
-
-    /**
-     * @brief Peers (by account and id) whose history question is queued, open or held.
-     *
-     * One at a time: a peer that sends one request marker after another
-     * gets one question, not a stack of app-modal boxes.
-     */
-    QSet<QString> historyAsked_;
-
-    /** @brief Per peer and mode (account, id, "on" or "off"), when the user last said no; see kDeclinedAskedAgainMs. */
-    QHash<QString, QElapsedTimer> historyDeclined_;
-
-    /** @brief How long a "no" to a history request is remembered, in milliseconds. */
-    static constexpr qint64 kDeclinedAskedAgainMs = 10 * 60 * 1000;
-
-    /** @return The key of historyAsked_ and historyDeclined_ for a peer, and a mode when it is about one. */
-    static QString historyKey(const QString& accountId, const QString& peerUserId, const QString& mode = QString());
 
 
     /**

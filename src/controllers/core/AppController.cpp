@@ -562,13 +562,13 @@ void AppController::connectSignals() {
     });
 
     // Markers between one's own devices: sent through the message controller, read by whoever they are for.
-    const auto ownControl = [this](const QString& marker) { return dmMessageController_->sendOwnControl(marker); };
+    const auto ownControl = [this](const QString& marker) { return dmMessageController_->ownDevices().send(marker); };
     dmSessionController_->setOwnControlSender(ownControl);
     devicesController_->setOwnControlSender(ownControl);
     linkController_->setOwnControlSender(ownControl);
-    connect(dmMessageController_, &DmMessageController::requestAnsweredElsewhere,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::requestAnsweredElsewhere,
             dmSessionController_, &DmSessionController::onRequestAnsweredElsewhere);
-    connect(dmMessageController_, &DmMessageController::ownDeviceNamed,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::deviceNamed,
             devicesController_, &synapsys::controller::DevicesController::onOwnDeviceNamed);
 
     devicesController_->connectSignals();
@@ -650,15 +650,15 @@ void AppController::connectSignals() {
             dmConversationController_, &DmConversationController::onLastMessagePreviewChanged);
     connect(dmMessageController_, &DmMessageController::composerRefreshNeeded,
             dmConversationController_, &DmConversationController::onComposerRefreshNeeded);
-    connect(dmMessageController_, &DmMessageController::historyModeChanged,
+    connect(&dmMessageController_->history(), &DmHistoryAgreement::modeChanged,
             dmConversationController_, &DmConversationController::onHistoryModeChanged);
     connect(ui->dmConversationsView, &DmConversationsView::historyModeRequested,
-            dmMessageController_, &DmMessageController::requestHistoryMode);
+            &dmMessageController_->history(), &DmHistoryAgreement::request);
 
     // Saved, then said: the other person hears of it from the conversation
     // itself, and a file they cannot be told of is removed again.
     dmConversationController_->setExportNoticeSender([this](const QString& peer) {
-        return dmMessageController_->sendExportNotice(peer);
+        return dmMessageController_->history().sendExportNotice(peer);
     });
 
     connect(dmIdentityController_, &DmIdentityController::identityReady,
@@ -982,7 +982,7 @@ void AppController::connectSignals() {
 
     // A request this account sent, canceled here or on another own device: its sends are no longer followed.
     connect(dmSessionController_, &DmSessionController::requestCanceled, &dmMessageController_->sendStates(), &DmSendStates::forgetPeer);
-    connect(dmMessageController_, &DmMessageController::requestCanceledElsewhere, dmSessionController_,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::requestCanceledElsewhere, dmSessionController_,
             &DmSessionController::takeCanceledElsewhere);
 
     // Where each remote send stands: queued at home, then delivered, expired or refused.
@@ -1200,12 +1200,12 @@ void AppController::connectSignals() {
         if (existed) dmConversationController_->markClosed(peer);
     });
     connect(dmSessionController_, &DmSessionController::remotePendingChanged, this, [this](const QString& peer, bool pending) {
-        dmMessageController_->sendOwnControl(synapsys::utils::DmControl::encodePeerPending(peer, pending));
+        dmMessageController_->ownDevices().send(synapsys::utils::DmControl::encodePeerPending(peer, pending));
     });
-    connect(dmMessageController_, &DmMessageController::remotePendingElsewhere,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::remotePendingElsewhere,
             dmSessionController_, &DmSessionController::takeRemotePendingElsewhere);
     connect(dmSessionController_, &DmSessionController::remoteNameLearned, this, [this](const QString& peer, const QString& name) {
-        dmMessageController_->sendOwnControl(synapsys::utils::DmControl::encodePeerName(peer, name));
+        dmMessageController_->ownDevices().send(synapsys::utils::DmControl::encodePeerName(peer, name));
     });
     connect(plexusUiController_, &synapsys::controller::PlexusUiController::contactLinkOpened, this, &AppController::openContactLink);
     connect(plexusUiController_, &synapsys::controller::PlexusUiController::localNameUnknown, this, [this](const QString& name) {
@@ -1504,7 +1504,7 @@ void AppController::wireSyncLog() {
         const qsizetype colon = rest.indexOf(QLatin1Char(':'));
         if (colon <= 0) return false;
         const QJsonObject v = value.toObject();
-        return dmMessageController_->adoptSyncedPin(rest.left(colon), rest.mid(colon + 1),
+        return dmMessageController_->ownDevices().adoptPin(rest.left(colon), rest.mid(colon + 1),
                                                     value.isNull() ? 0 : static_cast<qint64>(v.value("at").toDouble()),
                                                     v.value("by").toString());
     }, false));
@@ -1530,15 +1530,15 @@ void AppController::wireSyncLog() {
     };
     SyncLogController::MessageHooks hooks;
     hooks.adopt = [this](const QString& peer, const QList<SyncLogController::Message>& messages) {
-        QList<DmMessageController::SyncedMessage> list;
+        QList<DmOwnDevices::SyncedMessage> list;
         list.reserve(messages.size());
         for (const auto& m : messages) list.append({ m.id, m.own, m.body, m.timestampMs });
-        return dmMessageController_->adoptSyncedMessages(peer, list);
+        return dmMessageController_->ownDevices().adoptMessages(peer, list);
     };
     hooks.edit = [this](const QString& peer, const QString& id, const QString& body) {
-        return dmMessageController_->adoptSyncedEdit(peer, id, body);
+        return dmMessageController_->ownDevices().adoptEdit(peer, id, body);
     };
-    hooks.removal = [this](const QString& peer, const QString& id) { return dmMessageController_->adoptSyncedRemoval(peer, id); };
+    hooks.removal = [this](const QString& peer, const QString& id) { return dmMessageController_->ownDevices().adoptRemoval(peer, id); };
     hooks.keptBoth = keptBoth;
     hooks.keptPeers = [this, keptBoth] {
         QStringList out;
@@ -1547,7 +1547,7 @@ void AppController::wireSyncLog() {
         return out;
     };
     sync->setMessageHooks(hooks);
-    sync->setOwnControlSender([this](const QString& marker) { return dmMessageController_->sendOwnControl(marker); });
+    sync->setOwnControlSender([this](const QString& marker) { return dmMessageController_->ownDevices().send(marker); });
     sync->setSiblingSource([this] {
         QList<SyncLogController::Sibling> out;
         for (const auto& d : devicesController_->devices())
@@ -1561,12 +1561,12 @@ void AppController::wireSyncLog() {
     connect(dmMessageController_, &DmMessageController::messageKept, sync, &SyncLogController::onMessageKept);
     connect(dmMessageController_, &DmMessageController::messageEditKept, sync, &SyncLogController::onMessageEditKept);
     connect(dmMessageController_, &DmMessageController::messageRemovalKept, sync, &SyncLogController::onMessageRemovalKept);
-    connect(dmMessageController_, &DmMessageController::syncHeadReceived, sync, &SyncLogController::onSyncHead);
-    connect(dmMessageController_, &DmMessageController::historyMerged,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::syncHeadReceived, sync, &SyncLogController::onSyncHead);
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::historyMerged,
             dmConversationController_, &DmConversationController::reloadShownHistory);
     connect(dmMessageController_, &DmMessageController::pinsChanged, sync,
             [sync](const QString& peer) { sync->noteItemsChanged(QStringLiteral("pin:%1:").arg(peer)); });
-    connect(dmMessageController_, &DmMessageController::historyModeChanged, sync, [sync] { sync->noteItemsChanged(QStringLiteral("agree:")); });
+    connect(&dmMessageController_->history(), &DmHistoryAgreement::modeChanged, sync, [sync] { sync->noteItemsChanged(QStringLiteral("agree:")); });
     connect(&dmSessionController_->trust(), &DmPeerTrust::verifiedChanged, sync,
             [sync] { sync->noteItemsChanged(QStringLiteral("verified:")); });
     connect(&network::MemberNotes::instance(), &network::MemberNotes::changed, sync, [sync] { sync->noteItemsChanged(QStringLiteral("note:")); });
@@ -1603,7 +1603,7 @@ void AppController::wireSyncLog() {
     // The banner over a kept conversation while a gap is open.
     connect(sync, &SyncLogController::gapsChanged, this, &AppController::refreshSyncGapBanner);
     connect(session_, &synapsys::session::ClientSession::currentDmPeerChanged, this, &AppController::refreshSyncGapBanner);
-    connect(dmMessageController_, &DmMessageController::historyModeChanged, this, &AppController::refreshSyncGapBanner);
+    connect(&dmMessageController_->history(), &DmHistoryAgreement::modeChanged, this, &AppController::refreshSyncGapBanner);
 }
 
 void AppController::refreshSyncGapBanner() {
@@ -2177,11 +2177,11 @@ void AppController::wireCodeRecovery() {
     });
 
     // A sibling lacks an SK: this one sends the pair with it. Keys that came: rows that did not open are read again.
-    connect(dmMessageController_, &DmMessageController::keysNeeded, devicesController_,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::keysNeeded, devicesController_,
             &synapsys::controller::DevicesController::answerKeysNeed);
-    connect(dmMessageController_, &DmMessageController::keysAbsent, syncLogController_,
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::keysAbsent, syncLogController_,
             [this](const QString&, quint32 version) { syncLogController_->onKeysAbsent(version); });
-    connect(dmMessageController_, &DmMessageController::accountKeysReceived, syncLogController_, [this](bool, bool ringGrew) {
+    connect(&dmMessageController_->ownDevices(), &DmOwnDevices::accountKeysReceived, syncLogController_, [this](bool, bool ringGrew) {
         if (ringGrew) syncLogController_->onKeysChanged();
     });
 

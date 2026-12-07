@@ -78,7 +78,7 @@ public:
     QStringList deviceIds() const;
 
     /**
-     * @brief Sets how a marker reaches the account's other devices (DmMessageController::sendOwnControl).
+     * @brief Sets how a marker reaches the account's other devices (DmOwnDevices::send).
      * @param sender Sends the marker; returns whether it could be sealed.
      */
     void setOwnControlSender(std::function<bool(const QString&)> sender);
