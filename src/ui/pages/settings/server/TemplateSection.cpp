@@ -1,4 +1,5 @@
 #include "TemplateSection.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/ui/base/widgets/Chip.h"
 #include "src/model/ChannelTypeInfo.h"
@@ -180,6 +181,8 @@ TemplateSection::TemplateSection(synapsys::session::ClientSession* session, QSta
     });
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 // --- The three steps ------------------------------------------------------------------
@@ -957,11 +960,6 @@ void TemplateSection::placeChips(const ChipFlow& flow) {
 void TemplateSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     if (steps_->currentIndex() == Source) emit requestState();
-}
-
-void TemplateSection::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }
 
 void TemplateSection::resizeEvent(QResizeEvent* event) {

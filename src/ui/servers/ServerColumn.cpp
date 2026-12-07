@@ -1,4 +1,5 @@
 #include "ServerColumn.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -129,6 +130,11 @@ ServerColumn::ServerColumn(QWidget* parent) : QWidget(parent) {
         for (QAbstractButton* b : std::as_const(badges_)) b->update();
     });
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        retranslate();
+        setServers(entries_);
+    });
 }
 
 QSize ServerColumn::sizeHint() const {
@@ -251,14 +257,6 @@ void ServerColumn::paintEvent(QPaintEvent* event) {
                                             : badges_.last()->geometry().bottom() + kGap / 2 + 1;
         p.setBrush(theme.color(QStringLiteral("accent")));
         p.drawRoundedRect(QRectF((width() - 32) / 2.0, y - 1, 32, 3), 1.5, 1.5);
-    }
-}
-
-void ServerColumn::changeEvent(QEvent* event) {
-    QWidget::changeEvent(event);
-    if (event->type() == QEvent::LanguageChange) {
-        retranslate();
-        setServers(entries_);
     }
 }
 

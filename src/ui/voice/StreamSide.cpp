@@ -1,4 +1,5 @@
 #include "StreamSide.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/ui/base/widgets/TabStrip.h"
 #include "src/ui/base/Style.h"
 #include "src/theme/Typography.h"
@@ -218,6 +219,8 @@ StreamSide::StreamSide(QWidget* parent) : QWidget(parent) {
     connect(peopleTab_, &QPushButton::clicked, this, [this] { setTab(Tab::People); });
     connect(chatTab_, &QPushButton::clicked, this, [this] { setTab(Tab::Chat); });
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void StreamSide::setPeople(const QVector<CallFace>& live, const QVector<CallFace>& inVoice,
@@ -235,11 +238,6 @@ void StreamSide::setTab(Tab tab) {
     tab_ = tab;
     (tab == Tab::People ? peopleTab_ : chatTab_)->setChecked(true);
     pages_->setCurrentIndex(tab == Tab::People ? 0 : 1);
-}
-
-void StreamSide::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }
 
 void StreamSide::retranslate() {

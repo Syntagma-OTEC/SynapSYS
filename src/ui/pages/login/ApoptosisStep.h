@@ -46,9 +46,6 @@ signals:
     /** @brief Finish was pressed, with the box ticked. */
     void finished(const QString& code, bool own, const QString& password);
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     void retranslate();
 

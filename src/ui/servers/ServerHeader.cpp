@@ -1,4 +1,5 @@
 #include "ServerHeader.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 
 #include "src/ui/base/rows/ServerIcon.h"
@@ -55,6 +56,8 @@ ServerHeader::ServerHeader(QWidget* parent) : QWidget(parent) {
     setSwitcherShown(true);
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void ServerHeader::setServer(const QString& name, const QString& iconBase64) {
@@ -163,11 +166,6 @@ void ServerHeader::paintEvent(QPaintEvent* event) {
 void ServerHeader::resizeEvent(QResizeEvent* event) {
     placeButtons();
     QWidget::resizeEvent(event);
-}
-
-void ServerHeader::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }
 
 void ServerHeader::retranslate() {

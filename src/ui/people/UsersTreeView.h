@@ -45,9 +45,6 @@ signals:
     void memberMenuRequested(const QModelIndex& index, const QPoint& globalPos);
 
 protected:
-    /** @brief A new language names the groups again. */
-    void changeEvent(QEvent* event) override;
-
     /** @brief A right click on a member row asks for their menu. */
     void contextMenuEvent(QContextMenuEvent* event) override;
 

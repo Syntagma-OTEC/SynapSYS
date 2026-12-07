@@ -382,7 +382,7 @@ void KeyLogStore::noteFailure(const keylog::SignedHead& head, qint64 nowMs) {
     for (Unproven& u : unproven_) {
         if (!sameTree(u.head, head)) continue;
         u.failures = std::min(u.failures + 1, kMaxFailures);
-        u.nextMs = nowMs + keylog::retryDelayMs(u.failures);
+        u.nextMs = nowMs + keylog::kRetry.after(u.failures);
         save();
         emit unprovenChanged();
         return;

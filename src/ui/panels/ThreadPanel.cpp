@@ -1,4 +1,5 @@
 #include "ThreadPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -176,7 +177,15 @@ ThreadPanel::ThreadPanel(QWidget* parent) : QWidget(parent) {
     input_->setMaximumHeight(200);
     column->addWidget(input_);
 
-    changeEvent(nullptr);
+    const auto words = [this] {
+        menu_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.threadMenu"));
+        menu_->setAccessibleName(menu_->toolTip());
+        close_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.closeThread"));
+        close_->setAccessibleName(close_->toolTip());
+        header_->update();
+    };
+    words();
+    synapsys::ui::onLanguageChange(this, words);
 }
 
 void ThreadPanel::setThread(const QString& name, const QString& channelName, int followers, const QString& state, bool archived,
@@ -195,16 +204,4 @@ void ThreadPanel::setHubThread(const QString& title, const QString& line) {
     menu_->hide();
     header_->buttons = close_;
     header_->setHub(title, line);
-}
-
-void ThreadPanel::changeEvent(QEvent* event) {
-    if (!event || event->type() == QEvent::LanguageChange) {
-        menu_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.threadMenu"));
-        menu_->setAccessibleName(menu_->toolTip());
-        close_->setToolTip(QCoreApplication::translate("ThreadPanel", "tooltip.closeThread"));
-        close_->setAccessibleName(close_->toolTip());
-        header_->update();
-    }
-
-    if (event) QWidget::changeEvent(event);
 }

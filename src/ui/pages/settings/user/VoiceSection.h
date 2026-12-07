@@ -37,7 +37,6 @@ namespace synapsys::ui {
     protected:
         void showEvent(QShowEvent* event) override;
         void hideEvent(QHideEvent* event) override;
-        void changeEvent(QEvent* event) override;
 
     private:
         void fillDevices();

@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "src/model/Backoff.h"
+
 #include <QString>
 
 namespace synapsys::utils::appLock {
@@ -23,19 +25,11 @@ namespace synapsys::utils::appLock {
     /** @brief Wrong passwords the lock page takes before it makes the next try wait. */
     inline constexpr int kFreeTries = 3;
 
-    /** @brief The longest wait between two tries, in seconds. */
-    inline constexpr int kMaxWaitSeconds = 15 * 60;
+    /** @brief The wait between tries past the free ones, in seconds: 5 s, doubling, at most 15 min. */
+    inline constexpr model::Backoff kWait{ 5, 15 * 60 };
 
     /** @brief How long the next try has to wait after some wrong passwords in a row. */
-    inline int waitSeconds(int wrongTries) {
-        if (wrongTries <= kFreeTries) return 0;
-
-        // Past the point where doubling reaches the ceiling, so the shift stays small.
-        const int doublings = wrongTries - kFreeTries - 1;
-        if (doublings >= 10) return kMaxWaitSeconds;
-        const int seconds = 5 << doublings;
-        return seconds > kMaxWaitSeconds ? kMaxWaitSeconds : seconds;
-    }
+    inline int waitSeconds(int wrongTries) { return static_cast<int>(kWait.after(wrongTries - kFreeTries)); }
 
     /** @brief Whether the lock is on for an account. @return false for an id that is not shaped like one. */
     bool enabled(const QString& accountId);

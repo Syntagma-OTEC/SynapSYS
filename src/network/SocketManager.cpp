@@ -1560,10 +1560,7 @@ void SocketManager::scheduleReconnect() {
     reconnecting_ = true;
     ++reconnectAttempt_;
 
-    int delayMs = kBaseReconnectMs;
-    for (int i = 1; i < reconnectAttempt_ && delayMs < kMaxReconnectMs; ++i)
-        delayMs *= 2;
-    delayMs = qMin(delayMs, kMaxReconnectMs);
+    int delayMs = static_cast<int>(kReconnect.after(reconnectAttempt_));
 
     // Jitter, because every client of a server that just restarted would
     // otherwise come back at the same instant and knock it over again.

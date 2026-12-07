@@ -5,6 +5,7 @@
  */
 
 #include "PlexusTabs.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/ui/base/widgets/TabStrip.h"
 
@@ -65,7 +66,12 @@ PlexusTabs::PlexusTabs(PlexusSection* links, HubSection* hubs, QWidget* parent)
 
     // The hubs page shown follows the page, not the stack: only the current page asks the server.
     connect(pages_, &QStackedWidget::currentChanged, this, [this] { pages_->currentWidget()->setFocus(); });
-    changeEvent(nullptr);
+    const auto words = [this] {
+        newHub_->setText(tr("button.newHub"));
+        refreshCounts();
+    };
+    words();
+    synapsys::ui::onLanguageChange(this, words);
 }
 
 void PlexusTabs::showHubs(bool hubs) {
@@ -115,14 +121,6 @@ void PlexusTabs::refreshCounts() {
         }
     hubsPage_->setInvitable(invitable);
     hubsPage_->setMoveTargets(moveTargets);
-}
-
-void PlexusTabs::changeEvent(QEvent* event) {
-    if (!event || event->type() == QEvent::LanguageChange) {
-        newHub_->setText(tr("button.newHub"));
-        refreshCounts();
-    }
-    if (event) QWidget::changeEvent(event);
 }
 
 void PlexusTabs::retranslate() {

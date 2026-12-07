@@ -58,9 +58,6 @@ public:
     /** @brief Sets the words again after a change of language. */
     void retranslate();
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Lays the rows out again for the tab and what is searched. */
     void rebuild();

@@ -83,9 +83,6 @@ signals:
     void itemActivated(int index);
     void markAllReadRequested();
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     void retranslate();
 

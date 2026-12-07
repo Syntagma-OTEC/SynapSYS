@@ -79,7 +79,6 @@ signals:
 
 protected:
     void resizeEvent(QResizeEvent* event) override;
-    void changeEvent(QEvent* event) override;
 
 private:
     /** @brief Builds the groups again from what is kept. */

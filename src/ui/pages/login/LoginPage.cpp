@@ -1,4 +1,5 @@
 #include "LoginPage.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/ui/base/panels/GlowStagePage.h"
 #include "ui_loginPage.h"
 
@@ -209,6 +210,11 @@ LoginPage::LoginPage(QWidget* parent) : QWidget(parent), ui_(new Ui::LoginPage) 
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             this, qOverload<>(&QWidget::update));
     showSignIn();
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        ui_->retranslateUi(this);
+        retranslate();
+    });
 }
 
 LoginPage::~LoginPage() {
@@ -432,13 +438,4 @@ void LoginPage::paintEvent(QPaintEvent*) {
         card = QRect(shown->mapTo(this, QPoint(0, 0)), shown->size());
     }
     synapsys::ui::GlowStagePage::paintGlow(this, card);
-}
-
-void LoginPage::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) {
-        ui_->retranslateUi(this);
-        retranslate();
-    }
-
-    QWidget::changeEvent(event);
 }

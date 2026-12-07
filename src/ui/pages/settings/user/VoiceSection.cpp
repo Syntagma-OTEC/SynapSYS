@@ -1,4 +1,5 @@
 #include "VoiceSection.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Icons.h"
@@ -276,6 +277,8 @@ VoiceSection::VoiceSection(QWidget* parent) : SettingsSection(parent) {
     hardwareVideo_->setEnabled(available && !voice::VoiceEngine::hardwareVideoEncoder().isEmpty());
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void VoiceSection::attach(voice::VoiceEngine* engine, std::function<void()> apply) {
@@ -417,11 +420,6 @@ void VoiceSection::retranslate() {
     people_->setTitle(tr("label.voicePeople"), tr("label.voicePeopleHint"));
     resetPeople_->setText(tr("button.voiceResetAll"));
     refreshPeople();
-}
-
-void VoiceSection::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }
 
 void VoiceSection::showEvent(QShowEvent* event) {

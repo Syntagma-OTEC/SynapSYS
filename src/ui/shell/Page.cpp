@@ -1,4 +1,5 @@
 #include "Page.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
@@ -175,6 +176,11 @@ Page::Page(const QString& key, Scope scope, QWidget* parent)
 
     connect(close_, &QAbstractButton::clicked, this, &Page::requestClose);
     retranslateFrame();
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        retranslateFrame();
+        retranslate();
+    });
 }
 
 void Page::setTitle(const QString& title) {
@@ -237,14 +243,6 @@ void Page::keyPressEvent(QKeyEvent* event) {
         return;
     }
     QWidget::keyPressEvent(event);
-}
-
-void Page::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) {
-        retranslateFrame();
-        retranslate();
-    }
-    QWidget::changeEvent(event);
 }
 
 void Page::resizeEvent(QResizeEvent* event) {

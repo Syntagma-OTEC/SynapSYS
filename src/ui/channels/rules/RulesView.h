@@ -41,10 +41,6 @@ signals:
     /** @brief "I have read and agree" was clicked. */
     void agreeRequested();
 
-protected:
-    /** @brief Re-reads its words after a language switch. */
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Takes away every rule card. */
     void clearCards();

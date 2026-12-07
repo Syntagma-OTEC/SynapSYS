@@ -95,9 +95,6 @@ signals:
     /** @brief A post's menu was asked for, at @p globalPos. */
     void postMenuRequested(const QString& postId, const QPoint& globalPos);
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     void retranslate();
     void showSortText();

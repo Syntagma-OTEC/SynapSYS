@@ -12,6 +12,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "src/model/Backoff.h"
+
 class QTimer;
 class DmConversationsModel;
 
@@ -56,9 +58,8 @@ namespace synapsys::controller {
         /** @return Whether @p peer has a row in the conversation list (held requests included). */
         bool hasRow(const QString& peer) const;
 
-        /** @brief First wait after a refusal; doubled per refusal in a row, at most kMaxBackoffMs. */
-        static constexpr int kFirstBackoffMs = 30 * 1000;
-        static constexpr int kMaxBackoffMs = 10 * 60 * 1000;
+        /** @brief The wait after refusals in a row: 30 s, doubling, at most 10 min. */
+        static constexpr model::Backoff kRefused{ 30 * 1000, 10 * 60 * 1000 };
 
         QPointer<network::SocketManager> socket_;
         QPointer<MessageController> messages_;

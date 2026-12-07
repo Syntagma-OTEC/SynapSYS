@@ -649,7 +649,7 @@ void KeyLogController::pump() {
         // None due: the next one wakes this up.
         if (!pick) {
             if (soonest != std::numeric_limits<qint64>::max())
-                due_.start(static_cast<int>(std::clamp<qint64>(soonest - now, 1000, keylog::kRetryLongestMs)));
+                due_.start(static_cast<int>(std::clamp<qint64>(soonest - now, 1000, keylog::kRetry.longest)));
             return;
         }
         next = Ask{ *held, pick->head, QString(), QString(), true };

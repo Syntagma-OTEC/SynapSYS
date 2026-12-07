@@ -1,4 +1,5 @@
 #include "SelfPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
@@ -52,6 +53,11 @@ SelfPanel::SelfPanel(QWidget* parent) : QWidget(parent) {
     connect(deafen_, &QToolButton::clicked, this, &SelfPanel::deafenToggled);
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        retranslate();
+        update();
+    });
 }
 
 void SelfPanel::retranslate() {
@@ -182,13 +188,4 @@ void SelfPanel::leaveEvent(QEvent* event) {
     hovered_ = false;
     update();
     QWidget::leaveEvent(event);
-}
-
-void SelfPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) {
-        retranslate();
-        update();
-    }
-
-    QWidget::changeEvent(event);
 }

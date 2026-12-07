@@ -1,4 +1,5 @@
 #include "RulesView.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/WallpaperSurface.h"
 
 #include "src/prefs/DateTimeFormat.h"
@@ -84,6 +85,8 @@ RulesView::RulesView(QWidget* parent) : QWidget(parent) {
     column->addWidget(bar_);
 
     setLoading();
+
+    synapsys::ui::onLanguageChange(this, [this] { setAgreement(agreement_, agreedVersion_); });
 }
 
 void RulesView::clearCards() {
@@ -161,9 +164,4 @@ void RulesView::setAgreement(Agreement agreement, int version) {
 
     // The property picks the bar's colours.
     synapsys::ui::repolish(bar_);
-}
-
-void RulesView::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) setAgreement(agreement_, agreedVersion_);
-    QWidget::changeEvent(event);
 }

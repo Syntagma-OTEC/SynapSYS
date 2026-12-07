@@ -1,4 +1,5 @@
 #include "UiMessageView.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "UiMessageDelegate.h"
@@ -201,6 +202,16 @@ UiMessageView::UiMessageView(QWidget* parent) : QListView(parent) {
     presentBar_ = new PresentBar(this, [this] { emit presentWanted(); });
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed,
             presentBar_, [this] { presentBar_->restyle(); });
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        newBar_->retranslate();
+        presentBar_->retranslate();
+
+        // A card's buttons and a reflex's lines are as wide as their words are in the language.
+        if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->retranslate();
+        scheduleDelayedItemsLayout();
+        viewport()->update();
+    });
 }
 
 void UiMessageView::setDetached(bool detached) {
@@ -426,20 +437,6 @@ void UiMessageView::paintEvent(QPaintEvent* event) {
     QPainter p(viewport());
     const int height = UiMessageDelegate::welcomeHeight(font());
     delegate->paintWelcome(&p, QRect(0, viewport()->height() - height, viewport()->width(), height), font());
-}
-
-void UiMessageView::changeEvent(QEvent* event) {
-    QListView::changeEvent(event);
-
-    if (event->type() == QEvent::LanguageChange) {
-        newBar_->retranslate();
-        presentBar_->retranslate();
-
-        // A card's buttons and a reflex's lines are as wide as their words are in the language.
-        if (auto* delegate = qobject_cast<UiMessageDelegate*>(itemDelegate())) delegate->retranslate();
-        scheduleDelayedItemsLayout();
-        viewport()->update();
-    }
 }
 
 void UiMessageView::flash(const QModelIndex& index) {

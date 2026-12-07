@@ -23,6 +23,7 @@
 
 #include "DeviceList.h"
 #include "KeyLogMath.h"
+#include "src/model/Backoff.h"
 #include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"
 
@@ -50,11 +51,8 @@ namespace synapsys::network::keylog {
     /** @brief How often a conversation is told one's head, at most. */
     inline constexpr qint64 kGossipIntervalMs = 24LL * 60 * 60 * 1000;
 
-    /** @brief The wait after a head's first failed consistency check; it doubles with each further one. */
-    inline constexpr qint64 kRetryFirstMs = 60LL * 1000;
-
-    /** @brief The longest wait between two checks of a head that is not proven. */
-    inline constexpr qint64 kRetryLongestMs = 60LL * 60 * 1000;
+    /** @brief The wait between checks of a head that is not proven: 1 min after the first failure, doubling, at most 1 h. */
+    inline constexpr model::Backoff kRetry{ 60LL * 1000, 60LL * 60 * 1000 };
 
     /** @brief The longest RATE_LIMITED wait taken from the server. */
     inline constexpr qint64 kRateLimitLongestMs = 10LL * 60 * 1000;
@@ -556,14 +554,6 @@ namespace synapsys::network::keylog {
     }
 
     // --- Heads waiting for their proof ----------------------------------------------------
-
-    /** @return How long to wait after @p failures failed checks of a head: 1 min, doubling, at most 1 h; 0 before any. */
-    inline qint64 retryDelayMs(int failures) {
-        if (failures <= 0) return 0;
-        qint64 delay = kRetryFirstMs;
-        for (int i = 1; i < failures && delay < kRetryLongestMs; ++i) delay *= 2;
-        return std::min(delay, kRetryLongestMs);
-    }
 
     /**
      * @return Whether a head first kept at @p firstMs, with @p failures failed checks, has waited too long:

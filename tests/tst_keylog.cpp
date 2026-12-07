@@ -563,7 +563,7 @@ private slots:
         QCOMPARE(back.at(0).head, waiting(0));
         QCOMPARE(back.at(0).firstMs, qint64(100));
         QCOMPARE(back.at(3).failures, 1);
-        QCOMPARE(back.at(3).nextMs, 10'000 + keylog::kRetryFirstMs);
+        QCOMPARE(back.at(3).nextMs, 10'000 + keylog::kRetry.first);
 
         // Cleared by its proof, or by becoming the head held; one more fits again then.
         QVERIFY(store.settle(waiting(1)));
@@ -588,13 +588,13 @@ private slots:
 
     void unprovenBackoffAndCannotVerify() {
         // 1 min after the first failure, doubling, 1 h at most.
-        QCOMPARE(keylog::retryDelayMs(0), qint64(0));
-        QCOMPARE(keylog::retryDelayMs(1), 60'000LL);
-        QCOMPARE(keylog::retryDelayMs(2), 120'000LL);
-        QCOMPARE(keylog::retryDelayMs(3), 240'000LL);
-        QCOMPARE(keylog::retryDelayMs(6), 1'920'000LL);
-        QCOMPARE(keylog::retryDelayMs(7), 3'600'000LL);
-        QCOMPARE(keylog::retryDelayMs(1000), 3'600'000LL);
+        QCOMPARE(keylog::kRetry.after(0), qint64(0));
+        QCOMPARE(keylog::kRetry.after(1), 60'000LL);
+        QCOMPARE(keylog::kRetry.after(2), 120'000LL);
+        QCOMPARE(keylog::kRetry.after(3), 240'000LL);
+        QCOMPARE(keylog::kRetry.after(6), 1'920'000LL);
+        QCOMPARE(keylog::kRetry.after(7), 3'600'000LL);
+        QCOMPARE(keylog::kRetry.after(1000), 3'600'000LL);
 
         // A day unproven, or 12 failed checks: cannot verify. A clock set back counts no time.
         const qint64 first = 1'000'000;
@@ -619,7 +619,7 @@ private slots:
             store.noteFailure(waiting, now);
             const KeyLogStore::Unproven u = store.unproven(server.pk).first();
             QCOMPARE(u.failures, i);
-            QCOMPARE(u.nextMs, now + keylog::retryDelayMs(i));
+            QCOMPARE(u.nextMs, now + keylog::kRetry.after(i));
             QCOMPARE(keylog::cannotVerify(u.firstMs, u.failures, u.nextMs), i >= keylog::kUnprovenTooManyFailures);
             now = u.nextMs;
         }

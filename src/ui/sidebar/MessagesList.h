@@ -48,9 +48,6 @@ signals:
     /** @brief The Friends row was clicked. */
     void friendsClicked();
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     RequestsRow* friends_ = nullptr;
     int friendsOnline_ = -1;

@@ -1,4 +1,5 @@
 #include "UsersTreeView.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "UsersItemDelegate.h"
 #include "src/media/AvatarCache.h"
@@ -32,6 +33,8 @@ UsersTreeView::UsersTreeView(QWidget* parent) : QTreeView(parent) {
         const QRect row = visualRect(idx);
         emit memberClicked(idx, QRect(viewport()->mapToGlobal(row.topLeft()), row.size()));
     });
+
+    synapsys::ui::onLanguageChange(this, [this] { if (model_) model_->retranslate(); });
 }
 
 void UsersTreeView::setUsersModel(UsersTreeModel* model) {
@@ -73,11 +76,6 @@ void UsersTreeView::setChosenUserId(quint64 userId) {
     if (chosenUserId_ == userId) return;
     chosenUserId_ = userId;
     viewport()->update();
-}
-
-void UsersTreeView::changeEvent(QEvent* event) {
-    QTreeView::changeEvent(event);
-    if (event->type() == QEvent::LanguageChange && model_) model_->retranslate();
 }
 
 void UsersTreeView::contextMenuEvent(QContextMenuEvent* event) {

@@ -1,4 +1,5 @@
 #include "DisplayOptions.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/ui/base/Avatars.h"
 #include "src/theme/Typography.h"
 #include "src/ui/pages/settings/SettingsCard.h"
@@ -266,6 +267,8 @@ namespace synapsys::ui {
 
         retranslate();
         refresh();
+
+        synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
     }
 
     void DisplayOptions::applyTextScale() {
@@ -281,11 +284,6 @@ namespace synapsys::ui {
         const bool compact = prefs.density() == DisplayPrefs::Density::Compact;
         cozy_->setChecked(!compact);
         compact_->setChecked(compact);
-    }
-
-    void DisplayOptions::changeEvent(QEvent* event) {
-        QWidget::changeEvent(event);
-        if (event->type() == QEvent::LanguageChange) retranslate();
     }
 
     void DisplayOptions::retranslate() {

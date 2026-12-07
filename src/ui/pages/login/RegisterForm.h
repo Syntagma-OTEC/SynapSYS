@@ -39,10 +39,6 @@ signals:
     /** @brief The user went back to signing in. */
     void cancelled();
 
-protected:
-    /** @brief Re-reads every string after a language switch. */
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Checks the fields, then emits submitted(). */
     void submit();

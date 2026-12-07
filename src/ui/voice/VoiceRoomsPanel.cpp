@@ -1,4 +1,5 @@
 #include "VoiceRoomsPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "VoiceRoomsList.h"
 #include "src/theme/Typography.h"
 
@@ -266,6 +267,8 @@ VoiceRoomsPanel::VoiceRoomsPanel(QWidget* parent) : QFrame(parent) {
 
     stageBar_ = new StageBar(this, this);
     column->addWidget(stageBar_);
+
+    synapsys::ui::onLanguageChange(this, [this] { header_->update(); });
 }
 
 void VoiceRoomsPanel::setStagePlace(StagePlace place, int inLine, bool hands) {
@@ -276,11 +279,6 @@ void VoiceRoomsPanel::setStagePlace(StagePlace place, int inLine, bool hands) {
 void VoiceRoomsPanel::resizeEvent(QResizeEvent* event) {
     QFrame::resizeEvent(event);
     if (stageBar_ && stageBar_->isVisible()) updateGeometry();
-}
-
-void VoiceRoomsPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) header_->update();
-    QFrame::changeEvent(event);
 }
 
 void VoiceRoomsPanel::setRooms(const QVector<VoiceRoomView>& rooms, quint64 hereRoom, bool inCall, bool joinable, int kbps,

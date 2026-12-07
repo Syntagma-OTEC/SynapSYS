@@ -38,9 +38,6 @@ signals:
     /** @brief Someone's row was clicked: their menu, at @p globalPos. */
     void personMenuRequested(quint64 userId, const QPoint& globalPos);
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     void retranslate();
 

@@ -67,9 +67,6 @@ protected:
     /** @brief Keeps the buttons at the right end. */
     void resizeEvent(QResizeEvent* event) override;
 
-    /** @brief Re-reads the buttons' tooltips after a language switch. */
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Re-reads the buttons' tooltips. */
     void retranslate();

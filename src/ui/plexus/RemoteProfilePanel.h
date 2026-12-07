@@ -64,9 +64,6 @@ public:
      */
     QSize sizeHint() const override;
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Sets every word from what setPerson() was given. */
     void refresh();

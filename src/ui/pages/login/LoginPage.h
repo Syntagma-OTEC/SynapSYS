@@ -96,9 +96,6 @@ protected:
     /** @brief Paints the background, with a glow in the theme's accent behind the card. */
     void paintEvent(QPaintEvent* event) override;
 
-    /** @brief Re-reads the form's text after a language switch. */
-    void changeEvent(QEvent* event) override;
-
     /** @brief Folds the servers away, or brings them back, and stacks the cards, for the width there is. */
     void resizeEvent(QResizeEvent* event) override;
 

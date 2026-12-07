@@ -5,6 +5,7 @@
  */
 
 #include "RequestsView.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/Typography.h"
@@ -84,6 +85,12 @@ RequestsView::RequestsView(QWidget* parent) : QFrame(parent) {
 
     retranslate();
     rebuild();
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        retranslate();
+        signature_.clear();
+        rebuild();
+    });
 }
 
 QString RequestsView::ageText(const Age& age) {
@@ -121,15 +128,6 @@ void RequestsView::retranslate() {
     emptyState_->setIcon(synapsys::ui::iconPixmap(u"mail", 32, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-muted")),
                                                   devicePixelRatioF()), 40);
     settings_->setText(text("button.requestSettings"));
-}
-
-void RequestsView::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) {
-        retranslate();
-        signature_.clear();
-        rebuild();
-    }
-    QFrame::changeEvent(event);
 }
 
 void RequestsView::rebuild() {

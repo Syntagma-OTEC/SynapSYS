@@ -5,6 +5,7 @@
  */
 
 #include "FriendsView.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -68,6 +69,8 @@ FriendsView::FriendsView(QWidget* parent) : QFrame(parent) {
     connect(search_, &QLineEdit::textChanged, this, &FriendsView::rebuild);
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, &FriendsView::retranslate);
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void FriendsView::setHome(const QString& home) {
@@ -110,11 +113,6 @@ void FriendsView::retranslate() {
     searchIcon_->setPixmap(synapsys::ui::iconPixmap(u"search", 15, synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")),
                                                     devicePixelRatioF()));
     rebuild();
-}
-
-void FriendsView::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }
 
 void FriendsView::rebuild() {

@@ -55,9 +55,6 @@ signals:
     void removeClicked(const QString& fp, const QString& userId);
     void blockClicked(const QString& fp, const QString& userId);
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Sets every word again from what is shown. */
     void refresh();

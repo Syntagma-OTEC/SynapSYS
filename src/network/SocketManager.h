@@ -27,6 +27,7 @@
 #include "src/shared/SecureLayer.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/EndpointResolver.h"
+#include "src/model/Backoff.h"
 #include "src/store/ServerTrustStore.h"
 #include "src/crypto/DmRatchet.h"
 
@@ -711,11 +712,8 @@ namespace synapsys::network {
         /** @brief How many retries are made before giving up. */
         static constexpr int kMaxReconnectAttempts = 5;
 
-        /** @brief Wait before the first retry, in milliseconds. */
-        static constexpr int kBaseReconnectMs      = 1000;
-
-        /** @brief Ceiling on the backoff, in milliseconds. */
-        static constexpr int kMaxReconnectMs       = 30000;
+        /** @brief The wait before a retry, in milliseconds: 1 s, doubling, at most 30 s. */
+        static constexpr model::Backoff kReconnect{ 1000, 30000 };
 
         /** @brief How long one endpoint may take to accept, when another waits behind it. */
         static constexpr int kEndpointConnectTimeoutMs = 8000;

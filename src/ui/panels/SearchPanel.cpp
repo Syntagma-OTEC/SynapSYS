@@ -1,4 +1,5 @@
 #include "SearchPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 #include "src/ui/base/PlainText.h"
@@ -264,15 +265,12 @@ SearchPanel::SearchPanel(QWidget* parent)
     connect(list(), &QListView::clicked, this, [this](const QModelIndex& index) { emit resultActivated(index.row()); });
 
     showHints({});
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void SearchPanel::retranslate() {
     setClosable(true, text("tooltip.closeSearch"));
-}
-
-void SearchPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    PagedListPanel::changeEvent(event);
 }
 
 bool SearchPanel::eventFilter(QObject* watched, QEvent* event) {

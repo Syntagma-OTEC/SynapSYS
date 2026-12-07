@@ -1,4 +1,5 @@
 #include "ChatPage.h"
+#include "src/ui/base/LanguageChange.h"
 #include "ChatColumns.h"
 #include "src/ui/base/Style.h"
 #include "src/ui/base/widgets/CurrentPageStack.h"
@@ -74,6 +75,12 @@ ChatPage::ChatPage(QWidget* parent) : QWidget(parent), ui_(new Ui::ChatPage) {
     buildColumns();
     alignHeaders();
     connect(serverHeader_, &ServerHeader::heightChanged, this, &ChatPage::alignHeaders);
+
+    synapsys::ui::onLanguageChange(this, [this] {
+        ui_->retranslateUi(this);
+        sidebarSwitch_->retranslate();
+        retranslateControls();
+    });
 }
 
 void ChatPage::buildMiddle() {
@@ -783,15 +790,6 @@ void ChatPage::setChannelsUnread(bool unread) {
 
 void ChatPage::refreshUnreadMark() {
     channelBar_->setUnreadMark(channelsUnread_ || conversationsUnread_ > 0);
-}
-
-void ChatPage::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) {
-        ui_->retranslateUi(this);
-        sidebarSwitch_->retranslate();
-        retranslateControls();
-    }
-    QWidget::changeEvent(event);
 }
 
 void ChatPage::setSoundInCard(bool shown) {

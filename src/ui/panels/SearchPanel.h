@@ -87,9 +87,6 @@ signals:
     void resultActivated(int index);
 
 protected:
-    /** @brief Re-reads its text after a language switch. */
-    void changeEvent(QEvent* event) override;
-
     /** @brief Escape in the field closes the panel; up and down walk the suggestions. */
     bool eventFilter(QObject* watched, QEvent* event) override;
 

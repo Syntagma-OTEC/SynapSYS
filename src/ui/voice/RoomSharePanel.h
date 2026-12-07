@@ -35,9 +35,6 @@ public:
 signals:
     void backClicked();
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     class Faces;
 

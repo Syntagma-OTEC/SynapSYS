@@ -345,9 +345,6 @@ signals:
     void middleChanged();
 
 protected:
-    /** @brief Re-reads the form's text after a language switch. */
-    void changeEvent(QEvent* event) override;
-
     /** @brief The unverified banner gives way while the conversation's call shows (its panel compares the words). */
     bool eventFilter(QObject* watched, QEvent* event) override;
 

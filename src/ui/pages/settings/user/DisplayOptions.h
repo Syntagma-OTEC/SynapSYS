@@ -27,10 +27,6 @@ namespace synapsys::ui {
         /** @param parent The Display section. */
         explicit DisplayOptions(QWidget* parent = nullptr);
 
-    protected:
-        /** @brief Says everything again in a new language. */
-        void changeEvent(QEvent* event) override;
-
     private:
         /** @brief Every word, in the language set. */
         void retranslate();

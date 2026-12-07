@@ -887,8 +887,8 @@ void TestLocalVault::theAppLockWaitsLongerAfterEachWrongPassword() {
     QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 3), 20);
 
     // Never past the ceiling, however many, and no overflow for absurd counts.
-    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 20), appLock::kMaxWaitSeconds);
-    QCOMPARE(appLock::waitSeconds(1000000), appLock::kMaxWaitSeconds);
+    QCOMPARE(appLock::waitSeconds(appLock::kFreeTries + 20), appLock::kWait.longest);
+    QCOMPARE(appLock::waitSeconds(1000000), appLock::kWait.longest);
     QCOMPARE(appLock::waitSeconds(-5), 0);
     int last = 0;
     for (int wrong = 0; wrong < 200; ++wrong) {

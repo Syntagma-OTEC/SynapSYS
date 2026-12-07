@@ -1,4 +1,5 @@
 #include "RecoveryStep.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 
 #include "src/ui/base/Icons.h"
@@ -151,6 +152,8 @@ RecoveryStep::RecoveryStep(QWidget* parent) : StepCard(kMinWidth, kMaxWidth, par
     });
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void RecoveryStep::fillGrid(QGridLayout* grid, const QStringList& values, QWidget* parent) {
@@ -241,9 +244,4 @@ void RecoveryStep::resizeEvent(QResizeEvent* event) {
     cardsRow_->setDirection(width() < kSideBySide ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
     // Never cut off: it has to be copied letter for letter.
     idRow_->setDirection(width() < kIdOnOneLine ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-}
-
-void RecoveryStep::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }

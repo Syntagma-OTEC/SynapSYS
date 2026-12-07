@@ -1,4 +1,5 @@
 #include "RolesView.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/ui/base/widgets/Chip.h"
 #include "src/theme/Typography.h"
 
@@ -212,6 +213,8 @@ RolesView::RolesView(QWidget* parent) : QWidget(parent) {
     column->addWidget(scroll, 1);
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { rebuild(); });
 }
 
 void RolesView::retranslate() {
@@ -365,9 +368,4 @@ void RolesView::refreshState() {
 void RolesView::resizeEvent(QResizeEvent* event) {
     QWidget::resizeEvent(event);
     placeTiles();
-}
-
-void RolesView::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) rebuild();
-    QWidget::changeEvent(event);
 }

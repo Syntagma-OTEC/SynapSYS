@@ -5,6 +5,7 @@
  */
 
 #include "RemoteProfilePanel.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -188,6 +189,8 @@ RemoteProfilePanel::RemoteProfilePanel(QWidget* parent) : QFrame(parent) {
     v->addWidget(block_);
     connect(copy_, &QPushButton::clicked, this, &RemoteProfilePanel::copyLinkClicked);
     connect(block_, &QPushButton::clicked, this, [this] { emit blockClicked(!blocked_); });
+
+    synapsys::ui::onLanguageChange(this, [this] { refresh(); });
 }
 
 void RemoteProfilePanel::setPerson(const QString& name, const QString& address, const QString& alias, const QString& home,
@@ -263,9 +266,4 @@ QStringList RemoteProfilePanel::texts() const {
     if (copyOffered_) out << copy_->text();
     out << block_->text();
     return out;
-}
-
-void RemoteProfilePanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) refresh();
-    QFrame::changeEvent(event);
 }

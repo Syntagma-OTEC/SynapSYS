@@ -108,9 +108,6 @@ protected:
     /** @brief Paints the messages, or the welcome over an empty channel. */
     void paintEvent(QPaintEvent* event) override;
 
-    /** @brief Repaints the welcome in the new language. */
-    void changeEvent(QEvent* event) override;
-
 private:
     UiMessageDelegate* ownDelegate_ = nullptr;   ///< See ownDelegate().
     QTimer* flashTimer_ = nullptr;

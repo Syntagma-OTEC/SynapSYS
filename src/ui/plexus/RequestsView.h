@@ -57,9 +57,6 @@ signals:
     /** @brief "Block name@alias" on a linked server's request: the confirm pop-up comes next. */
     void blockRequested(const QString& peer);
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     /** @brief Makes the cards again from rows_. */
     void rebuild();

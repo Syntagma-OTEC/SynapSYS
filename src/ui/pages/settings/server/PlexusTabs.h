@@ -40,8 +40,6 @@ public:
     QPushButton* newHubButton() const { return newHub_; }
 
 protected:
-    void changeEvent(QEvent* event) override;
-
     /** @brief Shown: the Hubs tab's count is asked for at once, whichever tab is open. */
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;

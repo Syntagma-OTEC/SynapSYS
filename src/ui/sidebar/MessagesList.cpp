@@ -5,6 +5,7 @@
  */
 
 #include "MessagesList.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/dm/DmConversationsView.h"
@@ -53,6 +54,8 @@ MessagesList::MessagesList(DmConversationsView* conversations, QWidget* parent) 
     connect(requests_, &QAbstractButton::clicked, this, &MessagesList::requestsClicked);
     connect(friends_, &QAbstractButton::clicked, this, &MessagesList::friendsClicked);
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void MessagesList::setFriendsOnline(int count) {
@@ -82,9 +85,4 @@ void MessagesList::retranslate() {
     friends_->setAccessibleName(friends_->text());
     if (friendsOnline_ >= 0) setFriendsOnline(friendsOnline_);
     heading_->setText(QCoreApplication::translate("MessagesList", "label.directMessages"));
-}
-
-void MessagesList::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }

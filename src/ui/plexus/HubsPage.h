@@ -96,9 +96,6 @@ signals:
     /** @brief A joined hub's menu opens: its ranks may be wanted. */
     void headerMenuOpened(const QString& hubKey);
 
-protected:
-    void changeEvent(QEvent* event) override;
-
 private:
     void rebuild();
 

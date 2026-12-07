@@ -1,4 +1,5 @@
 #include "ApoptosisStep.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 
 #include "src/ui/base/Icons.h"
@@ -141,6 +142,8 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : StepCard(kMinWidth, kMaxWidth, p
     });
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void ApoptosisStep::setUp(Occasion occasion, int step, int steps, bool armed, const QString& username, bool askPassword) {
@@ -232,9 +235,4 @@ void ApoptosisStep::retranslate() {
     written_->setText(tr("label.written"));
     finish_->setText(tr("button.finish"));
     if (own_) codeBox_->setText(tr("label.ownChosen"));
-}
-
-void ApoptosisStep::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }

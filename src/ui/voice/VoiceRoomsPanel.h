@@ -80,7 +80,6 @@ signals:
     void watchRequested(quint64 roomId);
 
 protected:
-    void changeEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
 
 private:

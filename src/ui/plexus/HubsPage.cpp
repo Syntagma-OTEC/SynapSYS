@@ -5,6 +5,7 @@
  */
 
 #include "HubsPage.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/DisplayPrefs.h"
 #include "src/theme/ThemeColors.h"
@@ -119,6 +120,8 @@ HubsPage::HubsPage(QWidget* parent) : QFrame(parent) {
 
     connect(&synapsys::theme::ThemeColors::instance(), &synapsys::theme::ThemeColors::changed, this, &HubsPage::rebuild);
     rebuild();
+
+    synapsys::ui::onLanguageChange(this, [this] { rebuild(); });
 }
 
 void HubsPage::setHubs(const QString& serverName, const QVector<Hub>& joined, const QVector<Hub>& others) {
@@ -138,11 +141,6 @@ void HubsPage::setChosen(const QString& hubKey, const QString& channelId) {
     chosenChannel_ = channelId;
     QStandardItem* item = itemOf(hubKey, channelId);
     tree_->setActiveRow(item ? item->index() : QModelIndex());
-}
-
-void HubsPage::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) rebuild();
-    QFrame::changeEvent(event);
 }
 
 void HubsPage::fillTree() {

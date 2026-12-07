@@ -1,4 +1,5 @@
 #include "RecoveryForm.h"
+#include "src/ui/base/LanguageChange.h"
 #include "LoginFields.h"
 
 #include "src/ui/base/widgets/Chip.h"
@@ -146,6 +147,8 @@ RecoveryForm::RecoveryForm(QWidget* parent) : QWidget(parent) {
     connect(back_, &QPushButton::clicked, this, &RecoveryForm::cancelled);
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void RecoveryForm::setServerName(const QString& serverName) {
@@ -245,9 +248,4 @@ void RecoveryForm::retranslate() {
 
     submit_->setText(tr("label.recoverButton"));
     back_->setText(tr("button.backToSignIn"));
-}
-
-void RecoveryForm::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }

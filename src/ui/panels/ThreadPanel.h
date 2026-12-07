@@ -54,10 +54,6 @@ signals:
     /** @brief The menu button was clicked. */
     void menuRequested();
 
-protected:
-    /** @brief Re-reads the header after a language switch. */
-    void changeEvent(QEvent* event) override;
-
 private:
     ThreadPanelHeader* header_ = nullptr;
     QToolButton*       menu_   = nullptr;

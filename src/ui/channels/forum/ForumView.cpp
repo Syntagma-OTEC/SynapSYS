@@ -1,4 +1,5 @@
 #include "ForumView.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 #include "src/theme/DisplayPrefs.h"
 
@@ -397,6 +398,8 @@ ForumView::ForumView(QWidget* parent) : QFrame(parent) {
 
     retranslate();
     setTags({});
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void ForumView::setTags(const QVector<QPair<QString, QString>>& tags) {
@@ -493,11 +496,6 @@ void ForumView::setProblem(const QString& words) {
 
 int ForumView::shownCount() const {
     return model_->rowCount();
-}
-
-void ForumView::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }
 
 void ForumView::retranslate() {

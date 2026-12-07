@@ -56,7 +56,7 @@ void PlexusPeopleController::onRefused(const QString& tag, const QString& error)
         it = network::peer::tagOf(it.key()) == tag ? asked_.erase(it) : std::next(it);
     const int n = std::min(refusals_.value(tag) + 1, 8);
     refusals_.insert(tag, n);
-    const qint64 wait = std::min<qint64>(qint64(kFirstBackoffMs) << (n - 1), kMaxBackoffMs);
+    const qint64 wait = kRefused.after(n);
     if (!again_->isActive() || again_->remainingTime() > wait) again_->start(static_cast<int>(wait));
 }
 

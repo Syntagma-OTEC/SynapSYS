@@ -1,4 +1,5 @@
 #include "RoomSharePanel.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "StreamGrid.h"
 #include "VoicePainting.h"
@@ -137,15 +138,12 @@ RoomSharePanel::RoomSharePanel(QWidget* parent) : QFrame(parent) {
     column->addWidget(grid_, 1);
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void RoomSharePanel::retranslate() {
     back_->setText(tr("button.roomShareBack"));
-}
-
-void RoomSharePanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }
 
 void RoomSharePanel::setFrames(synapsys::voice::VideoFrames* frames) {

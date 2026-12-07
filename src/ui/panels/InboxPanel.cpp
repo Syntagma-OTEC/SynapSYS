@@ -5,6 +5,7 @@
  */
 
 #include "InboxPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "SavedPanel.h"
 
 #include "src/theme/ThemeColors.h"
@@ -116,6 +117,8 @@ InboxPanel::InboxPanel(QWidget* parent)
     setFilter(Filter::You);
     tabs_->button(static_cast<int>(Tab::Mentions))->setChecked(true);
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 InboxPanel::Tab InboxPanel::tab() const {
@@ -195,9 +198,4 @@ void InboxPanel::retranslate() {
     for (int i = 0; i < 4; ++i) filter_->setItemText(i, text(filters[i]));
     setNewCount(newCount_);
     setSavedCount(savedCount_);
-}
-
-void InboxPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    PagedListPanel::changeEvent(event);
 }

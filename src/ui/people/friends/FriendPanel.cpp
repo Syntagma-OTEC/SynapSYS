@@ -5,6 +5,7 @@
  */
 
 #include "FriendPanel.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/theme/ThemeColors.h"
 #include "src/theme/WallpaperSurface.h"
@@ -170,6 +171,8 @@ FriendPanel::FriendPanel(QWidget* parent) : QFrame(parent) {
     v->addWidget(foot_);
 
     refresh();
+
+    synapsys::ui::onLanguageChange(this, [this] { refresh(); });
 }
 
 void FriendPanel::setFriend(const Friend& f, const Look& look, const QStringList& hubs) {
@@ -286,9 +289,4 @@ QStringList FriendPanel::texts() const {
     if (!compare_->isHidden()) out << compare_->text();
     out << remove_->text() << block_->text() << foot_->text();
     return out;
-}
-
-void FriendPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) refresh();
-    QFrame::changeEvent(event);
 }

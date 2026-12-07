@@ -177,7 +177,7 @@ namespace synapsys::network {
         /** @brief A head no longer waits: proven, the head held now, or kept as a contradiction. @return Whether it waited. */
         bool settle(const keylog::SignedHead& head);
 
-        /** @brief A check of @p head failed: counted, and not asked again before keylog::retryDelayMs() is over. */
+        /** @brief A check of @p head failed: counted, and not asked again before keylog::kRetry is over. */
         void noteFailure(const keylog::SignedHead& head, qint64 nowMs);
 
         /** @brief Every head waiting is asked about at once (a new connection, the start). */

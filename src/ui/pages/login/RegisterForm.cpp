@@ -1,4 +1,5 @@
 #include "RegisterForm.h"
+#include "src/ui/base/LanguageChange.h"
 #include "LoginFields.h"
 
 #include "src/ui/base/widgets/PasswordChecklist.h"
@@ -72,6 +73,8 @@ RegisterForm::RegisterForm(QWidget* parent) : QWidget(parent) {
 
     retranslate();
     updateSubmit();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void RegisterForm::updateSubmit() {
@@ -120,9 +123,4 @@ void RegisterForm::retranslate() {
     inviteLabel_->setText(tr("label.inviteCodeInput"));
     submit_->setText(tr("label.registerButton"));
     back_->setText(tr("button.backToSignIn"));
-}
-
-void RegisterForm::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }

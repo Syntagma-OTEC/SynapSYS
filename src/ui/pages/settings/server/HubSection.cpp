@@ -5,6 +5,7 @@
  */
 
 #include "HubSection.h"
+#include "src/ui/base/LanguageChange.h"
 
 #include "src/store/PlexusPeersStore.h"
 #include "src/shared/SecureProtocol.h"
@@ -105,7 +106,13 @@ HubSection::HubSection(QWidget* parent) : SettingsSection(parent) {
     f->addWidget(footerCommands_, 1);
     v->addWidget(footer);
 
-    changeEvent(nullptr);
+    const auto words = [this] {
+        footerLead_->setText(tr("label.hubConsole"));
+        footerCommands_->setText(QStringLiteral("/plexus hub list | new | invite | accept | decline | leave | remove-server | close | channel | role | kick"
+                                                " | ban | status"));
+    };
+    words();
+    synapsys::ui::onLanguageChange(this, [this, words] { words(); rebuild(); });
 }
 
 HubNewDialog* HubSection::newDialog() const {
@@ -162,16 +169,6 @@ int HubSection::count() const {
 void HubSection::showEvent(QShowEvent* event) {
     QWidget::showEvent(event);
     if (allowed_ && stale_) fetch();
-}
-
-void HubSection::changeEvent(QEvent* event) {
-    if (!event || event->type() == QEvent::LanguageChange) {
-        footerLead_->setText(tr("label.hubConsole"));
-        footerCommands_->setText(QStringLiteral("/plexus hub list | new | invite | accept | decline | leave | remove-server | close | channel | role | kick"
-                                                " | ban | status"));
-        if (event) rebuild();
-    }
-    if (event) QWidget::changeEvent(event);
 }
 
 void HubSection::onConnectionEnded() {

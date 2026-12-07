@@ -5,6 +5,7 @@
  */
 
 #include "SavedPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/ThemeColors.h"
@@ -143,6 +144,8 @@ SavedPanel::SavedPanel(QWidget* parent) : QWidget(parent) {
 
     retranslate();
     setItems({});
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void SavedPanel::setItems(const QVector<Item>& items) {
@@ -195,9 +198,4 @@ bool SavedPanel::eventFilter(QObject* watched, QEvent* event) {
 void SavedPanel::retranslate() {
     empty_->setWords(QString(), text("label.savedEmpty"));
     list_->viewport()->update();
-}
-
-void SavedPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QWidget::changeEvent(event);
 }

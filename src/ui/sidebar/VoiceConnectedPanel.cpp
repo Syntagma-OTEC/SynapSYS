@@ -1,4 +1,5 @@
 #include "VoiceConnectedPanel.h"
+#include "src/ui/base/LanguageChange.h"
 #include "src/theme/Typography.h"
 
 #include "src/theme/DisplayPrefs.h"
@@ -51,6 +52,8 @@ VoiceConnectedPanel::VoiceConnectedPanel(QWidget* parent) : QFrame(parent) {
     connect(share_, &QToolButton::clicked, this, &VoiceConnectedPanel::shareRequested);
 
     retranslate();
+
+    synapsys::ui::onLanguageChange(this, [this] { retranslate(); });
 }
 
 void VoiceConnectedPanel::retranslate() {
@@ -60,11 +63,6 @@ void VoiceConnectedPanel::retranslate() {
     share_->setToolTip(shareTip_.isEmpty() ? shareName : synapsys::ui::plainToolTip(shareTip_));  // It may hold a name.
     share_->setAccessibleName(shareName);
     update();
-}
-
-void VoiceConnectedPanel::changeEvent(QEvent* event) {
-    if (event->type() == QEvent::LanguageChange) retranslate();
-    QFrame::changeEvent(event);
 }
 
 void VoiceConnectedPanel::setCall(Status status, const QString& where, int roundTripMs) {

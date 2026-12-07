@@ -98,9 +98,6 @@ namespace synapsys::ui {
         /** @brief Closes the page on Esc, when nothing inside it took the key. */
         void keyPressEvent(QKeyEvent* event) override;
 
-        /** @brief Retranslates the frame, then calls retranslate(). */
-        void changeEvent(QEvent* event) override;
-
         /** @brief Narrower margins in a narrow or short window. A page that overrides it calls it first. */
         void resizeEvent(QResizeEvent* event) override;
 

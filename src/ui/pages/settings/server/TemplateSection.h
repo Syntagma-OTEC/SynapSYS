@@ -87,7 +87,6 @@ signals:
 
 protected:
     void showEvent(QShowEvent* event) override;
-    void changeEvent(QEvent* event) override;
 
     /** @brief Moves the preview's chips under their names in a narrow section, and back beside them. */
     void resizeEvent(QResizeEvent* event) override;

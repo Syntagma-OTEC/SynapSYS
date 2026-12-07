@@ -65,9 +65,6 @@ protected:
     /** @brief A right click asks for the choice of presence. */
     void contextMenuEvent(QContextMenuEvent* event) override;
 
-    /** @brief Re-reads the presence text and the button's tooltip after a language switch. */
-    void changeEvent(QEvent* event) override;
-
     /** @brief Keeps the button at the right end. */
     void resizeEvent(QResizeEvent* event) override;
 
