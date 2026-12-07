@@ -363,6 +363,17 @@ private slots:
         QVERIFY(ok.isEmpty());
     }
 
+    void disconnectingWipesTheLegacyCredentials() {
+        REQUIRE_SERVER();
+
+        synapsys::network::SignIn& signIn = socket_->signIn();
+        signIn.pendingLegacyCredential_ = QStringLiteral("pending");
+        signIn.sessionLegacyCredential_ = QStringLiteral("session");
+        socket_->disconnectFromServer();
+        QVERIFY(signIn.pendingLegacyCredential_.isEmpty());
+        QVERIFY(signIn.sessionLegacyCredential_.isEmpty());
+    }
+
     void freshCodesReplaceTheOldOnes() {
         REQUIRE_SERVER();
 

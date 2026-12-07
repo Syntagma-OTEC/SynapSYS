@@ -218,6 +218,7 @@ void SignIn::forgetSession() {
     // Wiped rather than cleared: the credential is password-equivalent on
     // this server, and clear() leaves the old buffer readable.
     wipeOwned(sessionPasswordHash_);
+    wipeOwned(sessionLegacyCredential_);
     wipeOwned(sessionResumeToken_);
     sessionUsername_.clear();
     sessionLoginSalt_.clear();
@@ -226,6 +227,7 @@ void SignIn::forgetSession() {
 void SignIn::wipe() {
     wipeOwned(pendingPassword_);
     wipeOwned(pendingCredential_);
+    wipeOwned(pendingLegacyCredential_);
     wipeOwned(pendingResumeToken_);
     wipeOwned(issuedResumeToken_);
     wipeOwned(pendingNewCredential_);
