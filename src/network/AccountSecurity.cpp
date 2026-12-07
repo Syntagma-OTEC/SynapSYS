@@ -96,10 +96,10 @@ void AccountSecurity::onLoginAnswer(const QJsonObject& login, bool success) {
     // Logged in with the password, to an account the server says has no
     // recovery key: issued anew once the DM identity is up, under the
     // credential just sent.
-    const bool typed = socket_.pendingByPassword_;
+    const bool typed = socket_.signIn_.pendingByPassword_;
     const bool mustChange = User::fromJsonObject(login.value("user").toObject()).mustChangePassword();
     wipeOwned(recoveryCredential_);
-    if (success && typed && login.value("recoveryUnset").toBool() && !mustChange) recoveryCredential_ = socket_.pendingCredential_;
+    if (success && typed && login.value("recoveryUnset").toBool() && !mustChange) recoveryCredential_ = socket_.signIn_.pendingCredential_;
     if (!success) return;
 
     // Whether this device erases its copy of the account, now, before any of
@@ -113,13 +113,13 @@ void AccountSecurity::onLoginAnswer(const QJsonObject& login, bool success) {
     if (socket_.reconnecting_) return;
     wipeOwned(apoptosisCredential_);
     if (typed && apoptosisState_.value("state").toString() == QLatin1String("none") && !mustChange)
-        apoptosisCredential_ = socket_.pendingCredential_;
+        apoptosisCredential_ = socket_.signIn_.pendingCredential_;
 }
 
 void AccountSecurity::addFirstLoginCode(QJsonObject& login) const {
     // A new account's code, chosen before it could sign in, goes with its first login.
     if (!firstLoginCode_.credential.isEmpty() && firstLoginCode_.server == socket_.currentServerIdentityKey()
-        && firstLoginCode_.username == socket_.pendingUsername.trimmed().toCaseFolded()) {
+        && firstLoginCode_.username == socket_.signIn_.pendingUsername.trimmed().toCaseFolded()) {
         login["apoptosis"] = firstLoginCode_.credential;
         login["apoptosisOwn"] = firstLoginCode_.own;
     }
@@ -176,7 +176,7 @@ void AccountSecurity::onLoginApoptosis(const QJsonObject& login) {
     // Only a sign-in typed on this device can have been made with the code:
     // on a resumed one these would be a server's word for something that
     // cannot have happened, and they erase, so they are not taken.
-    const bool typed = socket_.pendingByPassword_;
+    const bool typed = socket_.signIn_.pendingByPassword_;
     accountErased_ = typed && login.value("erased").toInt() == 1;
 
     const QJsonObject user = login.value("user").toObject();
@@ -270,7 +270,7 @@ void AccountSecurity::sendApoptosisSet(const QString& current, const QString& co
 
     QJsonObject obj;
     obj["current"] = held;
-    socket_.withLegacy(obj, QStringLiteral("current"), held);
+    socket_.signIn_.withLegacy(obj, QStringLiteral("current"), held);
     obj["code"]    = code;
     obj["own"]     = own;
     socket_.awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
@@ -284,7 +284,7 @@ void AccountSecurity::sendApoptosisRemove(const QString& current) {
     }
 
     QJsonObject obj{ {"current", current} };
-    socket_.withLegacy(obj, QStringLiteral("current"), current);
+    socket_.signIn_.withLegacy(obj, QStringLiteral("current"), current);
     socket_.awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
     socket_.sendSecureRequest(MAGIC_APOPTOSIS_REMOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
@@ -306,7 +306,7 @@ void AccountSecurity::runCodeWork(const QString& currentHash, Work work, Done do
     const quint64 generation = socket_.connectionGeneration_;
     auto* watcher = new QFutureWatcher<Made>(this);
     // The old credential for it, taken now: credentialsFor() forgets it once its answer is handed on.
-    auto legacy = std::make_shared<QString>(socket_.legacyFor_.value(currentHash));
+    auto legacy = std::make_shared<QString>(socket_.signIn_.legacyFor_.value(currentHash));
     connect(watcher, &QFutureWatcher<Made>::finished, this, [this, watcher, generation, legacy, done] {
         Made made = watcher->future().takeResult();
         watcher->deleteLater();
@@ -426,7 +426,7 @@ void AccountSecurity::sendAccountDelete(const QString& currentHash, bool removeM
 
     QJsonObject obj;
     obj["current"]        = currentHash;
-    socket_.withLegacy(obj, QStringLiteral("current"), currentHash);
+    socket_.signIn_.withLegacy(obj, QStringLiteral("current"), currentHash);
     obj["removeMessages"] = removeMessages;
     obj["removeMetadata"] = removeMetadata;
     socket_.sendSecureRequest(MAGIC_ACCOUNT_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));

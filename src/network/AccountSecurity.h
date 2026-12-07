@@ -107,6 +107,7 @@ namespace synapsys::network {
 
     private:
         friend class SocketManager;
+        friend class SignIn;
 
         /** @brief A registration's codes, phrase and salt, handed on once the server has made the account. */
         void holdRegistration(const QStringList& codes, const QJsonArray& verifiers, const QStringList& mnemonic, const QString& salt);

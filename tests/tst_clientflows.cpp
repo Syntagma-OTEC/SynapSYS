@@ -61,7 +61,7 @@ class TestClientFlows : public QObject {
     QString credentialOf(const QString& password) {
         QString out;
         bool done = false;
-        socket_->credentialsFor({ password }, socket_, [&](const QStringList& credentials) { out = credentials.value(0); done = true; });
+        socket_->signIn().credentialsFor({ password }, socket_, [&](const QStringList& credentials) { out = credentials.value(0); done = true; });
         if (!QTest::qWaitFor([&] { return done; }, 15000)) qWarning() << "no credential came";
         return out;
     }
@@ -115,8 +115,8 @@ private:
     bool recoverWithCode(const QString& code, const QString& newPassword) {
         QSignalSpy ok(messages_, &MessageController::recoverySuccessful);
         QSignalSpy failed(messages_, &MessageController::recoveryFailed);
-        socket_->sendBackupCodeRecovery(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
-                                accountId_, code, newPassword);
+        socket_->signIn().sendBackupCodeRecovery(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                                 accountId_, code, newPassword);
 
         QElapsedTimer clock;
         clock.start();
@@ -294,8 +294,8 @@ private slots:
 
         const QString expected = synapsys::auth::loginCredential(password_, storedSalt(), socket_->currentServerIdentityKey());
         // Not held for the session: it logs back in with the token it was handed.
-        QVERIFY(socket_->sessionCredential().isEmpty());
-        QVERIFY(synapsys::auth::isResumeToken(socket_->sessionResumeToken()));
+        QVERIFY(socket_->signIn().sessionCredential().isEmpty());
+        QVERIFY(synapsys::auth::isResumeToken(socket_->signIn().sessionResumeToken()));
         // The session can derive it again for the checks it makes on the password.
         QCOMPARE(credentialOf(password_), expected);
         // Not trimmed anywhere: the same password without its spaces is another.
@@ -318,8 +318,8 @@ private slots:
         socket_->connectWithCredential(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
                                        name_, credential);
         QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
-        QVERIFY(socket_->sessionCredential().isEmpty());
-        QVERIFY(synapsys::auth::isResumeToken(socket_->sessionResumeToken()));
+        QVERIFY(socket_->signIn().sessionCredential().isEmpty());
+        QVERIFY(synapsys::auth::isResumeToken(socket_->signIn().sessionResumeToken()));
     }
 
     void aRememberedTokenLogsInWithoutThePasswordAndMovesOn() {
@@ -327,7 +327,7 @@ private slots:
 
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        const QString token = socket_->sessionResumeToken();
+        const QString token = socket_->signIn().sessionResumeToken();
         QVERIFY(synapsys::auth::isResumeToken(token));
 
         QSignalSpy ok(messages_, &MessageController::loginSuccessful);
@@ -336,10 +336,10 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
 
         // Handed the next one, which is what is kept from now on.
-        const QString next = socket_->sessionResumeToken();
+        const QString next = socket_->signIn().sessionResumeToken();
         QVERIFY(synapsys::auth::isResumeToken(next));
         QVERIFY(next != token);
-        QVERIFY(socket_->sessionCredential().isEmpty());
+        QVERIFY(socket_->signIn().sessionCredential().isEmpty());
     }
 
     void signingOutEndsTheTokens() {
@@ -347,7 +347,7 @@ private slots:
 
         QString why;
         QVERIFY2(login(name_, password_, &why), qPrintable(why));
-        const QString token = socket_->sessionResumeToken();
+        const QString token = socket_->signIn().sessionResumeToken();
         QVERIFY(synapsys::auth::isResumeToken(token));
 
         // Told, the server ends the chain: the last token logs nobody back in.
@@ -396,8 +396,8 @@ private slots:
         // The code recovery before this spent the phrase as well.
         QSignalSpy spentOk(messages_, &MessageController::recoverySuccessful);
         QSignalSpy spent(messages_, &MessageController::recoveryFailed);
-        socket_->sendSeedPhraseRecoveryRequest(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
-                                               accountId_, phrase_, QStringLiteral("never set by the old phrase"));
+        socket_->signIn().sendSeedPhraseRecoveryRequest(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                                        accountId_, phrase_, QStringLiteral("never set by the old phrase"));
         QTRY_VERIFY_WITH_TIMEOUT(!spentOk.isEmpty() || !spent.isEmpty(), 20000);
         QVERIFY(spentOk.isEmpty());
 
@@ -428,8 +428,8 @@ private slots:
         QSignalSpy ok(messages_, &MessageController::recoverySuccessful);
         QSignalSpy failed(messages_, &MessageController::recoveryFailed);
         const QString recovered = QStringLiteral("recovered by the phrase");
-        socket_->sendSeedPhraseRecoveryRequest(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
-                                       accountId_, phrase_, recovered);
+        socket_->signIn().sendSeedPhraseRecoveryRequest(QString::fromLatin1(kServerId), QStringLiteral("127.0.0.1"), server_.port(),
+                                                        accountId_, phrase_, recovered);
         QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty() || !failed.isEmpty(), 20000);
         QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().at(0).toString()));
 

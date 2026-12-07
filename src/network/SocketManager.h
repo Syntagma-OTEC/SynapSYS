@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include <functional>
 #include <optional>
 
 #include <QTcpSocket>
@@ -26,6 +25,7 @@
 #include "src/network/EndpointResolver.h"
 #include "src/network/AccountSecurity.h"
 #include "src/network/MailboxAcks.h"
+#include "src/network/SignIn.h"
 #include "src/model/Backoff.h"
 #include "src/store/ServerTrustStore.h"
 #include "src/crypto/DmRatchet.h"
@@ -34,9 +34,6 @@ using synapsys::controller::MessageController;
 using synapsys::network::SecureLayer;
 using synapsys::network::ServerTrustStore;
 using synapsys::model::Message;
-
-class TestClientFlows;
-namespace synapsys::controller { class AuthController; }
 
 namespace synapsys::network {
 
@@ -60,29 +57,8 @@ namespace synapsys::network {
         /** @brief Closes the socket and wipes the session keys. */
         ~SocketManager();
 
-        /**
-         * @brief The credential this session logged in with, for remembering the login.
-         *
-         * While a login is being answered, the one it was made with, so that
-         * it does not matter which hears of the answer first.
-         *
-         * @return It, or an empty string when there is none.
-         */
-        QString sessionCredential() const { return pendingCredential_.isEmpty() ? sessionPasswordHash_ : pendingCredential_; }
-
-        /**
-         * @brief The token this session logs back in with, for remembering the login.
-         *
-         * Each login hands out the next one, so a remembered login keeps the
-         * newest. While a login is being answered, the one it handed out, so
-         * that it does not matter which hears of the answer first.
-         *
-         * @return It, or an empty string when the server hands out none.
-         */
-        QString sessionResumeToken() const { return issuedResumeToken_.isEmpty() ? sessionResumeToken_ : issuedResumeToken_; }
-
-        /** @brief Whether the last login refused was refused for the moment only. */
-        bool lastLoginRefusalPasses() const { return lastLoginRefusalPasses_; }
+        /** @return The sign-in: pending and session credentials, recoveries, credentialsFor(). */
+        SignIn& signIn() { return signIn_; }
 
         /** @brief Holds the frames received, in order, or lets them go on. */
         void holdFrames(bool hold);
@@ -165,22 +141,6 @@ namespace synapsys::network {
 
         /** @return The account's codes, recovery phrase, deletion and Apoptosis Code. */
         AccountSecurity& account() { return account_; }
-
-        /** @brief Sends a backup-code recovery request. */
-        void sendBackupCodeRecovery(
-            const QString& serverId, const QString& host, quint16 port,
-            const QString& accountId,
-            const QString& code,
-            const QString& newPassword
-        );
-
-        /** @brief Starts seed-phrase recovery by asking for a challenge. */
-        void sendSeedPhraseRecoveryRequest(
-            const QString& serverId, const QString& host, quint16 port,
-            const QString& accountId,
-            const QStringList& phrase,
-            const QString& newPassword
-        );
 
         /** @brief Sends a request of Server Settings › Plexus. */
         void sendPlexusRequest(quint32 magic, const QJsonObject& body);
@@ -385,17 +345,8 @@ namespace synapsys::network {
         void reconnectRefused();
 
     private:
-        // Only AuthController turns a password into a credential (the test of the derivation aside).
-        friend class synapsys::controller::AuthController;
-        friend class ::TestClientFlows;
         friend class AccountSecurity;
-
-        /** @brief Each password's login credential, derived on a worker (Argon2id); @p done on @p context's thread, wiped after. */
-        void credentialsFor(const QStringList& passwords, QObject* context,
-                            std::function<void(QStringList)> done) const;
-
-        /** @brief Sends a registration request. */
-        void sendRegister(const QString& username, const QString& password);
+        friend class SignIn;
 
         /** @brief Completes the handshake once the server is known and trusted: requests may flow, and the pending action is taken. */
         void finishHandshake();
@@ -412,15 +363,6 @@ namespace synapsys::network {
 
         /** @brief Ends a retry the server answered with a refusal. */
         void onReconnectLoginFailed(const QString& error);
-
-        /** @brief Derives the credential from the salt the server answered with, and logs in. */
-        void onLoginSalt(const QByteArray& plain);
-
-        /** @brief Asks for the account's login salt, and with it whether a proof of work is wanted. */
-        void askLoginSalt();
-
-        /** @brief Overwrites and empties every pending password, credential and code. */
-        void wipePendingSecrets();
 
         /** @brief Closes and forgets the socket, leaving the retry state alone. */
         void teardownSocket();
@@ -464,38 +406,6 @@ namespace synapsys::network {
         /** @brief Fires the next retry after its backoff. */
         QTimer* reconnectTimer_   = nullptr;
 
-        /**
-         * @brief The account name a retry logs back in with.
-         *
-         * Zeroed the moment retrying is disarmed.
-         */
-        QString sessionUsername_;
-
-        /**
-         * @brief The password hash a retry logs back in with.
-         *
-         * A password equivalent held for the life of the session, which is what
-         * reconnecting without prompting costs, on a server that hands out no
-         * resume tokens. Zeroed along with the username.
-         */
-        QString sessionPasswordHash_;
-
-        /** @brief The credential from before protocol 53 for the same password, while the account still needs it. */
-        QString sessionLegacyCredential_;
-
-        /** @brief Whether the account keeps a password or code from before protocol 53, as its login said. */
-        bool sessionLegacy_ = false;
-
-        /**
-         * @brief The credential from before protocol 53 for each credential credentialsFor() made, while sessionLegacy_.
-         *
-         * Taken out, and wiped, by withLegacy() as each goes out.
-         */
-        mutable QHash<QString, QString> legacyFor_;
-
-        /** @brief Adds @p field + "Legacy" to @p request, if @p credential has one in legacyFor_. */
-        void withLegacy(QJsonObject& request, const QString& field, const QString& credential);
-
         /** @brief How many retries are made before giving up. */
         static constexpr int kMaxReconnectAttempts = 5;
 
@@ -508,24 +418,6 @@ namespace synapsys::network {
         /** @brief How long a connected server may stay silent before the sign-in is through. */
         static constexpr int kSetupSilenceMs = 30000;
 
-        /** @brief Account being recovered, held until the handshake completes. */
-        QString pendingBackupAccountId;
-
-        /** @brief Backup code supplied for that recovery. */
-        QString pendingBackupCode;
-
-        /** @brief New password for that recovery, as typed, until the handshake completes. */
-        QString pendingBackupNewPassword;
-
-        /** @brief Account being recovered by seed phrase. */
-        QString    pendingRecoveryAccountId;
-
-        /** @brief New password for the seed-phrase recovery, as typed, until the challenge arrives. */
-        QString    pendingRecoveryNewPassword;
-
-        /** @brief The phrase to derive the recovery key from once the challenge brings its salt. */
-        QStringList pendingRecoveryPhrase;
-
         /** @brief What to do once the handshake completes. */
         PostHandshakeAction pendingAction = PostHandshakeAction::None;
 
@@ -534,27 +426,6 @@ namespace synapsys::network {
 
         /** @brief True once the server is known and trusted, and requests may flow. */
         bool handshakeCompleted = false;
-
-        /** @brief Account name held until the handshake completes. */
-        QString pendingUsername;
-
-        /** @brief The password as typed, held until it has been turned into a credential. */
-        QString pendingPassword_;
-
-        /** @brief The credential of the login in flight, kept until it is answered. */
-        QString pendingCredential_;
-
-        /** @brief The credential from before protocol 53 that goes with it, while the account may need it; else empty. */
-        QString pendingLegacyCredential_;
-
-        /** @brief How often this login was sent back for a proof of work; it gives up after two. */
-        int powRetries_ = 0;
-
-        /** @brief The resume token the login in flight logs in with. */
-        QString pendingResumeToken_;
-
-        /** @brief The resume token the answer to the login in flight handed out. */
-        QString issuedResumeToken_;
 
         /** @brief The nonce the next DEVICE_HELLO signs: from the login or resume answer, or the last HELLO answer. */
         QByteArray deviceNonce_;
@@ -570,34 +441,6 @@ namespace synapsys::network {
 
         /** @brief Puts a DM peer into a fetch as userId (+ server and knownSize for a linked server's person). */
         bool addressFetch(QJsonObject& obj, const QString& peerKey) const;
-
-        /** @brief Whether the login in flight was made with the password, not a token or a kept credential. */
-        bool pendingByPassword_ = false;
-
-        /** @brief Checks the account a successful login names against the one known for the user. */
-        bool acceptLoginAccount(const QJsonObject& login);
-
-        /** @brief Signs the recovery challenge with the phrase, on a worker, and sends the answer. */
-        void answerRecoveryChallenge(const QJsonObject& challengeObj);
-
-        /** @brief Derives the backup-code recovery request on a worker and sends it. */
-        void prepareBackupCodeRecovery();
-
-        /**
-         * @brief Checks the account a successful registration names.
-         *
-         * Refuses (ends the connection, answers the registration with
-         * ACCOUNT_CHANGED) an account id this device already keeps a vault or
-         * a record for, or a name other than the one asked for; remembers it
-         * otherwise. Anything but a success passes through.
-         *
-         * @param plain The registration's answer.
-         * @return false if the registration was refused.
-         */
-        bool acceptRegisteredAccount(const QByteArray& plain);
-
-        /** @brief Ends the connection and answers the login with a refusal. @return false, for the caller to return. */
-        bool refuseLoginAccount(const QString& code);
 
         /**
          * @brief Ends a connection that failed before its session began.
@@ -617,33 +460,6 @@ namespace synapsys::network {
 
         /** @brief The answers of answersAskedOnly() a request on this connection waits for. */
         QSet<quint32> awaitedAnswers_;
-
-        /** @brief See lastLoginRefusalPasses(). */
-        bool lastLoginRefusalPasses_ = false;
-
-        /** @return Whether @p error is a refusal that passes; see lastLoginRefusalPasses(). */
-        static bool refusalPasses(const QString& error);
-
-        /**
-         * @brief The resume token a retry logs back in with.
-         *
-         * Single-use, and worth nothing once its chain is ended. Held instead
-         * of the credential when the server hands them out. Zeroed the moment
-         * retrying is disarmed.
-         */
-        QString sessionResumeToken_;
-
-        /** @brief The login salt of the login in flight. */
-        QString pendingLoginSalt_;
-
-        /** @brief The account's login salt, from its login, for credentialsFor(). */
-        QString sessionLoginSalt_;
-
-        /** @brief A new credential sent with a password change, kept until it is accepted. */
-        QString pendingNewCredential_;
-
-        /** @brief Invite code held until the handshake completes. */
-        QString pendingInviteCode;
 
         /** @brief Host of the current or most recent connection. */
         QString currentHost;
@@ -700,9 +516,6 @@ namespace synapsys::network {
          * dropped instead of being handed on as if the next connection sent them.
          */
         quint64 connectionGeneration_ = 0;
-
-        /** @brief A seed-phrase recovery request went out on this connection and its challenge is awaited. */
-        bool awaitingRecoveryChallenge_ = false;
 
         /** @brief A drain is already posted; do not post a second. */
         bool drainScheduled_ = false;
@@ -762,6 +575,7 @@ namespace synapsys::network {
 
         /** @brief Where decrypted frames are delivered. */
         MessageController* messageController;
+        SignIn signIn_{ *this, messageController };
         AccountSecurity account_{ *this, messageController };
     };
 }

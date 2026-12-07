@@ -156,7 +156,7 @@ void AuthController::connectSignals() {
             emit backupCodeRecoverySubmitted(accountId, code, newSecret);
 
             // The credential is derived once the server has proved which one it is.
-            socketManager_->sendBackupCodeRecovery(server.id, server.host, server.port, accountId, code, newPassword);
+            socketManager_->signIn().sendBackupCodeRecovery(server.id, server.host, server.port, accountId, code, newPassword);
         });
 
     connect(page_->recoveryForm(), &RecoveryForm::seedPhraseRecoveryRequested,
@@ -167,8 +167,8 @@ void AuthController::connectSignals() {
             if (!selectedServer(server)) return;
 
             emit seedPhraseRecoverySubmitted(accountId);
-            socketManager_->sendSeedPhraseRecoveryRequest(server.id, server.host, server.port,
-                                                          accountId, phrase, newPassword);
+            socketManager_->signIn().sendSeedPhraseRecoveryRequest(server.id, server.host, server.port,
+                                                                   accountId, phrase, newPassword);
         });
 
     connect(messageController_, &MessageController::loginSuccessful,
@@ -213,7 +213,7 @@ void AuthController::connectSignals() {
     connect(messageController_, &MessageController::loginFailed,
         this, [this](const QString&) {
             // Kept through a refusal that passes: what it holds is still good.
-            if (pending_.remember && !socketManager_->lastLoginRefusalPasses()) {
+            if (pending_.remember && !socketManager_->signIn().lastLoginRefusalPasses()) {
                 clearRememberedCredentials(pending_.serverId);
             }
 
@@ -391,7 +391,7 @@ void AuthController::openRecovery() {
 }
 
 void AuthController::credentialsFor(const QStringList& passwords, QObject* context, std::function<void(QStringList)> done) const {
-    socketManager_->credentialsFor(passwords, context, std::move(done));
+    socketManager_->signIn().credentialsFor(passwords, context, std::move(done));
 }
 
 bool AuthController::connected() const {
@@ -440,7 +440,7 @@ QByteArray AuthController::confirmRememberedLogin(const QString& accountId) {
     // asked to be remembered now, a new one, wrapped once the vault is open.
     // With the app lock on there is no such key: the next start asks for the
     // password, and a wrap left from before the lock goes.
-    const QString token = socketManager_->sessionResumeToken();
+    const QString token = socketManager_->signIn().sessionResumeToken();
     QByteArray deviceKey;
     if (pending_.remember && synapsys::auth::isResumeToken(token)) {
         const bool locked = utils::appLock::enabled(accountId);
@@ -523,7 +523,7 @@ void AuthController::refreshRememberedToken() {
     if (!rememberedSession_) return;
     const QString serverId = sessionServerId_;
 
-    const QString token = socketManager_->sessionResumeToken();
+    const QString token = socketManager_->signIn().sessionResumeToken();
     if (!synapsys::auth::isResumeToken(token)) return;
 
     // Off the UI thread: the store is a string of calls to the system's secret
