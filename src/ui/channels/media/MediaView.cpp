@@ -1,84 +1,25 @@
-#include "MediaView.h"
+#include "MediaPictureStage.h"
+#include "MediaTiles.h"
+#include "MediaReactions.h"
 #include "src/ui/chat/ChannelBar.h"
-#include "src/ui/base/Icons.h"
-#include "src/ui/base/Style.h"
-#include "src/theme/Typography.h"
-#include "src/theme/DisplayPrefs.h"
 
 #include "src/theme/WallpaperSurface.h"
 #include "src/ui/base/widgets/CurrentPageStack.h"
-#include "CoverArt.h"
 #include "src/ui/base/PlainText.h"
-#include "src/ui/chat/UiMessageDelegate.h"
 #include "src/ui/media/ImageViewerDialog.h"
 #include "src/ui/media/VideoPlayerDialog.h"
-#include "src/ui/chat/attachments/FileGlyph.h"
 #include "src/ui/chat/attachments/VideoPlayer.h"
 #include "MediaAlbums.h"
 #include "MediaDock.h"
 #include "src/media/SoundQueue.h"
-#include "src/store/AttachmentImages.h"
 
-#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QListWidget>
-#include <QMouseEvent>
-#include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
-#include <QResizeEvent>
-#include <QScrollBar>
-#include <QStyle>
 #include <QStackedWidget>
-#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
-#include <algorithm>
-#include <functional>
-
-using synapsys::utils::AttachmentImages;
-using synapsys::utils::MessageMarkup::Attachment;
-
 namespace {
-    QString text(const char* key) { return QCoreApplication::translate("MediaView", key); }
-
-    constexpr int kIdRole = Qt::UserRole + 1;
-
-    /** @brief The gallery's tiles: never narrower than this, and as tall as a picture four by three. */
-    constexpr int kTileMinWidth = 170;
-    constexpr int kTileGap = 10;
-
-    /** @brief The strip's tiles, under the viewer: sharing its width, within these. */
-    constexpr int kStripTileMinWidth = 110;
-    constexpr int kStripTileWidth = 220;
-    constexpr int kStripHeight = 92;
-
-    /** @brief A reaction's chip, as messages have them. */
-    constexpr int kChipHeight = 24;
-    constexpr int kChipEmoji = 16;
-
-    /** @brief From this height the viewer has its strip and a link's description; under it they fold away. */
-    constexpr int kRoomyHeight = 520;
-
-    /** @brief The least the view asks for while it has room: about what the viewer needs with those folded away. */
-    constexpr int kShortHeight = 260;
-
-    /** @brief The least height of a picture on the stage, with room and without. */
-    constexpr int kStageMinimum = 120;
-    constexpr int kStageMinimumShort = 60;
-
-    const QLatin1String kPlayIcon(":/icons/assets/icons/media/play.svg");
-    const QLatin1String kPauseIcon(":/icons/assets/icons/pause.svg");
-    const QLatin1String kExternalIcon(":/icons/assets/icons/media/external.svg");
-    const QLatin1String kBackIcon(":/icons/assets/icons/media/back.svg");
-    const QLatin1String kPictureIcon(":/icons/assets/icons/media/picture.svg");
-    const QLatin1String kWaveIcon(":/icons/assets/icons/media/wave.svg");
-    const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
-    const QLatin1String kMoreIcon(":/icons/assets/icons/more.svg");
-
-    using synapsys::ui::token;
-
     QPushButton* outlinedButton(const QString& words, const QString& icon, QWidget* parent) {
         auto* b = new QPushButton(words, parent);
         b->setObjectName(QStringLiteral("mediaOutlined"));
@@ -96,476 +37,7 @@ namespace {
         l->setTextFormat(Qt::PlainText);
         return l;
     }
-
-    /** @return The size a picture of @p a is drawn at to fill @p box, cut to it, or to fit inside it whole. */
-    QSize pictureSize(const Attachment& a, const QSize& box, bool fill) {
-        const QSize natural(std::max(1, a.width), std::max(1, a.height));
-        return natural.scaled(box, fill ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
-    }
 }
-
-/** @brief One picture, shown whole in the room it has, on the stage's dark ground. */
-class MediaPictureStage : public QWidget {
-public:
-    explicit MediaPictureStage(QWidget* parent) : QWidget(parent) {
-        setMinimumHeight(kStageMinimum);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-
-        QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, this, [this](const QString& id) {
-            if (id == picture_.id) update();
-        });
-    }
-
-    void setPicture(const Attachment& picture) {
-        picture_ = picture;
-        update();
-    }
-
-    /** @brief A play mark over the picture, for a video's poster or a sound's cover. */
-    void setPlayMark(bool on) { playMark_ = on; update(); }
-
-    /** @brief The glyph shown with no picture: a picture's, or a sound's. */
-    void setGlyph(const QString& icon) { glyph_ = icon; update(); }
-
-    /** @brief With no picture, its gradient instead of the glyph: a sound's own, by its file. */
-    void setGradientSeed(const QString& seed) { seed_ = seed; update(); }
-
-    /** @brief A sound's stage: whether it is the one in the dock, and whether it plays, for its glyph and its mark. */
-    void setSoundState(bool current, bool playing) {
-        current_ = current;
-        playing_ = playing;
-        update();
-    }
-
-    std::function<void()> onClick;
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        // With reduce motion on, the picture moves while the pointer is over it.
-        const synapsys::theme::DisplayPrefs::Play play(underMouse());
-
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-
-        QPainterPath ground;
-        ground.addRoundedRect(QRectF(rect()), 8, 8);
-        p.fillPath(ground, token("bg-base"));
-        p.setClipPath(ground);
-
-        // The picture whole, in the middle; a glyph while it comes, or if it cannot.
-        bool drawn = false;
-        if (!picture_.id.isEmpty()) {
-            const QSize shown = pictureSize(picture_, size(), false);
-            const auto frame = AttachmentImages::instance().frameFor(picture_, shown, false);
-            if (frame.state == AttachmentImages::State::Ready && !frame.pixmap.isNull()) {
-                const QRect at(QPoint((width() - shown.width()) / 2, (height() - shown.height()) / 2), shown);
-                p.drawPixmap(at, frame.pixmap);
-                drawn = true;
-            }
-        }
-
-        // No picture: its gradient, as a square cover would be.
-        if (!drawn && !seed_.isEmpty()) {
-            const int side = std::min(width(), height());
-            const QRectF square((width() - side) / 2.0, (height() - side) / 2.0, side, side);
-            QPainterPath round;
-            round.addRoundedRect(square, 8, 8);
-            p.save();
-            p.setClipPath(round, Qt::IntersectClip);
-            synapsys::ui::cover::paint(p, square, seed_);
-            p.restore();
-            drawn = true;
-        }
-
-        const bool sound = glyph_ != kPictureIcon;
-        if (!drawn && (!playMark_ || sound)) {
-            // A sound's glyph lights up while it is the one in the dock.
-            const int glyph = sound ? 64 : 40;
-            const int lift = playMark_ ? 84 : 0;
-            p.drawPixmap(QRect((width() - glyph) / 2, (height() - glyph) / 2 - lift, glyph, glyph),
-                         synapsys::ui::tintedIcon(glyph_, glyph, token(sound && current_ ? "accent" : "text-faint")));
-        }
-
-        // A video's: the board's play mark, on a dark disc where there is a poster under it.
-        // A sound's: always on a disc, and its pause mark while it plays.
-        if (playMark_) {
-            const int disc = 76;
-            const QRectF circle((width() - disc) / 2.0, (height() - disc) / 2.0, disc, disc);
-            const bool pointed = underMouse();
-            if (drawn || sound) {
-                QColor shade = token(sound && !drawn ? (pointed ? "hover-surface" : "bg-elevated") : "bg-base");
-                if (drawn) shade.setAlpha(170);
-                p.setPen(sound && !drawn ? QPen(token(pointed ? "border-hover" : "border"), 1) : QPen(Qt::NoPen));
-                p.setBrush(shade);
-                p.drawEllipse(circle);
-            }
-
-            const bool pause = sound && playing_;
-            const int glyph = sound ? 40 : 56;
-            p.drawPixmap(QRect((width() - glyph) / 2 + (pause ? 0 : glyph / 18), (height() - glyph) / 2, glyph, glyph),
-                         synapsys::ui::tintedIcon(pause ? kPauseIcon : kPlayIcon, glyph,
-                                                       token(drawn || sound ? "text-bright" : "text-faint")));
-        }
-    }
-
-    void mouseReleaseEvent(QMouseEvent* event) override {
-        if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint()) && onClick) {
-            // Later: what it does may take this widget away.
-            QMetaObject::invokeMethod(this, [this] { if (onClick) onClick(); }, Qt::QueuedConnection);
-        }
-    }
-
-    void enterEvent(QEnterEvent*) override {
-        if (onClick) setCursor(Qt::PointingHandCursor);
-        update();
-    }
-    void leaveEvent(QEvent*) override { update(); }
-
-private:
-    Attachment picture_;
-    bool playMark_ = false;
-    QString glyph_ = kPictureIcon;
-    QString seed_;
-    bool current_ = false;
-    bool playing_ = false;
-};
-
-/** @brief Draws an item as a tile: its picture filling it, its title along its foot, a mark for what it is. */
-class MediaTileDelegate : public QStyledItemDelegate {
-public:
-    using Lookup = std::function<const MediaView::Item*(const QString&)>;
-
-    MediaTileDelegate(Lookup lookup, const QString* current, const QString* playing, int gap, QObject* parent)
-        : QStyledItemDelegate(parent), lookup_(std::move(lookup)), current_(current), playing_(playing), gap_(gap) {}
-
-    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
-        const synapsys::theme::DisplayPrefs::Play play(option.state & QStyle::State_MouseOver);
-        const MediaView::Item* item = lookup_(index.data(kIdRole).toString());
-        if (!item) return;
-
-        const QRect tile = option.rect.adjusted(0, 0, -gap_, -gap_);
-        const bool current = (current_ && item->id == *current_) || (playing_ && item->id == *playing_);
-        const bool pointed = option.state & QStyle::State_MouseOver;
-
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-
-        QPainterPath shape;
-        shape.addRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-        painter->fillPath(shape, token("bg-elevated"));
-        painter->setClipPath(shape);
-
-        // Its picture, filling the tile and cut to it; a sound without one, its gradient.
-        bool drawn = false;
-        if (!item->picture.id.isEmpty()) {
-            const QSize cover = pictureSize(item->picture, tile.size(), true);
-            const auto frame = AttachmentImages::instance().frameFor(item->picture, cover, false);
-            if (frame.state == AttachmentImages::State::Ready && !frame.pixmap.isNull()) {
-                painter->drawPixmap(QRect(tile.center() - QPoint(cover.width() / 2, cover.height() / 2), cover), frame.pixmap);
-                drawn = true;
-            }
-        }
-        if (!drawn && item->kind == MediaView::Kind::Audio) {
-            synapsys::ui::cover::paint(*painter, QRectF(tile), item->sound.id);
-            drawn = true;
-        }
-
-        // What it is: a video's play mark always; a picture's or a link's glyph where it has no picture to show.
-        const int glyph = 20;
-        const QRect middle(tile.center().x() - glyph / 2, tile.center().y() - glyph / 2 - 8, glyph, glyph);
-        if (item->kind == MediaView::Kind::Video) {
-            if (drawn) {
-                QColor shade = token("bg-base");
-                shade.setAlpha(170);
-                painter->setPen(Qt::NoPen);
-                painter->setBrush(shade);
-                painter->drawEllipse(QRectF(middle).adjusted(-9, -9, 9, 9));
-            }
-            painter->drawPixmap(middle.translated(1, 0), synapsys::ui::tintedIcon(kPlayIcon, glyph, token(drawn ? "text-bright" : "text-faint")));
-        } else if (!drawn) {
-            painter->drawPixmap(middle, synapsys::ui::tintedIcon(item->kind == MediaView::Kind::Link ? kExternalIcon : kPictureIcon,
-                                                                     glyph, token("text-faint")));
-        }
-
-        // A sound, on its cover or its gradient: its mark in a corner, so it is not taken for a picture.
-        if (item->kind == MediaView::Kind::Audio && drawn) {
-            const QRect badge(tile.left() + 6, tile.top() + 6, 20, 20);
-            QColor shade = token("bg-base");
-            shade.setAlpha(200);
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(shade);
-            painter->drawRoundedRect(badge, 4, 4);
-            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), synapsys::ui::tintedIcon(kWaveIcon, 14, token("text-bright")));
-        }
-
-        // A video's length, and a link's mark, in a corner.
-        QFont small = option.font;
-        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
-        const QFontMetrics sm(small);
-        painter->setFont(small);
-
-        const qint64 lengthMs = item->kind == MediaView::Kind::Video ? item->video.durationMs
-                              : item->kind == MediaView::Kind::Audio ? item->sound.durationMs : 0;
-        if (lengthMs > 0) {
-            const QString length = FileGlyph::durationText(lengthMs);
-            const QRect badge(tile.right() - sm.horizontalAdvance(length) - 14, tile.top() + 6, sm.horizontalAdvance(length) + 8, sm.height() + 2);
-            QColor shade = token("bg-base");
-            shade.setAlpha(200);
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(shade);
-            painter->drawRoundedRect(badge, 4, 4);
-            painter->setPen(token("text-bright"));
-            painter->drawText(badge, Qt::AlignCenter, length);
-        }
-
-        if (item->kind == MediaView::Kind::Link && drawn) {
-            const QRect badge(tile.right() - 26, tile.top() + 6, 20, 20);
-            QColor shade = token("bg-base");
-            shade.setAlpha(200);
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(shade);
-            painter->drawRoundedRect(badge, 4, 4);
-            painter->drawPixmap(badge.adjusted(3, 3, -3, -3), synapsys::ui::tintedIcon(kExternalIcon, 14, token("text-bright")));
-        }
-
-        // Its title, along its foot, as large as a list's words.
-        QFont caption = option.font;
-        caption = synapsys::theme::textFont(synapsys::theme::Text::Meta, caption);
-        const QFontMetrics cm(caption);
-        painter->setFont(caption);
-        const int bar = cm.height() + 10;
-        const QRect foot(tile.left(), tile.bottom() - bar + 1, tile.width(), bar);
-        QColor shade = token("bg-base");
-        shade.setAlpha(205);
-        painter->fillRect(foot, shade);
-        painter->setPen(token("text-primary"));
-        painter->drawText(foot.adjusted(8, 0, -8, 0), Qt::AlignLeft | Qt::AlignVCenter,
-                          cm.elidedText(item->title, Qt::ElideRight, foot.width() - 16));
-
-        // Its edge: the accent for the one open, lighter for the one pointed at.
-        painter->setClipping(false);
-        painter->setBrush(Qt::NoBrush);
-        if (current) {
-            painter->setPen(QPen(token("accent"), 2));
-            painter->drawRoundedRect(QRectF(tile).adjusted(1, 1, -1, -1), 6, 6);
-        } else {
-            painter->setPen(QPen(token(pointed ? "border-hover" : "border"), 1));
-            painter->drawRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-        }
-        painter->restore();
-    }
-
-private:
-    Lookup lookup_;
-    const QString* current_;
-    const QString* playing_;
-    int gap_;
-};
-
-/** @brief Tiles: a grid filling its width, or a strip scrolled across. */
-class MediaTileList : public QListWidget {
-public:
-    MediaTileList(bool strip, QWidget* parent) : QListWidget(parent), strip_(strip) {
-        setObjectName(strip ? QStringLiteral("mediaStrip") : QStringLiteral("mediaGrid"));
-        setFrameShape(QFrame::NoFrame);
-        setSelectionMode(QAbstractItemView::NoSelection);
-        setMouseTracking(true);
-        setMovement(QListView::Static);
-        setUniformItemSizes(true);
-        setSpacing(0);
-
-        if (strip) {
-            setViewMode(QListView::ListMode);
-            setFlow(QListView::LeftToRight);
-            setWrapping(false);
-            setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-            setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
-            setFixedHeight(kStripHeight + 12);
-        } else {
-            setViewMode(QListView::IconMode);
-            setResizeMode(QListView::Adjust);
-            setWrapping(true);
-            setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-            setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-        }
-
-        QObject::connect(&AttachmentImages::instance(), &AttachmentImages::changed, viewport(), qOverload<>(&QWidget::update));
-    }
-
-    /** @return The size of one cell: a tile and the gap after it. */
-    QSize cell() const { return cell_; }
-
-    /** @brief Works out the cell for the width it has now, and sizes every item to it. */
-    void relayout() {
-        if (strip_) {
-            // As the board has it: the tiles sharing the width, scrolled across only when there are too many to.
-            const int across = std::max(1, viewport()->width());
-            const int share = across / std::max(1, count());
-            const int width = share >= kStripTileMinWidth ? std::min(share, kStripTileWidth) : kStripTileWidth;
-            cell_ = QSize(width, kStripHeight);
-        } else {
-            // Measured as the view lays its rows out: the widest the viewport gets, less the room it keeps for a
-            // scroll bar whether one shows or not. The viewport's own width has lost that room already once a bar
-            // shows: taken off twice, the last column goes empty. A row ends at its last pixel, so one less.
-            const bool keepsRoom = verticalScrollBarPolicy() != Qt::ScrollBarAlwaysOff
-                                && !style()->pixelMetric(QStyle::PM_ScrollView_ScrollBarOverlap, nullptr, verticalScrollBar());
-            const int frame = style()->styleHint(QStyle::SH_ScrollView_FrameOnlyAroundContents, nullptr, this)
-                            ? 2 * style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, this) : 0;
-            const int bar = keepsRoom ? style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, verticalScrollBar()) + frame : 0;
-            const int across = std::max(1, maximumViewportSize().width() - bar - 1);
-            const int columns = std::max(1, (across + kTileGap) / (kTileMinWidth + kTileGap));
-            const int width = std::max(80, across / columns);
-            cell_ = QSize(width, int((width - kTileGap) * 0.75) + kTileGap);
-            setGridSize(cell_);
-        }
-
-        for (int i = 0; i < count(); ++i) item(i)->setSizeHint(cell_);
-    }
-
-protected:
-    void resizeEvent(QResizeEvent* event) override {
-        QListWidget::resizeEvent(event);
-        if (event->size().width() != event->oldSize().width()) relayout();
-    }
-
-private:
-    bool strip_;
-    QSize cell_;
-};
-
-/** @brief An item's reactions as chips, as messages have them, and the chip that adds one. */
-class MediaReactions : public QWidget {
-public:
-    explicit MediaReactions(QWidget* parent) : QWidget(parent) {
-        setObjectName(QStringLiteral("mediaReactions"));
-        setMouseTracking(true);
-        setFixedHeight(kChipHeight + 2);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    }
-
-    void setReactions(const QVector<synapsys::model::Reaction>& reactions, quint64 me, bool canReact) {
-        reactions_ = reactions;
-        me_ = me;
-        canReact_ = canReact;
-        layoutChips();
-        update();
-    }
-
-    std::function<void(const QString& key, bool on)> onToggle;
-    std::function<void(const QRect& anchor)> onAdd;
-
-protected:
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        const qreal ratio = devicePixelRatioF();
-        QFont count = font();
-        count.setBold(true);
-
-        for (const Chip& chip : std::as_const(chips_)) {
-            const bool over = chip.rect.contains(pointer_);
-            const QRectF edge = QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5);
-            if (chip.key.isEmpty()) {
-                p.setPen(QPen(token(over ? "border-hover" : "border"), 1));
-                p.setBrush(token("bg-elevated"));
-                p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
-                QColor tint = token("text-primary");
-                tint.setAlpha(over ? 255 : 165);
-                const int icon = kChipEmoji - 2;
-                p.drawPixmap(QRect(chip.rect.center() - QPoint(icon / 2 - 1, icon / 2 - 1), QSize(icon, icon)),
-                             synapsys::ui::tintedIcon(kReactIcon, icon, tint));
-                continue;
-            }
-
-            QColor fill = chip.mine ? token("accent") : token("bg-elevated");
-            if (chip.mine) fill.setAlpha(55);
-            p.setPen(QPen(chip.mine ? token("accent") : token(over ? "border-hover" : "border"), 1));
-            p.setBrush(fill);
-            p.drawRoundedRect(edge, kChipHeight / 2.0, kChipHeight / 2.0);
-
-            const qreal middle = QRectF(chip.rect).center().y();
-            UiMessageDelegate::paintReactionEmoji(&p, QRect(chip.rect.left() + 8, qRound(middle - kChipEmoji / 2.0), kChipEmoji, kChipEmoji),
-                                                  chip.key, ratio);
-
-            p.setFont(count);
-            p.setPen(token(chip.mine ? "text-bright" : "text-primary"));
-            p.drawText(QPointF(chip.rect.left() + 8 + kChipEmoji + 5, middle + QFontMetricsF(count).capHeight() / 2),
-                       QString::number(chip.count));
-        }
-    }
-
-    void mouseMoveEvent(QMouseEvent* event) override {
-        pointer_ = event->position().toPoint();
-        const bool overChip = std::any_of(chips_.cbegin(), chips_.cend(), [this](const Chip& c) { return c.rect.contains(pointer_); });
-        setCursor(overChip && canReact_ ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        update();
-    }
-
-    void leaveEvent(QEvent*) override {
-        pointer_ = QPoint(-1, -1);
-        update();
-    }
-
-    void mouseReleaseEvent(QMouseEvent* event) override {
-        if (event->button() != Qt::LeftButton || !canReact_) return;
-
-        const QPoint at = event->position().toPoint();
-        for (const Chip& chip : std::as_const(chips_)) {
-            if (!chip.rect.contains(at)) continue;
-
-            if (chip.key.isEmpty()) {
-                if (onAdd) onAdd(QRect(mapToGlobal(chip.rect.topLeft()), chip.rect.size()));
-            } else if (onToggle) {
-                onToggle(chip.key, !chip.mine);
-            }
-            return;
-        }
-    }
-
-private:
-    struct Chip {
-        QString key;    ///< Empty for the chip that adds one.
-        int count = 0;
-        bool mine = false;
-        QRect rect;
-    };
-
-    void layoutChips() {
-        chips_.clear();
-        QFont count = font();
-        count.setBold(true);
-        const QFontMetrics fm(count);
-
-        int x = 0;
-        for (const synapsys::model::Reaction& r : std::as_const(reactions_)) {
-            if (r.users.isEmpty()) continue;
-
-            Chip chip;
-            chip.key = r.key;
-            chip.count = int(r.users.size());
-            chip.mine = me_ != 0 && r.users.contains(me_);
-
-            const int width = 8 + kChipEmoji + 5 + fm.horizontalAdvance(QString::number(chip.count)) + 9;
-            chip.rect = QRect(x, 1, width, kChipHeight);
-            chips_.append(chip);
-            x += width + 6;
-        }
-
-        if (canReact_) {
-            Chip add;
-            add.rect = QRect(x, 1, 34, kChipHeight);
-            chips_.append(add);
-        }
-    }
-
-    QVector<synapsys::model::Reaction> reactions_;
-    QVector<Chip> chips_;
-    quint64 me_ = 0;
-    bool canReact_ = false;
-    QPoint pointer_{ -1, -1 };
-};
 
 MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sounds_(sounds) {
     Q_ASSERT(sounds_);
@@ -596,8 +68,6 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     });
     connect(sounds_, &SoundQueue::playingChanged, this, &MediaView::refreshSoundStage);
 
-    auto lookup = [this](const QString& id) { return itemById(id); };
-
     // --- The gallery: its filters over its tiles. ---
     gallery_ = new QWidget(pages_);
     gallery_->setObjectName(QStringLiteral("mediaPage"));
@@ -617,7 +87,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     galleryBody_ = new QStackedWidget(gallery_);
     galleryBody_->setObjectName(QStringLiteral("mediaPages"));
     grid_ = new MediaTileList(false, galleryBody_);
-    grid_->setItemDelegate(new MediaTileDelegate(lookup, nullptr, &playing_, kTileGap, grid_));
+    grid_->setItemDelegate(new MediaTileDelegate(this, nullptr, &playing_, kTileGap, grid_));
     galleryBody_->addWidget(grid_);
 
     message_ = plainLabel(QString(), "mediaMessage", galleryBody_);
@@ -668,11 +138,11 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     stage_->setObjectName(QStringLiteral("mediaPages"));
 
     picture_ = new MediaPictureStage(stage_);
-    picture_->onClick = [this] {
+    connect(picture_, &MediaPictureStage::clicked, this, [this] {
         const Item* item = itemById(open_);
         if (item && !item->picture.id.isEmpty())
             (new ImageViewerDialog({ item->picture }, 0, window()))->show();
-    };
+    });
     stage_->addWidget(picture_);
 
     poster_ = new QWidget(stage_);
@@ -681,7 +151,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     posterPicture_ = new MediaPictureStage(poster_);
     posterPicture_->setPlayMark(true);
     posterPicture_->setToolTip(text("tooltip.mediaPlay"));
-    posterPicture_->onClick = [this] { play(); };
+    connect(posterPicture_, &MediaPictureStage::clicked, this, &MediaView::play);
     posterColumn->addWidget(posterPicture_);
     stage_->addWidget(poster_);
 
@@ -693,7 +163,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     soundPicture_->setPlayMark(true);
     soundPicture_->setGlyph(kWaveIcon);
     soundPicture_->setToolTip(text("tooltip.mediaPlaySound"));
-    soundPicture_->onClick = [this] { play(); };
+    connect(soundPicture_, &MediaPictureStage::clicked, this, &MediaView::play);
     soundColumn->addWidget(soundPicture_);
     stage_->addWidget(soundStage_);
 
@@ -758,7 +228,7 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
     viewerColumn->addLayout(foot);
 
     strip_ = new MediaTileList(true, viewer_);
-    strip_->setItemDelegate(new MediaTileDelegate(lookup, &open_, nullptr, 8, strip_));
+    strip_->setItemDelegate(new MediaTileDelegate(this, &open_, nullptr, 8, strip_));
     viewerColumn->addWidget(strip_);
     pages_->addWidget(viewer_);
 
@@ -786,10 +256,10 @@ MediaView::MediaView(SoundQueue* sounds, QWidget* parent) : QWidget(parent), sou
         if (item && !item->link.url.isEmpty()) emit linkOpenRequested(item->link.url, item->link.title);
     });
 
-    linkPicture_->onClick = [openLink] { openLink->click(); };
+    connect(linkPicture_, &MediaPictureStage::clicked, openLink, &QPushButton::click);
     connect(comments_, &QPushButton::clicked, this, [this] { if (!open_.isEmpty()) emit commentsRequested(open_); });
-    reactions_->onToggle = [this](const QString& key, bool on) { if (!open_.isEmpty()) emit reactionToggled(open_, key, on); };
-    reactions_->onAdd = [this](const QRect& anchor) { if (!open_.isEmpty()) emit reactionPickerRequested(open_, anchor); };
+    connect(reactions_, &MediaReactions::toggled, this, [this](const QString& key, bool on) { if (!open_.isEmpty()) emit reactionToggled(open_, key, on); });
+    connect(reactions_, &MediaReactions::addRequested, this, [this](const QRect& anchor) { if (!open_.isEmpty()) emit reactionPickerRequested(open_, anchor); });
 
     showMessage(QString());
 }

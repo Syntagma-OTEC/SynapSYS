@@ -192,6 +192,7 @@ private:
     /** @brief The tiles of the gallery and the strip, drawn again as they are. */
     void refreshTiles();
 
+    friend class MediaTileDelegate;
     const Item* itemById(const QString& id) const;
 
     QStackedWidget* pages_ = nullptr;
