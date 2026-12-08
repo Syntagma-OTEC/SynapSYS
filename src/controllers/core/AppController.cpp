@@ -44,7 +44,6 @@
 #include "src/ui/servers/ServerColumn.h"
 #include "src/ui/servers/ServerMenu.h"
 #include "src/ui/servers/ManageServersDialog.h"
-#include "src/theme/DisplayPrefs.h"
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/Menu.h"
 #include "src/media/AnimatedPicture.h"
@@ -226,7 +225,49 @@ AppController::AppController(
 
 // --- Wiring ---
 void AppController::connectSignals() {
-    // --- Authentication & session lifecycle ---------------------------------
+    wireSession();
+    wireAttachments();
+    wireDirectMessages();
+    wireLinkedDevices();
+    wireNotifications();
+    wireChannelTools();
+    wireCalls();
+    wirePlexusPeople();
+    wireHubs();
+    wireLinkedPeopleFiles();
+    wireFriends();
+    wireServerTools();
+
+    // The server's emoji and stickers: the list from the server, the pictures fetched and kept as avatars are.
+    auto& expressions = synapsys::utils::ExpressionCatalog::instance();
+    MessageDocument::setCustomEmoji({
+        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id) != nullptr; },
+        [](quint64 id, int edge, qreal ratio) { return synapsys::utils::ExpressionCatalog::instance().picture(id, edge, ratio); },
+    });
+    connect(messageController, &MessageController::expressionsReceived, &expressions, &synapsys::utils::ExpressionCatalog::setAll);
+    connect(&expressions, &synapsys::utils::ExpressionCatalog::picturesNeeded, messageController, &MessageController::requestPictures);
+    connect(messageController, &MessageController::imagesStored, &expressions, &synapsys::utils::ExpressionCatalog::picturesStored);
+
+    connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
+
+    composerController_->connectSignals();
+    notesController_->connectSignals();
+    readingController_->connectSignals(composerController_);
+    connect(readingController_, &ReadingController::aboutServerRequested, this, [this] { showAboutServer(true); });
+    notifyController_->connectSignals();
+    connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
+    threadComposer_->connectSignals();
+
+    dmIdentityController_->connectSignals();
+    dmSessionController_->connectSignals();
+    dmMessageController_->connectSignals();
+    dmConversationController_->connectSignals();
+
+    serverListController_->populateServerList();
+    authController_->tryAutoLogin();
+}
+
+void AppController::wireSession() {
     connect(uiController, &UiController::loginButtonClicked,
             authController_, &AuthController::handleLogin);
     connect(uiController, &UiController::registerButtonClicked,
@@ -236,8 +277,7 @@ void AppController::connectSignals() {
     connect(uiController, &UiController::editProfileActionTriggered,
             this, &AppController::onChangeProfileTriggered);
 
-    // A direct connection, so the reset finishes before handleLogin() reads any
-    // field.
+    // A direct connection, so the reset finishes before handleLogin() reads any field.
     connect(authController_, &AuthController::aboutToLogin,
             this, &AppController::disconnectFromServer, Qt::DirectConnection);
     // Signed in with a password weaker than today's rules: said once, with the way to change it.
@@ -266,15 +306,12 @@ void AppController::connectSignals() {
     connect(authController_, &AuthController::dmIdentityProvisioningNeeded,
             dmIdentityController_, &DmIdentityController::ensureDmIdentity);
 
-    // A bootstrapped account (the owner, on the server's first run) can do
-    // nothing until it has chosen a password. Queued, so identity provisioning
-    // from the same signal has already run by the time the page opens.
+    // A bootstrapped owner can do nothing until it has chosen a password; queued, after identity provisioning.
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User& user) {
         if (user.mustChangePassword())
             QMetaObject::invokeMethod(this, [this, user] { showForcedPasswordChange(user); }, Qt::QueuedConnection);
 
-        // An account with no Apoptosis Code yet gets one now, once; one that
-        // must choose a password first, once it has.
+        // An account with no Apoptosis Code yet gets one now, once; one that must choose a password first, once it has.
         else if (socketManager->account().apoptosisState().value("state").toString() == QLatin1String("none"))
             QMetaObject::invokeMethod(this, [this] { showApoptosisCodeStep(); }, Qt::QueuedConnection);
     });
@@ -283,12 +320,10 @@ void AppController::connectSignals() {
     connect(uiController->loginPage(), &LoginPage::apoptosisStepFinished,
             &socketManager->account(), &synapsys::network::AccountSecurity::holdFirstLoginCode);
 
-    // The login came with the account's Apoptosis Code, or the account was
-    // erased from another device: this device's copy goes before any of it opens.
+    // The login came with the account's Apoptosis Code, or it was erased elsewhere: this device's copy goes before any of it opens.
     connect(&socketManager->account(), &synapsys::network::AccountSecurity::accountErasureDue, this, &AppController::eraseAccountHere);
 
-    // Which server this is, at the top of the left column: its name and icon
-    // as the server list keeps them, the icon again whenever the server sends one.
+    // Which server this is, atop the left column: name and icon as the list keeps them, the icon again when sent.
     connect(messageController, &MessageController::loginSuccessful, this, [this](const User&) {
         synapsys::ui::servericon::setOwnKey(socketManager->currentServerIdentityKey());
         model::SavedServer server;
@@ -309,8 +344,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::serverPictureReceived, this, &AppController::onServerPictureReceived);
     connect(messageController, &MessageController::serverProfileChanged, this,
             [this](const QString& name, const QString& motd, bool iconSent, const QString& sentIcon, const QString& animatedHash) {
-        // Shown cleaned, as the handshake's name is; kept for the server list too. The picture comes only when it
-        // changed: otherwise it is the one kept.
+        // Shown cleaned as the handshake's name, kept for the server list; the picture comes only when it changed.
         const QString shown = synapsys::text::serverName(name);
         const QString serverId = socketManager->connectedServerId();
         auto& servers = serverListController_->serverManager();
@@ -348,8 +382,7 @@ void AppController::connectSignals() {
     connect(authController_, &AuthController::seedPhraseRecoverySubmitted,
             dmIdentityController_, &DmIdentityController::onSeedPhraseRecoverySubmitted);
 
-    // Registration is the only moment the client holds the plaintext codes, so it
-    // is the only chance to wrap the master key with them.
+    // Registration is the only moment the client holds the plaintext codes: the one chance to wrap the master key.
     connect(&socketManager->account(), &synapsys::network::AccountSecurity::registrationComplete, dmIdentityController_,
             [this](const User& user, const QString& accountId,
                    const QStringList& backupCodes, const QStringList& mnemonic) {
@@ -357,13 +390,12 @@ void AppController::connectSignals() {
                 Q_UNUSED(mnemonic);
                 dmIdentityController_->onBackupCodesAvailable(accountId, backupCodes);
             });
+}
 
-    // --- Attachments --------------------------------------------------------
+void AppController::wireAttachments() {
     connect(messageController, &MessageController::attachmentFrameReceived,
             attachmentTransfer_, &network::AttachmentTransfer::handleFrame);
 
-    // A dropped connection loses every transfer in flight; once it is back,
-    // what failed for that reason goes again.
     connect(messageController, &MessageController::gifFrameReceived,
             gifService_, &network::GifService::handleFrame);
     connect(messageController, &MessageController::attachmentLimitReceived,
@@ -373,6 +405,7 @@ void AppController::connectSignals() {
     connect(messageController, &MessageController::gifSearchAvailable,
             gifService_, &network::GifService::setAvailable);
 
+    // A dropped connection loses every transfer in flight; once it is back, what failed for that reason goes again.
     connect(socketManager, &SocketManager::reconnecting, attachmentTransfer_,
             [this](int, int, int) {
                 attachmentTransfer_->reset();
@@ -405,8 +438,9 @@ void AppController::connectSignals() {
         // A contact link handed over before the sign-in finished opens now.
         if (firstContactController_) firstContactController_->openQueued();
     });
+}
 
-    // --- Channel controller wiring ------------------------------------------
+void AppController::wireDirectMessages() {
     connect(channelController_, &ChannelController::typingResetRequested,
             typingController_, &TypingController::clearTypingIndicators);
 
@@ -433,10 +467,7 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.vaultOfAnotherServer.title"), text("messageBox.vaultOfAnotherServer.body"));
     });
 
-    // The remembered login's key no longer opens this account's vault, and
-    // without the password nothing could be started in its place: signed
-    // out, and asked for the password, which remembers the login afresh.
-    // Queued, so the login it came from has run its course first.
+    // The remembered key no longer opens the vault: signed out, the password asked for (it renews the login); queued after the login.
     connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
         if (why != QLatin1String("DEVICE_KEY_REJECTED")) return;
 
@@ -445,8 +476,7 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.rememberedLoginRejected.title"), text("messageBox.rememberedLoginRejected.body"));
     }, Qt::QueuedConnection);
 
-    // The vault took too long to open while the server's frames waited:
-    // signed out cleanly, and said why, rather than left half logged in.
+    // The vault took too long to open while frames waited: signed out cleanly and said why, not left half logged in.
     connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
         if (why != QLatin1String("VAULT_TIMEOUT")) return;
 
@@ -454,19 +484,13 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.vaultTimeout.title"), text("messageBox.vaultTimeout.body"));
     }, Qt::QueuedConnection);
 
-    // Not only in the log: what this device had for the account is set
-    // aside, and everyone it wrote to will see a new safety number. Not when
-    // a backup code brings the account back: the identity comes with it.
+    // Not only logged: the device's copy is set aside and contacts see a new safety number; no warning when a backup code restores the identity.
     connect(dmIdentityController_, &DmIdentityController::identityReplaced, this, [this](int) {
         if (codeRecoveryController_->holdsRecovery() || codeRecoveryController_->busy()) return;
         prompts_->warn(text("messageBox.dmIdentityReplaced.title"), text("messageBox.dmIdentityReplaced.body"));
     }, Qt::QueuedConnection);
 
-    // After a recovery the server holds no recovery key for the account, and
-    // the old phrase and codes work no more. A login with the password issues
-    // new ones once the vault is open and this device has named itself (
-    // the server notes which device wrote the codes, so removing that device
-    // later drops them), or once the vault failed to open.
+    // After a recovery the old phrase and codes are void: a password login issues new ones once the vault opens (or fails) and the device is named.
     auto provisionRecovery = [this] {
         if (socketManager->account().provisionRecoveryIfDue()) {
             onboarding_.recoveryReplacement = true;
@@ -484,8 +508,9 @@ void AppController::connectSignals() {
     connect(dmMessageController_, &DmMessageController::sessionEndedByOwnDevice,
             dmSessionController_, &DmSessionController::onDmSessionEndedByOwnDevice);
     dmSessionController_->setEndMarkerSender([this](const QString& peer) { return dmMessageController_->sendEndMarker(peer); });
+}
 
-    // --- Linked devices ------------------------------------------------
+void AppController::wireLinkedDevices() {
     // Messages wait for the sessions the session controller sets up; nothing is sent from a device that is not linked.
     dmMessageController_->setHooks(dmSessionController_, &dmSessionController_->outgoing(), dmIdentityController_);
     connect(dmSessionController_, &DmSessionController::deviceSessionsStarted,
@@ -531,8 +556,7 @@ void AppController::connectSignals() {
             syncLogController_->onLinked();
         }
 
-        // Linked, or the account's only device after Start over: the link page has done its part,
-        // unless a backup code's restore still shows on it (it closes once the history is here).
+        // Linked, or the only device after Start over: the link page is done, unless a backup code's restore still shows on it.
         if (state == DmIdentityController::DeviceState::Linked || state == DmIdentityController::DeviceState::First) {
             if (!codeRecoveryController_->busy()) {
                 socketManager->account().forgetLoginCredential();
@@ -541,8 +565,7 @@ void AppController::connectSignals() {
             }
         }
     });
-    // The new device's transfer is in: the read positions it brought are the ones to keep, not
-    // what this device held of its own before.
+    // The new device's transfer is in: the read positions it brought are kept, not what this device held before.
     connect(linkController_, &synapsys::controller::LinkController::stateChanged, this,
             [this](synapsys::controller::LinkController::State state) {
                 if (state == synapsys::controller::LinkController::State::Finishing
@@ -566,9 +589,7 @@ void AppController::connectSignals() {
         prompts_->warn(text("messageBox.deviceLinkFailed.title"), text("messageBox.deviceLinkFailed.body"));
     });
 
-    // A device new to an account that has devices, or one removed by another of its devices (what
-    // it held is erased or moved aside already): the link page, with words to type on one of them.
-    // Queued, so the frame it came with has run its course.
+    // A device new to an account with devices, or removed by another: the link page with words to type; queued so its frame finishes first.
     connect(dmIdentityController_, &DmIdentityController::deviceUnlinked, this, [this](bool removed) {
         showLinkNewDevice();
         if (removed) prompts_->warn(text("messageBox.deviceRemoved.title"), text("messageBox.deviceRemoved.body"));
@@ -599,8 +620,7 @@ void AppController::connectSignals() {
     connect(ui->dmConversationsView, &DmConversationsView::historyModeRequested,
             &dmMessageController_->history(), &DmHistoryAgreement::request);
 
-    // Saved, then said: the other person hears of it from the conversation
-    // itself, and a file they cannot be told of is removed again.
+    // Saved, then said: the other person hears of it in the conversation; a file they cannot be told of is removed again.
     dmConversationController_->setExportNoticeSender([this](const QString& peer) {
         return dmMessageController_->history().sendExportNotice(peer);
     });
@@ -613,8 +633,10 @@ void AppController::connectSignals() {
 
     connect(ui->dmConversationsView, &DmConversationsView::conversationSelected,
             this, &AppController::switchToDmConversation);
+}
 
-    // --- Desktop notifications: a click brings the window back where it points
+void AppController::wireNotifications() {
+    // Desktop notifications: a click brings the window back where it points.
     connect(dmMessageController_, &DmMessageController::directMessageArrived,
             notificationController_, &NotificationController::onDirectMessageArrived);
 
@@ -632,9 +654,7 @@ void AppController::connectSignals() {
         switchToDmConversation(peerUserId);
     });
 
-    // Anywhere in the chat, Ctrl+K goes somewhere else by name.
-    // Ctrl + = and Ctrl + − set the app scale in steps, Ctrl + 0 back to 100 %; it applies after a restart,
-    // which the notice offers.
+    // Ctrl+K goes somewhere by name; Ctrl + =, Ctrl + − and Ctrl + 0 set the app scale, applied after a restart.
     using synapsys::theme::DisplayPrefs;
     const auto scaleBy = [this](int step) {
         auto& prefs = DisplayPrefs::instance();
@@ -695,7 +715,9 @@ void AppController::connectSignals() {
             uiController->chatPage(), &ChatPage::setChannelsUnread);
     notificationController_->connectSignals();
     presenceController_->connectSignals();
+}
 
+void AppController::wireChannelTools() {
     // A channel's pins, a page at a time from the server (HomePinSource).
     channelSources_->setHomeWiring(feature_);
     pinController_ = new PinController(feature_, dmMessageController_, dmConversationController_, this);
@@ -777,7 +799,9 @@ void AppController::connectSignals() {
     mediaController_->connectSignals();
     connect(mediaController_, &MediaController::openChannelRequested, this, &AppController::openChannel);
     connect(messageController, &MessageController::attachmentLimitReceived, mediaController_, &MediaController::setMaxFileBytes);
+}
 
+void AppController::wireCalls() {
     // Calls in voice channels, and how they are shown.
     voiceController_ = new synapsys::controller::VoiceController(messageController, socketManager, session_, prompts_, this);
     voiceController_->connectSignals();
@@ -793,8 +817,7 @@ void AppController::connectSignals() {
                                                uiController, prompts_, mainWindow, this);
     ServerSwitchController::Hooks hooks;
     hooks.leave = [this] {
-        // Friends this account shares its status with hear offline while the login still holds, then, as
-        // Disconnect does, a login not remembered ends its chain of tokens on the server.
+        // Friends hear offline while the login holds; then, as Disconnect does, a login not remembered ends its tokens.
         if (friendsController_) friendsController_->close();
         if (!authController_->isRememberedSession()) socketManager->sendLogout();
         leaveServer(false);
@@ -881,9 +904,7 @@ void AppController::connectSignals() {
         if (id.isEmpty() || !session_->isAuthenticated()) return std::nullopt;
         for (const auto& saved : serverSwitch_->servers()) {
             if (saved.id != id) continue;
-            QByteArray pinned = network::ServerTrustStore().pinnedKey(id);
-            if (pinned.isEmpty()) pinned = socketManager->currentServerIdentityKey();
-            return synapsys::controller::FirstContactController::Server{ saved.host, saved.port, pinned };
+            return synapsys::controller::FirstContactController::Server{ saved.host, saved.port, pinnedServerKey() };
         }
         return std::nullopt;
     });
@@ -895,8 +916,9 @@ void AppController::connectSignals() {
                                                                    dmConversationController_, uiController->getUsersTreeModel(),
                                                                    uiController->chatPage(), this);
     keyLogController_->connectSignals();
+}
 
-    // --- Plexus DMs ---------------------------------------------------
+void AppController::wirePlexusPeople() {
     // Frames about people on linked servers: held for the servers' keys, their proofs checked by the key log.
     messageController->setPlexusHooks(
         [this] { return socketManager->mailbox().hold(); },
@@ -954,13 +976,8 @@ void AppController::connectSignals() {
     plexusUiController_ = new synapsys::controller::PlexusUiController(session_, dmSessionController_, dmMessageController_,
                                                                        dmConversationController_, firstContactController_, uiController,
                                                                        uiController->getUsersTreeModel(), this);
-    // This server's name as its saved entry has it (the server profile's name, kept current): the boards' "<home>",
-    // and the label of one's own contact link.
-    const auto homeName = [this] {
-        model::SavedServer server;
-        if (!serverListController_->serverManager().find(socketManager->connectedServerId(), server)) return QString();
-        return synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
-    };
+    // This server's name: the boards' "<home>", and the label of one's own contact link.
+    const auto homeName = [this] { return homeServerName(); };
     plexusUiController_->setHomeName(homeName);
     firstContactController_->setHomeName(homeName);
     blockController_->setHomeName(homeName);
@@ -969,8 +986,9 @@ void AppController::connectSignals() {
     plexusUiController_->connectSignals();
     connect(messageController, &MessageController::imagesStored, plexusUiController_,
             &synapsys::controller::PlexusUiController::picturesStored);
+}
 
-    // --- Plexus Hub: the hubs, their channels and posts, and Settings › Plexus › Hubs ---------------
+void AppController::wireHubs() {
     hubController_->setSender([this](quint32 magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
     synapsys::controller::HubController::Identity hubIdentity;
     hubIdentity.serverKey = [this] { return socketManager->currentServerIdentityKey(); };
@@ -981,9 +999,8 @@ void AppController::connectSignals() {
     hubIdentity.signPublicKey = [this] { return session_->dmIdentity().signPublicKey; };
     hubIdentity.accountId = [this] { return session_->dmAccountId(); };
     hubIdentity.masterKey = [this] { return session_->dmMasterKey(); };
-    hubIdentity.homeName = homeName;
-    // This server's own icon in its hubs, as its header shows it: its still picture, kept by its hash; hashed
-    // again only when the picture changes.
+    hubIdentity.homeName = [this] { return homeServerName(); };
+    // This server's icon in its hubs, as its header shows it: its still picture by hash, hashed again only on change.
     hubIdentity.homeIcon = [ui = QPointer<UiController>(uiController), last = std::make_shared<QPair<QString, QString>>()] {
         const QString still = ui ? ui->serverStill() : QString();
         if (still.isEmpty()) return QString();
@@ -1091,8 +1108,9 @@ void AppController::connectSignals() {
         connect(messageController, &MessageController::loginSuccessful, calls, &synapsys::controller::HubCallSource::onConnected);
         calls->setErrorText([this](const QString& error) { return messageController->getErrorMessage(error); });
     }
+}
 
-    // --- Files, profiles, blocks and endings with linked servers' people -----
+void AppController::wireLinkedPeopleFiles() {
     // Profiles: asked for after every PEERS answer and for each new remote conversation, once per connection.
     plexusPeopleController_ = new synapsys::controller::PlexusPeopleController(socketManager, messageController,
                                                                                dmConversationController_->model(), this);
@@ -1112,8 +1130,7 @@ void AppController::connectSignals() {
         return network::peer::isRemote(peer) && network::peer::numericId(peer) == id ? peer : QString();
     });
 
-    // Files to a linked server's person: while their server takes them, the conversation open both ways, the
-    // smaller of both limits (plexuspeople::fileCapBytes()).
+    // Files to a linked server's person: while their server takes them, open both ways, the smaller limit (fileCapBytes()).
     composerController_->setRemoteFileCap([this](const QString& peer, qint64 homeBytes) -> qint64 {
         const auto server = network::PlexusPeersStore::instance().byTag(network::peer::tagOf(peer));
         const bool accepted = !network::peer::isUnanswered(peer)
@@ -1133,8 +1150,7 @@ void AppController::connectSignals() {
         if (network::peer::isRemote(session_->currentDmPeerId())) dmConversationController_->refreshDmComposerState();
     });
 
-    // The home server closed a conversation (the person's account is gone there, or this server's operator blocked
-    // them): its line first, while the conversation still says how it keeps history, then the conversation goes.
+    // The home server closed a conversation (account gone or blocked): its line first, while history mode still shows, then it goes.
     connect(messageController, &MessageController::dmClosedByServer, this, [this](const QString& peer, bool forgotten) {
         const bool existed = synapsys::controller::dmconv::exists(session_->dmAccountId(), peer,
                                                                   QString::number(session_->user().userId()));
@@ -1167,18 +1183,14 @@ void AppController::connectSignals() {
         plexusRequests_ = mode;
         plexusProfile_ = profile;
     });
+}
 
-    // --- Friends --------------------------------------------------------
-    // The list sealed on the devices (sync log friends:list); requests and answers as sealed DM markers; friends skip
-    // the gate, "Only friends" drops the rest from linked servers; presence for friends on other servers who share it.
+void AppController::wireFriends() {
+    // Friends sealed on the devices, requests as DM markers; friends skip the gate, "Only friends" drops other servers' people.
     friendsController_ = new synapsys::controller::DmFriendsController(session_, dmSessionController_, dmMessageController_,
                                                                        uiController->getUsersTreeModel(), this);
     friendsController_->setBlocker([this](const QString& peer) { blockController_->requestChangeKey(peer, true); });
-    friendsController_->setHomeKeySource([this] {
-        const QString id = socketManager->connectedServerId();
-        QByteArray pinned = id.isEmpty() ? QByteArray() : network::ServerTrustStore().pinnedKey(id);
-        return pinned.isEmpty() ? socketManager->currentServerIdentityKey() : pinned;
-    });
+    friendsController_->setHomeKeySource([this] { return pinnedServerKey(); });
     friendsController_->setHubSource([this](const QString& fp, const QString& userId) {
         QStringList out;
         if (!hubController_) return out;
@@ -1197,12 +1209,11 @@ void AppController::connectSignals() {
         network::PlexusPeersStore::instance().setNicknames(nicknames);
     });
 
-    // The page, its panel, Add friend, the Messages list's row and "Add friend" in people's menus (F2).
+    // The page, its panel, Add friend, the Messages list's row and "Add friend" in people's menus.
     synapsys::ui::FriendsUi::attach(friendsController_, uiController, session_,
-                                    [this] { messageController->setCurrentChannelId(QString()); }, homeName, this);
+                                    [this] { messageController->setCurrentChannelId(QString()); }, [this] { return homeServerName(); }, this);
 
-    // The DM policy gates. Closed by the home server: nothing more goes there (a message, edit, reaction, pin, Retry or
-    // forward), and a linked server's person's device sessions wait for the accept.
+    // The DM policy gates: closed by the home server, nothing more goes there; remote sessions wait for the accept.
     DmGates gates;
     gates.closed = [this](const QString& peer) { return dmConversationController_->isClosed(peer); };
     gates.isFriend = [this](const QString& peer) { return friendsController_->isFriendPeer(peer); };
@@ -1228,7 +1239,9 @@ void AppController::connectSignals() {
         const auto pinned = network::DmPeerIdentityStore::load(session_->dmAccountId(), peer, session_->dmMasterKey());
         return pinned.isValid() ? pinned.dhPublicKey + pinned.signPublicKey : QByteArray();
     });
+}
 
+void AppController::wireServerTools() {
     // The short sounds of calls: who comes and goes, mute and deafen, streams.
     auto* voiceCues = new synapsys::controller::VoiceCues(voiceController_, channelSources_, session_, this);
     voiceCues->connectSignals();
@@ -1348,35 +1361,18 @@ void AppController::connectSignals() {
     auto* threadDelegate = uiController->chatPage()->threadPanel()->view()->ownDelegate();
     connect(threadDelegate, &UiMessageDelegate::reactionToggled, reactionController_, &ReactionController::toggle);
     connect(threadDelegate, &UiMessageDelegate::reactionPickerRequested, reactionController_, &ReactionController::openPicker);
+}
 
-    // The server's emoji and stickers: the list from the server, the pictures
-    // fetched by hash like avatars and kept the same way.
-    auto& expressions = synapsys::utils::ExpressionCatalog::instance();
-    MessageDocument::setCustomEmoji({
-        [](quint64 id) { return synapsys::utils::ExpressionCatalog::instance().byId(id) != nullptr; },
-        [](quint64 id, int edge, qreal ratio) { return synapsys::utils::ExpressionCatalog::instance().picture(id, edge, ratio); },
-    });
-    connect(messageController, &MessageController::expressionsReceived, &expressions, &synapsys::utils::ExpressionCatalog::setAll);
-    connect(&expressions, &synapsys::utils::ExpressionCatalog::picturesNeeded, messageController, &MessageController::requestPictures);
-    connect(messageController, &MessageController::imagesStored, &expressions, &synapsys::utils::ExpressionCatalog::picturesStored);
+QString AppController::homeServerName() const {
+    model::SavedServer server;
+    if (!serverListController_->serverManager().find(socketManager->connectedServerId(), server)) return QString();
+    return synapsys::text::serverName(server.name.isEmpty() ? server.host : server.name);
+}
 
-    connect(uiController, &UiController::presenceChosen, presenceController_, &PresenceController::choose);
-
-    composerController_->connectSignals();
-    notesController_->connectSignals();
-    readingController_->connectSignals(composerController_);
-    connect(readingController_, &ReadingController::aboutServerRequested, this, [this] { showAboutServer(true); });
-    notifyController_->connectSignals();
-    connect(uiController, &UiController::shortcutsRequested, readingController_, &ReadingController::openShortcuts);
-    threadComposer_->connectSignals();
-
-    dmIdentityController_->connectSignals();
-    dmSessionController_->connectSignals();
-    dmMessageController_->connectSignals();
-    dmConversationController_->connectSignals();
-
-    serverListController_->populateServerList();
-    authController_->tryAutoLogin();
+QByteArray AppController::pinnedServerKey() const {
+    const QString id = socketManager->connectedServerId();
+    const QByteArray pinned = id.isEmpty() ? QByteArray() : network::ServerTrustStore().pinnedKey(id);
+    return pinned.isEmpty() ? socketManager->currentServerIdentityKey() : pinned;
 }
 
 // --- Sync log ---

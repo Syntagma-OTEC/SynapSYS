@@ -310,6 +310,48 @@ private:
     /** @brief Shows or hides the gap banner for the conversation open. */
     void refreshSyncGapBanner();
 
+    /** @brief Signing in and out, the server's name, picture and profile, and the codes made at registration. */
+    void wireSession();
+
+    /** @brief File and GIF transfers, size limits, reconnect retries, and the stores opened once the DM identity is ready. */
+    void wireAttachments();
+
+    /** @brief DM wiring across controllers: starting one, the vault, recovery, endings. */
+    void wireDirectMessages();
+
+    /** @brief The account's linked devices: sessions, markers, transfers and the link page. */
+    void wireLinkedDevices();
+
+    /** @brief Desktop notifications, keyboard shortcuts, the app lock, the login card and unread marks. */
+    void wireNotifications();
+
+    /** @brief Pins, search, inbox, reactions, blocks, saved, forward, My calendar and the per-type channel controllers. */
+    void wireChannelTools();
+
+    /** @brief Calls and their views, switching servers in place, first contact and the key log. */
+    void wireCalls();
+
+    /** @brief Linked servers' people: frames, lookups, requests, sends and the boards' screens. */
+    void wirePlexusPeople();
+
+    /** @brief Plexus Hubs: the hubs, their channels and posts, calls, and Settings › Plexus › Hubs. */
+    void wireHubs();
+
+    /** @brief Files, profiles, blocks and endings with linked servers' people. */
+    void wireLinkedPeopleFiles();
+
+    /** @brief Friends: the sealed list, requests, nicknames, the page and the DM policy gates. */
+    void wireFriends();
+
+    /** @brief Call sounds, Channels settings pages, My calendar copies, scheduling, rules, reflexes, server settings, thread reactions. */
+    void wireServerTools();
+
+    /** @return This server's name as its saved entry has it (the server profile's name, kept current). */
+    QString homeServerName() const;
+
+    /** @return The key pinned for the connected server, or the key it presented when none is pinned. */
+    QByteArray pinnedServerKey() const;
+
     /** @brief Wires the sync log to the stores and the conversations. */
     void wireSyncLog();
 
