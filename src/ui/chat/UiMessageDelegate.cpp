@@ -27,6 +27,8 @@
 #include "src/ui/chat/kinds/DividerRow.h"
 #include "src/ui/chat/kinds/HubQuietRow.h"
 #include "src/ui/chat/kinds/PostRow.h"
+#include "src/ui/chat/kinds/StickerBody.h"
+#include "src/ui/chat/kinds/TextBody.h"
 #include <QJsonDocument>
 #include <QApplication>
 #include <QPainter>
@@ -72,6 +74,18 @@ namespace {
         if (!index.data(UiMessageModel::DividerRole).toBool()) return PostRow::is(d, index) ? &post : nullptr;
         return HubQuietRow::is(index) ? static_cast<const MessageRowKind*>(&quiet) : &divider;
     }
+
+    /** @return What a message's body is, as its layout says: a card, a reflex's post, a sticker, else its words. */
+    const MessageBodyKind* bodyKindOf(const MessageLayout* layout, const QModelIndex& index) {
+        static const CardBody card;
+        static const ReflexBody reflex;
+        static const StickerBody sticker;
+        static const TextBody text;
+        if (layout && layout->cardHeight > 0) return &card;
+        if (layout && layout->reflexHeight > 0) return &reflex;
+        if (index.data(UiMessageModel::StickerRole).toULongLong() != 0 && !index.data(UiMessageModel::DeletedRole).toBool()) return &sticker;
+        return &text;
+    }
 }
 
 static const int BTN_SIZE    = 30;
@@ -102,7 +116,6 @@ static const int SOUND_PLAYING_H = 64; // a sound's card while it plays: the pla
 static const int CONTINUED_PAD = 3;    // above and below a message that follows on from the one above
 static const int TIGHT_BTN     = 24;   // the least a row that follows on from the one above is high, with TIGHT_PAD
 static const int TIGHT_PAD     = 1;
-static const int STICKER_SIZE  = 160;  // a sticker, the whole of its message
 static const int CHIP_GAP      = 4;    // between reactions
 static const int CHIP_EMOJI    = 18;   // the emoji in one
 static const int REACTIONS_GAP = 6;    // between a message and its reactions
@@ -605,8 +618,8 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
         next.key = key;
         next.headShift = shift;
         next.textHeight = entry->size.height();
-        if (!deleted) next.card = cardGeometry(index, option.font, availableWidth);
-        if (!deleted) next.reflex = layReflexPost(index, option.font, availableWidth);
+        if (!deleted) next.card = CardBody::geometry(*this, index, option.font, availableWidth);
+        if (!deleted) next.reflex = ReflexBody::geometry(*this, index, option.font, availableWidth);
 
         if (m) {
             *m = next;
@@ -949,6 +962,19 @@ QString UiMessageDelegate::welcomeLine() const {
     }
 }
 
+QStyleOptionViewItem UiMessageDelegate::bodyAt(const QRect& itemRect, const QModelIndex& index) const {
+    QStyleOptionViewItem option;
+    option.rect = itemRect;
+    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
+    option.font = lastFont_;
+    return option;
+}
+
+QRect UiMessageDelegate::globalRect(const QWidget* list, const QRect& r) {
+    const auto* view = qobject_cast<const QAbstractItemView*>(list);
+    return view ? QRect(view->viewport()->mapToGlobal(r.topLeft()), r.size()) : r;
+}
+
 QStyleOptionViewItem UiMessageDelegate::bodyOption(const QStyleOptionViewItem& option, const QModelIndex& index) const {
     QStyleOptionViewItem body = option;
     body.rect.setTop(option.rect.top() + bandsAboveHeight(index));
@@ -1017,10 +1043,7 @@ void UiMessageDelegate::paintNewMessagesLine(QPainter* painter, const QRect& ban
 bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
     if (!index.isValid() || bulkModeActive_) return false;
 
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
+    const QStyleOptionViewItem option = bodyAt(itemRect, index);
 
     const int width = availableContentWidth(itemRect, index);
     CachedLayout* layout = layoutAt(index, width);
@@ -1030,9 +1053,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     for (const ReactionChip& chip : reactionChipsOnScreen(itemRect, index))
         if (chip.rect.contains(pos)) return true;
     if (threadChipOnScreen(itemRect, index).contains(pos)) return true;
-    if (cardHitAt(itemRect, index, pos).kind != CardHit::None) return true;
-    if (reflexButtonAt(itemRect, index, pos) >= 0) return true;
-    if (!reflexMenuAt(itemRect, index, pos).isNull()) return true;
+    if (bodyKindOf(layout, index)->partAt(*this, itemRect, index, pos) >= 0) return true;
     if (PostRow::readAll(*this, itemRect, index).contains(pos)) return true;
     if (forwardLinkOnScreen(itemRect, index).contains(pos)) return true;
     if (sendLineRetryRect(itemRect, index).contains(pos)) return true;
@@ -1069,18 +1090,7 @@ quint64 UiMessageDelegate::hoverKey(const QRect& itemRect, const QModelIndex& in
     for (const FileCard& c : fileCardsOnScreen(itemRect, index)) parts << c.card << c.action << c.poster;
     for (const ReactionChip& chip : reactionChipsOnScreen(itemRect, index)) parts << chip.rect;
 
-    QStyleOptionViewItem content = row;
-    content.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    const int width = availableContentWidth(itemRect, index);
-    if (const Measure* m = measureAt(layoutAt(index, width), width)) {
-        const QPoint origin = contentOrigin(content, index);
-        for (const QRect& r : m->card.options) parts << r.translated(origin);
-        parts << m->card.fill.translated(origin) << m->card.answers.translated(origin);
-
-        const QPoint reflex = origin + QPoint(0, reflexTop(layoutAt(index, width), index));
-        parts << m->reflex.menu.translated(reflex);
-        for (const QRect& r : m->reflex.buttons) parts << r.translated(reflex);
-    }
+    parts << bodyKindOf(layoutAt(index, availableContentWidth(itemRect, index)), index)->parts(*this, itemRect, index);
 
     // Which of them it is in, as one number.
     quint64 key = 1469598103934665603ull ^ static_cast<quint64>(parts.size());
@@ -1238,7 +1248,7 @@ bool UiMessageDelegate::helpEvent(QHelpEvent* event, QAbstractItemView* view,
         }
 
         // An option of a poll that shows its voters says who chose it.
-        if (const CardHit hit = cardHitAt(rowOption.rect, index, at); hit.kind == CardHit::Option) {
+        if (const CardBody::Hit hit = CardBody::hitAt(*this, rowOption.rect, index, at); hit.kind == CardBody::Hit::Option) {
             const QJsonObject state = index.data(UiMessageModel::CardRole).toJsonObject()["state"].toObject();
             const QJsonArray voters = state["picks"].toArray().at(hit.option).toArray();
             if (state["showVoters"].toBool() && !voters.isEmpty()) {
@@ -1542,29 +1552,7 @@ QVector<UiMessageDelegate::ImageCell> UiMessageDelegate::layoutImages(const QVec
 }
 
 int UiMessageDelegate::textHeight(const CachedLayout* layout, const QModelIndex& index) const {
-    // A card is all a card's message says.
-    if (layout && layout->cardHeight > 0) return layout->cardHeight;
-
-    // A reflex's post: its words, then its card and buttons.
-    if (layout && layout->reflexHeight > 0) return reflexTop(layout, index) + layout->reflexHeight;
-
-    // A long post shows its start, and "Read all".
-    if (PostRow::folded(*this, index, layout)) return PostRow::kFold;
-
-    // A sticker is all a sticker message says, as tall as its picture is at the sticker's size.
-    if (const quint64 sticker = index.data(UiMessageModel::StickerRole).toULongLong();
-        sticker != 0 && !index.data(UiMessageModel::DeletedRole).toBool()) {
-        const QSize visible = synapsys::utils::ExpressionCatalog::instance().visibleSize(sticker);
-        return visible.isEmpty() ? STICKER_SIZE : visible.scaled(STICKER_SIZE, STICKER_SIZE, Qt::KeepAspectRatio).height();
-    }
-
-    // A message that is only pictures or files has no line of text above them.
-    if (index.data(UiMessageModel::BodyRole).toString().trimmed().isEmpty()
-        && !index.data(UiMessageModel::DeletedRole).toBool()
-        && (!index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>().isEmpty()
-            || !index.data(UiMessageModel::FilesRole).value<QVector<FileAttachment>>().isEmpty()))
-        return 0;
-    return layout ? layout->size.height() : 0;
+    return bodyKindOf(layout, index)->height(*this, layout, index);
 }
 
 QPoint UiMessageDelegate::imagesOrigin(const QStyleOptionViewItem& option, const QModelIndex& index,
@@ -1578,10 +1566,7 @@ QVector<QRect> UiMessageDelegate::imageBoxes(const QRect& itemRect, const QModel
     const auto attachments = index.data(UiMessageModel::AttachmentsRole).value<QVector<Attachment>>();
     if (attachments.isEmpty()) return {};
 
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
+    const QStyleOptionViewItem option = bodyAt(itemRect, index);
     const int width = availableContentWidth(itemRect, index);
     const CachedLayout* layout = layoutAt(index, width);
     if (!layout) return {};
@@ -1850,10 +1835,7 @@ QPoint UiMessageDelegate::filesOrigin(const QStyleOptionViewItem& option, const 
 QVector<UiMessageDelegate::FileCard> UiMessageDelegate::fileCardsOnScreen(const QRect& itemRect, const QModelIndex& index) const {
     if (!index.isValid() || bulkModeActive_) return {};
 
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
+    const QStyleOptionViewItem option = bodyAt(itemRect, index);
 
     int height = 0;
     QVector<FileCard> cards = fileCards(option, index, &height);
@@ -2162,10 +2144,7 @@ QPoint UiMessageDelegate::previewOrigin(const QStyleOptionViewItem& option, cons
 QRect UiMessageDelegate::previewCardRect(const QRect& itemRect, const QModelIndex& index) const {
     if (!index.isValid() || bulkModeActive_) return {};
 
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
+    const QStyleOptionViewItem option = bodyAt(itemRect, index);
 
     const PreviewCard card = previewCard(option, index);
     if (card.card.isNull()) return {};
@@ -2630,21 +2609,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     paintForwardBox(painter, option, index, layout);
 
-    if (layout && layout->cardHeight > 0) {
-        paintCard(painter, option, index);
-    } else if (layout && layout->reflexHeight > 0) {
-        const QPoint origin = contentOrigin(option, index);
-        if (reflexTop(layout, index) > 0)
-            MessageDocument::paint(painter, layout->built, origin, layout->style, revealedSpoilers_.value(messageId));
-        const QPoint hover = index == hoveredIndex_ ? hoveredPos_ : QPoint(-1, -1);
-        const bool open = !openMenu_.isEmpty() && messageId == openMenu_;
-        if (const Measure* m = measureAt(layout, availableWidth))
-            paintReflexPost(painter, m->reflex, option.font, availableWidth, origin + QPoint(0, reflexTop(layout, index)), hover, open);
-    } else if (index.data(UiMessageModel::StickerRole).toULongLong() != 0 && !isDeleted)
-        paintSticker(painter, option, index);
-    else if (textHeight(layout, index) > 0)
-        MessageDocument::paint(painter, layout->built, contentOrigin(option, index), layout->style,
-                               revealedSpoilers_.value(messageId));
+    bodyKindOf(layout, index)->paint(*this, painter, option, index, layout);
 
     paintImages(painter, option, index, layout);
     paintFiles(painter, option, index, layout);
@@ -3041,10 +3006,7 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::reactionChipsOnScree
                                                                                   const QModelIndex& index) const {
     if (!index.isValid() || bulkModeActive_) return {};
 
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
+    const QStyleOptionViewItem option = bodyAt(itemRect, index);
 
     const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
     return reactionChips(option, index, layout, nullptr);
@@ -3180,10 +3142,7 @@ QRect UiMessageDelegate::threadChipRect(const QStyleOptionViewItem& option, cons
 QRect UiMessageDelegate::threadChipOnScreen(const QRect& itemRect, const QModelIndex& index) const {
     if (!index.isValid() || bulkModeActive_) return {};
 
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
+    const QStyleOptionViewItem option = bodyAt(itemRect, index);
 
     const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
     return threadChipRect(option, index, layout);
@@ -3620,708 +3579,6 @@ QRect UiMessageDelegate::answerOrderRect(const QRect& row, const QModelIndex& in
     return answerOrderBox(band, answerOrderFont(lastFont_), answerOrder_).adjusted(-4, -4, 4, 4);
 }
 
-// --- Polls and forms ---
-
-namespace {
-    namespace cards = synapsys::model::cards;
-
-    constexpr int ASK_W        = 440;  // a poll or a form, at most
-    constexpr int ASK_PAD      = 12;
-    constexpr int ASK_OPTION_H = 34;   // one of a poll's options
-    constexpr int ASK_OPTION_GAP = 6;
-    constexpr int ASK_BUTTON_H = 30;   // a form's buttons
-
-    /** @return @p text broken to @p width, at most @p maxLines, the last cut short with an ellipsis if it goes on. */
-    QStringList wrapped(const QString& text, const QFont& font, int width, int maxLines) {
-        QStringList lines;
-        if (text.isEmpty() || width <= 0) return lines;
-
-        QString flat = text;
-        flat.replace(QLatin1Char('\r'), QLatin1Char(' '));
-        QTextLayout layout(flat, font);
-        layout.beginLayout();
-        for (;;) {
-            QTextLine line = layout.createLine();
-            if (!line.isValid()) break;
-            line.setLineWidth(width);
-
-            if (lines.size() == maxLines) {
-                const QFontMetrics fm(font);
-                lines.last() = fm.elidedText(lines.last() + QStringLiteral(" …"), Qt::ElideRight, width);
-                break;
-            }
-
-            lines << flat.mid(line.textStart(), line.textLength()).trimmed();
-        }
-
-        layout.endLayout();
-        return lines;
-    }
-
-    /** @return How long until @p at, as a card says it: minutes, hours or days. */
-    QString closesIn(const QDateTime& at, const QDateTime& now) {
-        const qint64 secs = std::max<qint64>(60, now.secsTo(at));
-        if (secs < 60 * 60) return QCoreApplication::translate("UiMessageDelegate", "label.inMinutes").arg((secs + 59) / 60);
-        if (secs < 48 * 60 * 60) return QCoreApplication::translate("UiMessageDelegate", "label.inHours").arg((secs + 3599) / 3600);
-        return QCoreApplication::translate("UiMessageDelegate", "label.inDays").arg((secs + 86399) / 86400);
-    }
-
-    QFont cardTitleFont(const QFont& font) {
-        QFont f = font;
-        f.setBold(true);
-        return f;
-    }
-
-    QFont cardSmallFont(const QFont& font) {
-        QFont f = font;
-        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
-        return f;
-    }
-}
-
-bool UiMessageDelegate::mayReadAnswers(const QModelIndex& index) const {
-    const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-    const quint64 me = model ? model->context()->ownUserId() : 0;
-    return canManageMessages_ || (me != 0 && index.data(UiMessageModel::UserIdRole).toULongLong() == me);
-}
-
-UiMessageDelegate::CardGeometry UiMessageDelegate::cardGeometry(const QModelIndex& index, const QFont& font, int width) const {
-    CardGeometry g;
-    const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
-    if (card.isEmpty() || width <= 2 * ASK_PAD + 40) return g;
-
-    const QString kind = card["kind"].toString();
-    const QJsonObject words = card["words"].toObject();
-    const QJsonObject state = card["state"].toObject();
-    g.width = std::min(width, ASK_W);
-    const int inner = g.width - 2 * ASK_PAD;
-    const QFont title = cardTitleFont(font);
-    const QFontMetrics tfm(title), fm(font), sfm(cardSmallFont(font));
-    int y = ASK_PAD;
-
-    if (kind == cards::kPoll) {
-        const cards::PollText t = synapsys::utils::cards::pollTextOf(words);
-        g.title = wrapped(t.question.isEmpty() ? tr("label.pollUntitled") : t.question, title, inner, 4);
-        g.titleTop = y;
-        y += static_cast<int>(g.title.size()) * tfm.lineSpacing() + 10;
-
-        const int options = std::clamp(state["options"].toInt(), 0, cards::kMaxPollOptions);
-        for (int i = 0; i < options; ++i) {
-            g.options.append(QRect(ASK_PAD, y, inner, ASK_OPTION_H));
-            y += ASK_OPTION_H + ASK_OPTION_GAP;
-        }
-
-        y += 4;
-        g.footer = QRect(ASK_PAD, y, inner, sfm.height());
-        y += sfm.height() + ASK_PAD;
-    } else {
-        const cards::FormText t = synapsys::utils::cards::formTextOf(words);
-        g.title = wrapped(t.title.isEmpty() ? tr("label.formUntitled") : t.title, title, inner, 3);
-        g.titleTop = y;
-        y += static_cast<int>(g.title.size()) * tfm.lineSpacing();
-        g.description = wrapped(t.description, font, inner, 4);
-        if (!g.description.isEmpty()) {
-            y += 4;
-            g.descriptionTop = y;
-            y += static_cast<int>(g.description.size()) * fm.lineSpacing();
-        }
-
-        y += 8;
-        g.footer = QRect(ASK_PAD, y, inner, sfm.height());
-        y += sfm.height() + 10;
-
-        const QString fill = state["answered"].toBool() ? tr("button.changeAnswers") : tr("button.fillIn");
-        g.fill = QRect(ASK_PAD, y, fm.horizontalAdvance(fill) + 28, ASK_BUTTON_H);
-        if (mayReadAnswers(index)) {
-            const QString read = tr("button.formAnswers").arg(state["responses"].toInt());
-            g.answers = QRect(g.fill.right() + 9, y, fm.horizontalAdvance(read) + 28, ASK_BUTTON_H);
-        }
-
-        y += ASK_BUTTON_H + ASK_PAD;
-    }
-
-    g.height = y;
-    return g;
-}
-
-namespace {
-    constexpr int REFLEX_GAP = 6;       // between a reflex post's words and its card
-    constexpr int REFLEX_CARD_W = 520;  // a reflex's card, at most
-    constexpr int REFLEX_STRIP = 4;     // its colour down the left
-    constexpr int REFLEX_BUTTON_H = 30;
-    constexpr int REFLEX_MENU_W = 300;  // a reflex's dropdown of roles, at most
-
-    /** @return A card's tone as a colour: the theme's where it has one. */
-    QColor reflexTone(const QString& tone) {
-        const auto& colors = synapsys::theme::ThemeColors::instance();
-        if (tone == QLatin1String("red")) return colors.color(QStringLiteral("danger"));
-        if (tone == QLatin1String("amber")) return colors.color(QStringLiteral("status-idle"));
-        if (tone == QLatin1String("green")) return colors.color(QStringLiteral("status-online"));
-        if (tone == QLatin1String("grey")) return colors.color(QStringLiteral("text-faint"));
-        if (tone == QLatin1String("teal")) return QColor(0x2a, 0x9d, 0x8f);
-        if (tone == QLatin1String("blue")) return QColor(0x3b, 0x82, 0xf6);
-        if (tone == QLatin1String("purple")) return QColor(0x8b, 0x5c, 0xf6);
-        return colors.color(QStringLiteral("accent"));
-    }
-}
-
-int UiMessageDelegate::reflexTop(const CachedLayout* layout, const QModelIndex& index) const {
-    // Nothing above the card when the post says everything in it.
-    if (!layout || index.data(UiMessageModel::BodyRole).toString().trimmed().isEmpty()) return 0;
-    return layout->size.height() + REFLEX_GAP;
-}
-
-UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelIndex& index, const QFont& font, int width) const {
-    ReflexGeometry g;
-    const QJsonObject card = index.data(UiMessageModel::ReflexCardRole).toJsonObject();
-    if (card.isEmpty() || width <= 0) return g;
-    const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-
-    // A value's words as plain text: mentions and links by name, the escapes taken off.
-    const auto plain = [model](QString text) {
-        static const QRegularExpression person(QStringLiteral("<@([0-9]{1,20})>"));
-        static const QRegularExpression role(QStringLiteral("<@&([0-9]{1,20})>"));
-        static const QRegularExpression channel(QStringLiteral("<#([0-9]{1,20})>"));
-        static const QRegularExpression escaped(QStringLiteral("\\\\([!-/:-@\\[-`{-~])"));
-        const auto swap = [&](const QRegularExpression& re, QChar mark, auto nameOf) {
-            QString out;
-            int last = 0;
-            for (auto it = re.globalMatch(text); it.hasNext();) {
-                const auto m = it.next();
-                out += text.mid(last, m.capturedStart() - last) + mark + nameOf(m.captured(1).toULongLong());
-                last = m.capturedEnd();
-            }
-            text = out + text.mid(last);
-        };
-        swap(role, QLatin1Char('@'), [model](quint64 id) { return model ? model->context()->nameForRoleId(id) : QString(); });
-        swap(person, QLatin1Char('@'), [model](quint64 id) { return model ? model->context()->nameForUserId(id) : QString(); });
-        swap(channel, QLatin1Char('#'), [model](quint64 id) { return model ? model->context()->nameForChannelId(id) : QString(); });
-        text.replace(escaped, QStringLiteral("\\1"));
-        // Each drawn on one line: a break would garble it, a direction mark reorder it.
-        return synapsys::text::withoutControls(text);
-    };
-
-    const QFont title = cardTitleFont(font);
-    const QFont small = cardSmallFont(font);
-    const QFontMetrics fm(font), tfm(title), sfm(small);
-    int y = 0;
-
-    // The card: a strip of its colour, a title, fields two across where they fit, a footer, a bar.
-    if (card.value("style").toString() == QLatin1String("card")) {
-        const int boxW = std::min(width, REFLEX_CARD_W);
-        const int innerX = REFLEX_STRIP + ASK_PAD;
-        const int innerW = boxW - innerX - ASK_PAD;
-        int cy = ASK_PAD;
-        using Line = ReflexGeometry::Line;
-
-        const QStringList titleLines = wrapped(plain(card.value("title").toString()), title, innerW, 3);
-        for (int i = 0; i < titleLines.size(); ++i)
-            g.lines.append(Line{ QPoint(innerX, cy + i * tfm.lineSpacing()), titleLines[i], 1, QStringLiteral("text-bright") });
-        cy += static_cast<int>(titleLines.size()) * tfm.lineSpacing() + (titleLines.isEmpty() ? 0 : 6);
-
-        const QJsonArray fields = card.value("fields").toArray();
-        const int columns = innerW >= 320 ? 2 : 1;
-        const int columnW = (innerW - (columns - 1) * ASK_PAD) / columns;
-        for (int i = 0; i < fields.size(); i += columns) {
-            int rowHeight = 0;
-            for (int c = 0; c < columns && i + c < fields.size(); ++c) {
-                const QJsonObject f = fields[i + c].toObject();
-                const int x = innerX + c * (columnW + ASK_PAD);
-                const QString name = sfm.elidedText(plain(f.value("name").toString()), Qt::ElideRight, columnW);
-                g.lines.append(Line{ QPoint(x, cy), name, 2, QStringLiteral("text-muted") });
-                const QStringList value = wrapped(plain(f.value("value").toString()), font, columnW, 4);
-                for (int v = 0; v < value.size(); ++v)
-                    g.lines.append(Line{ QPoint(x, cy + sfm.lineSpacing() + v * fm.lineSpacing()), value[v], 0,
-                                         QStringLiteral("text-primary") });
-                rowHeight = std::max(rowHeight, sfm.lineSpacing() + static_cast<int>(value.size()) * fm.lineSpacing());
-            }
-            cy += rowHeight + 8;
-        }
-
-        // A bar for a number out of another.
-        const QJsonObject progress = card.value("progress").toObject();
-        if (progress.value("max").toDouble() > 0) {
-            g.share = std::clamp(progress.value("value").toDouble() / progress.value("max").toDouble(), 0.0, 1.0);
-            g.bar = QRect(innerX, cy + 2, innerW, 6);
-            const QString count = QStringLiteral("%1 / %2").arg(progress.value("value").toInteger()).arg(progress.value("max").toInteger());
-            g.lines.append(Line{ QPoint(innerX, cy + 12), count, 2, QStringLiteral("text-muted") });
-            cy += 12 + sfm.lineSpacing() + 4;
-        }
-
-        const QStringList footer = wrapped(plain(card.value("footer").toString()), small, innerW, 2);
-        for (int i = 0; i < footer.size(); ++i)
-            g.lines.append(Line{ QPoint(innerX, cy + i * sfm.lineSpacing()), footer[i], 2, QStringLiteral("text-muted") });
-        cy += static_cast<int>(footer.size()) * sfm.lineSpacing();
-
-        g.boxWidth = boxW;
-        g.boxHeight = cy + ASK_PAD - (fields.isEmpty() && footer.isEmpty() && g.bar.isNull() ? 6 : 0);
-        g.tone = card.value("color").toString();
-        y += g.boxHeight;
-    }
-
-    // A dropdown of roles: what this account holds of them, or what it says before anything is picked; greyed
-    // for those it isn't for, and said so under it.
-    const QJsonObject menu = card.value("menu").toObject();
-    if (!menu.isEmpty()) {
-        if (y > 0) y += REFLEX_GAP;
-        QVector<quint64> who;
-        for (const QJsonValue& r : menu.value("who").toArray()) who.append(r.toString().toULongLong());
-        const bool may = who.isEmpty() || who.contains(1) || !mayPress_ || mayPress_(who);
-        const QVector<quint64> held = heldRoles_ ? heldRoles_() : QVector<quint64>();
-        QStringList picked;
-        for (const QJsonValue& r : menu.value("roles").toArray())
-            if (held.contains(r.toString().toULongLong()) && model) picked << model->context()->nameForRoleId(r.toString().toULongLong());
-        const bool multiple = menu.value("multiple").toBool();
-        QString shown;
-        if (!picked.isEmpty())
-            shown = picked.size() <= 2 ? picked.join(QStringLiteral(", "))
-                                       : tr("label.menuPickedMore").arg(picked.mid(0, 2).join(QStringLiteral(", ")), QString::number(picked.size() - 2));
-        else if (!menu.value("placeholder").toString().isEmpty()) shown = synapsys::text::withoutControls(menu.value("placeholder").toString());
-        else shown = multiple ? tr("label.menuPickRoles") : tr("label.menuPickRole");
-
-        g.menu = QRect(0, y, std::min(width, REFLEX_MENU_W), REFLEX_BUTTON_H + 4);
-        g.menuEnabled = may;
-        g.menuPicked = !picked.isEmpty();
-        g.menuText = fm.elidedText(shown, Qt::ElideRight, g.menu.width() - 42);
-        QString only;
-        if (!may) {
-            QStringList names;
-            for (quint64 r : who)
-                if (const QString name = model ? model->context()->nameForRoleId(r) : QString(); !name.isEmpty()) names << name;
-            if (!names.isEmpty()) only = tr("label.onlyRoles").arg(names.join(QStringLiteral(", ")));
-        }
-        if (!only.isEmpty()) g.menuOnly = sfm.elidedText(only, Qt::ElideRight, width);
-
-        y = g.menu.bottom() + 1;
-        if (!only.isEmpty()) y += 4 + sfm.lineSpacing();
-    }
-
-    const QJsonArray buttons = card.value("buttons").toArray();
-    const QJsonObject decided = card.value("decided").toObject();
-
-    // Decided: who, with which button, and what the reflex noted, where the buttons were.
-    if (!decided.isEmpty()) {
-        if (y > 0) y += REFLEX_GAP;
-        QStringList said;
-        const int button = decided.value("button").toInt(-1);
-        if (button >= 0 && button < buttons.size()) said << plain(buttons[button].toObject().value("label").toString());
-        const QString by = model ? model->context()->nameForUserId(decided.value("by").toString().toULongLong()) : QString();
-        if (!by.isEmpty()) said << by;
-        const QString note = decided.value("note").toString().simplified();
-        g.decided = wrapped(QStringLiteral("✓ ") + (note.isEmpty() ? said.join(QStringLiteral(" · ")) : plain(note)), small, width, 2);
-        g.decidedTop = y;
-        y += static_cast<int>(g.decided.size()) * sfm.lineSpacing();
-        g.height = y;
-        return g;
-    }
-
-    // Buttons in a row, wrapping; greyed for roles this account doesn't hold, and said so under them.
-    if (!buttons.isEmpty()) {
-        if (y > 0) y += REFLEX_GAP;
-        int x = 0;
-        int rowTop = y;
-        QStringList onlyFor;
-        for (const QJsonValue& v : buttons) {
-            const QJsonObject b = v.toObject();
-            const QString label = plain(b.value("label").toString());
-            const int w = std::min(width, std::max(64, fm.horizontalAdvance(label) + 28));
-            if (x > 0 && x + w > width) {
-                x = 0;
-                rowTop += REFLEX_BUTTON_H + 6;
-            }
-            QVector<quint64> roles;
-            for (const QJsonValue& r : b.value("roles").toArray()) roles.append(r.toString().toULongLong());
-            const bool may = roles.isEmpty() || !mayPress_ || mayPress_(roles);
-            if (!may)
-                for (quint64 r : roles)
-                    if (const QString name = model ? model->context()->nameForRoleId(r) : QString(); !name.isEmpty() && !onlyFor.contains(name)) onlyFor << name;
-            g.buttons.append(QRect(x, rowTop, w, REFLEX_BUTTON_H));
-            g.enabled.append(may);
-            g.labels.append(fm.elidedText(label, Qt::ElideRight, w - 20));
-            g.styles.append(b.value("style").toString());
-            x += w + 8;
-        }
-        y = rowTop + REFLEX_BUTTON_H;
-        g.buttonsBottom = y;
-        const QString only = onlyFor.isEmpty() ? QString() : tr("label.onlyRoles").arg(onlyFor.join(QStringLiteral(", ")));
-        if (!only.isEmpty()) {
-            g.buttonsOnly = sfm.elidedText(only, Qt::ElideRight, width);
-            y += 4 + sfm.lineSpacing();
-        }
-    }
-    g.height = y;
-    return g;
-}
-
-void UiMessageDelegate::paintReflexPost(QPainter* painter, const ReflexGeometry& g, const QFont& font, int width, const QPoint& at,
-                                        const QPoint& hover, bool open) const {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QFont title = cardTitleFont(font);
-    const QFont small = cardSmallFont(font);
-    const QFontMetrics sfm(small);
-
-    // The card, its lines where layReflexPost() put them.
-    if (g.boxWidth > 0) {
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-        const QRectF box(at.x() + 0.5, at.y() + 0.5, g.boxWidth - 1, g.boxHeight - 1);
-        painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-        painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
-        painter->drawRoundedRect(box, 8, 8);
-        QPainterPath strip;
-        strip.addRoundedRect(QRectF(at.x(), at.y(), REFLEX_STRIP + 8, g.boxHeight), 8, 8);
-        QPainterPath clip;
-        clip.addRect(QRectF(at.x(), at.y(), REFLEX_STRIP, g.boxHeight));
-        painter->fillPath(strip.intersected(clip), reflexTone(g.tone));
-        for (const ReflexGeometry::Line& line : g.lines) {
-            const QFont& lineFont = line.font == 1 ? title : line.font == 2 ? small : font;
-            painter->setFont(lineFont);
-            painter->setPen(colors.color(line.colour));
-            const QFontMetrics lm(lineFont);
-            painter->drawText(QRect(at.x() + line.at.x(), at.y() + line.at.y(), g.boxWidth - line.at.x() - ASK_PAD, lm.lineSpacing()),
-                              Qt::AlignLeft | Qt::AlignVCenter, line.text);
-        }
-        if (!g.bar.isNull()) {
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(colors.surface(QStringLiteral("hover-surface")));
-            painter->drawRoundedRect(QRectF(g.bar.translated(at)), 3, 3);
-            painter->setBrush(reflexTone(g.tone));
-            painter->drawRoundedRect(QRectF(g.bar.translated(at)).adjusted(0, 0, -(1.0 - g.share) * g.bar.width(), 0), 3, 3);
-        }
-        painter->restore();
-    }
-
-    // The dropdown: lit under the pointer, in the accent while it is open.
-    if (!g.menu.isNull()) {
-        const bool may = g.menuEnabled;
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-        const QRect r = g.menu.translated(at);
-        const bool over = may && r.contains(hover);
-        painter->setPen(QPen(colors.color(open ? QStringLiteral("accent") : over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
-        painter->setBrush(colors.color(may ? QStringLiteral("bg-elevated") : QStringLiteral("hover-surface")));
-        painter->drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
-        painter->setFont(font);
-        painter->setPen(colors.color(!may ? QStringLiteral("text-disabled")
-                                          : !g.menuPicked ? QStringLiteral("text-muted") : QStringLiteral("text-primary")));
-        painter->drawText(r.adjusted(12, 0, -30, 0), Qt::AlignLeft | Qt::AlignVCenter, g.menuText);
-
-        // The chevron, drawn: a font's arrow sits at its own height.
-        const QPointF c(r.right() - 16, r.center().y() + 0.5);
-        painter->setPen(QPen(colors.color(may ? QStringLiteral("text-muted") : QStringLiteral("text-disabled")), 1.6,
-                             Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        painter->setBrush(Qt::NoBrush);
-        if (open) painter->drawPolyline(QPolygonF{ c + QPointF(-4, 2), c + QPointF(0, -2), c + QPointF(4, 2) });
-        else painter->drawPolyline(QPolygonF{ c + QPointF(-4, -2), c + QPointF(0, 2), c + QPointF(4, -2) });
-        if (!g.menuOnly.isEmpty()) {
-            painter->setFont(small);
-            painter->setPen(colors.color(QStringLiteral("text-muted")));
-            painter->drawText(QRect(at.x(), r.bottom() + 5, width, sfm.lineSpacing()), Qt::AlignLeft | Qt::AlignVCenter, g.menuOnly);
-        }
-        painter->restore();
-    }
-
-    // Decided: who and how, where the buttons were.
-    if (!g.decided.isEmpty()) {
-        painter->save();
-        painter->setFont(small);
-        painter->setPen(colors.color(QStringLiteral("text-muted")));
-        for (int i = 0; i < g.decided.size(); ++i)
-            painter->drawText(QRect(at.x(), at.y() + g.decidedTop + i * sfm.lineSpacing(), width, sfm.lineSpacing()),
-                              Qt::AlignLeft | Qt::AlignVCenter, g.decided[i]);
-        painter->restore();
-    }
-
-    if (g.buttons.isEmpty()) return;
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing);
-    painter->setFont(font);
-    for (int i = 0; i < g.buttons.size(); ++i) {
-        const QRect r = g.buttons[i].translated(at);
-        const QString& style = g.styles[i];
-        const bool over = g.enabled[i] && r.contains(hover);
-        QColor fill, pen = Qt::transparent, text;
-        if (!g.enabled[i]) {
-            fill = colors.surface(QStringLiteral("hover-surface"));
-            text = colors.color(QStringLiteral("text-disabled"));
-        } else if (style == QLatin1String("primary") || (style == QLatin1String("danger") && over)) {
-            const bool danger = style == QLatin1String("danger");
-            fill = colors.color(over && !danger ? QStringLiteral("accent-hover") : QStringLiteral("accent"));
-            text = colors.color(QStringLiteral("selected-text"));
-        } else {
-            fill = style == QLatin1String("danger") ? QColor(Qt::transparent) : colors.surface(QStringLiteral("bg-panel"));
-            pen = colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border"));
-            text = colors.color(style == QLatin1String("danger") ? QStringLiteral("danger") : QStringLiteral("text-primary"));
-        }
-        painter->setPen(pen == Qt::transparent ? QPen(Qt::NoPen) : QPen(pen, 1));
-        painter->setBrush(fill);
-        painter->drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
-        painter->setPen(text);
-        painter->drawText(r.adjusted(10, 0, -10, 0), Qt::AlignCenter, g.labels[i]);
-    }
-    if (!g.buttonsOnly.isEmpty()) {
-        painter->setFont(small);
-        painter->setPen(colors.color(QStringLiteral("text-muted")));
-        painter->drawText(QRect(at.x(), at.y() + g.buttonsBottom + 4, width, sfm.lineSpacing()), Qt::AlignLeft | Qt::AlignVCenter,
-                          g.buttonsOnly);
-    }
-    painter->restore();
-}
-
-const UiMessageDelegate::ReflexGeometry* UiMessageDelegate::reflexAt(const QRect& itemRect, const QModelIndex& index) const {
-    const int width = availableContentWidth(itemRect, index);
-    CachedLayout* layout = layoutAt(index, width);
-    if (!layout || layout->reflexHeight == 0) return nullptr;
-    const Measure* m = measureAt(layout, width);
-    return m ? &m->reflex : nullptr;
-}
-
-int UiMessageDelegate::reflexButtonAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
-    if (!index.isValid() || bulkModeActive_ || !index.data(UiMessageModel::ReflexCardRole).isValid()) return -1;
-
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
-    const ReflexGeometry* g = reflexAt(itemRect, index);
-    if (!g) return -1;
-
-    // Where it was painted: hit against what is on screen.
-    const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
-    const QPoint at = pos - contentOrigin(option, index) - QPoint(0, reflexTop(layout, index));
-    for (int i = 0; i < g->buttons.size(); ++i)
-        if (g->buttons[i].contains(at)) return g->enabled[i] ? i : -1;
-    return -1;
-}
-
-QRect UiMessageDelegate::reflexMenuAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
-    if (!index.isValid() || bulkModeActive_ || !index.data(UiMessageModel::ReflexCardRole).isValid()) return {};
-
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
-    const ReflexGeometry* g = reflexAt(itemRect, index);
-    if (!g) return {};
-
-    const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
-    const QPoint origin = contentOrigin(option, index) + QPoint(0, reflexTop(layout, index));
-    if (g->menu.isNull() || !g->menuEnabled || !g->menu.contains(pos - origin)) return {};
-    return g->menu.translated(origin);
-}
-
-UiMessageDelegate::CardHit UiMessageDelegate::cardHitAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const {
-    CardHit hit;
-    if (!index.isValid() || bulkModeActive_ || !index.data(UiMessageModel::CardRole).isValid()) return hit;
-
-    QStyleOptionViewItem option;
-    option.rect = itemRect;
-    option.rect.setTop(itemRect.top() + bandsAboveHeight(index));
-    option.font = lastFont_;
-
-    const QPoint origin = contentOrigin(option, index);
-    const int width = availableContentWidth(itemRect, index);
-    const Measure* measured = measureAt(layoutAt(index, width), width);
-    const CardGeometry g = measured ? measured->card : cardGeometry(index, lastFont_, width);
-    if (g.height == 0) return hit;
-
-    const QPoint at = pos - origin;
-    const QJsonObject state = index.data(UiMessageModel::CardRole).toJsonObject()["state"].toObject();
-    const bool closed = cards::isClosed(state, QDateTime::currentDateTimeUtc());
-
-    for (int i = 0; i < g.options.size(); ++i)
-        if (g.options[i].contains(at)) {
-            if (!closed) { hit.kind = CardHit::Option; hit.option = i; }
-            // Closed, an option still says who chose it.
-            else if (state["showVoters"].toBool()) { hit.kind = CardHit::Option; hit.option = i; }
-            return hit;
-        }
-
-    if (!closed && g.fill.contains(at)) hit.kind = CardHit::Fill;
-    else if (!g.answers.isNull() && g.answers.contains(at)) hit.kind = CardHit::Answers;
-    return hit;
-}
-
-void UiMessageDelegate::paintCard(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    const QJsonObject card = index.data(UiMessageModel::CardRole).toJsonObject();
-    const int width = availableContentWidth(option.rect, index);
-    const Measure* measured = measureAt(layoutAt(index, width), width);
-    const CardGeometry g = measured ? measured->card : cardGeometry(index, option.font, width);
-    if (g.height == 0) return;
-    const QJsonObject state = card["state"].toObject();
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QDateTime now = QDateTime::currentDateTimeUtc();
-    const bool closed = cards::isClosed(state, now);
-    const QPoint origin = contentOrigin(option, index);
-    const bool rowHovered = index == hoveredIndex_ && !bulkModeActive_;
-    const QPoint hover = hoveredPos_ - origin;
-    const QFont title = cardTitleFont(option.font), small = cardSmallFont(option.font);
-    const QFontMetrics tfm(title), fm(option.font), sfm(small);
-
-    painter->save();
-    painter->translate(origin);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-    painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
-    painter->drawRoundedRect(QRectF(0.5, 0.5, g.width - 1, g.height - 1), 10, 10);
-
-    painter->setFont(title);
-    painter->setPen(colors.color(QStringLiteral("text-bright")));
-    for (int i = 0; i < g.title.size(); ++i)
-        painter->drawText(QRect(ASK_PAD, g.titleTop + i * tfm.lineSpacing(), g.width - 2 * ASK_PAD, tfm.lineSpacing()),
-                          Qt::AlignLeft | Qt::AlignVCenter, g.title[i]);
-
-    QStringList footer;
-    if (card["kind"].toString() == cards::kPoll) {
-        const cards::PollText words = synapsys::utils::cards::pollTextOf(card["words"].toObject());
-        const QJsonArray counts = state["counts"].toArray();
-        const int voters = std::max(0, state["voters"].toInt());
-
-        int most = 0;
-        for (const QJsonValue& v : counts) most = std::max(most, v.toInt());
-        QSet<int> mine;
-        for (const QJsonValue& v : state["mine"].toArray()) mine.insert(v.toInt(-1));
-        const bool multiple = state["multiple"].toBool();
-
-        for (int i = 0; i < g.options.size(); ++i) {
-            const QRect r = g.options[i];
-            const int count = std::max(0, counts.at(i).toInt());
-            const bool own = mine.contains(i);
-            const bool over = rowHovered && !closed && r.contains(hover);
-
-            // The row, filled as far as its share of the voters.
-            painter->setPen(QPen(colors.color(own ? QStringLiteral("accent") : over ? QStringLiteral("border-hover")
-                                                                                   : QStringLiteral("border")), 1));
-            painter->setBrush(colors.surface(QStringLiteral("bg-panel")));
-            painter->drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
-
-            if (voters > 0 && count > 0) {
-                QColor fill = colors.color(QStringLiteral("accent"));
-                fill.setAlpha(own ? 110 : (count == most ? 70 : 45));
-                const qreal share = std::clamp(static_cast<qreal>(count) / voters, 0.0, 1.0);
-                painter->setPen(Qt::NoPen);
-                painter->setBrush(fill);
-                QPainterPath clip;
-                clip.addRoundedRect(QRectF(r).adjusted(1, 1, -1, -1), 6, 6);
-                painter->save();
-                painter->setClipPath(clip);
-                painter->drawRect(QRectF(r.left() + 1, r.top() + 1, (r.width() - 2) * share, r.height() - 2));
-                painter->restore();
-            }
-
-            // A round mark for one pick, a square for several; filled when it is this account's.
-            const QRectF mark(r.left() + 10, r.center().y() - 7 + 0.5, 14, 14);
-            painter->setPen(QPen(colors.color(own ? QStringLiteral("accent") : QStringLiteral("text-muted")), 1.5));
-            painter->setBrush(own ? colors.color(QStringLiteral("accent")) : QColor(Qt::transparent));
-            if (multiple) painter->drawRoundedRect(mark, 3, 3);
-            else          painter->drawEllipse(mark);
-
-            if (own) {
-                painter->setPen(QPen(colors.color(QStringLiteral("selected-text")), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                painter->drawPolyline(QPolygonF{ mark.center() + QPointF(-3.5, 0), mark.center() + QPointF(-1, 2.6),
-                                                 mark.center() + QPointF(3.8, -2.8) });
-            }
-
-            const QString figures = voters > 0 ? tr("label.pollShare").arg(count).arg(qRound(100.0 * count / voters))
-                                               : QString::number(count);
-            painter->setFont(small);
-            painter->setPen(colors.color(QStringLiteral("text-muted")));
-            const int figuresWidth = sfm.horizontalAdvance(figures);
-            painter->drawText(QRect(r.right() - 10 - figuresWidth, r.top(), figuresWidth, r.height()),
-                              Qt::AlignRight | Qt::AlignVCenter, figures);
-
-            painter->setFont(option.font);
-            painter->setPen(colors.color(QStringLiteral("text-primary")));
-            const QString label = i < words.options.size() && !words.options[i].isEmpty() ? words.options[i]
-                                                                                            : tr("label.pollOptionNumber").arg(i + 1);
-            const int left = static_cast<int>(mark.right()) + 9;
-            const int room = std::max(0, r.right() - 18 - figuresWidth - left);
-            painter->drawText(QRect(left, r.top(), room, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
-                              fm.elidedText(label, Qt::ElideRight, room));
-        }
-
-        footer << tr("label.pollVoters").arg(voters);
-        if (!mine.isEmpty()) {
-            QStringList picked;
-            for (int i : std::as_const(mine)) if (i >= 0 && i < words.options.size()) picked << words.options[i];
-            if (!picked.isEmpty()) footer << tr("label.pollYouVoted").arg(picked.join(QStringLiteral(", ")));
-        }
-
-        footer << (state["showVoters"].toBool() ? tr("label.pollVisible") : tr("label.pollAnonymous"));
-    } else {
-        painter->setFont(option.font);
-        painter->setPen(colors.color(QStringLiteral("text-muted")));
-        for (int i = 0; i < g.description.size(); ++i)
-            painter->drawText(QRect(ASK_PAD, g.descriptionTop + i * fm.lineSpacing(), g.width - 2 * ASK_PAD, fm.lineSpacing()),
-                              Qt::AlignLeft | Qt::AlignVCenter, g.description[i]);
-
-        footer << tr("label.formQuestions").arg(state["questions"].toArray().size())
-               << tr("label.formResponses").arg(std::max(0, state["responses"].toInt()));
-        if (state["answered"].toBool()) footer << tr("label.formAnswered");
-
-        // Fill in: the accent while it takes answers.
-        const bool overFill = rowHovered && !closed && g.fill.contains(hover);
-        painter->setPen(Qt::NoPen);
-        QColor fill = colors.color(closed ? QStringLiteral("hover-surface") : overFill ? QStringLiteral("accent-hover")
-                                                                                       : QStringLiteral("accent"));
-        painter->setBrush(fill);
-        painter->drawRoundedRect(QRectF(g.fill), 7, 7);
-        painter->setPen(colors.color(closed ? QStringLiteral("text-disabled") : QStringLiteral("selected-text")));
-        painter->drawText(g.fill, Qt::AlignCenter, state["answered"].toBool() ? tr("button.changeAnswers") : tr("button.fillIn"));
-
-        if (!g.answers.isNull()) {
-            const bool overAnswers = rowHovered && g.answers.contains(hover);
-            painter->setPen(QPen(colors.color(overAnswers ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
-            painter->setBrush(colors.surface(QStringLiteral("bg-panel")));
-            painter->drawRoundedRect(QRectF(g.answers).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
-            painter->setPen(colors.color(QStringLiteral("text-primary")));
-            painter->drawText(g.answers, Qt::AlignCenter, tr("button.formAnswers").arg(std::max(0, state["responses"].toInt())));
-        }
-    }
-
-    // When it stops taking answers.
-    const QDateTime closesAt = QDateTime::fromString(state["closesAt"].toString(), Qt::ISODateWithMs);
-    if (closed) footer << (card["kind"].toString() == cards::kPoll ? tr("label.pollClosed") : tr("label.formClosed"));
-    else if (closesAt.isValid()) footer << tr("label.closesIn").arg(closesIn(closesAt, now));
-
-    painter->setFont(small);
-    painter->setPen(colors.color(QStringLiteral("text-faint")));
-    painter->drawText(g.footer, Qt::AlignLeft | Qt::AlignVCenter,
-                      sfm.elidedText(footer.join(QStringLiteral(" · ")), Qt::ElideRight, g.footer.width()));
-    painter->restore();
-}
-
-void UiMessageDelegate::paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    const quint64 id = index.data(UiMessageModel::StickerRole).toULongLong();
-    const QRect box(contentOrigin(option, index), QSize(STICKER_SIZE, STICKER_SIZE));
-    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-    auto& catalog = synapsys::utils::ExpressionCatalog::instance();
-
-    // Without the transparent border it may have, so it sits where the message starts.
-    const QPixmap pm = catalog.picture(id, STICKER_SIZE, ratio, true);
-    if (!pm.isNull()) {
-        const QSize shown = (pm.size() / pm.devicePixelRatio()).scaled(box.size(), Qt::KeepAspectRatio);
-        painter->drawPixmap(QRect(box.topLeft(), shown), pm);
-        return;
-    }
-
-    // Not here yet, or gone from the server: its name in its place.
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(QPen(colors.color(QStringLiteral("border")), 1, Qt::DashLine));
-    painter->setBrush(Qt::NoBrush);
-    painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
-
-    const auto m = synapsys::model::expressions::stickerTokenPattern().match(index.data(UiMessageModel::ContentRole).toString());
-    const QString name = m.hasMatch() ? m.captured(2) : QString();
-    painter->setPen(colors.color(QStringLiteral("text-muted")));
-    painter->setFont(option.font);
-    painter->drawText(box.adjusted(10, 10, -10, -10), Qt::AlignCenter | Qt::TextWordWrap,
-                      catalog.byId(id) ? tr("label.stickerLoading") : tr("label.stickerGone").arg(name));
-    painter->restore();
-}
-
 // --- Size hint ---
 
 QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& row,
@@ -4515,16 +3772,14 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
     // A forum post's menu and its answers' order, in its head and under it; an answer's vote, beside it.
     if (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseButtonPress) {
         const auto* me = static_cast<QMouseEvent*>(event);
-        auto* view = qobject_cast<const QAbstractItemView*>(row.widget);
-        auto onScreen = [view](const QRect& r) { return view ? QRect(view->viewport()->mapToGlobal(r.topLeft()), r.size()) : r; };
         const bool release = event->type() == QEvent::MouseButtonRelease;
         if (me->button() == Qt::LeftButton && !bulkModeActive_) {
             if (const QRect menu = forumMenuRect(row.rect, index); menu.contains(me->pos())) {
-                if (release) emit forumMenuRequested(onScreen(menu));
+                if (release) emit forumMenuRequested(globalRect(row.widget, menu));
                 return true;
             }
             if (const QRect order = answerOrderRect(row.rect, index); order.contains(me->pos())) {
-                if (release) emit answerOrderRequested(onScreen(order));
+                if (release) emit answerOrderRequested(globalRect(row.widget, order));
                 return true;
             }
             if (voteButtonRect(row.rect, index).contains(me->pos())) {
@@ -4592,13 +3847,8 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 return true;
             }
 
-            auto* view = qobject_cast<const QAbstractItemView*>(option.widget);
-            auto globalRect = [view](const QRect& r) {
-                return view ? QRect(view->viewport()->mapToGlobal(r.topLeft()), r.size()) : r;
-            };
-
             if (const QRect react = reactButtonRect(option.rect, index); react.contains(me->pos())) {
-                emit reactionPickerRequested(index, globalRect(react));
+                emit reactionPickerRequested(index, globalRect(option.widget, react));
                 return true;
             }
 
@@ -4613,31 +3863,19 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
 
             if (const QRect more = moreButtonRect(option.rect, index); more.contains(me->pos())) {
-                emit moreRequested(index, globalRect(more).bottomLeft());
+                emit moreRequested(index, globalRect(option.widget, more).bottomLeft());
                 return true;
             }
 
-            if (const int button = reflexButtonAt(rowOption.rect, index, me->pos()); button >= 0) {
-                emit reflexButtonClicked(index.data(UiMessageModel::MessageIdRole).toString(), button);
+            const MessageBodyKind* body = bodyKindOf(layoutAt(index, availableContentWidth(rowOption.rect, index)), index);
+            if (const int part = body->partAt(*this, rowOption.rect, index, me->pos()); part >= 0) {
+                body->press(*this, rowOption, index, part);
                 return true;
-            }
-
-            if (const QRect menu = reflexMenuAt(rowOption.rect, index, me->pos()); !menu.isNull()) {
-                emit reflexMenuClicked(index.data(UiMessageModel::MessageIdRole).toString(),
-                                       index.data(UiMessageModel::ReflexCardRole).toJsonObject().value("menu").toObject(), globalRect(menu));
-                return true;
-            }
-
-            switch (const CardHit hit = cardHitAt(rowOption.rect, index, me->pos()); hit.kind) {
-                case CardHit::Option:  emit pollOptionClicked(index, hit.option); return true;
-                case CardHit::Fill:    emit formFillClicked(index);               return true;
-                case CardHit::Answers: emit formAnswersClicked(index);            return true;
-                case CardHit::None:    break;
             }
 
             for (const ReactionChip& chip : reactionChipsOnScreen(rowOption.rect, index)) {
                 if (!chip.rect.contains(me->pos())) continue;
-                if (chip.key.isEmpty()) emit reactionPickerRequested(index, globalRect(chip.rect));
+                if (chip.key.isEmpty()) emit reactionPickerRequested(index, globalRect(option.widget, chip.rect));
                 else emit reactionToggled(index, chip.key);
                 return true;
             }
@@ -4668,7 +3906,7 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             QRect picture;
             const QRect name = authorNameRect(option.rect, index, option.font, &picture);
             if (name.contains(me->pos()) || picture.contains(me->pos())) {
-                emit authorClicked(index, globalRect(name.contains(me->pos()) ? name : picture));
+                emit authorClicked(index, globalRect(option.widget, name.contains(me->pos()) ? name : picture));
                 return true;
             }
 
@@ -4753,7 +3991,7 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             if (link.href.startsWith(QLatin1String(MessageDocument::kUserLinkScheme))) {
                 // A mention opens its person's card beside the pointer, as their name over a message does.
                 const quint64 id = link.href.mid(int(qstrlen(MessageDocument::kUserLinkScheme))).toULongLong();
-                if (id != 0) emit userMentionClicked(id, globalRect(QRect(me->pos(), QSize(1, 1))));
+                if (id != 0) emit userMentionClicked(id, globalRect(option.widget, QRect(me->pos(), QSize(1, 1))));
                 return true;
             }
             if (!link.href.isEmpty()) {

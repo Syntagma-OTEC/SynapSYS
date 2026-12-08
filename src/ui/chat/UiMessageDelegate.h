@@ -26,6 +26,8 @@
 
 #include "src/ui/chat/markdown/MessageDocument.h"
 #include "src/content/MessageMarkup.h"
+#include "src/ui/chat/kinds/CardBody.h"
+#include "src/ui/chat/kinds/ReflexBody.h"
 
 /** @brief Draws messages in the message list, with hover actions and bulk-select. */
 class UiMessageDelegate : public QStyledItemDelegate {
@@ -33,6 +35,11 @@ class UiMessageDelegate : public QStyledItemDelegate {
     friend class CallLine;      // reads compact_ and the text column
     friend class HubQuietRow;   // reads the pointer
     friend class PostRow;       // reads its caches, the fold and the pointer
+    friend class CardBody;      // the body kinds read the caches, the pointer and the hooks
+    friend class ReflexBody;
+    friend class StickerBody;
+    friend class TextBody;
+    friend struct MessageLayout;
 
 public:
     /** @brief Constructs the delegate. */
@@ -481,7 +488,7 @@ private:
     QFont contentFontFor(const QStyleOptionViewItem& option, bool isDeleted) const;
 
     /** @brief One message's document and what it measured at each width; defined below. */
-    struct CachedLayout;
+    using CachedLayout = MessageLayout;
 
     /** @brief One message laid out at one width; defined below. */
     struct Measure;
@@ -552,6 +559,10 @@ private:
 
     /** @brief The row's options with its rectangle shortened to below the separator. @return The options for the message itself. */
     QStyleOptionViewItem bodyOption(const QStyleOptionViewItem& option, const QModelIndex& index) const;
+
+    QStyleOptionViewItem bodyAt(const QRect& itemRect, const QModelIndex& index) const;  ///< A row's body on screen, in the list's font, for hit tests.
+
+    static QRect globalRect(const QWidget* list, const QRect& r);  ///< @p r in @p list, on the screen.
 
     /** @brief Paints the "Today" / "Yesterday" / date rule above a day's first message. */
     void paintDaySeparator(QPainter* painter, const QStyleOptionViewItem& option, const QString& label) const;
@@ -824,86 +835,6 @@ private:
     /** @brief Posts opened past their fold, by id. */
     QSet<QString> unfolded_;
 
-    /** @brief Where everything on a poll's or a form's card is, from its top left corner. */
-    struct CardGeometry {
-        int height = 0;
-        int width = 0;
-        QStringList title;             ///< The question, or the form's title, in lines.
-        QStringList description;       ///< A form's description, in lines.
-        int titleTop = 0, descriptionTop = 0;
-        QVector<QRect> options;        ///< A poll's options.
-        QRect footer;                  ///< The line of counts and times.
-        QRect fill;                    ///< A form's "Fill in".
-        QRect answers;                 ///< A form's "Answers", for those who may read them; null otherwise.
-    };
-
-    /** @return The card of a message laid out at @p width; height 0 for a message that is not one. */
-    CardGeometry cardGeometry(const QModelIndex& index, const QFont& font, int width) const;
-
-    /** @return Whether the account may read a form's answers: its author, or a moderator here. */
-    bool mayReadAnswers(const QModelIndex& index) const;
-
-    /** @brief Paints a poll's or a form's card where the text would be. */
-    void paintCard(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
-
-    /** @brief What on a card is at @p pos, in a row on screen. */
-    struct CardHit { enum Kind { None, Option, Fill, Answers } kind = None; int option = -1; };
-    CardHit cardHitAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
-
-    /** @brief A reflex's card, dropdown and buttons, laid out from where they start: where each is, and what it says. */
-    struct ReflexGeometry {
-        int height = 0;
-        QVector<QRect> buttons;
-        QVector<bool> enabled;
-        QRect menu;                 ///< A dropdown of roles, above the buttons; null for none.
-        bool menuEnabled = false;   ///< Whether this account may pick from it.
-
-        /** @brief One line of the card's words, where it goes in the card. */
-        struct Line {
-            QPoint  at;
-            QString text;
-            int     font = 0;       ///< 0 the list's, 1 the card's title's, 2 the card's small one.
-            QString colour;         ///< The theme's name for its colour.
-        };
-        int boxWidth = 0;           ///< The card; 0 for none.
-        int boxHeight = 0;
-        QVector<Line> lines;
-        QRect bar;                  ///< A bar for a number out of another; null for none.
-        double share = 0;           ///< How much of it is filled.
-        QString tone;               ///< The card's colour, as the reflex named it.
-        QString menuText;           ///< What the dropdown says, cut to fit.
-        bool menuPicked = false;    ///< Whether that is what this account holds, rather than what it says before.
-        QString menuOnly;           ///< Who the dropdown is for, under it, when not for this account; cut to fit.
-        int decidedTop = 0;         ///< Where the decision's lines start.
-        QStringList decided;        ///< Who decided and how, where the buttons were.
-        QStringList labels;         ///< Each button's label, cut to fit.
-        QStringList styles;         ///< Each button's style.
-        QString buttonsOnly;        ///< Who the buttons are for, under them, when not for this account; cut to fit.
-        int buttonsBottom = 0;      ///< Where the buttons end.
-    };
-
-    /** @brief Lays out a reflex's card, dropdown, buttons and decision under its words, at @p width. */
-    ReflexGeometry layReflexPost(const QModelIndex& index, const QFont& font, int width) const;
-
-    /** @brief Paints a reflex's part as layReflexPost() laid it out. */
-    void paintReflexPost(QPainter* painter, const ReflexGeometry& g, const QFont& font, int width, const QPoint& at,
-                         const QPoint& hover, bool open) const;
-
-    /** @return The reflex part of a row as it is laid out at the row's width; null when it has not been. */
-    const ReflexGeometry* reflexAt(const QRect& itemRect, const QModelIndex& index) const;
-
-    /** @return Where a reflex's part starts below its words, from the content's top. */
-    int reflexTop(const CachedLayout* layout, const QModelIndex& index) const;
-
-    /** @return The button of a reflex's post at @p pos, in a row on screen; -1 for none, or one this account may not press. */
-    int reflexButtonAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
-
-    /** @return Where a reflex's dropdown is on screen when @p pos is on it and this account may pick; else null. */
-    QRect reflexMenuAt(const QRect& itemRect, const QModelIndex& index, const QPoint& pos) const;
-
-    /** @brief Paints a sticker message: the sticker, or where it was. */
-    void paintSticker(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
-
     /** @brief Where a reply's preview of its parent sits. @return The strip's rectangle, null if the message is not a reply. */
     QRect replyStripRect(const QRect& itemRect, const QModelIndex& index) const;
 
@@ -1010,38 +941,13 @@ private:
         int width = -1;             ///< The width its content wraps to.
         MeasureKey key;             ///< What it was worked out from.
         int textHeight = 0;         ///< The document's height at this width.
-        CardGeometry card;          ///< A poll's or a form's card; height 0 for none.
-        ReflexGeometry reflex;      ///< A reflex's part; height 0 for none.
+        CardBody::Geometry card;    ///< A poll's or a form's card; height 0 for none.
+        ReflexBody::Geometry reflex; ///< A reflex's part; height 0 for none.
         bool previewReady = false;  ///< Whether preview is laid out.
         PreviewCard preview;        ///< Its link preview's card; see previewCard().
         bool sized = false;         ///< Whether size and headShift are worked out.
         QSize size;                 ///< The message's size, the bands above and below aside.
         int headShift = 0;          ///< See headShift().
-    };
-
-    /** @brief One message's document, built once for its words, and what it measured at each width. */
-    struct CachedLayout {
-        quint64 text = 0;               ///< UiMessageModel::TextRevisionRole it was built for.
-        QString body;                   ///< The words, the very string, so no other row's can pass for them.
-        bool deleted = false;
-        bool everyone = false;          ///< MentionEveryoneRole.
-        bool compact = false;           ///< Built for compact density.
-        int lead = 0;                   ///< How far its first line starts after the name in compact; 0 when the name has a line of its own.
-        quint64 names = 0;              ///< UiMessageModel::textGeneration(), for words that name anyone by id; else 0.
-        int catalog = 0;                ///< ExpressionCatalog::generation(), for words with the server's emoji; else 0.
-        quint64 settings = 0;           ///< settingsGeneration_, for a deleted message's label; else 0.
-        QFont font;                     ///< The list's font.
-        QRgb ink = 0, accent = 0, base = 0; ///< The palette's text, highlight and base.
-        bool namesInWords = false;      ///< Whether the words name a person, a role or a channel by id.
-        bool emojiInWords = false;      ///< Whether they hold any of the server's emoji.
-
-        int docWidth = -1;              ///< The width the document is wrapped to now.
-        QSize size;                     ///< Its measured size, at docWidth.
-        int cardHeight = 0;             ///< A poll's or a form's card at docWidth; 0 for none.
-        int reflexHeight = 0;           ///< A reflex's card and buttons under its words at docWidth; 0 for none.
-        MessageDocument::Built built;   ///< The laid-out document.
-        MessageDocument::Style style;   ///< What it was built and is painted with.
-        QVector<Measure> measures;      ///< Most recent first, a few widths at most.
     };
 
     /** @brief Laid-out messages, by message id; as many as the list has rows, so a pass over all of them keeps them. */
@@ -1090,4 +996,29 @@ private:
     /** @brief What the pointer was last over, for hoverChanged(). */
     mutable QPersistentModelIndex lastHoverIndex_;
     mutable quint64 lastHoverKey_ = 0;
+};
+
+/** @brief One message's document, built once for its words, and what it measured at each width. */
+struct MessageLayout {
+    quint64 text = 0;               ///< UiMessageModel::TextRevisionRole it was built for.
+    QString body;                   ///< The words, the very string, so no other row's can pass for them.
+    bool deleted = false;
+    bool everyone = false;          ///< MentionEveryoneRole.
+    bool compact = false;           ///< Built for compact density.
+    int lead = 0;                   ///< How far its first line starts after the name in compact; 0 when the name has a line of its own.
+    quint64 names = 0;              ///< UiMessageModel::textGeneration(), for words that name anyone by id; else 0.
+    int catalog = 0;                ///< ExpressionCatalog::generation(), for words with the server's emoji; else 0.
+    quint64 settings = 0;           ///< settingsGeneration_, for a deleted message's label; else 0.
+    QFont font;                     ///< The list's font.
+    QRgb ink = 0, accent = 0, base = 0; ///< The palette's text, highlight and base.
+    bool namesInWords = false;      ///< Whether the words name a person, a role or a channel by id.
+    bool emojiInWords = false;      ///< Whether they hold any of the server's emoji.
+
+    int docWidth = -1;              ///< The width the document is wrapped to now.
+    QSize size;                     ///< Its measured size, at docWidth.
+    int cardHeight = 0;             ///< A poll's or a form's card at docWidth; 0 for none.
+    int reflexHeight = 0;           ///< A reflex's card and buttons under its words at docWidth; 0 for none.
+    MessageDocument::Built built;   ///< The laid-out document.
+    MessageDocument::Style style;   ///< What it was built and is painted with.
+    QVector<UiMessageDelegate::Measure> measures; ///< Most recent first, a few widths at most.
 };
