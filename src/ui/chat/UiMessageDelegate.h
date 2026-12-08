@@ -34,6 +34,7 @@ class UiMessageDelegate : public QStyledItemDelegate {
     Q_OBJECT
     friend class CallLine;      // reads compact_ and the text column
     friend class HubQuietRow;   // reads the pointer
+    friend class ForwardBox;    // reads the pointer and the forward hooks
     friend class PostRow;       // reads its caches, the fold and the pointer
     friend class CardBody;      // the body kinds read the caches, the pointer and the hooks
     friend class ReflexBody;
@@ -704,27 +705,6 @@ private:
 
     /** @brief Where the last of a message's content ends: text, pictures, files and preview, and a forward's box round them. */
     int contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
-
-    /** @brief How much a forward's box adds over and under its copy; both 0 for any other message. */
-    struct ForwardFrame { int head = 0; int foot = 0; };
-    ForwardFrame forwardFrame(const QModelIndex& index, const QFont& font) const;
-
-    /** @return Whether a row is drawn as a forward, in a box under where it came from. */
-    static bool isForwardBox(const QModelIndex& index);
-
-    /** @brief The box of a forward, on the row; null for any other message. */
-    QRect forwardBox(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const;
-
-    /** @brief Where a forward's "Go to the message" is on screen; null when it has none or leads nowhere. */
-    QRect forwardLinkOnScreen(const QRect& itemRect, const QModelIndex& index) const;
-
-    /** @brief Paints a saved note's box's head: where it was saved from, its Jump, and who wrote it. */
-    void paintSavedHead(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, const QRect& box,
-                        const QVariantMap& source, const ForwardSource& from) const;
-
-    /** @brief Paints a forward's box, the line saying where it came from, and its link. */
-    void paintForwardBox(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
-                         const CachedLayout* layout) const;
 
     /** @brief The mark of a saved message: beside its time, or in the time's column of one that follows on. */
     void paintSavedMark(QPainter* painter, const QPoint& at, int size) const;

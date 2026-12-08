@@ -25,6 +25,7 @@
 #include "src/ui/chat/kinds/CallLine.h"
 #include "src/ui/chat/kinds/DeviceLine.h"
 #include "src/ui/chat/kinds/DividerRow.h"
+#include "src/ui/chat/kinds/ForwardBox.h"
 #include "src/ui/chat/kinds/HubQuietRow.h"
 #include "src/ui/chat/kinds/PostRow.h"
 #include "src/ui/chat/kinds/StickerBody.h"
@@ -130,14 +131,6 @@ static const int kVoteColumn    = 36;  // an answer's votes, between its card's 
 static const int kAnswerGap     = 6;   // above and below an answer, its card within it
 static const int kAnswerSide    = 16;  // an answer's card, in from the list's sides: where the post's head ends too
 static const int kForumMenu     = 30;  // the menu button in a forum post's head
-static const int FWD_PAD_X      = 12;  // a forward's box, inside its sides
-static const int FWD_PAD_Y      = 8;   // and over and under what it holds
-static const int FWD_GAP        = 6;   // between its line saying where from and the copy, and the copy and its link
-static const int FWD_MAX_W      = 600; // the box, at most
-static const int FWD_ICON       = 13;  // the arrow on its first line
-static const int SAVED_BADGE    = 16;  // a saved note's box: its server's badge
-static const int SAVED_AVATAR   = 20;  // and the author's picture, on the line under it
-static const int SAVED_LINE_GAP = 6;   // between those two lines
 
 using Attachment = synapsys::utils::MessageMarkup::Attachment;
 using FileAttachment = synapsys::utils::MessageMarkup::FileAttachment;
@@ -410,7 +403,7 @@ int UiMessageDelegate::availableContentWidth(const QRect& rect, const QModelInde
     const int width = rect.left() + rect.width() - textColumnX(rect) - 3 * padding;
 
     // A forward's copy runs inside its box.
-    if (isForwardBox(index)) return std::max(80, std::min(width, FWD_MAX_W) - 2 * FWD_PAD_X);
+    if (ForwardBox::is(index)) return std::max(80, std::min(width, ForwardBox::kMaxW) - 2 * ForwardBox::kPadX);
     return width;
 }
 
@@ -652,8 +645,7 @@ QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, cons
     if (PostRow::is(*this, index)) return PostRow::geometry(*this, option.rect, index, option.font, nullptr).body;
 
     // A forward's copy starts inside its box, under the line saying where it came from.
-    const ForwardFrame frame = forwardFrame(index, option.font);
-    const QPoint inset = frame.head > 0 ? QPoint(FWD_PAD_X, frame.head) : QPoint();
+    const QPoint inset = ForwardBox::frame(index, option.font).inset();
     if (continues(index)) return QPoint(x, option.rect.top() + CONTINUED_PAD) + inset;
     const int replyHeight = replyStripRect(option.rect, index).isNull() ? 0 : REPLY_SPACE;
 
@@ -1055,7 +1047,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (threadChipOnScreen(itemRect, index).contains(pos)) return true;
     if (bodyKindOf(layout, index)->partAt(*this, itemRect, index, pos) >= 0) return true;
     if (PostRow::readAll(*this, itemRect, index).contains(pos)) return true;
-    if (forwardLinkOnScreen(itemRect, index).contains(pos)) return true;
+    if (ForwardBox::linkOnScreen(*this, itemRect, index).contains(pos)) return true;
     if (sendLineRetryRect(itemRect, index).contains(pos)) return true;
 
     QRect picture;
@@ -1085,7 +1077,7 @@ quint64 UiMessageDelegate::hoverKey(const QRect& itemRect, const QModelIndex& in
                           threadButtonRect(body.rect, index), reactButtonRect(body.rect, index), replyButtonRect(body.rect, index),
                           replyStripRect(body.rect, index), privateDismissRect(body, index), previewCardRect(itemRect, index),
                           threadChipOnScreen(itemRect, index), PostRow::readAll(*this, itemRect, index),
-                          forwardLinkOnScreen(itemRect, index) };
+                          ForwardBox::linkOnScreen(*this, itemRect, index) };
     for (const QRect& box : imageBoxes(itemRect, index)) parts << box << gifStarRect(box);
     for (const FileCard& c : fileCardsOnScreen(itemRect, index)) parts << c.card << c.action << c.poster;
     for (const ReactionChip& chip : reactionChipsOnScreen(itemRect, index)) parts << chip.rect;
@@ -2466,8 +2458,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         } else if (!side.isEmpty()) {
             painter->setFont(smallFont);
             painter->setPen(synapsys::theme::ThemeColors::instance().color(QStringLiteral("text-faint")));
-            const ForwardFrame frame = forwardFrame(index, option.font);
-            const QPoint origin = contentOrigin(option, index) - (frame.head > 0 ? QPoint(FWD_PAD_X, frame.head) : QPoint());
+            const QPoint origin = contentOrigin(option, index) - ForwardBox::frame(index, option.font).inset();
             const int lineHeight = QFontMetrics(option.font).height();
             const QRect column(rect.left() + kMessageInset, origin.y(),
                                textX - rect.left() - kMessageInset - 6, lineHeight);
@@ -2607,7 +2598,7 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
         }
     }
 
-    paintForwardBox(painter, option, index, layout);
+    ForwardBox::paint(*this, painter, option, index, layout);
 
     bodyKindOf(layout, index)->paint(*this, painter, option, index, layout);
 
@@ -2700,7 +2691,7 @@ void UiMessageDelegate::paintActionBar(QPainter* painter, const QStyleOptionView
 int UiMessageDelegate::contentBottom(const QStyleOptionViewItem& option, const QModelIndex& index,
                                      const CachedLayout* layout) const {
     // A forward's box goes round all of it, its link under it.
-    const int foot = forwardFrame(index, option.font).foot;
+    const int foot = ForwardBox::frame(index, option.font).foot;
 
     const PreviewCard card = previewCard(option, index);
     if (!card.card.isNull()) return previewOrigin(option, index, layout).y() + card.card.height() + foot;
@@ -2716,201 +2707,6 @@ int UiMessageDelegate::contentBottom(const QStyleOptionViewItem& option, const Q
     }
 
     return contentOrigin(option, index).y() + textHeight(layout, index) + foot;
-}
-
-bool UiMessageDelegate::isForwardBox(const QModelIndex& index) {
-    return index.data(UiMessageModel::ForwardRole).isValid() && !index.data(UiMessageModel::DeletedRole).toBool();
-}
-
-UiMessageDelegate::ForwardFrame UiMessageDelegate::forwardFrame(const QModelIndex& index, const QFont& font) const {
-    if (!isForwardBox(index)) return {};
-
-    // A line over the copy; under it, for a channel's message, a line with its link.
-    const int line = QFontMetrics(smallFontFor(font)).height();
-    const QVariantMap source = index.data(UiMessageModel::ForwardRole).toMap();
-    // A saved note's: where from with its link, then who wrote it; nothing under it.
-    if (source.value(QStringLiteral("saved")).toBool())
-        return ForwardFrame{ FWD_PAD_Y + std::max(line, SAVED_BADGE) + SAVED_LINE_GAP + SAVED_AVATAR + FWD_GAP, FWD_PAD_Y };
-    const bool dm = source.value(QStringLiteral("dm")).toBool();
-    return ForwardFrame{ FWD_PAD_Y + line + FWD_GAP, dm ? FWD_PAD_Y : FWD_GAP + line + FWD_PAD_Y };
-}
-
-QRect UiMessageDelegate::forwardBox(const QStyleOptionViewItem& option, const QModelIndex& index, const CachedLayout* layout) const {
-    const ForwardFrame frame = forwardFrame(index, option.font);
-    if (frame.head == 0) return {};
-
-    const QPoint origin = contentOrigin(option, index);
-    const int width = availableContentWidth(option.rect, index) + 2 * FWD_PAD_X;
-    const int bottom = contentBottom(option, index, layout);
-    return QRect(origin.x() - FWD_PAD_X, origin.y() - frame.head, width, bottom - (origin.y() - frame.head));
-}
-
-QRect UiMessageDelegate::forwardLinkOnScreen(const QRect& itemRect, const QModelIndex& index) const {
-    if (!isForwardBox(index) || bulkModeActive_ || !forwardDescriber_) return {};
-
-    const QVariantMap source = index.data(UiMessageModel::ForwardRole).toMap();
-    const bool saved = source.value(QStringLiteral("saved")).toBool();
-    if ((source.value(QStringLiteral("dm")).toBool() && !saved) || !forwardDescriber_(source).opens) return {};
-
-    QStyleOptionViewItem row;
-    row.rect = itemRect;
-    row.font = lastFont_;
-    const QStyleOptionViewItem option = bodyOption(row, index);
-    const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
-    const QRect box = forwardBox(option, index, layout);
-    if (box.isNull()) return {};
-
-    const QFont small = smallFontFor(lastFont_);
-    const QFontMetrics fm(small);
-    // A saved note's Jump ends its first line.
-    if (saved) {
-        const int width = fm.horizontalAdvance(tr("link.jump"));
-        const int line = std::max(fm.height(), SAVED_BADGE);
-        return QRect(box.right() - FWD_PAD_X - width, box.top() + FWD_PAD_Y + (line - fm.height()) / 2, width, fm.height())
-            .adjusted(-3, -2, 3, 2);
-    }
-    const int width = fm.horizontalAdvance(tr("link.goToMessage"));
-    const QRect link(box.left() + FWD_PAD_X, box.bottom() + 1 - FWD_PAD_Y - fm.height(), width, fm.height());
-    // A little more than the words, to be easy to hit.
-    return link.adjusted(-3, -2, 3, 2);
-}
-
-void UiMessageDelegate::paintForwardBox(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
-                                        const CachedLayout* layout) const {
-    const QRect box = forwardBox(option, index, layout);
-    if (box.isNull()) return;
-
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QVariantMap source = index.data(UiMessageModel::ForwardRole).toMap();
-    const bool dm = source.value(QStringLiteral("dm")).toBool();
-    const ForwardSource from = forwardDescriber_ ? forwardDescriber_(source) : ForwardSource{};
-
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->setPen(QPen(colors.color(QStringLiteral("border")), 1));
-    painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
-    painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
-    painter->setRenderHint(QPainter::Antialiasing, false);
-
-    if (source.value(QStringLiteral("saved")).toBool()) {
-        paintSavedHead(painter, option, index, box, source, from);
-        painter->restore();
-        return;
-    }
-
-    // Its first line: the arrow, then where from, who wrote it, and when; cut to fit.
-    const QFont small = smallFontFor(option.font);
-    const QFontMetrics fm(small);
-    const int lineTop = box.top() + FWD_PAD_Y;
-    const QColor muted = colors.color(QStringLiteral("text-muted"));
-    const QPixmap arrow = synapsys::ui::iconPixmap(u"fwd", FWD_ICON, muted, painter->device() ? painter->device()->devicePixelRatioF() : 1.0);
-    painter->drawPixmap(QRect(box.left() + FWD_PAD_X, lineTop + (fm.height() - FWD_ICON) / 2, FWD_ICON, FWD_ICON), arrow);
-
-    const QString when = DateTimeFormat::instance().messageTimestamp(
-        QDateTime::fromMSecsSinceEpoch(source.value(QStringLiteral("sentMs")).toLongLong()).toLocalTime());
-    const QString author = from.author.isEmpty() ? source.value(QStringLiteral("name")).toString() : from.author;
-    const QString place = from.place.isEmpty() ? (dm ? tr("label.forwardFromDm") : tr("label.forwardFromChannel")) : from.place;
-    const QVector<QPair<QString, QColor>> parts{
-        { tr("label.forwardedFrom") + QLatin1Char(' '), muted },
-        { place, from.opens ? colors.color(QStringLiteral("link")) : colors.color(QStringLiteral("text-primary")) },
-        { QStringLiteral(" · ") + synapsys::text::displayName(author, synapsys::model::forward::kNameMax) + QStringLiteral(" · ") + when, muted } };
-
-    painter->setFont(small);
-    int x = box.left() + FWD_PAD_X + FWD_ICON + 6;
-    const int right = box.right() - FWD_PAD_X;
-    for (const auto& [text, colour] : parts) {
-        if (x >= right) break;
-        const QString shown = fm.elidedText(text, Qt::ElideRight, right - x);
-        painter->setPen(colour);
-        painter->drawText(QRect(x, lineTop, right - x, fm.height()), Qt::AlignLeft | Qt::AlignVCenter, shown);
-        x += fm.horizontalAdvance(shown);
-    }
-
-    // Its last line, for a channel's message: the way to the original, or why there is none.
-    if (!dm) {
-        const QRect line(box.left() + FWD_PAD_X, box.bottom() + 1 - FWD_PAD_Y - fm.height(), right - box.left() - FWD_PAD_X, fm.height());
-        if (from.opens) {
-            QFont link = small;
-            const QRect hit = forwardLinkOnScreen(option.rect.adjusted(0, -bandsAboveHeight(index), 0, 0), index);
-            link.setUnderline(index == hoveredIndex_ && hit.contains(hoveredPos_));
-            painter->setFont(link);
-            painter->setPen(colors.color(QStringLiteral("link")));
-            painter->drawText(line, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(tr("link.goToMessage"), Qt::ElideRight, line.width()));
-        } else {
-            painter->setPen(colors.color(QStringLiteral("text-faint")));
-            painter->drawText(line, Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(tr("label.forwardNotOpen"), Qt::ElideRight, line.width()));
-        }
-    }
-    painter->restore();
-}
-
-void UiMessageDelegate::paintSavedHead(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, const QRect& box,
-                                       const QVariantMap& source, const ForwardSource& from) const {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QFont small = smallFontFor(option.font);
-    const QFontMetrics fm(small);
-    const QColor muted = colors.color(QStringLiteral("text-muted"));
-
-    // Its first line: the server's badge, where it was saved from, and the way back to it at the end.
-    const int lineHeight = std::max(fm.height(), SAVED_BADGE);
-    const int top = box.top() + FWD_PAD_Y;
-    const int right = box.right() - FWD_PAD_X;
-    const QString server = source.value(QStringLiteral("server")).toString();
-    int x = box.left() + FWD_PAD_X;
-    if (!server.isEmpty() || source.contains(QStringLiteral("serverIcon"))) {
-        const QRect badge(x, top + (lineHeight - SAVED_BADGE) / 2, SAVED_BADGE, SAVED_BADGE);
-        synapsys::ui::servericon::paint(painter, QRectF(badge), { server, {}, source.value(QStringLiteral("serverIcon")).toString(), {} }, 4);
-        x = badge.right() + 1 + 6;
-    }
-
-    int linkLeft = right;
-    painter->setFont(small);
-    if (from.opens) {
-        const QString jump = tr("link.jump");
-        linkLeft = right - fm.horizontalAdvance(jump);
-        QFont link = small;
-        const QRect hit = forwardLinkOnScreen(option.rect.adjusted(0, -bandsAboveHeight(index), 0, 0), index);
-        link.setUnderline(index == hoveredIndex_ && hit.contains(hoveredPos_));
-        painter->setFont(link);
-        painter->setPen(colors.color(QStringLiteral("link")));
-        painter->drawText(QRect(linkLeft, top, right - linkLeft, lineHeight), Qt::AlignRight | Qt::AlignVCenter, jump);
-        painter->setFont(small);
-        linkLeft -= 12;
-    }
-    const QString place = from.place.isEmpty() ? source.value(QStringLiteral("place")).toString() : from.place;
-    const QString where = server.isEmpty() ? tr("label.savedFrom").arg(place) : tr("label.savedFromOn").arg(place, server);
-    painter->setPen(muted);
-    painter->drawText(QRect(x, top, std::max(0, linkLeft - x), lineHeight), Qt::AlignLeft | Qt::AlignVCenter,
-                      fm.elidedText(where, Qt::ElideRight, std::max(0, linkLeft - x)));
-
-    // Its second: who wrote it, and when.
-    const int second = top + lineHeight + SAVED_LINE_GAP;
-    const QString author = synapsys::text::displayName(from.author.isEmpty() ? source.value(QStringLiteral("name")).toString() : from.author,
-                                                       synapsys::model::forward::kNameMax);
-    x = box.left() + FWD_PAD_X;
-    // Their picture as it was when saved, still; or the one made for them.
-    const QRect face(x, second, SAVED_AVATAR, SAVED_AVATAR);
-    const QString avatar = source.value(QStringLiteral("avatar")).toString();
-    painter->drawPixmap(face, synapsys::ui::avatar::of(author, avatar, SAVED_AVATAR, true));
-    if (!avatar.isEmpty()) noteAvatar(face, avatar);
-    x += SAVED_AVATAR + 8;
-
-    QFont name = small;
-    name.setWeight(QFont::DemiBold);
-    const QFontMetrics nm(name);
-    const QString shownName = nm.elidedText(author, Qt::ElideRight, std::max(0, right - x));
-    painter->setFont(name);
-    painter->setPen(colors.color(QStringLiteral("text-bright")));
-    painter->drawText(QRect(x, second, right - x, SAVED_AVATAR), Qt::AlignLeft | Qt::AlignVCenter, shownName);
-    x += nm.horizontalAdvance(shownName) + 8;
-
-    const qint64 sent = source.value(QStringLiteral("sentMs")).toLongLong();
-    if (sent > 0 && x < right) {
-        painter->setFont(small);
-        painter->setPen(colors.color(QStringLiteral("text-faint")));
-        const QString when = DateTimeFormat::instance().messageTimestamp(QDateTime::fromMSecsSinceEpoch(sent).toLocalTime());
-        painter->drawText(QRect(x, second, right - x, SAVED_AVATAR), Qt::AlignLeft | Qt::AlignVCenter, fm.elidedText(when, Qt::ElideRight, right - x));
-    }
 }
 
 void UiMessageDelegate::paintSavedMark(QPainter* painter, const QPoint& at, int size) const {
@@ -3660,7 +3456,7 @@ QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
     previewHeight += reactionsHeight;
 
     // A forward's box, over and under its copy.
-    const ForwardFrame frame = forwardFrame(index, option.font);
+    const ForwardBox::Frame frame = ForwardBox::frame(index, option.font);
     previewHeight += frame.head + frame.foot;
 
     // The chip of the thread it started, under all of that.
@@ -3887,7 +3683,7 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 return true;
             }
 
-            if (forwardLinkOnScreen(rowOption.rect, index).contains(me->pos())) {
+            if (ForwardBox::linkOnScreen(*this, rowOption.rect, index).contains(me->pos())) {
                 emit forwardSourceClicked(index.data(UiMessageModel::ForwardRole).toMap());
                 return true;
             }
