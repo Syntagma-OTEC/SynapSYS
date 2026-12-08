@@ -217,8 +217,10 @@ else()
         PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -q -- .
               COMMAND "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_LIST_DIR}/livekit-ffi-cbr.patch"
         CONFIGURE_COMMAND ""
+        # The SDK's own lints and its C/C++ build-script warnings are upstream's, not ours: capped here.
         BUILD_COMMAND "${CMAKE_COMMAND}" -E env "LK_CUSTOM_WEBRTC=${livekit_webrtc_SOURCE_DIR}"
                       "CARGO_TARGET_DIR=${_lk_ffi_prefix}/target" ${_lk_cuda_env}
+                      "RUSTFLAGS=--cap-lints=allow" "CFLAGS=-w" "CXXFLAGS=-w"
                       "${CARGO_EXECUTABLE}" build --release --locked -p livekit-ffi
         BUILD_IN_SOURCE ON
         INSTALL_COMMAND ""

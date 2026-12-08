@@ -455,7 +455,7 @@ void MessageListController::onMessageContextMenu(UiMessageView* view, const QPoi
             const QString where = QString::number(channel);
             const QString item = o.listWords;
             for (const auto& [name, id] : o.lists)
-                into->addAction(synapsys::ui::Menu::fitted(*into, name), [=] { emit addToListRequested(id, where, heldId, item); });
+                into->addAction(synapsys::ui::Menu::fitted(*into, name), [=, id = id] { emit addToListRequested(id, where, heldId, item); });
         }
 
         if (o.save)

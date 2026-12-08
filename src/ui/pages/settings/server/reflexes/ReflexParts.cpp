@@ -214,7 +214,7 @@ namespace synapsys::ui::reflexes {
             QAction* action = menu->addAction(synapsys::ui::literalMnemonic(name));
             action->setCheckable(true);
             action->setChecked(ids_.contains(id));
-            connect(action, &QAction::toggled, this, [this, id, action] {
+            connect(action, &QAction::toggled, this, [this, id = id, action] {
                 if (action->isChecked()) {
                     if (ids_.size() >= most_ && !ids_.contains(id)) {
                         const QSignalBlocker hold(action);
