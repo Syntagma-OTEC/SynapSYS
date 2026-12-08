@@ -26,6 +26,7 @@
 #include "src/ui/chat/kinds/DeviceLine.h"
 #include "src/ui/chat/kinds/DividerRow.h"
 #include "src/ui/chat/kinds/HubQuietRow.h"
+#include "src/ui/chat/kinds/PostRow.h"
 #include <QJsonDocument>
 #include <QApplication>
 #include <QPainter>
@@ -60,14 +61,15 @@ using namespace synapsys::model;
 
 namespace {
     // The kind of a row that is not a message; nullptr for a message.
-    const MessageRowKind* rowKindOf(const QModelIndex& index) {
+    const MessageRowKind* rowKindOf(const UiMessageDelegate& d, const QModelIndex& index) {
         static const CallLine call;
         static const DeviceLine device;
         static const HubQuietRow quiet;
         static const DividerRow divider;
+        static const PostRow post;
         if (!index.data(UiMessageModel::CallOutcomeRole).toString().isEmpty()) return &call;
         if (!index.data(UiMessageModel::DeviceChangeRole).toString().isEmpty()) return &device;
-        if (!index.data(UiMessageModel::DividerRole).toBool()) return nullptr;
+        if (!index.data(UiMessageModel::DividerRole).toBool()) return PostRow::is(d, index) ? &post : nullptr;
         return HubQuietRow::is(index) ? static_cast<const MessageRowKind*>(&quiet) : &divider;
     }
 }
@@ -101,7 +103,6 @@ static const int CONTINUED_PAD = 3;    // above and below a message that follows
 static const int TIGHT_BTN     = 24;   // the least a row that follows on from the one above is high, with TIGHT_PAD
 static const int TIGHT_PAD     = 1;
 static const int STICKER_SIZE  = 160;  // a sticker, the whole of its message
-static const int CHIP_H        = 26;   // a reaction under a message
 static const int CHIP_GAP      = 4;    // between reactions
 static const int CHIP_EMOJI    = 18;   // the emoji in one
 static const int REACTIONS_GAP = 6;    // between a message and its reactions
@@ -116,20 +117,6 @@ static const int kVoteColumn    = 36;  // an answer's votes, between its card's 
 static const int kAnswerGap     = 6;   // above and below an answer, its card within it
 static const int kAnswerSide    = 16;  // an answer's card, in from the list's sides: where the post's head ends too
 static const int kForumMenu     = 30;  // the menu button in a forum post's head
-static const int POST_FOLD      = 280; // a post's body, shown up to here until opened
-static const int POST_FOLD_SLACK = 48; // folded only when that much more would be hidden
-static const int POST_MARGIN_X  = 16;  // a post's card, in from the list's sides
-static const int POST_GAP       = 6;   // above and below a card, so twice that between two
-static const int POST_PAD_X     = 20;  // inside a card
-static const int POST_PAD_Y     = 16;
-static const int POST_AVATAR    = 32;  // its author's picture
-static const int POST_SECTION   = 10;  // between the parts of a card
-static const int POST_COVER_MAX = 320; // a cover's height, at most
-static const int POST_COVER_DEF = 180; // a cover's height while its size is not known
-static const int POST_LINK_GAP  = 16;  // between the links at a card's foot
-static const int POST_ACK_H     = 32;  // a post's Got it row: as tall as a button
-static const int POST_SIDE_GAP  = 20;  // between a cover beside the words and the words
-static const int POST_SIDE_MIN  = 460; // the narrowest card that has a cover beside its words; narrower, above them
 static const int FWD_PAD_X      = 12;  // a forward's box, inside its sides
 static const int FWD_PAD_Y      = 8;   // and over and under what it holds
 static const int FWD_GAP        = 6;   // between its line saying where from and the copy, and the copy and its link
@@ -153,9 +140,6 @@ static const QLatin1String kCalendarIcon(":/icons/assets/icons/calendar.svg");
 static const QLatin1String kPinIcon(":/icons/assets/icons/pin.svg");
 static const QLatin1String kReactIcon(":/icons/assets/icons/react.svg");
 static const QLatin1String kThreadIcon(":/icons/assets/icons/thread.svg");
-
-// The mention yellow: a warm wash that reads in both themes.
-static const QColor kMentionWash(250, 168, 26);
 
 enum Action { ReplyAction = 0, ReactAction = 1, ThreadAction = 2, PinAction = 3, EditAction = 4, DeleteAction = 5, ForwardAction = 6,
               MoreAction = 7, CalendarAction = 8 };
@@ -329,7 +313,7 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
 
     // Only a message with its own header: not a line across the list, a post's
     // card, one following on from the same author, or one with nobody behind it.
-    if (index.data(UiMessageModel::DividerRole).toBool() || isPostCard(index) || continues(index)) return {};
+    if (index.data(UiMessageModel::DividerRole).toBool() || PostRow::is(*this, index) || continues(index)) return {};
     if (index.data(UiMessageModel::UserIdRole).toString().toULongLong() == 0) return {};
 
     // A linked server's person has no member card here: their profile is the conversation's panel.
@@ -367,8 +351,8 @@ QRect UiMessageDelegate::authorNameRect(const QRect& body, const QModelIndex& in
 QRect UiMessageDelegate::barAnchor(const QRect& r, const QModelIndex& index) const {
     // A post's, inside its card's top corner; an answer's, on its card's top line, as a message's is on its row; anything else's, on the row's.
     if (isAnswer(index)) return r.adjusted(0, -(kAnswerGap - kAnswerGap / 2), 0, 0);
-    if (!isPostCard(index)) return r;
-    return postCard(r).adjusted(0, 6, -6, 0);
+    if (!PostRow::is(*this, index)) return r;
+    return PostRow::card(r).adjusted(0, 6, -6, 0);
 }
 
 QRect UiMessageDelegate::actionBarRect(const QRect& row, const QModelIndex& index) const {
@@ -404,7 +388,7 @@ void UiMessageDelegate::paintHoverBar(QPainter* painter, const QStyleOptionViewI
 
 int UiMessageDelegate::availableContentWidth(const QRect& rect, const QModelIndex& index) const {
     // A post's text runs across its card, with no picture beside it.
-    if (isPostCard(index)) return postTextWidth(rect, index);
+    if (PostRow::is(*this, index)) return PostRow::textWidth(rect, index);
 
     constexpr int padding = 8;
 
@@ -652,7 +636,7 @@ QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, cons
 
     // No name above it: the text starts at the top.
     // A post's body starts in its card, under its author, title and cover.
-    if (isPostCard(index)) return postGeometry(option.rect, index, option.font, nullptr).body;
+    if (PostRow::is(*this, index)) return PostRow::geometry(*this, option.rect, index, option.font, nullptr).body;
 
     // A forward's copy starts inside its box, under the line saying where it came from.
     const ForwardFrame frame = forwardFrame(index, option.font);
@@ -670,7 +654,7 @@ QPoint UiMessageDelegate::contentOrigin(const QStyleOptionViewItem& option, cons
 }
 
 int UiMessageDelegate::headShift(const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    if (compact_ || continues(index) || isPostCard(index) || index.data(UiMessageModel::DividerRole).toBool()) return 0;
+    if (compact_ || continues(index) || PostRow::is(*this, index) || index.data(UiMessageModel::DividerRole).toBool()) return 0;
     const int width = option.rect.width() > 0 ? availableContentWidth(option.rect, index) : 300;
 
     // As messageSizeHint() last worked it out with the row's height, at this width.
@@ -1049,7 +1033,7 @@ bool UiMessageDelegate::isClickableAt(const QRect& itemRect, const QModelIndex& 
     if (cardHitAt(itemRect, index, pos).kind != CardHit::None) return true;
     if (reflexButtonAt(itemRect, index, pos) >= 0) return true;
     if (!reflexMenuAt(itemRect, index, pos).isNull()) return true;
-    if (readAllOnScreen(itemRect, index).contains(pos)) return true;
+    if (PostRow::readAll(*this, itemRect, index).contains(pos)) return true;
     if (forwardLinkOnScreen(itemRect, index).contains(pos)) return true;
     if (sendLineRetryRect(itemRect, index).contains(pos)) return true;
 
@@ -1079,7 +1063,7 @@ quint64 UiMessageDelegate::hoverKey(const QRect& itemRect, const QModelIndex& in
     QVector<QRect> parts{ deleteButtonRect(body.rect, index), editButtonRect(body.rect, index), pinButtonRect(body.rect, index),
                           threadButtonRect(body.rect, index), reactButtonRect(body.rect, index), replyButtonRect(body.rect, index),
                           replyStripRect(body.rect, index), privateDismissRect(body, index), previewCardRect(itemRect, index),
-                          threadChipOnScreen(itemRect, index), readAllOnScreen(itemRect, index),
+                          threadChipOnScreen(itemRect, index), PostRow::readAll(*this, itemRect, index),
                           forwardLinkOnScreen(itemRect, index) };
     for (const QRect& box : imageBoxes(itemRect, index)) parts << box << gifStarRect(box);
     for (const FileCard& c : fileCardsOnScreen(itemRect, index)) parts << c.card << c.action << c.poster;
@@ -1565,7 +1549,7 @@ int UiMessageDelegate::textHeight(const CachedLayout* layout, const QModelIndex&
     if (layout && layout->reflexHeight > 0) return reflexTop(layout, index) + layout->reflexHeight;
 
     // A long post shows its start, and "Read all".
-    if (isFolded(index, layout)) return POST_FOLD;
+    if (PostRow::folded(*this, index, layout)) return PostRow::kFold;
 
     // A sticker is all a sticker message says, as tall as its picture is at the sticker's size.
     if (const quint64 sticker = index.data(UiMessageModel::StickerRole).toULongLong();
@@ -2365,16 +2349,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     const QString messageId   = index.data(UiMessageModel::MessageIdRole).toString();
 
-    // A row that is not a message: a call, a device change, an event's line, a hub post's quiet row.
-    if (const MessageRowKind* kind = rowKindOf(index)) {
+    // A row that is not a message: a call, a device change, an event's line, a hub post's quiet row, a post's card.
+    if (const MessageRowKind* kind = rowKindOf(*this, index)) {
         kind->paint(*this, painter, option, index);
-        painter->restore();
-        return;
-    }
-
-    // A post is a card of its own.
-    if (isPostCard(index)) {
-        paintPost(painter, option, index);
         painter->restore();
         return;
     }
@@ -2985,8 +2962,8 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::reactionChips(const 
 
     // A post's along its card's foot, beside its links; any other's under what it says.
     int left = 0, top = 0, right = 0;
-    if (isPostCard(index)) {
-        const PostGeometry g = postGeometry(option.rect, index, option.font, layout);
+    if (PostRow::is(*this, index)) {
+        const PostRow::Geometry g = PostRow::geometry(*this, option.rect, index, option.font, layout);
         left = g.footer.left();
         top = g.footer.top();
         right = g.reactionsRight;
@@ -3009,7 +2986,7 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::placeReactionChips(c
     const auto reactions = index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>();
 
     // A post always offers one, first along its foot; anything else once it has some.
-    const bool post = isPostCard(index);
+    const bool post = PostRow::is(*this, index);
     if (reactions.isEmpty() && !post) return chips;
 
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
@@ -3147,7 +3124,7 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
 
         if (chip.key.isEmpty()) {
             // The chip that adds one: on a post always, elsewhere only while the row is pointed at.
-            if (!rowHovered && !isPostCard(index)) continue;
+            if (!rowHovered && !PostRow::is(*this, index)) continue;
             painter->setPen(QPen(colors.color(over ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
             painter->setBrush(colors.surface(QStringLiteral("bg-elevated")));
             painter->drawRoundedRect(QRectF(chip.rect).adjusted(0.5, 0.5, -0.5, -0.5), CHIP_H / 2.0, CHIP_H / 2.0);
@@ -3184,8 +3161,8 @@ void UiMessageDelegate::paintReactions(QPainter* painter, const QStyleOptionView
 QRect UiMessageDelegate::threadChipRect(const QStyleOptionViewItem& option, const QModelIndex& index,
                                         const CachedLayout* layout) const {
     // A post's is the link at its foot, there before the first comment too.
-    if (isPostCard(index))
-        return layout ? postGeometry(option.rect, index, option.font, layout).comments.adjusted(-4, -3, 4, 3) : QRect();
+    if (PostRow::is(*this, index))
+        return layout ? PostRow::geometry(*this, option.rect, index, option.font, layout).comments.adjusted(-4, -3, 4, 3) : QRect();
 
     // A forum post's thread is what is open: no chip leads to it.
     if (isForumOpening(index)) return {};
@@ -3268,11 +3245,6 @@ void UiMessageDelegate::paintThreadChip(QPainter* painter, const QStyleOptionVie
 
 bool UiMessageDelegate::isPost(const QModelIndex& index) {
     return index.data(UiMessageModel::PostTitleRole).isValid();
-}
-
-bool UiMessageDelegate::isPostCard(const QModelIndex& index) const {
-    // A deleted post is a tombstone like any other message's; a forum thread's opening post is a message under a title.
-    return index.isValid() && isPost(index) && !index.data(UiMessageModel::DeletedRole).toBool() && !isForumOpening(index);
 }
 
 // --- Forum threads ---
@@ -3646,442 +3618,6 @@ QRect UiMessageDelegate::answerOrderRect(const QRect& row, const QModelIndex& in
     if (!forumAnswers_ || !isForumOpening(index) || answerOrder_.isEmpty()) return {};
     const QRect band(row.left(), row.bottom() + 1 - FORUM_REPLIES, row.width(), FORUM_REPLIES);
     return answerOrderBox(band, answerOrderFont(lastFont_), answerOrder_).adjusted(-4, -4, 4, 4);
-}
-
-namespace {
-    QFont postTitleFont(const QFont& font) {
-        QFont f = font;
-        f.setBold(true);
-        f = synapsys::theme::textFont(synapsys::theme::Text::Display, f);
-        return f;
-    }
-
-    QFont postSmallFont(const QFont& font) {
-        QFont f = font;
-        f = synapsys::theme::textFont(synapsys::theme::Text::Meta, f);
-        return f;
-    }
-
-    /**
-     * @return How large a post's cover is drawn, @p width at most: its own shape, so nothing shows
-     * around it. Up to half as large again as it is, and no taller than a banner: one a little
-     * taller is cut to fill it, one far taller drawn whole and narrower.
-     */
-    QSize coverSize(const Attachment& cover, int width) {
-        if (width <= 0) return {};
-        if (cover.width <= 0 || cover.height <= 0) return QSize(width, std::min(POST_COVER_DEF, width));
-
-        const int w = static_cast<int>(std::min<qint64>(width, qint64(cover.width) * 3 / 2));
-        const qint64 tall = qint64(w) * cover.height / cover.width;
-        if (tall <= POST_COVER_MAX) return QSize(w, static_cast<int>(std::max<qint64>(1, tall)));
-        if (tall * 3 <= POST_COVER_MAX * 4) return QSize(w, POST_COVER_MAX);
-        return QSize(cover.width, cover.height).scaled(QSize(w, POST_COVER_MAX), Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
-    }
-}
-
-QRect UiMessageDelegate::postCard(const QRect& row) const {
-    return QRect(row.left() + POST_MARGIN_X, row.top() + POST_GAP,
-                 std::max(2 * POST_PAD_X + 40, row.width() - 2 * POST_MARGIN_X),
-                 std::max(0, row.height() - 2 * POST_GAP));
-}
-
-namespace {
-    using PostLayout = synapsys::model::posts::Layout;
-
-    PostLayout postLayout(const QModelIndex& index) {
-        const QVariant v = index.data(UiMessageModel::PostLayoutRole);
-        return v.isValid() ? static_cast<PostLayout>(v.toInt()) : PostLayout::Banner;
-    }
-
-    /** @return How wide a cover beside a post's words is, in a card @p inner wide. */
-    int sideCoverWidth(int inner) {
-        return std::clamp(inner * 2 / 5, 160, 340);
-    }
-
-    /** @return Whether a post's cover goes beside its words: as its author chose, where there is room. */
-    bool coverBeside(const QModelIndex& index, int inner) {
-        const PostLayout layout = postLayout(index);
-        return (layout == PostLayout::ImageRight || layout == PostLayout::ImageLeft)
-            && index.data(UiMessageModel::PostCoverRole).isValid() && inner >= POST_SIDE_MIN;
-    }
-}
-
-int UiMessageDelegate::postTextWidth(const QRect& row, const QModelIndex& index) const {
-    const int inner = postCard(row).width() - 2 * POST_PAD_X;
-    return coverBeside(index, inner) ? inner - sideCoverWidth(inner) - POST_SIDE_GAP : inner;
-}
-
-QString UiMessageDelegate::postCommentsText(const QModelIndex& index) const {
-    const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
-    const ThreadInfo info = threadInfo_ && !thread.isEmpty() ? threadInfo_(thread) : ThreadInfo{};
-
-    // "Comment" until there is one, and again once the last is deleted.
-    if (thread.isEmpty() || info.name.isEmpty() || info.messages <= 0) return tr("label.postComment");
-    return info.messages == 1 ? tr("label.postOneComment") : tr("label.postComments").arg(info.messages);
-}
-
-UiMessageDelegate::PostGeometry UiMessageDelegate::postGeometry(const QRect& row, const QModelIndex& index,
-                                                                const QFont& font, const CachedLayout* layout) const {
-    PostGeometry g;
-    const QRect card = postCard(row);
-    const int inner = card.width() - 2 * POST_PAD_X;
-    const int x = card.left() + POST_PAD_X;
-    int y = card.top() + POST_PAD_Y;
-
-    // Who wrote it and when, beside their picture.
-    QFont bold = font;
-    bold.setBold(true);
-    const QFontMetrics bm(bold), sm(postSmallFont(font));
-    const int lines = bm.height() + 2 + sm.height();
-    const int header = std::max(POST_AVATAR, lines);
-    g.avatar = QRect(x, y + (header - POST_AVATAR) / 2, POST_AVATAR, POST_AVATAR);
-    const int textTop = y + (header - lines) / 2;
-    g.name = QPoint(x + POST_AVATAR + 10, textTop + bm.ascent());
-    g.date = QPoint(g.name.x(), textTop + bm.height() + 2 + sm.ascent());
-    y += header + POST_SECTION;
-
-    // Then its title, body and cover, as its author laid them out.
-    const QString title = index.data(UiMessageModel::PostTitleRole).toString();
-    const QVariant cover = index.data(UiMessageModel::PostCoverRole);
-    const PostLayout arrangement = postLayout(index);
-    const QFontMetrics tm(postTitleFont(font));
-    if (coverBeside(index, inner)) {
-        // The cover in a column of its own, the words beside it.
-        const int coverWidth = sideCoverWidth(inner);
-        const int textWidth = inner - coverWidth - POST_SIDE_GAP;
-        const bool right = arrangement == PostLayout::ImageRight;
-        const int textX = right ? x : x + coverWidth + POST_SIDE_GAP;
-
-        // Against the card's edge, whatever its width.
-        const QSize size = coverSize(cover.value<Attachment>(), coverWidth);
-        g.cover = QRect(right ? x + inner - size.width() : x, y, size.width(), size.height());
-
-        int words = y;
-        if (!title.isEmpty()) {
-            const int h = tm.boundingRect(QRect(0, 0, textWidth, 100000), Qt::TextWordWrap, title).height();
-            g.title = QRect(textX, words, textWidth, h);
-            words += h + POST_SECTION;
-        }
-
-        g.body = QPoint(textX, words);
-        if (!layout) return g;
-        g.bodyHeight = textHeight(layout, index);
-        if (g.bodyHeight > 0) words += g.bodyHeight + POST_SECTION;
-        y = std::max(words, g.cover.bottom() + 1 + POST_SECTION);
-    } else {
-        // Across the card: the title, then the cover above the body, or under it.
-        const bool last = arrangement == PostLayout::ImageLast;
-        if (!title.isEmpty()) {
-            const int h = tm.boundingRect(QRect(0, 0, inner, 100000), Qt::TextWordWrap, title).height();
-            g.title = QRect(x, y, inner, h);
-            y += h + POST_SECTION;
-        }
-
-        if (cover.isValid() && !last) {
-            g.cover = QRect(QPoint(x, y), coverSize(cover.value<Attachment>(), inner));
-            y += g.cover.height() + POST_SECTION;
-        }
-
-        g.body = QPoint(x, y);
-        // Where the body starts is all there is to know before it is laid out.
-        if (!layout) return g;
-        g.bodyHeight = textHeight(layout, index);
-        if (g.bodyHeight > 0) y += g.bodyHeight + POST_SECTION;
-
-        if (cover.isValid() && last) {
-            g.cover = QRect(QPoint(x, y), coverSize(cover.value<Attachment>(), inner));
-            y += g.cover.height() + POST_SECTION;
-        }
-    }
-
-    // A post that asks: Got it, but not for its author; how many did as a bar and in words; who has not, for those it is for.
-    if (index.data(UiMessageModel::PostConfirmRole).toBool()) {
-        const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
-        const QFontMetrics fm(font), sm(postSmallFont(font));
-        const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-        const bool own = model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->context()->ownUserId();
-        const QString label = acks.value("mine").toBool() ? tr("button.gotItDone") : tr("button.gotIt");
-        if (!own) g.gotIt = QRect(x, y, fm.horizontalAdvance(label) + 2 * 14, POST_ACK_H);
-        const QString counted = acks.isEmpty() ? QStringLiteral("…")
-                                               : tr("label.gotItCount").arg(acks.value("count").toInt()).arg(acks.value("total").toInt());
-        const int textWidth = sm.horizontalAdvance(counted) + 2;
-        g.ackText = QRect(x + inner - textWidth, y, textWidth, POST_ACK_H);
-        const int barLeft = own ? x : g.gotIt.right() + 1 + 12;
-        g.ackBar = QRect(barLeft, y + (POST_ACK_H - 4) / 2, std::max(0, g.ackText.left() - 12 - barLeft), 4);
-        y += POST_ACK_H + POST_SECTION;
-
-        if (acks.contains("missing")) {
-            const int h = sm.height();
-            const QString notYet = tr("label.notYet").arg(acks.value("missing").toArray().size());
-            g.notYet = QRect(x, y, sm.horizontalAdvance(notYet) + 2, h);
-            g.seeWho = QRect(g.notYet.right() + 1 + POST_LINK_GAP, y, sm.horizontalAdvance(tr("button.seeWho")) + 2, h);
-            g.remind = QRect(g.seeWho.right() + 1 + POST_LINK_GAP, y, sm.horizontalAdvance(remindText(index)) + 2, h);
-            if (acks.value("missing").toArray().isEmpty()) g.seeWho = g.remind = QRect();
-            y += h + POST_SECTION;
-        }
-    }
-
-    // Its foot: the reactions from the left; how many have commented, and "Read all", on the right.
-    const QFontMetrics fm(font);
-    const int linkHeight = fm.height();
-    int right = x + inner;
-    if (isFolded(index, layout)) {
-        const int w = fm.horizontalAdvance(tr("button.readAll"));
-        g.readAll = QRect(right - w, y, w, linkHeight);
-        right -= w + POST_LINK_GAP;
-    }
-
-    const int commentsWidth = fm.horizontalAdvance(postCommentsText(index));
-    g.comments = QRect(right - commentsWidth, y, commentsWidth, linkHeight);
-    right -= commentsWidth + POST_LINK_GAP;
-    g.reactionsRight = std::max(x + 3 * CHIP_H, right);
-
-    int bottom = y;
-    const bool reacted = !placeReactionChips(index, font, x, y, g.reactionsRight, &bottom).isEmpty();
-
-    // The links level with the first row of reactions.
-    const int firstRow = reacted ? CHIP_H : linkHeight;
-    g.comments.moveTop(y + (firstRow - linkHeight) / 2);
-    if (!g.readAll.isNull()) g.readAll.moveTop(g.comments.top());
-    g.footer = QRect(x, y, inner, std::max(bottom - y, firstRow));
-    y += g.footer.height() + POST_PAD_Y;
-
-    g.card = QRect(card.left(), card.top(), card.width(), y - card.top());
-    g.bottom = g.card.bottom() + 1 + POST_GAP;
-    return g;
-}
-
-QString UiMessageDelegate::remindText(const QModelIndex& index) const {
-    // Once every 12 hours: until then, when it was.
-    const qint64 at = static_cast<qint64>(index.data(UiMessageModel::PostAcksRole).toJsonObject().value("remindedAt").toDouble());
-    const qint64 since = QDateTime::currentMSecsSinceEpoch() - at;
-    if (at <= 0 || since >= synapsys::model::posts::kRemindEveryMs) return tr("button.remindThem");
-    const qint64 hours = since / (3600 * 1000);
-    return hours < 1 ? tr("label.remindedJustNow") : tr("label.remindedHoursAgo").arg(hours);
-}
-
-UiMessageDelegate::PostGeometry UiMessageDelegate::postAckOnScreen(const QRect& itemRect, const QModelIndex& index) const {
-    if (!isPostCard(index) || !index.data(UiMessageModel::PostConfirmRole).toBool()) return {};
-
-    QRect body = itemRect;
-    body.setTop(itemRect.top() + bandsAboveHeight(index));
-    const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
-    if (!layout) return {};
-    return postGeometry(body, index, lastFont_, layout);
-}
-
-bool UiMessageDelegate::isFolded(const QModelIndex& index, const CachedLayout* layout) const {
-    return layout && isPost(index) && layout->size.height() > POST_FOLD + POST_FOLD_SLACK
-        && !unfolded_.contains(index.data(UiMessageModel::MessageIdRole).toString());
-}
-
-QRect UiMessageDelegate::readAllOnScreen(const QRect& itemRect, const QModelIndex& index) const {
-    if (!isPostCard(index)) return {};
-
-    QRect body = itemRect;
-    body.setTop(itemRect.top() + bandsAboveHeight(index));
-
-    const CachedLayout* layout = layoutAt(index, availableContentWidth(itemRect, index));
-    if (!layout) return {};
-
-    const QRect link = postGeometry(body, index, lastFont_, layout).readAll;
-    // A little more than the word, to be easy to hit.
-    return link.isNull() ? QRect() : link.adjusted(-4, -3, 4, 3);
-}
-
-void UiMessageDelegate::paintPost(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QString messageId = index.data(UiMessageModel::MessageIdRole).toString();
-    CachedLayout* layout = ensureContentLayout(index, option, availableContentWidth(option.rect, index));
-    const PostGeometry g = postGeometry(option.rect, index, option.font, layout);
-    const bool pointed = index == hoveredIndex_ && !bulkModeActive_;
-    if (layout->emojiInWords) movingEmoji_.insert(messageId);
-
-    // The card: raised off the list, its edge lit while it is pointed at.
-    if (bulkModeActive_) paintBulkMark(painter, option, index);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    QPainterPath card;
-    card.addRoundedRect(QRectF(g.card).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12);
-    painter->fillPath(card, colors.surface(QStringLiteral("bg-elevated")));
-
-    if (index.data(UiMessageModel::MentionsMeRole).toBool()) {
-        QColor wash = kMentionWash;
-        wash.setAlpha(30);
-        painter->fillPath(card, wash);
-    }
-
-    if (!flashedMessageId_.isEmpty() && flashedMessageId_ == messageId) {
-        QColor flash = option.palette.highlight().color();
-        flash.setAlpha(50);
-        painter->fillPath(card, flash);
-    }
-
-    painter->setPen(QPen(colors.color(pointed ? QStringLiteral("border-hover") : QStringLiteral("border")), 1));
-    painter->setBrush(Qt::NoBrush);
-    painter->drawPath(card);
-
-    // Who wrote it, their role, and when.
-    const QString username = index.data(UiMessageModel::UsernameRole).toString();
-    const QString shownName = index.data(UiMessageModel::ShownNameRole).toString();
-    const QString picture = index.data(UiMessageModel::ProfilePictureRole).toString();
-    // Their picture, or the one made for them.
-    painter->drawPixmap(g.avatar, synapsys::ui::avatar::of(username, picture, POST_AVATAR));
-    if (!picture.isEmpty()) noteAvatar(g.avatar, picture);
-
-    QFont bold = option.font;
-    bold.setBold(true);
-    const QFont small = postSmallFont(option.font);
-    const QColor roleColour = index.data(UiMessageModel::AuthorColorRole).value<QColor>();
-
-    painter->setFont(bold);
-    painter->setPen(roleColour.isValid() ? roleColour : option.palette.text().color());
-    painter->drawText(g.name, shownName);
-
-    // Their role as a member card shows it, smaller than the name and a step away from it, centred on
-    // the name's line and clear of the time under it.
-    const QString role = index.data(UiMessageModel::AuthorRoleRole).toString();
-    if (!role.isEmpty()) {
-        QFont chipFont = small;
-        chipFont.setWeight(QFont::Medium);
-        const QFontMetrics bm(bold);
-        const QSize chip(RolePill::chipSize(role, chipFont).width(), QFontMetrics(chipFont).height() + 4);
-        const qreal middle = g.name.y() - bm.ascent() + bm.height() / 2.0;
-        const QRectF tag(g.name.x() + bm.horizontalAdvance(shownName) + 12, middle - chip.height() / 2.0, chip.width(), chip.height());
-        RolePill::paintChip(painter, tag, role, roleColour, chipFont, option.palette.text().color());
-    }
-
-    QStringList when{ index.data(UiMessageModel::TimestampRole).toString() };
-    if (index.data(UiMessageModel::EditedRole).toBool()) when << tr("label.editedIndicator");
-    if (index.data(UiMessageModel::PinnedRole).toBool()) when << tr("label.pinnedIndicator");
-
-    painter->setFont(small);
-    painter->setPen(colors.color(QStringLiteral("text-faint")));
-    painter->drawText(g.date, when.join(QStringLiteral(" · ")));
-
-    // Its title, across the card.
-    if (!g.title.isNull()) {
-        painter->setFont(postTitleFont(option.font));
-        painter->setPen(colors.color(QStringLiteral("text-bright")));
-        painter->drawText(g.title, Qt::TextWordWrap | Qt::AlignLeft | Qt::AlignTop,
-                          index.data(UiMessageModel::PostTitleRole).toString());
-    }
-
-    // Its cover, its own shape, so nothing shows around it; cut to fit only when a little too tall.
-    if (!g.cover.isNull()) {
-        const auto cover = index.data(UiMessageModel::PostCoverRole).value<Attachment>();
-        QPainterPath round;
-        round.addRoundedRect(QRectF(g.cover), 8, 8);
-        painter->save();
-        painter->setClipPath(round);
-        const QSize shown = cover.width > 0 && cover.height > 0
-                          ? QSize(cover.width, cover.height).scaled(g.cover.size(), Qt::KeepAspectRatioByExpanding)
-                          : g.cover.size();
-        const QRect box(g.cover.center() - QPoint(shown.width() / 2, shown.height() / 2), shown);
-        const auto frame = AttachmentImages::instance().frameFor(cover, shown, isDmContext_);
-        if (frame.state == AttachmentImages::State::Ready) {
-            painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-            painter->drawPixmap(box, frame.pixmap);
-        } else {
-            // Until it is here: its place, faintly.
-            painter->fillPath(round, colors.surface(QStringLiteral("hover-surface")));
-        }
-        painter->restore();
-    }
-
-    // Its body; a long one up to its fold, fading out there.
-    if (layout && g.bodyHeight > 0) {
-        const auto revealed = revealedSpoilers_.value(messageId);
-        if (!isFolded(index, layout)) {
-            MessageDocument::paint(painter, layout->built, g.body, layout->style, revealed);
-        } else {
-            constexpr int kFade = 36;
-            const int width = layout->size.width();
-            painter->save();
-            painter->setClipRect(QRect(g.body, QSize(width, POST_FOLD - kFade)), Qt::IntersectClip);
-            MessageDocument::paint(painter, layout->built, g.body, layout->style, revealed);
-            painter->restore();
-
-            // The text itself fades, over whatever is under it: the card, a mention's wash.
-            const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-            QImage strip(QSize(width, kFade) * ratio, QImage::Format_ARGB32_Premultiplied);
-            strip.setDevicePixelRatio(ratio);
-            strip.fill(Qt::transparent);
-            {
-                QPainter layer(&strip);
-                layer.setRenderHints(painter->renderHints());
-                MessageDocument::paint(&layer, layout->built, QPoint(0, -(POST_FOLD - kFade)), layout->style, revealed);
-                QLinearGradient fade(0, 0, 0, kFade);
-                fade.setColorAt(0, QColor(0, 0, 0, 255));
-                fade.setColorAt(1, QColor(0, 0, 0, 0));
-                layer.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-                layer.fillRect(QRect(0, 0, width, kFade), fade);
-            }
-
-            painter->drawImage(QPoint(g.body.x(), g.body.y() + POST_FOLD - kFade), strip);
-        }
-    }
-
-    // Its foot: reactions, then the links.
-    paintReactions(painter, option, index, layout);
-
-    auto link = [&](const QRect& r, const QString& words) {
-        if (r.isNull()) return;
-        QFont f = option.font;
-        f.setUnderline(pointed && r.adjusted(-4, -3, 4, 3).contains(hoveredPos_));
-        painter->setFont(f);
-        painter->setPen(colors.color(QStringLiteral("link")));
-        painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, words);
-    };
-
-    link(g.comments, postCommentsText(index));
-    link(g.readAll, tr("button.readAll"));
-
-    // Got it: the accent's button until pressed, then a quiet one; the bar in green; who has not, for those it is for.
-    if (!g.ackBar.isNull()) {
-        const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
-        const bool mine = acks.value("mine").toBool();
-        painter->setRenderHint(QPainter::Antialiasing, true);
-        if (!g.gotIt.isNull()) {
-            const bool over = pointed && g.gotIt.contains(hoveredPos_);
-            painter->setPen(mine ? QPen(colors.color(QStringLiteral("border")), 1) : Qt::NoPen);
-            painter->setBrush(mine ? QColor(Qt::transparent) : colors.color(over ? QStringLiteral("accent-hover") : QStringLiteral("accent")));
-            painter->drawRoundedRect(QRectF(g.gotIt).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
-            painter->setFont(option.font);
-            painter->setPen(colors.color(mine ? QStringLiteral("text-muted") : QStringLiteral("selected-text")));
-            painter->drawText(g.gotIt, Qt::AlignCenter, mine ? tr("button.gotItDone") : tr("button.gotIt"));
-        }
-
-        const int total = acks.value("total").toInt();
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(colors.color(QStringLiteral("border")));
-        painter->drawRoundedRect(QRectF(g.ackBar), 2, 2);
-        if (total > 0 && g.ackBar.width() > 0) {
-            QRectF done(g.ackBar);
-            done.setWidth(done.width() * std::clamp(acks.value("count").toInt(), 0, total) / total);
-            painter->setBrush(colors.color(QStringLiteral("status-online")));
-            painter->drawRoundedRect(done, 2, 2);
-        }
-
-        const QFont small = postSmallFont(option.font);
-        painter->setFont(small);
-        painter->setPen(colors.color(QStringLiteral("text-muted")));
-        painter->drawText(g.ackText, Qt::AlignRight | Qt::AlignVCenter,
-                          acks.isEmpty() ? QStringLiteral("…") : tr("label.gotItCount").arg(acks.value("count").toInt()).arg(total));
-
-        if (!g.notYet.isNull()) {
-            painter->drawText(g.notYet, Qt::AlignLeft | Qt::AlignVCenter, tr("label.notYet").arg(acks.value("missing").toArray().size()));
-            const auto smallLink = [&](const QRect& r, const QString& words, bool live) {
-                if (r.isNull()) return;
-                QFont f = small;
-                f.setUnderline(live && pointed && r.adjusted(-4, -3, 4, 3).contains(hoveredPos_));
-                painter->setFont(f);
-                painter->setPen(colors.color(live ? QStringLiteral("link") : QStringLiteral("text-faint")));
-                painter->drawText(r, Qt::AlignLeft | Qt::AlignVCenter, words);
-            };
-            smallLink(g.seeWho, tr("button.seeWho"), true);
-            smallLink(g.remind, remindText(index), remindText(index) == tr("button.remindThem"));
-        }
-    }
 }
 
 // --- Polls and forms ---
@@ -4824,27 +4360,12 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& row,
 QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
                                          const QModelIndex& index) const
 {
-    if (const MessageRowKind* kind = rowKindOf(index))
-        if (const int height = kind->height(option, index); height > 0) return QSize(option.rect.width(), height);
+    if (const MessageRowKind* kind = rowKindOf(*this, index))
+        if (const int height = kind->height(*this, option, index); height > 0) return QSize(option.rect.width(), height);
 
     // Worked out before for the row as it is, at this width: nothing to do again.
-    const bool post = isPostCard(index);
-    QStyleOptionViewItem measured = option;
-    if (post && measured.rect.width() <= 0) measured.rect.setWidth(400);
-    const int available = post ? availableContentWidth(measured.rect, index)
-                               : option.rect.width() > 0 ? availableContentWidth(option.rect, index) : 300;
-    if (const QSize known = knownSize(index, measured, available); known.isValid()) return QSize(option.rect.width(), known.height());
-
-    if (post) {
-        CachedLayout* layout = ensureContentLayout(index, measured, available);
-        const QSize size(option.rect.width(), postGeometry(measured.rect, index, option.font, layout).bottom - measured.rect.top());
-        if (Measure* m = measureAt(layout, available)) {
-            m->size = size;
-            m->headShift = 0;
-            m->sized = true;
-        }
-        return size;
-    }
+    const int available = option.rect.width() > 0 ? availableContentWidth(option.rect, index) : 300;
+    if (const QSize known = knownSize(index, option, available); known.isValid()) return QSize(option.rect.width(), known.height());
 
     constexpr int padding     = 8;
     constexpr int avatarSize  = 40;
@@ -5041,7 +4562,7 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
             }
 
             // Why? on a hub post's quiet row; a missed call's line calls back.
-            if (const MessageRowKind* kind = rowKindOf(index); kind && kind->click(*this, option, index, me->pos())) return true;
+            if (const MessageRowKind* kind = rowKindOf(*this, index); kind && kind->click(*this, option, index, me->pos())) return true;
 
             // Retry under a message to a linked server's person that was not sent.
             if (sendLineRetryRect(rowOption.rect, index).contains(me->pos())) {
@@ -5121,21 +4642,6 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 return true;
             }
 
-            if (const PostGeometry acks = postAckOnScreen(rowOption.rect, index); !acks.ackBar.isNull()) {
-                if (!acks.gotIt.isNull() && acks.gotIt.contains(me->pos())) {
-                    if (!index.data(UiMessageModel::PostAcksRole).toJsonObject().value("mine").toBool()) emit postAckClicked(index);
-                    return true;
-                }
-                if (!acks.seeWho.isNull() && acks.seeWho.adjusted(-4, -3, 4, 3).contains(me->pos())) {
-                    emit postSeeWhoClicked(index);
-                    return true;
-                }
-                if (!acks.remind.isNull() && acks.remind.adjusted(-4, -3, 4, 3).contains(me->pos())) {
-                    if (remindText(index) == tr("button.remindThem")) emit postRemindClicked(index);
-                    return true;
-                }
-            }
-
             if (threadChipOnScreen(rowOption.rect, index).contains(me->pos())) {
                 const QString thread = index.data(UiMessageModel::ThreadIdRole).toString();
                 if (thread.isEmpty()) emit postCommentClicked(index);
@@ -5145,12 +4651,6 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
 
             if (forwardLinkOnScreen(rowOption.rect, index).contains(me->pos())) {
                 emit forwardSourceClicked(index.data(UiMessageModel::ForwardRole).toMap());
-                return true;
-            }
-
-            if (readAllOnScreen(rowOption.rect, index).contains(me->pos())) {
-                unfolded_.insert(index.data(UiMessageModel::MessageIdRole).toString());
-                emit sizeHintChanged(index);
                 return true;
             }
 

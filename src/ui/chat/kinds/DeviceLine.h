@@ -5,6 +5,6 @@
 
 class DeviceLine : public MessageRowKind {
 public:
-    int height(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+    int height(const UiMessageDelegate& d, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     void paint(const UiMessageDelegate& d, QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 };

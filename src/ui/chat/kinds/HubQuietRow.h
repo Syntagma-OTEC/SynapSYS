@@ -12,7 +12,7 @@ public:
     /** @return Whether a row is one ("divider-hubquiet-<seq>"). */
     static bool is(const QModelIndex& index);
 
-    int height(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+    int height(const UiMessageDelegate& d, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     void paint(const UiMessageDelegate& d, QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     bool click(UiMessageDelegate& d, const QStyleOptionViewItem& option, const QModelIndex& index, const QPoint& pos) const override;
 

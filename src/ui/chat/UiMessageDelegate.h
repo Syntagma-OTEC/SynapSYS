@@ -32,13 +32,11 @@ class UiMessageDelegate : public QStyledItemDelegate {
     Q_OBJECT
     friend class CallLine;      // reads compact_ and the text column
     friend class HubQuietRow;   // reads the pointer
+    friend class PostRow;       // reads its caches, the fold and the pointer
 
 public:
     /** @brief Constructs the delegate. */
     explicit UiMessageDelegate(QObject* parent = nullptr);
-
-    /** @return What "Remind them" says: itself, or how long ago they were reminded. */
-    QString remindText(const QModelIndex& index) const;
 
     /** @brief A linked server's person as the author of a message: their name, their server's badge, then name@alias or a hub crown. */
     struct RemoteAuthor {
@@ -743,9 +741,6 @@ private:
     /** @return Whether a row is an announcement post. */
     static bool isPost(const QModelIndex& index);
 
-    /** @return Whether a row is a post drawn as its card: one that is not deleted, nor a forum thread's opening post. */
-    bool isPostCard(const QModelIndex& index) const;
-
     /** @return Whether a row is the opening post of the forum thread shown. */
     bool isForumOpening(const QModelIndex& index) const;
 
@@ -820,58 +815,11 @@ private:
     /** @brief The width the rows were last laid out at, for what wraps in the bands over a message. */
     mutable int lastRowWidth_ = 0;
 
-    /** @return A post's card in its row, below its bands: inset from the list's sides, a gap above and below. */
-    QRect postCard(const QRect& row) const;
-
-    /** @brief Where everything on a post's card is, in the row. */
-    struct PostGeometry {
-        QRect card;              ///< The card itself.
-        QRect avatar;            ///< Its author's picture.
-        QPoint name;             ///< The start of the author's name, on its baseline.
-        QPoint date;             ///< The start of when it was posted, on its baseline.
-        QRect title;             ///< Its title; null for none.
-        QRect cover;             ///< Its cover; null for none.
-        QPoint body;             ///< Where its body starts.
-        int bodyHeight = 0;      ///< How much of its body shows, up to its fold.
-        QRect footer;            ///< Its reactions and links.
-        QRect comments;          ///< "N comments", or "Comment".
-        QRect readAll;           ///< "Read all"; null when it is not folded.
-        QRect gotIt;             ///< A post that asks: its Got it button; null for any other.
-        QRect ackBar;            ///< How many got it, as a bar.
-        QRect ackText;           ///< "14 of 40 got it".
-        QRect notYet;            ///< "26 haven't", for its author and managers; null for others.
-        QRect seeWho;            ///< "See who".
-        QRect remind;            ///< "Remind them", or when they were last.
-        int reactionsRight = 0;  ///< How far its reactions may run before the links.
-        int bottom = 0;          ///< Where its row ends.
-    };
-
-    /** @brief Lays out a post's card in @p row. */
-    PostGeometry postGeometry(const QRect& row, const QModelIndex& index, const QFont& font, const CachedLayout* layout) const;
-
-    /** @return Where a post that asks has its parts on screen: Got it, "See who" and "Remind them"; nulls for none. */
-    PostGeometry postAckOnScreen(const QRect& itemRect, const QModelIndex& index) const;
-
-    /** @return How wide a post's words run in its card: all of it, or what a cover beside them leaves. */
-    int postTextWidth(const QRect& row, const QModelIndex& index) const;
-
-    /** @return What a post's comments link says: "Comment", or how many there are. */
-    QString postCommentsText(const QModelIndex& index) const;
-
-    /** @brief Paints a post as its card: author, title, cover, body, reactions, links. */
-    void paintPost(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
-
     /** @brief Paints the tint of a row while choosing messages: brighter once it is picked. */
     void paintBulkMark(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
     /** @brief Paints the hover bar on the row or card being pointed at. */
     void paintActionBar(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
-
-    /** @return Whether a post's body is shown cut short, with "Read all" at its card's foot. */
-    bool isFolded(const QModelIndex& index, const CachedLayout* layout) const;
-
-    /** @return Where a folded post's "Read all" is, in a row on screen; null when it is not folded. */
-    QRect readAllOnScreen(const QRect& itemRect, const QModelIndex& index) const;
 
     /** @brief Posts opened past their fold, by id. */
     QSet<QString> unfolded_;
@@ -1031,6 +979,8 @@ private:
 
     /** @brief How far in from the list's edge a message, and the welcome over them, starts. */
     static constexpr int kMessageInset = 12;
+    static constexpr int CHIP_H = 26;                               ///< A reaction under a message.
+    static inline const QColor kMentionWash{ 250, 168, 26 };        ///< The mention yellow: a warm wash that reads in both themes.
 
     /** @brief What a row's measures were worked out from, beyond its document; see Measure. */
     struct MeasureKey {

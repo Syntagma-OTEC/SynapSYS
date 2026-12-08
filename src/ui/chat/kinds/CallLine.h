@@ -5,7 +5,7 @@
 
 class CallLine : public MessageRowKind {
 public:
-    int height(const QStyleOptionViewItem&, const QModelIndex&) const override { return 0; }
+    int height(const UiMessageDelegate&, const QStyleOptionViewItem&, const QModelIndex&) const override { return 0; }
     void paint(const UiMessageDelegate& d, QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
     bool click(UiMessageDelegate& d, const QStyleOptionViewItem& option, const QModelIndex& index, const QPoint& pos) const override;
 };

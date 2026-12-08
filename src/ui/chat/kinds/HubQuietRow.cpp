@@ -17,7 +17,7 @@ bool HubQuietRow::is(const QModelIndex& index) {
     return index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("divider-hubquiet-"));
 }
 
-int HubQuietRow::height(const QStyleOptionViewItem& option, const QModelIndex&) const {
+int HubQuietRow::height(const UiMessageDelegate&, const QStyleOptionViewItem& option, const QModelIndex&) const {
     // The board's box: 4 px over and under it, 6 px inside, one fine line, at least the shield's 14 px.
     const QFontMetrics fm(synapsys::theme::textFont(synapsys::theme::Text::FinePrint, option.font));
     return 4 + 6 + std::max(fm.height(), 14) + 6 + 4;

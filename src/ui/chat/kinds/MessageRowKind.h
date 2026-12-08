@@ -14,7 +14,7 @@ public:
     virtual ~MessageRowKind() = default;
 
     /** @return Its height in @p option; 0 to be sized as a message. */
-    virtual int height(const QStyleOptionViewItem& option, const QModelIndex& index) const = 0;
+    virtual int height(const UiMessageDelegate& d, const QStyleOptionViewItem& option, const QModelIndex& index) const = 0;
 
     /** @brief Draws it in @p option's rect. */
     virtual void paint(const UiMessageDelegate& d, QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const = 0;

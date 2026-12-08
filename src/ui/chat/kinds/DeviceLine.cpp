@@ -8,7 +8,7 @@
 
 #include <QPainter>
 
-int DeviceLine::height(const QStyleOptionViewItem& option, const QModelIndex&) const {
+int DeviceLine::height(const UiMessageDelegate&, const QStyleOptionViewItem& option, const QModelIndex&) const {
     constexpr int kPad = 10;   // above and below the words
     return QFontMetrics(synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font)).height() + 2 * kPad;
 }

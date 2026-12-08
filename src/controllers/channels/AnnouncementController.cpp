@@ -16,7 +16,7 @@
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
-#include "src/ui/chat/UiMessageDelegate.h"
+#include "src/ui/chat/kinds/PostRow.h"
 #include "src/ui/channels/announcements/PostAcksDialog.h"
 #include "src/ui/channels/announcements/PostDialog.h"
 #include "src/ui/chat/ChannelBar.h"
@@ -372,8 +372,7 @@ void AnnouncementController::showMissing(const QModelIndex& index) {
 
     const QString id = index.data(UiMessageModel::MessageIdRole).toString();
     const QString title = index.data(UiMessageModel::PostTitleRole).toString();
-    const auto* delegate = context_.page->form()->listMessages->ownDelegate();
-    const QString remindWords = delegate->remindText(index);
+    const QString remindWords = PostRow::remindText(index);
     auto* dialog = new PostAcksDialog(title, missing,
                                       QCoreApplication::translate("UiMessageDelegate", "label.gotItCount")
                                           .arg(acks.value("count").toInt()).arg(acks.value("total").toInt()),

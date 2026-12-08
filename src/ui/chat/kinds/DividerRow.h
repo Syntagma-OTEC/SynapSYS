@@ -5,6 +5,6 @@
 
 class DividerRow : public MessageRowKind {
 public:
-    int height(const QStyleOptionViewItem&, const QModelIndex&) const override { return 28; }
+    int height(const UiMessageDelegate&, const QStyleOptionViewItem&, const QModelIndex&) const override { return 28; }
     void paint(const UiMessageDelegate& d, QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 };
