@@ -22,6 +22,10 @@
 #include "src/content/CardText.h"
 #include "src/model/Post.h"
 #include "src/ui/base/Icons.h"
+#include "src/ui/chat/kinds/CallLine.h"
+#include "src/ui/chat/kinds/DeviceLine.h"
+#include "src/ui/chat/kinds/DividerRow.h"
+#include "src/ui/chat/kinds/HubQuietRow.h"
 #include <QJsonDocument>
 #include <QApplication>
 #include <QPainter>
@@ -53,6 +57,20 @@
 #include <optional>
 
 using namespace synapsys::model;
+
+namespace {
+    // The kind of a row that is not a message; nullptr for a message.
+    const MessageRowKind* rowKindOf(const QModelIndex& index) {
+        static const CallLine call;
+        static const DeviceLine device;
+        static const HubQuietRow quiet;
+        static const DividerRow divider;
+        if (!index.data(UiMessageModel::CallOutcomeRole).toString().isEmpty()) return &call;
+        if (!index.data(UiMessageModel::DeviceChangeRole).toString().isEmpty()) return &device;
+        if (!index.data(UiMessageModel::DividerRole).toBool()) return nullptr;
+        return HubQuietRow::is(index) ? static_cast<const MessageRowKind*>(&quiet) : &divider;
+    }
+}
 
 static const int BTN_SIZE    = 30;
 static const int BTN_MARGIN  = 8;
@@ -769,7 +787,6 @@ int UiMessageDelegate::bandsAboveHeight(const QModelIndex& index) const {
 // --- Messages from blocked people --------------------------------------------
 
 namespace {
-    constexpr int kDeviceLinePad = 10;   ///< Above and below a device line's words.
     constexpr int kBlockedGap = 4;       ///< Above and below the placeholder.
     constexpr int kBlockedButtonGap = 6; ///< Between the button and the placeholder's right edge.
     constexpr int kBlockedGlyph = 15;
@@ -2341,34 +2358,6 @@ void UiMessageDelegate::paint(QPainter* painter, const QStyleOptionViewItem& row
     if (faded) painter->restore();
 }
 
-void UiMessageDelegate::paintDeviceLine(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index,
-                                        bool removed) const {
-    const auto& theme = synapsys::theme::ThemeColors::instance();
-    const QColor tone = theme.color(QStringLiteral("text-muted"));
-    const QFont font = synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font);
-    const QFontMetrics fm(font);
-    constexpr int kIcon = 14, kGap = 8, kSide = 12;
-
-    // One call: a name holding "%2" stays a name.
-    const QString who = index.data(UiMessageModel::ContentRole).toString();
-    const QString when = index.data(UiMessageModel::TimestampRole).toString();
-    const QString line = removed ? tr("label.deviceLineRemoved").arg(who, when) : tr("label.deviceLineAdded").arg(who, when);
-
-    // Centred as one piece, the words cut short when the column is narrow.
-    const int room = std::max(0, option.rect.width() - 2 * kSide - kIcon - kGap);
-    const QString shown = fm.elidedText(line, Qt::ElideRight, room);
-    const int width = kIcon + kGap + fm.horizontalAdvance(shown);
-    const int left = option.rect.left() + std::max(kSide, (option.rect.width() - width) / 2);
-
-    const int iconTop = option.rect.top() + (option.rect.height() - kIcon) / 2;
-    painter->drawPixmap(QPoint(left, iconTop), synapsys::ui::iconPixmap(removed ? u"device-removed" : u"device", kIcon, tone,
-                                                                      painter->device()->devicePixelRatioF()));
-    painter->setFont(font);
-    painter->setPen(tone);
-    painter->drawText(QRect(left + kIcon + kGap, option.rect.top(), fm.horizontalAdvance(shown) + 2, option.rect.height()),
-                      Qt::AlignVCenter, shown);
-}
-
 void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewItem& option,
                                      const QModelIndex& index) const
 {
@@ -2376,85 +2365,9 @@ void UiMessageDelegate::paintMessage(QPainter* painter, const QStyleOptionViewIt
 
     const QString messageId   = index.data(UiMessageModel::MessageIdRole).toString();
 
-    // A DM call's line: the phone in the avatars' column, how it went where names and messages start, when;
-    // a call that happened in green, a missed one in red with Call back.
-    if (const QString outcome = index.data(UiMessageModel::CallOutcomeRole).toString(); !outcome.isEmpty()) {
-        const auto& theme = synapsys::theme::ThemeColors::instance();
-        const bool missed = outcome == QLatin1String("missed");
-        const bool happened = outcome.startsWith(QLatin1String("ended:"));
-        const QColor tone = missed ? theme.color(QStringLiteral("danger"))
-                          : happened ? theme.color(QStringLiteral("status-online")) : theme.color(QStringLiteral("text-muted"));
-        QFont font = option.font;
-        font = synapsys::theme::textFont(synapsys::theme::Text::Meta, font);
-        QFont small = option.font;
-        small = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, small);
-        const QFontMetrics fm(font);
-        constexpr int kPadding = 8, kAvatar = 40, kPhone = 18;
-        const int phoneX = compact_ ? option.rect.left() + kMessageInset + kPadding
-                                    : option.rect.left() + kMessageInset + kPadding + (kAvatar - kPhone) / 2;
-        const int top = option.rect.top() + (option.rect.height() - kPhone) / 2;
-        painter->drawPixmap(QPoint(phoneX, top), synapsys::ui::iconPixmap(u"phone", kPhone, tone, painter->device()->devicePixelRatioF()));
-        int x = compact_ ? phoneX + kPhone + 8 : textColumnX(option.rect);
-        const QString label = fm.elidedText(index.data(UiMessageModel::ContentRole).toString(), Qt::ElideRight,
-                                            std::max(0, option.rect.right() - x - 160));
-        painter->setFont(font);
-        painter->setPen(missed ? tone : theme.color(QStringLiteral("text-primary")));
-        painter->drawText(QRect(x, option.rect.top(), fm.horizontalAdvance(label) + 2, option.rect.height()), Qt::AlignVCenter, label);
-        x += fm.horizontalAdvance(label) + 8;
-        const QString when = index.data(UiMessageModel::ShortTimeRole).toString();
-        painter->setFont(small);
-        painter->setPen(theme.color(QStringLiteral("text-faint")));
-        painter->drawText(QRect(x, option.rect.top(), QFontMetrics(small).horizontalAdvance(when) + 2, option.rect.height()), Qt::AlignVCenter, when);
-        x += QFontMetrics(small).horizontalAdvance(when) + 10;
-        if (missed) {
-            painter->setFont(font);
-            painter->setPen(theme.color(QStringLiteral("link")));
-            painter->drawText(QRect(x, option.rect.top(), fm.horizontalAdvance(tr("action.callBack")) + 2, option.rect.height()),
-                              Qt::AlignVCenter, tr("action.callBack"));
-        }
-        painter->restore();
-        return;
-    }
-
-    // A contact's device line: the device, then who, when, and for an added one that the safety words stay.
-    if (const QString change = index.data(UiMessageModel::DeviceChangeRole).toString(); !change.isEmpty()) {
-        paintDeviceLine(painter, option, index, change == QLatin1String("removed"));
-        painter->restore();
-        return;
-    }
-
-    if (index.data(UiMessageModel::DividerRole).toBool() && isHubQuietRow(index)) {
-        paintHubQuietRow(painter, option, index);
-        painter->restore();
-        return;
-    }
-
-    if (index.data(UiMessageModel::DividerRole).toBool()) {
-        const QString label = index.data(UiMessageModel::ContentRole).toString();
-
-        // A hub's "Waiting to send · n" reads as the day's line does; any other event in italics.
-        const bool waitingLine = index.data(UiMessageModel::MessageIdRole).toString() == QLatin1String("divider-hubwaiting");
-        QFont dividerFont = option.font;
-        dividerFont.setItalic(!waitingLine);
-        dividerFont = synapsys::theme::textFont(waitingLine ? synapsys::theme::Text::Label : synapsys::theme::Text::Meta, dividerFont);
-        painter->setFont(dividerFont);
-
-        // Lines either side, like a day separator, so an event reads as a
-        // break in the conversation rather than a stray line of text.
-        const QFontMetrics fm(dividerFont);
-        constexpr int kGap = 12, kMargin = 16;
-        const QRect r = option.rect.adjusted(kMargin, 0, -kMargin, 0);
-        const QString shown = fm.elidedText(label, Qt::ElideRight, std::max(0, r.width() - 2 * (kGap + 24)));
-        const int textWidth = fm.horizontalAdvance(shown);
-        const int y = r.center().y();
-        const int textLeft = r.center().x() - textWidth / 2;
-
-        QColor line(150, 150, 150, 70);
-        painter->setPen(line);
-        if (textLeft - kGap > r.left()) painter->drawLine(r.left(), y, textLeft - kGap, y);
-        if (textLeft + textWidth + kGap < r.right()) painter->drawLine(textLeft + textWidth + kGap, y, r.right(), y);
-        painter->setPen(QColor(150, 150, 150));
-        painter->drawText(r, Qt::AlignCenter, shown);
+    // A row that is not a message: a call, a device change, an event's line, a hub post's quiet row.
+    if (const MessageRowKind* kind = rowKindOf(index)) {
+        kind->paint(*this, painter, option, index);
         painter->restore();
         return;
     }
@@ -3501,59 +3414,6 @@ void UiMessageDelegate::paintForumHead(QPainter* painter, const QRect& band, con
 
 int UiMessageDelegate::bandsBelowHeight(const QModelIndex& index) const {
     return (isForumOpening(index) ? FORUM_REPLIES : 0) + sendLineHeight(index);
-}
-
-// --- A hub post's quiet row ---
-
-bool UiMessageDelegate::isHubQuietRow(const QModelIndex& index) {
-    return index.data(UiMessageModel::MessageIdRole).toString().startsWith(QLatin1String("divider-hubquiet-"));
-}
-
-int UiMessageDelegate::hubQuietRowHeight(const QFont& font) {
-    // The board's box: 4 px over and under it, 6 px inside, one fine line, at least the shield's 14 px.
-    const QFontMetrics fm(synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font));
-    return 4 + 6 + std::max(fm.height(), 14) + 6 + 4;
-}
-
-QRect UiMessageDelegate::hubQuietBox(const QRect& row) {
-    // 4 px 12 px 4 px 64 px out, under the text column like the board.
-    return row.adjusted(64, 4, -12, -4);
-}
-
-QRect UiMessageDelegate::hubQuietWhyRect(const QRect& row, const QFont& font) const {
-    const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, font);
-    const QFontMetrics fm(fine);
-    const QRect box = hubQuietBox(row);
-    const int w = fm.horizontalAdvance(tr("action.quietWhy"));
-    return QRect(box.right() - 10 - w - 2, box.top(), w + 4, box.height());
-}
-
-void UiMessageDelegate::paintHubQuietRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
-    const auto& colors = synapsys::theme::ThemeColors::instance();
-    const QRect box = hubQuietBox(option.rect);
-    const QFont fine = synapsys::theme::textFont(synapsys::theme::Text::FinePrint, option.font);
-    const QFontMetrics fm(fine);
-    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-
-    // A dashed frame, 6 px corners, nothing filled: a post not shown is quiet.
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    QPen dash(colors.color(QStringLiteral("border-hover")), 1, Qt::DashLine);
-    painter->setPen(dash);
-    painter->setBrush(Qt::NoBrush);
-    painter->drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-
-    // The shield, the words, and Why? at the right end.
-    const QColor muted = colors.color(QStringLiteral("text-muted"));
-    int x = box.left() + 10;
-    painter->drawPixmap(QPoint(x, box.center().y() - 7), synapsys::ui::iconPixmap(u"shield-alert", 14, muted, ratio));
-    x += 14 + 8;
-    const QRect why = hubQuietWhyRect(option.rect, option.font);
-    painter->setFont(fine);
-    painter->setPen(muted);
-    const QString words = fm.elidedText(index.data(UiMessageModel::ContentRole).toString(), Qt::ElideRight, std::max(0, why.left() - 8 - x));
-    painter->drawText(QRect(x, box.top(), fm.horizontalAdvance(words) + 1, box.height()), Qt::AlignLeft | Qt::AlignVCenter, words);
-    painter->setPen(why.contains(hoveredPos_) ? colors.color(QStringLiteral("text-bright")) : colors.color(QStringLiteral("link")));
-    painter->drawText(why, Qt::AlignCenter, tr("action.quietWhy"));
 }
 
 // --- A send's state line ---
@@ -4964,15 +4824,8 @@ QSize UiMessageDelegate::sizeHint(const QStyleOptionViewItem& row,
 QSize UiMessageDelegate::messageSizeHint(const QStyleOptionViewItem& option,
                                          const QModelIndex& index) const
 {
-    if (!index.data(UiMessageModel::DeviceChangeRole).toString().isEmpty()) {
-        const QFontMetrics fm(synapsys::theme::textFont(synapsys::theme::Text::Meta, option.font));
-        return QSize(option.rect.width(), fm.height() + 2 * kDeviceLinePad);
-    }
-
-    if (index.data(UiMessageModel::DividerRole).toBool()) {
-        if (isHubQuietRow(index)) return QSize(option.rect.width(), hubQuietRowHeight(option.font));
-        return QSize(option.rect.width(), 28);
-    }
+    if (const MessageRowKind* kind = rowKindOf(index))
+        if (const int height = kind->height(option, index); height > 0) return QSize(option.rect.width(), height);
 
     // Worked out before for the row as it is, at this width: nothing to do again.
     const bool post = isPostCard(index);
@@ -5187,21 +5040,12 @@ bool UiMessageDelegate::editorEvent(QEvent* event, QAbstractItemModel* /*model*/
                 return true;
             }
 
-            // Why? on a hub post's quiet row.
-            if (isHubQuietRow(index) && hubQuietWhyRect(option.rect, option.font).contains(me->pos())) {
-                emit quietWhyRequested(index.data(UiMessageModel::MessageIdRole).toString());
-                return true;
-            }
+            // Why? on a hub post's quiet row; a missed call's line calls back.
+            if (const MessageRowKind* kind = rowKindOf(index); kind && kind->click(*this, option, index, me->pos())) return true;
 
             // Retry under a message to a linked server's person that was not sent.
             if (sendLineRetryRect(rowOption.rect, index).contains(me->pos())) {
                 emit retryRequested(index.data(UiMessageModel::MessageIdRole).toString());
-                return true;
-            }
-
-            // A missed call's line calls back.
-            if (index.data(UiMessageModel::CallOutcomeRole).toString() == QLatin1String("missed")) {
-                emit callBackRequested();
                 return true;
             }
 

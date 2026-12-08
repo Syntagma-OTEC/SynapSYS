@@ -30,6 +30,8 @@
 /** @brief Draws messages in the message list, with hover actions and bulk-select. */
 class UiMessageDelegate : public QStyledItemDelegate {
     Q_OBJECT
+    friend class CallLine;      // reads compact_ and the text column
+    friend class HubQuietRow;   // reads the pointer
 
 public:
     /** @brief Constructs the delegate. */
@@ -61,9 +63,6 @@ public:
         bool retry = true; ///< NotSent: whether Retry is offered (never one that cannot work).
         QString text;      ///< The words instead of the usual ones (a hub's "Waiting for <host> · 14:31"); empty for those.
     };
-
-    /** @return Whether a row is a hub post's quiet row ("divider-hubquiet-<seq>"). */
-    static bool isHubQuietRow(const QModelIndex& index);
 
     /** @brief Where a message's state line comes from (asked only for a row with a SendStateRole); empty for none. */
     void setSendLine(std::function<SendLineView(const QModelIndex&)> line) { sendLine_ = std::move(line); }
@@ -518,9 +517,6 @@ private:
     /** @brief Paints a message without its day separator. */
     void paintMessage(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
-    /** @brief Paints a contact's device line: the device glyph, then who, when, and for an added one that the safety words stay. */
-    void paintDeviceLine(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index, bool removed) const;
-
     /** @brief The size a message needs without its day separator. @return The size. */
     QSize messageSizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const;
 
@@ -784,18 +780,6 @@ private:
     std::function<SendLineView(const QModelIndex&)> sendLine_;
 
     /** @brief The state line's icon, and what the line takes besides its words' height. */
-    /** @return The quiet row's height. */
-    static int hubQuietRowHeight(const QFont& font);
-
-    /** @return The quiet row's dashed box within its row. */
-    static QRect hubQuietBox(const QRect& row);
-
-    /** @return Where the quiet row's "Why?" is. */
-    QRect hubQuietWhyRect(const QRect& row, const QFont& font) const;
-
-    /** @brief Paints a hub post's quiet row: the board's dashed box, the shield, its words and Why?. */
-    void paintHubQuietRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const;
-
     static constexpr int kSendLineIcon = 12;
     static constexpr int kSendLinePad = 4;
 

@@ -31,6 +31,7 @@
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/Menu.h"
 #include "src/ui/chat/UiMessageDelegate.h"
+#include "src/ui/chat/kinds/HubQuietRow.h"
 #include "src/ui/chat/UiMessageView.h"
 #include "src/ui/chat/attachments/SaveAttachment.h"
 #include "src/ui/media/ImageViewerDialog.h"
@@ -701,7 +702,7 @@ bool MessageListController::eventFilter(QObject* obj, QEvent* event) {
                 view->viewport()->update(hoverArea(view, hovered));
 
             // A hub's quiet row shows its "Why?" under the pointer.
-            if (under.isValid() && UiMessageDelegate::isHubQuietRow(under)) view->viewport()->update(view->visualRect(under));
+            if (under.isValid() && HubQuietRow::is(under)) view->viewport()->update(view->visualRect(under));
         }
 
         if (event->type() == QEvent::Leave) {
