@@ -403,6 +403,14 @@ New Identity: %3</translation>
             <source>messageBox.noSuchMember.body</source>
             <translation>Nobody called %1 is a member of this server.</translation>
         </message>
+        <message>
+            <source>label.dataAskedElsewhereTitle</source>
+            <translation>A copy of your data was asked for</translation>
+        </message>
+        <message>
+            <source>label.dataAskedElsewhereBody</source>
+            <translation>On another device signed in to your account. If that was not you, change your password.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -2070,6 +2078,10 @@ Your backup codes keep working. Continue?</translation>
         <message>
             <source>label.codesAfterStartOver</source>
             <translation>Starting over ended your old codes; here are new ones.</translation>
+        </message>
+        <message>
+            <source>messageBox.accountRestricted.text</source>
+            <translation>Your account has been restricted. It can't sign in until this is lifted.</translation>
         </message>
     </context>
     <context>
@@ -7393,6 +7405,18 @@ Open it only if you trust the person who sent it. Save it anyway?</translation>
         <message>
             <source>audit.detail.noLongerRequired</source>
             <translation>No longer required to see it</translation>
+        </message>
+        <message>
+            <source>audit.member.restrict</source>
+            <translation>%1 restricted %2</translation>
+        </message>
+        <message>
+            <source>audit.member.unrestrict</source>
+            <translation>%1 lifted the restriction on %2</translation>
+        </message>
+        <message>
+            <source>audit.member.export</source>
+            <translation>%1 exported the data of %2</translation>
         </message>
     </context>
     <context>
@@ -18745,6 +18769,70 @@ Reached at %2</translation>
             <source>messageBox.deleteAllNotes.body</source>
             <translation>Every notebook and note on this device is deleted for good, for every account that uses it. This cannot be undone.</translation>
         </message>
+        <message>
+            <source>label.groupYourData</source>
+            <translation>Your data</translation>
+        </message>
+        <message>
+            <source>label.groupYourDataHint</source>
+            <translation>A copy of what this server keeps for your account</translation>
+        </message>
+        <message>
+            <source>button.downloadMyData</source>
+            <translation>Download my data</translation>
+        </message>
+        <message>
+            <source>label.downloadMyData</source>
+            <translation>Download my data</translation>
+        </message>
+        <message>
+            <source>label.yourDataNote</source>
+            <translation>The archive holds your profile, your messages, posts and comments, your roles and settings, and the files you sent, with a README that says what is where. You can ask for one once a day; the server keeps it for seven days or until it is downloaded. Direct messages live on your devices: export them from each conversation.</translation>
+        </message>
+        <message>
+            <source>label.yourDataIdle</source>
+            <translation>Asks for your password, then saves a .zip archive.</translation>
+        </message>
+        <message>
+            <source>label.yourDataAsked</source>
+            <translation>Asking the server…</translation>
+        </message>
+        <message>
+            <source>label.yourDataBuilding</source>
+            <translation>The server is putting your data together. You can keep using SynapSYS.</translation>
+        </message>
+        <message>
+            <source>label.yourDataFetching</source>
+            <translation>Downloading… %1%</translation>
+        </message>
+        <message>
+            <source>label.yourDataPacking</source>
+            <translation>Adding your files…</translation>
+        </message>
+        <message>
+            <source>label.yourDataSaved</source>
+            <translation>Saved to %1</translation>
+        </message>
+        <message>
+            <source>label.yourDataSavedMissing</source>
+            <translation>Saved to %1. %2 files could not be added: they were deleted or no longer open.</translation>
+        </message>
+        <message>
+            <source>label.yourDataFailed</source>
+            <translation>The download failed. Try again later.</translation>
+        </message>
+        <message>
+            <source>label.yourDataFileName</source>
+            <translation>synapsys-data-%1.zip</translation>
+        </message>
+        <message>
+            <source>dialog.saveYourData.title</source>
+            <translation>Save your data</translation>
+        </message>
+        <message>
+            <source>label.zipFileFilter</source>
+            <translation>Zip archives (*.zip)</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -26247,6 +26335,33 @@ Reached at %2</translation>
         <message>
             <source>button.close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>DataPasswordDialog</name>
+        <message>
+            <source>label.downloadDataTitle</source>
+            <translation>Download my data</translation>
+        </message>
+        <message>
+            <source>label.downloadDataIntro</source>
+            <translation>Enter your password to ask for a copy of your data. Your other devices are told that it was asked for.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>YOUR PASSWORD</translation>
+        </message>
+        <message>
+            <source>button.downloadMyData</source>
+            <translation>Download</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>The connection ended before the server answered. Try again once it is back.</translation>
+        </message>
+        <message>
+            <source>label.downloadUnderWay</source>
+            <translation>A download of your data is under way. Wait for it to finish.</translation>
         </message>
     </context>
 </TS>

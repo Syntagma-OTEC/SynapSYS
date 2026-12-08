@@ -1416,6 +1416,12 @@ void MessageController::route(FrameTable& t) {
                                  ok ? QString() : appendRetryInfo(c.getErrorMessage(f.obj["error"].toString("SERVER_ERROR")),
                                                                   f.obj["error"].toString("SERVER_ERROR"), f.obj));
     });
+    t.on({Magic::DataExportResponse}, [](M& c, const Frame& f) {
+        const bool ok = isSuccessStatus(f.obj);
+        const QString code = f.obj["error"].toString("SERVER_ERROR");
+        emit c.dataExportAnswered(ok, f.obj, ok ? QString() : appendRetryInfo(c.getErrorMessage(code), code, f.obj));
+    });
+    t.on({Magic::DataExportNotice}, [](M& c, const Frame& f) { emit c.dataExportNotice(f.obj); });
     t.on<&M::handleChatMessage>({Magic::ChatMessage, Magic::ChatHistory});
     t.on<&M::handleMessageEditBroadcast>({Magic::MsgEditBroadcast});
     t.on<&M::handleMessageDeleteBroadcast>({Magic::MsgDeleteBroadcast});

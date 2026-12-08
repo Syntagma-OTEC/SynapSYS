@@ -11,6 +11,7 @@
 #include "support/PlexusDmSide.h"
 #include "src/shared/Zip.h"
 
+#include <QBuffer>
 #include <QScopeGuard>
 #include <QThread>
 
@@ -408,6 +409,83 @@ private slots:
         const QList<QJsonObject> audited = logged(owner, QStringLiteral("member.export"), t.id);
         QCOMPARE(audited.size(), 1);
         QCOMPARE(audited.first().value("actor").toObject(), consoleActor());
+    }
+
+    void aMemberDownloadsTheirOwnDataOnceADay() {
+        REQUIRE_PINS();
+        ProtocolClient owner, member, otherDevice, stranger;
+        QVERIFY(ownerIn(owner));
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("download-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+        Target t;
+        QVERIFY(newTarget(QStringLiteral("downloads"), &t));
+        QVERIFY(loginAs(member, t.name, t.pass));
+        QVERIFY(loginAs(otherDevice, t.name, t.pass));
+        QVERIFY(loginAs(stranger, userB_, passB_));
+
+        const QString words = QStringLiteral("words for the download");
+        member.send(Magic::ChatSend, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString()))}, {"channelId", room} });
+        QVERIFY(owner.await(Magic::ChatMessage, nullptr));
+
+        // Only with the password.
+        ProtocolClient::Frame f;
+        member.send(Magic::DataExport, { {"current", sha256Hex("not it")} });
+        QVERIFY(member.await(Magic::DataExportResponse, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
+
+        member.send(Magic::DataExport, { {"current", t.pass} });
+        QVERIFY(member.await(Magic::DataExportResponse, &f));
+        QVERIFY2(f.payload.value("building").toBool(), qPrintable(QJsonDocument(f.payload).toJson()));
+
+        // Every session hears of it, the one that did not ask too, and then that it is ready.
+        QVERIFY(otherDevice.await(Magic::DataExportNotice, &f));
+        QCOMPARE(f.payload.value("state").toString(), QStringLiteral("building"));
+        QVERIFY(otherDevice.await(Magic::DataExportNotice, &f, 30000));
+        QCOMPARE(f.payload.value("state").toString(), QStringLiteral("ready"));
+        ProtocolClient::Frame ready;
+        QVERIFY(member.await(Magic::DataExportNotice, &ready) && ready.payload.value("state") == QStringLiteral("building"));
+        QVERIFY(member.await(Magic::DataExportNotice, &ready, 30000));
+        const QString id = ready.payload.value("exportId").toString();
+        const int chunks = ready.payload.value("chunkCount").toInt();
+        QVERIFY(id.size() == 32 && chunks > 0);
+
+        // Nobody else's to fetch.
+        stranger.send(Magic::AttachFetch, { {"attachmentId", id}, {"index", 0} });
+        QVERIFY(stranger.await(Magic::AttachFetchResponse, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+
+        QByteArray archive;
+        for (int i = 0; i < chunks; ++i) {
+            member.send(Magic::AttachFetch, { {"attachmentId", id}, {"index", i} });
+            QVERIFY(member.await(Magic::AttachFetchResponse, &f));
+            QCOMPARE(f.payload.value("index").toInt(), i);
+            archive += QByteArray::fromBase64(f.payload.value("data").toString().toLatin1());
+        }
+        QCOMPARE(qint64(archive.size()), qint64(ready.payload.value("size").toDouble()));
+        QBuffer buffer(&archive);
+        QVERIFY(buffer.open(QIODevice::ReadOnly));
+        const auto entries = synapsys::zip::zipEntries(buffer);
+        QVERIFY(entries);
+        QByteArray messages;
+        for (const synapsys::zip::ZipEntry& e : *entries)
+            if (e.name == QLatin1String("data/messages.json")) messages = archive.mid(qsizetype(e.dataOffset), qsizetype(e.size));
+        QCOMPARE(QJsonDocument::fromJson(messages).array().first().toObject().value("content").toString(), words);
+
+        // Released, it is gone; asked again the same day, it is refused with the wait.
+        member.send(Magic::AttachRelease, { {"attachmentId", id} });
+        member.send(Magic::AttachFetch, { {"attachmentId", id}, {"index", 0} });
+        QVERIFY(member.await(Magic::AttachFetchResponse, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
+        member.send(Magic::DataExport, { {"current", t.pass} });
+        QVERIFY(member.await(Magic::DataExportResponse, &f));
+        QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RATE_LIMITED"));
+        QVERIFY(f.payload.value("retryAfterSeconds").toInt() > 23 * 3600);
+
+        const QList<QJsonObject> audited = logged(owner, QStringLiteral("member.export"), t.id);
+        QCOMPARE(audited.size(), 1);
+        QCOMPARE(audited.first().value("actor").toObject().value("id").toString(), t.id);
     }
 
     void everyBanAndUnbanRefreshesTheRosterOfAnOfflineMember() {

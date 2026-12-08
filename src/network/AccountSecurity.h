@@ -83,6 +83,9 @@ namespace synapsys::network {
         /** @brief Drops what takeLoginCredential() would hand out. */
         void forgetLoginCredential();
 
+        /** @brief Asks for a copy of the account's own data; answered by MessageController::dataExportAnswered(). */
+        void sendDataExport(const QString& currentHash);
+
         /** @brief Asks the server to delete this account. */
         void sendAccountDelete(const QString& currentHash, bool removeMessages, bool removeMetadata);
 
@@ -129,6 +132,12 @@ namespace synapsys::network {
 
         /** @brief Overwrites and empties the backup codes made for a request in flight, and their phrase. */
         void wipePendingCodes();
+
+        /** @brief Sends @p obj under @p magic with the password credential @p current, awaiting @p answer. @return false when it cannot go. */
+        bool sendUnderPassword(Magic magic, Magic answer, const QString& current, QJsonObject obj = {});
+
+        /** @return Why a request did not go, translated. */
+        QString notSentReason() const;
 
         /** @brief Takes a made code set as the pending one and sends it with its verifiers, wraps and @p request's fields. */
         void sendCodeSet(Magic magic, Magic answer, const QStringList& codes, const QJsonArray& verifiers,

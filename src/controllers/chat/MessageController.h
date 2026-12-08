@@ -564,6 +564,12 @@ namespace synapsys::controller {
         /** @brief A request about the account's Apoptosis Code was answered. @p error: What the server said, translated; empty when ok. */
         void apoptosisAnswered(bool ok, const QJsonObject& state, const QString& error);
 
+        /** @brief A request for the account's data was answered: building, or ready in @p answer. @p error: translated; empty when ok. */
+        void dataExportAnswered(bool ok, const QJsonObject& answer, const QString& error);
+
+        /** @brief The account's data export started, is ready or failed, whichever device asked for it. */
+        void dataExportNotice(const QJsonObject& notice);
+
         /** @brief A channel message was edited. */
         void messageEdited(const QString& messageId, const QString& newContent, const QString& channelId);
 

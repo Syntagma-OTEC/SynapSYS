@@ -22,6 +22,8 @@
 #include "src/ui/pages/settings/user/DevicesCard.h"
 #include "src/ui/account/LinkDeviceDialog.h"
 #include "src/ui/account/RemoveDeviceDialog.h"
+#include "src/ui/account/DataPasswordDialog.h"
+#include "src/controllers/session/DataDownload.h"
 #include "src/store/DeviceNames.h"
 #include "src/ui/account/DeviceLabels.h"
 #include "src/ui/pages/startup/ApoptosisCodePage.h"
@@ -188,6 +190,7 @@ AppController::AppController(
     synapsys::utils::AttachmentImages::instance().setTransfer(attachmentTransfer_);
     synapsys::utils::AttachmentFiles::instance().setTransfer(attachmentTransfer_);
     gifService_ = new network::GifService(socketManager, this);
+    dataDownload_ = new synapsys::controller::DataDownload(*messageController, *attachmentTransfer_, this);
 
     // Last: needs ChannelController and DmMessageController to dispatch to.
     ComposerController::Target channelComposer;
@@ -286,6 +289,11 @@ void AppController::wireSession() {
         NoticeBar* bar = uiController->chatPage()->noticeBar();
         bar->showNotice(text("label.weakPasswordTitle"), text("label.weakPasswordBody"),
                         text("button.changePassword"), text("button.later"));
+    });
+    // The account's data asked for on another device: said here, with the way to change the password.
+    connect(dataDownload_, &synapsys::controller::DataDownload::requestedElsewhere, this, [this] {
+        uiController->chatPage()->noticeBar()->showNotice(text("label.dataAskedElsewhereTitle"), text("label.dataAskedElsewhereBody"),
+                                                          text("button.changePassword"), text("button.later"));
     });
     connect(uiController->chatPage()->noticeBar(), &NoticeBar::acted, this, [this] {
         // A new app scale: closed and started again with it.
@@ -1839,6 +1847,12 @@ void AppController::onChangeProfileTriggered() {
                 [shownRequests, page = QPointer<UserSettingsPage>(page)](bool) {
             if (page) page->setPlexusRequests(shownRequests());
         });
+
+    // A copy of the account's data: asked under the password, then saved where the holder chose.
+    page->privacy()->setDataDownload(dataDownload_);
+    connect(page->privacy(), &ui::PrivacySection::dataDownloadRequested, page, [this, page](const QString& path) {
+        ui::Overlay::openSelfTitled(new DataPasswordDialog(*authController_, *dataDownload_, *socketManager, path), page);
+    });
 
     // The app lock is this device's, for this account.
     page->privacy()->setAppLock(appLock_->enabled(), appLock_->idleMinutes());

@@ -1,4 +1,5 @@
 #include "SocketManager.h"
+#include "src/network/EndReasons.h"
 #include "src/crypto/SecretWipe.h"
 #include "src/content/MessageMarkup.h"
 
@@ -96,13 +97,7 @@ SocketManager::SocketManager(MessageController* messageController, QObject* pare
         [this](const QString& reasonCode) {
             // Only the server's own verdicts: forcedDisconnectReceived also carries
             // local errors raised while a retry is in flight.
-            if (reasonCode == QLatin1String("KICKED_BY_ADMIN") ||
-                reasonCode == QLatin1String("BANNED_BY_ADMIN") ||
-                reasonCode == QLatin1String("ACCOUNT_DELETED") ||
-                reasonCode == QLatin1String("PASSWORD_CHANGED") ||
-                reasonCode == QLatin1String("SESSION_REVOKED") ||
-                reasonCode == QLatin1String("DEVICE_ELSEWHERE") ||
-                reasonCode == QLatin1String("DEVICE_REMOVED")) {
+            if (synapsys::network::endsSession(reasonCode)) {
                 disarmReconnect();
                 endedByServer_ = true;
             }
@@ -811,7 +806,7 @@ bool SocketManager::answersAskedOnly(Magic magic) {
         || magic == Magic::BackupRecoveryResponse || magic == Magic::BackupRegenerateResponse
         || magic == Magic::RecoveryProvisionResponse || magic == Magic::ApoptosisSetResponse
         || magic == Magic::ApoptosisRemoveResponse || magic == Magic::BackupCodeOpenResponse
-        || magic == Magic::CodeWrapsSetResponse || magic == Magic::KeyringSetResponse;
+        || magic == Magic::CodeWrapsSetResponse || magic == Magic::KeyringSetResponse || magic == Magic::DataExportResponse;
 }
 
 void SocketManager::endBeforeSession(const QString& why, bool permanent) {

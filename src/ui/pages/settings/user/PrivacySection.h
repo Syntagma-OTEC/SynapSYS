@@ -21,6 +21,8 @@ class QLineEdit;
 class QPushButton;
 class QVBoxLayout;
 
+namespace synapsys::controller { class DataDownload; }
+
 namespace synapsys::ui {
     class Chip;
     class SettingsCard;
@@ -58,6 +60,9 @@ namespace synapsys::ui {
         /** @brief Puts a card after the app lock's, before the blocked list. */
         void insertCard(QWidget* card);
 
+        /** @brief Shows how @p download stands in Your data, now and as it goes on. */
+        void setDataDownload(const controller::DataDownload* download);
+
     signals:
         /** @brief Unblock was clicked on a row. */
         void unblockRequested(quint64 userId);
@@ -73,6 +78,9 @@ namespace synapsys::ui {
 
         /** @brief The app lock was switched, or its idle time chosen. */
         void appLockChanged(bool on, int minutes);
+
+        /** @brief "Download my data", to be saved at @p path. */
+        void dataDownloadRequested(const QString& path);
 
     private:
         /** @brief Lists the blocked people the search matches, the first page of them. */
@@ -134,5 +142,13 @@ namespace synapsys::ui {
         SettingsRow* notesRow_ = nullptr;
         QPushButton* deleteNotes_ = nullptr;
         void refreshNotes();
+
+        /** @brief A copy of the account's data: the button and how the last one went. */
+        SettingsCard* dataGroup_ = nullptr;
+        SettingsRow* dataRow_ = nullptr;
+        QLabel* dataNote_ = nullptr;
+        QPushButton* downloadData_ = nullptr;
+        const controller::DataDownload* download_ = nullptr;
+        void refreshData();
     };
 }

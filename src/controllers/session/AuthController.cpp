@@ -1,4 +1,5 @@
 #include "AuthController.h"
+#include "src/network/EndReasons.h"
 #include "src/crypto/SecretWipe.h"
 
 #include "src/session/ClientSession.h"
@@ -194,11 +195,7 @@ void AuthController::connectSignals() {
     // come back with: the server ends the account's tokens along with it.
     connect(messageController_, &MessageController::forcedDisconnectReceived,
         this, [this](const QString& reasonCode) {
-            static const QStringList ended = {
-                QStringLiteral("KICKED_BY_ADMIN"), QStringLiteral("BANNED_BY_ADMIN"), QStringLiteral("ACCOUNT_DELETED"),
-                QStringLiteral("PASSWORD_CHANGED"), QStringLiteral("SESSION_REVOKED"), QStringLiteral("DEVICE_REMOVED"),
-            };
-            if (rememberedSession_ && ended.contains(reasonCode)) clearRememberedCredentials(sessionServerId_);
+            if (rememberedSession_ && network::endsRememberedSignIn(reasonCode)) clearRememberedCredentials(sessionServerId_);
         });
     connect(socketManager_, &network::SocketManager::reconnectRefused, this, [this] {
         if (rememberedSession_) clearRememberedCredentials(sessionServerId_);
@@ -428,6 +425,12 @@ void AuthController::setApoptosisCode(const QString& password, const QString& co
 void AuthController::removeApoptosisCode(const QString& password) {
     credentialsFor({ password }, this, [this](const QStringList& credentials) {
         socketManager_->account().sendApoptosisRemove(credentials.value(0));
+    });
+}
+
+void AuthController::requestDataExport(const QString& password) {
+    credentialsFor({ password }, this, [this](const QStringList& credentials) {
+        socketManager_->account().sendDataExport(credentials.value(0));
     });
 }
 

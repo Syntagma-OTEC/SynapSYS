@@ -94,6 +94,7 @@ class HubController;
 class HubUiController;
 class ServerSwitchController;
 class DmFriendsController;
+class DataDownload;
 
 /** @brief Builds every controller and wires the signals that cross them. */
 class AppController : public QObject {
@@ -290,6 +291,7 @@ private:
 
     /** @brief Recovery on any device with a backup code: the code key, the keyring, the list, the history. */
     synapsys::controller::CodeRecoveryController* codeRecoveryController_ = nullptr;
+    synapsys::controller::DataDownload* dataDownload_ = nullptr;   ///< "Download my data", for as long as the app runs.
 
     /** @brief Whether the account's codes wrap its code key, as the server last said; unknown until it does. */
     std::optional<bool> codeWraps_;

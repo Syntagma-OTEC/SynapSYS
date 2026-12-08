@@ -115,6 +115,9 @@ public:
     /** @brief Removes the extra sign-in a used code left, under @p password; answered by AccountSecurity::apoptosisAnswered(). */
     void removeApoptosisCode(const QString& password);
 
+    /** @brief Asks for a copy of the account's data under @p password; answered by MessageController::dataExportAnswered(). */
+    void requestDataExport(const QString& password);
+
 public slots:
     /** @brief Reads the login fields and connects. */
     void handleLogin();

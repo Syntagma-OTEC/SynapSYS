@@ -17,11 +17,15 @@
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
 #include "src/prefs/AppLockSettings.h"
+#include "src/controllers/session/DataDownload.h"
 
 #include <QTimer>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDir>
+#include <QFileDialog>
+#include <QStandardPaths>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -225,6 +229,21 @@ PrivacySection::PrivacySection(QWidget* parent) : SettingsSection(parent), shown
     });
     connect(&network::PersonalNotes::instance(), &network::PersonalNotes::notebooksChanged, this, &PrivacySection::refreshNotes);
     connect(&network::PersonalNotes::instance(), &network::PersonalNotes::openChanged, this, &PrivacySection::refreshNotes);
+
+    // A copy of what the server keeps for the account, with the files it sent, saved where its holder says.
+    dataGroup_ = new SettingsCard(this);
+    downloadData_ = new QPushButton(dataGroup_);
+    downloadData_->setProperty("class", "secondary");
+    downloadData_->setCursor(Qt::PointingHandCursor);
+    dataRow_ = dataGroup_->addRow(downloadData_);
+    dataNote_ = dataGroup_->addNote(QString());
+    outer->addWidget(dataGroup_);
+    connect(downloadData_, &QPushButton::clicked, this, [this] {
+        const QString suggested = QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))
+                                      .filePath(tr("label.yourDataFileName").arg(QDate::currentDate().toString(Qt::ISODate)));
+        const QString path = QFileDialog::getSaveFileName(window(), tr("dialog.saveYourData.title"), suggested, tr("label.zipFileFilter"));
+        if (!path.isEmpty()) emit dataDownloadRequested(path);
+    });
     outer->addStretch(1);
 
     // The list follows the server's, from this device or any other.
@@ -239,6 +258,33 @@ PrivacySection::PrivacySection(QWidget* parent) : SettingsSection(parent), shown
 void PrivacySection::insertCard(QWidget* card) {
     auto* outer = qobject_cast<QVBoxLayout*>(layout());
     if (outer) outer->insertWidget(outer->indexOf(lockGroup_) + 1, card);
+}
+
+void PrivacySection::setDataDownload(const controller::DataDownload* download) {
+    download_ = download;
+    if (download_) connect(download_, &controller::DataDownload::changed, this, &PrivacySection::refreshData);
+    refreshData();
+}
+
+void PrivacySection::refreshData() {
+    using State = controller::DataDownload::State;
+    const State state = download_ ? download_->state() : State::Idle;
+    QString status;
+    switch (state) {
+    case State::Asked:    status = tr("label.yourDataAsked"); break;
+    case State::Building: status = tr("label.yourDataBuilding"); break;
+    case State::Fetching: status = tr("label.yourDataFetching").arg(download_->percent()); break;
+    case State::Packing:  status = tr("label.yourDataPacking"); break;
+    case State::Saved:
+        status = download_->missingFiles() > 0
+               ? tr("label.yourDataSavedMissing").arg(download_->detail(), QString::number(download_->missingFiles()))
+               : tr("label.yourDataSaved").arg(download_->detail());
+        break;
+    case State::Failed:   status = tr("label.yourDataFailed"); break;
+    case State::Idle:     status = tr("label.yourDataIdle"); break;
+    }
+    dataRow_->setText(tr("label.downloadMyData"), status);
+    downloadData_->setEnabled(state != State::Fetching && state != State::Packing);
 }
 
 void PrivacySection::setAppLock(bool on, int minutes) {
@@ -345,6 +391,11 @@ void PrivacySection::retranslate() {
     notesGroup_->setTitle(tr("label.groupPersonalNotes"), tr("label.groupPersonalNotesHint"));
     deleteNotes_->setText(tr("button.deleteAllNotes"));
     refreshNotes();
+
+    dataGroup_->setTitle(tr("label.groupYourData"), tr("label.groupYourDataHint"));
+    downloadData_->setText(tr("button.downloadMyData"));
+    dataNote_->setText(tr("label.yourDataNote"));
+    refreshData();
 
     refreshApoptosis();
 

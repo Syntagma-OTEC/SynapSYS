@@ -403,6 +403,14 @@ Neue Identität: %3</translation>
             <source>messageBox.noSuchMember.body</source>
             <translation>Niemand namens %1 ist Mitglied dieses Servers.</translation>
         </message>
+        <message>
+            <source>label.dataAskedElsewhereTitle</source>
+            <translation>Eine Kopie deiner Daten wurde angefordert</translation>
+        </message>
+        <message>
+            <source>label.dataAskedElsewhereBody</source>
+            <translation>Auf einem anderen Gerät, das bei deinem Konto angemeldet ist. Wenn du das nicht warst, ändere dein Passwort.</translation>
+        </message>
     </context>
     <context>
         <name>DateTimeFormat</name>
@@ -2070,6 +2078,10 @@ Deine Backup-Codes bleiben gültig. Fortfahren?</translation>
         <message>
             <source>label.codesAfterStartOver</source>
             <translation>Durch den Neuanfang funktionieren deine alten Codes nicht mehr; hier sind neue.</translation>
+        </message>
+        <message>
+            <source>messageBox.accountRestricted.text</source>
+            <translation>Dein Konto wurde eingeschränkt. Es kann sich nicht anmelden, bis die Einschränkung aufgehoben wird.</translation>
         </message>
     </context>
     <context>
@@ -7393,6 +7405,18 @@ In deiner E-Mail-App öffnen?</translation>
         <message>
             <source>audit.detail.noLongerRequired</source>
             <translation>Nicht mehr erforderlich, um ihn zu sehen</translation>
+        </message>
+        <message>
+            <source>audit.member.restrict</source>
+            <translation>%1 hat %2 eingeschränkt</translation>
+        </message>
+        <message>
+            <source>audit.member.unrestrict</source>
+            <translation>%1 hat die Einschränkung von %2 aufgehoben</translation>
+        </message>
+        <message>
+            <source>audit.member.export</source>
+            <translation>%1 hat die Daten von %2 exportiert</translation>
         </message>
     </context>
     <context>
@@ -18745,6 +18769,70 @@ Erreicht unter %2</translation>
             <source>messageBox.deleteAllNotes.body</source>
             <translation>Alle Notizbücher und Notizen auf diesem Gerät werden endgültig gelöscht, für jedes Konto, das es nutzt. Das kann nicht rückgängig gemacht werden.</translation>
         </message>
+        <message>
+            <source>label.groupYourData</source>
+            <translation>Deine Daten</translation>
+        </message>
+        <message>
+            <source>label.groupYourDataHint</source>
+            <translation>Eine Kopie dessen, was dieser Server für dein Konto speichert</translation>
+        </message>
+        <message>
+            <source>button.downloadMyData</source>
+            <translation>Meine Daten herunterladen</translation>
+        </message>
+        <message>
+            <source>label.downloadMyData</source>
+            <translation>Meine Daten herunterladen</translation>
+        </message>
+        <message>
+            <source>label.yourDataNote</source>
+            <translation>Das Archiv enthält dein Profil, deine Nachrichten, Beiträge und Kommentare, deine Rollen und Einstellungen und die Dateien, die du gesendet hast, dazu eine README, die sagt, was wo liegt. Du kannst einmal am Tag eines anfordern; der Server bewahrt es sieben Tage auf oder bis es heruntergeladen ist. Direktnachrichten liegen auf deinen Geräten: exportiere sie aus der jeweiligen Unterhaltung.</translation>
+        </message>
+        <message>
+            <source>label.yourDataIdle</source>
+            <translation>Fragt nach deinem Passwort und speichert dann ein .zip-Archiv.</translation>
+        </message>
+        <message>
+            <source>label.yourDataAsked</source>
+            <translation>Frage beim Server an…</translation>
+        </message>
+        <message>
+            <source>label.yourDataBuilding</source>
+            <translation>Der Server stellt deine Daten zusammen. Du kannst SynapSYS weiter benutzen.</translation>
+        </message>
+        <message>
+            <source>label.yourDataFetching</source>
+            <translation>Wird heruntergeladen… %1 %</translation>
+        </message>
+        <message>
+            <source>label.yourDataPacking</source>
+            <translation>Deine Dateien werden hinzugefügt…</translation>
+        </message>
+        <message>
+            <source>label.yourDataSaved</source>
+            <translation>Gespeichert unter %1</translation>
+        </message>
+        <message>
+            <source>label.yourDataSavedMissing</source>
+            <translation>Gespeichert unter %1. %2 Dateien konnten nicht hinzugefügt werden: Sie wurden gelöscht oder lassen sich nicht mehr öffnen.</translation>
+        </message>
+        <message>
+            <source>label.yourDataFailed</source>
+            <translation>Der Download ist fehlgeschlagen. Versuche es später noch einmal.</translation>
+        </message>
+        <message>
+            <source>label.yourDataFileName</source>
+            <translation>synapsys-daten-%1.zip</translation>
+        </message>
+        <message>
+            <source>dialog.saveYourData.title</source>
+            <translation>Deine Daten speichern</translation>
+        </message>
+        <message>
+            <source>label.zipFileFilter</source>
+            <translation>Zip-Archive (*.zip)</translation>
+        </message>
     </context>
     <context>
         <name>NotifyMenus</name>
@@ -26247,6 +26335,33 @@ Erreicht unter %2</translation>
         <message>
             <source>button.close</source>
             <translation>Schließen</translation>
+        </message>
+    </context>
+    <context>
+        <name>DataPasswordDialog</name>
+        <message>
+            <source>label.downloadDataTitle</source>
+            <translation>Meine Daten herunterladen</translation>
+        </message>
+        <message>
+            <source>label.downloadDataIntro</source>
+            <translation>Gib dein Passwort ein, um eine Kopie deiner Daten anzufordern. Deine anderen Geräte erfahren, dass sie angefordert wurde.</translation>
+        </message>
+        <message>
+            <source>label.password</source>
+            <translation>DEIN PASSWORT</translation>
+        </message>
+        <message>
+            <source>button.downloadMyData</source>
+            <translation>Herunterladen</translation>
+        </message>
+        <message>
+            <source>label.connectionEnded</source>
+            <translation>Die Verbindung wurde getrennt, bevor der Server antwortete. Versuche es erneut, sobald sie wieder steht.</translation>
+        </message>
+        <message>
+            <source>label.downloadUnderWay</source>
+            <translation>Ein Download deiner Daten läuft bereits. Warte, bis er fertig ist.</translation>
         </message>
     </context>
 </TS>

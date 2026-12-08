@@ -336,6 +336,7 @@ void AttachmentFiles::onSaved(const QString& id, const QString& partPath) {
     // Every token that waited for this id, in the order they asked; at most
     // one key opens what came.
     const QList<File> waiting = waiting_.values(id);
+    if (waiting.isEmpty()) return;   // Another's fetch, to a file of its own.
     waiting_.remove(id);
 
     QList<File> candidates;

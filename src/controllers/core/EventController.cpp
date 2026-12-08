@@ -1,4 +1,5 @@
 #include "EventController.h"
+#include "src/network/EndReasons.h"
 #include "src/ui/account/RemoveDeviceDialog.h"
 #include "ui_chatPage.h"
 #include "src/ui/pages/chat/ChatPage.h"
@@ -639,13 +640,7 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
     // Magic::Error is the server's generic error channel, not only its kick
     // channel. Only these actually end the session; anything else is an
     // ordinary refusal and saying "Disconnected" about it is a lie.
-    const bool sessionOver = reasonCode == "KICKED_BY_ADMIN"
-                          || reasonCode == "BANNED_BY_ADMIN"
-                          || reasonCode == "ACCOUNT_DELETED"
-                          || reasonCode == "PASSWORD_CHANGED"
-                          || reasonCode == "SESSION_REVOKED"
-                          || reasonCode == "DEVICE_ELSEWHERE"
-                          || reasonCode == "DEVICE_REMOVED";
+    const bool sessionOver = synapsys::network::endsSession(reasonCode);
 
     // Refusals of the session's state, not of anything the user did: the
     // background requests a login sends while it is ending or not yet whole.
@@ -677,6 +672,8 @@ void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
         text = QCoreApplication::translate("EventController", "messageBox.deviceElsewhere.text");
     else if (reasonCode == "DEVICE_REMOVED")
         text = QCoreApplication::translate("EventController", "messageBox.deviceRemoved.text");
+    else if (reasonCode == "ACCOUNT_RESTRICTED")
+        text = QCoreApplication::translate("EventController", "messageBox.accountRestricted.text");
     else
         text = QCoreApplication::translate("EventController", "messageBox.accountDisabled.text");
 

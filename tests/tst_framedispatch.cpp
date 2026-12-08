@@ -25,7 +25,7 @@ class TestFrameDispatch : public QObject {
 private slots:
     void everyRowHasAReader() {
         const FrameTable t = table();
-        QCOMPARE(t.rows.size(), 328);
+        QCOMPARE(t.rows.size(), 330);
         for (auto it = t.rows.cbegin(); it != t.rows.cend(); ++it) QVERIFY2(it->run, qPrintable(QString::number(quint32(it.key()), 16)));
         QVERIFY(!t.rows.contains(Magic::None));
     }

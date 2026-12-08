@@ -262,32 +262,31 @@ void AccountSecurity::holdFirstLoginCode(const QString& code, bool own) {
     registeredUsername_.clear();
 }
 
+bool AccountSecurity::sendUnderPassword(Magic magic, Magic answer, const QString& current, QJsonObject obj) {
+    if (!socket_.canSend() || current.isEmpty()) return false;
+    obj["current"] = current;
+    socket_.signIn_.withLegacy(obj, QStringLiteral("current"), current);
+    socket_.awaitedAnswers_.insert(answer);
+    socket_.sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    return true;
+}
+
+QString AccountSecurity::notSentReason() const {
+    return messages_->getErrorMessage(QLatin1String(socket_.canSend() ? "SERVER_ERROR" : "NOT_CONNECTED"));
+}
+
 void AccountSecurity::sendApoptosisSet(const QString& current, const QString& code, bool own) {
     const QString held = current.isEmpty() ? apoptosisCredential_ : current;
-    if (!socket_.canSend() || code.isEmpty() || held.isEmpty()) {
-        emit apoptosisAnswered(false, messages_->getErrorMessage(QLatin1String(socket_.canSend() ? "SERVER_ERROR" : "NOT_CONNECTED")));
-        return;
-    }
-
-    QJsonObject obj;
-    obj["current"] = held;
-    socket_.signIn_.withLegacy(obj, QStringLiteral("current"), held);
-    obj["code"]    = code;
-    obj["own"]     = own;
-    socket_.awaitedAnswers_.insert(Magic::ApoptosisSetResponse);
-    socket_.sendSecureRequest(Magic::ApoptosisSet, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    if (code.isEmpty() || !sendUnderPassword(Magic::ApoptosisSet, Magic::ApoptosisSetResponse, held, {{"code", code}, {"own", own}}))
+        emit apoptosisAnswered(false, notSentReason());
 }
 
 void AccountSecurity::sendApoptosisRemove(const QString& current) {
-    if (!socket_.canSend() || current.isEmpty()) {
-        emit apoptosisAnswered(false, messages_->getErrorMessage(QLatin1String(socket_.canSend() ? "SERVER_ERROR" : "NOT_CONNECTED")));
-        return;
-    }
+    if (!sendUnderPassword(Magic::ApoptosisRemove, Magic::ApoptosisRemoveResponse, current)) emit apoptosisAnswered(false, notSentReason());
+}
 
-    QJsonObject obj{ {"current", current} };
-    socket_.signIn_.withLegacy(obj, QStringLiteral("current"), current);
-    socket_.awaitedAnswers_.insert(Magic::ApoptosisRemoveResponse);
-    socket_.sendSecureRequest(Magic::ApoptosisRemove, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+void AccountSecurity::sendDataExport(const QString& currentHash) {
+    if (!sendUnderPassword(Magic::DataExport, Magic::DataExportResponse, currentHash)) emit messages_->dataExportAnswered(false, {}, notSentReason());
 }
 
 bool AccountSecurity::provisionRecoveryIfDue() {
