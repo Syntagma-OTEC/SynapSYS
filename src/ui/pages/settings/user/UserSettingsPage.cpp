@@ -1591,5 +1591,5 @@ void UserSettingsPage::discardProfile() {
 }
 
 void UserSettingsPage::onDmMailboxToggled(bool checked) {
-    socketManager.sendRequest(MAGIC_DM_MAILBOX_PREF_UPDATE, { { "enabled", checked } });
+    socketManager.sendRequest(Magic::DmMailboxPrefUpdate, { { "enabled", checked } });
 }

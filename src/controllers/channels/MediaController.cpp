@@ -487,20 +487,20 @@ void MediaController::requestPage(bool more) {
     }
     asked_ = channel_ + QLatin1Char('|') + filterKey(filter_) + QLatin1Char('|') + before;
     loading_ = true;
-    context_.send(MAGIC_MEDIA_LIST, request);
+    context_.send(Magic::MediaList, request);
 }
 
-void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void MediaController::handleFrame(Magic magic, const QJsonObject& obj) {
     if (!context_.page) return;
 
     switch (magic) {
-        case MAGIC_MEDIA_ALBUMS_RESPONSE:
+        case Magic::MediaAlbumsResponse:
             if (obj["channelId"].toString() == channel_ && obj["status"].toString() == QLatin1String("success")) showAlbums(obj);
             return;
-        case MAGIC_MEDIA_ALBUM_RESPONSE:
+        case Magic::MediaAlbumResponse:
             showAlbum(obj);
             return;
-        case MAGIC_MEDIA_ALBUM_EDIT_RESPONSE:
+        case Magic::MediaAlbumEditResponse:
             if (obj["status"].toString() != QLatin1String("success")) {
                 context_.prompts->warn(text("messageBox.albumFailed.title"), context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
                 return;
@@ -508,7 +508,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
             // A new one opens; the change itself comes back as an update to everyone looking.
             if (obj["op"].toString() == QLatin1String("create")) openAlbum(obj["albumId"].toString());
             return;
-        case MAGIC_MEDIA_ALBUM_UPDATE:
+        case Magic::MediaAlbumUpdate:
             if (obj["channelId"].toString() != channel_ || !isOpen()) return;
 
             // Bursts of them (an album being filled or renamed in a loop) are one ask, and one look at the open album.
@@ -522,7 +522,7 @@ void MediaController::handleFrame(quint32 magic, const QJsonObject& obj) {
             context_.page->mediaView()->showGallery();
             if (filter_ == kAlbumsTab) context_.page->mediaView()->showAlbumGrid();
             return;
-        case MAGIC_MEDIA_LIST_RESPONSE:
+        case Magic::MediaListResponse:
             break;
         default:
             return;
@@ -699,7 +699,7 @@ void MediaController::askThreads() {
     QJsonArray ids;
     auto flush = [&] {
         if (ids.isEmpty()) return;
-        context_.send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", channel_}, {"ids", ids} });
+        context_.send(Magic::ThreadList, QJsonObject{ {"channelId", channel_}, {"ids", ids} });
         ids = QJsonArray();
     };
     for (const QString& id : std::as_const(order_)) {
@@ -766,7 +766,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
                 now.title = title;
                 const QString sealed = context_.messages->wrap(channelId, QString::fromUtf8(QJsonDocument(now.toJson()).toJson(QJsonDocument::Compact)));
                 if (sealed.isEmpty()) return;
-                context_.send(MAGIC_MSG_EDIT, QJsonObject{ {"messageId", itemId}, {"channelId", channelId}, {"content", sealed} });
+                context_.send(Magic::MsgEdit, QJsonObject{ {"messageId", itemId}, {"channelId", channelId}, {"content", sealed} });
             });
         });
     }
@@ -785,7 +785,7 @@ void MediaController::showMenu(const QString& itemId, const QPoint& at) {
         synapsys::ui::Menu::markDanger(menu.addAction(text("action.mediaDelete"), this, [this, itemId] {
             const QString channelId = channel_;
             synapsys::ui::askToConfirm(context_.page, text("dialog.mediaDelete.title"), text("label.mediaDeleteBody"), [this, itemId, channelId] {
-                context_.send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", itemId}, {"channelId", channelId} });
+                context_.send(Magic::MsgDelete, QJsonObject{ {"messageId", itemId}, {"channelId", channelId} });
             });
         }), u"del");
     }
@@ -931,7 +931,7 @@ void MediaController::sendItem(const QString& channelId, const QString& kind, co
 
     QJsonObject request{ {"content", sealed}, {"channelId", channelId}, {"kind", media::kMedia}, {"media", kind},
                          {"attachments", QJsonArray::fromStringList(attachmentIds)} };
-    context_.send(MAGIC_CHAT_SEND, request);
+    context_.send(Magic::ChatSend, request);
 }
 
 void MediaController::refreshStatus() {
@@ -944,13 +944,13 @@ void MediaController::refreshStatus() {
 }
 
 void MediaController::askAlbums() {
-    if (!channel_.isEmpty()) context_.send(MAGIC_MEDIA_ALBUMS, { {"channelId", channel_} });
+    if (!channel_.isEmpty()) context_.send(Magic::MediaAlbums, { {"channelId", channel_} });
 }
 
 void MediaController::openAlbum(const QString& albumId) {
     if (albumId.isEmpty() || !isOpen()) return;
     openAlbum_ = albumId;
-    context_.send(MAGIC_MEDIA_ALBUM, { {"albumId", albumId} });
+    context_.send(Magic::MediaAlbum, { {"albumId", albumId} });
 }
 
 bool MediaController::mayEditAlbum(quint64 makerId) const {
@@ -1043,7 +1043,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
 }
 
 void MediaController::editAlbum(const QJsonObject& request) {
-    context_.send(MAGIC_MEDIA_ALBUM_EDIT, request);
+    context_.send(Magic::MediaAlbumEdit, request);
 }
 
 void MediaController::pickForAlbum(const QString& albumId, const QStringList& first) {
@@ -1214,7 +1214,7 @@ void MediaController::setSoundCover(const QString& itemId, const Attachment& cov
     QJsonObject request{ {"messageId", itemId}, {"channelId", it->channelId()}, {"content", sealed} };
     if (!blob.isEmpty()) request["attachments"] = QJsonArray{ blob };
     if (!old.isEmpty() && old != cover.id) request["dropAttachments"] = QJsonArray{ old };
-    context_.send(MAGIC_MSG_EDIT, request);
+    context_.send(Magic::MsgEdit, request);
 }
 
 Attachment MediaController::albumCover(const QJsonObject& summary) const {
@@ -1237,7 +1237,7 @@ void MediaController::askPickerPage() {
     if (!picker_ || channel_.isEmpty()) return;
     QJsonObject request{ {"channelId", channel_}, {"filter", pickerFilter_}, {"ref", kPickerRef} };
     if (!pickerBefore_.isEmpty()) request["before"] = pickerBefore_;
-    context_.send(MAGIC_MEDIA_LIST, request);
+    context_.send(Magic::MediaList, request);
 }
 
 void MediaController::showAlbumItemMenu(const QString& itemId, const QPoint& at) {

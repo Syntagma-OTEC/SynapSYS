@@ -24,10 +24,10 @@ using synapsys::test::fpOf;
 
 namespace {
     /** @brief Test hooks only: runs one console line on the console's own path, answered once it ran. */
-    constexpr quint32 kConsoleLine = 0x001C00F5;
-    constexpr quint32 kConsoleLineAnswer = 0x101C00F5;
+    constexpr Magic kConsoleLine = static_cast<Magic>(0x001C00F5);
+    constexpr Magic kConsoleLineAnswer = static_cast<Magic>(0x101C00F5);
 
-    bool any(const QVector<Frame>& frames, quint32 magic) {
+    bool any(const QVector<Frame>& frames, Magic magic) {
         return std::any_of(frames.begin(), frames.end(), [magic](const Frame& f) { return f.magic == magic; });
     }
 
@@ -86,9 +86,9 @@ private:
         QJsonObject body{ {"action", action}, {"userId", userId} };
         if (!roleId.isEmpty()) body["roleId"] = roleId;
         actor.forget();
-        actor.send(MAGIC_USER_MGMT_ACTION, body);
+        actor.send(Magic::UserMgmtAction, body);
         Frame f;
-        if (!actor.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f)) return QStringLiteral("NO_ANSWER");
+        if (!actor.await(Magic::UserMgmtActionResponse, &f)) return QStringLiteral("NO_ANSWER");
         return f.status == 0 ? QString() : f.payload.value("error").toString();
     }
 
@@ -103,7 +103,7 @@ private:
     /** @brief The reason a session was told before it was cut, with a note if it stayed connected. */
     static QString endedBy(ProtocolClient& s) {
         Frame f;
-        const QString reason = s.await(MAGIC_ERROR, &f, 5000) ? f.payload.value("error").toString() : QStringLiteral("NO_NOTICE");
+        const QString reason = s.await(Magic::Error, &f, 5000) ? f.payload.value("error").toString() : QStringLiteral("NO_NOTICE");
         return s.awaitDisconnect(5000) ? reason : reason + QStringLiteral(" (still connected)");
     }
 
@@ -188,7 +188,7 @@ private:
 
     /** @brief Why a reflex is paused, empty when it is not. */
     static QString pauseOf(ProtocolClient& owner, const QString& id) {
-        return reflexIn(reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {}).value("reflexes").toArray(), id)
+        return reflexIn(reflexAsk(owner, Magic::ReflexList, Magic::ReflexListResponse, {}).value("reflexes").toArray(), id)
             .value("pause").toObject().value("reason").toString();
     }
 
@@ -199,22 +199,22 @@ private:
         QJsonObject request = extra;
         request["username"] = name;
         request["password"] = credential;
-        c.send(MAGIC_LOGIN, request);
-        return c.await(MAGIC_LOGIN_RESPONSE, out);
+        c.send(Magic::Login, request);
+        return c.await(Magic::LoginResponse, out);
     }
 
     // --- Hubs on a linked server -----------------------------------------------------------------------------
 
     static QString linkState(ProtocolClient& c, const QString& alias) {
         c.forget();
-        for (const QJsonValue& v : ask(c, MAGIC_PLEXUS_LINKS_FETCH, MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, {}).payload.value("links").toArray())
+        for (const QJsonValue& v : ask(c, Magic::PlexusLinksFetch, Magic::PlexusLinksFetchResponse, {}).payload.value("links").toArray())
             if (v.toObject().value("alias").toString() == alias) return v.toObject().value("state").toString();
         return {};
     }
 
     /** @brief How the host's operator page lists server @p fp in its hub. */
     static QString takingPart(ProtocolClient& host, const QString& hub, const QString& fp) {
-        for (const QJsonValue& h : ask(host, MAGIC_HUB_ADMIN_FETCH, MAGIC_HUB_ADMIN_FETCH_RESPONSE, {}).payload.value("hosted").toArray()) {
+        for (const QJsonValue& h : ask(host, Magic::HubAdminFetch, Magic::HubAdminFetchResponse, {}).payload.value("hosted").toArray()) {
             if (h.toObject().value("hub").toString() != hub) continue;
             for (const QJsonValue& s : h.toObject().value("servers").toArray())
                 if (s.toObject().value("fp").toString() == fp) return s.toObject().value("state").toString();
@@ -223,7 +223,7 @@ private:
     }
 
     static bool joined(ProtocolClient& c, const QString& hostFp, const QString& hub) {
-        if (ask(c, MAGIC_HUB_JOIN, MAGIC_HUB_JOIN_RESPONSE, { {"hostFp", hostFp}, {"hub", hub} }).status != 0) return false;
+        if (ask(c, Magic::HubJoin, Magic::HubJoinResponse, { {"hostFp", hostFp}, {"hub", hub} }).status != 0) return false;
         return waitUntil([&] { return listed(c, hub).value("joined").toBool(); }, 30000);
     }
 
@@ -233,7 +233,7 @@ private:
         clock.start();
         while (clock.elapsed() < 30000) {
             Frame e;
-            if (!watcher.await(MAGIC_HUB_EVENT, &e, 1000)) continue;
+            if (!watcher.await(Magic::HubEvent, &e, 1000)) continue;
             const QJsonObject who = e.payload.value("target").toObject();
             if (e.payload.value("kind").toString() == QLatin1String("left") && who.value("fp").toString() == fp
                 && who.value("userId").toString() == userId)
@@ -457,10 +457,10 @@ private slots:
                 }
 
                 // The target gets its tree; nobody else gets the role list or a tree.
-                QVERIFY2(ts.await(MAGIC_CHANNEL_STRUCTURE, &f, 5000), "the target's tree did not come");
+                QVERIFY2(ts.await(Magic::ChannelStructure, &f, 5000), "the target's tree did not come");
                 const QVector<Frame> seen = observer.collect(1500);
-                QVERIFY(!any(seen, MAGIC_ROLE_LIST));
-                QVERIFY(!any(seen, MAGIC_CHANNEL_STRUCTURE));
+                QVERIFY(!any(seen, Magic::RoleList));
+                QVERIFY(!any(seen, Magic::ChannelStructure));
                 QVERIFY(rosterUntil(observer, [&] { return rosterRoleOf(observer, t.id, pinRole_) == give; }));
 
                 const QList<QJsonObject> entries = logged(owner, action, t.id);
@@ -507,7 +507,7 @@ private slots:
         ReflexesGone gone{ *this, owner };
         QVERIFY(!saveReflex(owner, goodbye()).value("id").toString().isEmpty());
         QVERIFY(loginAs(observer, userB_, passB_));
-        QCOMPARE(ask(observer, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"userId", t1.id}, {"blocked", true} }).status, quint8(0));
+        QCOMPARE(ask(observer, Magic::BlockSet, Magic::BlockSetResponse, { {"userId", t1.id}, {"blocked", true} }).status, quint8(0));
 
         // A moderator's delete of a member online twice: both sessions end, audited by the moderator, the goodbye said.
         {
@@ -551,8 +551,8 @@ private slots:
         QVERIFY(rosterUntil(observer, [&] { return shownAs(observer, t3.id) == QLatin1String("active"); }));
         settle(observer);
         owner.forget();
-        QCOMPARE(ask(s3, MAGIC_ACCOUNT_DELETE, MAGIC_ACCOUNT_DELETE_RESPONSE, { {"current", t3.pass} }).status, quint8(0));
-        QVERIFY(!any(s3.collect(500), MAGIC_ERROR));
+        QCOMPARE(ask(s3, Magic::AccountDelete, Magic::AccountDeleteResponse, { {"current", t3.pass} }).status, quint8(0));
+        QVERIFY(!any(s3.collect(500), Magic::Error));
         QVERIFY2(!reflexPostIn(owner, room_, 5000).isEmpty(), "no goodbye for a self delete");
         QVERIFY2(rosterUntil(observer, [&] { return shownAs(observer, t3.id).isEmpty(); }), "a self delete left the roster as it was");
         {
@@ -570,7 +570,7 @@ private slots:
         ProtocolClient s4;
         QVERIFY(loginAs(s4, t4.name, t4.pass));
         owner.forget();
-        QCOMPARE(ask(s4, MAGIC_ACCOUNT_DELETE, MAGIC_ACCOUNT_DELETE_RESPONSE, { {"current", t4.pass}, {"removeMetadata", true} }).status, quint8(0));
+        QCOMPARE(ask(s4, Magic::AccountDelete, Magic::AccountDeleteResponse, { {"current", t4.pass}, {"removeMetadata", true} }).status, quint8(0));
         QVERIFY2(reflexPostIn(owner, room_, 2000).isEmpty(), "a self delete without a trace said goodbye");
         QCOMPARE(namedInMembersLog(owner, t4.id), 0);
     }
@@ -594,10 +594,10 @@ private slots:
         s1.collect(300); s1.forget();
 
         // Each blocks the other.
-        QCOMPARE(ask(s1, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"userId", idB_}, {"blocked", true} }).status, quint8(0));
+        QCOMPARE(ask(s1, Magic::BlockSet, Magic::BlockSetResponse, { {"userId", idB_}, {"blocked", true} }).status, quint8(0));
         QVERIFY(loginAs(observer, userB_, passB_));
-        QCOMPARE(ask(observer, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"userId", t.id}, {"blocked", true} }).status, quint8(0));
-        auto unblock = qScopeGuard([&] { ask(observer, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"userId", t.id}, {"blocked", false} }); });
+        QCOMPARE(ask(observer, Magic::BlockSet, Magic::BlockSetResponse, { {"userId", t.id}, {"blocked", true} }).status, quint8(0));
+        auto unblock = qScopeGuard([&] { ask(observer, Magic::BlockSet, Magic::BlockSetResponse, { {"userId", t.id}, {"blocked", false} }); });
 
         QVERIFY(namedInMembersLog(owner, t.id) > 0);
         const QString newest = newestIn(owner, QStringLiteral("members"));
@@ -643,9 +643,9 @@ private slots:
 
         QVERIFY(consoleLine(owner, QStringLiteral("/owner ") + t.name));
         QVERIFY(server_.serverOutput().contains(QStringLiteral("[INFO] ") + t.name + QStringLiteral(" is now the owner")));
-        QVERIFY2(observer.await(MAGIC_ROLE_LIST, &f, 5000), "the owner move sent no role list");
-        QVERIFY2(observer.await(MAGIC_CHANNEL_STRUCTURE, &f, 5000), "the owner move sent no tree to everyone");
-        QVERIFY(ts.await(MAGIC_CHANNEL_STRUCTURE, &f, 5000));
+        QVERIFY2(observer.await(Magic::RoleList, &f, 5000), "the owner move sent no role list");
+        QVERIFY2(observer.await(Magic::ChannelStructure, &f, 5000), "the owner move sent no tree to everyone");
+        QVERIFY(ts.await(Magic::ChannelStructure, &f, 5000));
         QVERIFY(rosterUntil(observer, [&] { return rosterRoleOf(observer, t.id, ownerRole); }));
 
         QVERIFY(consoleLine(owner, QStringLiteral("/owner admin")));
@@ -678,20 +678,20 @@ private slots:
         // Linked both ways; B hosts a hub A takes part in.
         const QString fpA = ownFingerprint(adminA);
         const QString fpB = ownFingerprint(adminB);
-        QCOMPARE(ask(adminA, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE,
+        QCOMPARE(ask(adminA, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse,
                      { {"alias", "east"}, {"address", QStringLiteral("127.0.0.1:%1").arg(b.port())}, {"fingerprint", fpB} }).status, quint8(0));
-        QCOMPARE(ask(adminB, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE,
+        QCOMPARE(ask(adminB, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse,
                      { {"alias", "west"}, {"address", QStringLiteral("127.0.0.1:%1").arg(server_.port())}, {"fingerprint", fpA} }).status, quint8(0));
         QVERIFY(waitUntil([&] { return linkState(adminA, QStringLiteral("east")) == QLatin1String("up")
                                        && linkState(adminB, QStringLiteral("west")) == QLatin1String("up"); }, 60000));
-        Frame f = ask(adminB, MAGIC_HUB_NEW, MAGIC_HUB_NEW_RESPONSE, { {"name", "Commons"}, {"description", ""} });
+        Frame f = ask(adminB, Magic::HubNew, Magic::HubNewResponse, { {"name", "Commons"}, {"description", ""} });
         QCOMPARE(f.status, quint8(0));
         const QString hub = f.payload.value("hub").toString();
-        QCOMPARE(ask(adminB, MAGIC_HUB_INVITE, MAGIC_HUB_INVITE_RESPONSE, { {"hub", hub}, {"alias", "west"} }).status, quint8(0));
+        QCOMPARE(ask(adminB, Magic::HubInvite, Magic::HubInviteResponse, { {"hub", hub}, {"alias", "west"} }).status, quint8(0));
         QVERIFY(waitUntil([&] {
-            return ask(adminA, MAGIC_HUB_ADMIN_FETCH, MAGIC_HUB_ADMIN_FETCH_RESPONSE, {}).payload.value("invites").toArray().size() == 1;
+            return ask(adminA, Magic::HubAdminFetch, Magic::HubAdminFetchResponse, {}).payload.value("invites").toArray().size() == 1;
         }, 30000));
-        QCOMPARE(ask(adminA, MAGIC_HUB_ANSWER, MAGIC_HUB_ANSWER_RESPONSE, { {"hostFp", hexB}, {"hub", hub}, {"accept", true} }).status, quint8(0));
+        QCOMPARE(ask(adminA, Magic::HubAnswer, Magic::HubAnswerResponse, { {"hostFp", hexB}, {"hub", hub}, {"accept", true} }).status, quint8(0));
         QVERIFY(waitUntil([&] { return takingPart(adminB, hub, hexA) == QLatin1String("member"); }, 30000));
 
         // A watcher at the host, and five members of A in the hub; the last with an Apoptosis Code.
@@ -726,7 +726,7 @@ private slots:
         // Deleted by a moderator, by themselves, or erased by a code: "deleted".
         QCOMPARE(userAction(adminA, QStringLiteral("delete"), leaver[2].userId), QString());
         QCOMPARE(leftWith(watcherC, hexA, leaver[2].userId), QStringLiteral("deleted"));
-        QCOMPARE(ask(leaverC[3], MAGIC_ACCOUNT_DELETE, MAGIC_ACCOUNT_DELETE_RESPONSE, { {"current", leaver[3].pass} }).status, quint8(0));
+        QCOMPARE(ask(leaverC[3], Magic::AccountDelete, Magic::AccountDeleteResponse, { {"current", leaver[3].pass} }).status, quint8(0));
         QCOMPARE(leftWith(watcherC, hexA, leaver[3].userId), QStringLiteral("deleted"));
         ProtocolClient erasing;
         QVERIFY(loginWith(erasing, leaver[4].user, code, {}, &f));

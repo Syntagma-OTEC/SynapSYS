@@ -36,48 +36,48 @@ ServerSettingsController::ServerSettingsController(network::SocketManager* socke
 void ServerSettingsController::sendUserAction(const QString& action, quint64 userId, const QString& roleId) {
     QJsonObject obj{ {"action", action}, {"userId", QString::number(userId)} };
     if (!roleId.isEmpty()) obj["roleId"] = roleId;
-    socket_->sendRequest(MAGIC_USER_MGMT_ACTION, obj);
+    socket_->sendRequest(Magic::UserMgmtAction, obj);
 }
 
 void ServerSettingsController::wire(ServerSettingsPage* page) {
     // The page's requests: straight passthrough, no branching to do.
-    const auto send = [socket = socket_](quint32 magic, const QJsonObject& body) { socket->sendRequest(magic, body); };
-    const auto sendSealed = [socket = socket_](quint32 magic, const QJsonObject& body) {
+    const auto send = [socket = socket_](Magic magic, const QJsonObject& body) { socket->sendRequest(magic, body); };
+    const auto sendSealed = [socket = socket_](Magic magic, const QJsonObject& body) {
         socket->sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
     };
     connect(page, &ServerSettingsPage::requestUserAction, this, &ServerSettingsController::sendUserAction);
     connect(page, &ServerSettingsPage::requestTimeout, page, [send](quint64 userId, int seconds, const QString& reason) {
         QJsonObject obj{ {"action", QStringLiteral("timeout")}, {"userId", QString::number(userId)}, {"seconds", seconds} };
         if (!reason.isEmpty()) obj["reason"] = reason;
-        send(MAGIC_USER_MGMT_ACTION, obj);
+        send(Magic::UserMgmtAction, obj);
     });
-    connect(page, &ServerSettingsPage::requestRoleManage, page, [send](const QJsonObject& body) { send(MAGIC_ROLE_MANAGE, body); });
-    connect(page, &ServerSettingsPage::requestInvite, page, [send](int hours) { send(MAGIC_INVITE_CREATE, { {"hours", hours} }); });
+    connect(page, &ServerSettingsPage::requestRoleManage, page, [send](const QJsonObject& body) { send(Magic::RoleManage, body); });
+    connect(page, &ServerSettingsPage::requestInvite, page, [send](int hours) { send(Magic::InviteCreate, { {"hours", hours} }); });
     connect(page, &ServerSettingsPage::requestInvitePause, page, [send](int minutes) {
-        send(MAGIC_INVITE_PAUSE, { {"action", QStringLiteral("pause")}, {"minutes", minutes} });
+        send(Magic::InvitePause, { {"action", QStringLiteral("pause")}, {"minutes", minutes} });
     });
-    connect(page, &ServerSettingsPage::requestInviteResume, page, [send] { send(MAGIC_INVITE_PAUSE, { {"action", QStringLiteral("resume")} }); });
-    connect(page, &ServerSettingsPage::requestInvitePauseState, page, [send] { send(MAGIC_INVITE_PAUSE_GET, {}); });
-    connect(page, &ServerSettingsPage::requestInviteList, page, [send] { send(MAGIC_INVITE_LIST, {}); });
-    connect(page, &ServerSettingsPage::requestInviteRevoke, page, [send](const QString& code) { send(MAGIC_INVITE_REVOKE, { {"code", code} }); });
-    connect(page, &ServerSettingsPage::requestAuditLog, page, [send](const QJsonObject& query) { send(MAGIC_AUDIT_LOG_REQUEST, query); });
+    connect(page, &ServerSettingsPage::requestInviteResume, page, [send] { send(Magic::InvitePause, { {"action", QStringLiteral("resume")} }); });
+    connect(page, &ServerSettingsPage::requestInvitePauseState, page, [send] { send(Magic::InvitePauseGet, {}); });
+    connect(page, &ServerSettingsPage::requestInviteList, page, [send] { send(Magic::InviteList, {}); });
+    connect(page, &ServerSettingsPage::requestInviteRevoke, page, [send](const QString& code) { send(Magic::InviteRevoke, { {"code", code} }); });
+    connect(page, &ServerSettingsPage::requestAuditLog, page, [send](const QJsonObject& query) { send(Magic::AuditLogRequest, query); });
     connect(page, &ServerSettingsPage::requestPlexus, socket_, &network::SocketManager::sendPlexusRequest);
     connect(page, &ServerSettingsPage::requestHub, socket_, &network::SocketManager::sendHubRequest);
-    connect(page, &ServerSettingsPage::requestSettings, page, [sendSealed] { sendSealed(MAGIC_SETTINGS_REQUEST, {}); });
+    connect(page, &ServerSettingsPage::requestSettings, page, [sendSealed] { sendSealed(Magic::SettingsRequest, {}); });
     connect(page, &ServerSettingsPage::requestSettingUpdate, page, [sendSealed](const QString& name, int value) {
-        sendSealed(MAGIC_SETTINGS_UPDATE, { {"name", name}, {"value", value} });
+        sendSealed(Magic::SettingsUpdate, { {"name", name}, {"value", value} });
     });
     connect(page, &ServerSettingsPage::requestServerProfileSave, page, [sendSealed](const QJsonObject& changes) {
-        sendSealed(MAGIC_SERVER_PROFILE_UPDATE, changes);
+        sendSealed(Magic::ServerProfileUpdate, changes);
     });
     connect(page, &ServerSettingsPage::requestExpressionAdd, page, [sendSealed](const QString& kind, const QString& name, const QString& image) {
-        sendSealed(MAGIC_EXPRESSION_ADD, { {"kind", kind}, {"name", name}, {"image", image} });
+        sendSealed(Magic::ExpressionAdd, { {"kind", kind}, {"name", name}, {"image", image} });
     });
     connect(page, &ServerSettingsPage::requestExpressionRename, page, [sendSealed](quint64 id, const QString& name) {
-        sendSealed(MAGIC_EXPRESSION_RENAME, { {"id", QString::number(id)}, {"name", name} });
+        sendSealed(Magic::ExpressionRename, { {"id", QString::number(id)}, {"name", name} });
     });
     connect(page, &ServerSettingsPage::requestExpressionDelete, page, [sendSealed](quint64 id) {
-        sendSealed(MAGIC_EXPRESSION_DELETE, { {"id", QString::number(id)} });
+        sendSealed(Magic::ExpressionDelete, { {"id", QString::number(id)} });
     });
 
     // The server's answers, to the sections while the page is open.

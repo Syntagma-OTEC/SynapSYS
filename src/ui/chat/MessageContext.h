@@ -11,7 +11,7 @@
 #include <QObject>
 #include <QVector>
 
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 #include "src/model/Role.h"
 #include "src/ui/base/rows/ServerIcon.h"
 

@@ -37,8 +37,8 @@ HomeThreadSource::HomeThreadSource(const ControllerContext& wiring, const Channe
 
     // Asked too often for the moment: the page waited for is asked for again once it may.
     connect(w_.messages, &MessageController::requestRefusedForNow, this,
-            [this](quint32 responseMagic, const QString& channelId, int retryAfterSeconds) {
-        if (responseMagic != MAGIC_THREAD_LIST_RESPONSE || channelId.toULongLong() != channelId_) return;
+            [this](Magic responseMagic, const QString& channelId, int retryAfterSeconds) {
+        if (responseMagic != Magic::ThreadListResponse || channelId.toULongLong() != channelId_) return;
         QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this] { if (open_) ask(offset_); });
     });
 }
@@ -59,7 +59,7 @@ void HomeThreadSource::ask(int offset) {
     offset_ = offset;
     if (!w_.socket->isConnected()) return;
     const QJsonObject request{ {"channelId", QString::number(channelId_)}, {"offset", offset} };
-    w_.socket->sendSecureRequest(MAGIC_THREAD_LIST, QJsonDocument(request).toJson(QJsonDocument::Compact));
+    w_.socket->sendSecureRequest(Magic::ThreadList, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }
 
 }

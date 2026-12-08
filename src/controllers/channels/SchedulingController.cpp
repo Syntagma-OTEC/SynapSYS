@@ -121,12 +121,12 @@ void SchedulingController::connectSignals() {
     // The panel.
     connect(panel_, &SchedulingPanel::createEventRequested, this, &SchedulingController::createEvent);
     connect(panel_, &SchedulingPanel::remindRequested, this, [this] {
-        if (poll_ && mayChange_) context_.send(MAGIC_SCHED_REMIND, QJsonObject{ {"pollId", QString::number(poll_->id)} });
+        if (poll_ && mayChange_) context_.send(Magic::SchedRemind, QJsonObject{ {"pollId", QString::number(poll_->id)} });
     });
     connect(panel_, &SchedulingPanel::closePollRequested, this, [this] {
         if (!poll_ || !context_.page) return;
         synapsys::ui::askToConfirm(context_.page->window(), text("dialog.schedulingClose.title"), text("label.schedulingCloseBody"),
-                                   [this, id = poll_->id] { context_.send(MAGIC_SCHED_CLOSE, QJsonObject{ {"pollId", QString::number(id)} }); });
+                                   [this, id = poll_->id] { context_.send(Magic::SchedClose, QJsonObject{ {"pollId", QString::number(id)} }); });
     });
     connect(remindTimer_, &QTimer::timeout, this, &SchedulingController::refreshPanel);
 
@@ -176,23 +176,23 @@ void SchedulingController::flushMine() {
     if (!unsaved_ || !poll_) return;
 
     unsaved_ = false;
-    context_.send(MAGIC_SCHED_ANSWER, QJsonObject{ {"pollId", QString::number(poll_->id)}, {"free", sc::bitmapToString(mine_)} });
+    context_.send(Magic::SchedAnswer, QJsonObject{ {"pollId", QString::number(poll_->id)}, {"free", sc::bitmapToString(mine_)} });
 }
 
 void SchedulingController::request() {
     if (channel_.isEmpty()) return;
-    context_.send(MAGIC_SCHED_GET, QJsonObject{ {"channelId", channel_} });
+    context_.send(Magic::SchedGet, QJsonObject{ {"channelId", channel_} });
 }
 
 // --- What the server says ------------------------------------------------------------
 
-void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void SchedulingController::handleFrame(Magic magic, const QJsonObject& obj) {
     if (!context_.page) return;
     const bool ok = obj["status"].toString() == QLatin1String("success");
     const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
 
     switch (magic) {
-        case MAGIC_SCHED_GET_RESPONSE:
+        case Magic::SchedGetResponse:
             if (obj["channelId"].toString() != channel_ || !isOpen()) break;
             if (!ok) {
                 context_.page->schedulingView()->showMessage(error);
@@ -200,18 +200,18 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
             }
             showPoll(obj);
             break;
-        case MAGIC_SCHED_CREATE_RESPONSE:
-        case MAGIC_SCHED_CLOSE_RESPONSE:
+        case Magic::SchedCreateResponse:
+        case Magic::SchedCloseResponse:
             if (!ok) context_.prompts->warn(text("messageBox.schedulingFailed.title"), error);
             break;
-        case MAGIC_SCHED_ANSWER_RESPONSE:
+        case Magic::SchedAnswerResponse:
             // Not kept: what the server has is what is shown.
             if (!ok) {
                 context_.prompts->warn(text("messageBox.schedulingFailed.title"), error);
                 if (isOpen()) request();
             }
             break;
-        case MAGIC_SCHED_REMIND_RESPONSE: {
+        case Magic::SchedRemindResponse: {
             if (!poll_ || obj["pollId"].toString() != QString::number(poll_->id)) break;
             if (ok) poll_->remindedAtMs = obj["remindedAt"].toInteger();
             else if (obj["error"].toString() == QLatin1String("TOO_SOON") && obj["retryAt"].toInteger() > 0)
@@ -220,7 +220,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
             refreshPanel();
             break;
         }
-        case MAGIC_SCHED_UPDATE: {
+        case Magic::SchedUpdate: {
             const QString change = obj["change"].toString();
             if (obj["channelId"].toString() != channel_ || !isOpen()) break;
 
@@ -241,7 +241,7 @@ void SchedulingController::handleFrame(quint32 magic, const QJsonObject& obj) {
             }
             break;
         }
-        case MAGIC_SCHED_REMINDED: {
+        case Magic::SchedReminded: {
             // Asked to say when this account is free: told, by whoever asked, what.
             const QString channelId = obj["channelId"].toString();
             if (channelId.toULongLong() == 0 || context_.session->channelType(channelId.toULongLong()) != model::ChannelType::Scheduling) break;
@@ -528,7 +528,7 @@ void SchedulingController::newPoll() {
             case AvailabilityPollDialog::Closes::ByHand:       break;
         }
         if (closes > at) request["closesAt"] = std::min(closes, at + sc::kMaxOpenMs - 60000);
-        context_.send(MAGIC_SCHED_CREATE, request);
+        context_.send(Magic::SchedCreate, request);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }

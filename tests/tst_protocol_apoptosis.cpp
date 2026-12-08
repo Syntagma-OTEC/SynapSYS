@@ -268,17 +268,17 @@ private slots:
 
         const QString salt = loginSaltOf(owner, QStringLiteral("admin"));
         const QString credential = synapsys::auth::loginCredential(m.captured(1), salt, owner.serverIdentityKey());
-        owner.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", credential} });
+        owner.send(Magic::Login, { {"username", QStringLiteral("admin")}, {"password", credential} });
         Frame f;
-        if (!owner.await(MAGIC_LOGIN_RESPONSE, &f) || f.status != 0) {
+        if (!owner.await(Magic::LoginResponse, &f) || f.status != 0) {
             qWarning() << "owner boot: login refused" << f.payload;
             return {};
         }
         owner.collect(300); owner.forget();
 
         const QString chosen = sha256Hex(QStringLiteral("owner-of-an-armed-server"));
-        owner.send(MAGIC_UPDATE, { {"current", credential}, {"new", chosen} });
-        if (!owner.await(MAGIC_UPDATE_RESPONSE, &f) || f.status != 0) {
+        owner.send(Magic::Update, { {"current", credential}, {"new", chosen} });
+        if (!owner.await(Magic::UpdateResponse, &f) || f.status != 0) {
             qWarning() << "owner boot: password not set" << f.payload;
             return {};
         }
@@ -293,8 +293,8 @@ private slots:
         if (!c.open(port, &why)) return false;
         QJsonObject request{ {"username", name}, {"password", credential} };
         for (auto it = extra.begin(); it != extra.end(); ++it) request.insert(it.key(), it.value());
-        c.send(MAGIC_LOGIN, request);
-        return c.await(MAGIC_LOGIN_RESPONSE, out);
+        c.send(Magic::Login, request);
+        return c.await(Magic::LoginResponse, out);
     }
 
     /** @brief The top-level keys of a login reply. */
@@ -314,9 +314,9 @@ private slots:
         const QString name = QStringLiteral("coded%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000);
         const QString pass = sha256Hex(name + "-password");
         const QString code = sha256Hex(name + "-code");
-        c.send(MAGIC_REGISTER, registration(name, pass, server_.inviteCode(30)));
+        c.send(Magic::Register, registration(name, pass, server_.inviteCode(30)));
         Frame f;
-        QVERIFY(c.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(c.await(Magic::RegisterResponse, &f));
         QCOMPARE(f.status, quint8(0));
         c.close();
 
@@ -352,30 +352,30 @@ private slots:
         typed.close();
 
         // Setting one: the password, never the password as the code, and a sane request.
-        second.send(MAGIC_APOPTOSIS_SET, { {"current", pass}, {"code", pass}, {"own", true} });
-        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        second.send(Magic::ApoptosisSet, { {"current", pass}, {"code", pass}, {"own", true} });
+        QVERIFY(second.await(Magic::ApoptosisSetResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CODE_IS_PASSWORD"));
-        second.send(MAGIC_APOPTOSIS_SET, { {"current", sha256Hex("not it")}, {"code", sha256Hex("x")}, {"own", true} });
-        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        second.send(Magic::ApoptosisSet, { {"current", sha256Hex("not it")}, {"code", sha256Hex("x")}, {"own", true} });
+        QVERIFY(second.await(Magic::ApoptosisSetResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
-        second.send(MAGIC_APOPTOSIS_SET, { {"current", pass}, {"code", QStringLiteral("short")}, {"own", true} });
-        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        second.send(Magic::ApoptosisSet, { {"current", pass}, {"code", QStringLiteral("short")}, {"own", true} });
+        QVERIFY(second.await(Magic::ApoptosisSetResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
         const QString newer = sha256Hex(name + "-newer");
-        second.send(MAGIC_APOPTOSIS_SET, { {"current", pass}, {"code", newer}, {"own", false} });
-        QVERIFY(second.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        second.send(Magic::ApoptosisSet, { {"current", pass}, {"code", newer}, {"own", false} });
+        QVERIFY(second.await(Magic::ApoptosisSetResponse, &f));
         QCOMPARE(f.status, quint8(0));
         state = f.payload.value("apoptosis").toObject();
         QCOMPARE(state.value("state").toString(), QStringLiteral("code"));
         QVERIFY(!state.value("own").toBool());
 
         // Nothing to remove while the slot holds a code; and the password may not become the code.
-        second.send(MAGIC_APOPTOSIS_REMOVE, { {"current", pass} });
-        QVERIFY(second.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));
+        second.send(Magic::ApoptosisRemove, { {"current", pass} });
+        QVERIFY(second.await(Magic::ApoptosisRemoveResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOTHING_TO_REMOVE"));
-        second.send(MAGIC_UPDATE, { {"current", pass}, {"new", newer} });
-        QVERIFY(second.await(MAGIC_UPDATE_RESPONSE, &f));
+        second.send(Magic::Update, { {"current", pass}, {"new", newer} });
+        QVERIFY(second.await(Magic::UpdateResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PASSWORD_IS_CODE"));
 
         // Stored sealed, never as a hash anyone could read.
@@ -402,9 +402,9 @@ private slots:
         ops.append(QJsonObject{ {"type", "create_category"}, {"name", "Here"}, {"client_id", "temp-cat-1"} });
         ops.append(QJsonObject{ {"type", "create_channel"}, {"name", "talk"}, {"client_id", "temp-ch-1"},
                                 {"category_id", "temp-cat-1"} });
-        owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        owner.send(Magic::ChannelUpdate, { {"ops", ops} });
         Frame f;
-        QVERIFY(owner.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::ChannelResponse, &f));
         const QString channel = f.payload.value("mappings").toObject().value("temp-ch-1").toString();
         QVERIFY2(!channel.isEmpty(), QJsonDocument(f.payload).toJson(QJsonDocument::Compact).constData());
 
@@ -413,8 +413,8 @@ private slots:
         const QString name = QStringLiteral("member");
         const QString pass = sha256Hex("member-password");
         const QString code = sha256Hex("member-code");
-        reg.send(MAGIC_REGISTER, registration(name, pass, armed.inviteCode(0)));
-        QVERIFY(reg.await(MAGIC_REGISTER_RESPONSE, &f));
+        reg.send(Magic::Register, registration(name, pass, armed.inviteCode(0)));
+        QVERIFY(reg.await(Magic::RegisterResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const QString memberId = f.payload.value("user").toObject().value("userId").toString();
         reg.close();
@@ -428,13 +428,13 @@ private slots:
         member.collect(400); member.forget();
 
         for (int i = 0; i < 2; ++i)
-            member.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("mine %1").arg(i)}, {"channelId", channel} });
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("the owner's")}, {"channelId", channel} });
+            member.send(Magic::ChatSend, { {"content", QStringLiteral("mine %1").arg(i)}, {"channelId", channel} });
+        owner.send(Magic::ChatSend, { {"content", QStringLiteral("the owner's")}, {"channelId", channel} });
         // Keys go up from a named device (protocol 54): the account's first one here.
-        member.send(MAGIC_DEVICE_HELLO, helloBody(member, member.loggedInUserId, newTestDeviceId()));
-        member.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
-        member.send(MAGIC_UPDATE, { {"displayName", QStringLiteral("Someone Here")} });
-        QVERIFY(member.await(MAGIC_UPDATE_RESPONSE, &f));
+        member.send(Magic::DeviceHello, helloBody(member, member.loggedInUserId, newTestDeviceId()));
+        member.send(Magic::DmKeyUpload, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
+        member.send(Magic::Update, { {"displayName", QStringLiteral("Someone Here")} });
+        QVERIFY(member.await(Magic::UpdateResponse, &f));
         const QString byMember = QStringLiteral("{user_id: NumberLong('%1')}").arg(memberId);
         QTRY_COMPARE_WITH_TIMEOUT(armed.mongoCount(armed.messageCollection(), byMember), qint64(2), 5000);
         QTRY_VERIFY_WITH_TIMEOUT(armed.mongoCount(armed.messageCollection(), "{}") >= 3, 5000);
@@ -500,11 +500,11 @@ private slots:
         QVERIFY(state.value("usedMs").toString().toLongLong() > 0);
         QCOMPARE(f.payload.value("erased").toInt(-1), 1);
         holder.collect(300); holder.forget();
-        holder.send(MAGIC_APOPTOSIS_REMOVE, { {"current", code} });
-        QVERIFY(holder.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));
+        holder.send(Magic::ApoptosisRemove, { {"current", code} });
+        QVERIFY(holder.await(Magic::ApoptosisRemoveResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
-        holder.send(MAGIC_APOPTOSIS_REMOVE, { {"current", pass} });
-        QVERIFY(holder.await(MAGIC_APOPTOSIS_REMOVE_RESPONSE, &f));
+        holder.send(Magic::ApoptosisRemove, { {"current", pass} });
+        QVERIFY(holder.await(Magic::ApoptosisRemoveResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("apoptosis").toObject().value("state").toString(), QStringLiteral("none"));
         holder.close();
@@ -517,8 +517,8 @@ private slots:
         // The owner's own code erases only the owner's own data: the server stays the owner's.
         const QString ownerCode = sha256Hex("owner-code");
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_APOPTOSIS_SET, { {"current", ownerPass}, {"code", ownerCode}, {"own", true} });
-        QVERIFY(owner.await(MAGIC_APOPTOSIS_SET_RESPONSE, &f));
+        owner.send(Magic::ApoptosisSet, { {"current", ownerPass}, {"code", ownerCode}, {"own", true} });
+        QVERIFY(owner.await(Magic::ApoptosisSetResponse, &f));
         QCOMPARE(f.status, quint8(0));
         ProtocolClient ownerForced;
         QVERIFY(loginOn(armed.port(), ownerForced, QStringLiteral("admin"), ownerCode, &f));
@@ -542,9 +542,9 @@ private slots:
         auto make = [&](const QString& name, int invite, const QString& code) {
             ProtocolClient c;
             if (!c.open(armed.port(), &why)) return false;
-            c.send(MAGIC_REGISTER, registration(name, sha256Hex(name), armed.inviteCode(invite)));
+            c.send(Magic::Register, registration(name, sha256Hex(name), armed.inviteCode(invite)));
             Frame f;
-            if (!c.await(MAGIC_REGISTER_RESPONSE, &f) || f.status != 0) return false;
+            if (!c.await(Magic::RegisterResponse, &f) || f.status != 0) return false;
             c.close();
             ProtocolClient first;
             const QJsonObject extra = code.isEmpty() ? QJsonObject() : QJsonObject{ {"apoptosis", code} };
@@ -565,8 +565,8 @@ private slots:
                 QElapsedTimer t;
                 if (!c.open(armed.port(), &why)) return qint64(-1);
                 t.start();
-                c.send(MAGIC_LOGIN, { {"username", name}, {"password", sha256Hex("wrong")}, {"legacy", sha256Hex("wrong-old")} });
-                if (!c.await(MAGIC_LOGIN_RESPONSE, &f) || f.payload.value("error").toString() != QLatin1String("CREDENTIALS"))
+                c.send(Magic::Login, { {"username", name}, {"password", sha256Hex("wrong")}, {"legacy", sha256Hex("wrong-old")} });
+                if (!c.await(Magic::LoginResponse, &f) || f.payload.value("error").toString() != QLatin1String("CREDENTIALS"))
                     return qint64(-1);
                 best = std::min(best, t.elapsed());
             }
@@ -777,9 +777,9 @@ private slots:
             QVERIFY2(client.open(fx.port(), &why), qPrintable(why));
             QJsonObject request = registration(name, pass, fx.inviteCode(0));
             request["recoveryKey"] = QString::fromLatin1(QByteArray(32, '\x07').toHex());
-            client.send(MAGIC_REGISTER, request);
+            client.send(Magic::Register, request);
             Frame f;
-            QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+            QVERIFY(client.await(Magic::RegisterResponse, &f));
             QCOMPARE(f.status, quint8(0));
         }
 
@@ -787,9 +787,9 @@ private slots:
 
         ProtocolClient client;
         QVERIFY2(client.open(fx.port(), &why), qPrintable(why));
-        client.send(MAGIC_LOGIN, { {"username", name}, {"password", pass} });
+        client.send(Magic::Login, { {"username", name}, {"password", pass} });
         Frame f;
-        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(client.await(Magic::LoginResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("user").toObject().value("username").toString(), name);
     }
@@ -914,10 +914,10 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_REGISTER, registration(userA_, passA_, server_.inviteCode(1)));
+        client.send(Magic::Register, registration(userA_, passA_, server_.inviteCode(1)));
 
         Frame f;
-        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(client.await(Magic::RegisterResponse, &f));
         QVERIFY(f.status != 0);
     }
 
@@ -929,11 +929,11 @@ private slots:
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
         // Code 0 was consumed by the successful registration above.
-        client.send(MAGIC_REGISTER, registration(QStringLiteral("reuse%1").arg(QDateTime::currentMSecsSinceEpoch()),
+        client.send(Magic::Register, registration(QStringLiteral("reuse%1").arg(QDateTime::currentMSecsSinceEpoch()),
                                                  sha256Hex("whatever"), server_.inviteCode(0)));
 
         Frame f;
-        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(client.await(Magic::RegisterResponse, &f));
         QVERIFY(f.status != 0);
     }
 

@@ -74,7 +74,7 @@ namespace synapsys::controller::dmwire {
 
     /** @brief One device's copy of a direct message, an edit, or a copy of one's own. */
     struct Incoming {
-        bool sentCopy = false;       ///< MAGIC_DM_MESSAGE_SENT_COPY: sent by another of one's own devices.
+        bool sentCopy = false;       ///< Magic::DmMessageSentCopy: sent by another of one's own devices.
         QString fromUserId;          ///< The sender (empty on a sent copy: oneself).
         QString toUserId;            ///< On a sent copy: whom it was sent to (oneself for an own-device control).
         QString fromDeviceId;        ///< The sending device.
@@ -85,10 +85,10 @@ namespace synapsys::controller::dmwire {
         crypto::DmRatchet::Header header;          ///< This device's ratchet header.
     };
 
-    /** @brief Reads MAGIC_DM_MESSAGE_RECEIVE, MAGIC_DM_MESSAGE_EDIT_RECEIVE or MAGIC_DM_MESSAGE_SENT_COPY. */
-    inline std::optional<Incoming> parseIncoming(const QJsonObject& obj, quint32 magic) {
+    /** @brief Reads Magic::DmMessageReceive, Magic::DmMessageEditReceive or Magic::DmMessageSentCopy. */
+    inline std::optional<Incoming> parseIncoming(const QJsonObject& obj, Magic magic) {
         Incoming in;
-        in.sentCopy = magic == MAGIC_DM_MESSAGE_SENT_COPY;
+        in.sentCopy = magic == Magic::DmMessageSentCopy;
         in.fromDeviceId = obj.value("fromDeviceId").toString();
         if (!model::ids::isDeviceId(in.fromDeviceId)) return std::nullopt;
 
@@ -102,7 +102,7 @@ namespace synapsys::controller::dmwire {
         } else {
             in.fromUserId = obj.value("fromUserId").toString();
             if (!isPeer(in.fromUserId)) return std::nullopt;
-            if (magic == MAGIC_DM_MESSAGE_EDIT_RECEIVE) {
+            if (magic == Magic::DmMessageEditReceive) {
                 in.editOf = obj.value("messageId").toString();
                 if (in.editOf.isEmpty() || in.editOf.size() > 32) return std::nullopt;
             }
@@ -151,7 +151,7 @@ namespace synapsys::controller::dmwire {
     }
 
     /**
-     * @brief A whole v54 send (or edit, with @p messageId) as MAGIC_DM_MESSAGE_SEND / _EDIT carries it.
+     * @brief A whole v54 send (or edit, with @p messageId) as Magic::DmMessageSend / _EDIT carries it.
      * @param toUserId The person (oneself for an own-device control).
      * @param timestampMs The send time.
      * @param body The sealed body.
@@ -281,7 +281,7 @@ namespace synapsys::controller::dmwire {
         return b;
     }
 
-    /** @brief A MAGIC_DEVICE_LIST_FETCH_RESPONSE, shapes checked. */
+    /** @brief A Magic::DeviceListFetchResponse, shapes checked. */
     struct ListAnswer {
         QString userId;
         network::DeviceList list;
@@ -513,7 +513,7 @@ namespace synapsys::controller::dmwire {
             {"body", request.first.value("body")},
             {"key", mine},
         };
-        return parseIncoming(frame, MAGIC_DM_MESSAGE_RECEIVE);
+        return parseIncoming(frame, Magic::DmMessageReceive);
     }
 
     /** @return A request's `first` in the sealed form FirstContactStore keeps: only what this device needs. */
@@ -557,7 +557,7 @@ namespace synapsys::controller::dmwire {
         return text::leftCodePoints(text::withoutControls(out).simplified(), maxChars);
     }
 
-    /** @brief A MAGIC_PLEXUS_DM_LOOKUP_RESPONSE. */
+    /** @brief A Magic::PlexusDmLookupResponse. */
     struct Lookup {
         enum class Status { Found, NotFound, NotLinked, Unreachable, NotSupported, RateLimited, LogForked, Other };
 
@@ -631,7 +631,7 @@ namespace synapsys::controller::dmwire {
         return SendState::None;
     }
 
-    /** @brief A MAGIC_PLEXUS_DM_STATUS, already normalize()d. */
+    /** @brief A Magic::PlexusDmStatus, already normalize()d. */
     struct Status {
         QString peer;        ///< Whom the send went to (a remote store key).
         QString sendId;
@@ -864,7 +864,7 @@ namespace synapsys::controller::dmwire {
      * @brief Matches the server's answers to DM sends with the sends, first in, first out.
      *
      * The server handles a connection's frames in order and answers each
-     * send (and edit) on MAGIC_DM_MESSAGE_SEND_RESPONSE, so the oldest send
+     * send (and edit) on Magic::DmMessageSendResponse, so the oldest send
      * not answered yet is the one an answer is for. Matching is exact only
      * once the server has answered a send with a success: a server that
      * answers refusals alone cannot be matched, and exact() stays false. An

@@ -70,10 +70,10 @@ namespace synapsys::network {
         void setSetupSilenceMs(int milliseconds) { setupTimer_->setInterval(milliseconds); }
 
         /** @brief Encrypts a body and writes it as one frame. */
-        void sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 layerFlags = LAYER_AEAD);
+        void sendSecureRequest(Magic magic, const QByteArray& plainBody, quint8 layerFlags = LAYER_AEAD);
 
         /** @brief Encrypts an object body as one frame; unlike sendSecureRequest(), a refusal is only returned. @return false without a ready session. */
-        bool sendRequest(quint32 magic, const QJsonObject& body);
+        bool sendRequest(Magic magic, const QJsonObject& body);
 
         /** @return Whether a frame can go now: connected, and the session key is ready. */
         bool canSend() const { return isConnected() && sessionReady; }
@@ -143,7 +143,7 @@ namespace synapsys::network {
         AccountSecurity& account() { return account_; }
 
         /** @brief Sends a request of Server Settings › Plexus. */
-        void sendPlexusRequest(quint32 magic, const QJsonObject& body);
+        void sendPlexusRequest(Magic magic, const QJsonObject& body);
 
         /**
          * @brief Sends a Plexus Hub request (0x1D): a member's (list, join, leave, history, members, act,
@@ -153,10 +153,10 @@ namespace synapsys::network {
          * @param body Its payload, as the server reads it.
          * @return Whether it went: connected and one of those.
          */
-        bool sendHubRequest(quint32 magic, const QJsonObject& body);
+        bool sendHubRequest(Magic magic, const QJsonObject& body);
 
         /** @brief Sends one of a member's own Plexus DM frames. @return Whether it went: false without a signed-in connection. */
-        bool sendPlexusDmFrame(quint32 magic, const QJsonObject& body);
+        bool sendPlexusDmFrame(Magic magic, const QJsonObject& body);
 
         /** @brief The identity key every signature and proof about a DM peer is checked under. */
         QByteArray serverKeyOf(const QString& peerKey) const;
@@ -176,7 +176,7 @@ namespace synapsys::network {
         // --- Linked devices (protocol 54) -------------------------------------------
 
         /**
-         * @brief Names this connection's device (MAGIC_DEVICE_HELLO); answered with its state.
+         * @brief Names this connection's device (Magic::DeviceHello); answered with its state.
          *
          * {deviceId, devicePub, signature}: the device signs the connection's
          * nonce (deviceHelloMessage()) with its own key, and the nonce is
@@ -213,11 +213,11 @@ namespace synapsys::network {
         /** @brief Ends the link from this side. @p reason: A short word in capitals, or empty. */
         void sendLinkEnd(const QString& reason = QString());
 
-        /** @brief A sync log frame: MAGIC_SYNC_APPEND, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*. */
-        bool sendSyncFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A sync log frame: Magic::SyncAppend, _READ, _COMPACT_*, _SET_ENABLED, _PEER_*. */
+        bool sendSyncFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief A key log frame: MAGIC_KEYLOG_HEAD or MAGIC_KEYLOG_CONSISTENCY. */
-        bool sendKeyLogFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A key log frame: Magic::KeylogHead or Magic::KeylogConsistency. */
+        bool sendKeyLogFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief Publishes this account's prekeys. */
         void uploadPrekeys(const PrekeyService::SignedPrekey& spk, const QVector<PrekeyService::OneTimePrekey>& opks,
@@ -456,10 +456,10 @@ namespace synapsys::network {
         void endBeforeSession(const QString& why, bool permanent = false);
 
         /** @brief Whether a frame is only ever an answer to a request this client made. */
-        static bool answersAskedOnly(quint32 magic);
+        static bool answersAskedOnly(Magic magic);
 
         /** @brief The answers of answersAskedOnly() a request on this connection waits for. */
-        QSet<quint32> awaitedAnswers_;
+        QSet<Magic> awaitedAnswers_;
 
         /** @brief Host of the current or most recent connection. */
         QString currentHost;
@@ -497,7 +497,7 @@ namespace synapsys::network {
 
         /** @brief One decrypted frame waiting to be handed to MessageController. */
         struct PendingFrame {
-            quint32    magic;      ///< The frame's protocol identifier.
+            Magic    magic;      ///< The frame's protocol identifier.
             QByteArray body;       ///< Its decrypted body.
             quint64    generation; ///< The connection it came on; see connectionGeneration_.
         };
@@ -532,7 +532,7 @@ namespace synapsys::network {
         MailboxAcks mailbox_{ *this };
 
         /** @brief Queues a decoded frame and schedules a drain if needed. */
-        bool queueFrame(quint32 magic, const QByteArray& body);
+        bool queueFrame(Magic magic, const QByteArray& body);
 
         /** @brief Forgets a trust question still waiting for its answer. */
         void abandonIdentityQuestion();

@@ -38,7 +38,7 @@ MessageSource::Outcome HomeMessageSource::send(const QString& channelId, const Q
 MessageSource::Outcome HomeMessageSource::react(const QString& messageId, const QString& key, bool on) {
     // Shown once the server says so, to everyone at once, this account too.
     if (socket_->isConnected())
-        socket_->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{ {"messageId", messageId}, {"key", key}, {"on", on} })
+        socket_->sendSecureRequest(Magic::ReactionSet, QJsonDocument(QJsonObject{ {"messageId", messageId}, {"key", key}, {"on", on} })
                                                            .toJson(QJsonDocument::Compact));
     return {};
 }

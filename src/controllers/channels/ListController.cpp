@@ -101,12 +101,12 @@ void ListController::connectSignals() {
     connect(view, &ListView::itemActivated, this, &ListController::openItem);
     connect(view, &ListView::addRequested, this, &ListController::newItem);
     connect(view, &ListView::moveRequested, this, [this](const QString& id, const QString& column, int index) {
-        context_.send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", id}, {"column", column}, {"index", index} });
+        context_.send(Magic::ListMove, QJsonObject{ {"itemId", id}, {"column", column}, {"index", index} });
     });
     connect(view, &ListView::checkToggled, this, [this](const QString& id, bool done) {
         // Done is the last column; not done any more, the first.
         if (columnIds_.isEmpty()) return;
-        context_.send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", id}, {"column", done ? columnIds_.last() : columnIds_.first()}, {"index", 0} });
+        context_.send(Magic::ListMove, QJsonObject{ {"itemId", id}, {"column", done ? columnIds_.last() : columnIds_.first()}, {"index", 0} });
     });
 
     // A picture fetched for someone the board shows: the cards, not the board, drawn again.
@@ -120,23 +120,23 @@ void ListController::connectSignals() {
     // The open item's panel.
     connect(panel_, &ListItemPanel::closeRequested, this, [this] { openItem(QString()); });
     connect(panel_, &ListItemPanel::columnPicked, this, [this](const QString& column) {
-        context_.send(MAGIC_LIST_MOVE, QJsonObject{ {"itemId", open_}, {"column", column}, {"index", 0} });
+        context_.send(Magic::ListMove, QJsonObject{ {"itemId", open_}, {"column", column}, {"index", 0} });
     });
     connect(panel_, &ListItemPanel::assigneePicked, this, [this](quint64 userId) {
         if (userId == context_.session->user().userId()) selfAssigned_ << open_;
-        context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"assignee", QString::number(userId)} });
+        context_.send(Magic::ListEdit, QJsonObject{ {"itemId", open_}, {"assignee", QString::number(userId)} });
     });
     connect(panel_, &ListItemPanel::duePicked, this, [this](const QString& due) {
-        context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"due", due} });
+        context_.send(Magic::ListEdit, QJsonObject{ {"itemId", open_}, {"due", due} });
     });
     connect(panel_, &ListItemPanel::labelPicked, this, [this](const QString& label) {
-        context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"label", label} });
+        context_.send(Magic::ListEdit, QJsonObject{ {"itemId", open_}, {"label", label} });
     });
     connect(panel_, &ListItemPanel::voteToggled, this, [this](bool on) {
-        context_.send(MAGIC_LIST_VOTE, QJsonObject{ {"itemId", open_}, {"on", on} });
+        context_.send(Magic::ListVote, QJsonObject{ {"itemId", open_}, {"on", on} });
     });
     connect(panel_, &ListItemPanel::checkToggled, this, [this](int index, bool done) {
-        context_.send(MAGIC_LIST_CHECK, QJsonObject{ {"itemId", open_}, {"index", index}, {"done", done} });
+        context_.send(Magic::ListCheck, QJsonObject{ {"itemId", open_}, {"index", index}, {"done", done} });
     });
 
     // Subtasks added or removed where they are: the item's words sealed again with them, the ticks to match.
@@ -148,7 +148,7 @@ void ListController::connectSignals() {
         words.checklist = subtasks;
         QJsonArray ticks;
         for (bool c : checks) ticks.append(c);
-        context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"checks", ticks},
+        context_.send(Magic::ListEdit, QJsonObject{ {"itemId", open_}, {"checks", ticks},
                                            {"content", context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)))} });
     };
     connect(panel_, &ListItemPanel::subtaskAdded, this, [this, saveSubtasks](const QString& words) {
@@ -169,7 +169,7 @@ void ListController::connectSignals() {
         saveSubtasks(subtasks, checks);
     });
     connect(panel_, &ListItemPanel::repeatPicked, this, [this](int repeat) {
-        context_.send(MAGIC_LIST_EDIT, QJsonObject{ {"itemId", open_}, {"repeat", repeat} });
+        context_.send(Magic::ListEdit, QJsonObject{ {"itemId", open_}, {"repeat", repeat} });
     });
 
     connect(panel_, &ListItemPanel::sourceRequested, this, [this] {
@@ -181,7 +181,7 @@ void ListController::connectSignals() {
         const auto it = items_.constFind(open_);
         if (it == items_.constEnd() || !context_.page) return;
         synapsys::ui::askToConfirm(context_.page->window(), text("label.listDeleteTitle"), text("label.listDeleteBody").arg(it->title),
-                                   [this, id = open_] { context_.send(MAGIC_LIST_DELETE, QJsonObject{ {"itemId", id} }); });
+                                   [this, id = open_] { context_.send(Magic::ListDelete, QJsonObject{ {"itemId", id} }); });
     });
 
     // Who is on the server, for assigning: the open item's panel is redone
@@ -214,7 +214,7 @@ void ListController::connectSignals() {
             }
     });
     connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
-        if (isOpen()) context_.send(MAGIC_LIST_GET, QJsonObject{ {"channelId", channel_} });
+        if (isOpen()) context_.send(Magic::ListGet, QJsonObject{ {"channelId", channel_} });
     });
 }
 
@@ -256,36 +256,36 @@ void ListController::placeChanged() {
     open_.clear();
     context_.page->listView()->showMessage(text("label.listLoading"));
     refreshPanel();
-    context_.send(MAGIC_LIST_GET, QJsonObject{ {"channelId", channel_} });
+    context_.send(Magic::ListGet, QJsonObject{ {"channelId", channel_} });
 }
 
-void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void ListController::handleFrame(Magic magic, const QJsonObject& obj) {
     if (!context_.page) return;
 
     const bool ok = obj["status"].toString() == QLatin1String("success");
     const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
 
     switch (magic) {
-        case MAGIC_LIST_GET_RESPONSE:
+        case Magic::ListGetResponse:
             if (obj["channelId"].toString() != channel_) break;
             if (ok) showList(obj);
             else context_.page->listView()->showMessage(error);
             break;
 
-        case MAGIC_LIST_ITEM_RESPONSE:
+        case Magic::ListItemResponse:
             if (ok) showItem(obj);
             break;
 
-        case MAGIC_LIST_UPDATE:
+        case Magic::ListUpdate:
             applyUpdate(obj);
             break;
 
-        case MAGIC_LIST_THREAD_RESPONSE:
+        case Magic::ListThreadResponse:
             if (ok && obj["itemId"].toString() == open_) threadController_->open(obj["threadId"].toString());
             else if (!ok) context_.prompts->warn(text("messageBox.listFailed.title"), error);
             break;
 
-        case MAGIC_LIST_CREATE_RESPONSE: {
+        case Magic::ListCreateResponse: {
             // What changed reaches everyone, this account too; a new one opens once it is here, in the list open.
             // One made from a message is said to be in its list.
             const QString list = obj["channelId"].toString();
@@ -299,7 +299,7 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         }
 
-        case MAGIC_LIST_VOTE_RESPONSE:
+        case Magic::ListVoteResponse:
             // Whether this account voted comes back only to it: the count
             // goes to everyone, who voted to nobody.
             if (ok) {
@@ -316,30 +316,30 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
             context_.prompts->warn(text("messageBox.listFailed.title"), error);
             break;
 
-        case MAGIC_LIST_TEMPLATES_RESPONSE:
+        case Magic::ListTemplatesResponse:
             if (!templatesAsked_ || obj["channelId"].toString() != channel_) break;
             templatesAsked_ = false;
             if (ok) showTemplates(obj);
             else context_.prompts->warn(text("messageBox.listFailed.title"), error);
             break;
 
-        case MAGIC_LIST_TEMPLATE_SAVE_RESPONSE:
+        case Magic::ListTemplateSaveResponse:
             if (ok) context_.prompts->info(text("messageBox.listTemplateSaved.title"), text("messageBox.listTemplateSaved.body"));
             else context_.prompts->warn(text("messageBox.listFailed.title"), obj["error"].toString() == QLatin1String("TEMPLATE_LIMIT")
                                 ? text("label.listTemplateLimit").arg(lists::kMaxTemplates) : error);
             break;
 
-        case MAGIC_LIST_TEMPLATE_DELETE_RESPONSE:
-        case MAGIC_LIST_TEMPLATE_APPLY_RESPONSE:
-            // What changed reaches everyone as MAGIC_LIST_UPDATE; only a refusal is said here.
+        case Magic::ListTemplateDeleteResponse:
+        case Magic::ListTemplateApplyResponse:
+            // What changed reaches everyone as Magic::ListUpdate; only a refusal is said here.
             if (!ok) context_.prompts->warn(text("messageBox.listFailed.title"), error);
             break;
 
-        case MAGIC_LIST_EDIT_RESPONSE:
-        case MAGIC_LIST_MOVE_RESPONSE:
-        case MAGIC_LIST_CHECK_RESPONSE:
-        case MAGIC_LIST_DELETE_RESPONSE:
-        case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
+        case Magic::ListEditResponse:
+        case Magic::ListMoveResponse:
+        case Magic::ListCheckResponse:
+        case Magic::ListDeleteResponse:
+        case Magic::ListSettingsSaveResponse:
             if (!ok) {
                 context_.prompts->warn(text("messageBox.listFailed.title"), error);
                 // What was dragged or ticked goes back to where it is.
@@ -361,7 +361,7 @@ void ListController::showList(const QJsonObject& answer) {
                              : lists::SettingsText{};
     columnIds_.clear();
     for (const QJsonValue& v : answer["columnIds"].toArray())
-        if (lists::isId(v.toString())) columnIds_ << v.toString();
+        if (model::ids::isShortId(v.toString())) columnIds_ << v.toString();
 
     items_.clear();
     for (const QJsonValue& v : answer["items"].toArray()) {
@@ -405,7 +405,7 @@ void ListController::applyUpdate(const QJsonObject& update) {
 
         items_.insert(id, item);
         refreshCard(id);
-        if (id == open_) context_.send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", id} });
+        if (id == open_) context_.send(Magic::ListItem, QJsonObject{ {"itemId", id} });
         return;
     }
 
@@ -413,12 +413,12 @@ void ListController::applyUpdate(const QJsonObject& update) {
         for (const QJsonValue& v : update["places"].toArray()) {
             const QJsonObject place = v.toObject();
             const QString id = place["id"].toString();
-            if (!items_.contains(id) || !lists::isId(place["column"].toString())) continue;
+            if (!items_.contains(id) || !model::ids::isShortId(place["column"].toString())) continue;
             items_[id].info.column = place["column"].toString();
             items_[id].info.position = std::max(0, place["position"].toInt());
         }
         refreshView();
-        if (items_.contains(open_)) context_.send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", open_} });
+        if (items_.contains(open_)) context_.send(Magic::ListItem, QJsonObject{ {"itemId", open_} });
         return;
     }
 
@@ -440,7 +440,7 @@ void ListController::applyUpdate(const QJsonObject& update) {
         return;
     }
 
-    if (change == QLatin1String("settings")) context_.send(MAGIC_LIST_GET, QJsonObject{ {"channelId", channel_} });
+    if (change == QLatin1String("settings")) context_.send(Magic::ListGet, QJsonObject{ {"channelId", channel_} });
 }
 
 void ListController::showItem(const QJsonObject& answer) {
@@ -706,7 +706,7 @@ void ListController::openItem(const QString& itemId) {
     }
     context_.page->listView()->setOpenItem(open_);
     refreshPanel();
-    if (!open_.isEmpty()) context_.send(MAGIC_LIST_ITEM, QJsonObject{ {"itemId", open_} });
+    if (!open_.isEmpty()) context_.send(Magic::ListItem, QJsonObject{ {"itemId", open_} });
 }
 
 void ListController::newItem(const QString& columnId) {
@@ -741,7 +741,7 @@ void ListController::newItem(const QString& columnId) {
         }
         if (!v.due.isEmpty()) request["due"] = v.due;
         if (v.repeat != lists::NoRepeat) request["repeat"] = v.repeat;
-        context_.send(MAGIC_LIST_CREATE, request);
+        context_.send(Magic::ListCreate, request);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -788,7 +788,7 @@ void ListController::editItem() {
         }
         if (v.due != start.due) request["due"] = v.due;
         if (v.repeat != start.repeat) request["repeat"] = v.repeat;
-        context_.send(MAGIC_LIST_EDIT, request);
+        context_.send(Magic::ListEdit, request);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -817,7 +817,7 @@ void ListController::editSettings() {
             context_.prompts->warn(text("messageBox.listFailed.title"), text("label.listSettingsTooLong"));
             return;
         }
-        context_.send(MAGIC_LIST_SETTINGS_SAVE, QJsonObject{ {"channelId", channel}, {"content", sealed},
+        context_.send(Magic::ListSettingsSave, QJsonObject{ {"channelId", channel}, {"content", sealed},
                                                      {"columnIds", QJsonArray::fromStringList(columnIds)},
                                                      {"labelIds", QJsonArray::fromStringList(labelIds)} });
     });
@@ -863,14 +863,14 @@ void ListController::addFromMessage(quint64 listId, const QString& channelId, co
     }
 
     ++addedFromMessage_[list];
-    context_.send(MAGIC_LIST_CREATE, QJsonObject{ {"channelId", list}, {"column", QString()}, {"title", sealedTitle},
+    context_.send(Magic::ListCreate, QJsonObject{ {"channelId", list}, {"column", QString()}, {"title", sealedTitle},
                                          {"content", sealedContent}, {"checks", QJsonArray()} });
 }
 
 void ListController::requestTemplates() {
     if (!context_.page || !isOpen() || !may(ChannelAction::ManageChannel)) return;
     templatesAsked_ = true;
-    context_.send(MAGIC_LIST_TEMPLATES, QJsonObject{ {"channelId", channel_} });
+    context_.send(Magic::ListTemplates, QJsonObject{ {"channelId", channel_} });
 }
 
 void ListController::showTemplates(const QJsonObject& answer) {
@@ -892,7 +892,7 @@ void ListController::showTemplates(const QJsonObject& answer) {
     auto* dialog = new ListTemplatesDialog(choices);
     const QString channel = channel_;
     connect(dialog, &ListTemplatesDialog::deleteRequested, this, [this, channel](const QString& id) {
-        context_.send(MAGIC_LIST_TEMPLATE_DELETE, QJsonObject{ {"channelId", channel}, {"templateId", id} });
+        context_.send(Magic::ListTemplateDelete, QJsonObject{ {"channelId", channel}, {"templateId", id} });
     });
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
         if (channel != channel_) return;
@@ -953,7 +953,7 @@ void ListController::applyTemplate(const QJsonObject& content) {
 
     const QString sealed = context_.messages->wrap(channel_, QString::fromUtf8(QJsonDocument(next.toJson()).toJson(QJsonDocument::Compact)));
     if (sealed.isEmpty() || sealed.size() > lists::kMaxSealedSettingsChars) return;
-    context_.send(MAGIC_LIST_TEMPLATE_APPLY, QJsonObject{ {"channelId", channel_}, {"content", sealed},
+    context_.send(Magic::ListTemplateApply, QJsonObject{ {"channelId", channel_}, {"content", sealed},
                                                  {"columnIds", QJsonArray::fromStringList(columnIds)},
                                                  {"labelIds", QJsonArray::fromStringList(labelIds)}, {"items", items} });
 }
@@ -995,7 +995,7 @@ void ListController::saveTemplate() {
         const auto content = lists::templateFrom(QJsonObject{ {"name", dialog->name()}, {"columns", columnsOut},
                                                               {"labels", labelsOut}, {"items", itemsOut} });
         if (!content) return;
-        context_.send(MAGIC_LIST_TEMPLATE_SAVE, QJsonObject{ {"channelId", channel_}, {"template", *content} });
+        context_.send(Magic::ListTemplateSave, QJsonObject{ {"channelId", channel_}, {"template", *content} });
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -1010,7 +1010,7 @@ void ListController::openComments() {
         return;
     }
     const QString name = (it->title.isEmpty() ? text("label.listUntitled") : it->title).left(model::kThreadNameMax);
-    context_.send(MAGIC_LIST_THREAD, QJsonObject{ {"itemId", open_}, {"name", name} });
+    context_.send(Magic::ListThread, QJsonObject{ {"itemId", open_}, {"name", name} });
 }
 
 // --- Helpers ---------------------------------------------------------------------

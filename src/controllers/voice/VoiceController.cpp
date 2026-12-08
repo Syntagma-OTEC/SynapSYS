@@ -107,7 +107,7 @@ void VoiceController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful, this, [this, forgetCalls] {
         reset();
         forgetCalls();
-        send(MAGIC_CALL_LIST, {});
+        send(Magic::CallList, {});
     });
     // A DM call's room is the media server's alone: without the connection it is left, not only forgotten.
     auto drop = [this] {
@@ -219,7 +219,7 @@ QString VoiceController::text(const char* key) const {
     return QCoreApplication::translate("VoiceController", key);
 }
 
-void VoiceController::send(quint32 magic, const QJsonObject& body) {
+void VoiceController::send(Magic magic, const QJsonObject& body) {
     if (!socketManager_->isConnected()) return;
     socketManager_->sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
 }
@@ -260,7 +260,7 @@ void VoiceController::join(quint64 channelId, bool voice) {
 
     channel_ = channelId;
     setPhase(Phase::Ticket);
-    send(MAGIC_CALL_TICKET, { {"channelId", QString::number(channelId)}, {"voice", voice} });
+    send(Magic::CallTicket, { {"channelId", QString::number(channelId)}, {"voice", voice} });
 }
 
 bool VoiceController::inVoice() const {
@@ -288,7 +288,7 @@ void VoiceController::setVoiceJoined(bool on) {
         return;
     }
     joinVoice_ = on;
-    send(MAGIC_CALL_VOICE, { {"on", on} });
+    send(Magic::CallVoice, { {"on", on} });
 }
 
 voice::VideoQuality VoiceController::videoQuality(int level) {
@@ -375,11 +375,11 @@ void VoiceController::joinDm(const QString& peer, const QByteArray& key, const Q
             emit dmRefused(peer, QStringLiteral("NOT_LINKED"), messageController_->getErrorMessage(QStringLiteral("NOT_LINKED")));
             return;
         }
-        send(MAGIC_CALL_DM_TICKET, { {"peerId", peers::userIdOf(peer)}, {"toServer", server}, {"callId", callId},
+        send(Magic::CallDmTicket, { {"peerId", peers::userIdOf(peer)}, {"toServer", server}, {"callId", callId},
                                      {"host", dmHere_ ? QStringLiteral("here") : QStringLiteral("there")} });
         return;
     }
-    send(MAGIC_CALL_DM_TICKET, { {"peerId", peer} });
+    send(Magic::CallDmTicket, { {"peerId", peer} });
 }
 
 quint64 VoiceController::dmPeer() const {
@@ -455,7 +455,7 @@ bool VoiceController::connectThere(const QJsonObject& obj) {
 
 bool VoiceController::connectThroughHome(const QString& callId, const voice::CallReach& reach) {
     // Each connection the SDK makes is a channel to the home server; it never learns where the host's LiveKit is.
-    const QString local = tunnel_->openHome(callId, [this](const QJsonObject& frame) { send(MAGIC_PLEXUS_CALL_TUNNEL, frame); });
+    const QString local = tunnel_->openHome(callId, [this](const QJsonObject& frame) { send(Magic::PlexusCallTunnel, frame); });
     if (local.isEmpty()) {
         prompts_->warn(text("messageBox.voice.title"), text("label.voiceConnectFailed"));
         reset();
@@ -516,7 +516,7 @@ void VoiceController::sendStream(bool screen, bool camera) {
     if (inHubCall()) return sendHubStream(screen, camera);
     if (!dmPeer_.isEmpty()) return;
     streamAsked_ = true;
-    send(MAGIC_CALL_STREAM, { {"screen", screen}, {"camera", camera}, {"title", streamTitle_} });
+    send(Magic::CallStream, { {"screen", screen}, {"camera", camera}, {"title", streamTitle_} });
 }
 
 void VoiceController::onStream(const QJsonObject& obj) {
@@ -555,7 +555,7 @@ void VoiceController::leave() {
 
     // The server keeps no DM call: only the media server is left.
     const QString dm = dmPeer_;
-    if (dm.isEmpty()) send(MAGIC_CALL_LEAVE, {});
+    if (dm.isEmpty()) send(Magic::CallLeave, {});
     engine_->disconnectFrom();
     reset();
     if (!dm.isEmpty()) emit dmLeft(dm, false);
@@ -587,7 +587,7 @@ void VoiceController::sendSelf() {
         sendHubSet(body, false);
         return;
     }
-    if (dmPeer_.isEmpty()) send(MAGIC_CALL_SELF, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
+    if (dmPeer_.isEmpty()) send(Magic::CallSelf, { {"muted", muted_ || deafened_}, {"deafened", deafened_} });
 }
 
 void VoiceController::setVolume(quint64 userId, double gain) {
@@ -608,11 +608,11 @@ void VoiceController::setMutedForMe(quint64 userId, bool muted) {
 }
 
 void VoiceController::stageSelf(const QString& action) {
-    if (phase_ == Phase::In && dmPeer_.isEmpty()) send(MAGIC_CALL_HAND, { {"action", action} });
+    if (phase_ == Phase::In && dmPeer_.isEmpty()) send(Magic::CallHand, { {"action", action} });
 }
 
 void VoiceController::moderate(quint64 channelId, quint64 userId, const QString& action) {
-    send(MAGIC_CALL_MODERATE, { {"channelId", QString::number(channelId)}, {"userId", QString::number(userId)},
+    send(Magic::CallModerate, { {"channelId", QString::number(channelId)}, {"userId", QString::number(userId)},
                                 {"action", action} });
 }
 
@@ -623,7 +623,7 @@ void VoiceController::reloadSettings() {
 void VoiceController::requestRooms(quint64 channelId) {
     if (channelId == 0 || roomsAsked_.contains(channelId)) return;
     roomsAsked_.insert(channelId);
-    send(MAGIC_CALL_ROOMS, { {"channelId", QString::number(channelId)} });
+    send(Magic::CallRooms, { {"channelId", QString::number(channelId)} });
 }
 
 void VoiceController::moveTo(quint64 channelId, quint64 roomId, quint64 userId) {
@@ -640,7 +640,7 @@ void VoiceController::moveTo(quint64 channelId, quint64 roomId, quint64 userId) 
         return;
     }
 
-    send(MAGIC_CALL_MOVE, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(roomId)},
+    send(Magic::CallMove, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(roomId)},
                             {"userId", QString::number(userId)} });
 }
 
@@ -657,15 +657,15 @@ void VoiceController::saveRoom(quint64 channelId, const VoiceRoomInfo& room, boo
         body["maxSpeakers"] = room.maxSpeakers;
         body["hands"] = room.hands;
     }
-    send(MAGIC_CALL_ROOM_SAVE, body);
+    send(Magic::CallRoomSave, body);
 }
 
 void VoiceController::deleteRoom(quint64 channelId, quint64 roomId) {
-    send(MAGIC_CALL_ROOM_DELETE, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(roomId)} });
+    send(Magic::CallRoomDelete, { {"channelId", QString::number(channelId)}, {"roomId", QString::number(roomId)} });
 }
 
 void VoiceController::saveVoiceSettings(quint64 channelId, const VoiceChannelSetup& setup) {
-    send(MAGIC_CALL_VOICE_SETTINGS, { {"channelId", QString::number(channelId)}, {"bitrate", setup.bitrate},
+    send(Magic::CallVoiceSettings, { {"channelId", QString::number(channelId)}, {"bitrate", setup.bitrate},
                                       {"tempRooms", setup.tempRooms}, {"maxRooms", setup.maxRooms},
                                       {"defaultLimit", setup.defaultLimit}, {"videoCap", setup.videoCap},
                                       {"maxStreams", setup.maxStreams} });
@@ -680,31 +680,31 @@ void VoiceController::pickWhisperTarget(int keyId, quint64 channelId, quint64 ta
 
 // --- Frames -------------------------------------------------------------------------
 
-void VoiceController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void VoiceController::handleFrame(Magic magic, const QJsonObject& obj) {
     switch (magic) {
-        case MAGIC_CALL_TICKET_RESPONSE:   onTicket(obj); break;
-        case MAGIC_CALL_JOINED_RESPONSE:   onJoined(obj); break;
-        case MAGIC_CALL_UPDATE:            onUpdate(obj); break;
-        case MAGIC_CALL_LIST_RESPONSE:     onList(obj); break;
-        case MAGIC_CALL_KEY:               onKey(obj); break;
-        case MAGIC_CALL_ENDED:             onEnded(obj); break;
-        case MAGIC_CALL_ROOMS_RESPONSE:
-        case MAGIC_CALL_ROOMS_UPDATE:      onRooms(obj); break;
-        case MAGIC_CALL_ROUTE:             onRoute(obj); break;
-        case MAGIC_CALL_TALK_RESPONSE:     onTalk(obj); break;
-        case MAGIC_CALL_SELF_RESPONSE:
-        case MAGIC_CALL_MODERATE_RESPONSE:
-        case MAGIC_CALL_ROOM_SAVE_RESPONSE:
-        case MAGIC_CALL_ROOM_DELETE_RESPONSE:
-        case MAGIC_CALL_MOVE_RESPONSE:
-        case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
-        case MAGIC_CALL_VOICE_RESPONSE:
-        case MAGIC_CALL_HAND_RESPONSE:     onRefused(magic, obj); break;
-        case MAGIC_CALL_STREAM_RESPONSE:   onStream(obj); break;
-        case MAGIC_CALL_WATCH_RESPONSE:    break;  // A refusal only means the screen went meanwhile; the update says so.
-        case MAGIC_CALL_DM_TICKET_RESPONSE: onDmTicket(obj); break;
-        case MAGIC_PLEXUS_CALL_TUNNEL:     onCallTunnel(obj); break;
-        case MAGIC_PLEXUS_CALL_ENDED:      onCallEnded(obj); break;
+        case Magic::CallTicketResponse:   onTicket(obj); break;
+        case Magic::CallJoinedResponse:   onJoined(obj); break;
+        case Magic::CallUpdate:            onUpdate(obj); break;
+        case Magic::CallListResponse:     onList(obj); break;
+        case Magic::CallKey:               onKey(obj); break;
+        case Magic::CallEnded:             onEnded(obj); break;
+        case Magic::CallRoomsResponse:
+        case Magic::CallRoomsUpdate:      onRooms(obj); break;
+        case Magic::CallRoute:             onRoute(obj); break;
+        case Magic::CallTalkResponse:     onTalk(obj); break;
+        case Magic::CallSelfResponse:
+        case Magic::CallModerateResponse:
+        case Magic::CallRoomSaveResponse:
+        case Magic::CallRoomDeleteResponse:
+        case Magic::CallMoveResponse:
+        case Magic::CallVoiceSettingsResponse:
+        case Magic::CallVoiceResponse:
+        case Magic::CallHandResponse:     onRefused(magic, obj); break;
+        case Magic::CallStreamResponse:   onStream(obj); break;
+        case Magic::CallWatchResponse:    break;  // A refusal only means the screen went meanwhile; the update says so.
+        case Magic::CallDmTicketResponse: onDmTicket(obj); break;
+        case Magic::PlexusCallTunnel:     onCallTunnel(obj); break;
+        case Magic::PlexusCallEnded:      onCallEnded(obj); break;
         default: break;
     }
 }
@@ -780,7 +780,7 @@ void VoiceController::engineConnected() {
         QJsonObject joined = hubBody();
         joined["callId"] = hub_.callId;
         setPhase(Phase::Joining);
-        sendHub(MAGIC_HUB_CALL_JOINED, joined);
+        sendHub(Magic::HubCallJoined, joined);
         return;
     }
 
@@ -797,7 +797,7 @@ void VoiceController::engineConnected() {
     if (pendingRoom_ != 0) joined["roomId"] = QString::number(pendingRoom_);
     pendingRoom_ = 0;
     setPhase(Phase::Joining);
-    send(MAGIC_CALL_JOINED, joined);
+    send(Magic::CallJoined, joined);
 }
 
 void VoiceController::onJoined(const QJsonObject& obj) {
@@ -902,7 +902,7 @@ void VoiceController::onUpdate(const QJsonObject& obj) {
     // Watching a room's screen ends with it: they stopped, or one of the two moved.
     if (channelId == channel_ && watching_ != 0 && roomSharer() != watching_) {
         watching_ = 0;
-        send(MAGIC_CALL_WATCH, { {"userId", QStringLiteral("0")} });
+        send(Magic::CallWatch, { {"userId", QStringLiteral("0")} });
         emit watchingChanged();
     }
     emit callsChanged(channelId);
@@ -923,7 +923,7 @@ void VoiceController::watchScreen(quint64 sharer) {
     if (sharer != 0 && sharer != roomSharer()) return;
     if (sharer == watching_) return;
     watching_ = sharer;
-    send(MAGIC_CALL_WATCH, { {"userId", QString::number(sharer)} });
+    send(Magic::CallWatch, { {"userId", QString::number(sharer)} });
     emit watchingChanged();
 }
 
@@ -1023,7 +1023,7 @@ void VoiceController::onTalk(const QJsonObject& obj) {
     if (talkInFlight_ == 0) engine_->setWithheld(false);
 }
 
-void VoiceController::onRefused(quint32 magic, const QJsonObject& obj) {
+void VoiceController::onRefused(Magic magic, const QJsonObject& obj) {
     Q_UNUSED(magic);
     const QString error = obj["error"].toString();
     if (error.isEmpty() || error == QLatin1String("NOT_IN_CALL")) return;
@@ -1070,10 +1070,10 @@ void VoiceController::engineGone(const QString& reason, bool failed) {
         reset();
         return;
     } else if (inHubCall()) {
-        sendHub(MAGIC_HUB_CALL_LEAVE, hubBody());
+        sendHub(Magic::HubCallLeave, hubBody());
         hubWatching_.clear();
     } else if (dm.isEmpty()) {
-        send(MAGIC_CALL_LEAVE, {});
+        send(Magic::CallLeave, {});
     }
     reset();
     if (!dm.isEmpty()) emit dmLeft(dm, true);
@@ -1291,7 +1291,7 @@ void VoiceController::sendTalk() {
     sentTalk_ = want;
     ++talkInFlight_;
     engine_->setWithheld(true);
-    send(MAGIC_CALL_TALK, { {"mode", want.mode}, {"users", QJsonArray::fromStringList(want.users)},
+    send(Magic::CallTalk, { {"mode", want.mode}, {"users", QJsonArray::fromStringList(want.users)},
                             {"rooms", QJsonArray::fromStringList(want.rooms)} });
 }
 

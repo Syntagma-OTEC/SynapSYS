@@ -16,7 +16,7 @@
 #include "ChannelTypeController.h"
 
 #include "src/controllers/sources/ChannelSources.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 #include "src/model/Post.h"
 
 #include <QDateTime>
@@ -29,6 +29,8 @@
 #include <QVector>
 
 #include <optional>
+
+enum class Magic : quint32;
 
 class QTimer;
 class SidePanel;
@@ -74,7 +76,7 @@ namespace synapsys::controller {
         void fillPanel(const QJsonArray& months, const QJsonArray& posters);
 
         /** @brief One frame about posts waiting to go out. */
-        void handleScheduleFrame(quint32 magic, const QJsonObject& obj);
+        void handleScheduleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief Asks for the posts waiting in the open channel, for those who may post or manage posts there. */
         void requestScheduled();

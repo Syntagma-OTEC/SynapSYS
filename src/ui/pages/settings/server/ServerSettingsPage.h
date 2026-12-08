@@ -13,6 +13,8 @@ class QLabel;
 #include <QHash>
 #include <QJsonObject>
 
+enum class Magic : quint32;
+
 namespace synapsys::session { class ClientSession; }
 class AdminUserModel;
 class AuditLogSection;
@@ -121,10 +123,10 @@ signals:
     void requestAuditLog(const QJsonObject& query);
 
     /** @brief See PlexusSection::requestPlexus(). */
-    void requestPlexus(quint32 magic, const QJsonObject& body);
+    void requestPlexus(Magic magic, const QJsonObject& body);
 
     /** @brief See HubSection::requestHub(). */
-    void requestHub(quint32 magic, const QJsonObject& body);
+    void requestHub(Magic magic, const QJsonObject& body);
 
     /** @brief See LimitsSection::requestSettings(). */
     void requestSettings();
@@ -135,7 +137,7 @@ signals:
     /** @brief See ServerProfileSection::requestSave(). */
     void requestServerProfileSave(const QJsonObject& changes);
 
-    /** @brief The emoji and stickers section adds one: see MAGIC_EXPRESSION_ADD. */
+    /** @brief The emoji and stickers section adds one: see Magic::ExpressionAdd. */
     void requestExpressionAdd(const QString& kind, const QString& name, const QString& imageBase64);
     /** @brief It renames one. */
     void requestExpressionRename(quint64 id, const QString& name);

@@ -7,7 +7,7 @@ namespace synapsys::controller {
 
     class ChannelSource;
 
-    /** MAGIC_THREAD_LIST pages for one channel of this server. */
+    /** Magic::ThreadList pages for one channel of this server. */
     class HomeThreadSource : public ThreadSource {
         Q_OBJECT
     public:

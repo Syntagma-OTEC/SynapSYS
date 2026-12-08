@@ -120,7 +120,7 @@ void ReactionController::openPicker(const QModelIndex& index, const QRect& ancho
 
 void ReactionController::sendToChannel(const QString& messageId, const QString& key, bool on) {
     if (messageId.isEmpty() || !ex::isReactionKey(key) || !context_.socket->isConnected()) return;
-    context_.socket->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(Magic::ReactionSet, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", on} }).toJson(QJsonDocument::Compact));
 }
 
@@ -128,7 +128,7 @@ void ReactionController::clearForEveryone(const QString& messageId, const QStrin
     if (messageId.isEmpty() || !ex::isReactionKey(key) || !context_.socket->isConnected()) return;
 
     // Shown gone once the server says so, to everyone at once.
-    context_.socket->sendSecureRequest(MAGIC_REACTION_SET, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(Magic::ReactionSet, QJsonDocument(QJsonObject{
         {"messageId", messageId}, {"key", key}, {"on", false}, {"all", true} }).toJson(QJsonDocument::Compact));
 }
 

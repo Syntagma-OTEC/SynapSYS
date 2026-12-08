@@ -74,11 +74,11 @@ void VoiceController::joinHub(const HubCallPlace& place, bool voice) {
     setPhase(Phase::Ticket);
     QJsonObject body = hubBody();
     body["voice"] = hub_.joinVoice;
-    sendHub(MAGIC_HUB_CALL_TICKET, body);
+    sendHub(Magic::HubCallTicket, body);
     emit hubCallsChanged(place.key());
 }
 
-void VoiceController::sendHub(quint32 magic, const QJsonObject& body) {
+void VoiceController::sendHub(Magic magic, const QJsonObject& body) {
     if (hubSend_) hubSend_(magic, body);
     else socketManager_->sendHubRequest(magic, body);
 }
@@ -88,7 +88,7 @@ void VoiceController::sendHubSet(const QJsonObject& body, bool stream) {
     if (hubSets_.size() >= 64) hubSets_.removeFirst();
     hubSets_.append(stream);
     hubStreamAsked_ = hubSets_.contains(true);
-    sendHub(MAGIC_HUB_CALL_SET, body);
+    sendHub(Magic::HubCallSet, body);
 }
 
 void VoiceController::refreshHubCall() {
@@ -124,7 +124,7 @@ bool VoiceController::isMeInHub(const hubwire::CallMember& m) const {
 
 void VoiceController::listHubCalls(const QString& hostFp, const QString& hub) {
     if (!hubwire::isHostFp(hostFp) || !model::ids::isHexId(hub)) return;
-    sendHub(MAGIC_HUB_CALL_LIST, QJsonObject{ { "hostFp", hostFp }, { "hub", hub } });
+    sendHub(Magic::HubCallList, QJsonObject{ { "hostFp", hostFp }, { "hub", hub } });
 }
 
 void VoiceController::moderateHub(const QString& fp, const QString& userId, const QString& action) {
@@ -135,22 +135,22 @@ void VoiceController::moderateHub(const QString& fp, const QString& userId, cons
     QJsonObject body = hubBody();
     body["target"] = QJsonObject{ { "fp", fp }, { "userId", userId } };
     body["action"] = action;
-    sendHub(MAGIC_HUB_CALL_MODERATE, body);
+    sendHub(Magic::HubCallModerate, body);
 }
 
 // --- Frames -------------------------------------------------------------------------------------------------
 
-void VoiceController::handleHubFrame(quint32 magic, const QJsonObject& obj) {
+void VoiceController::handleHubFrame(Magic magic, const QJsonObject& obj) {
     switch (magic) {
-        case MAGIC_HUB_CALL_TICKET_RESPONSE:   onHubTicket(obj); break;
-        case MAGIC_HUB_CALL_JOINED_RESPONSE:   onHubJoined(obj); break;
-        case MAGIC_HUB_CALL_UPDATE:            onHubUpdate(obj); break;
-        case MAGIC_HUB_CALL_LIST_RESPONSE:     onHubList(obj); break;
-        case MAGIC_HUB_CALL_KEY:               onHubKey(obj); break;
-        case MAGIC_HUB_CALL_ENDED:             onHubEnded(obj); break;
-        case MAGIC_HUB_CALL_SET_RESPONSE:      onHubAnswer(QStringLiteral("set"), obj); break;
-        case MAGIC_HUB_CALL_MODERATE_RESPONSE: onHubAnswer(QStringLiteral("moderate"), obj); break;
-        case MAGIC_HUB_CALL_LEAVE_RESPONSE:    break;  // Left either way: the host forgets a participant who is gone.
+        case Magic::HubCallTicketResponse:   onHubTicket(obj); break;
+        case Magic::HubCallJoinedResponse:   onHubJoined(obj); break;
+        case Magic::HubCallUpdate:            onHubUpdate(obj); break;
+        case Magic::HubCallListResponse:     onHubList(obj); break;
+        case Magic::HubCallKey:               onHubKey(obj); break;
+        case Magic::HubCallEnded:             onHubEnded(obj); break;
+        case Magic::HubCallSetResponse:      onHubAnswer(QStringLiteral("set"), obj); break;
+        case Magic::HubCallModerateResponse: onHubAnswer(QStringLiteral("moderate"), obj); break;
+        case Magic::HubCallLeaveResponse:    break;  // Left either way: the host forgets a participant who is gone.
         default: break;
     }
 }
@@ -219,7 +219,7 @@ void VoiceController::onHubJoined(const QJsonObject& obj) {
                 if (phase_ != Phase::Joining || hub_.place != place || hub_.callId != callId) return;
                 QJsonObject joined = hubBody();
                 joined["callId"] = callId;
-                sendHub(MAGIC_HUB_CALL_JOINED, joined);
+                sendHub(Magic::HubCallJoined, joined);
             });
             return;
         }
@@ -510,7 +510,7 @@ void VoiceController::awaitHubEnding() {
 
 void VoiceController::endHubCall(bool tell) {
     if (!inHubCall()) return;
-    if (tell) sendHub(MAGIC_HUB_CALL_LEAVE, hubBody());
+    if (tell) sendHub(Magic::HubCallLeave, hubBody());
 
     // Hosted elsewhere and ended there: nothing more goes to the home server. Left here: the engine's leave goes
     // through the tunnel first (engineGone() closes it).

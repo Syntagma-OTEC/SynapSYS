@@ -110,7 +110,7 @@ void HomeSearchSource::ask(const QString& olderThan) {
     if (!olderThan.isEmpty()) req["olderThan"] = olderThan;
     if (olderThan.isEmpty()) emit searching();
 
-    socket_->sendSecureRequest(MAGIC_SEARCH, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    socket_->sendSecureRequest(Magic::Search, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 void HomeSearchSource::onAnswer(const QJsonObject& answer) {

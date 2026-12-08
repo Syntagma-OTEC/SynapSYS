@@ -15,7 +15,7 @@ namespace synapsys::controller {
 
     /** @brief One received frame as a row reads it. */
     struct Frame {
-        quint32 magic;
+        Magic magic;
         const QJsonObject& obj;
         const QByteArray& raw;
     };
@@ -33,11 +33,11 @@ namespace synapsys::controller {
 
         struct Row { Run run = nullptr; Flags flags; };   ///< A magic's reader and flags; no reader when it is not routed.
 
-        QHash<quint32, Row> rows;
+        QHash<Magic, Row> rows;
 
         /** @brief Routes each of @p magics to @p run. */
-        void on(std::initializer_list<quint32> magics, Run run, Flags flags = {}) {
-            for (const quint32 magic : magics) {
+        void on(std::initializer_list<Magic> magics, Run run, Flags flags = {}) {
+            for (const Magic magic : magics) {
                 Q_ASSERT(!rows.contains(magic));
                 rows.insert(magic, {run, flags});
             }
@@ -45,11 +45,11 @@ namespace synapsys::controller {
 
         /** @brief Routes each of @p magics to the handler or signal @p Method, which takes (obj), (obj, magic), (magic, obj) or the raw bytes. */
         template <auto Method>
-        void on(std::initializer_list<quint32> magics, Flags flags = {}) {
+        void on(std::initializer_list<Magic> magics, Flags flags = {}) {
             using M = decltype(Method);
             on(magics, [](MessageController& c, const Frame& f) {
-                if constexpr (std::is_invocable_v<M, MessageController&, quint32, const QJsonObject&>) (c.*Method)(f.magic, f.obj);
-                else if constexpr (std::is_invocable_v<M, MessageController&, const QJsonObject&, quint32>) (c.*Method)(f.obj, f.magic);
+                if constexpr (std::is_invocable_v<M, MessageController&, Magic, const QJsonObject&>) (c.*Method)(f.magic, f.obj);
+                else if constexpr (std::is_invocable_v<M, MessageController&, const QJsonObject&, Magic>) (c.*Method)(f.obj, f.magic);
                 else if constexpr (std::is_invocable_v<M, MessageController&, const QByteArray&>) (c.*Method)(f.raw);
                 else (c.*Method)(f.obj);
             }, flags);

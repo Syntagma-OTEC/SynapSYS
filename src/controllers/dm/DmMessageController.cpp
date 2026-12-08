@@ -119,7 +119,7 @@ void DmMessageController::connectSignals() {
     // connection delivered before it dropped is handled, answers among it.
     connect(socketManager_, &network::SocketManager::connectionFramesHandled, this, [this] { answers_.clear(); });
 
-    // A refusal with no answer magic of its own (a self-addressed send among them) comes as MAGIC_ERROR.
+    // A refusal with no answer magic of its own (a self-addressed send among them) comes as Magic::Error.
     connect(messageController_, &MessageController::deviceRefusal, this, [this](const QString& code, const QJsonObject& obj) {
         if ((code == QLatin1String("DEVICES_CHANGED") || code == QLatin1String("NO_DEVICES"))
             && !obj.contains("toDeviceId") && obj.contains("toUserId"))

@@ -180,7 +180,7 @@ void ForumController::connectSignals() {
 
             // Someone new may have written in it.
             const Message& open = threadController_->forumPost();
-            if (!open.id().isEmpty()) context_.send(MAGIC_FORUM_POST, QJsonObject{ {"postId", open.id()} });
+            if (!open.id().isEmpty()) context_.send(Magic::ForumPost, QJsonObject{ {"postId", open.id()} });
         }
     });
 
@@ -201,7 +201,7 @@ void ForumController::connectSignals() {
     });
     connect(threadController_, &ThreadController::forumPostWanted, this, [this](const QString& postId) {
         openAsks_.insert(postId);
-        context_.send(MAGIC_FORUM_POST, QJsonObject{ {"postId", postId} });
+        context_.send(Magic::ForumPost, QJsonObject{ {"postId", postId} });
     });
 
     // In a post's replies: its tags by name, and marking the one that solved it.
@@ -229,7 +229,7 @@ void ForumController::connectSignals() {
         threadController_->setAnswerVotes(replyId, votes, std::nullopt);
     });
     connect(context_.messages, &MessageController::forumModerationAnswered, this,
-            [this](quint32 magic, const QString&, bool ok, const QString& error) {
+            [this](Magic magic, const QString&, bool ok, const QString& error) {
         if (!ok) {
             mergeInto_.clear();
             context_.prompts->warn(text("messageBox.forumFailed.title"), error);
@@ -237,7 +237,7 @@ void ForumController::connectSignals() {
         }
 
         // Merged: its replies are in the other post now, which opens.
-        if (magic == MAGIC_FORUM_MERGE_RESPONSE && !mergeInto_.isEmpty()) {
+        if (magic == Magic::ForumMergeResponse && !mergeInto_.isEmpty()) {
             const QString into = mergeInto_;
             mergeInto_.clear();
             openPost(into);
@@ -310,7 +310,7 @@ void ForumController::placeChanged() {
     // A post asked for on the way here.
     if (!wantedPost_.isEmpty()) {
         openAsks_.insert(wantedPost_);
-        context_.send(MAGIC_FORUM_POST, QJsonObject{ {"postId", std::exchange(wantedPost_, QString())} });
+        context_.send(Magic::ForumPost, QJsonObject{ {"postId", std::exchange(wantedPost_, QString())} });
     }
 }
 
@@ -322,11 +322,11 @@ void ForumController::requestList(int offset) {
     if (!view->tag().isEmpty()) request["tag"] = view->tag();
     if (!view->query().isEmpty()) request["query"] = view->query();
     if (offset == 0) view->setLoading();
-    context_.send(MAGIC_FORUM_LIST, request);
+    context_.send(Magic::ForumList, request);
 }
 
 void ForumController::requestSettings() {
-    if (!channel_.isEmpty()) context_.send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", channel_} });
+    if (!channel_.isEmpty()) context_.send(Magic::ForumSettingsGet, QJsonObject{ {"channelId", channel_} });
 }
 
 ForumView::Row ForumController::rowOf(const Message& sealed) const {
@@ -467,7 +467,7 @@ void ForumController::fillPanel() {
                 reopen->setObjectName(QStringLiteral("sidePanelButton"));
                 reopen->setCursor(Qt::PointingHandCursor);
                 connect(reopen, &QPushButton::clicked, this, [this, id = post.id()] {
-                    context_.send(MAGIC_FORUM_SOLVE, QJsonObject{ {"postId", id}, {"solutionId", "0"} });
+                    context_.send(Magic::ForumSolve, QJsonObject{ {"postId", id}, {"solutionId", "0"} });
                 });
                 status->addWidget(reopen, 0, Qt::AlignLeft);
             }
@@ -487,7 +487,7 @@ void ForumController::fillPanel() {
         toggle->setProperty("on", following);
         toggle->setCursor(Qt::PointingHandCursor);
         connect(toggle, &QPushButton::clicked, this, [this, id = thread.id, following] {
-            context_.send(MAGIC_THREAD_FOLLOW, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
+            context_.send(Magic::ThreadFollow, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
         });
         follow->addWidget(toggle, 0, Qt::AlignLeft);
         follow->addWidget(plainLabel(text("label.followersHint"), "sidePanelMuted", panel_));
@@ -538,7 +538,7 @@ void ForumController::fillPanel() {
 
                     QJsonArray ids;
                     for (const auto& t : next.tags) ids.append(t.id);
-                    context_.send(MAGIC_FORUM_SETTINGS_SAVE, QJsonObject{ {"channelId", channel}, {"content", sealed}, {"tagIds", ids},
+                    context_.send(Magic::ForumSettingsSave, QJsonObject{ {"channelId", channel}, {"content", sealed}, {"tagIds", ids},
                                                                  {"qa", dialog->qa()} });
                 });
 
@@ -568,7 +568,7 @@ void ForumController::openPost(const QString& postId) {
     }
     // Its thread and who wrote in it are the server's to say; then it opens.
     openAsks_.insert(postId);
-    context_.send(MAGIC_FORUM_POST, QJsonObject{ {"postId", postId} });
+    context_.send(Magic::ForumPost, QJsonObject{ {"postId", postId} });
 }
 
 void ForumController::showPost(const QJsonObject& answer) {
@@ -612,7 +612,7 @@ void ForumController::newPost() {
     // Posts like it as the title is typed, looked for and forgotten by the server; one opened keeps the draft.
     dialog->offerSimilar(qa_);
     connect(dialog, &ForumPostDialog::similarWanted, this, [this, channel](const QString& title) {
-        if (channel == channel_) context_.send(MAGIC_FORUM_SIMILAR, QJsonObject{ {"channelId", channel}, {"title", title} });
+        if (channel == channel_) context_.send(Magic::ForumSimilar, QJsonObject{ {"channelId", channel}, {"title", title} });
     });
     connect(dialog, &ForumPostDialog::openRequested, this, [this, dialog, channel](const QString& postId) {
         draft_ = Draft{ channel, dialog->title(), dialog->body(), dialog->tags() };
@@ -667,7 +667,7 @@ void ForumController::send(const QString& channelId, const QString& title, const
     const QStringList ids = files_->attachmentIds();
     if (!ids.isEmpty()) request["attachments"] = QJsonArray::fromStringList(ids);
 
-    context_.send(MAGIC_CHAT_SEND, request);
+    context_.send(Magic::ChatSend, request);
     files_->commitSent(false, true);
 }
 
@@ -711,13 +711,13 @@ void ForumController::editPost(const QModelIndex& index) {
             return;
         }
 
-        context_.send(MAGIC_MSG_EDIT, QJsonObject{ {"messageId", messageId}, {"channelId", channelId}, {"content", sealed} });
+        context_.send(Magic::MsgEdit, QJsonObject{ {"messageId", messageId}, {"channelId", channelId}, {"content", sealed} });
         if (dialog->tags() != oldTags)
-            context_.send(MAGIC_FORUM_TAGS, QJsonObject{ {"postId", messageId}, {"tags", QJsonArray::fromStringList(dialog->tags())} });
+            context_.send(Magic::ForumTags, QJsonObject{ {"postId", messageId}, {"tags", QJsonArray::fromStringList(dialog->tags())} });
 
         // Its thread is named after it.
         if (dialog->title() != oldTitle && !thread.isEmpty()) {
-            context_.send(MAGIC_THREAD_RENAME, QJsonObject{ {"threadId", thread}, {"name", dialog->title().simplified().left(synapsys::model::kThreadNameMax)} });
+            context_.send(Magic::ThreadRename, QJsonObject{ {"threadId", thread}, {"name", dialog->title().simplified().left(synapsys::model::kThreadNameMax)} });
             if (threadController_->forumOpen() && QString::number(threadController_->openThreadId()) == thread)
                 context_.page->channelBar()->setTrail(dialog->title());
         }
@@ -758,7 +758,7 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
     if (open) menu.addAction(synapsys::ui::menuIcon(u"open"), text("menu.openPost"), this, [this, postId] { openPost(postId); });
     if (may(ChannelAction::Pin))
         menu.addAction(synapsys::ui::menuIcon(u"pin"), pinned ? text("menu.unpinPost") : text("menu.pinPost"), this, [this, postId, pinned] {
-            context_.send(MAGIC_PIN_SET, QJsonObject{ {"messageId", postId}, {"pinned", !pinned} });
+            context_.send(Magic::PinSet, QJsonObject{ {"messageId", postId}, {"pinned", !pinned} });
         });
 
     // Moderation: locked against new replies, closed as a duplicate of another, merged into another.
@@ -766,16 +766,16 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
         if (!menu.actions().isEmpty()) menu.addSeparator();
         if (state.duplicateOf != 0) {
             menu.addAction(synapsys::ui::menuIcon(u"link"), text("menu.reopenDuplicate"), this, [this, postId] {
-                context_.send(MAGIC_FORUM_DUPLICATE, QJsonObject{ {"postId", postId}, {"originalId", "0"} });
+                context_.send(Magic::ForumDuplicate, QJsonObject{ {"postId", postId}, {"originalId", "0"} });
             });
         } else {
             menu.addAction(synapsys::ui::menuIcon(u"lock"), state.locked ? text("menu.unlockPost") : text("menu.lockPost"), this,
                            [this, postId, locked = state.locked] {
-                context_.send(MAGIC_FORUM_LOCK, QJsonObject{ {"postId", postId}, {"locked", !locked} });
+                context_.send(Magic::ForumLock, QJsonObject{ {"postId", postId}, {"locked", !locked} });
             });
-            menu.addAction(synapsys::ui::menuIcon(u"link"), text("menu.closeDuplicate"), this, [this, post] { pickPost(post, MAGIC_FORUM_DUPLICATE); });
+            menu.addAction(synapsys::ui::menuIcon(u"link"), text("menu.closeDuplicate"), this, [this, post] { pickPost(post, Magic::ForumDuplicate); });
         }
-        menu.addAction(synapsys::ui::menuIcon(u"move"), text("menu.mergePost"), this, [this, post] { pickPost(post, MAGIC_FORUM_MERGE); });
+        menu.addAction(synapsys::ui::menuIcon(u"move"), text("menu.mergePost"), this, [this, post] { pickPost(post, Magic::ForumMerge); });
     }
 
     if (own || moderates) {
@@ -783,7 +783,7 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deletePost"), this, [this, postId, title = synapsys::utils::cards::postOf(
                                                               context_.messages->decryptForDisplay(post)).title] {
             synapsys::ui::askToConfirm(context_.page, text("label.deletePostTitle"), text("label.deletePostBody").arg(title), [this, postId] {
-                context_.send(MAGIC_MSG_DELETE, QJsonObject{ {"messageId", postId}, {"channelId", channel_} });
+                context_.send(Magic::MsgDelete, QJsonObject{ {"messageId", postId}, {"channelId", channel_} });
             });
         }), u"del");
     }
@@ -792,13 +792,13 @@ void ForumController::postMenu(const Message& post, const QPoint& globalPos, boo
     menu.exec(globalPos);
 }
 
-void ForumController::pickPost(const Message& post, quint32 magic) {
+void ForumController::pickPost(const Message& post, Magic magic) {
     if (!isOpen() || post.id().isEmpty()) return;
     if (picker_) picker_->reject();
 
     const QString title = synapsys::utils::cards::postOf(context_.messages->decryptForDisplay(post)).title;
     const int replies = forum::PostState::fromJson(post.card()).replies;
-    const bool duplicate = magic == MAGIC_FORUM_DUPLICATE;
+    const bool duplicate = magic == Magic::ForumDuplicate;
     auto* dialog = duplicate
         ? new ForumPostPickDialog(text("dialog.closeDuplicate.title"), text("label.closeDuplicateNote").arg(title),
                                   text("button.closeDuplicate"), qa_)
@@ -812,16 +812,16 @@ void ForumController::pickPost(const Message& post, quint32 magic) {
         QJsonObject request{ {"channelId", channel_}, {"sort", forum::sortKey(forum::Sort::Activity)}, {"offset", 0} };
         request["query"] = query;
         request["for"] = QStringLiteral("pick");
-        context_.send(MAGIC_FORUM_LIST, request);
+        context_.send(Magic::ForumList, request);
     };
     connect(dialog, &ForumPostPickDialog::queryChanged, this, ask);
     connect(dialog, &QDialog::accepted, this, [this, dialog, magic, postId = post.id(), channel = channel_] {
         if (channel != channel_ || dialog->picked().isEmpty()) return;
-        if (magic == MAGIC_FORUM_DUPLICATE) {
-            context_.send(MAGIC_FORUM_DUPLICATE, QJsonObject{ {"postId", postId}, {"originalId", dialog->picked()} });
+        if (magic == Magic::ForumDuplicate) {
+            context_.send(Magic::ForumDuplicate, QJsonObject{ {"postId", postId}, {"originalId", dialog->picked()} });
         } else {
             mergeInto_ = dialog->picked();
-            context_.send(MAGIC_FORUM_MERGE, QJsonObject{ {"postId", postId}, {"intoId", dialog->picked()} });
+            context_.send(Magic::ForumMerge, QJsonObject{ {"postId", postId}, {"intoId", dialog->picked()} });
         }
     });
 
@@ -841,7 +841,7 @@ void ForumController::pickerPage(const QJsonObject& page) {
         const forum::PostState state = forum::PostState::fromJson(sealed.card());
 
         // A duplicate's original is a post that is not one itself.
-        if (pickerMagic_ == MAGIC_FORUM_DUPLICATE && state.duplicateOf != 0) continue;
+        if (pickerMagic_ == Magic::ForumDuplicate && state.duplicateOf != 0) continue;
 
         ForumPostPickDialog::Choice c;
         c.id = sealed.id();
@@ -878,7 +878,7 @@ void ForumController::vote(const QModelIndex& index) {
     if (!threadController_->forumOpen() || !index.isValid()) return;
     const QString reply = index.data(UiMessageModel::MessageIdRole).toString();
     if (reply.isEmpty()) return;
-    context_.send(MAGIC_FORUM_VOTE, QJsonObject{ {"replyId", reply}, {"on", !index.data(UiMessageModel::AnswerVotedRole).toBool()} });
+    context_.send(Magic::ForumVote, QJsonObject{ {"replyId", reply}, {"on", !index.data(UiMessageModel::AnswerVotedRole).toBool()} });
 }
 
 void ForumController::chooseAnswerOrder(const QRect& globalRect) {
@@ -912,11 +912,11 @@ void ForumController::extendReplyMenu(QMenu& menu, const QModelIndex& index) {
 
     if (solution != 0 && QString::number(solution) == reply)
         menu.addAction(synapsys::ui::menuIcon(u"close"), qa_ ? text("menu.unacceptAnswer") : text("menu.unmarkSolution"), this, [this, id = post.id()] {
-            context_.send(MAGIC_FORUM_SOLVE, QJsonObject{ {"postId", id}, {"solutionId", "0"} });
+            context_.send(Magic::ForumSolve, QJsonObject{ {"postId", id}, {"solutionId", "0"} });
         });
     else
         menu.addAction(synapsys::ui::menuIcon(u"check"), qa_ ? text("menu.acceptAnswer") : text("menu.markSolution"), this, [this, id = post.id(), reply] {
-            context_.send(MAGIC_FORUM_SOLVE, QJsonObject{ {"postId", id}, {"solutionId", reply} });
+            context_.send(Magic::ForumSolve, QJsonObject{ {"postId", id}, {"solutionId", reply} });
         });
 }
 

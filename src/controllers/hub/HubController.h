@@ -30,6 +30,8 @@
 #include <functional>
 #include <optional>
 
+enum class Magic : quint32;
+
 class QTimer;
 
 namespace synapsys::controller {
@@ -74,7 +76,7 @@ namespace synapsys::controller {
         explicit HubController(QObject* parent = nullptr);
 
         /** @brief Where frames go (SocketManager::sendHubRequest); none sends nothing. */
-        void setSender(std::function<bool(quint32, const QJsonObject&)> send) { send_ = std::move(send); }
+        void setSender(std::function<bool(Magic, const QJsonObject&)> send) { send_ = std::move(send); }
 
         /** @brief Who this client is. */
         void setIdentity(Identity identity) { identity_ = std::move(identity); }
@@ -88,7 +90,7 @@ namespace synapsys::controller {
         // --- What the server says ---
 
         /** @brief One hub frame (0x1D) from the home server. */
-        void onFrame(quint32 magic, const QJsonObject& obj);
+        void onFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief Logged in (again): the list, the open channel, and acts that were on their way go again (D7). */
         void onConnected();
@@ -499,7 +501,7 @@ namespace synapsys::controller {
         void moveStarted(const QString& hubKey, const QString& targetFp, const QStringList& unlinked);
 
     private:
-        void send(quint32 magic, const QJsonObject& body);
+        void send(Magic magic, const QJsonObject& body);
         void onList(const QJsonObject& obj);
         void onHistory(const QJsonObject& obj);
         void onMembers(const QJsonObject& obj);
@@ -637,7 +639,7 @@ namespace synapsys::controller {
         /** @brief Turns acts queued longer than kQueueLifeMs into expired ones. */
         void expireOld();
 
-        std::function<bool(quint32, const QJsonObject&)> send_;
+        std::function<bool(Magic, const QJsonObject&)> send_;
         Identity identity_;
         HubTrust trust_{ *this };
 

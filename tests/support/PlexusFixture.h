@@ -70,24 +70,24 @@ namespace synapsys::test {
                 return false;
             }
 
-            c.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", ownerPass_} });
+            c.send(Magic::Login, { {"username", QStringLiteral("admin")}, {"password", ownerPass_} });
             ProtocolClient::Frame answer;
-            if (!c.await(MAGIC_LOGIN_RESPONSE, &answer)) {
+            if (!c.await(Magic::LoginResponse, &answer)) {
                 if (why) *why = QStringLiteral("no login answer");
                 return false;
             }
 
             // Logins crowded: the salt, which asks for a proof of work, and the login again with it.
             if (answer.payload.value("error").toString() == QLatin1String("POW_REQUIRED")) {
-                c.send(MAGIC_LOGIN_SALT, { {"username", QStringLiteral("admin")} });
+                c.send(Magic::LoginSalt, { {"username", QStringLiteral("admin")} });
                 ProtocolClient::Frame salt;
-                if (!c.await(MAGIC_LOGIN_SALT_RESPONSE, &salt)) return false;
+                if (!c.await(Magic::LoginSaltResponse, &salt)) return false;
                 const QJsonObject pow = salt.payload.value("pow").toObject();
                 const QByteArray nonce = synapsys::auth::solvePow(QByteArray::fromBase64(pow.value("challenge").toString().toLatin1()),
                                                                   pow.value("bits").toInt());
-                c.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", ownerPass_},
+                c.send(Magic::Login, { {"username", QStringLiteral("admin")}, {"password", ownerPass_},
                                       {"pow", QString::fromLatin1(nonce.toBase64())} });
-                if (!c.await(MAGIC_LOGIN_RESPONSE, &answer)) return false;
+                if (!c.await(Magic::LoginResponse, &answer)) return false;
             }
 
             if (answer.status != 0 && why) *why = answer.payload.value("error").toString();
@@ -113,24 +113,24 @@ namespace synapsys::test {
                 return false;
             }
 
-            owner.send(MAGIC_LOGIN_SALT, { {"username", QStringLiteral("admin")} });
+            owner.send(Magic::LoginSalt, { {"username", QStringLiteral("admin")} });
             ProtocolClient::Frame f;
-            if (!owner.await(MAGIC_LOGIN_SALT_RESPONSE, &f) || f.status != 0) {
+            if (!owner.await(Magic::LoginSaltResponse, &f) || f.status != 0) {
                 *why = QStringLiteral("no login salt for the owner");
                 return false;
             }
             const QString credential = synapsys::auth::loginCredential(m.captured(1), f.payload.value("salt").toString(),
                                                                        owner.serverIdentityKey());
 
-            owner.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", credential} });
-            if (!owner.await(MAGIC_LOGIN_RESPONSE, &f) || f.status != 0) {
+            owner.send(Magic::Login, { {"username", QStringLiteral("admin")}, {"password", credential} });
+            if (!owner.await(Magic::LoginResponse, &f) || f.status != 0) {
                 *why = QStringLiteral("the owner's one-time login failed");
                 return false;
             }
 
             const QString chosen = QString::fromLatin1(QCryptographicHash::hash("owner-chose-this", QCryptographicHash::Sha256).toHex());
-            owner.send(MAGIC_UPDATE, { {"current", credential}, {"new", chosen} });
-            if (!owner.await(MAGIC_UPDATE_RESPONSE, &f) || f.status != 0) {
+            owner.send(Magic::Update, { {"current", credential}, {"new", chosen} });
+            if (!owner.await(Magic::UpdateResponse, &f) || f.status != 0) {
                 *why = QStringLiteral("the owner could not choose a password");
                 return false;
             }
@@ -181,11 +181,11 @@ namespace synapsys::test {
         QVector<ReceivedItem> takeItems(int quietMs, bool acknowledge = true) {
             QVector<ReceivedItem> out;
             for (const ProtocolClient::Frame& f : collect(quietMs)) {
-                if (f.magic != MAGIC_PLEXUS_LINK_FRAME) continue;
+                if (f.magic != Magic::PlexusLinkFrame) continue;
                 out.append(ReceivedItem{ static_cast<quint64>(f.payload.value("seq").toDouble()), f.payload.value("kind").toString(),
                                          QByteArray::fromBase64(f.payload.value("body").toString().toLatin1()) });
             }
-            if (acknowledge && !out.isEmpty()) send(MAGIC_PLEXUS_LINK_ACK, { {"upTo", static_cast<double>(out.last().seq)} });
+            if (acknowledge && !out.isEmpty()) send(Magic::PlexusLinkAck, { {"upTo", static_cast<double>(out.last().seq)} });
             return out;
         }
 
@@ -216,7 +216,7 @@ namespace synapsys::test {
         }
 
         /** @brief Sends one live frame. */
-        void sendLive(const QJsonObject& frame) { send(MAGIC_PLEXUS_LINK_LIVE, frame); }
+        void sendLive(const QJsonObject& frame) { send(Magic::PlexusLinkLive, frame); }
 
         /** @brief Waits up to @p timeoutMs for a live frame @p wanted takes; the others stay. */
         bool awaitLive(const std::function<bool(const QJsonObject&)>& wanted, QJsonObject* out, int timeoutMs = 10000) {
@@ -283,9 +283,9 @@ namespace synapsys::test {
             }
             layer_->deriveSessionKey(QByteArray::fromBase64(ack.value("pubkey").toString().toLatin1()));
 
-            send(MAGIC_SERVER_INFO_REQUEST, {});
+            send(Magic::ServerInfoRequest, {});
             ProtocolClient::Frame info;
-            if (!await(MAGIC_SERVER_INFO, &info)) {
+            if (!await(Magic::ServerInfo, &info)) {
                 *why = QStringLiteral("no server info");
                 return false;
             }
@@ -329,9 +329,9 @@ namespace synapsys::test {
          * @return false with @p why when the hello was not answered or its answer does not verify.
          */
         bool hello(QString* why) {
-            send(MAGIC_PLEXUS_LINK_HELLO, helloBody());
+            send(Magic::PlexusLinkHello, helloBody());
             ProtocolClient::Frame answer;
-            if (!await(MAGIC_PLEXUS_LINK_HELLO_RESPONSE, &answer)) {
+            if (!await(Magic::PlexusLinkHelloResponse, &answer)) {
                 *why = connected() ? QStringLiteral("no hello answer") : QStringLiteral("closed on the hello");
                 return false;
             }
@@ -347,7 +347,7 @@ namespace synapsys::test {
             }
             peerEpoch_ = QByteArray::fromBase64(answer.payload.value("epoch").toString().toLatin1());
 
-            send(MAGIC_PLEXUS_LINK_CONFIRM,
+            send(Magic::PlexusLinkConfirm,
                  { {"signature", QString::fromLatin1(sign(network::plexusLinkMessage(publicKey_, theirKey, theirNonce, binding)).toBase64())} });
             return true;
         }
@@ -356,15 +356,15 @@ namespace synapsys::test {
         void sendItem(quint64 seq, const QString& kind, const QByteArray& body, bool jump = false) {
             QJsonObject frame{ {"seq", static_cast<double>(seq)}, {"kind", kind}, {"body", QString::fromLatin1(body.toBase64())} };
             if (jump) frame.insert("jump", true);
-            send(MAGIC_PLEXUS_LINK_FRAME, frame);
+            send(Magic::PlexusLinkFrame, frame);
         }
 
-        void send(quint32 magic, const QJsonObject& payload) {
+        void send(Magic magic, const QJsonObject& payload) {
             socket_.write(layer_->sealFrame(magic, 0, QJsonDocument(payload).toJson(QJsonDocument::Compact)));
             socket_.flush();
         }
 
-        bool await(quint32 magic, ProtocolClient::Frame* out, int timeoutMs = 8000) {
+        bool await(Magic magic, ProtocolClient::Frame* out, int timeoutMs = 8000) {
             QElapsedTimer clock;
             clock.start();
             for (;;) {
@@ -451,12 +451,12 @@ namespace synapsys::test {
                     return false;
                 }
                 const QJsonObject payload = QJsonDocument::fromJson(plain).object();
-                if (req.header.magic == MAGIC_PLEXUS_LINK_LIVE) {
+                if (req.header.magic == Magic::PlexusLinkLive) {
                     live_.append(payload);
                     continue;
                 }
-                if (req.header.magic == MAGIC_PLEXUS_LINK_PING && autoPong_) {
-                    send(MAGIC_PLEXUS_LINK_PONG, { {"nonce", payload.value("nonce")} });
+                if (req.header.magic == Magic::PlexusLinkPing && autoPong_) {
+                    send(Magic::PlexusLinkPong, { {"nonce", payload.value("nonce")} });
                     continue;
                 }
                 received_.append(ProtocolClient::Frame{ req.header.magic, req.header.status, payload });
@@ -500,7 +500,7 @@ namespace synapsys::test {
     }
 
     /** @brief Sends one request and waits for its answer; status 255 when none came or the connection is gone. */
-    inline ProtocolClient::Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, int timeoutMs = 15000) {
+    inline ProtocolClient::Frame ask(ProtocolClient& c, Magic magic, Magic answer, const QJsonObject& body, int timeoutMs = 15000) {
         ProtocolClient::Frame f;
         f.status = 255;
         if (!c.connected()) return f;
@@ -522,7 +522,7 @@ namespace synapsys::test {
 
     /** @brief The hub list's entry for @p hub, or empty. */
     inline QJsonObject listed(ProtocolClient& c, const QString& hub) {
-        for (const QJsonValue& v : ask(c, MAGIC_HUB_LIST, MAGIC_HUB_LIST_RESPONSE, {}).payload.value("hubs").toArray())
+        for (const QJsonValue& v : ask(c, Magic::HubList, Magic::HubListResponse, {}).payload.value("hubs").toArray())
             if (v.toObject().value("hub").toString() == hub) return v.toObject();
         return {};
     }
@@ -533,9 +533,9 @@ namespace synapsys::test {
         clock.start();
         do {
             c.forget();
-            c.send(MAGIC_PLEXUS_LINKS_FETCH, {});
+            c.send(Magic::PlexusLinksFetch, {});
             ProtocolClient::Frame f;
-            const QString fp = c.await(MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, &f, 5000) ? f.payload.value("ownFingerprint").toString() : QString();
+            const QString fp = c.await(Magic::PlexusLinksFetchResponse, &f, 5000) ? f.payload.value("ownFingerprint").toString() : QString();
             if (!fp.isEmpty()) return fp;
             QThread::msleep(300);
         } while (c.connected() && clock.elapsed() < timeoutMs);

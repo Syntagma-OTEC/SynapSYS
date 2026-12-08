@@ -45,6 +45,8 @@
 #include "src/controllers/dm/IDmKeyStore.h"
 #include "src/controllers/dm/DmMessageHooks.h"
 
+enum class Magic : quint32;
+
 namespace synapsys::session { class ClientSession; }
 
 namespace synapsys::network {
@@ -418,7 +420,7 @@ private:
     std::optional<network::DeviceList> publishingFirst_;
 
     /** @brief Answers DEVICE_HELLO and the first list's publication. */
-    void onDeviceFrame(quint32 magic, const QJsonObject& obj);
+    void onDeviceFrame(Magic magic, const QJsonObject& obj);
 
     /** @brief Sends DEVICE_HELLO once per connection, when the vault is open and no password change holds it. */
     void sendHello();

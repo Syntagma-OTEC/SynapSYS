@@ -636,7 +636,7 @@ void EventController::onUserManagementActionResult(bool success, const QString& 
 }
 
 void EventController::onForcedDisconnectReceived(const QString& reasonCode) {
-    // MAGIC_ERROR is the server's generic error channel, not only its kick
+    // Magic::Error is the server's generic error channel, not only its kick
     // channel. Only these actually end the session; anything else is an
     // ordinary refusal and saying "Disconnected" about it is a lie.
     const bool sessionOver = reasonCode == "KICKED_BY_ADMIN"

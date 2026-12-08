@@ -187,7 +187,7 @@ void SyncLogController::startFold(bool dropAll, qint64 budgetBytes) {
     }
     if (nowMs() < foldRetryAtMs_ && !foldDropAll_) return;
 
-    if (!socketManager_->sendSyncFrame(MAGIC_SYNC_COMPACT_BEGIN, QJsonObject())) {
+    if (!socketManager_->sendSyncFrame(Magic::SyncCompactBegin, QJsonObject())) {
         foldWanted_ = true;
         return;
     }
@@ -226,7 +226,7 @@ void SyncLogController::foldRead() {
     if (readSlot_ != Slot::None || foldBusy_) return;   // after the reader's answer, or this one's page
 
     const qint64 after = foldWork_->pass == 1 ? foldWork_->cursor : foldWork_->cursor2;
-    if (!socketManager_->sendSyncFrame(MAGIC_SYNC_READ, syncwire::readRequest(after))) {
+    if (!socketManager_->sendSyncFrame(Magic::SyncRead, syncwire::readRequest(after))) {
         abortFold(QStringLiteral("not sent"), 60);
         return;
     }
@@ -580,7 +580,7 @@ void SyncLogController::foldStep() {
         e.compactionId = work.compactionId;
         e.blob = SyncCrypto::seal(k.sk, { serverKey(), ownUserId(), k.version, e.tag, Kind::SnapshotPage }, work.ready.first());
         k.wipe();
-        if (e.blob.isEmpty() || !socketManager_->sendSyncFrame(MAGIC_SYNC_APPEND, syncwire::appendRequest({ e }))) {
+        if (e.blob.isEmpty() || !socketManager_->sendSyncFrame(Magic::SyncAppend, syncwire::appendRequest({ e }))) {
             abortFold(QStringLiteral("page not sent"), 60);
             return;
         }
@@ -595,7 +595,7 @@ void SyncLogController::foldStep() {
             abortFold(QStringLiteral("a page is missing"), 600);
             return;
         }
-        if (!socketManager_->sendSyncFrame(MAGIC_SYNC_COMPACT_COMMIT,
+        if (!socketManager_->sendSyncFrame(Magic::SyncCompactCommit,
                                            syncwire::compactCommitRequest(work.compactionId, work.lastSeq, work.pageSeqs,
                                                                           work.unpin))) {
             abortFold(QStringLiteral("not sent"), 60);

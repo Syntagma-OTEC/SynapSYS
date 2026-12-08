@@ -71,35 +71,35 @@ void WatchController::connectSignals() {
 
     // What the view asks; the server says what happened.
     connect(view_, &WatchView::playRequested, this, [this](bool play) {
-        send(MAGIC_WATCH_CONTROL, { {"channelId", QString::number(call_)}, {"action", play ? "play" : "pause"} });
+        send(Magic::WatchControl, { {"channelId", QString::number(call_)}, {"action", play ? "play" : "pause"} });
     });
     connect(view_, &WatchView::seekRequested, this, [this](qint64 ms) {
-        send(MAGIC_WATCH_CONTROL, { {"channelId", QString::number(call_)}, {"action", "seek"}, {"positionMs", double(ms)} });
+        send(Magic::WatchControl, { {"channelId", QString::number(call_)}, {"action", "seek"}, {"positionMs", double(ms)} });
     });
     connect(view_, &WatchView::everyonePauseToggled, this, [this](bool on) {
-        send(MAGIC_WATCH_SETTINGS, { {"channelId", QString::number(call_)}, {"everyonePause", on} });
+        send(Magic::WatchSettings, { {"channelId", QString::number(call_)}, {"everyonePause", on} });
     });
     connect(view_, &WatchView::pickRequested, this, &WatchController::pick);
-    connect(view_, &WatchView::stopRequested, this, [this] { send(MAGIC_WATCH_STOP, { {"channelId", QString::number(call_)} }); });
+    connect(view_, &WatchView::stopRequested, this, [this] { send(Magic::WatchStop, { {"channelId", QString::number(call_)} }); });
     connect(view_, &WatchView::loadChanged, this, [this](const QString& load, int percent) {
-        send(MAGIC_WATCH_STATUS, { {"channelId", QString::number(call_)}, {"load", load}, {"percent", percent} });
+        send(Magic::WatchStatus, { {"channelId", QString::number(call_)}, {"load", load}, {"percent", percent} });
     });
     connect(view_, &WatchView::ended, this, [this] {
         // At its end the host's copy ends the session for everyone.
         if (state_.value("hostId").toString().toULongLong() == session_->user().userId())
-            send(MAGIC_WATCH_STOP, { {"channelId", QString::number(call_)} });
+            send(Magic::WatchStop, { {"channelId", QString::number(call_)} });
     });
 
-    connect(messageController_, &MessageController::watchFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+    connect(messageController_, &MessageController::watchFrame, this, [this](Magic magic, const QJsonObject& obj) {
         switch (magic) {
-            case MAGIC_WATCH_STATE:
-            case MAGIC_WATCH_GET_RESPONSE:
+            case Magic::WatchState:
+            case Magic::WatchGetResponse:
                 if (obj.value("channelId").toString().toULongLong() == call_ && obj.value("error").toString().isEmpty()) applyState(obj);
                 return;
-            case MAGIC_WATCH_START_RESPONSE:
-            case MAGIC_WATCH_CONTROL_RESPONSE:
-            case MAGIC_WATCH_SETTINGS_RESPONSE:
-            case MAGIC_WATCH_STOP_RESPONSE:
+            case Magic::WatchStartResponse:
+            case Magic::WatchControlResponse:
+            case Magic::WatchSettingsResponse:
+            case Magic::WatchStopResponse:
                 if (obj.value("status").toString() != QLatin1String("success"))
                     prompts_->warn(text("messageBox.watchFailed.title"),
                                    messageController_->getErrorMessage(obj.value("error").toString(QStringLiteral("ACTION_FAILED"))));
@@ -108,8 +108,8 @@ void WatchController::connectSignals() {
                 return;
         }
     });
-    connect(messageController_, &MessageController::mediaFrame, this, [this](quint32 magic, const QJsonObject& obj) {
-        if (magic == MAGIC_MEDIA_LIST_RESPONSE && obj.value("ref").toString() == kPickerRef) pickerPage(obj);
+    connect(messageController_, &MessageController::mediaFrame, this, [this](Magic magic, const QJsonObject& obj) {
+        if (magic == Magic::MediaListResponse && obj.value("ref").toString() == kPickerRef) pickerPage(obj);
     });
     connect(socketManager_, &network::SocketManager::reconnected, this, [this] {
         call_ = 0;
@@ -132,7 +132,7 @@ void WatchController::callChanged() {
     state_ = {};
     view_->clear();
     streamView_->setWatchNotes({});
-    if (call_ != 0) send(MAGIC_WATCH_GET, { {"channelId", QString::number(call_)} });
+    if (call_ != 0) send(Magic::WatchGet, { {"channelId", QString::number(call_)} });
 
     // In the call a video was picked for from outside it: now it starts, if it was picked not long ago.
     if (pending_.channel != 0 && pending_.channel == call_ && QDateTime::currentMSecsSinceEpoch() - pending_.sinceMs < 60000)
@@ -245,7 +245,7 @@ void WatchController::pick() {
         if (session_->channelType(channel) != model::ChannelType::Media || session_->threadParent(channel) != 0) continue;
         if (!session_->canIn(channel, model::ViewChannel)) continue;
         pickerWaiting_.insert(QString::number(channel));
-        send(MAGIC_MEDIA_LIST, { {"channelId", QString::number(channel)}, {"filter", "video"}, {"ref", kPickerRef} });
+        send(Magic::MediaList, { {"channelId", QString::number(channel)}, {"filter", "video"}, {"ref", kPickerRef} });
     }
 
     connect(dialog, &QDialog::accepted, this, [this, dialog, target] {
@@ -265,7 +265,7 @@ void WatchController::pick() {
 }
 
 void WatchController::startIn(quint64 channel, const QString& sourceChannelId, const QString& itemId, qint64 durationMs) {
-    send(MAGIC_WATCH_START, { {"channelId", QString::number(channel)}, {"sourceChannelId", sourceChannelId}, {"itemId", itemId},
+    send(Magic::WatchStart, { {"channelId", QString::number(channel)}, {"sourceChannelId", sourceChannelId}, {"itemId", itemId},
                               {"durationMs", double(durationMs)} });
 }
 
@@ -306,7 +306,7 @@ QString WatchController::channelName(quint64 channelId) const {
     return {};
 }
 
-void WatchController::send(quint32 magic, const QJsonObject& request) {
+void WatchController::send(Magic magic, const QJsonObject& request) {
     if (!socketManager_->isConnected()) return;
     socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }

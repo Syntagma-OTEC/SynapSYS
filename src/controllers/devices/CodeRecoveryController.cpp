@@ -504,15 +504,15 @@ bool CodeRecoveryController::writeRestored() {
     return true;
 }
 
-void CodeRecoveryController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
+void CodeRecoveryController::onDeviceFrame(Magic magic, const QJsonObject& obj) {
     const QString own = QString::number(session_->user().userId());
 
     // When the server last saw each device, as the unlinked HELLO says: whose place a full list gives up.
-    if (magic == MAGIC_DEVICE_HELLO_RESPONSE && obj.value("state").toString() == QLatin1String("unlinked"))
+    if (magic == Magic::DeviceHelloResponse && obj.value("state").toString() == QLatin1String("unlinked"))
         helloLastActive_ = dmwire::lastActiveOf(obj);
 
     // B: the list fetched before a code is spent.
-    if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE && prefetch_ == Prefetch::Asked
+    if (magic == Magic::DeviceListFetchResponse && prefetch_ == Prefetch::Asked
         && (state_ == State::Idle || state_ == State::Opening || state_ == State::Failed)) {
         if (!obj.value("userId").toString().isEmpty() && obj.value("userId").toString() != own) return;
         onPrefetched(obj);
@@ -522,7 +522,7 @@ void CodeRecoveryController::onDeviceFrame(quint32 magic, const QJsonObject& obj
     if (state_ != State::Admitting) return;
 
     // Linked already (the list went through, its answer lost with a connection): the token is spent.
-    if (magic == MAGIC_DEVICE_HELLO_RESPONSE && obj.value("state").toString() == QLatin1String("linked")) {
+    if (magic == Magic::DeviceHelloResponse && obj.value("state").toString() == QLatin1String("linked")) {
         synapsys::crypto::wipeOwned(admit_);
         fetching_ = publishing_ = false;
         if (!installed_) {
@@ -535,14 +535,14 @@ void CodeRecoveryController::onDeviceFrame(quint32 magic, const QJsonObject& obj
         return;
     }
 
-    if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE && fetching_) {
+    if (magic == Magic::DeviceListFetchResponse && fetching_) {
         if (!obj.value("userId").toString().isEmpty() && obj.value("userId").toString() != own) return;
         fetching_ = false;
         onAdmitList(obj);
         return;
     }
 
-    if (magic == MAGIC_DEVICE_LIST_PUBLISH_RESPONSE && publishing_) {
+    if (magic == Magic::DeviceListPublishResponse && publishing_) {
         publishing_ = false;
         if (obj.value("status").toString() != QLatin1String("success")) {
             const QString error = obj.value("error").toString(QStringLiteral("SERVER_ERROR"));

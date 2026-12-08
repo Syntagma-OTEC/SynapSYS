@@ -50,7 +50,7 @@ void RolesChannelController::connectSignals() {
         // A role renamed or recoloured shows at once; one that may no longer be picked, once the page is asked again.
         if (!isOpen()) return;
         render();
-        context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
+        context_.send(Magic::RolemenuGet, { {"channelId", QString::number(context_.session->currentChannelId())} });
     });
 
     connect(context_.page->channelBar()->actionButton(), &QPushButton::clicked, this, [this] {
@@ -60,7 +60,7 @@ void RolesChannelController::connectSignals() {
     connect(context_.page->rolesView(), &RolesView::pickRequested, this, [this](quint64 roleId, bool on) {
         if (!isOpen()) return;
         context_.page->rolesView()->setWaiting(true);
-        context_.send(MAGIC_ROLEMENU_PICK, { {"channelId", QString::number(context_.session->currentChannelId())}, {"roleId", QString::number(roleId)},
+        context_.send(Magic::RolemenuPick, { {"channelId", QString::number(context_.session->currentChannelId())}, {"roleId", QString::number(roleId)},
                                     {"on", on} });
     });
 
@@ -87,7 +87,7 @@ void RolesChannelController::connectSignals() {
             context_.prompts->warn(text("messageBox.rolesFailed.title"), error);
             return;
         }
-        if (isOpen()) context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
+        if (isOpen()) context_.send(Magic::RolemenuGet, { {"channelId", QString::number(context_.session->currentChannelId())} });
     });
 
     connect(context_.messages, &MessageController::rolePicked, this, [this](bool ok, const QJsonObject& answer, const QString& error) {
@@ -97,7 +97,7 @@ void RolesChannelController::connectSignals() {
             context_.prompts->warn(text("messageBox.pickFailed.title"), error);
             // What is held now is what the server says; the page as it is now, too.
             context_.page->rolesView()->setHeld(held());
-            context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
+            context_.send(Magic::RolemenuGet, { {"channelId", QString::number(context_.session->currentChannelId())} });
             return;
         }
 
@@ -115,7 +115,7 @@ void RolesChannelController::connectSignals() {
 
         // New counts after a pick; after a save, the page again.
         if (!change.contains(QStringLiteral("counts"))) {
-            context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(context_.session->currentChannelId())} });
+            context_.send(Magic::RolemenuGet, { {"channelId", QString::number(context_.session->currentChannelId())} });
             return;
         }
         QHash<quint64, int> counts;
@@ -150,7 +150,7 @@ void RolesChannelController::placeChanged() {
     shownPage_ = {};
     action->setVisible(false);
     context_.page->rolesView()->setLoading();
-    context_.send(MAGIC_ROLEMENU_GET, { {"channelId", QString::number(askedFor_)} });
+    context_.send(Magic::RolemenuGet, { {"channelId", QString::number(askedFor_)} });
 }
 
 void RolesChannelController::updateEditButton() {
@@ -222,7 +222,7 @@ void RolesChannelController::edit() {
     auto* dialog = new RolesEditorDialog(shownPage_["title"].toString(), shownPage_["description"].toString(), groups, choices);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel] {
         ++savesWaiting_;
-        context_.send(MAGIC_ROLEMENU_SAVE, { {"channelId", channel}, {"title", dialog->title()}, {"description", dialog->description()},
+        context_.send(Magic::RolemenuSave, { {"channelId", channel}, {"title", dialog->title()}, {"description", dialog->description()},
                                     {"groups", dialog->groupsJson()} });
     });
     // It has its own heading, as the board has it.

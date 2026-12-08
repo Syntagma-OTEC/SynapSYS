@@ -4,7 +4,7 @@
  * @author SashexSRB
  *
  * Opening a channel, or a thread, asks the server who can see it
- * (MAGIC_CHANNEL_VIEWERS), and the list beside it shows only them. Until the
+ * (Magic::ChannelViewers), and the list beside it shows only them. Until the
  * answer is in, the list stays as it was for the channel before, rather than
  * showing everyone for a moment. A conversation, or nothing open, shows
  * everyone, and so does a refusal.

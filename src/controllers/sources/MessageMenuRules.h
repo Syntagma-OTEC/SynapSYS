@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 
 #include <QModelIndex>
 #include <QPoint>

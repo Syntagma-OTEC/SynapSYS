@@ -182,21 +182,21 @@ protected:
             return false;
         }
 
-        client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass} });
+        client.send(Magic::Login, { {"username", user}, {"password", pass} });
         Frame answer;
-        const bool answered = client.await(MAGIC_LOGIN_RESPONSE, &answer);
+        const bool answered = client.await(Magic::LoginResponse, &answer);
 
         // Logins crowded (a part that turns proof of work on): the salt, which
         // asks for one, and the same login again with it, as a client does.
         if (answered && answer.payload.value("error").toString() == QLatin1String("POW_REQUIRED")) {
-            client.send(MAGIC_LOGIN_SALT, { {"username", user} });
+            client.send(Magic::LoginSalt, { {"username", user} });
             Frame salt;
-            if (!client.await(MAGIC_LOGIN_SALT_RESPONSE, &salt)) return false;
+            if (!client.await(Magic::LoginSaltResponse, &salt)) return false;
             const QJsonObject pow = salt.payload.value("pow").toObject();
             const QByteArray nonce = synapsys::auth::solvePow(
                 QByteArray::fromBase64(pow.value("challenge").toString().toLatin1()), pow.value("bits").toInt());
-            client.send(MAGIC_LOGIN, { {"username", user}, {"password", pass}, {"pow", QString::fromLatin1(nonce.toBase64())} });
-            if (!client.await(MAGIC_LOGIN_RESPONSE, &answer)) return false;
+            client.send(Magic::Login, { {"username", user}, {"password", pass}, {"pow", QString::fromLatin1(nonce.toBase64())} });
+            if (!client.await(Magic::LoginResponse, &answer)) return false;
         }
         if (out) *out = answer;
         return answered;
@@ -208,9 +208,9 @@ protected:
      * @return The salt, or an empty string if there was no answer.
      */
     static QString loginSaltOf(ProtocolClient& client, const QString& name) {
-        client.send(MAGIC_LOGIN_SALT, { {"username", name} });
+        client.send(Magic::LoginSalt, { {"username", name} });
         Frame f;
-        if (!client.await(MAGIC_LOGIN_SALT_RESPONSE, &f) || f.status != 0) return {};
+        if (!client.await(Magic::LoginSaltResponse, &f) || f.status != 0) return {};
         return f.payload.value("salt").toString();
     }
 
@@ -248,11 +248,11 @@ protected:
         }
 
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", add ? QStringLiteral("add_role") : QStringLiteral("remove_role")},
+        owner.send(Magic::UserMgmtAction, { {"action", add ? QStringLiteral("add_role") : QStringLiteral("remove_role")},
                                               {"userId", userId}, {"roleId", roleId} });
 
         Frame f;
-        if (!owner.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f)) {
+        if (!owner.await(Magic::UserMgmtActionResponse, &f)) {
             if (why) *why = QStringLiteral("no answer");
             return false;
         }
@@ -403,10 +403,10 @@ protected:
 
     /** @brief hello() signed for an account named outright (a test signing for the wrong one). */
     QString helloAs(ProtocolClient& c, const QString& userId, const QString& deviceId, Frame* out = nullptr) {
-        c.send(MAGIC_DEVICE_HELLO, helloBody(c, userId, deviceId));
+        c.send(Magic::DeviceHello, helloBody(c, userId, deviceId));
         c.deviceNonce.clear();
         Frame f;
-        if (!c.await(MAGIC_DEVICE_HELLO_RESPONSE, &f)) return {};
+        if (!c.await(Magic::DeviceHelloResponse, &f)) return {};
         if (out) *out = f;
         return f.status == 0 ? f.payload.value("state").toString() : f.payload.value("error").toString();
     }
@@ -416,9 +416,9 @@ protected:
         QJsonObject body = list;
         if (!removed.isEmpty()) body["removed"] = QJsonArray::fromStringList(removed);
         for (int attempt = 0; attempt < 20; ++attempt) {
-            c.send(MAGIC_DEVICE_LIST_PUBLISH, body);
+            c.send(Magic::DeviceListPublish, body);
             Frame f;
-            if (!c.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f)) return QStringLiteral("NO_ANSWER");
+            if (!c.await(Magic::DeviceListPublishResponse, &f)) return QStringLiteral("NO_ANSWER");
             if (f.status == 0) return {};
             const QString error = f.payload.value("error").toString();
             if (error != QLatin1String("RATE_LIMITED")) return error;
@@ -448,14 +448,14 @@ protected:
 
         QString state = hello(h, a.keeper, &f);
         if (state == QLatin1String("unlinked")) {
-            h.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())},
+            h.send(Magic::DmKeyUpload, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())},
                                           {"reset", true} });
-            if (!h.await(MAGIC_DEVICE_HELLO_RESPONSE, &f)) return failed(QStringLiteral("start over unanswered"));
+            if (!h.await(Magic::DeviceHelloResponse, &f)) return failed(QStringLiteral("start over unanswered"));
             state = f.payload.value("state").toString();
             a.withSpk.clear();
         }
         if (state == QLatin1String("first")) {
-            h.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())} });
+            h.send(Magic::DmKeyUpload, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())} });
             const QString error = publishList(h, signedDeviceList(h, a, 1, { a.keeper }));
             if (!error.isEmpty()) return failed(QStringLiteral("first list: ") + error);
             a.version = 1;
@@ -510,9 +510,9 @@ protected:
             QJsonArray opks;
             for (int i = 0; i < 5; ++i)
                 opks.append(QJsonObject{ {"keyId", QString::number(100 + i)}, {"publicKey", randomB64Key(crypto_scalarmult_BYTES)} });
-            c.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekeyFor(c, a, id, 7000)}, {"opks", opks}, {"replace", true} });
-            c.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", userId} });
-            if (!c.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f)) {
+            c.send(Magic::PrekeyUpload, { {"spk", signedPrekeyFor(c, a, id, 7000)}, {"opks", opks}, {"replace", true} });
+            c.send(Magic::DeviceListFetch, { {"userId", userId} });
+            if (!c.await(Magic::DeviceListFetchResponse, &f)) {
                 if (why) *why = QStringLiteral("no list after the prekeys");
                 return false;
             }
@@ -578,13 +578,13 @@ protected:
             return false;
         }
 
-        a.send(MAGIC_DM_REQUEST, dmRequest(idOfB, b.deviceId, false));
+        a.send(Magic::DmRequest, dmRequest(idOfB, b.deviceId, false));
         Frame req;
-        if (!b.await(MAGIC_DM_REQUEST, &req)) return false;
+        if (!b.await(Magic::DmRequest, &req)) return false;
 
-        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toUserId", idOfA}, {"toDeviceId", a.deviceId} });
+        b.send(Magic::DmRequestAccept, { {"toUserId", idOfA}, {"toDeviceId", a.deviceId} });
         Frame accept;
-        return a.await(MAGIC_DM_REQUEST_ACCEPT, &accept);
+        return a.await(Magic::DmRequestAccept, &accept);
     }
 
     /**
@@ -595,9 +595,9 @@ protected:
         QJsonObject begin{ {"ref", QStringLiteral("r1")}, {"size", blob.size()},
                            {"scope", toUserId.isEmpty() ? QStringLiteral("channel") : QStringLiteral("dm")} };
         if (!toUserId.isEmpty()) begin["toUserId"] = toUserId;
-        c.send(MAGIC_ATTACH_BEGIN, begin);
+        c.send(Magic::AttachBegin, begin);
         Frame f;
-        if (!c.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f)) {
+        if (!c.await(Magic::AttachBeginResponse, &f)) {
             *error = QStringLiteral("no answer to begin");
             return {};
         }
@@ -611,10 +611,10 @@ protected:
         const int count = f.payload.value("chunkCount").toInt();
 
         for (int i = 0; i < count; ++i) {
-            c.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", i},
+            c.send(Magic::AttachChunk, { {"attachmentId", id}, {"index", i},
                                           {"data", QString::fromLatin1(blob.mid(qsizetype(i) * chunk, chunk).toBase64())} });
 
-            if (!c.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f)) {
+            if (!c.await(Magic::AttachChunkResponse, &f)) {
                 *error = QStringLiteral("no answer to a chunk");
                 return {};
             }
@@ -640,9 +640,9 @@ protected:
         int count = 1;
 
         for (int i = 0; i < count; ++i) {
-            c.send(MAGIC_ATTACH_FETCH, { {"attachmentId", id}, {"index", i} });
+            c.send(Magic::AttachFetch, { {"attachmentId", id}, {"index", i} });
             Frame f;
-            if (!c.await(MAGIC_ATTACH_FETCH_RESPONSE, &f)) {
+            if (!c.await(Magic::AttachFetchResponse, &f)) {
                 *error = QStringLiteral("no answer to a fetch");
                 return {};
             }
@@ -660,8 +660,8 @@ protected:
 
     /** @brief Sends one channel batch and waits for its answer. */
     static bool channelBatch(ProtocolClient& c, const QJsonArray& ops, Frame* answer) {
-        c.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
-        return c.await(MAGIC_CHANNEL_RESPONSE, answer);
+        c.send(Magic::ChannelUpdate, { {"ops", ops} });
+        return c.await(Magic::ChannelResponse, answer);
     }
 
     /** @brief The categories of a tree, in order, each with its channels in order. */
@@ -713,8 +713,8 @@ protected:
     }
 
     static bool importPlan(ProtocolClient& c, const QJsonObject& plan, Frame* answer) {
-        c.send(MAGIC_TEMPLATE_IMPORT, plan);
-        return c.await(MAGIC_TEMPLATE_IMPORT_RESPONSE, answer);
+        c.send(Magic::TemplateImport, plan);
+        return c.await(Magic::TemplateImportResponse, answer);
     }
 
     /** @brief The plan with one role's name changed. */
@@ -736,8 +736,8 @@ protected:
 
     /** @brief Asks for a page of the audit log and waits for it. */
     static bool auditPage(ProtocolClient& c, const QJsonObject& query, Frame* answer) {
-        c.send(MAGIC_AUDIT_LOG_REQUEST, query);
-        return c.await(MAGIC_AUDIT_LOG_RESPONSE, answer);
+        c.send(Magic::AuditLogRequest, query);
+        return c.await(Magic::AuditLogResponse, answer);
     }
 
     /** @brief The entries of an audit log page whose target has this id. */
@@ -750,10 +750,10 @@ protected:
 
     /** @brief Creates a role as the owner and returns its id, or empty. */
     QString makeRole(ProtocolClient& owner, const QString& name, quint64 permissions) {
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", name},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", name},
                                         {"permissions", QString::number(permissions)} });
         Frame made;
-        if (!owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made) || made.status != 0) return {};
+        if (!owner.await(Magic::RoleManageResponse, &made) || made.status != 0) return {};
         owner.collect(300); owner.forget();
         return made.payload.value("roleId").toString();
     }
@@ -761,10 +761,10 @@ protected:
     /** @brief Gives @everyone these on top of what it starts with. @return Whether the server took it. */
     bool everyoneAlso(ProtocolClient& owner, quint64 extra) {
         using namespace synapsys::model;
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", QString::number(kEveryoneRoleId)},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", QString::number(kEveryoneRoleId)},
                                         {"permissions", QString::number(kEveryoneDefault | extra)} });
         Frame f;
-        const bool ok = owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f) && f.status == 0;
+        const bool ok = owner.await(Magic::RoleManageResponse, &f) && f.status == 0;
         owner.collect(300); owner.forget();
         return ok;
     }
@@ -779,9 +779,9 @@ protected:
     /** @brief Deletes roles as the owner. */
     void dropRoles(ProtocolClient& owner, const QStringList& ids) {
         for (const QString& id : ids) {
-            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
+            owner.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", id} });
             Frame f;
-            owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f);
+            owner.await(Magic::RoleManageResponse, &f);
         }
 
         owner.collect(300); owner.forget();
@@ -834,7 +834,7 @@ protected:
             // The roster as the client holds it: the full one, with every change since.
             const QJsonObject roster = watcher.roster();
             if (!roster.isEmpty() && shows(roster)) {
-                if (out) { out->magic = MAGIC_USER_LIST_UPDATE; out->payload = roster; }
+                if (out) { out->magic = Magic::UserListUpdate; out->payload = roster; }
                 return true;
             }
             const int left = int(timeoutMs - clock.elapsed());
@@ -868,7 +868,7 @@ protected:
     /** @return Whether any roster change among @p frames names @p name. */
     static bool changeNames(const QVector<Frame>& frames, const QString& name) {
         for (const Frame& fr : frames) {
-            if (fr.magic != MAGIC_USER_LIST_DELTA) continue;
+            if (fr.magic != Magic::UserListDelta) continue;
             for (const QJsonValue& v : fr.payload.value("changed").toArray())
                 if (v.toObject().value("username").toString().startsWith(name)) return true;
         }
@@ -882,9 +882,9 @@ protected:
         ProtocolClient& owner;
         QString category, voice, streaming, text;
         ~CallPlace() {
-            owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+            owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
             Frame done;
-            owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+            owner.await(Magic::ChannelResponse, &done);
             owner.collect(500);
         }
     };
@@ -910,9 +910,9 @@ protected:
 
     /** @brief Asks for a ticket. @return The answer's payload; "error" set on a refusal. */
     static QJsonObject callTicket(ProtocolClient& c, const QString& channel) {
-        c.send(MAGIC_CALL_TICKET, { {"channelId", channel} });
+        c.send(Magic::CallTicket, { {"channelId", channel} });
         Frame f;
-        if (!c.await(MAGIC_CALL_TICKET_RESPONSE, &f)) return { {"error", "no answer"} };
+        if (!c.await(Magic::CallTicketResponse, &f)) return { {"error", "no answer"} };
         return f.payload;
     }
 
@@ -920,9 +920,9 @@ protected:
     static QJsonObject callJoined(ProtocolClient& c, const QString& channel, const QJsonObject& extra = {}) {
         QJsonObject body = extra;
         body["channelId"] = channel;
-        c.send(MAGIC_CALL_JOINED, body);
+        c.send(Magic::CallJoined, body);
         Frame f;
-        if (!c.await(MAGIC_CALL_JOINED_RESPONSE, &f)) return { {"error", "no answer"} };
+        if (!c.await(Magic::CallJoinedResponse, &f)) return { {"error", "no answer"} };
         return f.payload;
     }
 
@@ -935,7 +935,7 @@ protected:
     }
 
     /** @brief Sends a call request and waits for its answer. @return Its payload; "error" set on a refusal. */
-    static QJsonObject callAsk(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body) {
+    static QJsonObject callAsk(ProtocolClient& c, Magic magic, Magic answer, const QJsonObject& body) {
         c.send(magic, body);
         Frame f;
         if (!c.await(answer, &f)) return { {"error", "no answer"} };
@@ -946,7 +946,7 @@ protected:
     static QJsonObject lastRoute(ProtocolClient& c) {
         QJsonObject route;
         for (const Frame& f : c.collect(600))
-            if (f.magic == MAGIC_CALL_ROUTE) route = f.payload;
+            if (f.magic == Magic::CallRoute) route = f.payload;
         return route;
     }
 
@@ -993,8 +993,8 @@ protected:
         if (!loginOwner(owner, &f) || f.status != 0) return false;
 
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_INVITE_CREATE, { {"hours", 1} });
-        if (!owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f) || f.status != 0) return false;
+        owner.send(Magic::InviteCreate, { {"hours", 1} });
+        if (!owner.await(Magic::InviteCreateResponse, &f) || f.status != 0) return false;
         const QString invite = f.payload.value("code").toString();
 
         *name = QStringLiteral("%1%2").arg(prefix).arg(QDateTime::currentMSecsSinceEpoch());
@@ -1003,8 +1003,8 @@ protected:
         ProtocolClient c;
         QString error;
         if (!c.open(server_.port(), &error)) return false;
-        c.send(MAGIC_REGISTER, registration(*name, *pass, invite, verifiers, salt));
-        if (!c.await(MAGIC_REGISTER_RESPONSE, &f) || f.status != 0) return false;
+        c.send(Magic::Register, registration(*name, *pass, invite, verifiers, salt));
+        if (!c.await(Magic::RegisterResponse, &f) || f.status != 0) return false;
 
         *id = f.payload.value("user").toObject().value("userId").toString();
         if (accountId) *accountId = f.payload.value("accountId").toString();
@@ -1014,9 +1014,9 @@ protected:
     /** @brief The channel's newest messages, as the server hands them out. */
     QJsonArray historyOf(ProtocolClient& c, const QString& channelId) {
         c.forget();
-        c.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId}, {"limit", 100} });
+        c.send(Magic::ChannelHistory, { {"channelId", channelId}, {"limit", 100} });
         Frame f;
-        return c.await(MAGIC_CHANNEL_HISTORY, &f) ? f.payload.value("messages").toArray() : QJsonArray();
+        return c.await(Magic::ChannelHistory, &f) ? f.payload.value("messages").toArray() : QJsonArray();
     }
 
     static QJsonObject messageById(const QJsonArray& messages, const QString& id) {
@@ -1028,9 +1028,9 @@ protected:
     /** @brief Sends one channel message and returns its id, as the other client heard it. */
     QString sendAndHear(ProtocolClient& from, ProtocolClient& to, const QString& text) {
         to.forget();
-        from.send(MAGIC_CHAT_SEND, { {"content", text}, {"channelId", channelId_} });
+        from.send(Magic::ChatSend, { {"content", text}, {"channelId", channelId_} });
         Frame relayed;
-        if (!to.await(MAGIC_CHAT_MESSAGE, &relayed)) return {};
+        if (!to.await(Magic::ChatMessage, &relayed)) return {};
         return relayed.payload.value("message").toObject().value("id").toString();
     }
 
@@ -1041,7 +1041,7 @@ protected:
     }
 
     /** @brief One reflex request and its answer's payload; @p status set to the answer's status. */
-    static QJsonObject reflexAsk(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, quint8* status = nullptr) {
+    static QJsonObject reflexAsk(ProtocolClient& c, Magic magic, Magic answer, const QJsonObject& body, quint8* status = nullptr) {
         c.forget();
         c.send(magic, body);
         Frame f;
@@ -1056,7 +1056,7 @@ protected:
         QJsonObject body{ {"definition", definition}, {"enabled", enabled} };
         if (!id.isEmpty()) body["id"] = id;
         if (!picture.isUndefined()) body["picture"] = picture;
-        return reflexAsk(c, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE, body);
+        return reflexAsk(c, Magic::ReflexSave, Magic::ReflexSaveResponse, body);
     }
 
     /** @brief A reflex that posts in @p channel when a member joins, and gives @p role when one is named. */
@@ -1080,7 +1080,7 @@ protected:
         clock.start();
         while (clock.elapsed() < ms) {
             for (const Frame& fr : c.collect(200)) {
-                if (fr.magic != MAGIC_CHAT_MESSAGE) continue;
+                if (fr.magic != Magic::ChatMessage) continue;
                 const QJsonObject msg = fr.payload.value("message").toObject();
                 if (msg.value("channelId").toString() == channel && msg.contains("reflex")) return msg;
             }
@@ -1090,10 +1090,10 @@ protected:
 
     /** @brief Deletes every reflex there is, as the owner: later cases register members and must set nothing off. */
     void dropReflexes(ProtocolClient& owner) {
-        const QJsonObject list = reflexAsk(owner, MAGIC_REFLEX_LIST, MAGIC_REFLEX_LIST_RESPONSE, {});
+        const QJsonObject list = reflexAsk(owner, Magic::ReflexList, Magic::ReflexListResponse, {});
         for (const QJsonValue& v : list.value("reflexes").toArray())
-            reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", v.toObject().value("id").toString()} });
-        reflexAsk(owner, MAGIC_REFLEX_PAUSE_ALL, MAGIC_REFLEX_PAUSE_ALL_RESPONSE, { {"paused", false} });
+            reflexAsk(owner, Magic::ReflexDelete, Magic::ReflexDeleteResponse, { {"id", v.toObject().value("id").toString()} });
+        reflexAsk(owner, Magic::ReflexPauseAll, Magic::ReflexPauseAllResponse, { {"paused", false} });
         owner.collect(300); owner.forget();
     }
 
@@ -1114,7 +1114,7 @@ protected:
         *category = f.payload.value("mappings").toObject().value("temp-kc").toString();
         const QString room = f.payload.value("mappings").toObject().value("temp-k1").toString();
         Frame tree;
-        if (!owner.await(MAGIC_CHANNEL_STRUCTURE, &tree)) return {};
+        if (!owner.await(Magic::ChannelStructure, &tree)) return {};
         *key = keyIn(tree, room);
         owner.collect(300); owner.forget();
         return room;
@@ -1124,22 +1124,22 @@ protected:
     /** @brief Uses a command; @return the answer, {status, name} or {error, option, retryAfter}. */
     static QJsonObject useCommand(ProtocolClient& c, const QString& channel, const QString& name, const QJsonObject& options,
                                   quint8* status = nullptr) {
-        return reflexAsk(c, MAGIC_REFLEX_COMMAND, MAGIC_REFLEX_COMMAND_RESPONSE,
+        return reflexAsk(c, Magic::ReflexCommand, Magic::ReflexCommandResponse,
                          { {"channelId", channel}, {"name", name}, {"options", options} }, status);
     }
 
     /** @brief The commands @p c may use in a channel. */
     static QJsonArray commandsIn(ProtocolClient& c, const QString& channel) {
-        return reflexAsk(c, MAGIC_REFLEX_COMMANDS, MAGIC_REFLEX_COMMANDS_RESPONSE, { {"channelId", channel} }).value("commands").toArray();
+        return reflexAsk(c, Magic::ReflexCommands, Magic::ReflexCommandsResponse, { {"channelId", channel} }).value("commands").toArray();
     }
 
     /** @brief Gives or takes a role by id, as the owner. */
     static bool setRole(ProtocolClient& owner, const QString& userId, const QString& roleId, bool add) {
         owner.forget();
-        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", add ? QStringLiteral("add_role") : QStringLiteral("remove_role")},
+        owner.send(Magic::UserMgmtAction, { {"action", add ? QStringLiteral("add_role") : QStringLiteral("remove_role")},
                                               {"userId", userId}, {"roleId", roleId} });
         Frame f;
-        const bool ok = owner.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f) && f.status == 0;
+        const bool ok = owner.await(Magic::UserMgmtActionResponse, &f) && f.status == 0;
         owner.collect(300); owner.forget();
         return ok;
     }
@@ -1147,7 +1147,7 @@ protected:
 
     /** @brief Makes a saved value as the owner; @return its id, or empty. */
     static QString makeValue(ProtocolClient& owner, const QJsonObject& value, QJsonObject* refused = nullptr) {
-        const QJsonObject a = reflexAsk(owner, MAGIC_REFLEX_VALUE_SAVE, MAGIC_REFLEX_VALUE_SAVE_RESPONSE, value);
+        const QJsonObject a = reflexAsk(owner, Magic::ReflexValueSave, Magic::ReflexValueSaveResponse, value);
         if (refused) *refused = a;
         return a.value("id").toString();
     }
@@ -1156,9 +1156,9 @@ protected:
     struct ValuesGone {
         ProtocolClient& owner;
         ~ValuesGone() {
-            const QJsonObject list = reflexAsk(owner, MAGIC_REFLEX_VALUES, MAGIC_REFLEX_VALUES_RESPONSE, {});
+            const QJsonObject list = reflexAsk(owner, Magic::ReflexValues, Magic::ReflexValuesResponse, {});
             for (const QJsonValue& v : list.value("values").toArray())
-                reflexAsk(owner, MAGIC_REFLEX_VALUE_DELETE, MAGIC_REFLEX_VALUE_DELETE_RESPONSE, { {"id", v.toObject().value("id").toString()} });
+                reflexAsk(owner, Magic::ReflexValueDelete, Magic::ReflexValueDeleteResponse, { {"id", v.toObject().value("id").toString()} });
         }
     };
 
@@ -1252,10 +1252,10 @@ protected:
 
         QJsonObject request = registration(userA_, passA_, server_.inviteCode(0), &verifiersA_, &saltA_);
         request["recoveryKey"] = QString::fromLatin1(QByteArray(32, '\x07').toHex());
-        client.send(MAGIC_REGISTER, request);
+        client.send(Magic::Register, request);
 
         Frame f;
-        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(client.await(Magic::RegisterResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
 
@@ -1284,10 +1284,10 @@ protected:
 
         QJsonObject request = registration(userB_, passB_, server_.inviteCode(2));
         request["recoveryKey"] = QString::fromLatin1(QByteArray(32, '\x09').toHex());
-        client.send(MAGIC_REGISTER, request);
+        client.send(Magic::Register, request);
 
         Frame f;
-        QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+        QVERIFY(client.await(Magic::RegisterResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
         accountB_ = f.payload.value("accountId").toString();
@@ -1331,9 +1331,9 @@ protected:
             QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
         }
 
-        owner.send(MAGIC_LOGIN, { {"username", QStringLiteral("admin")}, {"password", credential} });
+        owner.send(Magic::Login, { {"username", QStringLiteral("admin")}, {"password", credential} });
         Frame login;
-        QVERIFY(owner.await(MAGIC_LOGIN_RESPONSE, &login));
+        QVERIFY(owner.await(Magic::LoginResponse, &login));
         QCOMPARE(login.status, quint8(0));
 
         // Told back, for the password checks a session makes later.
@@ -1352,23 +1352,23 @@ protected:
         owner.collect(400); owner.forget();
 
         // Nothing else works yet.
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello there")}, {"channelId", QStringLiteral("1")} });
+        owner.send(Magic::ChatSend, { {"content", QStringLiteral("hello there")}, {"channelId", QStringLiteral("1")} });
         Frame refused;
-        QVERIFY2(owner.await(MAGIC_ERROR, &refused), "the owner was allowed to chat before setting a password");
+        QVERIFY2(owner.await(Magic::Error, &refused), "the owner was allowed to chat before setting a password");
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGE_REQUIRED"));
 
         // Choosing a password clears the requirement.
-        owner.send(MAGIC_UPDATE, { {"current", credential}, {"new", sha256Hex("owner-chose-this")} });
+        owner.send(Magic::Update, { {"current", credential}, {"new", sha256Hex("owner-chose-this")} });
         Frame updated;
-        QVERIFY(owner.await(MAGIC_UPDATE_RESPONSE, &updated));
+        QVERIFY(owner.await(Magic::UpdateResponse, &updated));
         QCOMPARE(updated.status, quint8(0));
         QVERIFY(!updated.payload.value("user").toObject().value("mustChangePassword").toBool());
         ownerPass_ = sha256Hex("owner-chose-this");
         owner.collect(300); owner.forget();
 
-        owner.send(MAGIC_TYPING_START, { {"channelId", QStringLiteral("1")} });
+        owner.send(Magic::TypingStart, { {"channelId", QStringLiteral("1")} });
         for (const Frame& f : owner.collect(500))
-            QVERIFY2(!(f.magic == MAGIC_ERROR && f.payload.value("error").toString() == QLatin1String("PASSWORD_CHANGE_REQUIRED")),
+            QVERIFY2(!(f.magic == Magic::Error && f.payload.value("error").toString() == QLatin1String("PASSWORD_CHANGE_REQUIRED")),
                      "still gated after the password was set");
     }
 
@@ -1397,10 +1397,10 @@ protected:
         ops.append(QJsonObject{ {"type", "create_channel"},  {"name", "test-channel"},
                                 {"client_id", "temp-ch-1"},  {"category_id", "temp-cat-1"} });
 
-        client.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        client.send(Magic::ChannelUpdate, { {"ops", ops} });
 
         Frame f;
-        QVERIFY(client.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY(client.await(Magic::ChannelResponse, &f));
         QVERIFY2(f.payload.value("success").toBool(),
                  qPrintable(f.payload.value("error").toString()));
 
@@ -1421,13 +1421,13 @@ protected:
         };
 
         Frame creatorTree, memberTree;
-        QVERIFY2(client.await(MAGIC_CHANNEL_STRUCTURE, &creatorTree), "the creator never got the new tree");
-        QVERIFY2(member.await(MAGIC_CHANNEL_STRUCTURE, &memberTree), "a member never got the new tree");
+        QVERIFY2(client.await(Magic::ChannelStructure, &creatorTree), "the creator never got the new tree");
+        QVERIFY2(member.await(Magic::ChannelStructure, &memberTree), "a member never got the new tree");
         QVERIFY2(!keyIn(creatorTree).isEmpty(), "the new channel came without its key");
         QCOMPARE(keyIn(memberTree), keyIn(creatorTree));
 
         for (const Frame& f : stranger.collect(1000))
-            QVERIFY2(f.magic != MAGIC_CHANNEL_STRUCTURE, "channel keys went to a connection that never logged in");
+            QVERIFY2(f.magic != Magic::ChannelStructure, "channel keys went to a connection that never logged in");
     }
 
     void chatMessageReachesTheOtherClient() {
@@ -1441,11 +1441,11 @@ protected:
         a.collect(400); a.forget();
         b.collect(400); b.forget();
 
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("hello from the test")},
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("hello from the test")},
                                   {"channelId", channelId_} });
 
         Frame relayed;
-        QVERIFY2(b.await(MAGIC_CHAT_MESSAGE, &relayed), "the message never reached the other client");
+        QVERIFY2(b.await(Magic::ChatMessage, &relayed), "the message never reached the other client");
 
         const QJsonObject msg = relayed.payload.value("message").toObject();
         QCOMPARE(msg.value("channelId").toString(), channelId_);

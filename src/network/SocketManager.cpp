@@ -194,7 +194,7 @@ void SocketManager::beginConnection(
         secureLayer = new SecureLayer();
     } catch (const std::exception& e) {
         qWarning() << "SecureLayer creation failed:" << e.what();
-        messageController->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
+        messageController->processMessage("ERROR: Crypto init failed", Magic::Error);
         return;
     }
 
@@ -295,7 +295,7 @@ void SocketManager::beginConnection(
                     // this question, which carries nothing, until the answer
                     // has proved who is on the other end.
                     try {
-                        socket->write(secureLayer->sealFrame(MAGIC_SERVER_INFO_REQUEST, 0, QByteArrayLiteral("{}")));
+                        socket->write(secureLayer->sealFrame(Magic::ServerInfoRequest, 0, QByteArrayLiteral("{}")));
                     } catch (const std::exception& e) {
                         qWarning() << "Could not ask the server who it is:" << e.what();
                         disconnectFromServer();
@@ -339,7 +339,7 @@ void SocketManager::beginConnection(
 
             // The one frame that may come before the server is trusted is the
             // one that says who it is, and only once.
-            if (req.header.magic != MAGIC_SERVER_INFO || !pendingServerIdentityKey.isEmpty()) {
+            if (req.header.magic != Magic::ServerInfo || !pendingServerIdentityKey.isEmpty()) {
                 qWarning() << "Dropping the connection - the server spoke out of turn before it said who it is";
                 rxBuffer.clear();
                 disconnectFromServer();
@@ -370,17 +370,17 @@ void SocketManager::beginConnection(
                     return;
                 }
 
-                if (req.header.magic == MAGIC_LOGIN_SALT_RESPONSE) {
+                if (req.header.magic == Magic::LoginSaltResponse) {
                     signIn_.onLoginSalt(plain);
                     continue;
                 }
 
-                if (req.header.magic == MAGIC_LOGIN_RESPONSE) {
+                if (req.header.magic == Magic::LoginResponse) {
                     // Only the one answer to a sign-in this connection sent.
                     // Unasked, it could carry a wipe mark or an account for a
                     // connection that never signed in (the one that only shows
                     // the registration form, say) and be acted on all the same.
-                    if (!awaitedAnswers_.remove(MAGIC_LOGIN_RESPONSE)) {
+                    if (!awaitedAnswers_.remove(Magic::LoginResponse)) {
                         qWarning() << "Ignoring a sign-in answer to a request this client did not make";
                         continue;
                     }
@@ -411,7 +411,7 @@ void SocketManager::beginConnection(
                 // would set up an account nobody made here.
                 // A HELLO answer may hand out the nonce a second HELLO signs; every answer,
                 // a refusal too, carries the one to sign next.
-                if (req.header.magic == MAGIC_DEVICE_HELLO_RESPONSE) {
+                if (req.header.magic == Magic::DeviceHelloResponse) {
                     helloInFlight_ = false;
                     takeDeviceNonce(QJsonDocument::fromJson(plain).object());
                 }
@@ -423,9 +423,9 @@ void SocketManager::beginConnection(
 
                 if (answersAskedOnly(req.header.magic)) setupTimer_->stop();
 
-                if (req.header.magic == MAGIC_REGISTER_RESPONSE && !signIn_.acceptRegisteredAccount(plain)) return;
+                if (req.header.magic == Magic::RegisterResponse && !signIn_.acceptRegisteredAccount(plain)) return;
 
-                if (req.header.magic == MAGIC_RECOVERY_CHALLENGE) {
+                if (req.header.magic == Magic::RecoveryChallenge) {
                     signIn_.onRecoveryChallenge(plain);
                     continue;
                 }
@@ -434,7 +434,7 @@ void SocketManager::beginConnection(
                 // (the server ends a session by closing it) and an unreachable
                 // server. Coming from it, they would show the login over a live
                 // session and clear what it holds.
-                if (req.header.magic == MAGIC_LOGOUT || req.header.magic == MAGIC_ERROR_UNREACHABLE) {
+                if (req.header.magic == Magic::Logout || req.header.magic == Magic::ErrorUnreachable) {
                     qWarning() << "Ignoring a frame only this client sends to itself";
                     continue;
                 }
@@ -484,14 +484,14 @@ void SocketManager::beginConnection(
         if (!socket) return;
 
         if (reconnectArmed_) {
-            // Not MAGIC_LOGOUT, which would send the UI back to the login screen.
+            // Not Magic::Logout, which would send the UI back to the login screen.
             scheduleReconnect();
             return;
         }
 
         messageController->processMessage(
             QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
-            MAGIC_LOGOUT
+            Magic::Logout
         );
     });
 
@@ -561,7 +561,7 @@ void SocketManager::connectionFailed(const QString& detail) {
     emit serverUnreachable("Failed to connect. Server is unreachable.");
     messageController->processMessage(
         ("Failed to connect. Server unreachable: " + detail).toUtf8(),
-        MAGIC_ERROR_UNREACHABLE
+        Magic::ErrorUnreachable
     );
 }
 
@@ -692,7 +692,7 @@ void SocketManager::sendLogout() {
 
     // Ends the session's chain of resume tokens on the server, which closes
     // the connection without an answer.
-    secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), MAGIC_LOGOUT, 0, QJsonObject());
+    secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), Magic::Logout, 0, QJsonObject());
 }
 
 void SocketManager::onLoginSucceeded() {
@@ -723,7 +723,7 @@ void SocketManager::scheduleReconnect() {
         disarmReconnect();
         messageController->processMessage(
             QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
-            MAGIC_LOGOUT
+            Magic::Logout
         );
         emit reconnectAbandoned();
         return;
@@ -768,7 +768,7 @@ void SocketManager::onReconnectLoginFailed(const QString& error) {
     teardownSocket();
     messageController->processMessage(
         QApplication::translate("MessageController", "label.logoutMessage").toUtf8(),
-        MAGIC_LOGOUT
+        Magic::Logout
     );
     emit reconnectRefused();
 }
@@ -806,12 +806,12 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
     return true;
 }
 
-bool SocketManager::answersAskedOnly(quint32 magic) {
-    return magic == MAGIC_REGISTER_RESPONSE || magic == MAGIC_RECOVERY_RESPONSE
-        || magic == MAGIC_BACKUP_RECOVERY_RESPONSE || magic == MAGIC_BACKUP_REGENERATE_RESPONSE
-        || magic == MAGIC_RECOVERY_PROVISION_RESPONSE || magic == MAGIC_APOPTOSIS_SET_RESPONSE
-        || magic == MAGIC_APOPTOSIS_REMOVE_RESPONSE || magic == MAGIC_BACKUP_CODE_OPEN_RESPONSE
-        || magic == MAGIC_CODE_WRAPS_SET_RESPONSE || magic == MAGIC_KEYRING_SET_RESPONSE;
+bool SocketManager::answersAskedOnly(Magic magic) {
+    return magic == Magic::RegisterResponse || magic == Magic::RecoveryResponse
+        || magic == Magic::BackupRecoveryResponse || magic == Magic::BackupRegenerateResponse
+        || magic == Magic::RecoveryProvisionResponse || magic == Magic::ApoptosisSetResponse
+        || magic == Magic::ApoptosisRemoveResponse || magic == Magic::BackupCodeOpenResponse
+        || magic == Magic::CodeWrapsSetResponse || magic == Magic::KeyringSetResponse;
 }
 
 void SocketManager::endBeforeSession(const QString& why, bool permanent) {
@@ -831,7 +831,7 @@ void SocketManager::endBeforeSession(const QString& why, bool permanent) {
     disconnectFromServer();
     if (wasSession)
         messageController->processMessage(
-            QApplication::translate("MessageController", "label.logoutMessage").toUtf8(), MAGIC_LOGOUT);
+            QApplication::translate("MessageController", "label.logoutMessage").toUtf8(), Magic::Logout);
     if (!why.isEmpty()) emit serverUnreachable(why);
 }
 
@@ -904,14 +904,14 @@ void SocketManager::teardownSocket() {
     rxBuffer.clear();
 }
 
-void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody, quint8 /*layerFlags*/) {
+void SocketManager::sendSecureRequest(Magic magic, const QByteArray& plainBody, quint8 /*layerFlags*/) {
     if (!isConnected()) {
         // The one place a refused send is reported. Every caller used to check
         // as well, so the user saw the same failure twice.
         qWarning().nospace()
             << "Refusing to send magic 0x" << Qt::hex << magic << Qt::dec
             << ": socket is " << (socket ? "not connected" : "gone");
-        messageController->processMessage("ERROR: Not connected to the server", MAGIC_ERROR);
+        messageController->processMessage("ERROR: Not connected to the server", Magic::Error);
         return;
     }
 
@@ -929,7 +929,7 @@ void SocketManager::sendSecureRequest(quint32 magic, const QByteArray& plainBody
     secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, doc.object());
 }
 
-bool SocketManager::sendRequest(quint32 magic, const QJsonObject& body) {
+bool SocketManager::sendRequest(Magic magic, const QJsonObject& body) {
     if (!canSend()) return false;
     return secureLayer->sendSecure(static_cast<SocketType>(socket->socketDescriptor()), magic, 0, body);
 }
@@ -952,7 +952,7 @@ void SocketManager::sendMessage(const Message& msg, const QStringList& attachmen
     QJsonObject body = wireMsg.toJsonObject();
     if (!attachmentIds.isEmpty()) body["attachments"] = QJsonArray::fromStringList(attachmentIds);
     if (!forward.isEmpty()) body["forward"] = forward;
-    sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::ChatSend, QJsonDocument(body).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendUpdateProfile(
@@ -987,10 +987,10 @@ void SocketManager::sendUpdateProfile(
     if (!bannerBase64.isEmpty()) obj["banner"] = bannerBase64;
     if (clearBanner) obj["clearBanner"] = true;
     if (clearAvatar) obj["clearAvatar"] = true;
-    sendSecureRequest(MAGIC_UPDATE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::Update, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-bool SocketManager::queueFrame(quint32 magic, const QByteArray& body) {
+bool SocketManager::queueFrame(Magic magic, const QByteArray& body) {
     if (pendingFrames_.size() >= kMaxPendingFrames || pendingFrameBytes_ + body.size() > kMaxPendingBytes) return false;
     pendingFrames_.append({magic, body, connectionGeneration_});
     pendingFrameBytes_ += body.size();
@@ -1043,18 +1043,18 @@ bool SocketManager::isConnected() const {
     return socket && socket->state() == QTcpSocket::ConnectedState;
 }
 
-void SocketManager::sendPlexusRequest(quint32 magic, const QJsonObject& body) {
+void SocketManager::sendPlexusRequest(Magic magic, const QJsonObject& body) {
     if (!isConnected()) return;
 
     // Only the page's own requests: never a link frame, which only a server sends to a server.
     switch (magic) {
-        case MAGIC_PLEXUS_LINKS_FETCH:
-        case MAGIC_PLEXUS_LINK_ADD:
-        case MAGIC_PLEXUS_LINK_REMOVE:
-        case MAGIC_PLEXUS_LINK_PAUSE:
-        case MAGIC_PLEXUS_LINK_APPROVE:
-        case MAGIC_PLEXUS_SERVER_BLOCK:
-        case MAGIC_PLEXUS_USER_BLOCK:
+        case Magic::PlexusLinksFetch:
+        case Magic::PlexusLinkAdd:
+        case Magic::PlexusLinkRemove:
+        case Magic::PlexusLinkPause:
+        case Magic::PlexusLinkApprove:
+        case Magic::PlexusServerBlock:
+        case Magic::PlexusUserBlock:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             break;
         default:
@@ -1062,41 +1062,41 @@ void SocketManager::sendPlexusRequest(quint32 magic, const QJsonObject& body) {
     }
 }
 
-bool SocketManager::sendHubRequest(quint32 magic, const QJsonObject& body) {
+bool SocketManager::sendHubRequest(Magic magic, const QJsonObject& body) {
     if (!isConnected()) return false;
 
     // Only what a client asks of its own server about hubs; the links' kinds are a server's alone.
     switch (magic) {
-        case MAGIC_HUB_LIST:
-        case MAGIC_HUB_JOIN:
-        case MAGIC_HUB_LEAVE:
-        case MAGIC_HUB_HISTORY:
-        case MAGIC_HUB_MEMBERS:
-        case MAGIC_HUB_OP:
-        case MAGIC_HUB_UNSEND:
-        case MAGIC_HUB_AVATAR:
-        case MAGIC_HUB_ADMIN_FETCH:
-        case MAGIC_HUB_NEW:
-        case MAGIC_HUB_INVITE:
-        case MAGIC_HUB_ANSWER:
-        case MAGIC_HUB_WITHDRAW:
-        case MAGIC_HUB_REMOVE_SERVER:
-        case MAGIC_HUB_CLOSE:
-        case MAGIC_HUB_MAY_JOIN:
-        case MAGIC_HUB_CHANNEL:
-        case MAGIC_HUB_PINS:          // protocol 65
-        case MAGIC_HUB_THREADS:
-        case MAGIC_HUB_ROLES:
-        case MAGIC_HUB_ADMIN_ROLE:
-        case MAGIC_HUB_SEARCH:        // protocol 66
-        case MAGIC_HUB_CALL_TICKET:   // protocol 67
-        case MAGIC_HUB_CALL_JOINED:
-        case MAGIC_HUB_CALL_LEAVE:
-        case MAGIC_HUB_CALL_SET:
-        case MAGIC_HUB_CALL_MODERATE:
-        case MAGIC_HUB_CALL_LIST:
-        case MAGIC_HUB_ADMIN_MOVE:    // protocol 68
-        case MAGIC_HUB_ADMIN_MOVE_ANSWER:
+        case Magic::HubList:
+        case Magic::HubJoin:
+        case Magic::HubLeave:
+        case Magic::HubHistory:
+        case Magic::HubMembers:
+        case Magic::HubOp:
+        case Magic::HubUnsend:
+        case Magic::HubAvatar:
+        case Magic::HubAdminFetch:
+        case Magic::HubNew:
+        case Magic::HubInvite:
+        case Magic::HubAnswer:
+        case Magic::HubWithdraw:
+        case Magic::HubRemoveServer:
+        case Magic::HubClose:
+        case Magic::HubMayJoin:
+        case Magic::HubChannel:
+        case Magic::HubPins:          // protocol 65
+        case Magic::HubThreads:
+        case Magic::HubRoles:
+        case Magic::HubAdminRole:
+        case Magic::HubSearch:        // protocol 66
+        case Magic::HubCallTicket:   // protocol 67
+        case Magic::HubCallJoined:
+        case Magic::HubCallLeave:
+        case Magic::HubCallSet:
+        case Magic::HubCallModerate:
+        case Magic::HubCallList:
+        case Magic::HubAdminMove:    // protocol 68
+        case Magic::HubAdminMoveAnswer:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             return true;
         default:
@@ -1127,7 +1127,7 @@ void SocketManager::uploadDmIdentityKeys(const QString& dhPublicKeyHex, const QB
     obj["publicKey"] = dhPublicKeyHex;
     obj["signPublicKey"] = QString::fromLatin1(signPublicKey.toBase64());
     if (reset) obj["reset"] = true;
-    sendSecureRequest(MAGIC_DM_KEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DmKeyUpload, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 // --- Linked devices ---
@@ -1155,7 +1155,7 @@ bool SocketManager::sendDeviceHello(const QString& deviceId, const QByteArray& d
         {"devicePub", QString::fromLatin1(devicePublicKey.toBase64())},
         {"signature", QString::fromLatin1(signature.toBase64())},
     };
-    sendSecureRequest(MAGIC_DEVICE_HELLO, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DeviceHello, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
@@ -1164,26 +1164,26 @@ void SocketManager::sendDeviceListPublish(const QJsonObject& list, const QString
     QJsonObject obj = list;
     if (!removed.isEmpty()) obj["removed"] = QJsonArray::fromStringList(removed);
     if (!admit.isEmpty()) obj["admit"] = QString::fromLatin1(admit.toBase64());
-    sendSecureRequest(MAGIC_DEVICE_LIST_PUBLISH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DeviceListPublish, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 bool SocketManager::requestDeviceList(const QString& peerKey) {
     if (!canSend() || !loggedIn_) return false;
     QJsonObject obj;
     if (!addressFetch(obj, peerKey)) return false;
-    sendSecureRequest(MAGIC_DEVICE_LIST_FETCH, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DeviceListFetch, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
 void SocketManager::sendLinkWait(const QString& sid, const QString& platform) {
     if (!canSend() || !loggedIn_) return;
-    sendSecureRequest(MAGIC_LINK_WAIT, QJsonDocument(QJsonObject{ {"sid", sid}, {"platform", platform} })
+    sendSecureRequest(Magic::LinkWait, QJsonDocument(QJsonObject{ {"sid", sid}, {"platform", platform} })
                                            .toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendLinkJoin() {
     if (!canSend() || !loggedIn_) return;
-    sendSecureRequest(MAGIC_LINK_JOIN, QByteArrayLiteral("{}"));
+    sendSecureRequest(Magic::LinkJoin, QByteArrayLiteral("{}"));
 }
 
 void SocketManager::sendLinkMessage(const QByteArray& payload, int ack) {
@@ -1191,25 +1191,25 @@ void SocketManager::sendLinkMessage(const QByteArray& payload, int ack) {
     QJsonObject obj;
     if (!payload.isEmpty()) obj["payload"] = QString::fromLatin1(payload.toBase64());
     if (ack > 0) obj["ack"] = ack;
-    sendSecureRequest(MAGIC_LINK_MSG, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::LinkMsg, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendLinkEnd(const QString& reason) {
     if (!canSend() || !loggedIn_) return;
     QJsonObject obj;
     if (!reason.isEmpty()) obj["reason"] = reason;
-    sendSecureRequest(MAGIC_LINK_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::LinkEnd, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
-bool SocketManager::sendSyncFrame(quint32 magic, const QJsonObject& obj) {
-    if (magic < MAGIC_SYNC_APPEND || magic > MAGIC_SYNC_PEER_END) return false;
+bool SocketManager::sendSyncFrame(Magic magic, const QJsonObject& obj) {
+    if (magic < Magic::SyncAppend || magic > Magic::SyncPeerEnd) return false;
     if (!canSend() || !loggedIn_) return false;
     sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
-bool SocketManager::sendKeyLogFrame(quint32 magic, const QJsonObject& obj) {
-    if (magic != MAGIC_KEYLOG_HEAD && magic != MAGIC_KEYLOG_CONSISTENCY) return false;
+bool SocketManager::sendKeyLogFrame(Magic magic, const QJsonObject& obj) {
+    if (magic != Magic::KeylogHead && magic != Magic::KeylogConsistency) return false;
     if (!canSend() || !loggedIn_) return false;
     sendSecureRequest(magic, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
@@ -1242,14 +1242,14 @@ void SocketManager::uploadPrekeys(const PrekeyService::SignedPrekey& spk,
     obj["spk"]  = spkObj;
     obj["opks"] = opkArr;
     if (replace) obj["replace"] = true;
-    sendSecureRequest(MAGIC_PREKEY_UPLOAD, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::PrekeyUpload, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::requestPrekeyBundle(const QString& peerKey) {
     if (!isConnected()) return;
     QJsonObject obj;
     if (!addressFetch(obj, peerKey)) return;
-    sendSecureRequest(MAGIC_PREKEY_BUNDLE_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::PrekeyBundleRequest, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 // SocketManager.cpp
@@ -1257,7 +1257,7 @@ void SocketManager::requestDmIdentity(const QString& peerKey) {
     if (!isConnected()) return;
     QJsonObject obj;
     if (!addressFetch(obj, peerKey)) return;
-    sendSecureRequest(MAGIC_DM_IDENTITY_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DmIdentityRequest, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::requestAvatars(const QStringList& hashes) {
@@ -1272,7 +1272,7 @@ void SocketManager::requestAvatars(const QStringList& hashes) {
 
         QJsonObject obj;
         obj["hashes"] = batch;
-        sendSecureRequest(MAGIC_AVATAR_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        sendSecureRequest(Magic::AvatarRequest, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     }
 }
 
@@ -1323,20 +1323,20 @@ bool SocketManager::sendDmEnvelope(const QJsonObject& envelope, bool edit) {
     QJsonObject frame = envelope;
     if (!addressTo(frame, envelope.value("toUserId").toString())) return false;
     if (peer::isRemote(envelope.value("toUserId").toString()) && !controller::dmwire::isSendId(frame.value("sendId").toString())) return false;
-    sendSecureRequest(edit ? MAGIC_DM_MESSAGE_EDIT : MAGIC_DM_MESSAGE_SEND,
+    sendSecureRequest(edit ? Magic::DmMessageEdit : Magic::DmMessageSend,
                       QJsonDocument(frame).toJson(QJsonDocument::Compact));
     return true;
 }
 
-bool SocketManager::sendPlexusDmFrame(quint32 magic, const QJsonObject& body) {
+bool SocketManager::sendPlexusDmFrame(Magic magic, const QJsonObject& body) {
     if (!canSend() || !loggedIn_) return false;
 
     // Only a member's own Plexus DM frames: what a server says to a server never goes from here.
     switch (magic) {
-        case MAGIC_PLEXUS_PEERS_FETCH:
-        case MAGIC_PLEXUS_DM_LOOKUP:
-        case MAGIC_PLEXUS_REQUESTS_SET:
-        case MAGIC_PLEXUS_PROFILES_FETCH:
+        case Magic::PlexusPeersFetch:
+        case Magic::PlexusDmLookup:
+        case Magic::PlexusRequestsSet:
+        case Magic::PlexusProfilesFetch:
             sendSecureRequest(magic, QJsonDocument(body).toJson(QJsonDocument::Compact));
             return true;
         default:
@@ -1360,7 +1360,7 @@ bool SocketManager::sendDmRequest(const QString& toUserId, const QString& toDevi
     obj["spkKeyId"]           = QString::number(spkKeyId);
     if (hasOpk) obj["opkKeyId"] = QString::number(opkKeyId);
     obj["ephemeral"]          = ephemeral;
-    sendSecureRequest(MAGIC_DM_REQUEST, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DmRequest, QJsonDocument(obj).toJson(QJsonDocument::Compact));
     return true;
 }
 
@@ -1369,7 +1369,7 @@ void SocketManager::sendDmRequestAccept(const QString& toUserId, const QString& 
     QJsonObject obj;
     if (!addressTo(obj, toUserId)) return;
     obj["toDeviceId"] = toDeviceId;
-    sendSecureRequest(MAGIC_DM_REQUEST_ACCEPT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DmRequestAccept, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& toDeviceId, const QString& reason) {
@@ -1378,7 +1378,7 @@ void SocketManager::sendDmRequestReject(const QString& toUserId, const QString& 
     if (!addressTo(obj, toUserId)) return;
     obj["toDeviceId"] = toDeviceId;
     if (!reason.isEmpty()) obj["reason"] = reason;
-    sendSecureRequest(MAGIC_DM_REQUEST_REJECT, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DmRequestReject, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendBlockSet(const QString& peerKey, bool blocked) {
@@ -1391,13 +1391,13 @@ void SocketManager::sendBlockSet(const QString& peerKey, bool blocked) {
         qWarning() << "Block: not sent - no server is known for" << peerKey;
         return;
     }
-    sendSecureRequest(MAGIC_BLOCK_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::BlockSet, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void SocketManager::sendDmSessionEnd(const QString& toUserId) {
     if (!isConnected()) return;
     QJsonObject obj;
     if (!addressTo(obj, toUserId)) return;
-    sendSecureRequest(MAGIC_DM_SESSION_END, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    sendSecureRequest(Magic::DmSessionEnd, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 

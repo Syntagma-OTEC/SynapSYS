@@ -38,6 +38,7 @@
 #include "src/vault/AccountKeys.h"
 #include "src/vault/CodeWraps.h"
 #include "src/crypto/DeviceList.h"
+#include "src/shared/SecureProtocol.h"
 
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
@@ -153,7 +154,7 @@ signals:
 
 private:
     /** @brief Answers to the list fetch, its publication, and the LIST_CHANGED push. */
-    void onDeviceFrame(quint32 magic, const QJsonObject& obj);
+    void onDeviceFrame(Magic magic, const QJsonObject& obj);
 
     /** @brief The codes were made anew: the new pair they wrap is kept. */
     void installNext();

@@ -57,6 +57,8 @@
 #include "src/vault/CodeWraps.h"
 #include "src/crypto/DeviceList.h"
 
+enum class Magic : quint32;
+
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 
@@ -185,7 +187,7 @@ private:
 
     void onRecoveryAnswered(const QJsonObject& answer);
     void onCodeOpened(const QJsonObject& answer);
-    void onDeviceFrame(quint32 magic, const QJsonObject& obj);
+    void onDeviceFrame(Magic magic, const QJsonObject& obj);
 
     /** @brief The code opens CK, CK the keyring: on a worker. */
     void unwrap(const network::CodeWraps::Opening& opening, const QString& code);

@@ -35,9 +35,9 @@ private:
         if (!client.open(server_.port(), &error)) return QStringLiteral("no connection: ") + error;
         QJsonObject body{ {"username", user}, {"password", pass} };
         for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) body.insert(it.key(), it.value());
-        client.send(MAGIC_LOGIN, body);
+        client.send(Magic::Login, body);
         Frame f;
-        if (!client.await(MAGIC_LOGIN_RESPONSE, &f)) return QStringLiteral("no answer");
+        if (!client.await(Magic::LoginResponse, &f)) return QStringLiteral("no answer");
         return f.status == 0 ? QStringLiteral("success") : f.payload.value("error").toString();
     }
 
@@ -115,17 +115,17 @@ private slots:
         ProtocolClient b;
         Frame f;
         QVERIFY(b.open(server_.port(), nullptr));
-        b.send(MAGIC_LOGIN_SALT, { {"username", userB_} });
+        b.send(Magic::LoginSalt, { {"username", userB_} });
         Frame salt;
-        QVERIFY(b.await(MAGIC_LOGIN_SALT_RESPONSE, &salt));
+        QVERIFY(b.await(Magic::LoginSaltResponse, &salt));
         const QJsonObject pow = salt.payload.value("pow").toObject();
         QJsonObject body{ {"username", userB_}, {"password", newCredential}, {"legacy", oldCredential} };
         if (!pow.isEmpty()) {
             body["pow"] = QString::fromLatin1(synapsys::auth::solvePow(
                 QByteArray::fromBase64(pow.value("challenge").toString().toLatin1()), pow.value("bits").toInt()).toBase64());
         }
-        b.send(MAGIC_LOGIN, body);
-        QVERIFY(b.await(MAGIC_LOGIN_RESPONSE, &f));
+        b.send(Magic::Login, body);
+        QVERIFY(b.await(Magic::LoginResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("legacyCredential").toBool(true), false);
         QVERIFY(storedPassword(idB_).startsWith(QLatin1String("k1:")));
@@ -150,25 +150,25 @@ private slots:
         // The salt says how much; solved, the login goes through.
         ProtocolClient a;
         QVERIFY(a.open(server_.port(), nullptr));
-        a.send(MAGIC_LOGIN_SALT, { {"username", userA_} });
+        a.send(Magic::LoginSalt, { {"username", userA_} });
         Frame salt;
-        QVERIFY(a.await(MAGIC_LOGIN_SALT_RESPONSE, &salt));
+        QVERIFY(a.await(Magic::LoginSaltResponse, &salt));
         const QJsonObject pow = salt.payload.value("pow").toObject();
         const int bits = pow.value("bits").toInt();
         QVERIFY2(bits >= 16 && bits <= synapsys::auth::kMaxPowBits, qPrintable(QString::number(bits)));
         const QByteArray challenge = QByteArray::fromBase64(pow.value("challenge").toString().toLatin1());
 
         // A wrong answer is refused, and spends the challenge.
-        a.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_}, {"pow", QString::fromLatin1(QByteArray(8, '\0').toBase64())} });
+        a.send(Magic::Login, { {"username", userA_}, {"password", passA_}, {"pow", QString::fromLatin1(QByteArray(8, '\0').toBase64())} });
         Frame f;
-        QVERIFY(a.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(a.await(Magic::LoginResponse, &f));
         if (synapsys::auth::powZeroBits(challenge, QByteArray(8, '\0')) < bits)
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("POW_REQUIRED"));
 
         // A right answer to a challenge already spent is no answer either.
         const QByteArray solved = synapsys::auth::solvePow(challenge, bits);
-        a.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_}, {"pow", QString::fromLatin1(solved.toBase64())} });
-        QVERIFY(a.await(MAGIC_LOGIN_RESPONSE, &f));
+        a.send(Magic::Login, { {"username", userA_}, {"password", passA_}, {"pow", QString::fromLatin1(solved.toBase64())} });
+        QVERIFY(a.await(Magic::LoginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("POW_REQUIRED"));
 
         ProtocolClient b;
@@ -209,9 +209,9 @@ private slots:
         const QString newCredential = randomHexKey();
         ProtocolClient recovering;
         QVERIFY(recovering.open(server_.port(), nullptr));
-        recovering.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountA_}, {"verifier", verifiersA_.first()},
+        recovering.send(Magic::BackupRecovery, { {"accountId", accountA_}, {"verifier", verifiersA_.first()},
                                                  {"newPassword", newCredential}, {"newSalt", synapsys::auth::newLoginSalt()} });
-        QVERIFY(recovering.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(recovering.await(Magic::BackupRecoveryResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QVERIFY(storedPassword(idA_).startsWith(QLatin1String("k1:")));
 

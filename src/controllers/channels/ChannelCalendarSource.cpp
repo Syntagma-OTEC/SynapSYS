@@ -184,7 +184,7 @@ void ChannelCalendarSource::connectSignals() {
     connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
         if (isOpen()) requestSpan();
         if (isOpen() && !open_.eventId.isEmpty())
-            context_.send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
+            context_.send(Magic::EventGet, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
         checkReminders();
     });
 }
@@ -234,18 +234,18 @@ void ChannelCalendarSource::requestSpan() {
 
     const auto [from, to] = CalendarView::spanMs(calendar_->mode(), calendar_->anchor());
     asked_ = channel_ + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to);
-    context_.send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", channel_}, {"from", from}, {"to", to} });
+    context_.send(Magic::EventList, QJsonObject{ {"channelId", channel_}, {"from", from}, {"to", to} });
 }
 
 // --- What the server says ------------------------------------------------------------
 
-void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
+void ChannelCalendarSource::handleFrame(Magic magic, const QJsonObject& obj) {
     if (!context_.page) return;
     const bool ok = obj["status"].toString() == QLatin1String("success");
     const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
 
     switch (magic) {
-        case MAGIC_EVENT_LIST_RESPONSE: {
+        case Magic::EventListResponse: {
             const QString answered = obj["channelId"].toString() + QLatin1Char('|') + QString::number(obj["from"].toInteger())
                                    + QLatin1Char('|') + QString::number(obj["to"].toInteger());
             if (ok && import_.probing && import_.pending.contains(answered)) probeAnswered(obj);
@@ -255,7 +255,7 @@ void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         }
 
-        case MAGIC_EVENT_THREAD_RESPONSE: {
+        case Magic::EventThreadResponse: {
             // Its discussion, started or found: opened beside the calendar, if the event is still the one open.
             if (!ok) {
                 context_.prompts->warn(text("messageBox.calendarFailed.title"), error);
@@ -266,7 +266,7 @@ void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         }
 
-        case MAGIC_EVENT_GET_RESPONSE: {
+        case Magic::EventGetResponse: {
             const QJsonObject event = obj["event"].toObject();
             if (!ok) {
                 if (obj["eventId"].toString() != open_.eventId) break;
@@ -321,7 +321,7 @@ void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         }
 
-        case MAGIC_EVENT_CREATE_RESPONSE:
+        case Magic::EventCreateResponse:
             // An event of an import being made is answered to it, not to the person.
             // (A refusal for asking too often names no channel.)
             if (import_.running && import_.waiting
@@ -332,22 +332,22 @@ void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
             if (!ok) context_.prompts->warn(text("messageBox.calendarFailed.title"), error);
             break;
 
-        case MAGIC_EVENT_EDIT_RESPONSE:
-        case MAGIC_EVENT_DELETE_RESPONSE:
+        case Magic::EventEditResponse:
+        case Magic::EventDeleteResponse:
             if (!ok) context_.prompts->warn(text("messageBox.calendarFailed.title"), error);
             break;
 
-        case MAGIC_EVENT_RSVP_RESPONSE:
+        case Magic::EventRsvpResponse:
             if (!ok) {
                 context_.prompts->warn(text("messageBox.calendarFailed.title"), error);
                 break;
             }
             // This account's answers, as now kept.
             if (obj["eventId"].toString() == open_.eventId && obj["occurrence"].toInteger() == open_.occurrence)
-                context_.send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
+                context_.send(Magic::EventGet, QJsonObject{ {"eventId", open_.eventId}, {"occurrence", open_.occurrence} });
             break;
 
-        case MAGIC_EVENT_ANSWERS_RESPONSE: {
+        case Magic::EventAnswersResponse: {
             if (!answersDialog_) break;
             if (!ok) {
                 context_.prompts->warn(text("messageBox.calendarFailed.title"), error);
@@ -389,7 +389,7 @@ void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
             break;
         }
 
-        case MAGIC_EVENT_UPDATE:
+        case Magic::EventUpdate:
             applyUpdate(obj);
             break;
         default:
@@ -474,7 +474,7 @@ void ChannelCalendarSource::applyUpdate(const QJsonObject& update) {
             calendar_->select(QString(), 0);
             return;
         }
-        context_.send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", id}, {"occurrence", open_.occurrence} });
+        context_.send(Magic::EventGet, QJsonObject{ {"eventId", id}, {"occurrence", open_.occurrence} });
         return;
     }
 
@@ -569,7 +569,7 @@ void ChannelCalendarSource::opened(const QString& eventId, qint64 occurrence) {
         for (int i = 0; i < 3; ++i) open_.counts[i] = counts.value(i);
         open_.mine = mine_.value(CalendarView::occurrenceKey(eventId, occurrence));
     }
-    context_.send(MAGIC_EVENT_GET, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence} });
+    context_.send(Magic::EventGet, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence} });
 }
 
 bool ChannelCalendarSource::fillPanel(const QString& eventId, qint64, EventPanel::Data& d) const {
@@ -680,7 +680,7 @@ void ChannelCalendarSource::answer(const QString& status, bool askAgain) {
     bool specOk = false;
     const cards::FormSpec spec = cards::FormSpec::fromJson(it->info.spec, &specOk);
     if (!coming || !specOk || spec.questions.isEmpty()) {
-        context_.send(MAGIC_EVENT_RSVP, request);
+        context_.send(Magic::EventRsvp, request);
         return;
     }
 
@@ -688,7 +688,7 @@ void ChannelCalendarSource::answer(const QString& status, bool askAgain) {
     const bool answered = open_.mine == QLatin1String("going") || open_.mine == QLatin1String("maybe");
     if (answered && !askAgain) {
         request["answers"] = open_.myAnswers;
-        context_.send(MAGIC_EVENT_RSVP, request);
+        context_.send(Magic::EventRsvp, request);
         return;
     }
 
@@ -718,7 +718,7 @@ void ChannelCalendarSource::answer(const QString& status, bool askAgain) {
             answers.append(a);
         }
         request["answers"] = answers;
-        context_.send(MAGIC_EVENT_RSVP, request);
+        context_.send(Magic::EventRsvp, request);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -747,10 +747,10 @@ void ChannelCalendarSource::readAnswers() {
     connect(dialog, &FormAnswersDialog::moreWanted, this, [this, eventId, occurrence] {
         if (!answersMore_ || eventId != open_.eventId || occurrence != open_.occurrence) return;
         answersMore_ = false;   // until this page is here
-        context_.send(MAGIC_EVENT_ANSWERS, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence}, {"offset", answersOffset_} });
+        context_.send(Magic::EventAnswers, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence}, {"offset", answersOffset_} });
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
-    context_.send(MAGIC_EVENT_ANSWERS, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence}, {"offset", 0} });
+    context_.send(Magic::EventAnswers, QJsonObject{ {"eventId", eventId}, {"occurrence", occurrence}, {"offset", 0} });
 }
 
 // --- Writing events ----------------------------------------------------------------
@@ -844,7 +844,7 @@ void ChannelCalendarSource::openNewEvent(const QString& channelId, const EventDi
             context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
         }
-        context_.send(MAGIC_EVENT_CREATE, request);
+        context_.send(Magic::EventCreate, request);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -894,7 +894,7 @@ void ChannelCalendarSource::editOpen() {
             return;
         }
 
-        context_.send(MAGIC_EVENT_EDIT, request);
+        context_.send(Magic::EventEdit, request);
     });
 
     synapsys::ui::Overlay::open(dialog, context_.page->window());
@@ -927,7 +927,7 @@ QPair<QString, QString> ChannelCalendarSource::deleteQuestion(const QString& eve
 }
 
 void ChannelCalendarSource::remove(const QString& eventId) {
-    context_.send(MAGIC_EVENT_DELETE, QJsonObject{ {"eventId", eventId} });
+    context_.send(Magic::EventDelete, QJsonObject{ {"eventId", eventId} });
 }
 
 void ChannelCalendarSource::openEvent(const QString& channelId, const QString& eventId, qint64 occurrence) {
@@ -1171,7 +1171,7 @@ void ChannelCalendarSource::importPath(const QString& path) {
 
         const QString key = import_.channel + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to);
         import_.pending.insert(key);
-        context_.send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", import_.channel}, {"from", from}, {"to", to} });
+        context_.send(Magic::EventList, QJsonObject{ {"channelId", import_.channel}, {"from", from}, {"to", to} });
     }
 
     import_.probing = true;
@@ -1307,7 +1307,7 @@ void ChannelCalendarSource::importStep() {
     import_.waiting = true;
     if (isOpen() && import_.channel == channel_)
         context_.page->channelBar()->setNote(text("label.icsProgress").arg(import_.next + 1).arg(import_.queue.size()));
-    context_.send(MAGIC_EVENT_CREATE, request);
+    context_.send(Magic::EventCreate, request);
 }
 
 void ChannelCalendarSource::importAnswered(const QJsonObject& answer) {
@@ -1455,7 +1455,7 @@ void ChannelCalendarSource::checkReminders() {
     const qint64 to = from + kReminderAheadMs + kDayMs;
     for (const QString& channelId : std::as_const(channels)) {
         remindersAsked_.insert(channelId + QLatin1Char('|') + QString::number(from) + QLatin1Char('|') + QString::number(to));
-        context_.send(MAGIC_EVENT_LIST, QJsonObject{ {"channelId", channelId}, {"from", from}, {"to", to} });
+        context_.send(Magic::EventList, QJsonObject{ {"channelId", channelId}, {"from", from}, {"to", to} });
     }
 }
 
@@ -1568,7 +1568,7 @@ void ChannelCalendarSource::discuss() {
         return;
     }
     const QString name = (it->title.isEmpty() ? text("label.calendarUntitled") : it->title).left(model::kThreadNameMax);
-    context_.send(MAGIC_EVENT_THREAD, QJsonObject{ {"eventId", open_.eventId}, {"name", name} });
+    context_.send(Magic::EventThread, QJsonObject{ {"eventId", open_.eventId}, {"name", name} });
 }
 
 void ChannelCalendarSource::refreshSoon(const QVector<CalendarView::Occurrence>& items) {

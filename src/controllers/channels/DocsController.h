@@ -12,6 +12,8 @@
 #include <functional>
 #include <optional>
 
+enum class Magic : quint32;
+
 class DocsExport;
 class DocsHistoryDialog;
 class QTimer;
@@ -76,8 +78,8 @@ namespace synapsys::controller {
         void placeChanged() override;
         void placeLeft() override;
 
-        /** @brief One frame of MAGIC_DOCS_*. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief One frame of Magic::Docs*. */
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief A page an export is gathering, one at a time. @return Whether the answer was only that. */
         bool takeExportPage(const QJsonObject& obj, bool ok);
@@ -86,7 +88,7 @@ namespace synapsys::controller {
         void onHoldAnswer(const QJsonObject& obj, bool ok, const QString& error);
 
         /** @brief The answer to saving the draft: the page read back as saved, or why not. */
-        void onSaveAnswer(quint32 magic, const QJsonObject& obj, bool ok, const QString& error);
+        void onSaveAnswer(Magic magic, const QJsonObject& obj, bool ok, const QString& error);
 
         void onHistoryAnswer(const QJsonObject& obj, bool ok);
         void onVersionAnswer(const QJsonObject& obj, bool ok, const QString& error);

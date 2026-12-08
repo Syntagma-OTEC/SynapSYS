@@ -34,7 +34,7 @@ public:
     /** @brief Opens the conversation a contact link's Match was for (pinned already). @return false when nothing was kept for @p peer. */
     bool openFromLink(const QString& peer);
 
-    /** @brief MAGIC_PLEXUS_DM_LOOKUP answered. */
+    /** @brief Magic::PlexusDmLookup answered. */
     void onAnswered(const QJsonObject& obj);
 
 signals:

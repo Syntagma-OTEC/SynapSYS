@@ -6,7 +6,7 @@
 #pragma once
 
 #include "ReflexUi.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 #include "src/model/Role.h"
 
 #include <QComboBox>

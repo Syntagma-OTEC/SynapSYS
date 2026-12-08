@@ -1,5 +1,6 @@
 #include "MessageMarkup.h"
 #include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 #include "TextSanitize.h"
 
 #include "src/model/Forward.h"

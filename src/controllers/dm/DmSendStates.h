@@ -51,13 +51,13 @@ public:
     /** @brief The home server queued a remote send (SEND_RESPONSE {queued, sendId}). */
     void onSendQueued(const QString& sendId);
 
-    /** @brief The home server refused a remote send outright (SEND_RESPONSE or MAGIC_ERROR naming its send id). */
+    /** @brief The home server refused a remote send outright (SEND_RESPONSE or Magic::Error naming its send id). */
     void onSendRefused(const QString& sendId, const QString& error);
 
     /** @brief A frame to a linked server's person was refused without a send id: a request carrying their first message is that message's. */
     void onPlexusRefused(const QString& peerUserId, const QString& code);
 
-    /** @brief MAGIC_PLEXUS_DM_STATUS: a remote send was delivered, expired or refused. */
+    /** @brief Magic::PlexusDmStatus: a remote send was delivered, expired or refused. */
     void onPlexusStatus(const synapsys::controller::dmwire::Status& status);
 
 signals:

@@ -20,6 +20,8 @@
 
 #include <functional>
 
+enum class Magic : quint32;
+
 class EventPanel;
 class FormAnswersDialog;
 class QTimer;
@@ -99,8 +101,8 @@ namespace synapsys::controller {
         /** @brief Asks for the span the view shows. */
         void requestSpan();
 
-        /** @brief One frame of MAGIC_EVENT_*. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief One frame of Magic::Event*. */
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief The events of the span shown, as the server sent them. */
         void showSpan(const QJsonObject& answer);

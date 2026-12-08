@@ -18,6 +18,8 @@
 
 #include <functional>
 
+enum class Magic : quint32;
+
 class QComboBox;
 class QLabel;
 class QVBoxLayout;
@@ -37,7 +39,7 @@ public:
     void setAllowed(bool allowed);
 
     /** @brief One frame of the page (HUB_ADMIN_*, NEW, INVITE, ANSWER, WITHDRAW, REMOVE_SERVER, CLOSE, MAY_JOIN, CHANNEL). */
-    void onFrame(quint32 magic, const QJsonObject& obj);
+    void onFrame(Magic magic, const QJsonObject& obj);
 
     /** @brief The connection ended: what is shown may be stale, asked for again when shown. */
     void onConnectionEnded() override;
@@ -101,7 +103,7 @@ public:
 
 signals:
     /** @brief A request of the page: SocketManager::sendHubRequest. */
-    void requestHub(quint32 magic, const QJsonObject& body);
+    void requestHub(Magic magic, const QJsonObject& body);
 
     /** @brief count() changed. */
     void countChanged(int count);
@@ -111,7 +113,7 @@ protected:
 
 private:
     void rebuild();
-    void send(quint32 magic, const QJsonObject& body);
+    void send(Magic magic, const QJsonObject& body);
 
     /** @return Whether what the server says is wanted now: the page or its count is shown. */
     bool wanted() const { return isVisible() || countWanted_; }

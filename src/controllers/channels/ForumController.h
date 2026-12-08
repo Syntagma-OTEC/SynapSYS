@@ -25,6 +25,8 @@
 #include <QStringList>
 #include <QVector>
 
+enum class Magic : quint32;
+
 class ForumPostDialog;
 class ForumPostPickDialog;
 class QMenu;
@@ -98,8 +100,8 @@ namespace synapsys::controller {
         /** @brief What may be done to @p post: open it, pin it, lock it, close it as a duplicate, merge it, delete it. */
         void postMenu(const synapsys::model::Message& post, const QPoint& globalPos, bool open);
 
-        /** @brief Another post of the forum to pick, for @p magic (MAGIC_FORUM_DUPLICATE or MAGIC_FORUM_MERGE) done to @p post. */
-        void pickPost(const synapsys::model::Message& post, quint32 magic);
+        /** @brief Another post of the forum to pick, for @p magic (Magic::ForumDuplicate or Magic::ForumMerge) done to @p post. */
+        void pickPost(const synapsys::model::Message& post, Magic magic);
 
         /** @brief A page of the forum's posts, for the picker, if it is what it asked for. */
         void pickerPage(const QJsonObject& page);
@@ -151,7 +153,7 @@ namespace synapsys::controller {
         /** @brief The picker open, the post it acts on, and what it does. */
         QPointer<ForumPostPickDialog> picker_;
         QString pickerPost_;
-        quint32 pickerMagic_ = 0;
+        Magic pickerMagic_{};
 
         /** @brief The new post's dialog while it is open, and what was typed in it before Open left it. */
         QPointer<ForumPostDialog> writing_;

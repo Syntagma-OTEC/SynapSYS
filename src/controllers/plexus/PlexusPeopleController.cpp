@@ -118,7 +118,7 @@ void PlexusPeopleController::ask(const QStringList& peers, const QHash<QString, 
         if (!server || !server->linked || !server->dm) continue;
 
         QJsonObject body{ { "server", server->fingerprint }, { "userIds", QJsonArray::fromStringList(userIds) } };
-        if (!socket_->sendPlexusDmFrame(MAGIC_PLEXUS_PROFILES_FETCH, body)) return;
+        if (!socket_->sendPlexusDmFrame(Magic::PlexusProfilesFetch, body)) return;
         for (const QString& userId : userIds) {
             const QString key = network::peer::remoteKey(tag, userId);
             asked_.insert(key, states.value(key, -1));

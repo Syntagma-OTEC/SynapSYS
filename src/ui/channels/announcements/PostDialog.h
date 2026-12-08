@@ -7,7 +7,7 @@
 #pragma once
 
 #include "src/model/Post.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 
 #include <QDateTime>
 #include <QDialog>

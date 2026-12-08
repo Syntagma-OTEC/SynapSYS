@@ -87,7 +87,7 @@ void CardController::connectSignals() {
                 answers.append(a);
             }
 
-            context_.send(MAGIC_CARD_SUBMIT, QJsonObject{ {"messageId", card.messageId}, {"answers", answers} });
+            context_.send(Magic::CardSubmit, QJsonObject{ {"messageId", card.messageId}, {"answers", answers} });
         });
 
         synapsys::ui::Overlay::open(dialog, window_);
@@ -163,7 +163,7 @@ void CardController::start(const QString& kind, quint64 channelId) {
             return;
         }
 
-        context_.send(MAGIC_CARD_CREATE, QJsonObject{ {"channelId", channel}, {"kind", kind}, {"content", content},
+        context_.send(Magic::CardCreate, QJsonObject{ {"channelId", channel}, {"kind", kind}, {"content", content},
                                              {"spec", spec}, {"closesIn", static_cast<double>(closesIn)} });
     };
 
@@ -198,7 +198,7 @@ void CardController::vote(const QModelIndex& index, int option) {
 
     QJsonArray chosen;
     for (int i : picks) chosen.append(i);
-    context_.send(MAGIC_CARD_VOTE, QJsonObject{ {"messageId", card.messageId}, {"picks", chosen} });
+    context_.send(Magic::CardVote, QJsonObject{ {"messageId", card.messageId}, {"picks", chosen} });
 }
 
 void CardController::fill(const QModelIndex& index) {
@@ -210,7 +210,7 @@ void CardController::fill(const QModelIndex& index) {
     }
 
     filling_ = card;
-    context_.send(MAGIC_CARD_MINE, QJsonObject{ {"messageId", card.messageId} });
+    context_.send(Magic::CardMine, QJsonObject{ {"messageId", card.messageId} });
 }
 
 void CardController::readAnswers(const QModelIndex& index) {
@@ -235,7 +235,7 @@ void CardController::readAnswers(const QModelIndex& index) {
 void CardController::requestAnswers() {
     if (!answers_ || answersAsked_ || reading_.messageId.isEmpty()) return;
     answersAsked_ = true;
-    context_.send(MAGIC_CARD_ANSWERS, QJsonObject{ {"messageId", reading_.messageId}, {"offset", answersShown_} });
+    context_.send(Magic::CardAnswers, QJsonObject{ {"messageId", reading_.messageId}, {"offset", answersShown_} });
 }
 
 void CardController::close(const QModelIndex& index) {
@@ -245,7 +245,7 @@ void CardController::close(const QModelIndex& index) {
     const bool poll = card.kind == cards::kPoll;
     synapsys::ui::askToConfirm(window_, poll ? text("label.closePollTitle") : text("label.closeFormTitle"),
                                poll ? text("label.closePollBody") : text("label.closeFormBody"),
-                               [this, id = card.messageId] { context_.send(MAGIC_CARD_CLOSE, QJsonObject{ {"messageId", id} }); });
+                               [this, id = card.messageId] { context_.send(Magic::CardClose, QJsonObject{ {"messageId", id} }); });
 }
 
 }

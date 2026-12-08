@@ -395,7 +395,7 @@ private slots:
      * @param magic Which.
      * @param obj Its payload.
      */
-    void onDeviceFrame(quint32 magic, const QJsonObject& obj);
+    void onDeviceFrame(Magic magic, const QJsonObject& obj);
 
 private:
     /**

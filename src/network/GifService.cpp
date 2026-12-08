@@ -27,7 +27,7 @@ GifService::GifService(SocketManager* socket, QObject* parent)
 
 QString GifService::search(const QString& query, int page) {
     const QString ref = QStringLiteral("g%1").arg(++nextRef_);
-    if (!socket_->sendRequest(MAGIC_GIF_SEARCH, { {"ref", ref}, {"q", query}, {"page", page} }))
+    if (!socket_->sendRequest(Magic::GifSearch, { {"ref", ref}, {"q", query}, {"page", page} }))
         QMetaObject::invokeMethod(this, [this, ref] { emit searchFailed(ref, QStringLiteral("DISCONNECTED")); }, Qt::QueuedConnection);
     return ref;
 }
@@ -39,7 +39,7 @@ void GifService::fetchPreviews(const QStringList& ids) {
 
     for (int i = 0; i < wanted.size(); i += kPreviewBatch) {
         const QStringList batch = wanted.mid(i, kPreviewBatch);
-        if (!socket_->sendRequest(MAGIC_GIF_MEDIA, { {"ids", QJsonArray::fromStringList(batch)}, {"full", false} })) return;
+        if (!socket_->sendRequest(Magic::GifMedia, { {"ids", QJsonArray::fromStringList(batch)}, {"full", false} })) return;
         for (const QString& id : batch) previewsPending_.insert(id);
     }
 }
@@ -47,7 +47,7 @@ void GifService::fetchPreviews(const QStringList& ids) {
 void GifService::fetchFull(const QString& id) {
     if (fullPending_.contains(id)) return;
 
-    if (!socket_->sendRequest(MAGIC_GIF_MEDIA, { {"ids", QJsonArray{ id }}, {"full", true} })) {
+    if (!socket_->sendRequest(Magic::GifMedia, { {"ids", QJsonArray{ id }}, {"full", true} })) {
         QMetaObject::invokeMethod(this, [this, id] { emit fullFailed(id, QStringLiteral("DISCONNECTED")); }, Qt::QueuedConnection);
         return;
     }
@@ -73,10 +73,10 @@ void GifService::reset() {
     for (const QString& id : full) emit fullFailed(id, QStringLiteral("DISCONNECTED"));
 }
 
-void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
+void GifService::handleFrame(Magic magic, const QJsonObject& obj) {
     const QString error = obj["error"].toString();
 
-    if (magic == MAGIC_GIF_SEARCH_RESPONSE) {
+    if (magic == Magic::GifSearchResponse) {
         const QString ref = obj["ref"].toString();
         if (!error.isEmpty()) {
             emit searchFailed(ref, error);
@@ -99,7 +99,7 @@ void GifService::handleFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_GIF_MEDIA_RESPONSE) {
+    if (magic == Magic::GifMediaResponse) {
         const QString id = obj["id"].toString();
         const bool full = obj["full"].toBool();
         const QByteArray data = QByteArray::fromBase64(obj["data"].toString().toLatin1());

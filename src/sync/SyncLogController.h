@@ -16,7 +16,7 @@
  * Writing: a store's change (told, or found by a scan every minute) becomes
  * a draft; drafts are sealed into frames one at a time (SyncWriter), each
  * linked to this device's previous entry. Reading: on a linked hello, on
- * MAGIC_SYNC_APPENDED and every five minutes, page by page; entries open on
+ * Magic::SyncAppended and every five minutes, page by page; entries open on
  * a worker and are applied in slices on this thread, never long enough to
  * stall the window. Per writing device a chain (SyncChain) says what is
  * missing; a gap shows as a banner in every kept conversation and a line in
@@ -425,7 +425,7 @@ private:
     void maybeCatchUp();
     void offerNext();
     void finishCatchUp();
-    void onPeerFrame(quint32 magic, const QJsonObject& obj);
+    void onPeerFrame(Magic magic, const QJsonObject& obj);
     void startPeer(const syncwire::Paired& paired);
     void peerPayload(PeerRun& run, const QByteArray& payload);
     void pushLacking(PeerRun& run);
@@ -435,7 +435,7 @@ private:
     void cacheEntry(const QString& device, quint64 counter, network::SyncCrypto::Kind kind, const QByteArray& plaintext);
 
     // --- Frames ---
-    void onSyncFrame(quint32 magic, const QJsonObject& obj);
+    void onSyncFrame(Magic magic, const QJsonObject& obj);
     void onRefusal(const QString& code, const QJsonObject& obj);
 
     /** @brief Runs @p work on a worker; @p done on this thread, unless stopped meanwhile. */

@@ -8,6 +8,8 @@
 
 #include <QPointer>
 
+enum class Magic : quint32;
+
 class QJsonObject;
 
 class ChatPage;
@@ -35,6 +37,6 @@ namespace synapsys::controller {
         ChannelController* channels = nullptr;
 
         /** @brief Sends @p request as @p magic when connected; dropped when not. */
-        void send(quint32 magic, const QJsonObject& request) const;
+        void send(Magic magic, const QJsonObject& request) const;
     };
 }

@@ -27,6 +27,8 @@
 
 #include <optional>
 
+enum class Magic : quint32;
+
 class SchedulingPanel;
 class QTimer;
 
@@ -56,8 +58,8 @@ namespace synapsys::controller {
         /** @brief Sends this account's times now, if any are painted and not yet sent. */
         void flushMine();
 
-        /** @brief One frame of MAGIC_SCHED_*. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief One frame of Magic::Sched*. */
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief The channel's poll as the server sent it. */
         void showPoll(const QJsonObject& answer);

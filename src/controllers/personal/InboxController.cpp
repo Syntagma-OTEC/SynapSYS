@@ -145,7 +145,7 @@ void InboxController::askCount() {
     req["pings"] = search::PingAll;
     req["skipChannelIds"] = skipped();
     req["after"] = static_cast<double>(seen);
-    socketManager_->sendSecureRequest(MAGIC_INBOX, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    socketManager_->sendSecureRequest(Magic::Inbox, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 void InboxController::onPostReminded() {
@@ -213,7 +213,7 @@ void InboxController::ask(const QString& olderThan) {
     if (!olderThan.isEmpty()) req["olderThan"] = olderThan;
     if (olderThan.isEmpty()) panel_->setLoading();
 
-    socketManager_->sendSecureRequest(MAGIC_INBOX, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    socketManager_->sendSecureRequest(Magic::Inbox, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 void InboxController::onAnswer(const QJsonObject& answer) {

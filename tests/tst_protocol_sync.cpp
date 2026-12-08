@@ -73,9 +73,9 @@ private:
 
     /** @brief One APPEND and its answer. */
     static Frame append(ProtocolClient& c, const QJsonArray& entries) {
-        c.send(MAGIC_SYNC_APPEND, { {"entries", entries} });
+        c.send(Magic::SyncAppend, { {"entries", entries} });
         Frame f;
-        if (!c.await(MAGIC_SYNC_APPEND_RESPONSE, &f, 15000)) f.payload = { {"error", "NO_ANSWER"} };
+        if (!c.await(Magic::SyncAppendResponse, &f, 15000)) f.payload = { {"error", "NO_ANSWER"} };
         return f;
     }
 
@@ -91,9 +91,9 @@ private:
     static QJsonArray readAll(ProtocolClient& c, qint64 after, Frame* last = nullptr) {
         QJsonArray all;
         for (int guard = 0; guard < 200; ++guard) {
-            c.send(MAGIC_SYNC_READ, { {"after", after}, {"max", 256} });
+            c.send(Magic::SyncRead, { {"after", after}, {"max", 256} });
             Frame f;
-            if (!c.await(MAGIC_SYNC_READ_RESPONSE, &f, 15000) || f.status != 0) break;
+            if (!c.await(Magic::SyncReadResponse, &f, 15000) || f.status != 0) break;
             if (last) *last = f;
             const QJsonArray page = f.payload.value("entries").toArray();
             for (const QJsonValue& v : page) {
@@ -106,9 +106,9 @@ private:
     }
 
     static Frame setEnabled(ProtocolClient& c, bool on) {
-        c.send(MAGIC_SYNC_SET_ENABLED, { {"enabled", on} });
+        c.send(Magic::SyncSetEnabled, { {"enabled", on} });
         Frame f;
-        c.await(MAGIC_SYNC_SET_ENABLED_RESPONSE, &f);
+        c.await(Magic::SyncSetEnabledResponse, &f);
         return f;
     }
 
@@ -138,16 +138,16 @@ private:
         QJsonObject body{ {"current", current}, {"verifiers", QJsonArray::fromStringList(verifiers)} };
         if (!wraps.isUndefined() && !wraps.isNull()) body["wraps"] = wraps;
         if (!keyring.isUndefined() && !keyring.isNull()) body["keyring"] = keyring;
-        c.send(MAGIC_BACKUP_REGENERATE, body);
+        c.send(Magic::BackupRegenerate, body);
         Frame f;
-        if (!c.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f)) f.payload = { {"error", "NO_ANSWER"} };
+        if (!c.await(Magic::BackupRegenerateResponse, &f)) f.payload = { {"error", "NO_ANSWER"} };
         return f;
     }
 
     static Frame openCode(ProtocolClient& c, const QString& verifier) {
-        c.send(MAGIC_BACKUP_CODE_OPEN, { {"verifier", verifier} });
+        c.send(Magic::BackupCodeOpen, { {"verifier", verifier} });
         Frame f;
-        if (!c.await(MAGIC_BACKUP_CODE_OPEN_RESPONSE, &f)) f.payload = { {"error", "NO_ANSWER"} };
+        if (!c.await(Magic::BackupCodeOpenResponse, &f)) f.payload = { {"error", "NO_ANSWER"} };
         return f;
     }
 
@@ -159,9 +159,9 @@ private:
 
     /** @brief The account's list as the server holds it: version and devices. */
     static bool listOf(ProtocolClient& c, const QString& userId, quint32* version, QStringList* devices) {
-        c.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", userId} });
+        c.send(Magic::DeviceListFetch, { {"userId", userId} });
         Frame f;
-        if (!c.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f) || f.status != 0) return false;
+        if (!c.await(Magic::DeviceListFetchResponse, &f) || f.status != 0) return false;
         *version = static_cast<quint32>(f.payload.value("version").toInteger());
         devices->clear();
         for (const QJsonValue& v : f.payload.value("devices").toArray()) *devices << v.toString();
@@ -189,9 +189,9 @@ private:
 
     /** @brief CODE_WRAPS_SET for the set @p verifiers, and its answer. */
     static Frame setWraps(ProtocolClient& c, const QStringList& verifiers, const QJsonArray& wraps, const QJsonObject& keyring) {
-        c.send(MAGIC_CODE_WRAPS_SET, { {"wraps", wraps}, {"keyring", keyring}, {"setId", setIdOf(verifiers)} });
+        c.send(Magic::CodeWrapsSet, { {"wraps", wraps}, {"keyring", keyring}, {"setId", setIdOf(verifiers)} });
         Frame f;
-        if (!c.await(MAGIC_CODE_WRAPS_SET_RESPONSE, &f)) f.payload = { {"error", "NO_ANSWER"} };
+        if (!c.await(Magic::CodeWrapsSetResponse, &f)) f.payload = { {"error", "NO_ANSWER"} };
         return f;
     }
 
@@ -199,9 +199,9 @@ private:
     Frame publishFrame(ProtocolClient& c, const QJsonObject& list, const QStringList& removed = {}) {
         QJsonObject body = list;
         if (!removed.isEmpty()) body["removed"] = QJsonArray::fromStringList(removed);
-        c.send(MAGIC_DEVICE_LIST_PUBLISH, body);
+        c.send(Magic::DeviceListPublish, body);
         Frame f;
-        if (!c.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f)) f.payload = { {"error", "NO_ANSWER"} };
+        if (!c.await(Magic::DeviceListPublishResponse, &f)) f.payload = { {"error", "NO_ANSWER"} };
         return f;
     }
 
@@ -211,9 +211,9 @@ private:
         QJsonObject body = list;
         body["admit"] = admit;
         if (!removed.isEmpty()) body["removed"] = QJsonArray::fromStringList(removed);
-        c.send(MAGIC_DEVICE_LIST_PUBLISH, body);
+        c.send(Magic::DeviceListPublish, body);
         Frame f;
-        if (!c.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f)) return QStringLiteral("NO_ANSWER");
+        if (!c.await(Magic::DeviceListPublishResponse, &f)) return QStringLiteral("NO_ANSWER");
         if (out) *out = f;
         return f.status == 0 ? QString() : f.payload.value("error").toString();
     }
@@ -330,13 +330,13 @@ private slots:
 
         const Frame f = append(c, { entry("i1", 1), entry("i2", 1) });
         Frame pushed;
-        QVERIFY(d.await(MAGIC_SYNC_APPENDED, &pushed, 5000));
+        QVERIFY(d.await(Magic::SyncAppended, &pushed, 5000));
         QCOMPARE(pushed.payload.value("device").toString(), c.deviceId);
         QCOMPARE(static_cast<qint64>(pushed.payload.value("seq").toDouble()), seqAt(f, 1));
 
         // The writer itself is not told.
         c.collect(1500);
-        QVERIFY(!c.sawAny(MAGIC_SYNC_APPENDED));
+        QVERIFY(!c.sawAny(Magic::SyncAppended));
     }
 
     void pinsKeepTheAccountsDmFiles() {
@@ -422,14 +422,14 @@ private slots:
         const qint64 upto = seqAt(f, 2);
 
         // One compaction at a time.
-        c.send(MAGIC_SYNC_COMPACT_BEGIN, {});
-        QVERIFY(c.await(MAGIC_SYNC_COMPACT_BEGIN_RESPONSE, &f));
+        c.send(Magic::SyncCompactBegin, {});
+        QVERIFY(c.await(Magic::SyncCompactBeginResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const QString compaction = f.payload.value("compactionId").toString();
         QCOMPARE(compaction.size(), 32);
         QCOMPARE(f.payload.value("leaseSeconds").toInt(), 600);
-        d.send(MAGIC_SYNC_COMPACT_BEGIN, {});
-        QVERIFY(d.await(MAGIC_SYNC_COMPACT_BEGIN_RESPONSE, &f));
+        d.send(Magic::SyncCompactBegin, {});
+        QVERIFY(d.await(Magic::SyncCompactBeginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BUSY"));
         QVERIFY(f.payload.value("retryAfterSeconds").toInt() > 0);
 
@@ -442,11 +442,11 @@ private slots:
         QCOMPARE(readAll(d, 0).size(), 3);
 
         // A commit that would keep nothing of the pages is refused; the right one replaces the entries.
-        c.send(MAGIC_SYNC_COMPACT_COMMIT, { {"compactionId", compaction}, {"uptoSeq", page}, {"pageSeqs", QJsonArray{ page }} });
-        QVERIFY(c.await(MAGIC_SYNC_COMPACT_COMMIT_RESPONSE, &f));
+        c.send(Magic::SyncCompactCommit, { {"compactionId", compaction}, {"uptoSeq", page}, {"pageSeqs", QJsonArray{ page }} });
+        QVERIFY(c.await(Magic::SyncCompactCommitResponse, &f));
         QVERIFY(f.status != 0);
-        c.send(MAGIC_SYNC_COMPACT_COMMIT, { {"compactionId", compaction}, {"uptoSeq", upto}, {"pageSeqs", QJsonArray{ page }} });
-        QVERIFY(c.await(MAGIC_SYNC_COMPACT_COMMIT_RESPONSE, &f));
+        c.send(Magic::SyncCompactCommit, { {"compactionId", compaction}, {"uptoSeq", upto}, {"pageSeqs", QJsonArray{ page }} });
+        QVERIFY(c.await(Magic::SyncCompactCommitResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("deleted").toInt(), 3);
 
@@ -467,8 +467,8 @@ private slots:
         QVERIFY(seqAt(f, 0) > 0);
 
         // The lease is free again.
-        d.send(MAGIC_SYNC_COMPACT_BEGIN, {});
-        QVERIFY(d.await(MAGIC_SYNC_COMPACT_BEGIN_RESPONSE, &f));
+        d.send(Magic::SyncCompactBegin, {});
+        QVERIFY(d.await(Magic::SyncCompactBeginResponse, &f));
         QCOMPARE(f.status, quint8(0));
     }
 
@@ -510,21 +510,21 @@ private slots:
         Frame f;
 
         // To a device not online: OFFLINE; to oneself: refused.
-        asker.send(MAGIC_SYNC_PEER_OFFER, { {"toDeviceId", newTestDeviceId()} });
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_OFFER_RESPONSE, &f));
+        asker.send(Magic::SyncPeerOffer, { {"toDeviceId", newTestDeviceId()} });
+        QVERIFY(asker.await(Magic::SyncPeerOfferResponse, &f));
         QVERIFY(f.status != 0);
-        asker.send(MAGIC_SYNC_PEER_OFFER, { {"toDeviceId", asker.deviceId} });
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_OFFER_RESPONSE, &f));
+        asker.send(Magic::SyncPeerOffer, { {"toDeviceId", asker.deviceId} });
+        QVERIFY(asker.await(Magic::SyncPeerOfferResponse, &f));
         QVERIFY(f.status != 0);
 
-        asker.send(MAGIC_SYNC_PEER_OFFER, { {"toDeviceId", giver.deviceId} });
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_OFFER_RESPONSE, &f));
+        asker.send(Magic::SyncPeerOffer, { {"toDeviceId", giver.deviceId} });
+        QVERIFY(asker.await(Magic::SyncPeerOfferResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const QString pair = f.payload.value("pairId").toString();
         QCOMPARE(f.payload.value("toDeviceId").toString(), giver.deviceId);
         Frame pa, pg;
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_PAIRED, &pa));
-        QVERIFY(giver.await(MAGIC_SYNC_PEER_PAIRED, &pg));
+        QVERIFY(asker.await(Magic::SyncPeerPaired, &pa));
+        QVERIFY(giver.await(Magic::SyncPeerPaired, &pg));
         QCOMPARE(pa.payload.value("role").toString(), QStringLiteral("asker"));
         QCOMPARE(pg.payload.value("role").toString(), QStringLiteral("giver"));
         QCOMPARE(pa.payload.value("pairId").toString(), pair);
@@ -532,39 +532,39 @@ private slots:
 
         // Relayed verbatim with its pair id; the acknowledgement goes back.
         const QString payload = b64(randomBlob(2000));
-        asker.send(MAGIC_SYNC_PEER_MSG, { {"pairId", pair}, {"payload", payload} });
-        QVERIFY(giver.await(MAGIC_SYNC_PEER_MSG, &f));
+        asker.send(Magic::SyncPeerMsg, { {"pairId", pair}, {"payload", payload} });
+        QVERIFY(giver.await(Magic::SyncPeerMsg, &f));
         QCOMPARE(f.payload.value("pairId").toString(), pair);
         QCOMPARE(f.payload.value("payload").toString(), payload);
-        giver.send(MAGIC_SYNC_PEER_MSG, { {"pairId", pair}, {"ack", 1} });
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_MSG, &f));
+        giver.send(Magic::SyncPeerMsg, { {"pairId", pair}, {"ack", 1} });
+        QVERIFY(asker.await(Magic::SyncPeerMsg, &f));
         QCOMPARE(f.payload.value("ack").toInt(), 1);
 
         // Eight unacknowledged are fine; a ninth ends the pair for both.
-        for (int i = 0; i < 8; ++i) giver.send(MAGIC_SYNC_PEER_MSG, { {"pairId", pair}, {"payload", b64(randomBlob(64))} });
+        for (int i = 0; i < 8; ++i) giver.send(Magic::SyncPeerMsg, { {"pairId", pair}, {"payload", b64(randomBlob(64))} });
         asker.collect(500);
-        giver.send(MAGIC_SYNC_PEER_MSG, { {"pairId", pair}, {"payload", b64(randomBlob(64))} });
-        QVERIFY(giver.await(MAGIC_SYNC_PEER_END, &f));
+        giver.send(Magic::SyncPeerMsg, { {"pairId", pair}, {"payload", b64(randomBlob(64))} });
+        QVERIFY(giver.await(Magic::SyncPeerEnd, &f));
         QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("FLOW_CONTROL"));
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_END, &f));
+        QVERIFY(asker.await(Magic::SyncPeerEnd, &f));
         QCOMPARE(f.payload.value("pairId").toString(), pair);
 
         // A new pair, ended from one side: the other is told why.
         asker.forget();
         giver.forget();
-        asker.send(MAGIC_SYNC_PEER_OFFER, { {"toDeviceId", giver.deviceId} });
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_PAIRED, &pa));
-        QVERIFY(giver.await(MAGIC_SYNC_PEER_PAIRED, &pg));
+        asker.send(Magic::SyncPeerOffer, { {"toDeviceId", giver.deviceId} });
+        QVERIFY(asker.await(Magic::SyncPeerPaired, &pa));
+        QVERIFY(giver.await(Magic::SyncPeerPaired, &pg));
         const QString second = pa.payload.value("pairId").toString();
         QVERIFY(second != pair);
-        asker.send(MAGIC_SYNC_PEER_END, { {"pairId", second}, {"reason", "DONE"} });
-        QVERIFY(giver.await(MAGIC_SYNC_PEER_END, &f));
+        asker.send(Magic::SyncPeerEnd, { {"pairId", second}, {"reason", "DONE"} });
+        QVERIFY(giver.await(Magic::SyncPeerEnd, &f));
         QCOMPARE(f.payload.value("pairId").toString(), second);
         QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("DONE"));
 
         // A payload for a pair that is over: NOT_PAIRED.
-        asker.send(MAGIC_SYNC_PEER_MSG, { {"pairId", second}, {"payload", payload} });
-        QVERIFY(asker.await(MAGIC_SYNC_PEER_END, &f));
+        asker.send(Magic::SyncPeerMsg, { {"pairId", second}, {"payload", payload} });
+        QVERIFY(asker.await(Magic::SyncPeerEnd, &f));
         QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("NOT_PAIRED"));
     }
     // --- Recovery on any device (protocol 57) ---
@@ -626,8 +626,8 @@ private slots:
         Frame h;
         Frame f = setWraps(c, freshVerifiers(), randomWraps(), randomKeyring(1));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("SET_MISMATCH"));
-        c.send(MAGIC_CODE_WRAPS_SET, { {"wraps", randomWraps()}, {"keyring", randomKeyring(1)} });
-        QVERIFY(c.await(MAGIC_CODE_WRAPS_SET_RESPONSE, &f));
+        c.send(Magic::CodeWrapsSet, { {"wraps", randomWraps()}, {"keyring", randomKeyring(1)} });
+        QVERIFY(c.await(Magic::CodeWrapsSetResponse, &f));
         QVERIFY(f.status != 0);   // no setId at all
 
         // Past the list's version + 1: VERSION_TOO_NEW, with the highest taken.
@@ -647,17 +647,17 @@ private slots:
                  QStringLiteral("DEVICE_NOT_LINKED"));
 
         // KEYRING_SET: never past the list's version + 1.
-        c.send(MAGIC_KEYRING_SET, randomKeyring(4));
-        QVERIFY(c.await(MAGIC_KEYRING_SET_RESPONSE, &f));
+        c.send(Magic::KeyringSet, randomKeyring(4));
+        QVERIFY(c.await(Magic::KeyringSetResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("VERSION_TOO_NEW"));
         QCOMPARE(f.payload.value("version").toInteger(), 3);
 
         // KEYRING_SET: strictly newer only.
-        c.send(MAGIC_KEYRING_SET, randomKeyring(1));
-        QVERIFY(c.await(MAGIC_KEYRING_SET_RESPONSE, &f));
+        c.send(Magic::KeyringSet, randomKeyring(1));
+        QVERIFY(c.await(Magic::KeyringSetResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("STALE_VERSION"));
-        c.send(MAGIC_KEYRING_SET, randomKeyring(2));
-        QVERIFY(c.await(MAGIC_KEYRING_SET_RESPONSE, &f));
+        c.send(Magic::KeyringSet, randomKeyring(2));
+        QVERIFY(c.await(Magic::KeyringSetResponse, &f));
         QCOMPARE(f.status, quint8(0));
     }
 
@@ -713,9 +713,9 @@ private slots:
         ProtocolClient recovering;
         QVERIFY(recovering.open(server_.port(), nullptr));
         const QString newCredential = sha256Hex(id + QStringLiteral(" recovered on any device"));
-        recovering.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(1)},
+        recovering.send(Magic::BackupRecovery, { {"accountId", accountId}, {"verifier", verifiers.at(1)},
                                                  {"newPassword", newCredential}, {"newSalt", synapsys::auth::newLoginSalt()} });
-        QVERIFY(recovering.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(recovering.await(Magic::BackupRecoveryResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("codeWrap").toObject().value("slot").toInt(), 1);
         QVERIFY(f.payload.contains("keyring"));
@@ -755,10 +755,10 @@ private slots:
         crypto_sign_keypair(reinterpret_cast<unsigned char*>(rpub.data()), reinterpret_cast<unsigned char*>(rpriv.data()));
         QByteArray rsalt(crypto_pwhash_SALTBYTES, '\0');
         randombytes_buf(rsalt.data(), static_cast<size_t>(rsalt.size()));
-        fresh.send(MAGIC_RECOVERY_PROVISION, { {"current", a.pass}, {"recoveryKey", QString::fromLatin1(rpub.toHex())},
+        fresh.send(Magic::RecoveryProvision, { {"current", a.pass}, {"recoveryKey", QString::fromLatin1(rpub.toHex())},
                                                {"recoverySalt", QString::fromLatin1(rsalt.toHex())},
                                                {"verifiers", verifierSet(&provisioned)} });
-        QVERIFY(fresh.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &f));
+        QVERIFY(fresh.await(Magic::RecoveryProvisionResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
         // But a fresh set from an unlinked device is not: DEVICE_NOT_LINKED (S1).
@@ -786,8 +786,8 @@ private slots:
 
         // Without a token an unlinked device publishes nothing.
         QJsonObject body = signedDeviceList(again, a, a.version + 1, plusOther);
-        again.send(MAGIC_DEVICE_LIST_PUBLISH, body);
-        QVERIFY(again.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f));
+        again.send(Magic::DeviceListPublish, body);
+        QVERIFY(again.await(Magic::DeviceListPublishResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("DEVICE_NOT_LINKED"));
     }
 
@@ -811,8 +811,8 @@ private slots:
         a.signPub.resize(crypto_sign_PUBLICKEYBYTES);
         a.signPriv.resize(crypto_sign_SECRETKEYBYTES);
         crypto_sign_keypair(reinterpret_cast<unsigned char*>(a.signPub.data()), reinterpret_cast<unsigned char*>(a.signPriv.data()));
-        u.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())}, {"reset", true} });
-        QVERIFY(u.await(MAGIC_DEVICE_HELLO_RESPONSE, &f));
+        u.send(Magic::DmKeyUpload, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())}, {"reset", true} });
+        QVERIFY(u.await(Magic::DeviceHelloResponse, &f));
         QCOMPARE(f.payload.value("state").toString(), QStringLiteral("first"));
         QCOMPARE(publishList(u, signedDeviceList(u, a, 1, { self })), QString());
         a.keeper = self;

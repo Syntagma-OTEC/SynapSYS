@@ -828,7 +828,7 @@ void HubUiController::confirmBlock(const QString& fp, const QString& userId) {
         const QString wire = hubs_->wireFingerprint(fp);
         if (wire.isEmpty() || !plexusSend_) return;
         blockPending_ = fp + QLatin1Char('/') + userId;
-        plexusSend_(MAGIC_PLEXUS_USER_BLOCK, QJsonObject{ { "fingerprint", synapsys::ui::plexus::fingerprintWire(wire) }, { "userId", userId },
+        plexusSend_(Magic::PlexusUserBlock, QJsonObject{ { "fingerprint", synapsys::ui::plexus::fingerprintWire(wire) }, { "userId", userId },
                                                          { "blocked", true } });
     });
     ui::Overlay::openSelfTitled(dialog, page_->window());

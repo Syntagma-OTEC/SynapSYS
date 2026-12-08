@@ -26,6 +26,8 @@
 #include <QStringList>
 #include <QVector>
 
+enum class Magic : quint32;
+
 class QTimer;
 
 namespace synapsys::network { class SocketManager; }
@@ -36,7 +38,7 @@ namespace synapsys::controller {
 
     class MessageController;
 
-    /** @brief MAGIC_TEMPLATE_*: whether Replace is offered, the import, and the imported forums' settings. */
+    /** @brief Magic::Template*: whether Replace is offered, the import, and the imported forums' settings. */
     class TemplateImportController : public QObject
     {
         Q_OBJECT
@@ -94,7 +96,7 @@ namespace synapsys::controller {
             QStringList tags;
         };
 
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        void handleFrame(Magic magic, const QJsonObject& obj);
         void onImported(const QJsonObject& obj);
 
         /** @brief Seals and saves the next forum's settings once its key is here; gives up after a while. */
@@ -104,7 +106,7 @@ namespace synapsys::controller {
         void onForumSaved(bool ok);
 
         void finishForums();
-        void send(quint32 magic, const QJsonObject& request);
+        void send(Magic magic, const QJsonObject& request);
 
         /** @return What a refusal means, in words. */
         QString refusalText(const QJsonObject& obj) const;

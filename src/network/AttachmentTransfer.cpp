@@ -149,7 +149,7 @@ void AttachmentTransfer::startUploads() {
             begin["scope"] = QStringLiteral("hub");
             begin["hostFp"] = parts[0];
             begin["hub"] = parts[1];
-            if (!socket_->sendRequest(MAGIC_ATTACH_BEGIN, begin)) failUpload(ref, QStringLiteral("DISCONNECTED"));
+            if (!socket_->sendRequest(Magic::AttachBegin, begin)) failUpload(ref, QStringLiteral("DISCONNECTED"));
             continue;
         }
 
@@ -166,7 +166,7 @@ void AttachmentTransfer::startUploads() {
         } else if (!u.toUserId.isEmpty()) {
             begin["toUserId"] = u.toUserId;
         }
-        if (!socket_->sendRequest(MAGIC_ATTACH_BEGIN, begin)) failUpload(ref, QStringLiteral("DISCONNECTED"));
+        if (!socket_->sendRequest(Magic::AttachBegin, begin)) failUpload(ref, QStringLiteral("DISCONNECTED"));
     }
 }
 
@@ -192,7 +192,7 @@ void AttachmentTransfer::pumpUpload(const QString& ref) {
         // A hub file's hash, as the chunks go: in order, each once.
         if (it->hash) addToHash(it->hash.get(), piece);
 
-        if (!socket_->sendRequest(MAGIC_ATTACH_CHUNK, {
+        if (!socket_->sendRequest(Magic::AttachChunk, {
                 {"attachmentId", it->attachmentId},
                 {"index", index},
                 {"data", QString::fromLatin1(piece.toBase64())}
@@ -219,7 +219,7 @@ void AttachmentTransfer::cancelUpload(const QString& ref) {
     if (it == uploads_.end()) return;
 
     if (!it->attachmentId.isEmpty()) {
-        socket_->sendRequest(MAGIC_ATTACH_RELEASE, {{"attachmentId", it->attachmentId}});
+        socket_->sendRequest(Magic::AttachRelease, {{"attachmentId", it->attachmentId}});
         refById_.remove(it->attachmentId);
     }
 
@@ -296,7 +296,7 @@ void AttachmentTransfer::startFetches() {
         }
 
         f.nextToAsk = 1;
-        if (!socket_->sendRequest(MAGIC_ATTACH_FETCH, fetchBody(id, f, 0)))
+        if (!socket_->sendRequest(Magic::AttachFetch, fetchBody(id, f, 0)))
             failFetch(id, QStringLiteral("DISCONNECTED"));
     }
 }
@@ -334,7 +334,7 @@ void AttachmentTransfer::pumpFetch(const QString& id) {
 
     // A hub file's window moves with its hash, so chunks held for it out of order stay a window's worth (review 5).
     while (it->nextToAsk < it->chunkCount && it->nextToAsk - (it->hash ? it->hashed : it->received) < kFetchWindow) {
-        if (!socket_->sendRequest(MAGIC_ATTACH_FETCH, fetchBody(id, *it, it->nextToAsk++))) {
+        if (!socket_->sendRequest(Magic::AttachFetch, fetchBody(id, *it, it->nextToAsk++))) {
             failFetch(id, QStringLiteral("DISCONNECTED"));
             return;
         }
@@ -342,7 +342,7 @@ void AttachmentTransfer::pumpFetch(const QString& id) {
 }
 
 void AttachmentTransfer::release(const QString& attachmentId) {
-    socket_->sendRequest(MAGIC_ATTACH_RELEASE, {{"attachmentId", attachmentId}});
+    socket_->sendRequest(Magic::AttachRelease, {{"attachmentId", attachmentId}});
 }
 
 void AttachmentTransfer::failFetch(const QString& id, const QString& error) {
@@ -413,10 +413,10 @@ void AttachmentTransfer::reset() {
     for (const QString& id : queued) emit fetchFailed(id, QStringLiteral("DISCONNECTED"));
 }
 
-void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
+void AttachmentTransfer::handleFrame(Magic magic, const QJsonObject& obj) {
     const QString error = obj["error"].toString();
 
-    if (magic == MAGIC_ATTACH_BEGIN_RESPONSE) {
+    if (magic == Magic::AttachBeginResponse) {
         const QString ref = obj["ref"].toString();
         const QString id = obj["attachmentId"].toString();
         auto it = uploads_.find(ref);
@@ -441,7 +441,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_ATTACH_CHUNK_RESPONSE) {
+    if (magic == Magic::AttachChunkResponse) {
         const QString ref = refById_.value(obj["attachmentId"].toString());
         auto it = uploads_.find(ref);
         if (ref.isEmpty() || it == uploads_.end()) return;
@@ -479,7 +479,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_ATTACH_FETCH_RESPONSE) {
+    if (magic == Magic::AttachFetchResponse) {
         // A hub file's answer names the host's id: the fetch is under the id this client keeps it by.
         const QString wire = obj["attachmentId"].toString();
         const QString id = localByWire_.value(wire, wire);
@@ -502,7 +502,7 @@ void AttachmentTransfer::handleFrame(quint32 magic, const QJsonObject& obj) {
                 if (generation != generation_) return;   // the connection or the login went meanwhile
                 const auto again = fetches_.constFind(id);
                 if (again == fetches_.constEnd()) return;
-                if (!socket_->sendRequest(MAGIC_ATTACH_FETCH, fetchBody(id, *again, index))) failFetch(id, QStringLiteral("DISCONNECTED"));
+                if (!socket_->sendRequest(Magic::AttachFetch, fetchBody(id, *again, index))) failFetch(id, QStringLiteral("DISCONNECTED"));
             });
             return;
         }

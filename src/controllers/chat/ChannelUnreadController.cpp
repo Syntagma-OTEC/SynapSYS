@@ -78,8 +78,8 @@ void ChannelUnreadController::connectSignals() {
 
     // Refused for the moment: what was not answered is asked again once it may be.
     connect(messageController_, &MessageController::requestRefusedForNow, this,
-            [this](quint32 responseMagic, const QString&, int retryAfterSeconds) {
-        if (responseMagic != MAGIC_CHANNEL_UNREAD_RESPONSE) return;
+            [this](Magic responseMagic, const QString&, int retryAfterSeconds) {
+        if (responseMagic != Magic::ChannelUnreadResponse) return;
         QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this] {
             const QStringList again(unanswered_.cbegin(), unanswered_.cend());
             askUnread(again);
@@ -170,7 +170,7 @@ void ChannelUnreadController::askUnread(const QStringList& channels) {
     QJsonArray query;
     auto flush = [&] {
         if (query.isEmpty()) return;
-        socketManager_->sendSecureRequest(MAGIC_CHANNEL_UNREAD_QUERY,
+        socketManager_->sendSecureRequest(Magic::ChannelUnreadQuery,
             QJsonDocument(QJsonObject{ {"channels", query} }).toJson(QJsonDocument::Compact));
         query = QJsonArray();
     };

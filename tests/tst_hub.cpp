@@ -522,8 +522,8 @@ private slots:
         const Keys far = fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
         const QString ownFp = fpOf(own.pub), farFp = fpOf(far.pub);
         synapsys::controller::HubController hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         QString localName = QStringLiteral("kestrel");
         synapsys::controller::HubController::Identity id;
         id.serverKey = [&] { return own.pub; };
@@ -538,13 +538,13 @@ private slots:
         };
         hubs.setIdentity(id);
         hubs.onConnected();
-        QVERIFY(!sent.isEmpty() && sent.last().first == MAGIC_HUB_LIST);
+        QVERIFY(!sent.isEmpty() && sent.last().first == Magic::HubList);
         const QString hub = kHub;
         const QString key = hubKey(QString(), hub);
         const QString other = QStringLiteral("11111111111111111111111111111111");
         const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 0 } };
         const QJsonObject side{ { "id", other }, { "name", "side" }, { "type", "text" }, { "position", 1 }, { "last", 0 } };
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, side } } } } } });
         QVERIFY(hubs.open(key, kChannel));
 
@@ -567,11 +567,11 @@ private slots:
         const Card old = makeCard(own, own.pub, hub, older.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString(), kIssued - 5000);
         // 5: a server only the host knows, whose reported key is another's: its people never verify, no key shown.
         const Card farCard = makeCard(far, own.pub, hub, far.pub, farFp, QStringLiteral("7"), QStringLiteral("ari"), QString(), QString());
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 2 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 2 },
             { "servers", QJsonArray{ QJsonObject{ { "fp", farFp }, { "alias", "Syntagma" }, { "serverKey", QString::fromLatin1(own.pub.toBase64()) },
                                                   { "viaHost", true }, { "iconHash", QString(64, QLatin1Char('c')) } } } },
             { "members", QJsonArray{ cardJson(newer) } } });
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "cards", QJsonArray{ cardJson(old), cardJson(farCard) } },
             { "posts", QJsonArray{ postJson(1, older, QStringLiteral("by the old key")), postJson(2, author, QStringLiteral("by the new key")),
                                    postJson(3, far, QStringLiteral("from far"), farFp, far.pub, QStringLiteral("7")) } } });
@@ -587,7 +587,7 @@ private slots:
         // 10: a forged edit event: the verified words stay.
         QJsonObject forged = postJson(2, author, QStringLiteral("by the new key"));
         forged["edit"] = QJsonObject{ { "time", double(kTime + 50) }, { "text", "forged" }, { "sig", QString::fromLatin1(QByteArray(64, 'e').toBase64()) } };
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "edit" }, { "post", forged } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "edit" }, { "post", forged } });
         for (const Post& p : hubs.posts())
             if (p.seq == 2) QCOMPARE(p.shownText(), QStringLiteral("by the new key"));
 
@@ -597,21 +597,21 @@ private slots:
         const QString waitedPostId = hubs.waitingPosts(key, kChannel).first().postId;
         QJsonObject elsewhere = postJson(9, author, QStringLiteral("hello"));
         elsewhere["postId"] = waitedPostId;
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", other }, { "kind", "post" }, { "post", elsewhere } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", other }, { "kind", "post" }, { "post", elsewhere } });
         QVERIFY(hubs.waitingPosts(key, kChannel).isEmpty());
 
         // 4b: a retried post refused NOT_ALLOWED was stored before: gone, history asked again.
         QCOMPARE(hubs.post(QStringLiteral("again")), synapsys::controller::HubController::ActError::None);
         QString opId = hubs.waitingPosts(key, kChannel).first().opId;
-        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "state", "expired" } });
+        hubs.onFrame(Magic::HubOpState, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "state", "expired" } });
         QCOMPARE(hubs.waitingPosts(key, kChannel).first().state, WaitingOp::State::Expired);
         hubs.retry(opId);
         opId = hubs.waitingPosts(key, kChannel).first().opId;
         QVERIFY(hubs.waitingPosts(key, kChannel).first().retried);
         const int before = sent.size();
-        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "error", "NOT_ALLOWED" } });
+        hubs.onFrame(Magic::HubOpResponse, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "error", "NOT_ALLOWED" } });
         QVERIFY(hubs.waitingPosts(key, kChannel).isEmpty());
-        QVERIFY(std::any_of(sent.begin() + before, sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_HISTORY; }));
+        QVERIFY(std::any_of(sent.begin() + before, sent.end(), [](const auto& x) { return x.first == Magic::HubHistory; }));
 
         // 4c, 12: a reaction that expires goes and says so; its mark is taken back.
         QStringList failed;
@@ -619,7 +619,7 @@ private slots:
         QCOMPARE(hubs.react(QStringLiteral("%1").arg(1, 32, 16, QLatin1Char('0')), QStringLiteral("\U0001F44D"), true),
                  synapsys::controller::HubController::ActError::None);
         const QString reactOp = sent.last().second.value("opId").toString();
-        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", reactOp }, { "state", "expired" } });
+        hubs.onFrame(Magic::HubOpState, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", reactOp }, { "state", "expired" } });
         QCOMPARE(failed, QStringList{ QStringLiteral("react:EXPIRED") });
         QVERIFY(!hubs.waitingOp(reactOp));
 
@@ -631,7 +631,7 @@ private slots:
         QVERIFY(hubs.waitingPosts(key, kChannel).isEmpty());
         sent.clear();
         hubs.onConnected();
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) { return x.first == MAGIC_HUB_UNSEND && x.second.value("opId").toString() == opId; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) { return x.first == Magic::HubUnsend && x.second.value("opId").toString() == opId; }));
 
         // 6: posts counted in UTF-16 units.
         QCOMPARE(hubs.post(QString(4001, QLatin1Char('a'))), synapsys::controller::HubController::ActError::TooLong);
@@ -645,14 +645,14 @@ private slots:
             { "alias", "basalt" }, { "fingerprint", basaltFp }, { "serverKey", QString::fromLatin1(basalt.pub.toBase64()) }, { "up", true },
             { "dm", true }, { "logForked", false }, { "maxFileMb", 0 }, { "name", "basalt" } } }));
         const QString away = QStringLiteral("22222222222222222222222222222222");
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{
             QJsonObject{ { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, side } } },
             QJsonObject{ { "hub", away }, { "hostFp", basaltFp }, { "name", "Away" }, { "joined", true }, { "up", true },
                          { "channels", QJsonArray{ lobby } } } } } });
         const QString awayKey = hubKey(basaltFp, away);
         QVERIFY(hubs.open(awayKey, kChannel));
         const Card mine = makeCard(own, basalt.pub, away, author.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", away }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", away }, { "channel", kChannel },
             { "more", false }, { "cards", QJsonArray{ cardJson(mine) } }, { "posts", QJsonArray() } });
         localName = QStringLiteral("kestrel");
         QVERIFY(hubs.card(awayKey, ownFp, QStringLiteral("42")));
@@ -827,8 +827,8 @@ private slots:
         const Keys own = fromSeed("404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f");
         const Keys author = fromSeed("202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f");
         synapsys::controller::HubController hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         synapsys::controller::HubController::Identity id;
         id.serverKey = [&] { return own.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -840,7 +840,7 @@ private slots:
         const QString news = QStringLiteral("11111111111111111111111111111111");
         const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 0 } };
         const QJsonObject announce{ { "id", news }, { "name", "news" }, { "type", "announcement" }, { "position", 1 }, { "last", 0 } };
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, announce } } } } } });
         QVERIFY(hubs.open(hubKey(QString(), kHub), kChannel));
 
@@ -859,7 +859,7 @@ private slots:
         sent.clear();
         QVERIFY(messages.remove(QStringLiteral("hubwait-") + postOp, kChannel).done);
         QVERIFY(std::any_of(sent.cbegin(), sent.cend(), [&](const auto& f) {
-            return f.first == MAGIC_HUB_UNSEND && f.second.value("opId").toString() == postOp;
+            return f.first == Magic::HubUnsend && f.second.value("opId").toString() == postOp;
         }));
 
         QVERIFY(synapsys::controller::HubMessageSource::outcomeOf(synapsys::controller::HubController::ActError::Empty).done);
@@ -994,8 +994,8 @@ private slots:
         const Keys mod = fromSeed("606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f");
         const QString ownFp = fpOf(own.pub);
         synapsys::controller::HubController hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         synapsys::controller::HubController::Identity id;
         id.serverKey = [&] { return own.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -1009,7 +1009,7 @@ private slots:
         const QString news = QStringLiteral("11111111111111111111111111111111");
         const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 10 } };
         const QJsonObject announce{ { "id", news }, { "name", "news" }, { "type", "announcement" }, { "position", 1 }, { "last", 0 } };
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, announce } } } } } });
         QVERIFY(hubs.open(key, kChannel));
 
@@ -1021,7 +1021,7 @@ private slots:
         const Card me = makeCard(own, own.pub, hub, author.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
         const Card modCard = makeCard(own, own.pub, hub, mod.pub, ownFp, QStringLiteral("8"), QStringLiteral("mod"), QString(), QString());
         auto members = [&](const QJsonArray& roles) {
-            hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 2 },
+            hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 2 },
                 { "roles", roles }, { "members", QJsonArray{ cardJson(me), cardJson(modCard) } } });
         };
         members(QJsonArray{ QJsonObject{ { "fp", ownFp }, { "userId", "8" }, { "role", "moderator" } } });
@@ -1069,7 +1069,7 @@ private slots:
         root["replies"] = QJsonObject{ { "count", 1 }, { "last", double(kTime + 50) } };
         QJsonObject gone = postJson(10, author, QStringLiteral("42"), QStringLiteral("x"));
         gone["removed"] = QJsonObject{ { "time", double(kTime + 60) } };
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ gone, root, postJson(8, author, QStringLiteral("42"), QStringLiteral("mine")) } } });
         QCOMPARE(hubs.checkOf(9), Check::Valid);
         QCOMPARE(hubs.posts().size(), 2);   // the removed one is not held, as a deleted one is not
@@ -1082,7 +1082,7 @@ private slots:
         QCOMPARE(hubs.kick(key, ownFp, QStringLiteral("8")), synapsys::controller::HubController::ActError::NotAllowed);
 
         // Made admin by a role event: the announcement channel opens, the moderator may be taken out, the post down.
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "role" },
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "role" },
                                                    { "target", QJsonObject{ { "fp", ownFp }, { "userId", "42" } } }, { "role", "admin" } });
         QCOMPARE(hubs.myRank(key), Rank::Admin);
         QVERIFY(hubs.mayPost(key, news));
@@ -1119,15 +1119,15 @@ private slots:
         // A failed member act says so and goes.
         QStringList failed;
         connect(&hubs, &synapsys::controller::HubController::actFailed, this, [&](const QString& op, const QString& error) { failed << op + QLatin1Char(':') + error; });
-        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", ban.value("opId") }, { "state", "refused" }, { "error", "NOT_ALLOWED" } });
+        hubs.onFrame(Magic::HubOpState, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", ban.value("opId") }, { "state", "refused" }, { "error", "NOT_ALLOWED" } });
         QCOMPARE(failed, QStringList{ QStringLiteral("ban:NOT_ALLOWED") });
         QVERIFY(!hubs.waitingOp(ban.value("opId").toString()));
 
         // The thread: its page, a reply event with the root's new count; the channel's newest seq stays.
         QVERIFY(!hubs.openThread(QStringLiteral("ffffffffffffffffffffffffffffffff")));
         QVERIFY(hubs.openThread(rootId));
-        QVERIFY(sent.last().first == MAGIC_HUB_HISTORY && sent.last().second.value("thread").toString() == rootId);
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        QVERIFY(sent.last().first == Magic::HubHistory && sent.last().second.value("thread").toString() == rootId);
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "thread", rootId }, { "more", false }, { "posts", QJsonArray{ postJson(1, author, QStringLiteral("42"), QStringLiteral("first"), rootId) } } });
         QCOMPARE(hubs.replies().size(), 1);
         QCOMPARE(hubs.replyCheckOf(1), Check::Valid);
@@ -1143,7 +1143,7 @@ private slots:
         second["sig"] = replyBody.value("sig");
         second["time"] = replyBody.value("time");
         const int unreadBefore = hubs.hub(key)->channels.first().last;
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "post" }, { "post", second },
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "post" }, { "post", second },
             { "root", QJsonObject{ { "postId", rootId }, { "replies", QJsonObject{ { "count", 2 }, { "last", double(kTime + 99) } } } } } });
         QCOMPARE(hubs.replies().size(), 2);
         QCOMPARE(hubs.replyCheckOf(2), Check::Valid);
@@ -1157,54 +1157,54 @@ private slots:
         removedReply.remove("text");
         removedReply.remove("sig");
         removedReply["removed"] = QJsonObject{ { "time", double(kTime + 120) } };
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "remove" }, { "post", removedReply } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "remove" }, { "post", removedReply } });
         QCOMPARE(hubs.replies().size(), 1);
 
         // Pins: hidden, nothing is asked, events neither; shown, a page, newest pin first; an unpin event asks again.
-        const auto countPins = [&] { return int(std::count_if(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_PINS; })); };
+        const auto countPins = [&] { return int(std::count_if(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubPins; })); };
         hubs.fetchPins();
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "unpin" }, { "post", root } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "unpin" }, { "post", root } });
         QCOMPARE(countPins(), 0);
         hubs.setPinsShown(true);
-        QCOMPARE(sent.last().first, quint32(MAGIC_HUB_PINS));
+        QCOMPARE(sent.last().first, Magic::HubPins);
         QJsonObject pinned = root;
         pinned["pinned"] = true;
-        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubPinsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", true }, { "posts", QJsonArray{ pinned, removedReply } } });
         QCOMPARE(hubs.pins().posts.size(), 1);   // a reply or removed post is never a pin
         QCOMPARE(hubs.pins().checks.value(rootId), Check::Valid);
         hubs.loadMorePins();
         QCOMPARE(sent.last().second.value("offset").toInt(), 2);   // offset + posts.size(), as the host counts
-        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubPinsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray() } });
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "unpin" }, { "post", root } });
-        QCOMPARE(sent.last().first, quint32(MAGIC_HUB_PINS));
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "unpin" }, { "post", root } });
+        QCOMPARE(sent.last().first, Magic::HubPins);
 
         // Review 1: a burst of events while a page is on its way asks once more, after it; the stale answer is not taken.
         const int pinAsks = countPins();
         for (int i = 0; i < 100; ++i)
-            hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "remove" }, { "post", gone } });
+            hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "remove" }, { "post", gone } });
         QCOMPARE(countPins(), pinAsks);
         hubs.loadMorePins();   // nothing while one is on its way
         QCOMPARE(countPins(), pinAsks);
-        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubPinsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ pinned } } });
         QCOMPARE(countPins(), pinAsks + 1);   // the one more
         // Closed and opened again before the answer: only the newest answer counts.
         hubs.setPinsShown(false);
         hubs.setPinsShown(true);
         QCOMPARE(countPins(), pinAsks + 2);
-        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubPinsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ pinned } } });
         QVERIFY(!hubs.pins().loaded);         // the older answer: ignored
-        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubPinsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray() } });
         QVERIFY(hubs.pins().loaded && hubs.pins().posts.isEmpty());
         hubs.setPinsShown(false);
 
         // Threads: roots by newest reply.
         hubs.setThreadsShown(true);
-        hubs.onFrame(MAGIC_HUB_THREADS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubThreadsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", true }, { "roots", QJsonArray{ root } } });
         QCOMPARE(hubs.threads().posts.size(), 1);
         hubs.loadMoreThreads();
@@ -1216,33 +1216,33 @@ private slots:
         const Act editAct{ own.pub, hub, kChannel, own.pub, QStringLiteral("8"), QStringLiteral("edit"), rootId, kTime + 70, QByteArray("edited root") };
         edited["edit"] = QJsonObject{ { "time", double(kTime + 70) }, { "text", "edited root" },
                                       { "sig", QString::fromLatin1(signAct(mod.priv, editAct).toBase64()) } };
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ edited } } });
         QCOMPARE(hubs.threadRootPost()->shownText(), QStringLiteral("edited root"));
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "thread", rootId },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "thread", rootId },
                                                               { "error", "NOT_FOUND" } });
         QVERIFY(hubs.openThreadRoot().isEmpty());
         QVERIFY(hubs.openThread(rootId));
         const Act delAct{ own.pub, hub, kChannel, own.pub, QStringLiteral("8"), QStringLiteral("delete"), rootId, kTime + 80, QByteArray() };
         const QJsonObject deletedRoot{ { "seq", 9 }, { "postId", rootId }, { "author", root.value("author") },
             { "del", QJsonObject{ { "time", double(kTime + 80) }, { "sig", QString::fromLatin1(signAct(mod.priv, delAct).toBase64()) } } } };
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ deletedRoot } } });
         QVERIFY(hubs.openThreadRoot().isEmpty());
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ root } } });   // back for what follows
         QVERIFY(hubs.openThread(rootId));
 
         // Review 3: a members page for another offset (another asker's) is not taken.
         sent.clear();
         hubs.onConnected();   // asks members from offset 0 again
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_MEMBERS; }));
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubMembers; }));
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby, announce } } } } } });
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 200 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 200 },
             { "total", 2 }, { "roles", QJsonArray() }, { "members", QJsonArray{ cardJson(me), cardJson(modCard) } } });
         QCOMPARE(hubs.myRank(key), Rank::Admin);   // the stranger page (no roles) not taken
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
             { "total", 2 }, { "roles", QJsonArray{ QJsonObject{ { "fp", ownFp }, { "userId", "42" }, { "role", "admin" } } } },
             { "members", QJsonArray{ cardJson(me), cardJson(modCard) } } });
         QCOMPARE(hubs.myRank(key), Rank::Admin);
@@ -1254,33 +1254,33 @@ private slots:
         const QJsonObject ownServer{ { "fp", ownFp }, { "alias", "home" }, { "serverKey", QString::fromLatin1(own.pub.toBase64()) }, { "members", 2 } };
         Card forgedCard = joinedCard;
         forgedCard.userId = QStringLiteral("10");
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardJson(forgedCard) }, { "server", ownServer } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardJson(forgedCard) }, { "server", ownServer } });
         QCOMPARE(hubs.members(key).total, 2);
         QVERIFY(!hubs.members(key).order.contains(memberKey(QString(), "10")));
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardJson(joinedCard) }, { "server", ownServer } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardJson(joinedCard) }, { "server", ownServer } });
         QCOMPARE(hubs.members(key).total, 3);
         QVERIFY(hubs.members(key).order.contains(memberKey(QString(), "9")));
         QVERIFY(hubs.card(key, QString(), QStringLiteral("9")));
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardJson(joinedCard) }, { "server", ownServer } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardJson(joinedCard) }, { "server", ownServer } });
         QCOMPARE(hubs.members(key).total, 3);   // a repeated one counts once
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "left" }, { "reason", "left" },
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "left" }, { "reason", "left" },
                                                    { "target", QJsonObject{ { "fp", ownFp }, { "userId", "9" } } } });
         QCOMPARE(hubs.members(key).total, 2);
         QVERIFY(!hubs.members(key).order.contains(memberKey(QString(), "9")));
-        const auto countMembers = [&] { return int(std::count_if(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_MEMBERS; })); };
+        const auto countMembers = [&] { return int(std::count_if(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubMembers; })); };
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "members" } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "members" } });
         QCOMPARE(countMembers(), 0);              // the members page is not shown: stale, asked when it shows
         QVERIFY(hubs.members(key).stale);
         hubs.setMembersShown(true);
         QCOMPARE(countMembers(), 1);
-        for (int i = 0; i < 20; ++i) hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "members" } });
+        for (int i = 0; i < 20; ++i) hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "members" } });
         QCOMPARE(countMembers(), 1);              // coalesced while one is on its way
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
             { "total", 2 }, { "roles", QJsonArray{ QJsonObject{ { "fp", ownFp }, { "userId", "42" }, { "role", "admin" } } } },
             { "members", QJsonArray{ cardJson(me), cardJson(modCard) } } });
         QCOMPARE(countMembers(), 2);              // once more after it
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
             { "total", 2 }, { "roles", QJsonArray{ QJsonObject{ { "fp", ownFp }, { "userId", "42" }, { "role", "admin" } } } },
             { "members", QJsonArray{ cardJson(me), cardJson(modCard) } } });
         QCOMPARE(countMembers(), 2);
@@ -1290,7 +1290,7 @@ private slots:
         // The root taken down: the thread closes.
         QJsonObject rootGone = root;
         rootGone["removed"] = QJsonObject{ { "time", double(kTime + 200) } };
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "remove" }, { "post", rootGone } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "remove" }, { "post", rootGone } });
         QVERIFY(hubs.openThreadRoot().isEmpty());
         QVERIFY(!hubs.findPost(rootId));
 
@@ -1301,20 +1301,20 @@ private slots:
         QStringList out;
         connect(&hubs, &synapsys::controller::HubController::outOfHub, this, [&](const QString& name, const QString& reason) { out << name + QLatin1Char(':') + reason; });
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_OUT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "reason", "banned" } });
+        hubs.onFrame(Magic::HubOut, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "reason", "banned" } });
         QCOMPARE(out, QStringList{ QStringLiteral("Here:banned") });
         QVERIFY(!hubs.isOpen());
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubList; }));
         QCOMPARE(hubs.waitingPosts(key, kChannel).size(), 1);
         QCOMPARE(hubs.waitingPosts(key, kChannel).first().state, WaitingOp::State::Refused);
         QCOMPARE(hubs.waitingPosts(key, kChannel).first().error, QStringLiteral("BANNED"));
         QVERIFY(!hubs.waitingOp(kickOp));
         // A late second one (the hub no longer joined): nothing said; nothing sent again after a reconnect.
-        hubs.onFrame(MAGIC_HUB_OUT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "reason", "banned" } });
+        hubs.onFrame(Magic::HubOut, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "reason", "banned" } });
         QCOMPARE(out.size(), 1);
         sent.clear();
         hubs.onConnected();
-        QVERIFY(std::none_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_OP; }));
+        QVERIFY(std::none_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubOp; }));
     }
 
     // 17h-fix: mentions in hub posts: typed names to tokens, tokens back to what the reader shows, nothing else touched.
@@ -1641,8 +1641,8 @@ private slots:
         const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
         const QString ownFp = fpOf(own.pub);
         synapsys::controller::HubController hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         synapsys::controller::HubController::Identity id;
         id.serverKey = [&] { return own.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -1656,7 +1656,7 @@ private slots:
         const QString other = QStringLiteral("22222222222222222222222222222222");
         const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 1 } };
         const QJsonObject second{ { "id", other }, { "name", "media" }, { "type", "text" }, { "position", 1 }, { "last", 0 } };
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "maxFileMb", 25 },
             { "channels", QJsonArray{ lobby, second } } } } } });
         QCOMPARE(hubs.hub(key)->maxFileMb, 25);
@@ -1665,7 +1665,7 @@ private slots:
         const QJsonObject meJson{ { "fp", me.fp }, { "userId", me.userId }, { "username", me.username }, { "displayName", "" }, { "avatarHash", "" },
                                   { "signPub", QString::fromLatin1(me.signPub.toBase64()) }, { "issuedAt", double(me.issuedAt) },
                                   { "cardSig", QString::fromLatin1(me.cardSig.toBase64()) } };
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 1 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 1 },
                                                              { "members", QJsonArray{ meJson } } });
 
         // A post with two files: signed with them, both on the wire; eleven are refused before anything goes.
@@ -1691,7 +1691,7 @@ private slots:
                             { "files", QJsonArray{ QJsonObject{ { "id", id1 }, { "hash", hash }, { "size", 4 } },
                                                    QJsonObject{ { "id", id2 }, { "hash", hash }, { "size", 4 } } } } };
         const QString postId = w->postId;
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "post" }, { "post", stored } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "channel", kChannel }, { "kind", "post" }, { "post", stored } });
         QCOMPARE(hubs.checkOf(1), Check::Valid);
         QCOMPARE(hubs.posts().first().shownFiles().size(), 2);
         QCOMPARE(hubs.edit(postId, QStringLiteral("added"), { { QString(32, QLatin1Char('3')), hash, 0 } }), AE::NotAllowed);
@@ -1702,7 +1702,7 @@ private slots:
         // A failed post with files: Retry asks for its files again, then goes with the new ids, signed again.
         QCOMPARE(hubs.post(QStringLiteral("again"), { { id1, hash, 0 } }), AE::None);
         const QString opId = sent.last().second.value("opId").toString();
-        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "state", "expired" } });
+        hubs.onFrame(Magic::HubOpState, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "opId", opId }, { "state", "expired" } });
         QSignalSpy wanted(&hubs, &synapsys::controller::HubController::reuploadWanted);
         sent.clear();
         hubs.retry(opId);
@@ -1729,7 +1729,7 @@ private slots:
         r.text = QStringLiteral("files");
         hubs.search(r);
         QCOMPARE(sent.size(), 1);
-        QCOMPARE(sent.last().first, quint32(MAGIC_HUB_SEARCH));
+        QCOMPARE(sent.last().first, Magic::HubSearch);
         QCOMPARE(sent.last().second.value("text").toString(), QStringLiteral("with"));
         QJsonObject inOther = stored;
         inOther["channel"] = other;   // signed for lobby: fails in media
@@ -1739,16 +1739,16 @@ private slots:
         stranger["channel"] = QString(32, QLatin1Char('f'));
         const QJsonObject page{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "total", 3 }, { "more", true },
                                 { "posts", QJsonArray{ inLobby, stranger } } };
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, page);   // the first one's answer: stale, the newest goes now
+        hubs.onFrame(Magic::HubSearchResponse, page);   // the first one's answer: stale, the newest goes now
         QVERIFY(!hubs.searchState().loaded);
         QCOMPARE(sent.size(), 2);
         QCOMPARE(sent.last().second.value("text").toString(), QStringLiteral("files"));
         QCOMPARE(sent.last().second.value("limit").toInt(), kSearchPage);
         QJsonObject otherHub = page;
         otherHub["hub"] = QString(32, QLatin1Char('9'));
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, otherHub);   // not the one on the wire
+        hubs.onFrame(Magic::HubSearchResponse, otherHub);   // not the one on the wire
         QVERIFY(!hubs.searchState().loaded);
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, page);
+        hubs.onFrame(Magic::HubSearchResponse, page);
         QVERIFY(hubs.searchState().loaded);
         QCOMPARE(hubs.searchState().found.size(), 1);
         QCOMPARE(hubs.searchCheckOf(postId), Check::Valid);
@@ -1759,14 +1759,14 @@ private slots:
         QJsonObject later = inOther;
         later["postId"] = QString(32, QLatin1Char('e'));
         later["seq"] = 5;
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 2 },
+        hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 2 },
                                                             { "total", 9 }, { "more", true }, { "posts", QJsonArray{ later } } });
         QCOMPARE(hubs.searchState().found.size(), 2);
         QCOMPARE(hubs.searchCheckOf(QString(32, QLatin1Char('e'))), Check::BadSignature);
 
         // Review 7: a later page's failure keeps what was found (moreError), nothing more is asked.
         hubs.loadMoreSearch();
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 3 }, { "error", "HOST_OFFLINE" } });
+        hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 3 }, { "error", "HOST_OFFLINE" } });
         QCOMPARE(hubs.searchState().found.size(), 2);
         QVERIFY(hubs.searchState().error.isEmpty());
         QCOMPARE(hubs.searchState().moreError, QStringLiteral("HOST_OFFLINE"));
@@ -1776,7 +1776,7 @@ private slots:
         // An answer for another page than asked is a failure, said (never a spinner left waiting).
         hubs.search(r);
         const int before = int(changed.size());
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 7 },
+        hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 7 },
                                                             { "posts", QJsonArray{} } });
         QVERIFY(changed.size() > before);
         QCOMPARE(hubs.searchState().error, QStringLiteral("SERVER_ERROR"));
@@ -1791,7 +1791,7 @@ private slots:
             const QJsonObject q = sent.last().second;
             QVERIFY(q.value("offset").toInt() + q.value("limit").toInt() <= kSearchReach);
             asked = q.value("offset").toInt();
-            hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub },
+            hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub },
                                                                 { "offset", asked }, { "total", 1000 }, { "more", true }, { "posts", junk } });
             hubs.loadMoreSearch();
         }
@@ -1802,16 +1802,16 @@ private slots:
         // The host's index building: RATE_LIMITED with retryAfterSeconds is waited out, the page still searching, asked again.
         hubs.search(r);
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "error", "RATE_LIMITED" },
+        hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "error", "RATE_LIMITED" },
                                                             { "retryAfterSeconds", 1 } });
         QVERIFY(hubs.searchState().pending);
         QVERIFY(hubs.searchState().error.isEmpty());
         QVERIFY(sent.isEmpty());
         QVERIFY(QTest::qWaitFor([&] { return !sent.isEmpty(); }, 2500));
-        QCOMPARE(sent.last().first, quint32(MAGIC_HUB_SEARCH));
+        QCOMPARE(sent.last().first, Magic::HubSearch);
         QCOMPARE(sent.last().second.value("text").toString(), r.text);
         // A newer search meanwhile cancels a waiting retry.
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "error", "RATE_LIMITED" },
+        hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "offset", 0 }, { "error", "RATE_LIMITED" },
                                                             { "retryAfterSeconds", 1 } });
         hubs.clearSearch();
         sent.clear();
@@ -1828,7 +1828,7 @@ private slots:
 
         // Errors: the host away is said, the search kept for its return; another hub's answer is not this one's.
         hubs.search(r);
-        hubs.onFrame(MAGIC_HUB_SEARCH_RESPONSE, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "error", "HOST_OFFLINE" } });
+        hubs.onFrame(Magic::HubSearchResponse, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "error", "HOST_OFFLINE" } });
         QCOMPARE(hubs.searchState().error, QStringLiteral("HOST_OFFLINE"));
         QVERIFY(hubs.searchState().found.isEmpty());
         hubs.close();
@@ -1842,8 +1842,8 @@ private slots:
         const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
         const QString ownFp = fpOf(own.pub);
         synapsys::controller::HubController hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         synapsys::controller::HubController::Identity id;
         id.serverKey = [&] { return own.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -1852,7 +1852,7 @@ private slots:
         hubs.setIdentity(id);
         hubs.onConnected();
         const QString hub = kHub, key = hubKey(QString(), hub);
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true },
             { "channels", QJsonArray{ QJsonObject{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "last", 1 } } } } } } } });
         QVERIFY(hubs.open(key, kChannel));
@@ -1863,12 +1863,12 @@ private slots:
                                   { "sig", QString::fromLatin1(signAct(author.priv, a).toBase64()) },
                                   { "edit", QJsonObject{ { "time", double(kTime + 5) }, { "text", "forged words" },
                                                          { "sig", QString::fromLatin1(QByteArray(64, 7).toBase64()) } } } };
-        hubs.onFrame(MAGIC_HUB_PINS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubPinsResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
                                                           { "posts", QJsonArray{ pinned } } });
         QCOMPARE(hubs.pins().posts.size(), 1);
         QCOMPARE(hubs.pins().checks.value(kPostId), Check::NoCard);   // no card yet: not shown, kept as it came
         const Card me = makeCard(own, own.pub, hub, author.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 1 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 1 },
             { "members", QJsonArray{ QJsonObject{ { "fp", me.fp }, { "userId", me.userId }, { "username", me.username }, { "displayName", "" },
                                                   { "avatarHash", "" }, { "signPub", QString::fromLatin1(me.signPub.toBase64()) },
                                                   { "issuedAt", double(me.issuedAt) }, { "cardSig", QString::fromLatin1(me.cardSig.toBase64()) } } } } });
@@ -2011,8 +2011,8 @@ private slots:
     void callChannelsInTheController67() {
         const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
         synapsys::controller::HubController hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         synapsys::controller::HubController::Identity id;
         id.serverKey = [&] { return own.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -2022,14 +2022,14 @@ private slots:
         hubs.setIdentity(id);
         hubs.onConnected();
         const QString key = hubKey(QString(), kHub);
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", kHub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true },
             { "channels", QJsonArray{ QJsonObject{ { "id", kChannel }, { "name", "Workbench" }, { "type", "voice" } },
                                       QJsonObject{ { "id", kPostId }, { "name", "lobby" }, { "type", "text" }, { "position", 1 } } } } } } } });
         QCOMPARE(hubs.hub(key)->channels.size(), 2);
         sent.clear();
         QVERIFY(hubs.open(key, kChannel));
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_HISTORY; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubHistory; }));
         QVERIFY(hubs.mayPost(key, kChannel));
         QVERIFY(hubs.channel(key, kChannel)->isCall());
         QVERIFY(!hubs.channel(key, kPostId)->isCall());
@@ -2344,8 +2344,8 @@ private slots:
         peers.applyPeers(synapsys::network::PlexusPeersStore::parsePeers(QJsonArray{ peer("basalt", basalt), peer("quarry", quarry) }));
 
         HC hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         HC::Identity id;
         id.serverKey = [&] { return home.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -2370,25 +2370,25 @@ private slots:
         };
 
         // Hosted on basalt; side read up to 2 of 5 later; lobby open; a post waits in basalt's queue.
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 2));
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(basaltFp, 2));
+        hubs.onFrame(Magic::HubListResponse, listed(basaltFp, 5));
         const QString oldKey = hubKey(basaltFp, kHub), newKey = hubKey(quarryFp, kHub);
         QCOMPARE(hubs.unread(oldKey, side), 3);
         QVERIFY(hubs.open(oldKey, kChannel));
         QCOMPARE(hubs.post(QStringLiteral("before the move")), HC::ActError::None);
         const QString opId = sent.last().second.value("opId").toString();
-        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "status", "queued" }, { "hostFp", basaltFp }, { "hub", kHub }, { "opId", opId } });
+        hubs.onFrame(Magic::HubOpResponse, QJsonObject{ { "status", "queued" }, { "hostFp", basaltFp }, { "hub", kHub }, { "opId", opId } });
         QCOMPARE(hubs.waitingOp(opId)->state, WaitingOp::State::Queued);
 
         // Its members as basalt hosts it: this account's card names no host (basalt is the current one).
         const Card before = makeCard(home, basalt.pub, kHub, author.pub, homeFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", kHub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", kHub }, { "offset", 0 },
             { "total", 1 }, { "members", QJsonArray{ cardToJson(before) } } });
         QVERIFY(hubs.card(oldKey, homeFp, QStringLiteral("42")));
 
         // HUB_MOVED: under quarry now, the open channel asked again there, the waiting post Not sent (MOVED).
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_MOVED, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp }, { "newHostAlias", "quarry" } });
+        hubs.onFrame(Magic::HubMoved, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp }, { "newHostAlias", "quarry" } });
         QCOMPARE(moved.size(), 1);
         QCOMPARE(moved[0][0].toString(), oldKey);
         QCOMPARE(moved[0][1].toString(), newKey);
@@ -2396,15 +2396,15 @@ private slots:
         QCOMPARE(hubs.openHub(), newKey);
         QCOMPARE(hubs.unread(newKey, side), 3);
         QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) {
-            return x.first == MAGIC_HUB_HISTORY && x.second.value("hostFp").toString() == quarryFp && x.second.value("hub").toString() == kHub;
+            return x.first == Magic::HubHistory && x.second.value("hostFp").toString() == quarryFp && x.second.value("hub").toString() == kHub;
         }));
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubList; }));
         const WaitingOp* w = hubs.waitingOp(opId);
         QVERIFY(w && w->hostFp == quarryFp && w->state == WaitingOp::State::Refused && w->error == QLatin1String("MOVED"));
         QCOMPARE(hubs.waitingPosts(newKey, kChannel).size(), 1);
         // The card held was issued for basalt: until a chain vouches for basalt it does not verify under quarry.
         QVERIFY(!hubs.card(newKey, homeFp, QStringLiteral("42")));
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(quarryFp, 5));
         QCOMPARE(hubs.unread(newKey, side), 3);
 
         // Posts and cards signed for basalt: quiet with a broken chain, verified through a good one.
@@ -2425,10 +2425,10 @@ private slots:
                                 { "hosts", QJsonArray{ hostJson(chain) } }, { "cards", QJsonArray{ cardToJson(card) } },
                                 { "posts", QJsonArray{ oldPost(1, QStringLiteral("from basalt days")) } } };
         };
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, page(broken));
+        hubs.onFrame(Magic::HubHistoryResponse, page(broken));
         QVERIFY(hubs.checkOf(1) != Check::Valid);
         QVERIFY(hubs.hostKeys(newKey).former.isEmpty());
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, page(link));
+        hubs.onFrame(Magic::HubHistoryResponse, page(link));
         QCOMPARE(hubs.checkOf(1), Check::Valid);
         QCOMPARE(hubs.hostKeys(newKey).former.value(basaltFp), basalt.pub);
         QVERIFY(hubs.card(newKey, homeFp, QStringLiteral("42")));
@@ -2436,13 +2436,13 @@ private slots:
         // A chain not ending at quarry (basalt -> a third key) is not believed: what was held stays.
         const Keys stray = fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
         QJsonObject strayPage = page(moveLink(basalt, stray.pub, kHub, kTime + 100));
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, strayPage);
+        hubs.onFrame(Magic::HubHistoryResponse, strayPage);
         QCOMPARE(hubs.hostKeys(newKey).former.value(basaltFp), basalt.pub);
 
         // Retry: a new opId, signed for quarry.
         sent.clear();
         hubs.retry(opId);
-        QVERIFY(!sent.isEmpty() && sent.last().first == MAGIC_HUB_OP);
+        QVERIFY(!sent.isEmpty() && sent.last().first == Magic::HubOp);
         const QJsonObject again = sent.last().second;
         QCOMPARE(again.value("hostFp").toString(), quarryFp);
         const Act signedAgain{ quarry.pub, kHub, kChannel, home.pub, QStringLiteral("42"), QStringLiteral("post"), again.value("postId").toString(),
@@ -2451,7 +2451,7 @@ private slots:
 
         // The owner's move: back to basalt (now a taking-part server), signed for quarry; not to quarry itself; members may not.
         QCOMPARE(hubs.move(newKey, basaltFp), HC::ActError::NotAllowed);   // no rank yet
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", kHub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", kHub }, { "offset", 0 },
             { "total", 1 }, { "roles", QJsonArray{ QJsonObject{ { "fp", homeFp }, { "userId", "42" }, { "role", "owner" } } } },
             { "hosts", QJsonArray{ hostJson(link) } }, { "members", QJsonArray{ cardToJson(card) } } });
         QVERIFY(hubs.isOwner(newKey));
@@ -2461,9 +2461,9 @@ private slots:
         QCOMPARE(hubs.move(newKey, basaltFp), HC::ActError::None);
         const QJsonObject moveOp = sent.last().second;
         QSignalSpy started(&hubs, &HC::moveStarted);
-        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "status", "queued" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", moveOp.value("opId") } });
+        hubs.onFrame(Magic::HubOpResponse, QJsonObject{ { "status", "queued" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", moveOp.value("opId") } });
         QCOMPARE(started.size(), 0);
-        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "state", "stored" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", moveOp.value("opId") },
+        hubs.onFrame(Magic::HubOpState, QJsonObject{ { "state", "stored" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", moveOp.value("opId") },
                                                       { "unlinked", QJsonArray{ homeFp, "junk", homeFp } } });
         QCOMPARE(started.size(), 1);
         QCOMPARE(started[0][0].toString(), newKey);
@@ -2479,7 +2479,7 @@ private slots:
         QVERIFY(verifyAct(author.pub, moveAct, QByteArray::fromBase64(moveOp.value("sig").toString().toLatin1())));
 
         // While it moves: read-only here (nothing sent), only the owner's cancel goes.
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5, QJsonObject{ { "moving", QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, listed(quarryFp, 5, QJsonObject{ { "moving", QJsonObject{
             { "to", basaltFp }, { "alias", "basalt" }, { "state", "copying" }, { "done", 4 }, { "total", 9 } } } }));
         QVERIFY(hubs.hub(newKey)->moving);
         QCOMPARE(hubs.moveTargetName(*hubs.hub(newKey)), QStringLiteral("basalt"));
@@ -2490,41 +2490,41 @@ private slots:
         QCOMPARE(sent.last().second.value("op").toString(), QStringLiteral("movecancel"));
 
         // A MOVED answer names the new host: held things follow there once this server's list says so, Retry signs for it.
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(quarryFp, 5));
         sent.clear();
         QCOMPARE(hubs.post(QStringLiteral("after the move")), HC::ActError::None);
         const QString lateOp = sent.last().second.value("opId").toString();
         // MOVED without newHostFp names nowhere: nothing follows.
         const QString lostOp = lateOp;
-        hubs.onFrame(MAGIC_HUB_OP_STATE, QJsonObject{ { "state", "refused" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", lostOp }, { "error", "MOVED" } });
+        hubs.onFrame(Magic::HubOpState, QJsonObject{ { "state", "refused" }, { "hostFp", quarryFp }, { "hub", kHub }, { "opId", lostOp }, { "error", "MOVED" } });
         QCOMPARE(moved.size(), 1);
         QCOMPARE(hubs.openHub(), newKey);
         hubs.retry(lostOp);
         const QString retriedOp = sent.last().second.value("opId").toString();
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "hostFp", quarryFp }, { "hub", kHub }, { "opId", retriedOp }, { "error", "MOVED" },
+        hubs.onFrame(Magic::HubOpResponse, QJsonObject{ { "hostFp", quarryFp }, { "hub", kHub }, { "opId", retriedOp }, { "error", "MOVED" },
                                                          { "newHostFp", basaltFp } });
         // Review: the answer alone (the old host's word, unsigned) re-keys nothing; the list is asked for.
         QCOMPARE(moved.size(), 1);
         QCOMPARE(hubs.openHub(), newKey);
         QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
         QCOMPARE(hubs.waitingOp(retriedOp)->error, QStringLiteral("MOVED"));
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubList; }));
         // This server's list naming it under basalt, with nothing before saying it moves there: not followed yet (17g-7,
         // review E-M2); basalt's members are asked for, and its chain naming quarry is the proof: followed then, and the
         // channel that was open opens again.
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(basaltFp, 5));
         QCOMPARE(moved.size(), 1);
         QVERIFY(!hubs.isOpen());
         QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
         QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) {
-            return x.first == MAGIC_HUB_MEMBERS && x.second.value("hostFp").toString() == basaltFp;
+            return x.first == Magic::HubMembers && x.second.value("hostFp").toString() == basaltFp;
         }));
         // This account's card as basalt keeps it: issued while quarry hosted, so naming quarry.
         Card onBasalt = makeCard(home, quarry.pub, kHub, author.pub, homeFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString());
         onBasalt.host = quarryFp;
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", kHub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", basaltFp }, { "hub", kHub }, { "offset", 0 },
             { "total", 1 }, { "hosts", QJsonArray{ hostJson(moveLink(quarry, basalt.pub, kHub, kTime + 200)) } },
             { "members", QJsonArray{ cardToJson(onBasalt) } } });
         QCOMPARE(moved.size(), 2);
@@ -2535,11 +2535,11 @@ private slots:
 
         // The list naming it under another host (moved while away): followed without HUB_MOVED once quarry's chain names
         // basalt; read positions kept meanwhile.
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(basaltFp, 5));
         QCOMPARE(hubs.unread(oldKey, side), 3);
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(quarryFp, 5));
         QCOMPARE(moved.size(), 2);
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", kHub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", kHub }, { "offset", 0 },
             { "total", 1 }, { "hosts", QJsonArray{ hostJson(link) } }, { "members", QJsonArray{ cardToJson(card) } } });
         QCOMPARE(moved.size(), 3);
         QCOMPARE(moved[2][1].toString(), newKey);
@@ -2548,21 +2548,21 @@ private slots:
         QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
 
         // The list before saying the hub moves to basalt is proof enough: followed at once.
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5, QJsonObject{ { "moving", QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, listed(quarryFp, 5, QJsonObject{ { "moving", QJsonObject{
             { "to", basaltFp }, { "alias", "basalt" }, { "state", "switching" }, { "done", 9 }, { "total", 9 } } } }));
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(basaltFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(basaltFp, 5));
         QCOMPARE(moved.size(), 4);
         QCOMPARE(hubs.openHub(), oldKey);
-        hubs.onFrame(MAGIC_HUB_MOVED, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp }, { "newHostAlias", "quarry" } });
+        hubs.onFrame(Magic::HubMoved, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp }, { "newHostAlias", "quarry" } });
         QCOMPARE(moved.size(), 5);
         QCOMPARE(hubs.openHub(), newKey);
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, listed(quarryFp, 5));
+        hubs.onFrame(Magic::HubListResponse, listed(quarryFp, 5));
 
         // A repeated HUB_MOVED for a pair not held: nothing re-keyed, the list asked for.
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_MOVED, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp } });
+        hubs.onFrame(Magic::HubMoved, QJsonObject{ { "oldHostFp", basaltFp }, { "hub", kHub }, { "newHostFp", quarryFp } });
         QCOMPARE(moved.size(), 5);
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_LIST; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubList; }));
 
         // Review: the same id joined under two other hosts at once, or listed under another host without being joined there
         // (another server's hub), inherits nothing held for quarry's.
@@ -2575,7 +2575,7 @@ private slots:
             list.append(other);
             twice["hubs"] = list;
         }
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, twice);
+        hubs.onFrame(Magic::HubListResponse, twice);
         QCOMPARE(moved.size(), 5);
         QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
         QJsonObject notJoined = listed(basaltFp, 5);
@@ -2586,7 +2586,7 @@ private slots:
             list[0] = other;
             notJoined["hubs"] = list;
         }
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, notJoined);
+        hubs.onFrame(Magic::HubListResponse, notJoined);
         QCOMPARE(moved.size(), 5);
         QCOMPARE(hubs.waitingOp(retriedOp)->hostFp, quarryFp);
         peers.close();
@@ -2670,8 +2670,8 @@ private slots:
         const Keys basalt = fromSeed(kHostSeed), quarry = fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
         const QString ownFp = fpOf(own.pub), basaltFp = fpOf(basalt.pub), quarryFp = fpOf(quarry.pub);
         HC hubs;
-        QVector<QPair<quint32, QJsonObject>> sent;
-        hubs.setSender([&](quint32 magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
+        QVector<QPair<Magic, QJsonObject>> sent;
+        hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
         HC::Identity id;
         id.serverKey = [&] { return own.pub; };
         id.userId = [] { return QStringLiteral("42"); };
@@ -2683,7 +2683,7 @@ private slots:
         hubs.onConnected();
         const QString hub = kHub, key = hubKey(QString(), hub);
         const QJsonObject lobby{ { "id", kChannel }, { "name", "lobby" }, { "type", "text" }, { "position", 0 }, { "last", 0 } };
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ QJsonObject{
             { "hub", hub }, { "hostFp", "" }, { "name", "Here" }, { "joined", true }, { "channels", QJsonArray{ lobby } } } } } });
         QVERIFY(hubs.open(key, kChannel));
 
@@ -2696,12 +2696,12 @@ private slots:
         };
         const Card mine = makeCard(own, own.pub, hub, author.pub, ownFp);
         const Card theirs = makeCard(own, own.pub, hub, other.pub, ownFp, QStringLiteral("43"), QStringLiteral("ari"), QString(), QString());
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
             { "total", 1 }, { "members", QJsonArray{ cardToJson(mine) } } });
         QJsonObject garbage = postJson(2, author, QStringLiteral("42"), QStringLiteral("forged"));
         garbage["sig"] = QString::fromLatin1(QByteArray(64, 'g').toBase64());
         const QString tooLong(kTextMax + 1, QLatin1Char('x'));
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ postJson(1, author, QStringLiteral("42"), QStringLiteral("mine")), garbage,
                                                       postJson(3, other, QStringLiteral("43"), QStringLiteral("theirs")),
                                                       postJson(4, author, QStringLiteral("42"), tooLong) } } });
@@ -2713,17 +2713,17 @@ private slots:
         // M1: the same "joined" again: nothing checked or drawn again, nothing said.
         QSignalSpy posts(&hubs, &HC::postsChanged), members(&hubs, &HC::membersChanged);
         const QJsonObject joinedMine{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardToJson(mine) } };
-        for (int i = 0; i < 50; ++i) hubs.onFrame(MAGIC_HUB_EVENT, joinedMine);
+        for (int i = 0; i < 50; ++i) hubs.onFrame(Magic::HubEvent, joinedMine);
         QCOMPARE(posts.size(), 0);
         QCOMPARE(members.size(), 0);
 
         // A new member: their posts verify now, said once; the same event again says nothing.
         const QJsonObject joinedTheirs{ { "hostFp", "" }, { "hub", hub }, { "kind", "joined" }, { "card", cardToJson(theirs) } };
-        hubs.onFrame(MAGIC_HUB_EVENT, joinedTheirs);
+        hubs.onFrame(Magic::HubEvent, joinedTheirs);
         QCOMPARE(hubs.checkOf(3), Check::Valid);
         QCOMPARE(posts.size(), 1);
         QCOMPARE(members.size(), 1);
-        hubs.onFrame(MAGIC_HUB_EVENT, joinedTheirs);
+        hubs.onFrame(Magic::HubEvent, joinedTheirs);
         QCOMPARE(posts.size(), 1);
         QCOMPARE(members.size(), 1);
         QCOMPARE(hubs.checkOf(1), Check::Valid);
@@ -2731,8 +2731,8 @@ private slots:
 
         // A members page that changes no check draws no rows (the members' own lines follow membersChanged).
         hubs.setMembersShown(true);
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "members" } });
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "members" } });
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "offset", 0 },
             { "total", 2 }, { "members", QJsonArray{ cardToJson(mine), cardToJson(theirs) } } });
         QCOMPARE(posts.size(), 1);
         QCOMPARE(hubs.checkOf(3), Check::Valid);
@@ -2740,25 +2740,25 @@ private slots:
         // Protocol 69 "reload": dropped and asked again, once for a burst; nothing for a hub not open.
         sent.clear();
         for (int i = 0; i < 5; ++i)
-            hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "reload" } });
+            hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "reload" } });
         QCOMPARE(hubs.posts().size(), 4);   // not yet: a burst is waited out
         QTRY_VERIFY_WITH_TIMEOUT(hubs.posts().isEmpty(), 2000);
         QTest::qWait(300);
         const auto histories = [&] {
-            return int(std::count_if(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_HISTORY; }));
+            return int(std::count_if(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubHistory; }));
         };
         QCOMPARE(histories(), 1);
         QCOMPARE(hubs.checkOf(1), Check::NoCard);
         // A reload while that page is on its way waits for it, then asks again.
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "reload" } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", "" }, { "hub", hub }, { "kind", "reload" } });
         QTest::qWait(400);
         QCOMPARE(histories(), 1);
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ postJson(1, author, QStringLiteral("42"), QStringLiteral("mine")) } } });
         QCOMPARE(hubs.posts().size(), 1);
         QTRY_COMPARE_WITH_TIMEOUT(histories(), 2, 2000);
         QVERIFY(hubs.posts().isEmpty());
-        hubs.onFrame(MAGIC_HUB_HISTORY_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
+        hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "posts", QJsonArray{ postJson(1, author, QStringLiteral("42"), QStringLiteral("mine")) } } });
         QCOMPARE(hubs.checkOf(1), Check::Valid);
 
@@ -2780,33 +2780,33 @@ private slots:
         };
         const QString basaltKey = hubKey(basaltFp, away), quarryKey = hubKey(quarryFp, away);
         QSignalSpy moved(&hubs, &HC::hubMoved);
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(basaltFp), entry(quarryFp) } } });
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(basaltFp), entry(quarryFp) } } });
         QVERIFY(hubs.open(basaltKey, kChannel));
         QCOMPARE(hubs.post(QStringLiteral("for basalt")), HC::ActError::None);
         const QString opId = sent.last().second.value("opId").toString();
-        hubs.onFrame(MAGIC_HUB_OP_RESPONSE, QJsonObject{ { "status", "queued" }, { "hostFp", basaltFp }, { "hub", away }, { "opId", opId } });
+        hubs.onFrame(Magic::HubOpResponse, QJsonObject{ { "status", "queued" }, { "hostFp", basaltFp }, { "hub", away }, { "opId", opId } });
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp) } } });
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp) } } });
         QCOMPARE(moved.size(), 0);
         QVERIFY(!hubs.isOpen());
         QCOMPARE(hubs.waitingOp(opId)->hostFp, basaltFp);
         QCOMPARE(hubs.waitingOp(opId)->state, WaitingOp::State::Queued);
         QVERIFY(hubs.waitingPosts(quarryKey, kChannel).isEmpty());
         // quarry's members come, with no chain naming basalt: still nothing follows, and it is not asked again.
-        QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) { return x.first == MAGIC_HUB_MEMBERS && x.second.value("hostFp").toString() == quarryFp; }));
+        QVERIFY(std::any_of(sent.begin(), sent.end(), [&](const auto& x) { return x.first == Magic::HubMembers && x.second.value("hostFp").toString() == quarryFp; }));
         const Card atQuarry = makeCard(own, quarry.pub, away, author.pub, ownFp);
-        hubs.onFrame(MAGIC_HUB_MEMBERS_RESPONSE, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", away }, { "offset", 0 },
+        hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", quarryFp }, { "hub", away }, { "offset", 0 },
             { "total", 1 }, { "members", QJsonArray{ cardToJson(atQuarry) } } });
         // A chain quarry made up naming basalt (signed by quarry, not basalt) is not believed either.
         FormerHost madeUp = moveLink(quarry, quarry.pub, away, kTime);
         madeUp.fp = basaltFp;
         madeUp.key = basalt.pub;
-        hubs.onFrame(MAGIC_HUB_EVENT, QJsonObject{ { "hostFp", quarryFp }, { "hub", away }, { "kind", "members" }, { "hosts", QJsonArray{ hostJson(madeUp) } } });
+        hubs.onFrame(Magic::HubEvent, QJsonObject{ { "hostFp", quarryFp }, { "hub", away }, { "kind", "members" }, { "hosts", QJsonArray{ hostJson(madeUp) } } });
         sent.clear();
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp) } } });
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp) } } });
         QCOMPARE(moved.size(), 0);
         QCOMPARE(hubs.waitingOp(opId)->hostFp, basaltFp);
-        QVERIFY(std::none_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == MAGIC_HUB_MEMBERS; }));
+        QVERIFY(std::none_of(sent.begin(), sent.end(), [](const auto& x) { return x.first == Magic::HubMembers; }));
 
         // Retry goes only into a channel of the hub (the waiting act named one the hub does not have).
         WaitingOp stray;
@@ -2830,10 +2830,10 @@ private slots:
 
         // L4: a move to a server this one does not link with, under a name this client uses: shown with its fingerprint.
         const QString unlinkedFp = QString(64, QLatin1Char('d'));
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp, QJsonObject{ { "moving",
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp, QJsonObject{ { "moving",
             QJsonObject{ { "to", unlinkedFp }, { "alias", "basalt" }, { "state", "copying" }, { "done", 1 }, { "total", 9 } } } }) } } });
         QCOMPARE(hubs.moveTargetName(*hubs.hub(quarryKey)), QStringLiteral("basalt (dddd…)"));
-        hubs.onFrame(MAGIC_HUB_LIST_RESPONSE, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp, QJsonObject{ { "moving",
+        hubs.onFrame(Magic::HubListResponse, QJsonObject{ { "status", "success" }, { "hubs", QJsonArray{ entry(quarryFp, QJsonObject{ { "moving",
             QJsonObject{ { "to", unlinkedFp }, { "alias", "Elsewhere" }, { "state", "copying" }, { "done", 1 }, { "total", 9 } } } }) } } });
         QCOMPARE(hubs.moveTargetName(*hubs.hub(quarryKey)), QStringLiteral("Elsewhere"));
         peers.close();

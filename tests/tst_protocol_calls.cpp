@@ -67,9 +67,9 @@ private slots:
                          .value("video").toObject().value("canPublishSources").toArray(), QJsonArray{ "microphone" });
 
             // Only watching: nothing to send at all.
-            a.send(MAGIC_CALL_TICKET, { {"channelId", place->streaming}, {"voice", false} });
+            a.send(Magic::CallTicket, { {"channelId", place->streaming}, {"voice", false} });
             Frame watch;
-            QVERIFY(a.await(MAGIC_CALL_TICKET_RESPONSE, &watch));
+            QVERIFY(a.await(Magic::CallTicketResponse, &watch));
             QCOMPARE(FakeLiveKit::verified(watch.payload.value("token").toString()).value("video").toObject().value("canPublish").toBool(true),
                      false);
 
@@ -102,9 +102,9 @@ private slots:
         b.collect(300); b.forget();
 
         auto ticket = [](ProtocolClient& c, const QString& peer) {
-            c.send(MAGIC_CALL_DM_TICKET, { {"peerId", peer} });
+            c.send(Magic::CallDmTicket, { {"peerId", peer} });
             Frame g;
-            return c.await(MAGIC_CALL_DM_TICKET_RESPONSE, &g) ? g.payload : QJsonObject{ {"error", "NO_ANSWER"} };
+            return c.await(Magic::CallDmTicketResponse, &g) ? g.payload : QJsonObject{ {"error", "NO_ANSWER"} };
         };
 
         // Nonsense, oneself, and someone without an accepted conversation: refused.
@@ -141,12 +141,12 @@ private slots:
                 ProtocolClient c;
                 Frame g;
                 if (!t.login(c, t.userA_, t.passA_, &g)) return;
-                c.send(MAGIC_BLOCK_SET, { {"userId", t.idB_}, {"blocked", false} });
-                c.await(MAGIC_BLOCK_SET_RESPONSE, &g);
+                c.send(Magic::BlockSet, { {"userId", t.idB_}, {"blocked", false} });
+                c.await(Magic::BlockSetResponse, &g);
             }
         } unblock{ *this };
-        a.send(MAGIC_BLOCK_SET, { {"userId", idB_}, {"blocked", true} });
-        QVERIFY(a.await(MAGIC_BLOCK_SET_RESPONSE, &f));
+        a.send(Magic::BlockSet, { {"userId", idB_}, {"blocked", true} });
+        QVERIFY(a.await(Magic::BlockSetResponse, &f));
         a.collect(200); a.forget();
         b.collect(200); b.forget();
         QCOMPARE(ticket(a, idB_).value("error").toString(), QStringLiteral("BLOCKED_BY_YOU"));
@@ -186,7 +186,7 @@ private slots:
         QCOMPARE(memberIds(joinedA.value("members").toArray()), QStringList{ idA_ });
 
         // Whoever sees the channel learns who is in its call.
-        QVERIFY(owner.await(MAGIC_CALL_UPDATE, &f));
+        QVERIFY(owner.await(Magic::CallUpdate, &f));
         QCOMPARE(f.payload.value("channelId").toString(), place->voice);
         QCOMPARE(memberIds(f.payload.value("members").toArray()), QStringList{ idA_ });
 
@@ -196,30 +196,30 @@ private slots:
         QCOMPARE(QByteArray::fromBase64(joinedB.value("key").toString().toLatin1()), key);
         QCOMPARE(memberIds(joinedB.value("members").toArray()), (QStringList{ idA_, idB_ }));
 
-        owner.send(MAGIC_CALL_LIST, {});
-        QVERIFY(owner.await(MAGIC_CALL_LIST_RESPONSE, &f));
+        owner.send(Magic::CallList, {});
+        QVERIFY(owner.await(Magic::CallListResponse, &f));
         bool listed = false;
         for (const QJsonValue& c : f.payload.value("calls").toArray())
             if (c.toObject().value("channelId").toString() == place->voice) listed = memberIds(c.toObject().value("members").toArray()).size() == 2;
         QVERIFY(listed);
 
         // Their own mute is shown to the rest; it must be two booleans.
-        a.send(MAGIC_CALL_SELF, { {"muted", "yes"}, {"deafened", false} });
-        QVERIFY(a.await(MAGIC_CALL_SELF_RESPONSE, &f));
+        a.send(Magic::CallSelf, { {"muted", "yes"}, {"deafened", false} });
+        QVERIFY(a.await(Magic::CallSelfResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
         b.collect(300); b.forget();
-        a.send(MAGIC_CALL_SELF, { {"muted", true}, {"deafened", false} });
-        QVERIFY(a.await(MAGIC_CALL_SELF_RESPONSE, &f));
+        a.send(Magic::CallSelf, { {"muted", true}, {"deafened", false} });
+        QVERIFY(a.await(Magic::CallSelfResponse, &f));
         QCOMPARE(f.payload.value("status").toString(), QStringLiteral("success"));
-        QVERIFY(b.await(MAGIC_CALL_UPDATE, &f));
+        QVERIFY(b.await(Magic::CallUpdate, &f));
         QVERIFY(f.payload.value("members").toArray().at(0).toObject().value("muted").toBool());
 
         // Leaving: out at LiveKit, and the one left gets a new key at the next index.
         liveKit_.forget();
         b.forget();
-        a.send(MAGIC_CALL_LEAVE, {});
-        QVERIFY(a.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
-        QVERIFY(b.await(MAGIC_CALL_KEY, &f));
+        a.send(Magic::CallLeave, {});
+        QVERIFY(a.await(Magic::CallLeaveResponse, &f));
+        QVERIFY(b.await(Magic::CallKey, &f));
         QCOMPARE(f.payload.value("keyIndex").toInt(), 1);
         const QByteArray next = QByteArray::fromBase64(f.payload.value("key").toString().toLatin1());
         QVERIFY(next.size() == 32 && next != key);
@@ -231,8 +231,8 @@ private slots:
         // A dropped connection leaves too.
         b.close();
         QVERIFY(awaitLiveKitCall("RemoveParticipant", "u" + idB_));
-        owner.send(MAGIC_CALL_LIST, {});
-        QVERIFY(owner.await(MAGIC_CALL_LIST_RESPONSE, &f));
+        owner.send(Magic::CallList, {});
+        QVERIFY(owner.await(Magic::CallListResponse, &f));
         for (const QJsonValue& c : f.payload.value("calls").toArray())
             QVERIFY(c.toObject().value("channelId").toString() != place->voice);
     }
@@ -257,7 +257,7 @@ private slots:
         // Joining the streaming channel takes a out of the voice channel's call.
         liveKit_.forget();
         QVERIFY(!joinCall(a, place->streaming, idA_).contains("error"));
-        QVERIFY(b.await(MAGIC_CALL_KEY, &f));
+        QVERIFY(b.await(Magic::CallKey, &f));
         QCOMPARE(f.payload.value("channelId").toString(), place->voice);
         QCOMPARE(liveKit_.callsOf("RemoveParticipant", "u" + idA_).size(), 1);
         QCOMPARE(liveKit_.callsOf("RemoveParticipant", "u" + idA_).first().room, "c" + place->voice);
@@ -267,7 +267,7 @@ private slots:
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", place->voice}, {"kind", "channel"},
             {"roleId", QString::number(synapsys::model::kEveryoneRoleId)}, {"allow", "0"},
             {"deny", QString::number(synapsys::model::Connect)} } }, &f));
-        QVERIFY(b.await(MAGIC_CALL_ENDED, &f, 8000));
+        QVERIFY(b.await(Magic::CallEnded, &f, 8000));
         QCOMPARE(f.payload.value("channelId").toString(), place->voice);
         QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("permissions"));
         QVERIFY(!liveKit_.isIn("c" + place->voice, "u" + idB_));
@@ -282,8 +282,8 @@ private slots:
         QVERIFY(!permission.value("canPublish").toBool());
         QVERIFY(permission.value("canSubscribe").toBool());
 
-        a.send(MAGIC_CALL_LEAVE, {});
-        QVERIFY(a.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+        a.send(Magic::CallLeave, {});
+        QVERIFY(a.await(Magic::CallLeaveResponse, &f));
     }
 
     void aStreamingChannelIsWatchedAndStreamedAsAllowed() {
@@ -300,7 +300,7 @@ private slots:
         auto lastMembers = [&](ProtocolClient& c) {
             QJsonArray members;
             for (const Frame& fr : c.collect(600))
-                if (fr.magic == MAGIC_CALL_UPDATE && fr.payload.value("channelId").toString() == place->streaming)
+                if (fr.magic == Magic::CallUpdate && fr.payload.value("channelId").toString() == place->streaming)
                     members = fr.payload.value("members").toArray();
             return members;
         };
@@ -311,23 +311,23 @@ private slots:
         };
 
         // a only watches: in the call, not in its talk.
-        a.send(MAGIC_CALL_TICKET, { {"channelId", place->streaming}, {"voice", false} });
-        QVERIFY(a.await(MAGIC_CALL_TICKET_RESPONSE, &f));
+        a.send(Magic::CallTicket, { {"channelId", place->streaming}, {"voice", false} });
+        QVERIFY(a.await(Magic::CallTicketResponse, &f));
         liveKit_.admit("c" + place->streaming, "u" + idA_);
         const QJsonObject joined = callJoined(a, place->streaming);
         QVERIFY2(!joined.contains("error"), qPrintable(joined.value("error").toString()));
         QCOMPARE(memberOf(joined.value("members").toArray(), idA_).value("voice").toBool(true), false);
 
         // Going live needs Share screen (or Camera) in the channel.
-        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", true}, {"camera", false} })
+        QCOMPARE(callAsk(a, Magic::CallStream, Magic::CallStreamResponse, { {"screen", true}, {"camera", false} })
                      .value("error").toString(), QStringLiteral("FORBIDDEN"));
         QVERIFY(everyoneAlso(owner, synapsys::model::ShareScreen | synapsys::model::Camera));
         a.collect(300); a.forget();
 
         // A title too long is refused; a fitting one is shown with the stream.
-        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", true}, {"camera", false}, {"title", QString(65, 'x')} })
+        QCOMPARE(callAsk(a, Magic::CallStream, Magic::CallStreamResponse, { {"screen", true}, {"camera", false}, {"title", QString(65, 'x')} })
                      .value("error").toString(), QStringLiteral("INVALID_NAME"));
-        const QJsonObject live = callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE,
+        const QJsonObject live = callAsk(a, Magic::CallStream, Magic::CallStreamResponse,
                                          { {"screen", true}, {"camera", false}, {"title", "Patch review"} });
         QVERIFY2(!live.contains("error"), qPrintable(live.value("error").toString()));
         QVERIFY(awaitLiveKitCall(QStringLiteral("UpdateParticipant"), "u" + idA_));
@@ -337,36 +337,36 @@ private slots:
         QVERIFY(aLive.value("liveSince").toInteger() > 0);
 
         // One live at a time in this channel: b is refused until a stops.
-        QVERIFY(callAsk(owner, MAGIC_CALL_VOICE_SETTINGS, MAGIC_CALL_VOICE_SETTINGS_RESPONSE,
+        QVERIFY(callAsk(owner, Magic::CallVoiceSettings, Magic::CallVoiceSettingsResponse,
                         { {"channelId", place->streaming}, {"bitrate", 96}, {"tempRooms", true}, {"maxRooms", 25},
                           {"defaultLimit", 0}, {"videoCap", 1}, {"maxStreams", 1} }).value("status").toString() == "success");
-        QCOMPARE(callAsk(owner, MAGIC_CALL_VOICE_SETTINGS, MAGIC_CALL_VOICE_SETTINGS_RESPONSE,
+        QCOMPARE(callAsk(owner, Magic::CallVoiceSettings, Magic::CallVoiceSettingsResponse,
                          { {"channelId", place->streaming}, {"bitrate", 96}, {"tempRooms", true}, {"maxRooms", 25},
                            {"defaultLimit", 0}, {"videoCap", 3}, {"maxStreams", 1} }).value("error").toString(),
                  QStringLiteral("INVALID_SETTINGS"));
         const QJsonObject bIn = joinCall(b, place->streaming, idB_);
         QVERIFY2(!bIn.contains("error"), qPrintable(bIn.value("error").toString()));
-        QCOMPARE(callAsk(b, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} })
+        QCOMPARE(callAsk(b, Magic::CallStream, Magic::CallStreamResponse, { {"screen", false}, {"camera", true} })
                      .value("error").toString(), QStringLiteral("STREAMS_FULL"));
 
         // A moderator stops a's stream; then b may go live.
-        const QJsonObject stopped = callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+        const QJsonObject stopped = callAsk(owner, Magic::CallModerate, Magic::CallModerateResponse,
                                             { {"channelId", place->streaming}, {"userId", idA_}, {"action", "stopstream"} });
         QVERIFY2(!stopped.contains("error"), qPrintable(stopped.value("error").toString()));
         QVERIFY(!memberOf(lastMembers(a), idA_).value("screen").toBool());
-        QVERIFY(!callAsk(b, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} }).contains("error"));
+        QVERIFY(!callAsk(b, Magic::CallStream, Magic::CallStreamResponse, { {"screen", false}, {"camera", true} }).contains("error"));
 
         // a joins the talk after all; a voice channel's call has no watching, and no camera (protocol 51: a screen for one's room).
-        QVERIFY(!callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", true} }).contains("error"));
+        QVERIFY(!callAsk(a, Magic::CallVoice, Magic::CallVoiceResponse, { {"on", true} }).contains("error"));
         QVERIFY(memberOf(lastMembers(a), idA_).value("voice").toBool(true));
         QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
-        QCOMPARE(callAsk(a, MAGIC_CALL_VOICE, MAGIC_CALL_VOICE_RESPONSE, { {"on", false} }).value("error").toString(),
+        QCOMPARE(callAsk(a, Magic::CallVoice, Magic::CallVoiceResponse, { {"on", false} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
-        QCOMPARE(callAsk(a, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", false}, {"camera", true} })
+        QCOMPARE(callAsk(a, Magic::CallStream, Magic::CallStreamResponse, { {"screen", false}, {"camera", true} })
                      .value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
-        callAsk(b, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+        callAsk(a, Magic::CallLeave, Magic::CallLeaveResponse, {});
+        callAsk(b, Magic::CallLeave, Magic::CallLeaveResponse, {});
     }
 
     void aVoiceRoomSharesOneScreenWithItsRoom() {
@@ -385,7 +385,7 @@ private slots:
         auto lastMembers = [&](ProtocolClient& c) {
             QJsonArray members;
             for (const Frame& fr : c.collect(600))
-                if (fr.magic == MAGIC_CALL_UPDATE && fr.payload.value("channelId").toString() == place->voice)
+                if (fr.magic == Magic::CallUpdate && fr.payload.value("channelId").toString() == place->voice)
                     members = fr.payload.value("members").toArray();
             return members;
         };
@@ -395,20 +395,20 @@ private slots:
             return QJsonObject();
         };
         auto move = [&place](ProtocolClient& c, const QString& roomId) {
-            const QJsonObject answer = callAsk(c, MAGIC_CALL_MOVE, MAGIC_CALL_MOVE_RESPONSE,
+            const QJsonObject answer = callAsk(c, Magic::CallMove, Magic::CallMoveResponse,
                                                { {"channelId", place->voice}, {"roomId", roomId}, {"userId", "0"} });
             return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
         };
         auto share = [](ProtocolClient& c, bool screen, bool camera = false) {
-            const QJsonObject answer = callAsk(c, MAGIC_CALL_STREAM, MAGIC_CALL_STREAM_RESPONSE, { {"screen", screen}, {"camera", camera} });
+            const QJsonObject answer = callAsk(c, Magic::CallStream, Magic::CallStreamResponse, { {"screen", screen}, {"camera", camera} });
             return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
         };
         auto watch = [](ProtocolClient& c, const QString& who) {
-            const QJsonObject answer = callAsk(c, MAGIC_CALL_WATCH, MAGIC_CALL_WATCH_RESPONSE, { {"userId", who} });
+            const QJsonObject answer = callAsk(c, Magic::CallWatch, Magic::CallWatchResponse, { {"userId", who} });
             return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
         };
 
-        const QJsonObject made = callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, {
+        const QJsonObject made = callAsk(owner, Magic::CallRoomSave, Magic::CallRoomSaveResponse, {
             {"channelId", place->voice}, {"roomId", "0"}, {"name", "Raid team"}, {"limit", 0}, {"roles", QJsonArray{}},
             {"pttOnly", false} });
         const QString room = made.value("roomId").toString();
@@ -445,7 +445,7 @@ private slots:
         QCOMPARE(share(a, true), QStringLiteral("ROOM_SHARE_TAKEN"));
 
         // A moderator stops b's share there too.
-        const QJsonObject stopped = callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+        const QJsonObject stopped = callAsk(owner, Magic::CallModerate, Magic::CallModerateResponse,
                                             { {"channelId", place->voice}, {"userId", idB_}, {"action", "stopstream"} });
         QVERIFY2(!stopped.contains("error"), qPrintable(stopped.value("error").toString()));
         QVERIFY(!memberOf(lastMembers(a), idB_).value("screen").toBool());
@@ -457,12 +457,12 @@ private slots:
         bool ended = false;
         for (int i = 0; i < 8 && !ended; ++i)
             for (const Frame& fr : a.collect(500))
-                if (fr.magic == MAGIC_CALL_UPDATE && fr.payload.value("channelId").toString() == place->voice)
+                if (fr.magic == Magic::CallUpdate && fr.payload.value("channelId").toString() == place->voice)
                     ended = !memberOf(fr.payload.value("members").toArray(), idB_).value("screen").toBool();
         QVERIFY(ended);
 
-        callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
-        callAsk(b, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+        callAsk(a, Magic::CallLeave, Magic::CallLeaveResponse, {});
+        callAsk(b, Magic::CallLeave, Magic::CallLeaveResponse, {});
     }
 
     void aVoiceChannelKeepsAChatAndATextChannelNoCall() {
@@ -478,16 +478,16 @@ private slots:
         b.collect(400); b.forget();
 
         // Written to below the rooms, and read by whoever sees the channel, in a call or not.
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("lobby is open")}, {"channelId", place->voice} });
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        owner.send(Magic::ChatSend, { {"content", QStringLiteral("lobby is open")}, {"channelId", place->voice} });
+        QVERIFY(b.await(Magic::ChatMessage, &f));
         QCOMPARE(f.payload.value("message").toObject().value("channelId").toString(), place->voice);
 
         // A streaming channel keeps one too, beside its streams.
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("stream is up")}, {"channelId", place->streaming} });
+        owner.send(Magic::ChatSend, { {"content", QStringLiteral("stream is up")}, {"channelId", place->streaming} });
         bool delivered = false;
         for (const Frame& seen : b.collect(800))
-            if (seen.magic == MAGIC_CHAT_MESSAGE && seen.payload.value("message").toObject().value("channelId").toString() == place->streaming)
+            if (seen.magic == Magic::ChatMessage && seen.payload.value("message").toObject().value("channelId").toString() == place->streaming)
                 delivered = true;
         QVERIFY(delivered);
     }
@@ -510,8 +510,8 @@ private slots:
         QVERIFY(!joinCall(b, place->voice, idB_).contains("error"));
 
         auto moderate = [&f](ProtocolClient& c, const QString& channel, const QString& target, const QString& action) {
-            c.send(MAGIC_CALL_MODERATE, { {"channelId", channel}, {"userId", target}, {"action", action} });
-            if (!c.await(MAGIC_CALL_MODERATE_RESPONSE, &f)) return QStringLiteral("no answer");
+            c.send(Magic::CallModerate, { {"channelId", channel}, {"userId", target}, {"action", action} });
+            if (!c.await(Magic::CallModerateResponse, &f)) return QStringLiteral("no answer");
             return f.payload.contains("error") ? f.payload.value("error").toString() : f.payload.value("status").toString();
         };
 
@@ -535,7 +535,7 @@ private slots:
         QVERIFY(!liveKit_.callsOf("UpdateParticipant", "u" + idA_).first().body.value("permission").toObject().value("canPublish").toBool());
         bool shown = false;
         for (const Frame& update : a.collect(800)) {
-            if (update.magic != MAGIC_CALL_UPDATE) continue;
+            if (update.magic != Magic::CallUpdate) continue;
             for (const QJsonValue& m : update.payload.value("members").toArray())
                 if (m.toObject().value("id").toString() == idA_) shown = shown || m.toObject().value("serverMuted").toBool();
         }
@@ -559,7 +559,7 @@ private slots:
         QCOMPARE(moderate(b, place->voice, idA_, "disconnect"), QStringLiteral("FORBIDDEN"));
         a.forget();
         QCOMPARE(moderate(owner, place->voice, idA_, "disconnect"), QStringLiteral("success"));
-        QVERIFY(a.await(MAGIC_CALL_ENDED, &f));
+        QVERIFY(a.await(Magic::CallEnded, &f));
         QCOMPARE(f.payload.value("reason").toString(), QStringLiteral("disconnected"));
         QCOMPARE(moderate(owner, place->voice, idA_, "disconnect"), QStringLiteral("NOT_IN_CALL"));
 
@@ -577,8 +577,8 @@ private slots:
         QVERIFY(auditPage(owner, { {"action", "member.call_undeafen"} }, &f));
         QCOMPARE(aboutTarget(f, idA_).size(), 1);
 
-        b.send(MAGIC_CALL_LEAVE, {});
-        QVERIFY(b.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+        b.send(Magic::CallLeave, {});
+        QVERIFY(b.await(Magic::CallLeaveResponse, &f));
         dropRoles(owner, { role });
     }
 
@@ -611,15 +611,15 @@ private slots:
         struct Cleanup {
             ProtocolClient& owner; QString category;
             ~Cleanup() {
-                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
                 Frame done;
-                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.await(Magic::ChannelResponse, &done);
                 owner.collect(500);
             }
         } cleanup{ owner, category };
 
         Frame tree;
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t chatterKey = keyIn(tree, chatter), helpKey = keyIn(tree, help);
         QVERIFY(chatterKey != 0 && helpKey != 0);
         for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
@@ -628,31 +628,31 @@ private slots:
         auto say = [&](ProtocolClient& who, const QString& channel, const QString& text) {
             const QString sealed = QString::fromStdString(NCCrypt(chatterKey).msgEncrypt(text.toStdString()));
             who.forget();
-            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            who.send(Magic::ChatSend, { {"content", sealed}, {"channelId", channel} });
             for (const Frame& fr : who.collect(1500)) {
-                if (fr.magic == MAGIC_ERROR) return QStringLiteral("error:") + fr.payload.value("error").toString();
+                if (fr.magic == Magic::Error) return QStringLiteral("error:") + fr.payload.value("error").toString();
                 const QJsonObject m = fr.payload.value("message").toObject();
-                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+                if (fr.magic == Magic::ChatMessage && m.value("content").toString() == sealed) return m.value("id").toString();
             }
             return QString();
         };
-        auto ask = [&](ProtocolClient& who, quint32 magic, quint32 answer, const QJsonObject& body) {
+        auto ask = [&](ProtocolClient& who, Magic magic, Magic answer, const QJsonObject& body) {
             who.send(magic, body);
             Frame got;
             who.await(answer, &got);
             return got.payload;
         };
         auto lock = [&](ProtocolClient& who, const QString& thread, bool on) {
-            return ask(who, MAGIC_THREAD_LOCK, MAGIC_THREAD_LOCK_RESPONSE, { {"threadId", thread}, {"on", on} }).value("error").toString();
+            return ask(who, Magic::ThreadLock, Magic::ThreadLockResponse, { {"threadId", thread}, {"on", on} }).value("error").toString();
         };
         auto archive = [&](ProtocolClient& who, const QString& thread, bool on) {
-            return ask(who, MAGIC_THREAD_ARCHIVE, MAGIC_THREAD_ARCHIVE_RESPONSE, { {"threadId", thread}, {"on", on} }).value("error").toString();
+            return ask(who, Magic::ThreadArchive, Magic::ThreadArchiveResponse, { {"threadId", thread}, {"on", on} }).value("error").toString();
         };
 
         // a's question, its thread, and an answer.
         const QString question = say(a, chatter, "Can someone explain the new rooms?");
         QVERIFY(!question.startsWith("error") && !question.isEmpty());
-        const QString tid = ask(a, MAGIC_THREAD_CREATE, MAGIC_THREAD_CREATE_RESPONSE,
+        const QString tid = ask(a, Magic::ThreadCreate, Magic::ThreadCreateResponse,
                                 { {"channelId", chatter}, {"name", "Rooms question"}, {"messageId", question} })
                                 .value("thread").toObject().value("id").toString();
         QVERIFY(!tid.isEmpty());
@@ -671,18 +671,18 @@ private slots:
         QCOMPARE(archive(a, tid, true), QString());
         QCOMPARE(say(owner, tid, "Still there?"), QStringLiteral("error:THREAD_ARCHIVED"));
         Frame listed;
-        owner.send(MAGIC_THREAD_LIST, { {"channelId", chatter}, {"ids", QJsonArray{ tid }} });
-        QVERIFY(owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        owner.send(Magic::ThreadList, { {"channelId", chatter}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(owner.await(Magic::ThreadListResponse, &listed));
         QVERIFY(Thread::fromJson(listed.payload.value("threads").toArray().at(0).toObject()).archived);
         QCOMPARE(archive(a, tid, false), QString());
 
         // Renaming somebody else's is the new permission's now.
-        QCOMPARE(ask(b, MAGIC_THREAD_RENAME, MAGIC_THREAD_RENAME_RESPONSE, { {"threadId", tid}, {"name", "Mine now"} })
+        QCOMPARE(ask(b, Magic::ThreadRename, Magic::ThreadRenameResponse, { {"threadId", tid}, {"name", "Mine now"} })
                      .value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // Into a forum post: a manager's, into a forum, once.
         auto toForum = [&](ProtocolClient& who, const QString& forum) {
-            return ask(who, MAGIC_THREAD_TO_FORUM, MAGIC_THREAD_TO_FORUM_RESPONSE,
+            return ask(who, Magic::ThreadToForum, Magic::ThreadToForumResponse,
                        { {"threadId", tid}, {"forumId", forum}, {"tags", QJsonArray{}} });
         };
         QCOMPARE(toForum(b, help).value("error").toString(), QStringLiteral("FORBIDDEN"));
@@ -693,15 +693,15 @@ private slots:
         QCOMPARE(toForum(owner, help).value("error").toString(), QStringLiteral("ALREADY_MOVED"));
         QCOMPARE(lock(owner, tid, false), QStringLiteral("FORBIDDEN"));
 
-        owner.send(MAGIC_THREAD_LIST, { {"channelId", chatter}, {"ids", QJsonArray{ tid }} });
-        QVERIFY(owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        owner.send(Magic::ThreadList, { {"channelId", chatter}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(owner.await(Magic::ThreadListResponse, &listed));
         const Thread moved = Thread::fromJson(listed.payload.value("threads").toArray().at(0).toObject());
         QVERIFY(moved.locked && moved.lockedByManager);
         QCOMPARE(QString::number(moved.movedToPost), post);
 
         // The post: a's question by a, named as the thread, saying where it came from.
-        owner.send(MAGIC_CHANNEL_HISTORY, { {"channelId", help} });
-        QVERIFY(owner.await(MAGIC_CHANNEL_HISTORY, &f));
+        owner.send(Magic::ChannelHistory, { {"channelId", help} });
+        QVERIFY(owner.await(Magic::ChannelHistory, &f));
         QJsonObject made;
         for (const QJsonValue& v : f.payload.value("messages").toArray())
             if (v.toObject().value("id").toString() == post) made = v.toObject();
@@ -717,8 +717,8 @@ private slots:
         // Its replies: b's answer and the owner's note, each by its author.
         const QString replies = made.value("threadId").toString();
         QVERIFY(!replies.isEmpty());
-        owner.send(MAGIC_CHANNEL_HISTORY, { {"channelId", replies} });
-        QVERIFY(owner.await(MAGIC_CHANNEL_HISTORY, &f));
+        owner.send(Magic::ChannelHistory, { {"channelId", replies} });
+        QVERIFY(owner.await(Magic::ChannelHistory, &f));
         QStringList said;
         for (const QJsonValue& v : f.payload.value("messages").toArray()) {
             const QJsonObject m = v.toObject();
@@ -741,7 +741,7 @@ private slots:
         const QJsonObject kept = saveReflex(owner, solved);
         QVERIFY2(!kept.value("id").toString().isEmpty(), qPrintable(kept.value("error").toString() + " " + kept.value("where").toString()));
 
-        const QString other = ask(a, MAGIC_THREAD_CREATE, MAGIC_THREAD_CREATE_RESPONSE, { {"channelId", chatter}, {"name", "Printer jam"} })
+        const QString other = ask(a, Magic::ThreadCreate, Magic::ThreadCreateResponse, { {"channelId", chatter}, {"name", "Printer jam"} })
                                   .value("thread").toObject().value("id").toString();
         QVERIFY(!other.isEmpty());
         QVERIFY(!say(a, other, "It works now, solved").startsWith("error"));
@@ -750,12 +750,12 @@ private slots:
         bool archived = false;
         while (!archived && clock.elapsed() < 8000) {
             owner.collect(300); owner.forget();
-            owner.send(MAGIC_THREAD_LIST, { {"channelId", chatter}, {"ids", QJsonArray{ other }} });
-            if (owner.await(MAGIC_THREAD_LIST_RESPONSE, &listed))
+            owner.send(Magic::ThreadList, { {"channelId", chatter}, {"ids", QJsonArray{ other }} });
+            if (owner.await(Magic::ThreadListResponse, &listed))
                 archived = Thread::fromJson(listed.payload.value("threads").toArray().at(0).toObject()).archived;
         }
         QVERIFY2(archived, "the reflex did not archive the thread it happened in");
-        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", kept.value("id").toString()} });
+        reflexAsk(owner, Magic::ReflexDelete, Magic::ReflexDeleteResponse, { {"id", kept.value("id").toString()} });
     }
 
     void privateThreadsAreSeenOnlyByThoseLetIn() {
@@ -784,15 +784,15 @@ private slots:
         struct Cleanup {
             ProtocolClient& owner; QString category;
             ~Cleanup() {
-                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
                 Frame done;
-                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.await(Magic::ChannelResponse, &done);
                 owner.collect(500);
             }
         } cleanup{ owner, category };
 
         Frame tree;
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t hallKey = keyIn(tree, hall);
         QVERIFY(hallKey != 0);
         for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(500); c->forget(); }
@@ -801,15 +801,15 @@ private slots:
         auto say = [&](ProtocolClient& who, const QString& channel, const QString& text) {
             const QString sealed = seal(text);
             who.forget();
-            who.send(MAGIC_CHAT_SEND, { {"content", sealed}, {"channelId", channel} });
+            who.send(Magic::ChatSend, { {"content", sealed}, {"channelId", channel} });
             for (const Frame& fr : who.collect(1500)) {
-                if (fr.magic == MAGIC_ERROR) return QStringLiteral("error:") + fr.payload.value("error").toString();
+                if (fr.magic == Magic::Error) return QStringLiteral("error:") + fr.payload.value("error").toString();
                 const QJsonObject m = fr.payload.value("message").toObject();
-                if (fr.magic == MAGIC_CHAT_MESSAGE && m.value("content").toString() == sealed) return m.value("id").toString();
+                if (fr.magic == Magic::ChatMessage && m.value("content").toString() == sealed) return m.value("id").toString();
             }
             return QString();
         };
-        auto ask = [&](ProtocolClient& who, quint32 magic, quint32 answer, const QJsonObject& body) {
+        auto ask = [&](ProtocolClient& who, Magic magic, Magic answer, const QJsonObject& body) {
             who.send(magic, body);
             Frame got;
             who.await(answer, &got);
@@ -818,18 +818,18 @@ private slots:
         auto people = [&](ProtocolClient& who, const QString& thread, const QJsonObject& body) {
             QJsonObject o = body;
             o["threadId"] = thread;
-            return ask(who, MAGIC_THREAD_AUDIENCE, MAGIC_THREAD_AUDIENCE_RESPONSE, o).value("error").toString();
+            return ask(who, Magic::ThreadAudience, Magic::ThreadAudienceResponse, o).value("error").toString();
         };
         auto reads = [&](ProtocolClient& who, const QString& thread) {
             who.collect(200); who.forget();
-            who.send(MAGIC_CHANNEL_HISTORY, { {"channelId", thread} });
+            who.send(Magic::ChannelHistory, { {"channelId", thread} });
             for (const Frame& fr : who.collect(1500))
-                if (fr.magic == MAGIC_CHANNEL_HISTORY && !fr.payload.value("messages").toArray().isEmpty()) return true;
+                if (fr.magic == Magic::ChannelHistory && !fr.payload.value("messages").toArray().isEmpty()) return true;
             return false;
         };
         auto heardIn = [&](const QVector<Frame>& frames, const QString& thread) {
             for (const Frame& fr : frames)
-                if (fr.magic == MAGIC_CHAT_MESSAGE && fr.payload.value("message").toObject().value("channelId").toString() == thread)
+                if (fr.magic == Magic::ChatMessage && fr.payload.value("message").toObject().value("channelId").toString() == thread)
                     return true;
             return false;
         };
@@ -840,7 +840,7 @@ private slots:
         auto create = [&](const QJsonObject& extra) {
             QJsonObject o{ {"channelId", hall}, {"name", "Surprise"}, {"messageId", starter}, {"private", true} };
             for (auto it = extra.begin(); it != extra.end(); ++it) o[it.key()] = it.value();
-            return ask(a, MAGIC_THREAD_CREATE, MAGIC_THREAD_CREATE_RESPONSE, o);
+            return ask(a, Magic::ThreadCreate, Magic::ThreadCreateResponse, o);
         };
         QCOMPARE(create({ {"roles", QJsonArray{ QString::number(kEveryoneRoleId) }} }).value("error").toString(),
                  QStringLiteral("ROLE_NOT_FOUND"));
@@ -856,7 +856,7 @@ private slots:
         // b, outside it, learns only that the message started a thread: no name.
         bool toldHidden = false;
         for (const Frame& fr : b.collect(800)) {
-            if (fr.magic != MAGIC_THREAD_UPDATE) continue;
+            if (fr.magic != Magic::ThreadUpdate) continue;
             const QJsonObject t = fr.payload.value("thread").toObject();
             QVERIFY(!t.contains("name"));
             toldHidden |= t.value("id").toString() == tid && t.value("hidden").toBool();
@@ -864,12 +864,12 @@ private slots:
         QVERIFY2(toldHidden, "the channel's other viewers were not told a thread started from the message");
 
         Frame listed;
-        b.send(MAGIC_THREAD_LIST, { {"channelId", hall}, {"ids", QJsonArray{ tid }} });
-        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        b.send(Magic::ThreadList, { {"channelId", hall}, {"ids", QJsonArray{ tid }} });
+        QVERIFY(b.await(Magic::ThreadListResponse, &listed));
         const QJsonObject seen = listed.payload.value("threads").toArray().at(0).toObject();
         QVERIFY(seen.value("hidden").toBool() && !seen.contains("name"));
-        b.send(MAGIC_THREAD_LIST, { {"channelId", hall}, {"offset", 0} });
-        QVERIFY(b.await(MAGIC_THREAD_LIST_RESPONSE, &listed));
+        b.send(Magic::ThreadList, { {"channelId", hall}, {"offset", 0} });
+        QVERIFY(b.await(Magic::ThreadListResponse, &listed));
         for (const QJsonValue& v : listed.payload.value("threads").toArray()) QVERIFY(v.toObject().value("id").toString() != tid);
 
         // What is said in it reaches a and the owner, who manages private threads, never b.
@@ -879,17 +879,17 @@ private slots:
         QVERIFY(reads(owner, tid));
         QVERIFY(!reads(b, tid));
         QVERIFY(say(b, tid, "What surprise?").startsWith("error"));
-        QCOMPARE(ask(b, MAGIC_THREAD_FOLLOW, MAGIC_THREAD_FOLLOW_RESPONSE, { {"threadId", tid}, {"on", true} }).value("error").toString(),
+        QCOMPARE(ask(b, Magic::ThreadFollow, Magic::ThreadFollowResponse, { {"threadId", tid}, {"on", true} }).value("error").toString(),
                  QStringLiteral("THREAD_NOT_FOUND"));
         QCOMPARE(people(b, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{ idB_ }} }), QStringLiteral("THREAD_NOT_FOUND"));
 
         // A mention of b reaches nobody, and the sender is told whom.
         const QString mention = seal(QStringLiteral("Should we ask <@%1>?").arg(idB_));
         a.forget();
-        a.send(MAGIC_CHAT_SEND, { {"content", mention}, {"channelId", tid} });
+        a.send(Magic::ChatSend, { {"content", mention}, {"channelId", tid} });
         QStringList unreached;
         for (const Frame& fr : a.collect(1500))
-            if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("op").toString() == QLatin1String("unreached"))
+            if (fr.magic == Magic::ThreadUpdate && fr.payload.value("op").toString() == QLatin1String("unreached"))
                 for (const QJsonValue& v : fr.payload.value("userIds").toArray()) unreached << v.toString();
         QCOMPARE(unreached, QStringList{ idB_ });
 
@@ -900,8 +900,8 @@ private slots:
             clock.start();
             for (;;) {
                 who.collect(100); who.forget();
-                who.send(MAGIC_SEARCH, { {"requestId", 7801}, {"text", QStringLiteral("cake")} });
-                if (!who.await(MAGIC_SEARCH_RESPONSE, &found)) return false;
+                who.send(Magic::Search, { {"requestId", 7801}, {"text", QStringLiteral("cake")} });
+                if (!who.await(Magic::SearchResponse, &found)) return false;
                 if (found.payload.value("error").toString() != QLatin1String("INDEXING")) break;
                 if (clock.elapsed() > 15000) return false;
                 QTest::qWait(200);
@@ -918,7 +918,7 @@ private slots:
         QCOMPARE(people(a, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{ idB_ }} }), QString());
         bool toldWhole = false;
         for (const Frame& fr : b.collect(1000))
-            if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("thread").toObject().value("name").toString() == QLatin1String("Surprise"))
+            if (fr.magic == Magic::ThreadUpdate && fr.payload.value("thread").toObject().value("name").toString() == QLatin1String("Surprise"))
                 toldWhole = true;
         QVERIFY2(toldWhole, "the one put in was not told the thread");
         QVERIFY(reads(b, tid));
@@ -926,10 +926,10 @@ private slots:
         QCOMPARE(people(b, tid, { {"roles", QJsonArray{}}, {"members", QJsonArray{}} }), QStringLiteral("FORBIDDEN"));
 
         // Never a forum post; renaming and deleting it are the private permission's.
-        QCOMPARE(ask(owner, MAGIC_THREAD_TO_FORUM, MAGIC_THREAD_TO_FORUM_RESPONSE,
+        QCOMPARE(ask(owner, Magic::ThreadToForum, Magic::ThreadToForumResponse,
                      { {"threadId", tid}, {"forumId", hall}, {"tags", QJsonArray{}} }).value("error").toString(),
                  QStringLiteral("PRIVATE_THREAD"));
-        QCOMPARE(ask(b, MAGIC_THREAD_RENAME, MAGIC_THREAD_RENAME_RESPONSE, { {"threadId", tid}, {"name", "Not a surprise"} })
+        QCOMPARE(ask(b, Magic::ThreadRename, Magic::ThreadRenameResponse, { {"threadId", tid}, {"name", "Not a surprise"} })
                      .value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // b leaves, and is told it is gone for them; leaving twice is not theirs.
@@ -937,7 +937,7 @@ private slots:
         QCOMPARE(people(b, tid, { {"leave", true} }), QString());
         bool toldGone = false;
         for (const Frame& fr : b.collect(1000))
-            if (fr.magic == MAGIC_THREAD_UPDATE && fr.payload.value("op").toString() == QLatin1String("removed")) toldGone = true;
+            if (fr.magic == Magic::ThreadUpdate && fr.payload.value("op").toString() == QLatin1String("removed")) toldGone = true;
         QVERIFY2(toldGone, "the one who left was not told");
         QVERIFY(!reads(b, tid));
         QCOMPARE(people(b, tid, { {"leave", true} }), QStringLiteral("THREAD_NOT_FOUND"));
@@ -969,18 +969,18 @@ private slots:
         b.collect(200); b.forget();
         a.collect(200); a.forget();
         // Sent here, not by say(): the thread is news while the message is still being collected.
-        b.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("I need a ticket please"))}, {"channelId", hall} });
+        b.send(Magic::ChatSend, { {"content", seal(QStringLiteral("I need a ticket please"))}, {"channelId", hall} });
         QString ticketId;
         QElapsedTimer clock;
         clock.start();
         while (ticketId.isEmpty() && clock.elapsed() < 8000)
             for (const Frame& fr : b.collect(300)) {
                 const QJsonObject t = fr.payload.value("thread").toObject();
-                if (fr.magic == MAGIC_THREAD_UPDATE && t.value("name").toString() == QLatin1String("Ticket")) ticketId = t.value("id").toString();
+                if (fr.magic == Magic::ThreadUpdate && t.value("name").toString() == QLatin1String("Ticket")) ticketId = t.value("id").toString();
             }
         QVERIFY2(!ticketId.isEmpty(), "the member the reflex was about was not put in its private thread");
         QVERIFY(!reads(a, ticketId));
-        reflexAsk(owner, MAGIC_REFLEX_DELETE, MAGIC_REFLEX_DELETE_RESPONSE, { {"id", kept.value("id").toString()} });
+        reflexAsk(owner, Magic::ReflexDelete, Magic::ReflexDeleteResponse, { {"id", kept.value("id").toString()} });
     }
 
     void eventsMeetInARoomAndHaveOneDiscussion() {
@@ -1001,9 +1001,9 @@ private slots:
                                                    {"category_id", place->category}, {"channel_type", "calendar"} } }, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         const QString calendar = f.payload.value("mappings").toObject().value("temp-pc").toString();
-        owner.send(MAGIC_CALL_ROOM_SAVE, { {"channelId", place->voice}, {"roomId", "0"}, {"name", "Raid team"}, {"limit", 0},
+        owner.send(Magic::CallRoomSave, { {"channelId", place->voice}, {"roomId", "0"}, {"name", "Raid team"}, {"limit", 0},
                                            {"roles", QJsonArray{}}, {"pttOnly", false}, {"temporary", false} });
-        QVERIFY(owner.await(MAGIC_CALL_ROOM_SAVE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::CallRoomSaveResponse, &f));
         const QString raid = f.payload.value("roomId").toString();
         QVERIFY2(!raid.isEmpty(), qPrintable(f.payload.value("error").toString()));
         owner.collect(400); owner.forget(); a.collect(400); a.forget();
@@ -1020,19 +1020,19 @@ private slots:
         for (const QJsonObject& bad : { event({ {"placeRoomId", raid} }),
                                         event({ {"placeChannelId", place->streaming}, {"placeRoomId", raid} }),
                                         event({ {"placeChannelId", place->voice}, {"placeRoomId", "123456"} }) }) {
-            owner.send(MAGIC_EVENT_CREATE, bad);
-            QVERIFY(owner.await(MAGIC_EVENT_CREATE_RESPONSE, &f));
+            owner.send(Magic::EventCreate, bad);
+            QVERIFY(owner.await(Magic::EventCreateResponse, &f));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PLACE_NOT_FOUND"));
         }
-        owner.send(MAGIC_EVENT_CREATE, event({ {"placeChannelId", place->voice}, {"placeRoomId", raid} }));
-        QVERIFY(owner.await(MAGIC_EVENT_CREATE_RESPONSE, &f));
+        owner.send(Magic::EventCreate, event({ {"placeChannelId", place->voice}, {"placeRoomId", raid} }));
+        QVERIFY(owner.await(Magic::EventCreateResponse, &f));
         const QString id = f.payload.value("eventId").toString();
         QVERIFY2(!id.isEmpty(), qPrintable(f.payload.value("error").toString()));
 
         auto get = [&](ProtocolClient& c) {
-            c.send(MAGIC_EVENT_GET, { {"eventId", id}, {"occurrence", start} });
+            c.send(Magic::EventGet, { {"eventId", id}, {"occurrence", start} });
             Frame got;
-            c.await(MAGIC_EVENT_GET_RESPONSE, &got);
+            c.await(Magic::EventGetResponse, &got);
             return got.payload;
         };
         QJsonObject got = get(a);
@@ -1042,9 +1042,9 @@ private slots:
 
         // Its discussion: started by the first to ask, the same thread for everyone after.
         auto discuss = [&](ProtocolClient& c, const QString& event, const QString& name) {
-            c.send(MAGIC_EVENT_THREAD, { {"eventId", event}, {"name", name} });
+            c.send(Magic::EventThread, { {"eventId", event}, {"name", name} });
             Frame answer;
-            c.await(MAGIC_EVENT_THREAD_RESPONSE, &answer);
+            c.await(Magic::EventThreadResponse, &answer);
             return answer.payload;
         };
         QCOMPARE(discuss(a, id, QString()).value("error").toString(), QStringLiteral("INVALID_FORMAT"));
@@ -1053,7 +1053,7 @@ private slots:
         const QString thread = discuss(a, id, "Raid night").value("threadId").toString();
         QVERIFY(!thread.isEmpty());
         bool told = false;
-        for (int i = 0; i < 4 && !told && owner.await(MAGIC_EVENT_UPDATE, &f); ++i)
+        for (int i = 0; i < 4 && !told && owner.await(Magic::EventUpdate, &f); ++i)
             told = f.payload.value("event").toObject().value("threadId").toString() == thread;
         QVERIFY(told);
         QCOMPARE(discuss(owner, id, "Another name").value("threadId").toString(), thread);
@@ -1065,19 +1065,19 @@ private slots:
         QJsonObject edit = event({ {"placeChannelId", place->voice} });
         edit.remove("channelId");
         edit["eventId"] = id;
-        owner.send(MAGIC_EVENT_EDIT, edit);
-        QVERIFY(owner.await(MAGIC_EVENT_EDIT_RESPONSE, &f));
+        owner.send(Magic::EventEdit, edit);
+        QVERIFY(owner.await(Magic::EventEditResponse, &f));
         QCOMPARE(f.status, quint32(0));
         got = get(owner);
         QVERIFY(!got.value("event").toObject().contains("placeRoomId"));
         QCOMPARE(got.value("event").toObject().value("threadId").toString(), thread);
 
         // Deleted, its discussion goes with it.
-        owner.send(MAGIC_EVENT_DELETE, { {"eventId", id} });
-        QVERIFY(owner.await(MAGIC_EVENT_DELETE_RESPONSE, &f));
+        owner.send(Magic::EventDelete, { {"eventId", id} });
+        QVERIFY(owner.await(Magic::EventDeleteResponse, &f));
         QCOMPARE(f.status, quint32(0));
-        owner.send(MAGIC_THREAD_LIST, { {"channelId", calendar}, {"ids", QJsonArray{ thread }} });
-        QVERIFY(owner.await(MAGIC_THREAD_LIST_RESPONSE, &f));
+        owner.send(Magic::ThreadList, { {"channelId", calendar}, {"ids", QJsonArray{ thread }} });
+        QVERIFY(owner.await(Magic::ThreadListResponse, &f));
         QVERIFY(f.payload.value("threads").toArray().isEmpty());
     }
 
@@ -1096,12 +1096,12 @@ private slots:
         a.collect(400); a.forget();
 
         auto rooms = [](ProtocolClient& c, const QString& channel) {
-            return callAsk(c, MAGIC_CALL_ROOMS, MAGIC_CALL_ROOMS_RESPONSE, { {"channelId", channel} });
+            return callAsk(c, Magic::CallRooms, Magic::CallRoomsResponse, { {"channelId", channel} });
         };
         auto save = [](ProtocolClient& c, const QString& channel, const QJsonObject& room) {
             QJsonObject body = room;
             body["channelId"] = channel;
-            return callAsk(c, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, body);
+            return callAsk(c, Magic::CallRoomSave, Magic::CallRoomSaveResponse, body);
         };
         auto room = [](const QString& id, const QString& name, int limit, bool temporary = false) {
             return QJsonObject{ {"roomId", id}, {"name", name}, {"limit", limit}, {"roles", QJsonArray{}},
@@ -1131,7 +1131,7 @@ private slots:
         const QJsonObject made = save(owner, place->voice, room("0", "Raid team", 2));
         QVERIFY2(!made.contains("error"), qPrintable(made.value("error").toString()));
         const QString raid = made.value("roomId").toString();
-        QVERIFY(a.await(MAGIC_CALL_ROOMS_UPDATE, &f));
+        QVERIFY(a.await(Magic::CallRoomsUpdate, &f));
         QCOMPARE(f.payload.value("rooms").toArray().size(), 1);
         QCOMPARE(f.payload.value("rooms").toArray().at(0).toObject().value("name").toString(), QStringLiteral("Raid team"));
         QVERIFY(!f.payload.value("rooms").toArray().at(0).toObject().value("temporary").toBool());
@@ -1147,7 +1147,7 @@ private slots:
 
         // The channel's settings: Manage Channels, and only what may be.
         auto settings = [&place](ProtocolClient& c, int bitrate, bool tempRooms, int maxRooms) {
-            return callAsk(c, MAGIC_CALL_VOICE_SETTINGS, MAGIC_CALL_VOICE_SETTINGS_RESPONSE,
+            return callAsk(c, Magic::CallVoiceSettings, Magic::CallVoiceSettingsResponse,
                            { {"channelId", place->voice}, {"bitrate", bitrate}, {"tempRooms", tempRooms},
                              {"maxRooms", maxRooms}, {"defaultLimit", 0} });
         };
@@ -1156,13 +1156,13 @@ private slots:
         QCOMPARE(settings(owner, 128, true, 26).value("error").toString(), QStringLiteral("INVALID_SETTINGS"));
         a.forget();
         QCOMPARE(settings(owner, 128, false, 2).value("status").toString(), QStringLiteral("success"));
-        QVERIFY(a.await(MAGIC_CALL_ROOMS_UPDATE, &f));
+        QVERIFY(a.await(Magic::CallRoomsUpdate, &f));
         QCOMPARE(f.payload.value("settings").toObject().value("bitrate").toInt(), 128);
         QCOMPARE(save(owner, place->voice, room("0", "Third", 0)).value("error").toString(), QStringLiteral("TOO_MANY_ROOMS"));
 
         // Deleting: one's own temporary room, or with Manage Channels any.
         auto drop = [&place](ProtocolClient& c, const QString& id) {
-            return callAsk(c, MAGIC_CALL_ROOM_DELETE, MAGIC_CALL_ROOM_DELETE_RESPONSE, { {"channelId", place->voice}, {"roomId", id} });
+            return callAsk(c, Magic::CallRoomDelete, Magic::CallRoomDeleteResponse, { {"channelId", place->voice}, {"roomId", id} });
         };
         QCOMPARE(drop(a, raid).value("error").toString(), QStringLiteral("FORBIDDEN"));
         QCOMPARE(drop(a, temp.value("roomId").toString()).value("status").toString(), QStringLiteral("success"));
@@ -1196,7 +1196,7 @@ private slots:
         EveryoneBack restore{ *this, owner };
         for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
 
-        const QJsonObject made = callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, {
+        const QJsonObject made = callAsk(owner, Magic::CallRoomSave, Magic::CallRoomSaveResponse, {
             {"channelId", place->voice}, {"roomId", "0"}, {"name", "Two of us"}, {"limit", 1}, {"roles", QJsonArray{}},
             {"pttOnly", false} });
         const QString room = made.value("roomId").toString();
@@ -1214,7 +1214,7 @@ private slots:
         lastRoute(owner);
 
         auto move = [&place](ProtocolClient& c, const QString& roomId, const QString& who = QStringLiteral("0")) {
-            const QJsonObject answer = callAsk(c, MAGIC_CALL_MOVE, MAGIC_CALL_MOVE_RESPONSE,
+            const QJsonObject answer = callAsk(c, Magic::CallMove, Magic::CallMoveResponse,
                                                { {"channelId", place->voice}, {"roomId", roomId}, {"userId", who} });
             return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
         };
@@ -1222,7 +1222,7 @@ private slots:
         // a goes into the room: a and the lobby no longer hear each other, and everyone sees where a is.
         QCOMPARE(move(a, "424242"), QStringLiteral("ROOM_NOT_FOUND"));
         QCOMPARE(move(a, room), QStringLiteral("success"));
-        QVERIFY(owner.await(MAGIC_CALL_UPDATE, &f));
+        QVERIFY(owner.await(Magic::CallUpdate, &f));
         QCOMPARE(roomOf(f.payload.value("members").toArray(), idA_), room);
         QVERIFY(idsIn(lastRoute(a), "sources").isEmpty());
         QCOMPARE(idsIn(lastRoute(b), "sources"), QStringList{ ownerId_ });
@@ -1236,7 +1236,7 @@ private slots:
         lastRoute(owner);
 
         auto talk = [](ProtocolClient& c, const QString& mode, const QStringList& users = {}, const QStringList& rooms = {}) {
-            const QJsonObject answer = callAsk(c, MAGIC_CALL_TALK, MAGIC_CALL_TALK_RESPONSE,
+            const QJsonObject answer = callAsk(c, Magic::CallTalk, Magic::CallTalkResponse,
                                                { {"mode", mode}, {"users", QJsonArray::fromStringList(users)},
                                                  {"rooms", QJsonArray::fromStringList(rooms)} });
             return answer.contains("error") ? answer.value("error").toString() : answer.value("status").toString();
@@ -1264,7 +1264,7 @@ private slots:
         QVERIFY(idsIn(lastRoute(a), "sources").contains(ownerId_));
         bool shown = false;
         for (const Frame& u : b.collect(400))
-            if (u.magic == MAGIC_CALL_UPDATE)
+            if (u.magic == Magic::CallUpdate)
                 for (const QJsonValue& m : u.payload.value("members").toArray())
                     shown = shown || (m.toObject().value("id").toString() == ownerId_ && m.toObject().value("broadcasting").toBool());
         QVERIFY(shown || idsIn(lastRoute(b), "sources").contains(ownerId_));
@@ -1272,15 +1272,15 @@ private slots:
 
         // The room goes: its people are back in the lobby.
         owner.forget();
-        QCOMPARE(callAsk(owner, MAGIC_CALL_ROOM_DELETE, MAGIC_CALL_ROOM_DELETE_RESPONSE,
+        QCOMPARE(callAsk(owner, Magic::CallRoomDelete, Magic::CallRoomDeleteResponse,
                          { {"channelId", place->voice}, {"roomId", room} }).value("status").toString(), QStringLiteral("success"));
-        QVERIFY(owner.await(MAGIC_CALL_UPDATE, &f));
+        QVERIFY(owner.await(Magic::CallUpdate, &f));
         QCOMPARE(roomOf(f.payload.value("members").toArray(), idA_), QStringLiteral("0"));
         QCOMPARE(roomOf(f.payload.value("members").toArray(), idB_), QStringLiteral("0"));
 
         for (ProtocolClient* c : { &owner, &a, &b }) {
-            c->send(MAGIC_CALL_LEAVE, {});
-            c->await(MAGIC_CALL_LEAVE_RESPONSE, &f);
+            c->send(Magic::CallLeave, {});
+            c->await(Magic::CallLeaveResponse, &f);
         }
     }
 
@@ -1298,7 +1298,7 @@ private slots:
         EveryoneBack restore{ *this, owner };
         for (ProtocolClient* c : { &a, &b }) { c->collect(400); c->forget(); }
 
-        const QJsonObject made = callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, {
+        const QJsonObject made = callAsk(owner, Magic::CallRoomSave, Magic::CallRoomSaveResponse, {
             {"channelId", place->voice}, {"roomId", "0"}, {"name", "Just one"}, {"limit", 1}, {"roles", QJsonArray{}},
             {"pttOnly", false} });
         const QString room = made.value("roomId").toString();
@@ -1323,7 +1323,7 @@ private slots:
         QCOMPARE(roomOf(joined.value("members").toArray(), idA_), room);
         bool seen = false;
         for (const Frame& u : owner.collect(400)) {
-            if (u.magic != MAGIC_CALL_UPDATE) continue;
+            if (u.magic != Magic::CallUpdate) continue;
             const QString where = roomOf(u.payload.value("members").toArray(), idA_);
             if (where.isEmpty()) continue;
             QCOMPARE(where, room);
@@ -1335,15 +1335,15 @@ private slots:
         QJsonObject full = joinInto(b, idB_, room);
         QCOMPARE(full.value("roomError").toString(), QStringLiteral("ROOM_FULL"));
         QCOMPARE(roomOf(full.value("members").toArray(), idB_), QStringLiteral("0"));
-        b.send(MAGIC_CALL_LEAVE, {});
-        QVERIFY(b.await(MAGIC_CALL_LEAVE_RESPONSE, &f));
+        b.send(Magic::CallLeave, {});
+        QVERIFY(b.await(Magic::CallLeaveResponse, &f));
         full = joinInto(b, idB_, QStringLiteral("424242"));
         QCOMPARE(full.value("roomError").toString(), QStringLiteral("ROOM_NOT_FOUND"));
         QCOMPARE(roomOf(full.value("members").toArray(), idB_), QStringLiteral("0"));
 
         for (ProtocolClient* c : { &owner, &a, &b }) {
-            c->send(MAGIC_CALL_LEAVE, {});
-            c->await(MAGIC_CALL_LEAVE_RESPONSE, &f);
+            c->send(Magic::CallLeave, {});
+            c->await(Magic::CallLeaveResponse, &f);
         }
     }
 
@@ -1375,15 +1375,15 @@ private slots:
         struct Cleanup {
             ProtocolClient& owner; QString category;
             ~Cleanup() {
-                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
                 Frame done;
-                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.await(Magic::ChannelResponse, &done);
                 owner.collect(500);
             }
         } cleanup{ owner, category };
 
         Frame tree;
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t key = keyIn(tree, showcase);
         auto seal = [key](const QString& title) {
             return QString::fromStdString(NCCrypt(key).msgEncrypt(QStringLiteral("{\"title\":\"%1\",\"body\":\"\"}").arg(title).toStdString()));
@@ -1396,8 +1396,8 @@ private slots:
             QJsonObject request{ {"content", seal(kind)}, {"channelId", channel}, {"kind", "media"},
                                  {"attachments", QJsonArray::fromStringList(files)} };
             if (!kind.isEmpty()) request["media"] = kind;
-            c.send(MAGIC_CHAT_SEND, request);
-            return c.await(MAGIC_ERROR, answer, 1500);
+            c.send(Magic::ChatSend, request);
+            return c.await(Magic::Error, answer, 1500);
         };
 
         QString error;
@@ -1421,13 +1421,13 @@ private slots:
         QVERIFY(post(a, chat, QStringLiteral("picture"), { loose }, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        a.send(MAGIC_CHAT_SEND, { {"content", seal("plain")}, {"channelId", showcase} });
-        QVERIFY(a.await(MAGIC_ERROR, &f));
+        a.send(Magic::ChatSend, { {"content", seal("plain")}, {"channelId", showcase} });
+        QVERIFY(a.await(Magic::Error, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // A picture, a video with its poster, and a link; each reaching whoever sees the channel.
         QVERIFY(!post(a, showcase, QStringLiteral("picture"), { loose }, &f));
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QVERIFY(b.await(Magic::ChatMessage, &f));
         QJsonObject message = f.payload.value("message").toObject();
         QCOMPARE(message.value("kind").toString(), QStringLiteral("media"));
         QCOMPARE(message.value("target").toString(), QStringLiteral("picture"));
@@ -1443,16 +1443,16 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
 
         QVERIFY(!post(a, showcase, QStringLiteral("video"), { video, poster }, &f));
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QVERIFY(b.await(Magic::ChatMessage, &f));
 
         QVERIFY(!post(a, showcase, QStringLiteral("link"), {}, &f));
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        QVERIFY(b.await(Magic::ChatMessage, &f));
         const QString link = f.payload.value("message").toObject().value("id").toString();
 
         // The gallery: newest first, all of it or one kind, a page from an item on.
         auto gallery = [&](const QJsonObject& request, QStringList* kinds) {
-            b.send(MAGIC_MEDIA_LIST, request);
-            if (!b.await(MAGIC_MEDIA_LIST_RESPONSE, &f)) return false;
+            b.send(Magic::MediaList, request);
+            if (!b.await(Magic::MediaListResponse, &f)) return false;
             kinds->clear();
             for (const QJsonValue& v : f.payload.value("items").toArray()) kinds->append(v.toObject().value("target").toString());
             return true;
@@ -1479,18 +1479,18 @@ private slots:
         QVERIFY(!keepers.isEmpty());
         QVERIFY2(changeRole(idB_, QStringLiteral("Gallery keepers"), true, &why), qPrintable(why));
         b.collect(300); b.forget();
-        b.send(MAGIC_MSG_DELETE, { {"messageId", link}, {"channelId", showcase} });
-        QVERIFY(b.await(MAGIC_MSG_DELETE, &f));
+        b.send(Magic::MsgDelete, { {"messageId", link}, {"channelId", showcase} });
+        QVERIFY(b.await(Magic::MsgDelete, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", keepers},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", keepers},
                                         {"permissions", QString::number(ManageMedia)} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint32(0));
 
         b.collect(300); b.forget();
-        b.send(MAGIC_MSG_DELETE, { {"messageId", link}, {"channelId", showcase} });
-        QVERIFY2(b.await(MAGIC_MSG_DELETE_BROADCAST, &f), "a media manager could not delete an item");
+        b.send(Magic::MsgDelete, { {"messageId", link}, {"channelId", showcase} });
+        QVERIFY2(b.await(Magic::MsgDeleteBroadcast, &f), "a media manager could not delete an item");
         QCOMPARE(f.payload.value("messageId").toString(), link);
 
         QVERIFY2(changeRole(idB_, QStringLiteral("Gallery keepers"), false, &why), qPrintable(why));
@@ -1500,12 +1500,12 @@ private slots:
         QCOMPARE(kinds, QStringList({ "video", "picture" }));
 
         // Comments: a thread started from an item, never from nothing, kept out of the channel tree.
-        b.send(MAGIC_THREAD_CREATE, { {"channelId", showcase}, {"name", "Loose talk"} });
-        QVERIFY(b.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        b.send(Magic::ThreadCreate, { {"channelId", showcase}, {"name", "Loose talk"} });
+        QVERIFY(b.await(Magic::ThreadCreateResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        b.send(MAGIC_THREAD_CREATE, { {"channelId", showcase}, {"name", "Comments"}, {"messageId", picture} });
-        QVERIFY(b.await(MAGIC_THREAD_CREATE_RESPONSE, &f));
+        b.send(Magic::ThreadCreate, { {"channelId", showcase}, {"name", "Comments"}, {"messageId", picture} });
+        QVERIFY(b.await(Magic::ThreadCreateResponse, &f));
         QCOMPARE(f.status, quint32(0));
         const QString thread = f.payload.value("thread").toObject().value("id").toString();
         QVERIFY(!thread.isEmpty());
@@ -1523,10 +1523,10 @@ private slots:
 
         // Deleted by its maker, comments and all.
         for (ProtocolClient* c : { &owner, &a, &b }) { c->collect(300); c->forget(); }
-        a.send(MAGIC_MSG_DELETE, { {"messageId", picture}, {"channelId", showcase} });
+        a.send(Magic::MsgDelete, { {"messageId", picture}, {"channelId", showcase} });
 
         bool threadGone = false;
-        for (int i = 0; i < 6 && !threadGone && b.await(MAGIC_THREAD_UPDATE, &f); ++i)
+        for (int i = 0; i < 6 && !threadGone && b.await(Magic::ThreadUpdate, &f); ++i)
             threadGone = f.payload.value("op").toString() == QLatin1String("deleted") && f.payload.value("threadId").toString() == thread;
         QVERIFY2(threadGone, "a deleted item left its comments behind");
 
@@ -1562,15 +1562,15 @@ private slots:
         struct Cleanup {
             ProtocolClient& owner; QString category;
             ~Cleanup() {
-                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
                 Frame done;
-                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.await(Magic::ChannelResponse, &done);
                 owner.collect(500);
             }
         } cleanup{ owner, category };
 
         Frame tree;
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t key = keyIn(tree, gallery);
         auto seal = [key](const QString& words) { return QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString())); };
         QVERIFY(everyoneAlso(owner, CreateMedia));
@@ -1580,12 +1580,12 @@ private slots:
         QString error;
         auto upload = [&](const QByteArray& bytes) { return uploadBlob(a, bytes, QString(), &error); };
         auto post = [&](const QString& channel, const QString& kind, const QStringList& files) {
-            a.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("{\"title\":\"t\",\"body\":\"\"}"))}, {"channelId", channel},
+            a.send(Magic::ChatSend, { {"content", seal(QStringLiteral("{\"title\":\"t\",\"body\":\"\"}"))}, {"channelId", channel},
                                       {"kind", "media"}, {"media", kind}, {"attachments", QJsonArray::fromStringList(files)} });
             Frame refused;
-            if (a.await(MAGIC_ERROR, &refused, 1500)) return QStringLiteral("!") + refused.payload.value("error").toString();
+            if (a.await(Magic::Error, &refused, 1500)) return QStringLiteral("!") + refused.payload.value("error").toString();
             Frame seen;
-            if (!b.await(MAGIC_CHAT_MESSAGE, &seen)) return QString();
+            if (!b.await(Magic::ChatMessage, &seen)) return QString();
             return seen.payload.value("message").toObject().value("id").toString();
         };
 
@@ -1602,15 +1602,15 @@ private slots:
         const QString third = post(gallery, QStringLiteral("audio"), { upload(QByteArray(500, 't')) });
         QVERIFY(!picture.startsWith('!') && !link.startsWith('!') && !elsewhere.startsWith('!') && !second.startsWith('!') && !third.startsWith('!'));
 
-        b.send(MAGIC_MEDIA_LIST, { {"channelId", gallery}, {"filter", "audio"}, {"ref", "picker"} });
-        QVERIFY(b.await(MAGIC_MEDIA_LIST_RESPONSE, &f));
+        b.send(Magic::MediaList, { {"channelId", gallery}, {"filter", "audio"}, {"ref", "picker"} });
+        QVERIFY(b.await(Magic::MediaListResponse, &f));
         QCOMPARE(f.payload.value("items").toArray().size(), 3);
         QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("picker"));
 
         // An album: a sealed name, the channel's own sounds only, by whoever may add items.
         auto edit = [&](ProtocolClient& c, const QJsonObject& request) {
-            c.send(MAGIC_MEDIA_ALBUM_EDIT, request);
-            return c.await(MAGIC_MEDIA_ALBUM_EDIT_RESPONSE, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
+            c.send(Magic::MediaAlbumEdit, request);
+            return c.await(Magic::MediaAlbumEditResponse, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
         };
         const QString name = seal(QStringLiteral("Launch week"));
         QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", ""} }), QStringLiteral("INVALID_FORMAT"));
@@ -1629,11 +1629,11 @@ private slots:
         QCOMPARE(edit(a, { {"op", "create"}, {"channelId", gallery}, {"name", name}, {"itemIds", QJsonArray{ second, sound }} }), QString());
         const QString album = f.payload.value("albumId").toString();
         QVERIFY(!album.isEmpty());
-        QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "a new album was not told");
+        QVERIFY2(b.await(Magic::MediaAlbumUpdate, &f), "a new album was not told");
         QCOMPARE(f.payload.value("albumId").toString(), album);
 
-        b.send(MAGIC_MEDIA_ALBUMS, { {"channelId", gallery} });
-        QVERIFY(b.await(MAGIC_MEDIA_ALBUMS_RESPONSE, &f));
+        b.send(Magic::MediaAlbums, { {"channelId", gallery} });
+        QVERIFY(b.await(Magic::MediaAlbumsResponse, &f));
         QCOMPARE(f.payload.value("albums").toArray().size(), 1);
         QJsonObject listed = f.payload.value("albums").toArray().at(0).toObject();
         QCOMPARE(listed.value("name").toString(), name);
@@ -1649,8 +1649,8 @@ private slots:
         QCOMPARE(edit(a, { {"op", "add"}, {"albumId", album}, {"itemIds", QJsonArray{ third, sound }} }), QString());
         QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", third} }), QString());
 
-        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
-        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        b.send(Magic::MediaAlbum, { {"albumId", album} });
+        QVERIFY(b.await(Magic::MediaAlbumResponse, &f));
         QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, second, third }));
         QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), third);
         QCOMPARE(f.payload.value("items").toArray().size(), 3);
@@ -1670,11 +1670,11 @@ private slots:
 
         // A deleted item leaves it, and its cover with it.
         for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
-        a.send(MAGIC_MSG_DELETE, { {"messageId", third}, {"channelId", gallery} });
-        QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "an album that lost an item was not told");
+        a.send(Magic::MsgDelete, { {"messageId", third}, {"channelId", gallery} });
+        QVERIFY2(b.await(Magic::MediaAlbumUpdate, &f), "an album that lost an item was not told");
         b.collect(300); b.forget();
-        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
-        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        b.send(Magic::MediaAlbum, { {"albumId", album} });
+        QVERIFY(b.await(Magic::MediaAlbumResponse, &f));
         QCOMPARE(f.payload.value("album").toObject().value("items").toArray(), (QJsonArray{ sound, second }));
         QCOMPARE(f.payload.value("album").toObject().value("coverId").toString(), QString());
         QCOMPARE(f.payload.value("mayEdit").toBool(), true);
@@ -1683,11 +1683,11 @@ private slots:
         QCOMPARE(edit(b, { {"op", "delete"}, {"albumId", album} }), QString());
         QVERIFY(auditPage(owner, { {"action", "message.album_delete"} }, &f));
         QVERIFY(!aboutTarget(f, gallery).isEmpty());
-        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", album} });
-        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        b.send(Magic::MediaAlbum, { {"albumId", album} });
+        QVERIFY(b.await(Magic::MediaAlbumResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALBUM_NOT_FOUND"));
-        b.send(MAGIC_MEDIA_LIST, { {"channelId", gallery}, {"filter", "all"} });
-        QVERIFY(b.await(MAGIC_MEDIA_LIST_RESPONSE, &f));
+        b.send(Magic::MediaList, { {"channelId", gallery}, {"filter", "all"} });
+        QVERIFY(b.await(Magic::MediaListResponse, &f));
         QCOMPARE(f.payload.value("items").toArray().size(), 4);
 
         QVERIFY2(changeRole(idB_, QStringLiteral("Album keepers"), false, &why), qPrintable(why));
@@ -1702,11 +1702,11 @@ private slots:
         QVERIFY(channelBatch(owner, hide, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         b.collect(300); b.forget();
-        b.send(MAGIC_MEDIA_ALBUM, { {"albumId", hidden} });
-        QVERIFY(b.await(MAGIC_MEDIA_ALBUM_RESPONSE, &f));
+        b.send(Magic::MediaAlbum, { {"albumId", hidden} });
+        QVERIFY(b.await(Magic::MediaAlbumResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALBUM_NOT_FOUND"));
-        b.send(MAGIC_MEDIA_ALBUMS, { {"channelId", other} });
-        QVERIFY(b.await(MAGIC_MEDIA_ALBUMS_RESPONSE, &f));
+        b.send(Magic::MediaAlbums, { {"channelId", other} });
+        QVERIFY(b.await(Magic::MediaAlbumsResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
     }
 
@@ -1738,15 +1738,15 @@ private slots:
         struct Cleanup {
             ProtocolClient& owner; QString category;
             ~Cleanup() {
-                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
                 Frame done;
-                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.await(Magic::ChannelResponse, &done);
                 owner.collect(500);
             }
         } cleanup{ owner, category };
 
         Frame tree;
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t key = keyIn(tree, gallery);
         auto seal = [key](const QString& words) { return QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString())); };
         QVERIFY(everyoneAlso(owner, CreateMedia));
@@ -1756,23 +1756,23 @@ private slots:
         QString error;
         auto upload = [&](const QByteArray& bytes) { return uploadBlob(a, bytes, QString(), &error); };
         auto post = [&](const QString& kind, const QStringList& files) {
-            a.send(MAGIC_CHAT_SEND, { {"content", seal(QStringLiteral("{\"title\":\"t\",\"body\":\"\"}"))}, {"channelId", gallery},
+            a.send(Magic::ChatSend, { {"content", seal(QStringLiteral("{\"title\":\"t\",\"body\":\"\"}"))}, {"channelId", gallery},
                                       {"kind", "media"}, {"media", kind}, {"attachments", QJsonArray::fromStringList(files)} });
             Frame seen;
-            if (!b.await(MAGIC_CHAT_MESSAGE, &seen)) return QString();
+            if (!b.await(Magic::ChatMessage, &seen)) return QString();
             return seen.payload.value("message").toObject().value("id").toString();
         };
         auto edit = [&](ProtocolClient& c, const QJsonObject& request) {
-            c.send(MAGIC_MEDIA_ALBUM_EDIT, request);
-            return c.await(MAGIC_MEDIA_ALBUM_EDIT_RESPONSE, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
+            c.send(Magic::MediaAlbumEdit, request);
+            return c.await(Magic::MediaAlbumEditResponse, &f) && f.status == 0 ? QString() : f.payload.value("error").toString(QStringLiteral("?"));
         };
         auto fetches = [&](ProtocolClient& c, const QString& id) {
             QString why;
             return !fetchBlob(c, id, &why).isEmpty();
         };
         auto summary = [&]() {
-            b.send(MAGIC_MEDIA_ALBUMS, { {"channelId", gallery} });
-            return b.await(MAGIC_MEDIA_ALBUMS_RESPONSE, &f) ? f.payload.value("albums").toArray().at(0).toObject() : QJsonObject();
+            b.send(Magic::MediaAlbums, { {"channelId", gallery} });
+            return b.await(Magic::MediaAlbumsResponse, &f) ? f.payload.value("albums").toArray().at(0).toObject() : QJsonObject();
         };
 
         const QString soundFile = upload(QByteArray(800, 's')), soundCover = upload(QByteArray(200, 'c'));
@@ -1814,8 +1814,8 @@ private slots:
         // A picture of the channel as its cover, deleted: the album has none.
         QCOMPARE(edit(a, { {"op", "cover"}, {"albumId", album}, {"itemId", picture} }), QString());
         for (ProtocolClient* c : { &a, &b }) { c->collect(200); c->forget(); }
-        a.send(MAGIC_MSG_DELETE, { {"messageId", picture}, {"channelId", gallery} });
-        QVERIFY2(b.await(MAGIC_MEDIA_ALBUM_UPDATE, &f), "an album whose cover went was not told");
+        a.send(Magic::MsgDelete, { {"messageId", picture}, {"channelId", gallery} });
+        QVERIFY2(b.await(Magic::MediaAlbumUpdate, &f), "an album whose cover went was not told");
         b.collect(300); b.forget();
         QCOMPARE(summary().value("coverId").toString(), QString());
 
@@ -1829,29 +1829,29 @@ private slots:
 
         // A sound's cover, changed by its author after it went up: the new picture its file, the old one gone.
         const QString fresh = upload(QByteArray(250, 'f'));
-        b.send(MAGIC_MSG_EDIT, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
+        b.send(Magic::MsgEdit, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
                                  {"attachments", QJsonArray{ fresh }} });
-        QVERIFY(b.await(MAGIC_MSG_EDIT, &f));
+        QVERIFY(b.await(Magic::MsgEdit, &f));
         QVERIFY(f.status != 0);
-        a.send(MAGIC_MSG_EDIT, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
+        a.send(Magic::MsgEdit, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
                                  {"attachments", QJsonArray{ "nothex" }} });
-        QVERIFY(a.await(MAGIC_MSG_EDIT, &f));
+        QVERIFY(a.await(Magic::MsgEdit, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
-        a.send(MAGIC_MSG_EDIT, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
+        a.send(Magic::MsgEdit, { {"messageId", sound}, {"channelId", gallery}, {"content", seal("{\"title\":\"t\",\"body\":\"\"}")},
                                  {"attachments", QJsonArray{ fresh }}, {"dropAttachments", QJsonArray{ soundCover }} });
-        QVERIFY2(b.await(MAGIC_MSG_EDIT_BROADCAST, &f), "a sound's new cover was refused");
+        QVERIFY2(b.await(Magic::MsgEditBroadcast, &f), "a sound's new cover was refused");
         QVERIFY2(fetches(b, fresh), "a sound's new cover could not be fetched");
         QVERIFY2(!fetches(b, soundCover), "a sound's old cover was kept");
         QVERIFY2(fetches(b, soundFile), "the sound itself went with its old cover");
 
         // Only a media item's own pictures: never with a plain message.
-        a.send(MAGIC_CHAT_SEND, { {"content", seal("hello")}, {"channelId", talk} });
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &f));
+        a.send(Magic::ChatSend, { {"content", seal("hello")}, {"channelId", talk} });
+        QVERIFY(b.await(Magic::ChatMessage, &f));
         const QString said = f.payload.value("message").toObject().value("id").toString();
         a.collect(300); a.forget();
-        a.send(MAGIC_MSG_EDIT, { {"messageId", said}, {"channelId", talk}, {"content", seal("hello again")},
+        a.send(Magic::MsgEdit, { {"messageId", said}, {"channelId", talk}, {"content", seal("hello again")},
                                  {"attachments", QJsonArray{ upload(QByteArray(100, 'h')) }} });
-        QVERIFY(a.await(MAGIC_MSG_EDIT, &f));
+        QVERIFY(a.await(Magic::MsgEdit, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
 
@@ -1893,10 +1893,10 @@ private slots:
         QString error;
         auto post = [&](const QString& channel, const QString& kind, const QStringList& files) {
             a.collect(200); a.forget();
-            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("sealed")}, {"channelId", channel}, {"kind", "media"}, {"media", kind},
+            a.send(Magic::ChatSend, { {"content", QStringLiteral("sealed")}, {"channelId", channel}, {"kind", "media"}, {"media", kind},
                                       {"attachments", QJsonArray::fromStringList(files)} });
             Frame seen;
-            for (int i = 0; i < 6 && a.await(MAGIC_CHAT_MESSAGE, &seen); ++i)
+            for (int i = 0; i < 6 && a.await(Magic::ChatMessage, &seen); ++i)
                 if (seen.payload.value("message").toObject().value("channelId").toString() == channel)
                     return seen.payload.value("message").toObject().value("id").toString();
             return QString();
@@ -1906,22 +1906,22 @@ private slots:
         const QString hidden = post(vault, QStringLiteral("video"), { uploadBlob(a, QByteArray(700, 'h'), QString(), &error) });
         QVERIFY2(!video.isEmpty() && !picture.isEmpty() && !hidden.isEmpty(), qPrintable(error));
 
-        const auto ask = [&](ProtocolClient& c, quint32 magic, quint32 answer, QJsonObject body) {
+        const auto ask = [&](ProtocolClient& c, Magic magic, Magic answer, QJsonObject body) {
             body["channelId"] = place->streaming;
             return callAsk(c, magic, answer, body);
         };
         const auto start = [&](ProtocolClient& c, const QString& source, const QString& item, double ms = 60000) {
-            return ask(c, MAGIC_WATCH_START, MAGIC_WATCH_START_RESPONSE, { {"sourceChannelId", source}, {"itemId", item}, {"durationMs", ms} });
+            return ask(c, Magic::WatchStart, Magic::WatchStartResponse, { {"sourceChannelId", source}, {"itemId", item}, {"durationMs", ms} });
         };
         const auto control = [&](ProtocolClient& c, const char* action, double at = -1) {
             QJsonObject body{ {"action", action} };
             if (at >= 0) body["positionMs"] = at;
-            return ask(c, MAGIC_WATCH_CONTROL, MAGIC_WATCH_CONTROL_RESPONSE, body);
+            return ask(c, Magic::WatchControl, Magic::WatchControlResponse, body);
         };
         // The first state told to @p c that @p wanted holds for: states come in order, so earlier ones are passed over.
         const auto stateWhere = [&](ProtocolClient& c, const std::function<bool(const QJsonObject&)>& wanted) {
             Frame fr;
-            for (int i = 0; i < 12 && c.await(MAGIC_WATCH_STATE, &fr, 3000); ++i)
+            for (int i = 0; i < 12 && c.await(Magic::WatchState, &fr, 3000); ++i)
                 if (wanted(fr.payload)) return fr.payload;
             return QJsonObject{ {"none", true} };
         };
@@ -1930,8 +1930,8 @@ private slots:
         QCOMPARE(start(a, clips, video).value("error").toString(), QStringLiteral("NOT_IN_CALL"));
         QCOMPARE(joinCall(a, place->streaming, idA_).value("status").toString(), QStringLiteral("success"));
         QCOMPARE(joinCall(b, place->streaming, idB_).value("status").toString(), QStringLiteral("success"));
-        struct Leave { ProtocolClient& a; ProtocolClient& b; ~Leave() { for (ProtocolClient* c : { &a, &b }) callAsk(*c, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {}); } } leave{ a, b };
-        QCOMPARE(ask(owner, MAGIC_WATCH_GET, MAGIC_WATCH_GET_RESPONSE, {}).value("error").toString(), QStringLiteral("NOT_IN_CALL"));
+        struct Leave { ProtocolClient& a; ProtocolClient& b; ~Leave() { for (ProtocolClient* c : { &a, &b }) callAsk(*c, Magic::CallLeave, Magic::CallLeaveResponse, {}); } } leave{ a, b };
+        QCOMPARE(ask(owner, Magic::WatchGet, Magic::WatchGetResponse, {}).value("error").toString(), QStringLiteral("NOT_IN_CALL"));
 
         // Only by someone who may show something there.
         QCOMPARE(start(a, clips, video).value("error").toString(), QStringLiteral("FORBIDDEN"));
@@ -1957,9 +1957,9 @@ private slots:
         // Nobody else takes it over; the host steers, and the switch lets others pause and play but not seek.
         QCOMPARE(start(b, clips, video).value("error").toString(), QStringLiteral("SESSION_EXISTS"));
         QCOMPARE(control(b, "pause").value("error").toString(), QStringLiteral("FORBIDDEN"));
-        QCOMPARE(ask(b, MAGIC_WATCH_SETTINGS, MAGIC_WATCH_SETTINGS_RESPONSE, { {"everyonePause", true} }).value("error").toString(),
+        QCOMPARE(ask(b, Magic::WatchSettings, Magic::WatchSettingsResponse, { {"everyonePause", true} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
-        QCOMPARE(ask(a, MAGIC_WATCH_SETTINGS, MAGIC_WATCH_SETTINGS_RESPONSE, { {"everyonePause", true} }).value("status").toString(),
+        QCOMPARE(ask(a, Magic::WatchSettings, Magic::WatchSettingsResponse, { {"everyonePause", true} }).value("status").toString(),
                  QStringLiteral("success"));
         QCOMPARE(control(b, "pause").value("status").toString(), QStringLiteral("success"));
         state = stateWhere(b, [](const QJsonObject& st) { return !st.value("playing").toBool(true); });
@@ -1971,11 +1971,11 @@ private slots:
         QCOMPARE(control(a, "rewind").value("error").toString(), QStringLiteral("INVALID_FORMAT"));
 
         // How far each copy is.
-        QCOMPARE(ask(b, MAGIC_WATCH_STATUS, MAGIC_WATCH_STATUS_RESPONSE, { {"load", "loading"}, {"percent", 40} }).value("status").toString(),
+        QCOMPARE(ask(b, Magic::WatchStatus, Magic::WatchStatusResponse, { {"load", "loading"}, {"percent", 40} }).value("status").toString(),
                  QStringLiteral("success"));
         state = stateWhere(a, [this](const QJsonObject& st) { return st.value("viewers").toObject().contains(idB_); });
         QCOMPARE(state.value("viewers").toObject().value(idB_).toObject().value("percent").toInt(), 40);
-        QCOMPARE(ask(b, MAGIC_WATCH_STATUS, MAGIC_WATCH_STATUS_RESPONSE, { {"load", "done"} }).value("error").toString(),
+        QCOMPARE(ask(b, Magic::WatchStatus, Magic::WatchStatusResponse, { {"load", "done"} }).value("error").toString(),
                  QStringLiteral("INVALID_FORMAT"));
 
         // Another pick by the host, from a channel the other may not see: told of it, but not given it.
@@ -1989,18 +1989,18 @@ private slots:
         QCOMPARE(stateWhere(a, [hidden](const QJsonObject& st) { return st.value("itemId").toString() == hidden; }).value("mayView").toBool(), true);
 
         // Not the other's to stop; the host's leaving ends it.
-        QCOMPARE(ask(b, MAGIC_WATCH_STOP, MAGIC_WATCH_STOP_RESPONSE, {}).value("error").toString(), QStringLiteral("FORBIDDEN"));
+        QCOMPARE(ask(b, Magic::WatchStop, Magic::WatchStopResponse, {}).value("error").toString(), QStringLiteral("FORBIDDEN"));
         b.collect(200); b.forget();
-        QCOMPARE(callAsk(a, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {}).value("status").toString(), QStringLiteral("success"));
+        QCOMPARE(callAsk(a, Magic::CallLeave, Magic::CallLeaveResponse, {}).value("status").toString(), QStringLiteral("success"));
         QCOMPARE(stateWhere(b, [](const QJsonObject& st) { return !st.value("active").toBool(true); }).value("active").toBool(), false);
 
         // Back, and a deleted item ends the session showing it.
         QCOMPARE(joinCall(a, place->streaming, idA_).value("status").toString(), QStringLiteral("success"));
         QCOMPARE(start(a, clips, video).value("status").toString(), QStringLiteral("success"));
         b.collect(300); b.forget();
-        a.send(MAGIC_MSG_DELETE, { {"messageId", video}, {"channelId", clips} });
+        a.send(Magic::MsgDelete, { {"messageId", video}, {"channelId", clips} });
         QCOMPARE(stateWhere(b, [](const QJsonObject& st) { return !st.value("active").toBool(true); }).value("active").toBool(), false);
-        QCOMPARE(ask(a, MAGIC_WATCH_GET, MAGIC_WATCH_GET_RESPONSE, {}).value("active").toBool(), false);
+        QCOMPARE(ask(a, Magic::WatchGet, Magic::WatchGetResponse, {}).value("active").toBool(), false);
     }
 
     void aStageRoomGivesAMicrophoneOnlyToItsSpeakers() {
@@ -2025,7 +2025,7 @@ private slots:
             QJsonObject body{ {"channelId", place->voice}, {"roomId", "0"}, {"name", "Town hall"}, {"limit", 40}, {"roles", QJsonArray{}},
                               {"pttOnly", false}, {"stage", true}, {"speakerRoles", QJsonArray{ hosts }}, {"maxSpeakers", 1}, {"hands", true} };
             for (auto it = extra.constBegin(); it != extra.constEnd(); ++it) body[it.key()] = it.value();
-            return callAsk(owner, MAGIC_CALL_ROOM_SAVE, MAGIC_CALL_ROOM_SAVE_RESPONSE, body);
+            return callAsk(owner, Magic::CallRoomSave, Magic::CallRoomSaveResponse, body);
         };
 
         // A stage's audience is bounded, up to two hundred, and so is its stage.
@@ -2035,7 +2035,7 @@ private slots:
         const QJsonObject made = save({});
         const QString hall = made.value("roomId").toString();
         QVERIFY2(!hall.isEmpty(), qPrintable(made.value("error").toString()));
-        const QJsonObject listed = callAsk(a, MAGIC_CALL_ROOMS, MAGIC_CALL_ROOMS_RESPONSE, { {"channelId", place->voice} });
+        const QJsonObject listed = callAsk(a, Magic::CallRooms, Magic::CallRoomsResponse, { {"channelId", place->voice} });
         QCOMPARE(listed.value("rooms").toArray().first().toObject().value("stage").toBool(), true);
         QCOMPARE(listed.value("rooms").toArray().first().toObject().value("maxSpeakers").toInt(), 1);
 
@@ -2045,13 +2045,13 @@ private slots:
             return told.isEmpty() ? std::optional<bool>() : std::optional<bool>(told.last().body.value("permission").toObject().value("canPublish").toBool());
         };
         const auto move = [&](ProtocolClient& c) {
-            return callAsk(c, MAGIC_CALL_MOVE, MAGIC_CALL_MOVE_RESPONSE, { {"channelId", place->voice}, {"roomId", hall} });
+            return callAsk(c, Magic::CallMove, Magic::CallMoveResponse, { {"channelId", place->voice}, {"roomId", hall} });
         };
         const auto hand = [&](ProtocolClient& c, const char* action) {
-            return callAsk(c, MAGIC_CALL_HAND, MAGIC_CALL_HAND_RESPONSE, { {"action", action} });
+            return callAsk(c, Magic::CallHand, Magic::CallHandResponse, { {"action", action} });
         };
         const auto stage = [&](const QString& userId, const char* action) {
-            return callAsk(owner, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+            return callAsk(owner, Magic::CallModerate, Magic::CallModerateResponse,
                            { {"channelId", place->voice}, {"userId", userId}, {"action", action} });
         };
 
@@ -2066,7 +2066,7 @@ private slots:
         QCOMPARE(canSpeak(idB_), std::optional<bool>(false));
 
         // From the floor: no whisper, a hand at a time and not too often.
-        QCOMPARE(callAsk(b, MAGIC_CALL_TALK, MAGIC_CALL_TALK_RESPONSE, { {"mode", "broadcast"} }).value("error").toString(),
+        QCOMPARE(callAsk(b, Magic::CallTalk, Magic::CallTalkResponse, { {"mode", "broadcast"} }).value("error").toString(),
                  QStringLiteral("NOT_ON_STAGE"));
         QCOMPARE(hand(b, "raise").value("status").toString(), QStringLiteral("success"));
         QCOMPARE(hand(b, "lower").value("status").toString(), QStringLiteral("success"));
@@ -2082,7 +2082,7 @@ private slots:
         QCOMPARE(canSpeak(idB_), std::optional<bool>(true));
 
         // Not for anyone without Mute members, and not done to oneself but taking the stage.
-        QCOMPARE(callAsk(a, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+        QCOMPARE(callAsk(a, Magic::CallModerate, Magic::CallModerateResponse,
                          { {"channelId", place->voice}, {"userId", idB_}, {"action", "stage_down"} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
 
@@ -2096,16 +2096,16 @@ private slots:
         liveKit_.forget();
         QCOMPARE(move(owner).value("status").toString(), QStringLiteral("success"));
         QVERIFY(!canSpeak(ownerId_).has_value() || *canSpeak(ownerId_));
-        QCOMPARE(callAsk(a, MAGIC_CALL_MODERATE, MAGIC_CALL_MODERATE_RESPONSE,
+        QCOMPARE(callAsk(a, Magic::CallModerate, Magic::CallModerateResponse,
                          { {"channelId", place->voice}, {"userId", ownerId_}, {"action", "stage_down"} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
-        callAsk(owner, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+        callAsk(owner, Magic::CallLeave, Magic::CallLeaveResponse, {});
 
         // Every stage change by a moderator is in the log.
         QVERIFY(auditPage(owner, { {"action", "member.call_stage_up"} }, &f));
         QVERIFY(!f.payload.value("entries").toArray().isEmpty());
 
-        for (ProtocolClient* c : { &a, &b }) callAsk(*c, MAGIC_CALL_LEAVE, MAGIC_CALL_LEAVE_RESPONSE, {});
+        for (ProtocolClient* c : { &a, &b }) callAsk(*c, Magic::CallLeave, Magic::CallLeaveResponse, {});
     }
 };
 

@@ -32,6 +32,8 @@
 #include <QStringList>
 #include <QVector>
 
+enum class Magic : quint32;
+
 class QTimer;
 
 namespace synapsys::network { class AttachmentTransfer; class LinkPreviewFetcher; }
@@ -77,7 +79,7 @@ namespace synapsys::controller {
         void requestPage(bool more);
 
         /** @brief A page of the gallery, as the server sent it. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief An item from its message, opened. */
         MediaView::Item itemFrom(const model::Message& sealed) const;

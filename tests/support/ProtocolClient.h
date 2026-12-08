@@ -35,7 +35,7 @@ namespace synapsys::test {
     class ProtocolClient {
     public:
         struct Frame {
-            quint32     magic  = 0;
+            Magic       magic  = Magic::None;
             quint8      status = 0;
             QJsonObject payload;
         };
@@ -142,10 +142,10 @@ namespace synapsys::test {
 
             // Who the server is comes inside the session, and its signature
             // over this handshake proves the key is shared with it.
-            send(MAGIC_SERVER_INFO_REQUEST, {});
+            send(Magic::ServerInfoRequest, {});
             Frame info;
-            if (!await(MAGIC_SERVER_INFO, &info, 8000)) {
-                *error = QStringLiteral("no MAGIC_SERVER_INFO after the handshake");
+            if (!await(Magic::ServerInfo, &info, 8000)) {
+                *error = QStringLiteral("no Magic::ServerInfo after the handshake");
                 return false;
             }
             identityKey_ = QByteArray::fromBase64(info.payload.value("identityKey").toString().toLatin1());
@@ -184,7 +184,7 @@ namespace synapsys::test {
         QString loggedInUserId;
 
         /** @brief Encrypts and sends one request. */
-        void send(quint32 magic, const QJsonObject& payload) {
+        void send(Magic magic, const QJsonObject& payload) {
             const QByteArray plain = QJsonDocument(payload).toJson(QJsonDocument::Compact);
             const QByteArray packet = layer_.sealFrame(magic, 0, plain);
             lastSent_ = packet;
@@ -201,7 +201,7 @@ namespace synapsys::test {
          * @param plain Body to seal.
          * @return The frame as send() would have written it.
          */
-        QByteArray layerSealForTest(quint32 magic, const QByteArray& plain) {
+        QByteArray layerSealForTest(Magic magic, const QByteArray& plain) {
             return layer_.sealFrame(magic, 0, plain);
         }
 
@@ -225,7 +225,7 @@ namespace synapsys::test {
          * @param timeoutMs How long to wait.
          * @return false if it did not arrive in time.
          */
-        bool await(quint32 magic, Frame* out, int timeoutMs = 8000) {
+        bool await(Magic magic, Frame* out, int timeoutMs = 8000) {
             for (int i = 0; i < received_.size(); ++i) {
                 if (received_[i].magic == magic) {
                     if (out) *out = received_[i];
@@ -264,7 +264,7 @@ namespace synapsys::test {
         }
 
         /** @brief True if a frame with this magic is already buffered. */
-        bool sawAny(quint32 magic) const {
+        bool sawAny(Magic magic) const {
             for (const Frame& f : received_) if (f.magic == magic) return true;
             return false;
         }
@@ -377,12 +377,12 @@ namespace synapsys::test {
 
         /** @brief Keeps roster_ as the client does: a full roster replaces it, a change is applied to it. */
         void foldRoster(const Frame& frame) {
-            if (frame.magic == MAGIC_USER_LIST_UPDATE) {
+            if (frame.magic == Magic::UserListUpdate) {
                 roster_ = frame.payload;
                 ++rosterVersion_;
                 return;
             }
-            if (frame.magic != MAGIC_USER_LIST_DELTA || roster_.isEmpty()) return;
+            if (frame.magic != Magic::UserListDelta || roster_.isEmpty()) return;
 
             QSet<QString> replaced;
             for (const QJsonValue& v : frame.payload.value("removed").toArray()) replaced.insert(v.toString());
@@ -429,10 +429,10 @@ namespace synapsys::test {
                     // that will not decrypt is itself worth failing a test on.
                 }
                 foldRoster(frame);
-                if ((frame.magic == MAGIC_LOGIN_RESPONSE || frame.magic == MAGIC_DEVICE_HELLO_RESPONSE)
+                if ((frame.magic == Magic::LoginResponse || frame.magic == Magic::DeviceHelloResponse)
                     && frame.payload.contains("deviceNonce"))
                     deviceNonce = QByteArray::fromBase64(frame.payload.value("deviceNonce").toString().toLatin1());
-                if (frame.magic == MAGIC_LOGIN_RESPONSE && frame.status == 0)
+                if (frame.magic == Magic::LoginResponse && frame.status == 0)
                     loggedInUserId = frame.payload.value("user").toObject().value("userId").toString();
                 if (const quint64 row = frame.payload.value("mailboxId").toString().toULongLong(); row != 0) {
                     quint64& highest = frame.payload.value("mailbox").toString() == QLatin1String("controls") ? controlsRow : messagesRow;
@@ -448,7 +448,7 @@ namespace synapsys::test {
                 QJsonObject ack;
                 if (messagesRow != 0) ack["messages"] = QString::number(messagesRow);
                 if (controlsRow != 0) ack["controls"] = QString::number(controlsRow);
-                socket_.write(layer_.sealFrame(MAGIC_DM_MAILBOX_ACK, 0, QJsonDocument(ack).toJson(QJsonDocument::Compact)));
+                socket_.write(layer_.sealFrame(Magic::DmMailboxAck, 0, QJsonDocument(ack).toJson(QJsonDocument::Compact)));
             }
             return gotAny;
         }

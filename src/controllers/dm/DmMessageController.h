@@ -403,7 +403,7 @@ private slots:
     void onDmMessageRejected(const QString& toUserId, const QString& reason, quint64 seq = 0);
 
     /**
-     * @brief The server answered a send or edit (MAGIC_DM_MESSAGE_SEND_RESPONSE), matched first in, first out.
+     * @brief The server answered a send or edit (Magic::DmMessageSendResponse), matched first in, first out.
      * @param toUserId Whom it names.
      * @param error Empty for a success, else why it was refused.
      */

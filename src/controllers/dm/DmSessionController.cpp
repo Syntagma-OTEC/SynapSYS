@@ -498,11 +498,11 @@ void DmSessionController::onDeviceGone(const QString& peerKey, const QString& de
 
 // --- Device lists ---
 
-void DmSessionController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
+void DmSessionController::onDeviceFrame(Magic magic, const QJsonObject& obj) {
     const QString account = session_->dmAccountId();
     if (account.isEmpty() || session_->dmMasterKey().isEmpty()) return;
 
-    if (magic == MAGIC_DEVICE_LIST_CHANGED) {
+    if (magic == Magic::DeviceListChanged) {
         const QString peerKey = obj.value("userId").toString();
         const auto version = dmwire::numberOf(obj.value("version"));
         if (!dmwire::isPeer(peerKey) || !version) return;
@@ -525,7 +525,7 @@ void DmSessionController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic != MAGIC_DEVICE_LIST_FETCH_RESPONSE) return;
+    if (magic != Magic::DeviceListFetchResponse) return;
 
     const QString peerKey = obj.value("userId").toString();
     if (!listWanted_.remove(peerKey)) return;

@@ -240,7 +240,7 @@ void FirstContactController::waitForPeers(const QString& linkText) {
     QTimer::singleShot(10000, this, [this, round] {
         if (round == peersWaitRound_ && !peersWaitLink_.isEmpty()) resumeAfterPeers();
     });
-    socket_->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
+    socket_->sendPlexusDmFrame(Magic::PlexusPeersFetch, QJsonObject());
 }
 
 void FirstContactController::stopWaitingForPeers() {

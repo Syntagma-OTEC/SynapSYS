@@ -56,7 +56,7 @@ void TypingController::sayWhatIsShown() {
     if (shown == saidViewing_) return;
 
     saidViewing_ = shown;
-    socketManager_->sendRequest(MAGIC_VIEWING, { { "channelId", QString::number(shown) } });
+    socketManager_->sendRequest(Magic::Viewing, { { "channelId", QString::number(shown) } });
 }
 
 void TypingController::stopTyping() {
@@ -64,7 +64,7 @@ void TypingController::stopTyping() {
     if (!amTyping_) return;
 
     amTyping_ = false;
-    socketManager_->sendRequest(MAGIC_TYPING_STOP, { { "channelId", typingChannel_ } });
+    socketManager_->sendRequest(Magic::TypingStop, { { "channelId", typingChannel_ } });
 }
 
 void TypingController::onInputTextChanged() {
@@ -86,7 +86,7 @@ void TypingController::onInputTextChanged() {
     if (!amTyping_) {
         amTyping_ = true;
         typingChannel_ = channelIdStr;
-        socketManager_->sendRequest(MAGIC_TYPING_START, { { "channelId", channelIdStr } });
+        socketManager_->sendRequest(Magic::TypingStart, { { "channelId", channelIdStr } });
     }
 
     if (!typingIdleTimer_) {

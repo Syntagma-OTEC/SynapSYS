@@ -122,7 +122,7 @@ namespace synapsys::ui::plexus {
         qint64 sinceMs = 0;
     };
 
-    /** @brief The server's links answer (MAGIC_PLEXUS_LINKS_FETCH_RESPONSE). */
+    /** @brief The server's links answer (Magic::PlexusLinksFetchResponse). */
     struct LinkList {
         QString ownFingerprint;
         int max = 0;

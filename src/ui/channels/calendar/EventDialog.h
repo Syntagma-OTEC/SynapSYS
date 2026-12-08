@@ -8,7 +8,7 @@
 
 #include "src/model/Card.h"
 #include "src/model/Events.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 
 #include <QDate>
 #include <QDateTime>

@@ -43,7 +43,7 @@ void PresenceController::connectSignals() {
     connect(messageController_, &MessageController::loginSuccessful, this, [this] {
         QMetaObject::invokeMethod(this, [this] {
             checkIdle();
-            if (session_->isAway()) socketManager_->sendRequest(MAGIC_PRESENCE_SET, { { "away", true } });
+            if (session_->isAway()) socketManager_->sendRequest(Magic::PresenceSet, { { "away", true } });
         }, Qt::QueuedConnection);
     });
 }
@@ -51,7 +51,7 @@ void PresenceController::connectSignals() {
 void PresenceController::choose(model::Presence choice) {
     if (!session_->isAuthenticated()) return;
     session_->setPresenceChoice(choice);
-    socketManager_->sendRequest(MAGIC_PRESENCE_SET, { { "choice", model::presenceName(choice) } });
+    socketManager_->sendRequest(Magic::PresenceSet, { { "choice", model::presenceName(choice) } });
 }
 
 qint64 PresenceController::idleMs() const {
@@ -64,7 +64,7 @@ void PresenceController::checkIdle() {
     const bool away = idleMs() >= thresholdMs_;
     if (away == session_->isAway()) return;
     session_->setAway(away);
-    socketManager_->sendRequest(MAGIC_PRESENCE_SET, { { "away", away } });
+    socketManager_->sendRequest(Magic::PresenceSet, { { "away", away } });
 }
 
 bool PresenceController::eventFilter(QObject* watched, QEvent* event) {

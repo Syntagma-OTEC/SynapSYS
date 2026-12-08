@@ -35,6 +35,8 @@
 
 #include <sodium.h>
 
+enum class Magic : quint32;
+
 class QFile;
 
 namespace synapsys::network {
@@ -115,7 +117,7 @@ namespace synapsys::network {
 
     public slots:
         /** @brief Takes an answer from the server. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
     signals:
         /** @brief More of an upload has been taken by the server. @p sent: Bytes acknowledged so far. @p total: Bytes in all. */

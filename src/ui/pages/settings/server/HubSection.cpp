@@ -184,10 +184,10 @@ void HubSection::onConnectionEnded() {
 void HubSection::fetch() {
     if (fetching_ || !allowed_) return;
     fetching_ = true;
-    send(MAGIC_HUB_ADMIN_FETCH, QJsonObject());
+    send(Magic::HubAdminFetch, QJsonObject());
 }
 
-void HubSection::send(quint32 magic, const QJsonObject& body) {
+void HubSection::send(Magic magic, const QJsonObject& body) {
     emit requestHub(magic, body);
 }
 
@@ -221,14 +221,14 @@ QString HubSection::sinceText(qint64 ms) const {
     return ms > 0 ? QLocale().toString(QDateTime::fromMSecsSinceEpoch(ms).date(), QStringLiteral("d MMM")) : QString();
 }
 
-void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
+void HubSection::onFrame(Magic magic, const QJsonObject& obj) {
     const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
     const QString error = hubwire::moveErrorWord(obj);
 
     // The Hub roles pop-up reads its own answers.
     if (rolesDialog_) rolesDialog_->onFrame(magic, obj);
     switch (magic) {
-        case MAGIC_HUB_ADMIN_FETCH_RESPONSE:
+        case Magic::HubAdminFetchResponse:
             fetching_ = false;
             if (!success) {
                 lastError_ = errorText(error);
@@ -249,11 +249,11 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
                 for (const auto& h : admin_.hosted)
                     if (h.hub == channelsDialog_->hubId()) channelsDialog_->setChannels(h.channels);
             return;
-        case MAGIC_HUB_ADMIN_CHANGED:
+        case Magic::HubAdminChanged:
             stale_ = true;
             if (wanted()) fetch();
             return;
-        case MAGIC_HUB_NEW_RESPONSE:
+        case Magic::HubNewResponse:
             if (newDialog_) {
                 newDialog_->setBusy(false);
                 if (success) newDialog_->accept();
@@ -261,23 +261,23 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
             }
             fetch();
             return;
-        case MAGIC_HUB_CHANNEL_RESPONSE:
+        case Magic::HubChannelResponse:
             if (channelsDialog_) channelsDialog_->showError(success ? QString() : errorText(error));
             fetch();
             return;
-        case MAGIC_HUB_INVITE_RESPONSE:
-        case MAGIC_HUB_ANSWER_RESPONSE:
-        case MAGIC_HUB_WITHDRAW_RESPONSE:
-        case MAGIC_HUB_REMOVE_SERVER_RESPONSE:
-        case MAGIC_HUB_CLOSE_RESPONSE:
-        case MAGIC_HUB_MAY_JOIN_RESPONSE:
+        case Magic::HubInviteResponse:
+        case Magic::HubAnswerResponse:
+        case Magic::HubWithdrawResponse:
+        case Magic::HubRemoveServerResponse:
+        case Magic::HubCloseResponse:
+        case Magic::HubMayJoinResponse:
             lastError_ = success ? QString() : errorText(error);
             busy_.clear();
             stale_ = true;
             fetch();
             rebuild();
             return;
-        case MAGIC_HUB_ADMIN_MOVE_RESPONSE: {
+        case Magic::HubAdminMoveResponse: {
             // A start's answer names its target, a cancel's never does (the server echoes what was asked): a cancel of
             // the same hub answered while a start waits is not the start's answer (review).
             const bool start = obj.contains(QLatin1String("target"));
@@ -308,7 +308,7 @@ void HubSection::onFrame(quint32 magic, const QJsonObject& obj) {
             rebuild();
             return;
         }
-        case MAGIC_HUB_ADMIN_MOVE_ANSWER_RESPONSE:
+        case Magic::HubAdminMoveAnswerResponse:
             // The move went away meanwhile (NOT_FOUND), or a cancel came too late (NOT_ALLOWED with accept false).
             if (!success && error == QLatin1String("NOT_FOUND")) lastError_ = tr("error.hubMoveNone");
             else if (!success && error == QLatin1String("NOT_ALLOWED") && !obj.value(QLatin1String("accept")).toBool(true))
@@ -331,7 +331,7 @@ void HubSection::openNew() {
     connect(dialog, &HubNewDialog::createRequested, this, [this, dialog](const QString& name, const QString& description) {
         dialog->showError(QString());
         dialog->setBusy(true);
-        send(MAGIC_HUB_NEW, QJsonObject{ { "name", name }, { "description", description } });
+        send(Magic::HubNew, QJsonObject{ { "name", name }, { "description", description } });
     });
     synapsys::ui::Overlay::openSelfTitled(dialog, this);
 }
@@ -344,7 +344,7 @@ void HubSection::openChannels(const QString& hubId) {
         channelsDialog_ = dialog;
         dialog->setOperator(true);
         dialog->setChannels(h.channels);
-        connect(dialog, &HubChannelsDialog::channelRequested, this, [this](const QJsonObject& body) { send(MAGIC_HUB_CHANNEL, body); });
+        connect(dialog, &HubChannelsDialog::channelRequested, this, [this](const QJsonObject& body) { send(Magic::HubChannel, body); });
         synapsys::ui::Overlay::openSelfTitled(dialog, this);
         return;
     }
@@ -356,7 +356,7 @@ void HubSection::openRoles(const QString& hubId) {
         if (h.hub != hubId) continue;
         auto* dialog = new HubRolesDialog(h.hub, h.name);
         rolesDialog_ = dialog;
-        connect(dialog, &HubRolesDialog::request, this, [this](quint32 magic, const QJsonObject& body) { send(magic, body); });
+        connect(dialog, &HubRolesDialog::request, this, [this](Magic magic, const QJsonObject& body) { send(magic, body); });
         synapsys::ui::Overlay::openSelfTitled(dialog, this);
         dialog->start();
         return;
@@ -377,7 +377,7 @@ void HubSection::openMove(const QString& hubId) {
             dialog->showError(QString());
             dialog->setBusy(true);
             moveAsked_ = hubId;
-            send(MAGIC_HUB_ADMIN_MOVE, QJsonObject{ { "hub", hubId }, { "target", target } });
+            send(Magic::HubAdminMove, QJsonObject{ { "hub", hubId }, { "target", target } });
         });
         synapsys::ui::Overlay::openSelfTitled(dialog, this);
         return;
@@ -450,7 +450,7 @@ void HubSection::addMoves(QWidget* host) {
         const QString hubId = m.hub;
         connect(cancel, &QPushButton::clicked, this, [this, hubId, key] {
             busy_.insert(key);
-            send(MAGIC_HUB_ADMIN_MOVE, QJsonObject{ { "hub", hubId }, { "cancel", true } });
+            send(Magic::HubAdminMove, QJsonObject{ { "hub", hubId }, { "cancel", true } });
             rebuild();
         });
         h->addWidget(cancel, 0, Qt::AlignVCenter);
@@ -479,7 +479,7 @@ void HubSection::addMoves(QWidget* host) {
         const QString hostFp = m.hostFp, hubId = m.hub;
         const auto answer = [this, hostFp, hubId, key](bool accept) {
             busy_.insert(key);
-            send(MAGIC_HUB_ADMIN_MOVE_ANSWER, QJsonObject{ { "hostFp", hostFp }, { "hub", hubId }, { "accept", accept } });
+            send(Magic::HubAdminMoveAnswer, QJsonObject{ { "hostFp", hostFp }, { "hub", hubId }, { "accept", accept } });
             rebuild();
         };
         if (m.state == QLatin1String("asked")) {
@@ -509,7 +509,7 @@ void HubSection::confirmClose(const QString& hubId) {
         closeDialog_ = dialog;
         connect(dialog, &QDialog::accepted, this, [this, hubId] {
             busy_.insert(hubwire::hubKey(QString(), hubId));
-            send(MAGIC_HUB_CLOSE, QJsonObject{ { "hub", hubId } });
+            send(Magic::HubClose, QJsonObject{ { "hub", hubId } });
             rebuild();
         });
         synapsys::ui::Overlay::openSelfTitled(dialog, this);
@@ -570,12 +570,12 @@ void HubSection::rebuild() {
             accept->setEnabled(!busy_.contains(key));
             connect(decline, &QPushButton::clicked, this, [this, i, key] {
                 busy_.insert(key);
-                send(MAGIC_HUB_ANSWER, QJsonObject{ { "hostFp", i.hostFp }, { "hub", i.hub }, { "accept", false } });
+                send(Magic::HubAnswer, QJsonObject{ { "hostFp", i.hostFp }, { "hub", i.hub }, { "accept", false } });
                 rebuild();
             });
             connect(accept, &QPushButton::clicked, this, [this, i, key] {
                 busy_.insert(key);
-                send(MAGIC_HUB_ANSWER, QJsonObject{ { "hostFp", i.hostFp }, { "hub", i.hub }, { "accept", true } });
+                send(Magic::HubAnswer, QJsonObject{ { "hostFp", i.hostFp }, { "hub", i.hub }, { "accept", true } });
                 rebuild();
             });
             h->addWidget(icon, 0, Qt::AlignVCenter);
@@ -612,7 +612,7 @@ void HubSection::rebuild() {
             may->setEnabled(!busy_.contains(key));
             connect(may, &QAbstractButton::toggled, this, [this, t, key](bool on) {
                 busy_.insert(key);
-                send(MAGIC_HUB_MAY_JOIN, QJsonObject{ { "hostFp", t.hostFp }, { "hub", t.hub }, { "on", on } });
+                send(Magic::HubMayJoin, QJsonObject{ { "hostFp", t.hostFp }, { "hub", t.hub }, { "on", on } });
             });
             auto* leave = button(tr("button.hubLeave"), "hubDanger", row);
             leave->setEnabled(!busy_.contains(key));
@@ -622,7 +622,7 @@ void HubSection::rebuild() {
                 confirm(QStringLiteral("hubLeaveDialog"), tr("label.hubLeaveTitle").arg(t.name),
                         tr("label.hubLeaveText").arg(QLocale().toString(t.localMembers)), tr("button.hubLeaveConfirm"), [this, t, key] {
                             busy_.insert(key);
-                            send(MAGIC_HUB_WITHDRAW, QJsonObject{ { "hostFp", t.hostFp }, { "hub", t.hub } });
+                            send(Magic::HubWithdraw, QJsonObject{ { "hostFp", t.hostFp }, { "hub", t.hub } });
                             rebuild();
                         });
             });
@@ -711,7 +711,7 @@ void HubSection::rebuild() {
                 connect(remove, &QPushButton::clicked, this, [this, hubId, fp, rowKey, invited, alias, hubName] {
                     const auto go = [this, hubId, fp, rowKey] {
                         busy_.insert(rowKey);
-                        send(MAGIC_HUB_REMOVE_SERVER, QJsonObject{ { "hub", hubId }, { "fp", fp } });
+                        send(Magic::HubRemoveServer, QJsonObject{ { "hub", hubId }, { "fp", fp } });
                         rebuild();
                     };
                     // An invite only is withdrawn at once; a server taking part takes its members out with it: asked first.
@@ -747,7 +747,7 @@ void HubSection::rebuild() {
         connect(invite, &QPushButton::clicked, this, [this, hubId, pick, key] {
             if (pick->currentText().isEmpty()) return;
             busy_.insert(key + QStringLiteral("|invite"));
-            send(MAGIC_HUB_INVITE, QJsonObject{ { "hub", hubId }, { "alias", pick->currentText() } });
+            send(Magic::HubInvite, QJsonObject{ { "hub", hubId }, { "alias", pick->currentText() } });
             rebuild();
         });
         ih->addWidget(lead, 0, Qt::AlignVCenter);

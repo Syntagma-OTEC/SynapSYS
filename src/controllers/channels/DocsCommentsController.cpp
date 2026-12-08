@@ -99,7 +99,7 @@ void DocsCommentsController::requestComments(const QString& after) {
 
     QJsonObject request{ {"pageId", state_.open} };
     if (!after.isEmpty()) request["after"] = after;
-    context_.send(MAGIC_DOCS_COMMENTS, request);
+    context_.send(Magic::DocsComments, request);
 }
 
 void DocsCommentsController::showComments(const QJsonObject& answer, bool ok) {
@@ -253,15 +253,15 @@ void DocsCommentsController::fillTab() {
             writeComment(id, quote, -1, 0, false);
         });
         connect(card, &DocsThreadCard::resolveRequested, this, [this](const QString& id, bool on) {
-            context_.send(MAGIC_DOCS_COMMENT_RESOLVE, QJsonObject{ {"commentId", id}, {"resolved", on} });
+            context_.send(Magic::DocsCommentResolve, QJsonObject{ {"commentId", id}, {"resolved", on} });
         });
         connect(card, &DocsThreadCard::settleRequested, this, [this](const QString& id, bool accepted) {
             if (accepted) emit acceptRequested(id);
-            else context_.send(MAGIC_DOCS_SUGGESTION_SETTLE, QJsonObject{ {"commentId", id}, {"accepted", false} });
+            else context_.send(Magic::DocsSuggestionSettle, QJsonObject{ {"commentId", id}, {"accepted", false} });
         });
         connect(card, &DocsThreadCard::deleteRequested, this, [this](const QString& id) {
             synapsys::ui::askToConfirm(context_.page->window(), text("label.docsDeleteCommentTitle"), text("label.docsDeleteCommentBody"),
-                                       [this, id] { context_.send(MAGIC_DOCS_COMMENT_DELETE, QJsonObject{ {"commentId", id} }); });
+                                       [this, id] { context_.send(Magic::DocsCommentDelete, QJsonObject{ {"commentId", id} }); });
         });
         into->addWidget(card);
     };
@@ -320,7 +320,7 @@ void DocsCommentsController::writeComment(const QString& threadId, const QString
             return;
         }
 
-        context_.send(MAGIC_DOCS_COMMENT_ADD, QJsonObject{ {"pageId", pageId}, {"threadId", threadId.isEmpty() ? QStringLiteral("0") : threadId},
+        context_.send(Magic::DocsCommentAdd, QJsonObject{ {"pageId", pageId}, {"threadId", threadId.isEmpty() ? QStringLiteral("0") : threadId},
                                                   {"kind", suggestion ? int(docs::Comment::Suggestion) : int(docs::Comment::Note)},
                                                   {"content", sealed} });
     });

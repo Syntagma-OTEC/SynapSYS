@@ -19,7 +19,7 @@ public:
     TestProtocolSessions() : ProtocolCase(Setup::Message) {}
 
 private slots:
-    // --- MAGIC_LOGOUT, and what an unknown magic does ---
+    // --- Magic::Logout, and what an unknown magic does ---
 
     void logoutEndsTheSessionAndItsResumeTokens() {
         REQUIRE_SERVER();
@@ -34,7 +34,7 @@ private slots:
         client.collect(400); client.forget();
 
         // Logging out ends the connection...
-        client.send(MAGIC_LOGOUT, {});
+        client.send(Magic::Logout, {});
         QVERIFY2(client.awaitDisconnect(), "the server kept the session after a logout");
 
         // ...and the chain: a copy of the token taken before is worth nothing.
@@ -53,16 +53,16 @@ private slots:
         QVERIFY(login(client, userA_, passA_, &ignored));
         client.collect(400); client.forget();
 
-        client.send(0x0BADF00D, { {"nonsense", true} });
+        client.send(Magic{0x0BADF00D}, { {"nonsense", true} });
         client.collect(500);
 
         // Still usable afterwards: an unknown request must not be fatal, or a
         // newer client talking to an older server would lose its session.
         QVERIFY2(client.connected(), "an unknown magic dropped the connection");
 
-        client.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{}} });
+        client.send(Magic::AvatarRequest, { {"hashes", QJsonArray{}} });
         Frame f;
-        QVERIFY2(client.await(MAGIC_AVATAR_RESPONSE, &f), "the connection stopped answering");
+        QVERIFY2(client.await(Magic::AvatarResponse, &f), "the connection stopped answering");
     }
 
     void aStreamOfUnknownMagicsEndsTheConnection() {
@@ -75,7 +75,7 @@ private slots:
 
         // One is a newer client; a stream of them is something else, and
         // each one used to be a line in the log.
-        for (int i = 0; i < 20; ++i) client.send(0x0BADF00D + quint32(i), { {"nonsense", i} });
+        for (int i = 0; i < 20; ++i) client.send(Magic{0x0BADF00D + quint32(i)}, { {"nonsense", i} });
         QVERIFY2(client.awaitDisconnect(5000), "twenty unknown magics kept the connection");
     }
 
@@ -88,7 +88,7 @@ private slots:
         client.collect(400); client.forget();
 
         // A typing notice is a channel id. One that is 64 KiB is not one.
-        client.send(MAGIC_TYPING_START, { {"channelId", channelId_}, {"pad", QString(64 * 1024, QLatin1Char('p'))} });
+        client.send(Magic::TypingStart, { {"channelId", channelId_}, {"pad", QString(64 * 1024, QLatin1Char('p'))} });
         QVERIFY2(client.awaitDisconnect(3000), "an oversized typing notice kept the connection");
     }
 
@@ -130,12 +130,12 @@ private slots:
         // is a frame the server has to write to a peer that may never read
         // it; now the connection simply ends, with nothing written. A sample
         // of clusters is enough to show the gate is on the shared path.
-        const QVector<quint32> magics = {
-            MAGIC_CHAT_SEND, MAGIC_CHANNEL_HISTORY, MAGIC_USER_MGMT_ACTION, MAGIC_AVATAR_REQUEST,
-            MAGIC_DM_MESSAGE_SEND, MAGIC_CHANNEL_UNREAD_QUERY, MAGIC_MSG_LOOKUP, 0x0BADF00D,
+        const QVector<Magic> magics = {
+            Magic::ChatSend, Magic::ChannelHistory, Magic::UserMgmtAction, Magic::AvatarRequest,
+            Magic::DmMessageSend, Magic::ChannelUnreadQuery, Magic::MsgLookup, Magic{0x0BADF00D},
         };
 
-        for (const quint32 magic : magics) {
+        for (const Magic magic : magics) {
             ProtocolClient client;
             QString error;
             QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
@@ -144,13 +144,13 @@ private slots:
 
             QVERIFY2(client.awaitDisconnect(3000),
                      qPrintable(QStringLiteral("magic 0x%1 before login kept the connection")
-                                    .arg(magic, 8, 16, QLatin1Char('0'))));
+                                    .arg(quint32(magic), 8, 16, QLatin1Char('0'))));
 
             const auto frames = client.collect(0);
             if (!frames.isEmpty())
                 QFAIL(qPrintable(QStringLiteral("magic 0x%1 before login was answered with 0x%2")
-                                     .arg(magic, 8, 16, QLatin1Char('0'))
-                                     .arg(frames.first().magic, 8, 16, QLatin1Char('0'))));
+                                     .arg(quint32(magic), 8, 16, QLatin1Char('0'))
+                                     .arg(quint32(frames.first().magic), 8, 16, QLatin1Char('0'))));
         }
     }
 
@@ -163,13 +163,13 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_LOGIN, { {"username", userA_}, {"password", sha256Hex(QStringLiteral("not it"))} });
+        client.send(Magic::Login, { {"username", userA_}, {"password", sha256Hex(QStringLiteral("not it"))} });
         Frame f;
-        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(client.await(Magic::LoginResponse, &f));
         QVERIFY(f.status != 0);
 
-        client.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_} });
-        QVERIFY(client.await(MAGIC_LOGIN_RESPONSE, &f));
+        client.send(Magic::Login, { {"username", userA_}, {"password", passA_} });
+        QVERIFY(client.await(Magic::LoginResponse, &f));
         QCOMPARE(f.status, quint8(0));
     }
 
@@ -185,13 +185,13 @@ private slots:
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
         QByteArray burst;
-        for (int i = 0; i < 40; ++i) burst += client.layerSealForTest(MAGIC_LOGIN, QByteArrayLiteral("{}"));
+        for (int i = 0; i < 40; ++i) burst += client.layerSealForTest(Magic::Login, QByteArrayLiteral("{}"));
         client.sendRaw(burst);
 
         QVERIFY2(client.awaitDisconnect(5000), "forty frames before login kept the connection");
         int answered = 0;
         for (const Frame& f : client.collect(0))
-            if (f.magic == MAGIC_LOGIN_RESPONSE) ++answered;
+            if (f.magic == Magic::LoginResponse) ++answered;
         QVERIFY2(answered <= 16, qPrintable(QStringLiteral("%1 frames before login were answered").arg(answered)));
     }
 
@@ -207,9 +207,9 @@ private slots:
 
         // Zero used to mean "no limit" to the database.
         for (const int limit : { 0, -5, 100000 }) {
-            a.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", limit} });
+            a.send(Magic::ChannelHistory, { {"channelId", channelId_}, {"limit", limit} });
             Frame f;
-            QVERIFY2(a.await(MAGIC_CHANNEL_HISTORY, &f), "no history answer");
+            QVERIFY2(a.await(Magic::ChannelHistory, &f), "no history answer");
             QCOMPARE(f.status, quint8(0));
             const int got = f.payload.value("messages").toArray().size();
             QVERIFY2(got >= 1 && got <= 100, qPrintable(QStringLiteral("limit %1 returned %2 messages").arg(limit).arg(got)));
@@ -229,9 +229,9 @@ private slots:
             QString error;
             QVERIFY2(reg.open(server_.port(), &error), qPrintable(error));
 
-            reg.send(MAGIC_REGISTER, registration(name, pass, server_.inviteCode(21)));
+            reg.send(Magic::Register, registration(name, pass, server_.inviteCode(21)));
             Frame f;
-            QVERIFY(reg.await(MAGIC_REGISTER_RESPONSE, &f));
+            QVERIFY(reg.await(Magic::RegisterResponse, &f));
             QCOMPARE(f.status, quint8(0));
         }
 
@@ -244,9 +244,9 @@ private slots:
             QString error;
             QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
 
-            c.send(MAGIC_LOGIN, { {"username", spelt}, {"password", sha256Hex("wrong")} });
+            c.send(Magic::Login, { {"username", spelt}, {"password", sha256Hex("wrong")} });
             Frame f;
-            QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+            QVERIFY(c.await(Magic::LoginResponse, &f));
             QVERIFY(f.status != 0);
         }
 
@@ -254,13 +254,13 @@ private slots:
         QString error;
         QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
 
-        c.send(MAGIC_LOGIN, { {"username", name}, {"password", pass} });
+        c.send(Magic::Login, { {"username", name}, {"password", pass} });
         Frame f;
-        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(c.await(Magic::LoginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("TOO_MANY_ATTEMPTS"));
     }
 
-    // --- MAGIC_LOGIN_RESUME: back in without the password, once per token ---
+    // --- Magic::LoginResume: back in without the password, once per token ---
 
     /** @brief A loopback address of its own, so refusals spend a budget nothing else uses. */
     static QHostAddress resumeAddress() { return QHostAddress(QStringLiteral("127.0.0.77")); }
@@ -270,8 +270,8 @@ private slots:
         client.setSourceAddress(resumeAddress());
         QString error;
         if (!client.open(server_.port(), &error)) return false;
-        client.send(MAGIC_LOGIN_RESUME, { {"token", token} });
-        return client.await(MAGIC_LOGIN_RESPONSE, out);
+        client.send(Magic::LoginResume, { {"token", token} });
+        return client.await(Magic::LoginResponse, out);
     }
 
     /** @return The resume token a login that asks for one is handed, or an empty string. */
@@ -279,9 +279,9 @@ private slots:
         client.setSourceAddress(resumeAddress());
         QString error;
         if (!client.open(server_.port(), &error)) return {};
-        client.send(MAGIC_LOGIN, { {"username", name}, {"password", pass}, {"resume", true} });
+        client.send(Magic::Login, { {"username", name}, {"password", pass}, {"resume", true} });
         Frame f;
-        if (!client.await(MAGIC_LOGIN_RESPONSE, &f) || f.status != 0) return {};
+        if (!client.await(Magic::LoginResponse, &f) || f.status != 0) return {};
         return f.payload.value("resumeToken").toString();
     }
 
@@ -345,7 +345,7 @@ private slots:
 
         // Used again, a token ends its chain and what the chain opened.
         Frame told;
-        QVERIFY2(fourth.await(MAGIC_ERROR, &told), "a session of the ended chain was not told");
+        QVERIFY2(fourth.await(Magic::Error, &told), "a session of the ended chain was not told");
         QCOMPARE(told.payload.value("error").toString(), QStringLiteral("SESSION_REVOKED"));
         QVERIFY(fourth.awaitDisconnect());
 
@@ -382,8 +382,8 @@ private slots:
         ProtocolClient c;
         const QString token = loginForToken(c, name, pass);
         QVERIFY(synapsys::auth::isResumeToken(token));
-        c.send(MAGIC_LOGIN_RESUME, { {"token", token} });
-        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        c.send(Magic::LoginResume, { {"token", token} });
+        QVERIFY(c.await(Magic::LoginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ALREADY_LOGGED_IN"));
     }
 
@@ -405,15 +405,15 @@ private slots:
         here.collect(300); here.forget();
 
         const QString newPass = sha256Hex(name + QStringLiteral(" new password"));
-        here.send(MAGIC_UPDATE, { {"current", pass}, {"new", newPass} });
-        QVERIFY(here.await(MAGIC_UPDATE_RESPONSE, &f));
+        here.send(Magic::Update, { {"current", pass}, {"new", newPass} });
+        QVERIFY(here.await(Magic::UpdateResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
         // A login on the new password right after the answer stays; the session on the old one is told and ends.
         ProtocolClient fresh;
         QVERIFY(login(fresh, name, newPass, &f));
         QCOMPARE(f.status, quint8(0));
-        QVERIFY2(stale.await(MAGIC_ERROR, &f), "the session on the old password was not told");
+        QVERIFY2(stale.await(Magic::Error, &f), "the session on the old password was not told");
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("PASSWORD_CHANGED"));
         QVERIFY(stale.awaitDisconnect());
         fresh.collect(300);
@@ -447,26 +447,26 @@ private slots:
         // A key that is not 32 bytes is not a key. Every client hands what
         // the server relays straight to libsodium, which reads 32 bytes from
         // wherever it is pointed, so the server does not pass these on.
-        b.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", QStringLiteral("abcd")}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
-        b.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(5)} });
-        b.send(MAGIC_PREKEY_UPLOAD, {
+        b.send(Magic::DmKeyUpload, { {"publicKey", QStringLiteral("abcd")}, {"signPublicKey", randomB64Key(crypto_sign_PUBLICKEYBYTES)} });
+        b.send(Magic::DmKeyUpload, { {"publicKey", randomHexKey()}, {"signPublicKey", randomB64Key(5)} });
+        b.send(Magic::PrekeyUpload, {
             {"spk", QJsonObject{ {"keyId", "77"}, {"publicKey", randomB64Key(3)}, {"signature", randomB64Key(crypto_sign_BYTES)}, {"createdAtMs", "1"} }},
             {"opks", QJsonArray{ QJsonObject{ {"keyId", "78"}, {"publicKey", randomB64Key(2)} } }}
         });
         b.collect(500);
 
-        a.send(MAGIC_DM_IDENTITY_REQUEST, { {"userId", idB_} });
+        a.send(Magic::DmIdentityRequest, { {"userId", idB_} });
         Frame identity;
-        QVERIFY(a.await(MAGIC_DM_IDENTITY_RESPONSE, &identity));
+        QVERIFY(a.await(Magic::DmIdentityResponse, &identity));
         if (identity.status == 0) {
             QCOMPARE(identity.payload.value("dhPublicKey").toString().size(), 2 * crypto_scalarmult_BYTES);
             QCOMPARE(QByteArray::fromBase64(identity.payload.value("signPublicKey").toString().toLatin1()).size(),
                      int(crypto_sign_PUBLICKEYBYTES));
         }
 
-        a.send(MAGIC_PREKEY_BUNDLE_REQUEST, { {"userId", idB_} });
+        a.send(Magic::PrekeyBundleRequest, { {"userId", idB_} });
         Frame bundle;
-        QVERIFY(a.await(MAGIC_PREKEY_BUNDLE_RESPONSE, &bundle));
+        QVERIFY(a.await(Magic::PrekeyBundleResponse, &bundle));
 
         if (bundle.status == 0) {
             for (const QJsonValue& v : bundle.payload.value("bundles").toArray()) {
@@ -487,12 +487,12 @@ private slots:
     qint64 timeAMessageBehindFiller(ProtocolClient& talker, ProtocolClient& listener, int fillers) {
         const QString filler(8000, QLatin1Char('y'));
         for (int i = 0; i < fillers; ++i)
-            talker.send(MAGIC_CHAT_SEND, { {"content", filler}, {"channelId", channelId_} });
+            talker.send(Magic::ChatSend, { {"content", filler}, {"channelId", channelId_} });
 
         const QString marker = QStringLiteral("after the filler %1").arg(QDateTime::currentMSecsSinceEpoch());
         QElapsedTimer clock;
         clock.start();
-        talker.send(MAGIC_CHAT_SEND, { {"content", marker}, {"channelId", channelId_} });
+        talker.send(Magic::ChatSend, { {"content", marker}, {"channelId", channelId_} });
 
         QElapsedTimer sinceTalkerRead;
         sinceTalkerRead.start();
@@ -506,7 +506,7 @@ private slots:
             }
 
             Frame f;
-            if (!listener.await(MAGIC_CHAT_MESSAGE, &f, 100)) continue;
+            if (!listener.await(Magic::ChatMessage, &f, 100)) continue;
             if (f.payload.value("message").toObject().value("content").toString() == marker) return clock.elapsed();
         }
         return -1;
@@ -538,8 +538,8 @@ private slots:
         QString error;
         QVERIFY2(silent.open(server_.port(), &error), qPrintable(error));
         silent.pinReceiveBuffer(64 * 1024);
-        silent.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_} });
-        QVERIFY(silent.await(MAGIC_LOGIN_RESPONSE, &ignored));
+        silent.send(Magic::Login, { {"username", userA_}, {"password", passA_} });
+        QVERIFY(silent.await(Magic::LoginResponse, &ignored));
         silent.collect(300); silent.forget();
         listener.collect(300); talker.collect(300);
 
@@ -566,9 +566,9 @@ private slots:
         QString error;
         QVERIFY2(reader.open(server_.port(), &error), qPrintable(error));
         reader.pinReceiveBuffer(64 * 1024);
-        reader.send(MAGIC_LOGIN, { {"username", userA_}, {"password", passA_} });
+        reader.send(Magic::Login, { {"username", userA_}, {"password", passA_} });
         Frame ignored;
-        QVERIFY(reader.await(MAGIC_LOGIN_RESPONSE, &ignored));
+        QVERIFY(reader.await(Magic::LoginResponse, &ignored));
         reader.collect(300); reader.forget();
 
         ProtocolClient talker;
@@ -580,7 +580,7 @@ private slots:
         // blocks until the stall budget runs out.
         const QString filler(8000, QLatin1Char('x'));
         for (int i = 0; i < 150; ++i)
-            talker.send(MAGIC_CHAT_SEND, { {"content", filler}, {"channelId", channelId_} });
+            talker.send(Magic::ChatSend, { {"content", filler}, {"channelId", channelId_} });
 
         // The reader stays silent, not read at all, for long enough for its
         // buffers to fill and the stall budget to run out; the talker keeps
@@ -596,9 +596,9 @@ private slots:
 
         // Everyone else carries on, and the server is still there.
         talker.forget();
-        talker.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{}} });
+        talker.send(Magic::AvatarRequest, { {"hashes", QJsonArray{}} });
         Frame f;
-        QVERIFY2(talker.await(MAGIC_AVATAR_RESPONSE, &f, 20000), "the rest of the server stayed stuck behind a silent peer");
+        QVERIFY2(talker.await(Magic::AvatarResponse, &f, 20000), "the rest of the server stayed stuck behind a silent peer");
         QVERIFY2(server_.serverStillRunning(), "the server died");
     }
 
@@ -612,14 +612,14 @@ private slots:
 
         // Well past the suite's limit of 200 in ten seconds.
         for (int i = 0; i < 230; ++i)
-            a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("flood %1").arg(i)}, {"channelId", channelId_} });
+            a.send(Magic::ChatSend, { {"content", QStringLiteral("flood %1").arg(i)}, {"channelId", channelId_} });
 
         bool refused = false;
         QElapsedTimer clock;
         clock.start();
         while (!refused && clock.elapsed() < 20000) {
             for (const Frame& f : a.collect(500))
-                if (f.magic == MAGIC_ERROR && f.payload.value("error").toString() == QLatin1String("RATE_LIMITED")) refused = true;
+                if (f.magic == Magic::Error && f.payload.value("error").toString() == QLatin1String("RATE_LIMITED")) refused = true;
         }
         QVERIFY2(refused, "230 messages in a burst were all accepted");
         QVERIFY2(a.connected(), "a flood should be refused, not disconnected");
@@ -758,7 +758,7 @@ private slots:
             QString error;
             QVERIFY2(c->open(server_.port(), &error), qPrintable(error));
             c->pinReceiveBuffer(64 * 1024);
-            const quint32 magic = (i % 2) ? MAGIC_LOGIN : MAGIC_AVATAR_REQUEST;
+            const Magic magic = (i % 2) ? Magic::Login : Magic::AvatarRequest;
             const QByteArray body = (i % 2) ? QByteArrayLiteral("{}") : QByteArrayLiteral("{\"hashes\":[]}");
             QByteArray burst;
             for (int f = 0; f < kFrames; ++f) burst += c->layerSealForTest(magic, body);
@@ -877,9 +877,9 @@ private slots:
 
         QTest::qWait(500);
 
-        survivor.send(MAGIC_AVATAR_REQUEST, { {"hashes", QJsonArray{}} });
+        survivor.send(Magic::AvatarRequest, { {"hashes", QJsonArray{}} });
         Frame f;
-        QVERIFY2(survivor.await(MAGIC_AVATAR_RESPONSE, &f), "a neighbouring client stopped being answered");
+        QVERIFY2(survivor.await(Magic::AvatarResponse, &f), "a neighbouring client stopped being answered");
         QVERIFY2(server_.serverStillRunning(), "the server died");
     }
 
@@ -905,7 +905,7 @@ private slots:
             crowd.push_back(std::move(c));
         }
 
-        for (auto& c : crowd) c->send(MAGIC_LOGIN, { {"username", userB_}, {"password", passB_} });
+        for (auto& c : crowd) c->send(Magic::Login, { {"username", userB_}, {"password", passB_} });
 
         // Read in turns, as clients each reading their own socket would: one
         // left unread while the others are waited on in sequence is dropped
@@ -917,7 +917,7 @@ private slots:
         while (done < kLogins && clock.elapsed() < 15000) {
             for (int i = 0; i < kLogins; ++i) {
                 if (answered[i]) { crowd[i]->collect(1); continue; }
-                if (crowd[i]->await(MAGIC_LOGIN_RESPONSE, &ignored, 1)) { answered[i] = true; ++done; }
+                if (crowd[i]->await(Magic::LoginResponse, &ignored, 1)) { answered[i] = true; ++done; }
             }
         }
         QCOMPARE(done, kLogins);
@@ -928,8 +928,8 @@ private slots:
         int rosters = 0;
         QStringList sizes;
         for (const Frame& f : observer.collect(2500)) {
-            QVERIFY2(f.magic != MAGIC_USER_LIST_UPDATE, "a connection with a roster was sent all of it again");
-            if (f.magic != MAGIC_USER_LIST_DELTA) continue;
+            QVERIFY2(f.magic != Magic::UserListUpdate, "a connection with a roster was sent all of it again");
+            if (f.magic != Magic::UserListDelta) continue;
             ++rosters;
             sizes << QString::number(f.payload.value("changed").toArray().size());
         }
@@ -973,12 +973,12 @@ private slots:
         }
 
         for (auto& c : clients)
-            c->send(MAGIC_LOGIN, { {"username", userB_}, {"password", passB_} });
+            c->send(Magic::Login, { {"username", userB_}, {"password", passB_} });
 
         int answered = 0;
         for (auto& c : clients) {
             Frame f;
-            if (c->await(MAGIC_LOGIN_RESPONSE, &f, 15000)) ++answered;
+            if (c->await(Magic::LoginResponse, &f, 15000)) ++answered;
         }
         QCOMPARE(answered, kClients);
     }
@@ -1011,9 +1011,9 @@ private slots:
             auto c = std::make_unique<ProtocolClient>();
             QString error;
             if (!c->open(server_.port(), &error)) QSKIP(qPrintable(error));
-            c->send(MAGIC_LOGIN, { {"username", userB_}, {"password", passB_} });
+            c->send(Magic::Login, { {"username", userB_}, {"password", passB_} });
             Frame f;
-            QVERIFY(c->await(MAGIC_LOGIN_RESPONSE, &f, 15000));
+            QVERIFY(c->await(Magic::LoginResponse, &f, 15000));
             crowd.push_back(std::move(c));
         }
 

@@ -160,7 +160,7 @@ namespace synapsys::controller {
          * @brief What frames from linked servers need, set by whoever owns the socket and the key log.
          * @param hold Holds the mailbox frame being handled (MailboxAcks::hold), for one that waits.
          * @param release Lets it go (MailboxAcks::release).
-         * @param askPeers Asks for the linked servers (MAGIC_PLEXUS_PEERS_FETCH).
+         * @param askPeers Asks for the linked servers (Magic::PlexusPeersFetch).
          * @param checkProofs Checks an answer's proofs under a linked server's key (KeyLogController::takeRemote).
          * @param replay Reads a kept frame again under its own mailbox mark; whether a handler held it (MailboxAcks::replay).
          */
@@ -174,7 +174,7 @@ namespace synapsys::controller {
 
     public slots:
         /** @brief Parses one incoming frame and emits the signal for it. */
-        void processMessage(const QByteArray& rawData, quint32 magic);
+        void processMessage(const QByteArray& rawData, Magic magic);
 
     public:
         /** @brief Fills @p t with a row for every frame processMessage() reads. */
@@ -182,10 +182,10 @@ namespace synapsys::controller {
 
     signals:
         /** @brief An answer to an attachment transfer arrived. */
-        void attachmentFrameReceived(quint32 magic, const QJsonObject& obj);
+        void attachmentFrameReceived(Magic magic, const QJsonObject& obj);
 
         /** @brief An answer to a GIF search or GIF file request arrived. */
-        void gifFrameReceived(quint32 magic, const QJsonObject& obj);
+        void gifFrameReceived(Magic magic, const QJsonObject& obj);
 
         /** @brief Authentication succeeded. */
         void loginSuccessful(const User& user);
@@ -322,7 +322,7 @@ namespace synapsys::controller {
          */
         void rulesStateReceived(const QJsonObject& state);
 
-        /** @brief The rules, as MAGIC_RULES_GET_RESPONSE has them. */
+        /** @brief The rules, as Magic::RulesGetResponse has them. */
         void rulesReceived(const QJsonObject& rules);
 
         /** @brief There are no rules this account can read. */
@@ -334,7 +334,7 @@ namespace synapsys::controller {
         /** @brief Agreeing to the rules was answered; @p error says why not, translated. */
         void rulesAgreed(bool ok, int version, const QString& error);
 
-        /** @brief A Roles channel's page, as MAGIC_ROLEMENU_GET_RESPONSE has it; not @p ok when it can't be read. */
+        /** @brief A Roles channel's page, as Magic::RolemenuGetResponse has it; not @p ok when it can't be read. */
         void rolesPageReceived(bool ok, const QJsonObject& page);
 
         /** @brief A save of a Roles channel's page was answered; @p error says why not, translated. */
@@ -349,8 +349,8 @@ namespace synapsys::controller {
         /** @brief An announcements channel's posts per month, and who may post there. */
         void postArchiveReceived(const QString& channelId, const QJsonArray& months, const QJsonArray& posters);
 
-        /** @brief A frame about posts waiting to go out or asking to be confirmed: MAGIC_POST_SCHEDULE*, MAGIC_POST_ACK*, MAGIC_POST_REMIND*. */
-        void postScheduleFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A frame about posts waiting to go out or asking to be confirmed: Magic::PostSchedule*, Magic::PostAck*, Magic::PostRemind*. */
+        void postScheduleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief A page of a forum's posts: the whole answer, its posts as messages with their state. */
         void forumListReceived(const QJsonObject& page);
@@ -389,37 +389,37 @@ namespace synapsys::controller {
         void forumVotesChanged(const QString& channelId, const QString& postId, const QString& replyId, int votes);
 
         /** @brief How locking, closing as a duplicate or merging a post went: @p magic says which. */
-        void forumModerationAnswered(quint32 magic, const QString& postId, bool ok, const QString& error);
+        void forumModerationAnswered(Magic magic, const QString& postId, bool ok, const QString& error);
 
         /** @brief The posts like a title being typed: the whole answer, its posts as messages. */
         void forumSimilarReceived(const QJsonObject& answer);
 
-        /** @brief Anything about docs channels: an answer or a change, as the server sent it (MAGIC_DOCS_*). */
-        void docsFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief Anything about docs channels: an answer or a change, as the server sent it (Magic::Docs*). */
+        void docsFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief Anything about lists: an answer or a change, as the server sent it (MAGIC_LIST_*). */
-        void listFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief Anything about lists: an answer or a change, as the server sent it (Magic::List*). */
+        void listFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief A media channel's gallery, as the server sent a page of it (MAGIC_MEDIA_*). */
-        void mediaFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A media channel's gallery, as the server sent a page of it (Magic::Media*). */
+        void mediaFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief A Watch together answer or change (MAGIC_WATCH_*). */
-        void watchFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A Watch together answer or change (Magic::Watch*). */
+        void watchFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief A call, as the server answered or told (MAGIC_CALL_*). */
-        void callFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A call, as the server answered or told (Magic::Call*). */
+        void callFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief Anything about calendars: an answer or a change, as the server sent it (MAGIC_EVENT_*). */
-        void eventFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief Anything about calendars: an answer or a change, as the server sent it (Magic::Event*). */
+        void eventFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief Anything about scheduling channels: an answer, a change or a reminder, as the server sent it (MAGIC_SCHED_*). */
-        void schedulingFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief Anything about scheduling channels: an answer, a change or a reminder, as the server sent it (Magic::Sched*). */
+        void schedulingFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief An answer about importing a server template, as the server sent it (MAGIC_TEMPLATE_*). */
-        void templateFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief An answer about importing a server template, as the server sent it (Magic::Template*). */
+        void templateFrame(Magic magic, const QJsonObject& obj);
 
-        /** @brief An answer or notice about the server's reflexes, as the server sent it (MAGIC_REFLEX_*). */
-        void reflexFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief An answer or notice about the server's reflexes, as the server sent it (Magic::Reflex*). */
+        void reflexFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief Someone reacted to a channel message, or took a reaction back. */
         void reactionChanged(const QString& channelId, const QString& messageId, const QString& key, quint64 userId, bool on);
@@ -481,7 +481,7 @@ namespace synapsys::controller {
         void channelHistoryFailed(const QString& channelId, const QString& error, int retryAfterSeconds);
 
         /** @brief A request was refused for the moment only: asked too often. @p channelId: The channel the request named, or empty. */
-        void requestRefusedForNow(quint32 responseMagic, const QString& channelId, int retryAfterSeconds);
+        void requestRefusedForNow(Magic responseMagic, const QString& channelId, int retryAfterSeconds);
 
         /** @brief The roster changed, whole or in part; see roster(). */
         void userListUpdated();
@@ -530,7 +530,7 @@ namespace synapsys::controller {
         void backupCodeOpened(const QJsonObject& answer);
 
         /** @brief The answer to CODE_WRAPS_SET or KEYRING_SET. */
-        void codeWrapsAnswered(quint32 magic, const QJsonObject& answer);
+        void codeWrapsAnswered(Magic magic, const QJsonObject& answer);
 
         /** @brief An account recovery was refused. */
         void recoveryFailed(const QString& error);
@@ -634,7 +634,7 @@ namespace synapsys::controller {
         void dmMessageRejected(const QString& toUserId, const QString& reason);
 
         /**
-         * @brief The server answered a direct message or edit this client sent (MAGIC_DM_MESSAGE_SEND_RESPONSE).
+         * @brief The server answered a direct message or edit this client sent (Magic::DmMessageSendResponse).
          * @param toUserId Whom the answer names.
          * @param error Empty for a success; why it was refused otherwise.
          */
@@ -670,17 +670,17 @@ namespace synapsys::controller {
         // --- Linked devices (protocol 54) ------------------------------------------
 
         /**
-         * @brief A device-list frame: MAGIC_DEVICE_HELLO_RESPONSE, _LIST_PUBLISH_RESPONSE,
-         *        _LIST_FETCH_RESPONSE or the MAGIC_DEVICE_LIST_CHANGED push.
+         * @brief A device-list frame: Magic::DeviceHelloResponse, _LIST_PUBLISH_RESPONSE,
+         *        _LIST_FETCH_RESPONSE or the Magic::DeviceListChanged push.
          * @param magic Which.
          * @param obj Its payload, status included.
          */
-        void deviceFrame(quint32 magic, const QJsonObject& obj);
+        void deviceFrame(Magic magic, const QJsonObject& obj);
 
         // --- The key log (protocol 58) --------------------------------------------
 
-        /** @brief A key log answer: MAGIC_KEYLOG_HEAD_RESPONSE or MAGIC_KEYLOG_CONSISTENCY_RESPONSE. */
-        void keyLogFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A key log answer: Magic::KeylogHeadResponse or Magic::KeylogConsistencyResponse. */
+        void keyLogFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief A linked server's KEYLOG_CONSISTENCY answer (with `server`), under that server's key. */
         void remoteKeyLogAnswer(const QByteArray& serverKey, const QJsonObject& obj);
@@ -688,25 +688,25 @@ namespace synapsys::controller {
         /** @brief A head of the key log came with a key or a list (identity, bundle, list, HELLO answers). */
         void keyLogHeadSeen(const QJsonObject& sth);
 
-        /** @brief A link frame: MAGIC_LINK_WAIT_RESPONSE, _JOIN_RESPONSE, _PAIRED, _MSG or _END. */
-        void linkFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief A link frame: Magic::LinkWaitResponse, _JOIN_RESPONSE, _PAIRED, _MSG or _END. */
+        void linkFrame(Magic magic, const QJsonObject& obj);
 
         /**
-         * @brief A sync log frame: the answers to MAGIC_SYNC_APPEND, _READ, _COMPACT_BEGIN,
+         * @brief A sync log frame: the answers to Magic::SyncAppend, _READ, _COMPACT_BEGIN,
          *        _COMPACT_COMMIT, _SET_ENABLED, _PEER_OFFER, the pushes _APPENDED and _PEER_PAIRED,
          *        and the relayed _PEER_MSG and _PEER_END.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
-        void syncFrame(quint32 magic, const QJsonObject& obj);
+        void syncFrame(Magic magic, const QJsonObject& obj);
 
         /**
-         * @brief A Plexus frame for Server Settings › Plexus: the answers to MAGIC_PLEXUS_LINKS_FETCH,
+         * @brief A Plexus frame for Server Settings › Plexus: the answers to Magic::PlexusLinksFetch,
          *        _LINK_ADD, _LINK_REMOVE, _LINK_PAUSE, _LINK_APPROVE and _SERVER_BLOCK, and the push _LINKS_CHANGED.
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
-        void plexusFrame(quint32 magic, const QJsonObject& obj);
+        void plexusFrame(Magic magic, const QJsonObject& obj);
 
         /**
          * @brief A Plexus Hub frame (0x1D, protocol 64): every answer and push of the hubs and of
@@ -714,12 +714,12 @@ namespace synapsys::controller {
          * @param magic Which.
          * @param obj Its payload; a refusal carries error.
          */
-        void hubFrame(quint32 magic, const QJsonObject& obj);
+        void hubFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief The linked servers were fetched and PlexusPeersStore holds them. */
         void plexusPeersAnswered();
 
-        /** @brief The linked servers changed (MAGIC_PLEXUS_PEERS_CHANGED): fetch them again. */
+        /** @brief The linked servers changed (Magic::PlexusPeersChanged): fetch them again. */
         void plexusPeersChanged();
 
         /**
@@ -733,15 +733,15 @@ namespace synapsys::controller {
         void plexusProfilesRefused(const QString& tag, const QString& error);
 
         /**
-         * @brief MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, its userId a store key, its proofs checked (status error
+         * @brief Magic::PlexusDmLookupResponse, its userId a store key, its proofs checked (status error
          *        UNTRUSTED when they failed); read with dmwire::parseLookup().
          */
         void plexusLookupAnswered(const QJsonObject& obj);
 
-        /** @brief MAGIC_PLEXUS_DM_STATUS: where a remote send stands now. */
+        /** @brief Magic::PlexusDmStatus: where a remote send stands now. */
         void plexusDmStatus(const synapsys::controller::dmwire::Status& status);
 
-        /** @brief The answer to MAGIC_PLEXUS_REQUESTS_SET; profileShared: banner, bio and status go to other servers. */
+        /** @brief The answer to Magic::PlexusRequestsSet; profileShared: banner, bio and status go to other servers. */
         void plexusRequestsSetAnswered(bool ok, const QString& mode, bool profileShared);
 
         /** @brief The login profile's "Requests from other servers" ("linked" or "off") and whether the profile is shared. */
@@ -750,25 +750,25 @@ namespace synapsys::controller {
         /** @brief The login profile's calls: whether this server can host a call with a linked server's person, and relay one. */
         void ownCallFlagsReceived(bool host, bool relay);
 
-        /** @brief An accept of @p peerKey's request found no request left (MAGIC_ERROR NO_REQUEST, protocol 62). */
+        /** @brief An accept of @p peerKey's request found no request left (Magic::Error NO_REQUEST, protocol 62). */
         void dmRequestGone(const QString& peerKey);
 
         /**
-         * @brief MAGIC_ERROR refusing a frame to someone on a linked server that names no send (a request, an
+         * @brief Magic::Error refusing a frame to someone on a linked server that names no send (a request, an
          *        answer, an ending: TIMED_OUT, NOT_LINKED, NO_DM_SESSION, RATE_LIMITED, ...): never an ending.
          * @param peerUserId Their store key, when the refusal names them.
          * @param code The error.
          */
         void plexusRefused(const QString& peerUserId, const QString& code);
 
-        /** @brief A refusal (SEND_RESPONSE or MAGIC_ERROR) naming a remote send by its send id: that send is refused. */
+        /** @brief A refusal (SEND_RESPONSE or Magic::Error) naming a remote send by its send id: that send is refused. */
         void dmSendRefused(const QString& sendId, const QString& error);
 
         /** @brief A remote send was taken and queued by the home server (SEND_RESPONSE {queued, sendId}). */
         void dmSendQueued(const QString& sendId);
 
         /**
-         * @brief MAGIC_ERROR with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
+         * @brief Magic::Error with a linked-devices code: DEVICE_REQUIRED, DEVICE_NOT_LINKED,
          *        KEYS_EXIST, DEVICES_CHANGED or NO_DEVICES. Never a disconnect.
          * @param code The code.
          * @param obj The whole payload (toUserId, refused, ...).
@@ -785,7 +785,7 @@ namespace synapsys::controller {
         /** @brief A frame from a server not known yet, kept until the linked servers are fetched. */
         struct Parked {
             QByteArray raw;
-            quint32 magic = 0;
+            Magic magic{};
             quint64 token = 0;   ///< Its mailbox hold, let go once it is read again.
         };
 
@@ -801,13 +801,13 @@ namespace synapsys::controller {
         std::function<bool(quint64, const std::function<void()>&)> replay_;
 
         /** @brief Reads a frame that may be about a linked server's people: ids made store keys, its proofs checked when @p proofs, or kept until the server is known. @return false when it is dropped or kept: no handler reads it now. */
-        bool takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj, bool proofs);
+        bool takePlexusForm(const QByteArray& rawData, Magic magic, QJsonObject& obj, bool proofs);
 
-        /** @brief MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: into PlexusPeersStore, then what waited is read again. */
+        /** @brief Magic::PlexusPeersFetchResponse: into PlexusPeersStore, then what waited is read again. */
         void handlePlexusPeers(const QJsonObject& obj);
 
         /** @brief PROFILES_FETCH_RESPONSE and PROFILE_CHANGED: into PlexusPeersStore; their pictures asked for. */
-        void handlePlexusProfiles(quint32 magic, const QJsonObject& obj);
+        void handlePlexusProfiles(Magic magic, const QJsonObject& obj);
 
     public:
         /**
@@ -936,18 +936,18 @@ namespace synapsys::controller {
         void handleDmSessionEnd(const QJsonObject& obj);
 
         /** @brief Reads an incoming message, an edit, or a copy of one's own (protocol 54). */
-        void handleDmIncoming(const QJsonObject& obj, quint32 magic);
+        void handleDmIncoming(const QJsonObject& obj, Magic magic);
 
         /** @brief Reads a bulk delete or move of channel messages. */
         void handleBulkMessagesBroadcast(const QJsonObject& obj);
 
-        /** @brief MAGIC_ROLE_LIST: the whole role list. */
+        /** @brief Magic::RoleList: the whole role list. */
         void handleRoleList(const QJsonObject& obj);
 
-        /** @brief MAGIC_ROLE_MANAGE_RESPONSE: whether a role change was applied. */
+        /** @brief Magic::RoleManageResponse: whether a role change was applied. */
         void handleRoleManageResponse(const QJsonObject& obj);
 
-        /** @brief MAGIC_INVITE_CREATE_RESPONSE: a fresh invite code, or a refusal. */
+        /** @brief Magic::InviteCreateResponse: a fresh invite code, or a refusal. */
         void handleInviteCreateResponse(const QJsonObject& obj);
 
 
@@ -997,7 +997,7 @@ namespace synapsys::controller {
          * rules, docs, lists, calendars, scheduling and announcements from
          * the server, are let pass. A new tree drops the channels it lost.
          */
-        void noteForHistoryCache(quint32 magic, const QJsonObject& obj);
+        void noteForHistoryCache(Magic magic, const QJsonObject& obj);
 
         /** @brief What arrived live for the open channel while detached; at most kMaxHeld. */
         QVector<Message> held_;

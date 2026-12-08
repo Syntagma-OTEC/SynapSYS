@@ -82,7 +82,7 @@ DocsController::DocsController(const ControllerContext& context, network::Attach
     renew_->setInterval(docs::kLockRenewSeconds * 1000);
     connect(renew_, &QTimer::timeout, this, [this] {
         if (editing_ && !draft_.pageId.isEmpty())
-            context_.send(MAGIC_DOCS_LOCK, QJsonObject{ {"pageId", draft_.pageId}, {"on", true} });
+            context_.send(Magic::DocsLock, QJsonObject{ {"pageId", draft_.pageId}, {"on", true} });
     });
 }
 
@@ -149,7 +149,7 @@ void DocsController::connectSignals() {
             context_.prompts->warn(text("messageBox.docsFailed.title"), context_.messages->getErrorMessage(QStringLiteral("TOO_DEEP")));
             return;
         }
-        context_.send(MAGIC_DOCS_MOVE, QJsonObject{ {"pageId", id}, {"parentId", parentId}, {"index", index} });
+        context_.send(Magic::DocsMove, QJsonObject{ {"pageId", id}, {"parentId", parentId}, {"index", index} });
     });
 
     // The page, and what is clicked on it, in the page, the preview and the history alike.
@@ -204,8 +204,8 @@ void DocsController::connectSignals() {
     connect(context_.messages, &MessageController::docsFrame, this, &DocsController::handleFrame);
     connect(context_.socket, &network::SocketManager::reconnected, this, [this] {
         // The hold went with the old connection: take it again, and see the tree as it is now.
-        if (editing_ && !draft_.pageId.isEmpty()) context_.send(MAGIC_DOCS_LOCK, QJsonObject{ {"pageId", draft_.pageId}, {"on", true} });
-        if (isOpen()) context_.send(MAGIC_DOCS_LIST, QJsonObject{ {"channelId", state_.channel} });
+        if (editing_ && !draft_.pageId.isEmpty()) context_.send(Magic::DocsLock, QJsonObject{ {"pageId", draft_.pageId}, {"on", true} });
+        if (isOpen()) context_.send(Magic::DocsList, QJsonObject{ {"channelId", state_.channel} });
     });
 }
 
@@ -257,87 +257,87 @@ void DocsController::placeChanged() {
     }
     refreshBar();
     fillPanel();
-    context_.send(MAGIC_DOCS_LIST, QJsonObject{ {"channelId", state_.channel} });
+    context_.send(Magic::DocsList, QJsonObject{ {"channelId", state_.channel} });
 }
 
-void DocsController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void DocsController::handleFrame(Magic magic, const QJsonObject& obj) {
     if (!context_.page) return;
 
     const bool ok = obj["status"].toString() == QLatin1String("success");
     const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
 
     switch (magic) {
-        case MAGIC_DOCS_LIST_RESPONSE:
+        case Magic::DocsListResponse:
             if (obj["channelId"].toString() != state_.channel) break;
             if (ok) showList(obj);
             else context_.page->docsView()->showProblem(error);
             break;
 
-        case MAGIC_DOCS_PAGE_RESPONSE:
+        case Magic::DocsPageResponse:
             if (takeExportPage(obj, ok)) break;
             if (ok) showPage(obj);
             else if (obj["pageId"].toString() == state_.open && !editing_) context_.page->docsView()->showProblem(error);
             break;
 
-        case MAGIC_DOCS_TEMPLATES_RESPONSE:
+        case Magic::DocsTemplatesResponse:
             if (!templatesAsked_ || obj["channelId"].toString() != state_.channel) break;
             templatesAsked_ = false;
             if (ok) showNewPageDialog(obj);
             else context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             break;
 
-        case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
+        case Magic::DocsTemplateSaveResponse:
             if (ok) context_.prompts->info(text("messageBox.docsTemplateSaved.title"), text("messageBox.docsTemplateSaved.body"));
             else context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             break;
 
-        case MAGIC_DOCS_ACCESS_RESPONSE:
-        case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
-            // What changed reaches everyone as MAGIC_DOCS_UPDATE; only a refusal is said here.
+        case Magic::DocsAccessResponse:
+        case Magic::DocsTemplateDeleteResponse:
+            // What changed reaches everyone as Magic::DocsUpdate; only a refusal is said here.
             if (!ok) context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             break;
 
-        case MAGIC_DOCS_UPDATE:
+        case Magic::DocsUpdate:
             applyUpdate(obj);
             break;
 
-        case MAGIC_DOCS_COMMENTS_RESPONSE:
+        case Magic::DocsCommentsResponse:
             comments_->showComments(obj, ok);
             break;
 
-        case MAGIC_DOCS_COMMENT_ADD_RESPONSE:
-        case MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE:
-        case MAGIC_DOCS_COMMENT_DELETE_RESPONSE:
-        case MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE:
-            // What changed reaches every reader as MAGIC_DOCS_UPDATE; only a refusal is said here.
+        case Magic::DocsCommentAddResponse:
+        case Magic::DocsCommentResolveResponse:
+        case Magic::DocsCommentDeleteResponse:
+        case Magic::DocsSuggestionSettleResponse:
+            // What changed reaches every reader as Magic::DocsUpdate; only a refusal is said here.
             if (!ok) context_.prompts->warn(text("messageBox.docsCommentFailed.title"), error);
             break;
 
-        case MAGIC_DOCS_LOCK_RESPONSE:
+        case Magic::DocsLockResponse:
             onHoldAnswer(obj, ok, error);
             break;
 
-        case MAGIC_DOCS_CREATE_RESPONSE:
-        case MAGIC_DOCS_SAVE_RESPONSE:
+        case Magic::DocsCreateResponse:
+        case Magic::DocsSaveResponse:
             onSaveAnswer(magic, obj, ok, error);
             break;
 
-        case MAGIC_DOCS_HISTORY_RESPONSE:
+        case Magic::DocsHistoryResponse:
             onHistoryAnswer(obj, ok);
             break;
 
-        case MAGIC_DOCS_VERSION_RESPONSE:
+        case Magic::DocsVersionResponse:
             onVersionAnswer(obj, ok, error);
             break;
 
-        case MAGIC_DOCS_RESTORE_RESPONSE:
+        case Magic::DocsRestoreResponse:
             if (!ok) context_.prompts->warn(text("messageBox.docsFailed.title"), error);
             else if (history_) history_->close();
             break;
 
-        case MAGIC_DOCS_MOVE_RESPONSE:
-        case MAGIC_DOCS_DELETE_RESPONSE:
-            // What changed reaches everyone, this account too, as MAGIC_DOCS_UPDATE.
+        case Magic::DocsMoveResponse:
+        case Magic::DocsDeleteResponse:
+            // What changed reaches everyone, this account too, as Magic::DocsUpdate.
             if (!ok) {
                 context_.prompts->warn(text("messageBox.docsFailed.title"), error);
                 refreshTree();
@@ -358,7 +358,7 @@ bool DocsController::takeExportPage(const QJsonObject& obj, bool ok) {
         const int wait = std::clamp(obj["retryAfterSeconds"].toInt(), 1, 60);
         QTimer::singleShot(wait * 1000, this, [this, serial = export_->serial, id] {
             if (export_ && export_->serial == serial && !export_->waiting.isEmpty() && export_->waiting.first() == id)
-                context_.send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", id} });
+                context_.send(Magic::DocsPage, QJsonObject{ {"pageId", id} });
         });
         return true;
     }
@@ -374,7 +374,7 @@ bool DocsController::takeExportPage(const QJsonObject& obj, bool ok) {
         // Gone, refused, or another channel's: named at the end, not passed over.
         ++export_->missing;
     }
-    if (!export_->waiting.isEmpty()) context_.send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", export_->waiting.first()} });
+    if (!export_->waiting.isEmpty()) context_.send(Magic::DocsPage, QJsonObject{ {"pageId", export_->waiting.first()} });
     else exportIfGathered();
     return id != state_.open;
 }
@@ -417,11 +417,11 @@ void DocsController::onHoldAnswer(const QJsonObject& obj, bool ok, const QString
     }
 }
 
-void DocsController::onSaveAnswer(quint32 magic, const QJsonObject& obj, bool ok, const QString& error) {
+void DocsController::onSaveAnswer(Magic magic, const QJsonObject& obj, bool ok, const QString& error) {
     // Only the answer to this draft's save: a late one for another
     // page would end this draft, its text and its hold with it.
     if (!editing_ || !draft_.saving) return;
-    const bool create = magic == MAGIC_DOCS_CREATE_RESPONSE;
+    const bool create = magic == Magic::DocsCreateResponse;
     if (create != draft_.pageId.isEmpty()) return;
     if (!create && obj.contains("pageId") && obj["pageId"].toString() != draft_.pageId) return;
     if (create && obj.contains("channelId") && obj["channelId"].toString() != draft_.channelId) return;
@@ -431,7 +431,7 @@ void DocsController::onSaveAnswer(quint32 magic, const QJsonObject& obj, bool ok
     if (ok) {
         // A suggestion saved into the page: settled now that it is in.
         if (!create && !pendingSettle_.isEmpty())
-            context_.send(MAGIC_DOCS_SUGGESTION_SETTLE, QJsonObject{ {"commentId", pendingSettle_}, {"accepted", true} });
+            context_.send(Magic::DocsSuggestionSettle, QJsonObject{ {"commentId", pendingSettle_}, {"accepted", true} });
         pendingSettle_.clear();
 
         // Read back as saved: a new page once the tree has it, a saved one when its new version comes.
@@ -543,7 +543,7 @@ void DocsController::applyUpdate(const QJsonObject& update) {
 
     // Who sees which pages changed: the tree, and the page open, as they are now.
     if (change == QLatin1String("access")) {
-        context_.send(MAGIC_DOCS_LIST, QJsonObject{ {"channelId", state_.channel} });
+        context_.send(Magic::DocsList, QJsonObject{ {"channelId", state_.channel} });
         return;
     }
 
@@ -573,7 +573,7 @@ void DocsController::applyUpdate(const QJsonObject& update) {
         if (state_.open.isEmpty() && !(editing_ && draft_.channelId == state_.channel)) context_.page->docsView()->showEmpty(false);
         // The page open, newer: read again, unless this account is writing it.
         if (id == state_.open && change == QLatin1String("saved") && !(editing_ && draft_.pageId == id))
-            context_.send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", id} });
+            context_.send(Magic::DocsPage, QJsonObject{ {"pageId", id} });
         if (id == state_.open) refreshBar();
         return;
     }
@@ -650,7 +650,7 @@ void DocsController::openPage(const QString& pageId) {
     context_.page->docsView()->setCurrent(pageId);
     if (!same) context_.page->docsView()->showLoading();
     refreshBar();
-    context_.send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", pageId} });
+    context_.send(Magic::DocsPage, QJsonObject{ {"pageId", pageId} });
 }
 
 void DocsController::showPage(const QJsonObject& answer) {
@@ -883,7 +883,7 @@ void DocsController::startEdit() {
     view->showEditor();
     refreshBar();
     fillPanel();
-    context_.send(MAGIC_DOCS_LOCK, QJsonObject{ {"pageId", state_.open}, {"on", true} });
+    context_.send(Magic::DocsLock, QJsonObject{ {"pageId", state_.open}, {"on", true} });
 }
 
 void DocsController::newPage(const QString& parentId) {
@@ -896,7 +896,7 @@ void DocsController::newPage(const QString& parentId) {
     // From a template: the channel's own are asked for first.
     newPageParent_ = parentId;
     templatesAsked_ = true;
-    context_.send(MAGIC_DOCS_TEMPLATES, QJsonObject{ {"channelId", state_.channel} });
+    context_.send(Magic::DocsTemplates, QJsonObject{ {"channelId", state_.channel} });
 }
 
 void DocsController::showNewPageDialog(const QJsonObject& answer) {
@@ -919,7 +919,7 @@ void DocsController::showNewPageDialog(const QJsonObject& answer) {
     const QString parentId = newPageParent_;
     auto* dialog = new DocsNewPageDialog(choices, may(ChannelAction::ManageChannel));
     connect(dialog, &DocsNewPageDialog::deleteRequested, this, [this](const QString& id) {
-        context_.send(MAGIC_DOCS_TEMPLATE_DELETE, QJsonObject{ {"templateId", id} });
+        context_.send(Magic::DocsTemplateDelete, QJsonObject{ {"templateId", id} });
     });
     connect(dialog, &QDialog::accepted, this, [this, dialog, parentId, channel = state_.channel] {
         if (channel != state_.channel || !may(ChannelAction::CreateItems)) return;
@@ -1015,11 +1015,11 @@ void DocsController::save() {
     if (draft_.pageId.isEmpty()) {
         request["channelId"] = draft_.channelId;
         request["parentId"] = editor->parentId();
-        context_.send(MAGIC_DOCS_CREATE, request);
+        context_.send(Magic::DocsCreate, request);
     } else {
         request["pageId"] = draft_.pageId;
         request["baseVersion"] = draft_.baseVersion;
-        context_.send(MAGIC_DOCS_SAVE, request);
+        context_.send(Magic::DocsSave, request);
     }
 
     draft_.saving = true;
@@ -1050,7 +1050,7 @@ void DocsController::endEdit() {
 
     // The hold goes back. Uploads nothing saved names are let go; the server keeps the ones a page took.
     if (!draft_.pageId.isEmpty() && draft_.held)
-        context_.send(MAGIC_DOCS_LOCK, QJsonObject{ {"pageId", draft_.pageId}, {"on", false} });
+        context_.send(Magic::DocsLock, QJsonObject{ {"pageId", draft_.pageId}, {"on", false} });
     for (const QString& id : editor->newIds()) transfer_->release(id);
 
     renew_->stop();
@@ -1149,7 +1149,7 @@ void DocsController::showPageMenu(const QString& pageId, const QPoint& globalPos
             const QString body = inside > 0 ? text("label.docsDeleteWithPages").arg(title, QString::number(inside))
                                             : text("label.docsDeleteBody").arg(title);
             synapsys::ui::askToConfirm(context_.page->window(), text("label.docsDeleteTitle"), body, [this, pageId] {
-                context_.send(MAGIC_DOCS_DELETE, QJsonObject{ {"pageId", pageId} });
+                context_.send(Magic::DocsDelete, QJsonObject{ {"pageId", pageId} });
             });
         }), u"del");
     }
@@ -1171,10 +1171,10 @@ void DocsController::openHistory(int version) {
 
     connect(dialog->page(), &DocsPageView::linkActivated, this, &DocsController::followLink);
     connect(dialog, &DocsHistoryDialog::versionWanted, this, [this](int v) {
-        context_.send(MAGIC_DOCS_VERSION, QJsonObject{ {"pageId", historyPage_}, {"version", v} });
+        context_.send(Magic::DocsVersion, QJsonObject{ {"pageId", historyPage_}, {"version", v} });
     });
     connect(dialog, &DocsHistoryDialog::moreWanted, this, [this] {
-        context_.send(MAGIC_DOCS_HISTORY, QJsonObject{ {"pageId", historyPage_}, {"offset", historyOffset_} });
+        context_.send(Magic::DocsHistory, QJsonObject{ {"pageId", historyPage_}, {"offset", historyOffset_} });
     });
     connect(dialog, &DocsHistoryDialog::restoreRequested, this, [this, dialog](int v) {
         if (!state_.pages.contains(historyPage_)) return;
@@ -1185,12 +1185,12 @@ void DocsController::openHistory(int version) {
         const int base = state_.pages.value(historyPage_).info.version;
         synapsys::ui::askToConfirm(dialog, text("label.docsRestoreTitle"), text("label.docsRestoreBody").arg(v).arg(base + 1),
                                    [this, v, base] {
-            context_.send(MAGIC_DOCS_RESTORE, QJsonObject{ {"pageId", historyPage_}, {"version", v}, {"baseVersion", base} });
+            context_.send(Magic::DocsRestore, QJsonObject{ {"pageId", historyPage_}, {"version", v}, {"baseVersion", base} });
         });
     });
 
     synapsys::ui::Overlay::open(dialog, context_.page->window());
-    context_.send(MAGIC_DOCS_HISTORY, QJsonObject{ {"pageId", historyPage_}, {"offset", 0} });
+    context_.send(Magic::DocsHistory, QJsonObject{ {"pageId", historyPage_}, {"offset", 0} });
 }
 
 void DocsController::followLink(const QString& href, const QString& words) {
@@ -1276,7 +1276,7 @@ void DocsController::openAccessDialog() {
     connect(dialog, &QDialog::accepted, this, [this, dialog, pageId] {
         QJsonArray rows;
         for (const docs::AccessRow& r : dialog->rows()) rows.append(r.toJson());
-        context_.send(MAGIC_DOCS_ACCESS, QJsonObject{ {"pageId", pageId}, {"rows", rows} });
+        context_.send(Magic::DocsAccess, QJsonObject{ {"pageId", pageId}, {"rows", rows} });
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -1294,7 +1294,7 @@ void DocsController::saveAsTemplate() {
     const QString title = context_.messages->wrap(state_.channel, state_.pages.value(state_.open).title);
     const QString content = context_.messages->wrap(state_.channel, QString::fromUtf8(QJsonDocument(words.toJson()).toJson(QJsonDocument::Compact)));
     if (title.isEmpty() || content.isEmpty() || title.size() > docs::kMaxSealedTitleChars || content.size() > docs::kMaxSealedContentChars) return;
-    context_.send(MAGIC_DOCS_TEMPLATE_SAVE, QJsonObject{ {"channelId", state_.channel}, {"title", title}, {"content", content} });
+    context_.send(Magic::DocsTemplateSave, QJsonObject{ {"channelId", state_.channel}, {"title", title}, {"content", content} });
 }
 
 void DocsController::exportPage() {
@@ -1345,7 +1345,7 @@ void DocsController::exportPage() {
         refreshBar();
 
         // The words of the pages below, asked for one after another.
-        if (!export_->waiting.isEmpty()) context_.send(MAGIC_DOCS_PAGE, QJsonObject{ {"pageId", export_->waiting.first()} });
+        if (!export_->waiting.isEmpty()) context_.send(Magic::DocsPage, QJsonObject{ {"pageId", export_->waiting.first()} });
         else exportIfGathered();
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());

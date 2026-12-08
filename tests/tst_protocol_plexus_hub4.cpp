@@ -167,7 +167,7 @@ private:
             if (c->connected()) c->drain();
     }
 
-    static Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body, int timeoutMs = 15000) {
+    static Frame ask(ProtocolClient& c, Magic magic, Magic answer, const QJsonObject& body, int timeoutMs = 15000) {
         drainAll();
         Frame f;
         f.status = 255;
@@ -188,7 +188,7 @@ private:
         return false;
     }
 
-    static bool awaitWhere(ProtocolClient& c, quint32 magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
+    static bool awaitWhere(ProtocolClient& c, Magic magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
                            int timeoutMs = 15000) {
         QElapsedTimer clock;
         clock.start();
@@ -206,7 +206,7 @@ private:
 
     static QJsonObject plexusPage(ProtocolClient& c) {
         c.forget();
-        return ask(c, MAGIC_PLEXUS_LINKS_FETCH, MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, {}).payload;
+        return ask(c, Magic::PlexusLinksFetch, Magic::PlexusLinksFetchResponse, {}).payload;
     }
 
     static QJsonObject linkNamed(const QJsonObject& p, const QString& alias) {
@@ -221,14 +221,14 @@ private:
 
     static Frame addLink(ProtocolClient& c, const QString& alias, const QString& address, const QString& fingerprint) {
         c.forget();
-        return ask(c, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE, { {"alias", alias}, {"address", address}, {"fingerprint", fingerprint} });
+        return ask(c, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse, { {"alias", alias}, {"address", address}, {"fingerprint", fingerprint} });
     }
 
     static Frame pause(ProtocolClient& c, const QString& alias, bool paused) {
-        return ask(c, MAGIC_PLEXUS_LINK_PAUSE, MAGIC_PLEXUS_LINK_PAUSE_RESPONSE, { {"alias", alias}, {"paused", paused} });
+        return ask(c, Magic::PlexusLinkPause, Magic::PlexusLinkPauseResponse, { {"alias", alias}, {"paused", paused} });
     }
 
-    static QJsonObject adminPage(ProtocolClient& c) { return ask(c, MAGIC_HUB_ADMIN_FETCH, MAGIC_HUB_ADMIN_FETCH_RESPONSE, {}).payload; }
+    static QJsonObject adminPage(ProtocolClient& c) { return ask(c, Magic::HubAdminFetch, Magic::HubAdminFetchResponse, {}).payload; }
 
     static QJsonObject hostedNamed(const QJsonObject& page, const QString& hub) {
         for (const QJsonValue& v : page.value("hosted").toArray())
@@ -243,7 +243,7 @@ private:
     }
 
     static QJsonObject listed(ProtocolClient& c, const QString& hub) {
-        for (const QJsonValue& v : ask(c, MAGIC_HUB_LIST, MAGIC_HUB_LIST_RESPONSE, {}).payload.value("hubs").toArray())
+        for (const QJsonValue& v : ask(c, Magic::HubList, Magic::HubListResponse, {}).payload.value("hubs").toArray())
             if (v.toObject().value("hub").toString() == hub) return v.toObject();
         return {};
     }
@@ -298,7 +298,7 @@ private:
     }
 
     bool joinAndWait(const M& m) {
-        const Frame f = ask(*m.c, MAGIC_HUB_JOIN, MAGIC_HUB_JOIN_RESPONSE, { {"hostFp", hostFp(m)}, {"hub", hub_} });
+        const Frame f = ask(*m.c, Magic::HubJoin, Magic::HubJoinResponse, { {"hostFp", hostFp(m)}, {"hub", hub_} });
         if (f.status != 0) return false;
         return waitUntil([&] { return listed(*m.c, hub_).value("joined").toBool(); });
     }
@@ -313,32 +313,32 @@ private:
     Frame ticket(const M& m, const QString& channel, std::optional<bool> voice = std::nullopt) {
         QJsonObject body{ {"hostFp", hostFp(m)}, {"hub", hub_}, {"channel", channel} };
         if (voice) body.insert("voice", *voice);
-        return ask(*m.c, MAGIC_HUB_CALL_TICKET, MAGIC_HUB_CALL_TICKET_RESPONSE, body);
+        return ask(*m.c, Magic::HubCallTicket, Magic::HubCallTicketResponse, body);
     }
 
     Frame joined(const M& m, const QString& channel, const QString& callId) {
-        return ask(*m.c, MAGIC_HUB_CALL_JOINED, MAGIC_HUB_CALL_JOINED_RESPONSE, { {"hostFp", hostFp(m)}, {"hub", hub_}, {"channel", channel}, {"callId", callId} });
+        return ask(*m.c, Magic::HubCallJoined, Magic::HubCallJoinedResponse, { {"hostFp", hostFp(m)}, {"hub", hub_}, {"channel", channel}, {"callId", callId} });
     }
 
     Frame setState(const M& m, const QString& channel, QJsonObject fields) {
         fields.insert("hostFp", hostFp(m));
         fields.insert("hub", hub_);
         fields.insert("channel", channel);
-        return ask(*m.c, MAGIC_HUB_CALL_SET, MAGIC_HUB_CALL_SET_RESPONSE, fields);
+        return ask(*m.c, Magic::HubCallSet, Magic::HubCallSetResponse, fields);
     }
 
     Frame moderate(const M& m, const QString& channel, const M& target, const QString& action) {
-        return ask(*m.c, MAGIC_HUB_CALL_MODERATE, MAGIC_HUB_CALL_MODERATE_RESPONSE,
+        return ask(*m.c, Magic::HubCallModerate, Magic::HubCallModerateResponse,
                    { {"hostFp", hostFp(m)}, {"hub", hub_}, {"channel", channel},
                      {"target", QJsonObject{ {"fp", fpAt(target.at)}, {"userId", target.a->userId} }}, {"action", action} });
     }
 
     Frame leave(const M& m, const QString& channel) {
-        return ask(*m.c, MAGIC_HUB_CALL_LEAVE, MAGIC_HUB_CALL_LEAVE_RESPONSE, { {"hostFp", hostFp(m)}, {"hub", hub_}, {"channel", channel} });
+        return ask(*m.c, Magic::HubCallLeave, Magic::HubCallLeaveResponse, { {"hostFp", hostFp(m)}, {"hub", hub_}, {"channel", channel} });
     }
 
     QJsonArray callsListed(const M& m) {
-        return ask(*m.c, MAGIC_HUB_CALL_LIST, MAGIC_HUB_CALL_LIST_RESPONSE, { {"hostFp", hostFp(m)}, {"hub", hub_} }).payload.value("calls").toArray();
+        return ask(*m.c, Magic::HubCallList, Magic::HubCallListResponse, { {"hostFp", hostFp(m)}, {"hub", hub_} }).payload.value("calls").toArray();
     }
 
     static QStringList sourcesOf(const QJsonObject& claims) {
@@ -379,9 +379,9 @@ private:
         s->identity = t.payload.value("identity").toString();
 
         liveKit_.forgetUpgrades();
-        m.c->send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", s->callId}, {"conn", 1}, {"op", "open"}, {"data", b64(sdkHead("/route/rtc?protocol=16"))} });
+        m.c->send(Magic::PlexusCallTunnel, { {"callId", s->callId}, {"conn", 1}, {"op", "open"}, {"data", b64(sdkHead("/route/rtc?protocol=16"))} });
         Frame down;
-        if (!awaitWhere(*m.c, MAGIC_PLEXUS_CALL_TUNNEL, [&](const QJsonObject& o) {
+        if (!awaitWhere(*m.c, Magic::PlexusCallTunnel, [&](const QJsonObject& o) {
                 return o.value("callId").toString() == s->callId && o.value("op").toString() == QLatin1String("data");
             }, &down)
             || !QByteArray::fromBase64(down.payload.value("data").toString().toLatin1()).startsWith("HTTP/1.1 101")) {
@@ -429,7 +429,7 @@ private:
     /** @brief Waits for an update of @p channel on @p c in which the members are exactly @p whoKeys (sorted). */
     bool updateWith(ProtocolClient& c, const QString& channel, const QStringList& whoKeys, QJsonArray* members = nullptr, int timeoutMs = 15000) {
         Frame f;
-        if (!awaitWhere(c, MAGIC_HUB_CALL_UPDATE, [&](const QJsonObject& o) {
+        if (!awaitWhere(c, Magic::HubCallUpdate, [&](const QJsonObject& o) {
                 return o.value("hub").toString() == hub_ && o.value("channel").toString() == channel && whoIn(o.value("members").toArray()) == sorted(whoKeys);
             }, &f, timeoutMs))
             return false;
@@ -451,7 +451,7 @@ private:
     /** @brief Waits for @p m's device to get a new key for @p channel with an index other than @p notIndex; it must open. */
     bool newKey(const M& m, const QString& channel, int notIndex, QByteArray* key, int* index) {
         Frame f;
-        if (!awaitWhere(*m.c, MAGIC_HUB_CALL_KEY, [&](const QJsonObject& o) {
+        if (!awaitWhere(*m.c, Magic::HubCallKey, [&](const QJsonObject& o) {
                 return o.value("hub").toString() == hub_ && o.value("channel").toString() == channel && o.value("keyIndex").toInt() != notIndex;
             }, &f))
             return false;
@@ -464,7 +464,7 @@ private:
     /** @brief Waits for @p m's device to be told session @p callId of @p channel ended with @p reason. */
     bool endedFor(const M& m, const QString& channel, const QString& callId, const QString& reason, int timeoutMs = 15000) {
         Frame f;
-        return awaitWhere(*m.c, MAGIC_HUB_CALL_ENDED, [&](const QJsonObject& o) {
+        return awaitWhere(*m.c, Magic::HubCallEnded, [&](const QJsonObject& o) {
             return o.value("hub").toString() == hub_ && o.value("channel").toString() == channel && o.value("reason").toString() == reason
                 && o.value("hostFp").toString() == hostFp(m) && o.value("callId").toString() == callId;
         }, &f, timeoutMs);
@@ -568,14 +568,14 @@ private slots:
     void aHubGetsVoiceAndStreamingChannels() {
         REQUIRE_ALL();
 
-        Frame f = ask(ownerC_, MAGIC_HUB_NEW, MAGIC_HUB_NEW_RESPONSE, { {"name", QStringLiteral("Voice Hall")}, {"description", QStringLiteral("calls")} });
+        Frame f = ask(ownerC_, Magic::HubNew, Magic::HubNewResponse, { {"name", QStringLiteral("Voice Hall")}, {"description", QStringLiteral("calls")} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         hub_ = f.payload.value("hub").toString();
         for (const char* alias : { "kestrel", "basalt" })
-            QVERIFY(ask(*adminA_, MAGIC_HUB_INVITE, MAGIC_HUB_INVITE_RESPONSE, { {"hub", hub_}, {"alias", alias} }).status == 0);
+            QVERIFY(ask(*adminA_, Magic::HubInvite, Magic::HubInviteResponse, { {"hub", hub_}, {"alias", alias} }).status == 0);
         for (ProtocolClient* admin : { adminB_.get(), adminC_.get() }) {
             QVERIFY(waitUntil([&] { return adminPage(*admin).value("invites").toArray().size() == 1; }));
-            QVERIFY(ask(*admin, MAGIC_HUB_ANSWER, MAGIC_HUB_ANSWER_RESPONSE, { {"hostFp", hexA_}, {"hub", hub_}, {"accept", true} }).status == 0);
+            QVERIFY(ask(*admin, Magic::HubAnswer, Magic::HubAnswerResponse, { {"hostFp", hexA_}, {"hub", hub_}, {"accept", true} }).status == 0);
         }
         QVERIFY(waitUntil([&] {
             const QJsonObject hosted = hostedNamed(adminPage(*adminA_), hub_);
@@ -583,17 +583,17 @@ private slots:
         }));
 
         // A voice and a streaming channel; the streaming one's streams set by the host's operator (not by a member's act).
-        f = ask(*adminA_, MAGIC_HUB_CHANNEL, MAGIC_HUB_CHANNEL_RESPONSE, { {"hub", hub_}, {"op", "add"}, {"name", "talk"}, {"type", "voice"} });
+        f = ask(*adminA_, Magic::HubChannel, Magic::HubChannelResponse, { {"hub", hub_}, {"op", "add"}, {"name", "talk"}, {"type", "voice"} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         talk_ = f.payload.value("channel").toString();
-        f = ask(*adminA_, MAGIC_HUB_CHANNEL, MAGIC_HUB_CHANNEL_RESPONSE, { {"hub", hub_}, {"op", "add"}, {"name", "stage"}, {"type", "streaming"} });
+        f = ask(*adminA_, Magic::HubChannel, Magic::HubChannelResponse, { {"hub", hub_}, {"op", "add"}, {"name", "stage"}, {"type", "streaming"} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         stage_ = f.payload.value("channel").toString();
-        QCOMPARE(ask(*adminA_, MAGIC_HUB_CHANNEL, MAGIC_HUB_CHANNEL_RESPONSE, { {"hub", hub_}, {"op", "settings"}, {"channel", talk_}, {"maxStreams", 2} })
+        QCOMPARE(ask(*adminA_, Magic::HubChannel, Magic::HubChannelResponse, { {"hub", hub_}, {"op", "settings"}, {"channel", talk_}, {"maxStreams", 2} })
                      .payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
-        QCOMPARE(ask(*adminA_, MAGIC_HUB_CHANNEL, MAGIC_HUB_CHANNEL_RESPONSE, { {"hub", hub_}, {"op", "settings"}, {"channel", stage_}, {"maxStreams", 17} })
+        QCOMPARE(ask(*adminA_, Magic::HubChannel, Magic::HubChannelResponse, { {"hub", hub_}, {"op", "settings"}, {"channel", stage_}, {"maxStreams", 17} })
                      .payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
-        f = ask(*adminA_, MAGIC_HUB_CHANNEL, MAGIC_HUB_CHANNEL_RESPONSE, { {"hub", hub_}, {"op", "settings"}, {"channel", stage_}, {"maxStreams", 1} });
+        f = ask(*adminA_, Magic::HubChannel, Magic::HubChannelResponse, { {"hub", hub_}, {"op", "settings"}, {"channel", stage_}, {"maxStreams", 1} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
 
         for (const M& m : { owner, a1, a2, b1, b2, c1 }) QVERIFY2(joinAndWait(m), qPrintable(m.a->user));
@@ -680,10 +680,10 @@ private slots:
         QCOMPARE(ticket(c1, talk_).payload.value("error").toString(), QStringLiteral("NOT_SUPPORTED"));
         QCOMPARE(ticket(a2, lobby_).payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
         QCOMPARE(ticket(b2, lobby_).payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
-        QCOMPARE(ask(a2C_, MAGIC_HUB_CALL_TICKET, MAGIC_HUB_CALL_TICKET_RESPONSE,
+        QCOMPARE(ask(a2C_, Magic::HubCallTicket, Magic::HubCallTicketResponse,
                      { {"hostFp", ""}, {"hub", QString(32, QLatin1Char('a'))}, {"channel", talk_} }).payload.value("error").toString(),
                  QStringLiteral("NOT_FOUND"));
-        QCOMPARE(ask(a2C_, MAGIC_HUB_CALL_TICKET, MAGIC_HUB_CALL_TICKET_RESPONSE, { {"hostFp", ""}, {"hub", hub_}, {"channel", "nope"} })
+        QCOMPARE(ask(a2C_, Magic::HubCallTicket, Magic::HubCallTicketResponse, { {"hostFp", ""}, {"hub", hub_}, {"channel", "nope"} })
                      .payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
     }
 
@@ -707,7 +707,7 @@ private slots:
         // One's own flags, seen by everyone.
         QCOMPARE(setState(a1, talk_, { {"muted", true}, {"deafened", true} }).status, quint8(0));
         Frame update;
-        QVERIFY(awaitWhere(c1C_, MAGIC_HUB_CALL_UPDATE, [&](const QJsonObject& o) {
+        QVERIFY(awaitWhere(c1C_, Magic::HubCallUpdate, [&](const QJsonObject& o) {
             const QJsonObject mine = memberIn(o.value("members").toArray(), who(a1));
             return o.value("channel").toString() == talk_ && mine.value("muted").toBool() && mine.value("deafened").toBool();
         }, &update));
@@ -736,7 +736,7 @@ private slots:
         QCOMPARE(setState(b1, talk_, { {"screen", true} }).status, quint8(0));
         QVERIFY(grantedTo(b1Talk_.identity, { "MICROPHONE", "SCREEN_SHARE", "SCREEN_SHARE_AUDIO" }));
         liveKit_.forgetUpgrades();
-        b1C_.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", b1Talk_.callId}, {"conn", 2}, {"op", "open"}, {"data", b64(sdkHead("/route/rtc?protocol=16&reconnect=1"))} });
+        b1C_.send(Magic::PlexusCallTunnel, { {"callId", b1Talk_.callId}, {"conn", 2}, {"op", "open"}, {"data", b64(sdkHead("/route/rtc?protocol=16&reconnect=1"))} });
         QVERIFY(waitUntil([&] { return !liveKit_.upgrades().isEmpty(); }, 8000));
         QCOMPARE(sourcesOf(FakeLiveKit::verified(liveKit_.upgrades().last().headers.value("authorization").mid(7))),
                  sorted({ "microphone", "screen_share", "screen_share_audio" }));
@@ -767,7 +767,7 @@ private slots:
         REQUIRE_ALL();
 
         // b2 a moderator (the host's operator gives it), so moderation comes from B too.
-        QCOMPARE(ask(*adminA_, MAGIC_HUB_ADMIN_ROLE, MAGIC_HUB_ADMIN_ROLE_RESPONSE,
+        QCOMPARE(ask(*adminA_, Magic::HubAdminRole, Magic::HubAdminRoleResponse,
                      { {"hub", hub_}, {"fp", hexB_}, {"userId", b2_.userId}, {"op", "role"}, {"role", "moderator"} }).status, quint8(0));
 
         // The owner mutes b1: the microphone is taken at LiveKit and a stream is refused; unmute gives it back.
@@ -810,13 +810,13 @@ private slots:
         QVERIFY(updateWith(a2C_, talk_, { who(a1) }));
 
         // b1's old session is gone at both ends: its tunnel takes nothing more.
-        b1C_.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", b1Talk_.callId}, {"conn", 3}, {"op", "open"}, {"data", b64(sdkHead("/route/rtc"))} });
-        QVERIFY(awaitWhere(b1C_, MAGIC_PLEXUS_CALL_TUNNEL, [&](const QJsonObject& o) {
+        b1C_.send(Magic::PlexusCallTunnel, { {"callId", b1Talk_.callId}, {"conn", 3}, {"op", "open"}, {"data", b64(sdkHead("/route/rtc"))} });
+        QVERIFY(awaitWhere(b1C_, Magic::PlexusCallTunnel, [&](const QJsonObject& o) {
             return o.value("callId").toString() == b1Talk_.callId && o.value("conn").toInt() == 3 && o.value("op").toString() == QLatin1String("close");
         }, nullptr, 8000));
 
         // The moderation is in the host's audit log.
-        const Frame audit = ask(*adminA_, MAGIC_AUDIT_LOG_REQUEST, MAGIC_AUDIT_LOG_RESPONSE, { {"action", "plexus.hub_call_moderate"}, {"limit", 50} });
+        const Frame audit = ask(*adminA_, Magic::AuditLogRequest, Magic::AuditLogResponse, { {"action", "plexus.hub_call_moderate"}, {"limit", 50} });
         QVERIFY2(audit.status == 0, qPrintable(describe(audit.payload)));
         QVERIFY(audit.payload.value("entries").toArray().size() >= 4);   // mute, unmute, stopstream, disconnect; refusals are not.
     }
@@ -842,7 +842,7 @@ private slots:
         QVERIFY(waitUntil([&] { return !liveKit_.callsOf(QStringLiteral("RemoveParticipant"), b1Talk_.identity).isEmpty(); }));
         QVERIFY(updateWith(c1C_, talk_, { who(a1) }));
         Frame stray;
-        QVERIFY(!awaitWhere(b1C_, MAGIC_HUB_CALL_ENDED, [](const QJsonObject&) { return true; }, &stray, 1500));
+        QVERIFY(!awaitWhere(b1C_, Magic::HubCallEnded, [](const QJsonObject&) { return true; }, &stray, 1500));
     }
 
     void aMuteOutlastsTheSessionAndHoldsBeforeConnecting() {
@@ -934,7 +934,7 @@ private slots:
         QVERIFY(updateWith(a2C_, talk_, sorted({ who(a1), who(b1) })));
 
         // Banned by the host's operator: out of the call (told through B), a new key for a1, no way back in.
-        QCOMPARE(ask(*adminA_, MAGIC_HUB_ADMIN_ROLE, MAGIC_HUB_ADMIN_ROLE_RESPONSE,
+        QCOMPARE(ask(*adminA_, Magic::HubAdminRole, Magic::HubAdminRoleResponse,
                      { {"hub", hub_}, {"fp", hexB_}, {"userId", b1_.userId}, {"op", "ban"}, {"removePosts", false} }).status, quint8(0));
         QVERIFY(endedFor(b1, talk_, b1Talk_.callId, QStringLiteral("banned")));
         QByteArray key;
@@ -948,7 +948,7 @@ private slots:
         QVERIFY2(refused == QLatin1String("NOT_MEMBER") || refused == QLatin1String("BANNED"), qPrintable(refused));
 
         // Unbanned, b1 may join the hub and its calls again.
-        QCOMPARE(ask(*adminA_, MAGIC_HUB_ADMIN_ROLE, MAGIC_HUB_ADMIN_ROLE_RESPONSE,
+        QCOMPARE(ask(*adminA_, Magic::HubAdminRole, Magic::HubAdminRoleResponse,
                      { {"hub", hub_}, {"fp", hexB_}, {"userId", b1_.userId}, {"op", "unban"} }).status, quint8(0));
         QVERIFY(joinAndWait(b1));
     }
@@ -959,7 +959,7 @@ private slots:
         Session s;
         QString why;
         QVERIFY2(localIn(a2, stage_, &s, &why), qPrintable(why));
-        QCOMPARE(ask(*adminA_, MAGIC_HUB_CHANNEL, MAGIC_HUB_CHANNEL_RESPONSE, { {"hub", hub_}, {"op", "remove"}, {"channel", stage_} }).status, quint8(0));
+        QCOMPARE(ask(*adminA_, Magic::HubChannel, Magic::HubChannelResponse, { {"hub", hub_}, {"op", "remove"}, {"channel", stage_} }).status, quint8(0));
         QVERIFY(endedFor(a2, stage_, s.callId, QStringLiteral("channel")));
         QVERIFY(waitUntil([&] { return !liveKit_.isIn(roomOf(stage_), s.identity); }));
         QCOMPARE(ticket(a2, stage_).payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
@@ -1003,9 +1003,9 @@ private slots:
         b1C_.forget();
         QByteArray pub(crypto_sign_PUBLICKEYBYTES, '\0'), priv(crypto_sign_SECRETKEYBYTES, '\0');
         crypto_sign_keypair(reinterpret_cast<unsigned char*>(pub.data()), reinterpret_cast<unsigned char*>(priv.data()));
-        b1C_.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", DmSide::randomHex(crypto_scalarmult_BYTES)}, {"signPublicKey", b64(pub)}, {"reset", true} });
+        b1C_.send(Magic::DmKeyUpload, { {"publicKey", DmSide::randomHex(crypto_scalarmult_BYTES)}, {"signPublicKey", b64(pub)}, {"reset", true} });
         Frame hello;
-        QVERIFY(b1C_.await(MAGIC_DEVICE_HELLO_RESPONSE, &hello) && hello.status == 0);
+        QVERIFY(b1C_.await(Magic::DeviceHelloResponse, &hello) && hello.status == 0);
         const Account old = b1_;
         b1_.signPub = pub;
         b1_.signPriv = priv;

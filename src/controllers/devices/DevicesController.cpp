@@ -203,19 +203,19 @@ void DevicesController::refresh() {
     socketManager_->requestDeviceList(QString::number(session_->user().userId()));
 }
 
-void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
+void DevicesController::onDeviceFrame(Magic magic, const QJsonObject& obj) {
     const QString account = session_->dmAccountId();
     const QString own = QString::number(session_->user().userId());
     if (account.isEmpty()) return;
 
     // One's own list changed (a device linked, or removed elsewhere): read again.
-    if (magic == MAGIC_DEVICE_LIST_CHANGED) {
+    if (magic == Magic::DeviceListChanged) {
         if (obj.value("userId").toString() == own && session_->isDmDeviceLinked() && state_ != State::Removing) refresh();
         return;
     }
 
     // This device named itself: the list and the last-active times come with the answer.
-    if (magic == MAGIC_DEVICE_HELLO_RESPONSE) {
+    if (magic == Magic::DeviceHelloResponse) {
         if (obj.value("state").toString() != QLatin1String("linked")) return;
         const auto list = DeviceList::fromJson(QJsonObject{ {"version", obj.value("listVersion")},
                                                             {"devices", obj.value("devices")},
@@ -236,7 +236,7 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE) {
+    if (magic == Magic::DeviceListFetchResponse) {
         if (obj.value("userId").toString() != own) return;
 
         // Asked for by a recovery on this device, not linked yet: not this device's identity's list yet.
@@ -274,7 +274,7 @@ void DevicesController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_DEVICE_LIST_PUBLISH_RESPONSE) {
+    if (magic == Magic::DeviceListPublishResponse) {
         if (state_ != State::Removing || !publishing_) return;
 
         if (obj.value("status").toString() == QLatin1String("success")) {

@@ -646,10 +646,10 @@ void PlexusSection::fetch() {
     }
     fetching_ = true;
     stale_ = false;
-    emit requestPlexus(MAGIC_PLEXUS_LINKS_FETCH, QJsonObject());
+    emit requestPlexus(Magic::PlexusLinksFetch, QJsonObject());
 }
 
-void PlexusSection::sendFor(quint32 magic, const QJsonObject& body) {
+void PlexusSection::sendFor(Magic magic, const QJsonObject& body) {
     const QString alias = body.value("alias").toString();
     busy_.insert(alias);
 
@@ -683,21 +683,21 @@ void PlexusSection::add() {
     showAddError(-1, QString());
     adding_ = true;
     addButton_->setEnabled(false);
-    emit requestPlexus(MAGIC_PLEXUS_LINK_ADD, QJsonObject{ { "alias", alias }, { "address", address }, { "fingerprint", fingerprint } });
+    emit requestPlexus(Magic::PlexusLinkAdd, QJsonObject{ { "alias", alias }, { "address", address }, { "fingerprint", fingerprint } });
 }
 
 // --- Answers -------------------------------------------------------------------------------------------------
 
-void PlexusSection::onFrame(quint32 magic, const QJsonObject& obj) {
+void PlexusSection::onFrame(Magic magic, const QJsonObject& obj) {
     switch (magic) {
-        case MAGIC_PLEXUS_LINKS_FETCH_RESPONSE: onList(obj); break;
-        case MAGIC_PLEXUS_LINK_ADD_RESPONSE:    onAdded(obj); break;
-        case MAGIC_PLEXUS_LINK_REMOVE_RESPONSE:
-        case MAGIC_PLEXUS_LINK_PAUSE_RESPONSE:
-        case MAGIC_PLEXUS_LINK_APPROVE_RESPONSE:
-        case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE:
-        case MAGIC_PLEXUS_USER_BLOCK_RESPONSE: onActionAnswered(magic, obj); break;
-        case MAGIC_PLEXUS_LINKS_CHANGED:
+        case Magic::PlexusLinksFetchResponse: onList(obj); break;
+        case Magic::PlexusLinkAddResponse:    onAdded(obj); break;
+        case Magic::PlexusLinkRemoveResponse:
+        case Magic::PlexusLinkPauseResponse:
+        case Magic::PlexusLinkApproveResponse:
+        case Magic::PlexusServerBlockResponse:
+        case Magic::PlexusUserBlockResponse: onActionAnswered(magic, obj); break;
+        case Magic::PlexusLinksChanged:
             // Asked for at once while shown; otherwise once it is.
             if (isVisible()) fetch();
             else stale_ = true;
@@ -751,9 +751,9 @@ void PlexusSection::onAdded(const QJsonObject& obj) {
     showAddError(field, errorText(code));
 }
 
-void PlexusSection::onActionAnswered(quint32 magic, const QJsonObject& obj) {
+void PlexusSection::onActionAnswered(Magic magic, const QJsonObject& obj) {
     // A remote user blocked from the pop-up, or unblocked from a row.
-    if (magic == MAGIC_PLEXUS_USER_BLOCK_RESPONSE) {
+    if (magic == Magic::PlexusUserBlockResponse) {
         const bool ok = obj.value("status").toString().toLower() == QLatin1String("success");
         const QString code = obj.value("error").toString(QStringLiteral("SERVER_ERROR"));
         const QString fingerprint = plexus::fingerprintWire(obj.value("fingerprint").toString());
@@ -784,7 +784,7 @@ void PlexusSection::onActionAnswered(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE) busyBlocked_.remove(plexus::fingerprintWire(obj.value("fingerprint").toString()));
+    if (magic == Magic::PlexusServerBlockResponse) busyBlocked_.remove(plexus::fingerprintWire(obj.value("fingerprint").toString()));
     else busy_.remove(obj.value("alias").toString());
 
     if (obj.value("status").toString().toLower() != QLatin1String("success")) {
@@ -851,7 +851,7 @@ void PlexusSection::openUserBlock() {
     blockPending_ = false;
     connect(dialog, &PlexusUserBlockDialog::submitted, this, [this](const QJsonObject& body) {
         blockPending_ = true;
-        emit requestPlexus(MAGIC_PLEXUS_USER_BLOCK, body);
+        emit requestPlexus(Magic::PlexusUserBlock, body);
     });
     connect(dialog, &QDialog::finished, this, [this] { blockPending_ = false; });
 
@@ -1047,7 +1047,7 @@ PlexusSection::Row PlexusSection::makeRow(const Link& link) {
         QPushButton* pause = rowButton(paused ? tr("button.plexusResume") : tr("button.plexusPause"), "plexusAction", row.actions);
         pause->setEnabled(!busy);
         connect(pause, &QPushButton::clicked, this, [this, alias, paused] {
-            sendFor(MAGIC_PLEXUS_LINK_PAUSE, QJsonObject{ { "alias", alias }, { "paused", !paused } });
+            sendFor(Magic::PlexusLinkPause, QJsonObject{ { "alias", alias }, { "paused", !paused } });
         });
         buttons->addWidget(pause);
     }
@@ -1129,7 +1129,7 @@ void PlexusSection::refresh() {
         connect(unblock, &QPushButton::clicked, this, [this, wire, userId, busyKey, unblock] {
             busyUsers_.insert(busyKey);
             unblock->setEnabled(false);
-            emit requestPlexus(MAGIC_PLEXUS_USER_BLOCK, QJsonObject{ { "fingerprint", wire }, { "userId", userId }, { "blocked", false } });
+            emit requestPlexus(Magic::PlexusUserBlock, QJsonObject{ { "fingerprint", wire }, { "userId", userId }, { "blocked", false } });
         });
     }
 
@@ -1164,7 +1164,7 @@ void PlexusSection::compareKey(const QString& alias) {
         const QString presented = plexus::fingerprintWire(dialog->presented());
         if (!now || !keyPending(*now) || plexus::fingerprintWire(now->pendingFingerprint) != presented) return;
         const QString chosen = result == QDialog::Accepted ? presented : plexus::fingerprintWire(now->fingerprint);
-        sendFor(MAGIC_PLEXUS_LINK_APPROVE, QJsonObject{ { "alias", dialog->alias() }, { "fingerprint", chosen } });
+        sendFor(Magic::PlexusLinkApprove, QJsonObject{ { "alias", dialog->alias() }, { "fingerprint", chosen } });
     });
 
     synapsys::ui::Overlay::openSelfTitled(dialog, this);
@@ -1177,7 +1177,7 @@ void PlexusSection::confirmRemove(const QString& alias) {
     auto* dialog = new PlexusRemoveDialog(alias, link->queued);
     removeDialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog] {
-        if (linkNamed(dialog->alias())) sendFor(MAGIC_PLEXUS_LINK_REMOVE, QJsonObject{ { "alias", dialog->alias() } });
+        if (linkNamed(dialog->alias())) sendFor(Magic::PlexusLinkRemove, QJsonObject{ { "alias", dialog->alias() } });
     });
 
     synapsys::ui::Overlay::openSelfTitled(dialog, this);
@@ -1186,7 +1186,7 @@ void PlexusSection::confirmRemove(const QString& alias) {
 void PlexusSection::sendServerBlock(const QString& fingerprint, bool blocked) {
     if (fingerprint.isEmpty() || busyBlocked_.contains(fingerprint)) return;
     busyBlocked_.insert(fingerprint);
-    emit requestPlexus(MAGIC_PLEXUS_SERVER_BLOCK, QJsonObject{ { "fingerprint", fingerprint }, { "blocked", blocked } });
+    emit requestPlexus(Magic::PlexusServerBlock, QJsonObject{ { "fingerprint", fingerprint }, { "blocked", blocked } });
     refresh();
 }
 

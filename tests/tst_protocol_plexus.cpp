@@ -30,10 +30,10 @@ using synapsys::test::freshSeed;
 
 namespace {
     /** @brief The test hooks' requests, which only a server with PLEXUS_TEST_HOOKS=1 knows (server PlexusHandler.h). */
-    constexpr quint32 kTestEnqueue = 0x001C00F0;
-    constexpr quint32 kTestEnqueueResponse = 0x101C00F0;
-    constexpr quint32 kTestObserved = 0x001C00F1;
-    constexpr quint32 kTestObservedResponse = 0x101C00F1;
+    constexpr Magic kTestEnqueue = static_cast<Magic>(0x001C00F0);
+    constexpr Magic kTestEnqueueResponse = static_cast<Magic>(0x101C00F0);
+    constexpr Magic kTestObserved = static_cast<Magic>(0x001C00F1);
+    constexpr Magic kTestObservedResponse = static_cast<Magic>(0x101C00F1);
 
     const QString kEcho = QStringLiteral("test/echo");
 }
@@ -76,7 +76,7 @@ private:
     QString addressOf(quint16 port) const { return QStringLiteral("127.0.0.1:%1").arg(port); }
 
     /** @brief Asks and waits for the answer, everything buffered before it dropped. */
-    static Frame ask(ProtocolClient& c, quint32 magic, quint32 answer, const QJsonObject& body) {
+    static Frame ask(ProtocolClient& c, Magic magic, Magic answer, const QJsonObject& body) {
         // A connection that is gone (its server restarting) is not asked: nothing could answer.
         Frame f;
         f.status = 255;
@@ -89,7 +89,7 @@ private:
     }
 
     static QJsonObject page(ProtocolClient& c) {
-        return ask(c, MAGIC_PLEXUS_LINKS_FETCH, MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, {}).payload;
+        return ask(c, Magic::PlexusLinksFetch, Magic::PlexusLinksFetchResponse, {}).payload;
     }
 
     static QJsonObject linkNamed(const QJsonObject& p, const QString& alias) {
@@ -133,12 +133,12 @@ private:
     }
 
     static Frame add(ProtocolClient& c, const QString& alias, const QString& address, const QString& fingerprint) {
-        return ask(c, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE,
+        return ask(c, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse,
                    { {"alias", alias}, {"address", address}, {"fingerprint", fingerprint} });
     }
 
     static Frame pause(ProtocolClient& c, const QString& alias, bool paused) {
-        return ask(c, MAGIC_PLEXUS_LINK_PAUSE, MAGIC_PLEXUS_LINK_PAUSE_RESPONSE, { {"alias", alias}, {"paused", paused} });
+        return ask(c, Magic::PlexusLinkPause, Magic::PlexusLinkPauseResponse, { {"alias", alias}, {"paused", paused} });
     }
 
     static Frame enqueue(ProtocolClient& c, const QString& alias, const QByteArray& body, const QString& kind = kEcho, int ttlSeconds = 0) {
@@ -249,7 +249,7 @@ private slots:
         Frame f;
         QVERIFY(login(bob, userB_, passB_, &f) && f.status == 0);
 
-        f = ask(bob, MAGIC_PLEXUS_LINKS_FETCH, MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, {});
+        f = ask(bob, Magic::PlexusLinksFetch, Magic::PlexusLinksFetchResponse, {});
         QCOMPARE(f.status, quint8(1));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_PERMISSION"));
 
@@ -257,7 +257,7 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_PERMISSION"));
         QCOMPARE(f.payload.value("alias").toString(), QStringLiteral("kestrel"));
 
-        f = ask(bob, MAGIC_PLEXUS_SERVER_BLOCK, MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE, { {"fingerprint", fpB_}, {"blocked", true} });
+        f = ask(bob, Magic::PlexusServerBlock, Magic::PlexusServerBlockResponse, { {"fingerprint", fpB_}, {"blocked", true} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_PERMISSION"));
 
         // The test hooks too.
@@ -285,7 +285,7 @@ private slots:
         QCOMPARE(error(QStringLiteral("kestrel"), addressOf(b_.port()), fpB_.left(30)), QStringLiteral("FINGERPRINT_INVALID"));
         QCOMPARE(error(QStringLiteral("kestrel"), addressOf(b_.port()), fpA_), QStringLiteral("OWN_SERVER"));
 
-        const Frame missing = ask(*adminA_, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE, { {"alias", "kestrel"} });
+        const Frame missing = ask(*adminA_, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse, { {"alias", "kestrel"} });
         QCOMPARE(missing.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
 
         QVERIFY(page(*adminA_).value("links").toArray().isEmpty());
@@ -309,9 +309,9 @@ private slots:
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QCOMPARE(f.payload.value("alias").toString(), QStringLiteral("kestrel"));
 
-        QVERIFY2(watcher.await(MAGIC_PLEXUS_LINKS_CHANGED, nullptr, 8000), "an owner session was not told the page changed");
+        QVERIFY2(watcher.await(Magic::PlexusLinksChanged, nullptr, 8000), "an owner session was not told the page changed");
         bob.collect(1500);
-        QVERIFY2(!bob.sawAny(MAGIC_PLEXUS_LINKS_CHANGED), "a member was told the Plexus page changed");
+        QVERIFY2(!bob.sawAny(Magic::PlexusLinksChanged), "a member was told the Plexus page changed");
 
         // Only one side: B turns A away, and A says it waits for B.
         QJsonObject last;
@@ -404,7 +404,7 @@ private slots:
         for (quint64 seq = 1; seq <= 20; ++seq) lossy.sendItem(seq, kEcho, QStringLiteral("in-%1").arg(seq).toUtf8(), seq == 1);
         Frame f;
         quint64 acked = 0;
-        while (acked < 20 && lossy.await(MAGIC_PLEXUS_LINK_ACK, &f, 8000)) acked = static_cast<quint64>(f.payload.value("upTo").toDouble());
+        while (acked < 20 && lossy.await(Magic::PlexusLinkAck, &f, 8000)) acked = static_cast<quint64>(f.payload.value("upTo").toDouble());
         QCOMPARE(acked, quint64(20));
         lossy.close();
 
@@ -413,11 +413,11 @@ private slots:
         for (quint64 seq = 1; seq <= 5; ++seq) lossy.sendItem(seq, kEcho, QStringLiteral("in-%1").arg(seq).toUtf8(), seq == 1);
         quint64 highest = 0;
         for (const Frame& frame : lossy.collect(1500))
-            if (frame.magic == MAGIC_PLEXUS_LINK_ACK) highest = std::max<quint64>(highest, static_cast<quint64>(frame.payload.value("upTo").toDouble()));
+            if (frame.magic == Magic::PlexusLinkAck) highest = std::max<quint64>(highest, static_cast<quint64>(frame.payload.value("upTo").toDouble()));
         QCOMPARE(highest, quint64(5));
         for (quint64 seq = 6; seq <= 21; ++seq) lossy.sendItem(seq, kEcho, QStringLiteral("in-%1").arg(seq).toUtf8());
         acked = 0;
-        while (acked < 21 && lossy.await(MAGIC_PLEXUS_LINK_ACK, &f, 8000)) acked = static_cast<quint64>(f.payload.value("upTo").toDouble());
+        while (acked < 21 && lossy.await(Magic::PlexusLinkAck, &f, 8000)) acked = static_cast<quint64>(f.payload.value("upTo").toDouble());
         QCOMPARE(acked, quint64(21));
         const QStringList taken = bodiesFrom(*adminA_, lossy.fingerprint());
         QCOMPARE(taken.size(), 21);
@@ -426,7 +426,7 @@ private slots:
         // A sends 20, more than one batch; the peer takes them and drops the connection before acknowledging.
         for (int i = 1; i <= 20; ++i) QVERIFY_OK(enqueue(*adminA_, QStringLiteral("lossy"), QStringLiteral("out-%1").arg(i).toUtf8()));
         int got = 0;
-        while (got < 20 && lossy.await(MAGIC_PLEXUS_LINK_FRAME, &f, 8000)) ++got;
+        while (got < 20 && lossy.await(Magic::PlexusLinkFrame, &f, 8000)) ++got;
         QCOMPARE(got, 20);
         lossy.close();
 
@@ -434,13 +434,13 @@ private slots:
         QVERIFY2(lossy.open(server_.port(), &why) && lossy.hello(&why), qPrintable(why));
         quint64 last = 0;
         bool firstJumps = false;
-        for (int i = 0; i < 20 && lossy.await(MAGIC_PLEXUS_LINK_FRAME, &f, 8000); ++i) {
+        for (int i = 0; i < 20 && lossy.await(Magic::PlexusLinkFrame, &f, 8000); ++i) {
             if (i == 0) firstJumps = f.payload.value("seq").toInt() == 1 && f.payload.value("jump").toBool();
             last = static_cast<quint64>(f.payload.value("seq").toDouble());
         }
         QVERIFY2(firstJumps, "the resend did not begin at the oldest, marked as a jump");
         QCOMPARE(last, quint64(20));
-        lossy.send(MAGIC_PLEXUS_LINK_ACK, { {"upTo", 25} });
+        lossy.send(Magic::PlexusLinkAck, { {"upTo", 25} });
         QVERIFY(waitLink(*adminA_, QStringLiteral("lossy"), [](const QJsonObject& l) { return l.value("queued").toInt() == 0; }, 8000));
         QVERIFY(lossy.connected());
 
@@ -449,7 +449,7 @@ private slots:
             QVERIFY2(v.toObject().value("alias").toString() != QLatin1String("lossy"), "an item that arrived was reported expired");
 
         lossy.close();
-        QVERIFY_OK(ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "lossy"} }));
+        QVERIFY_OK(ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "lossy"} }));
     }
 
     void upInboundWhileAnAddressAnswersWithAnotherKey() {
@@ -469,11 +469,11 @@ private slots:
         QCOMPARE(last.value("pendingFingerprint").toString(), fpB_);
         mirage.sendItem(1, kEcho, "through", true);
         Frame f;
-        QVERIFY(mirage.await(MAGIC_PLEXUS_LINK_ACK, &f));
+        QVERIFY(mirage.await(Magic::PlexusLinkAck, &f));
         QCOMPARE(bodiesFrom(*adminA_, mirage.fingerprint()), QStringList({ "through" }));
 
         // Approving the pinned key keeps it and forgets the other; audited as such.
-        QVERIFY_OK(ask(*adminA_, MAGIC_PLEXUS_LINK_APPROVE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE,
+        QVERIFY_OK(ask(*adminA_, Magic::PlexusLinkApprove, Magic::PlexusLinkApproveResponse,
                        { {"alias", "mirage"}, {"fingerprint", mirage.fingerprint()} }));
         last = linkNamed(page(*adminA_), QStringLiteral("mirage"));
         QVERIFY2(last.value("pendingFingerprint").toString().isEmpty() && last.value("state").toString() == QLatin1String("up"),
@@ -492,7 +492,7 @@ private slots:
         QVERIFY2(audited, "keeping the pinned key is not in the audit log");
 
         mirage.close();
-        QVERIFY_OK(ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "mirage"} }));
+        QVERIFY_OK(ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "mirage"} }));
     }
 
     void unpinnedDialerGetsAClosedConnection() {
@@ -503,7 +503,7 @@ private slots:
         {
             FakeLinkPeer stranger;
             QVERIFY2(stranger.open(server_.port(), &why), qPrintable(why));
-            stranger.send(MAGIC_PLEXUS_LINK_HELLO, stranger.helloBody());
+            stranger.send(Magic::PlexusLinkHello, stranger.helloBody());
             QVERIFY2(stranger.awaitDisconnect(), "an unpinned hello was not closed");
             QVERIFY(stranger.collect(100).isEmpty());
         }
@@ -512,7 +512,7 @@ private slots:
         {
             FakeLinkPeer mirror;
             QVERIFY2(mirror.open(server_.port(), &why), qPrintable(why));
-            mirror.send(MAGIC_PLEXUS_LINK_HELLO, mirror.helloBody(mirror.serverKey()));
+            mirror.send(Magic::PlexusLinkHello, mirror.helloBody(mirror.serverKey()));
             QVERIFY(mirror.awaitDisconnect());
             QVERIFY(mirror.collect(100).isEmpty());
         }
@@ -526,7 +526,7 @@ private slots:
 
             FakeLinkPeer impostor;
             QVERIFY2(impostor.open(server_.port(), &why), qPrintable(why));
-            impostor.send(MAGIC_PLEXUS_LINK_HELLO, impostor.helloBody(keyOfB));
+            impostor.send(Magic::PlexusLinkHello, impostor.helloBody(keyOfB));
             QVERIFY2(impostor.awaitDisconnect(), "a hello for a pinned key it cannot sign for was not closed");
             QVERIFY2(impostor.collect(100).isEmpty(), "a hello for a pinned key it cannot sign for was answered");
         }
@@ -537,7 +537,7 @@ private slots:
             QVERIFY_OK(add(*adminA_, QStringLiteral("unsigned"), QStringLiteral("127.0.0.1:9"), unsigned_.fingerprint()));
             for (const auto how : { FakeLinkPeer::HelloSignature::Missing, FakeLinkPeer::HelloSignature::Garbage }) {
                 QVERIFY2(unsigned_.open(server_.port(), &why), qPrintable(why));
-                unsigned_.send(MAGIC_PLEXUS_LINK_HELLO, unsigned_.helloBody(QByteArray(), how));
+                unsigned_.send(Magic::PlexusLinkHello, unsigned_.helloBody(QByteArray(), how));
                 QVERIFY2(unsigned_.awaitDisconnect(), "an unsigned or badly signed hello was not closed");
                 QVERIFY2(unsigned_.collect(100).isEmpty(), "an unsigned or badly signed hello was answered");
             }
@@ -545,7 +545,7 @@ private slots:
             // Signed, the same peer is answered: what closed it was the signature.
             QVERIFY2(unsigned_.open(server_.port(), &why) && unsigned_.hello(&why), qPrintable(why));
             unsigned_.close();
-            QVERIFY_OK(ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "unsigned"} }));
+            QVERIFY_OK(ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "unsigned"} }));
         }
         QVERIFY(waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up"), 15000));
 
@@ -554,13 +554,13 @@ private slots:
             ProtocolClient bob;
             Frame f;
             QVERIFY(login(bob, userB_, passB_, &f) && f.status == 0);
-            bob.send(MAGIC_PLEXUS_LINK_FRAME, { {"seq", 1}, {"kind", kEcho}, {"body", ""} });
+            bob.send(Magic::PlexusLinkFrame, { {"seq", 1}, {"kind", kEcho}, {"body", ""} });
             QVERIFY2(bob.awaitDisconnect(), "a member's link frame was not closed");
         }
         {
             ProtocolClient anyone;
             QVERIFY2(anyone.open(server_.port(), &why), qPrintable(why));
-            anyone.send(MAGIC_PLEXUS_LINK_PING, { {"nonce", QString::fromLatin1(QByteArray(16, 'n').toBase64())} });
+            anyone.send(Magic::PlexusLinkPing, { {"nonce", QString::fromLatin1(QByteArray(16, 'n').toBase64())} });
             QVERIFY(anyone.awaitDisconnect());
         }
     }
@@ -586,28 +586,28 @@ private slots:
         probe.sendItem(2, kEcho, "p2");
         quint64 acked = 0;
         Frame f;
-        while (acked < 2 && probe.await(MAGIC_PLEXUS_LINK_ACK, &f, 8000)) acked = static_cast<quint64>(f.payload.value("upTo").toDouble());
+        while (acked < 2 && probe.await(Magic::PlexusLinkAck, &f, 8000)) acked = static_cast<quint64>(f.payload.value("upTo").toDouble());
         QCOMPARE(acked, quint64(2));
         QCOMPARE(bodiesFrom(*adminA_, probe.fingerprint()), QStringList({ "p1", "p2" }));
 
         // Liveness.
         const QString nonce = QString::fromLatin1(QByteArray(16, 'z').toBase64());
-        probe.send(MAGIC_PLEXUS_LINK_PING, { {"nonce", nonce} });
-        QVERIFY(probe.await(MAGIC_PLEXUS_LINK_PONG, &f));
+        probe.send(Magic::PlexusLinkPing, { {"nonce", nonce} });
+        QVERIFY(probe.await(Magic::PlexusLinkPong, &f));
         QCOMPARE(f.payload.value("nonce").toString(), nonce);
 
         // A's queue towards it: the first marked a jump, numbered from 1, gone once acknowledged.
         QVERIFY_OK(enqueue(*adminA_, QStringLiteral("probe"), "q1"));
         QVERIFY_OK(enqueue(*adminA_, QStringLiteral("probe"), "q2"));
         Frame first, second;
-        QVERIFY(probe.await(MAGIC_PLEXUS_LINK_FRAME, &first));
-        QVERIFY(probe.await(MAGIC_PLEXUS_LINK_FRAME, &second));
+        QVERIFY(probe.await(Magic::PlexusLinkFrame, &first));
+        QVERIFY(probe.await(Magic::PlexusLinkFrame, &second));
         QCOMPARE(first.payload.value("seq").toInt(), 1);
         QVERIFY(first.payload.value("jump").toBool());
         QCOMPARE(QByteArray::fromBase64(first.payload.value("body").toString().toLatin1()), QByteArray("q1"));
         QCOMPARE(second.payload.value("seq").toInt(), 2);
         QVERIFY(!second.payload.value("jump").toBool());
-        probe.send(MAGIC_PLEXUS_LINK_ACK, { {"upTo", 2} });
+        probe.send(Magic::PlexusLinkAck, { {"upTo", 2} });
         QVERIFY(waitLink(*adminA_, QStringLiteral("probe"), [](const QJsonObject& l) { return l.value("queued").toInt() == 0; }, 8000));
 
         // A gap closes the link.
@@ -617,12 +617,12 @@ private slots:
 
         // A client's request on a link closes it.
         QVERIFY2(probe.open(server_.port(), &why) && probe.hello(&why), qPrintable(why));
-        probe.send(MAGIC_TYPING_START, { {"channelId", "1"} });
+        probe.send(Magic::TypingStart, { {"channelId", "1"} });
         QVERIFY2(probe.awaitDisconnect(), "a client frame on a link did not close it");
 
         // An acknowledgement of more than was sent is taken as up to what was sent: nothing to let go of here.
         QVERIFY2(probe.open(server_.port(), &why) && probe.hello(&why), qPrintable(why));
-        probe.send(MAGIC_PLEXUS_LINK_ACK, { {"upTo", 50} });
+        probe.send(Magic::PlexusLinkAck, { {"upTo", 50} });
         probe.collect(500);
         QVERIFY2(probe.connected(), "an acknowledgement past what was sent cut the link");
         probe.close();
@@ -630,11 +630,11 @@ private slots:
         // The same epoch goes on from what was taken; a new one numbers from 1 again.
         QVERIFY2(probe.open(server_.port(), &why) && probe.hello(&why), qPrintable(why));
         probe.sendItem(3, kEcho, "p3", true);
-        QVERIFY(probe.await(MAGIC_PLEXUS_LINK_ACK, &f));
+        QVERIFY(probe.await(Magic::PlexusLinkAck, &f));
         probe.setEpoch(QByteArray(16, '\x42'));
         QVERIFY2(probe.open(server_.port(), &why) && probe.hello(&why), qPrintable(why));
         probe.sendItem(1, kEcho, "fresh-1", true);
-        QVERIFY(probe.await(MAGIC_PLEXUS_LINK_ACK, &f));
+        QVERIFY(probe.await(Magic::PlexusLinkAck, &f));
         QCOMPARE(f.payload.value("upTo").toInt(), 1);
         QCOMPARE(bodiesFrom(*adminA_, probe.fingerprint()), QStringList({ "p1", "p2", "p3", "fresh-1" }));
         probe.close();
@@ -660,11 +660,11 @@ private slots:
         QCOMPARE(linkNamed(page(*adminB_), QStringLiteral("basalt")).value("state").toString(), QStringLiteral("keyChanged"));
 
         // Approving: only the key it presented, only where a key changed.
-        Frame f = ask(*adminB_, MAGIC_PLEXUS_LINK_APPROVE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE, { {"alias", "basalt"}, {"fingerprint", fpA_} });
+        Frame f = ask(*adminB_, Magic::PlexusLinkApprove, Magic::PlexusLinkApproveResponse, { {"alias", "basalt"}, {"fingerprint", fpA_} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FINGERPRINT_MISMATCH"));
-        f = ask(*adminB_, MAGIC_PLEXUS_LINK_APPROVE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE, { {"alias", "syntagma"}, {"fingerprint", fpA_} });
+        f = ask(*adminB_, Magic::PlexusLinkApprove, Magic::PlexusLinkApproveResponse, { {"alias", "syntagma"}, {"fingerprint", fpA_} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_KEY_CHANGED"));
-        f = ask(*adminB_, MAGIC_PLEXUS_LINK_APPROVE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE, { {"alias", "basalt"}, {"fingerprint", fpC_} });
+        f = ask(*adminB_, Magic::PlexusLinkApprove, Magic::PlexusLinkApproveResponse, { {"alias", "basalt"}, {"fingerprint", fpC_} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
 
         QVERIFY2(waitState(*adminB_, QStringLiteral("basalt"), QStringLiteral("up"), 20000, &last), qPrintable(describe(last)));
@@ -689,7 +689,7 @@ private slots:
         QCOMPARE(enqueue(*adminA_, QStringLiteral("basalt"), "via-b").payload.value("error").toString(), QStringLiteral("NO_SUCH_LINK"));
         QVERIFY(bodiesFrom(*adminC_, fpA_).isEmpty());
 
-        QVERIFY_OK(ask(*adminC_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "syntagma"} }));
+        QVERIFY_OK(ask(*adminC_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "syntagma"} }));
     }
 
     void pauseAndResume() {
@@ -822,7 +822,7 @@ private slots:
         QJsonObject last;
         QVERIFY2(waitState(*adminA_, QStringLiteral("flood"), QStringLiteral("paused"), 8000, &last), qPrintable(describe(last)));
         QVERIFY(last.value("autoPaused").toBool());
-        QVERIFY(watcher.await(MAGIC_PLEXUS_LINKS_CHANGED, nullptr, 5000));
+        QVERIFY(watcher.await(Magic::PlexusLinksChanged, nullptr, 5000));
 
         // Paused: its hello is turned away until resumed by hand.
         QVERIFY2(probe.open(server_.port(), &why), qPrintable(why));
@@ -849,7 +849,7 @@ private slots:
     void blockServerCutsAndRefuses() {
         REQUIRE_ALL();
 
-        Frame f = ask(*adminA_, MAGIC_PLEXUS_SERVER_BLOCK, MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE,
+        Frame f = ask(*adminA_, Magic::PlexusServerBlock, Magic::PlexusServerBlockResponse,
                       { {"fingerprint", fpB_.toUpper()}, {"blocked", true} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QCOMPARE(f.payload.value("fingerprint").toString(), fpB_);
@@ -871,17 +871,17 @@ private slots:
         QCOMPARE(add(*adminA_, QStringLiteral("other"), addressOf(b_.port()), fpB_).payload.value("error").toString(), QStringLiteral("BLOCKED"));
 
         // Unblocked: up again. Unblocking twice finds nothing.
-        f = ask(*adminA_, MAGIC_PLEXUS_SERVER_BLOCK, MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE, { {"fingerprint", fpB_}, {"blocked", false} });
+        f = ask(*adminA_, Magic::PlexusServerBlock, Magic::PlexusServerBlockResponse, { {"fingerprint", fpB_}, {"blocked", false} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QVERIFY2(waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up"), 20000, &last), qPrintable(describe(last)));
-        f = ask(*adminA_, MAGIC_PLEXUS_SERVER_BLOCK, MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE, { {"fingerprint", fpB_}, {"blocked", false} });
+        f = ask(*adminA_, Magic::PlexusServerBlock, Magic::PlexusServerBlockResponse, { {"fingerprint", fpB_}, {"blocked", false} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
 
         // A server not linked can be blocked too, and then not added.
         QByteArray stranger(32, '\0');
         randombytes_buf(stranger.data(), stranger.size());
         const QString strangerFp = QString::fromLatin1(stranger.toHex());
-        QVERIFY_OK(ask(*adminA_, MAGIC_PLEXUS_SERVER_BLOCK, MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE, { {"fingerprint", strangerFp}, {"blocked", true} }));
+        QVERIFY_OK(ask(*adminA_, Magic::PlexusServerBlock, Magic::PlexusServerBlockResponse, { {"fingerprint", strangerFp}, {"blocked", true} }));
         QCOMPARE(add(*adminA_, QStringLiteral("aurora"), QStringLiteral("aurora.example.org"), strangerFp).payload.value("error").toString(),
                  QStringLiteral("BLOCKED"));
     }
@@ -900,11 +900,11 @@ private slots:
         };
         QCOMPARE(count(QStringLiteral("SELECT COUNT(*) FROM plexus_queue q JOIN plexus_links l ON l.link_id = q.link_id WHERE l.alias = 'kestrel'")), 3);
 
-        const Frame f = ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "kestrel"} });
+        const Frame f = ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "kestrel"} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QVERIFY(linkNamed(page(*adminA_), QStringLiteral("kestrel")).isEmpty());
         QCOMPARE(count(QStringLiteral("SELECT COUNT(*) FROM plexus_links WHERE alias = 'kestrel'")), 0);
-        QCOMPARE(ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "kestrel"} }).payload.value("error").toString(),
+        QCOMPARE(ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "kestrel"} }).payload.value("error").toString(),
                  QStringLiteral("NOT_FOUND"));
 
         // Every row of the queue went with it; the other links' rows stay.

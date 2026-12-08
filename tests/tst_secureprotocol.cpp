@@ -42,13 +42,13 @@ namespace {
 
 void TestSecureProtocol::roundTrip() {
     SecureRequest sent = make(QByteArray("{\"a\":1}"));
-    sent.header.magic = MAGIC_LOGIN;   // not carried in clear
+    sent.header.magic = Magic::Login;   // not carried in clear
     QByteArray buffer = sent.serialize();
 
     SecureRequest got;
     QVERIFY(SecureRequest::deserialize(buffer, got));
 
-    QCOMPARE(got.header.magic,    quint32(0));
+    QCOMPARE(got.header.magic,    Magic::None);
     QCOMPARE(got.header.status,   quint8(0));
     QCOMPARE(got.header.bodySize, static_cast<quint32>(sent.body.size()));
     QCOMPARE(got.body,            sent.body);

@@ -49,7 +49,7 @@ void DmRemoteLookup::ask(const QString& name, const QString& alias, const QByteA
     }
     if (!server && !network::PlexusPeersStore::instance().fetched()) {
         if (waiting_.size() < 16) waiting_.append(Asked{ name, alias, QByteArray(), QByteArray(), QString(), 0 });
-        owner_.socketManager_->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
+        owner_.socketManager_->sendPlexusDmFrame(Magic::PlexusPeersFetch, QJsonObject());
         const quint64 round = ++waitRound_;
         QTimer::singleShot(10000, this, [this, round] {
             if (waitRound_ == round) flushWaiting(true);
@@ -71,7 +71,7 @@ void DmRemoteLookup::ask(const QString& name, const QString& alias, const QByteA
     const QJsonObject body{ { "server", server->fingerprint },
                             { "name", name },
                             { "knownSize", static_cast<double>(held ? held->size : 0) } };
-    if (!owner_.socketManager_->sendPlexusDmFrame(MAGIC_PLEXUS_DM_LOOKUP, body)) {
+    if (!owner_.socketManager_->sendPlexusDmFrame(Magic::PlexusDmLookup, body)) {
         asking.remove(key);
         if (forLink) emit linkChecked(name, server->alias, int(network::contact::RemoteLinkOutcome::Failed), QString(), {}, {});
         else if (friends_.remove(key)) emit friendDone(name, server->alias, QString(), int(dmwire::Lookup::Status::Unreachable));

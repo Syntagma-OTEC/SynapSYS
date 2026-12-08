@@ -72,7 +72,7 @@ void RulesController::connectSignals() {
         if (state.contains(QStringLiteral("agreedVersion"))) next.agreed = std::max(0, state["agreedVersion"].toInt());
 
         context_.session->setRules(next);
-        if (isOpen()) context_.send(MAGIC_RULES_GET, {});
+        if (isOpen()) context_.send(Magic::RulesGet, {});
     });
     connect(context_.messages, &MessageController::rulesReceived, this, &RulesController::showRules);
     connect(context_.messages, &MessageController::rulesMissing, this, [this] {
@@ -87,19 +87,19 @@ void RulesController::connectSignals() {
             return;
         }
 
-        if (isOpen()) context_.send(MAGIC_RULES_GET, {});
+        if (isOpen()) context_.send(Magic::RulesGet, {});
     });
     connect(context_.messages, &MessageController::rulesAgreed, this, [this](bool ok, int version, const QString& error) {
         if (!ok) {
             context_.prompts->warn(text("messageBox.rulesFailed.title"), error);
-            if (isOpen()) context_.send(MAGIC_RULES_GET, {});
+            if (isOpen()) context_.send(Magic::RulesGet, {});
             return;
         }
 
         session::ClientSession::RulesState next = context_.session->rules();
         next.agreed = std::max(next.agreed, version);
         context_.session->setRules(next);
-        if (isOpen()) context_.send(MAGIC_RULES_GET, {});
+        if (isOpen()) context_.send(Magic::RulesGet, {});
     });
 }
 
@@ -119,7 +119,7 @@ void RulesController::placeChanged() {
     askedFor_ = context_.session->currentChannelId();
 
     if (shownVersion_ == 0) context_.page->rulesView()->setLoading();
-    context_.send(MAGIC_RULES_GET, {});
+    context_.send(Magic::RulesGet, {});
 }
 
 void RulesController::showRules(const QJsonObject& r) {
@@ -213,7 +213,7 @@ void RulesController::edit() {
             return;
         }
 
-        context_.send(MAGIC_RULES_SAVE, QJsonObject{ {"channelId", channel}, {"content", sealed}, {"reagree", dialog->askAgain()} });
+        context_.send(Magic::RulesSave, QJsonObject{ {"channelId", channel}, {"content", sealed}, {"reagree", dialog->askAgain()} });
     });
 
     synapsys::ui::Overlay::open(dialog, context_.page->window());
@@ -221,7 +221,7 @@ void RulesController::edit() {
 
 void RulesController::agree() {
     if (!isOpen() || shownVersion_ <= 0) return;
-    context_.send(MAGIC_RULES_AGREE, QJsonObject{ {"version", shownVersion_} });
+    context_.send(Magic::RulesAgree, QJsonObject{ {"version", shownVersion_} });
 }
 
 }

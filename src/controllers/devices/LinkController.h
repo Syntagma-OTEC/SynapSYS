@@ -45,6 +45,8 @@
 #include "src/sync/LinkTransfer.h"
 #include "src/crypto/CPace.h"
 
+enum class Magic : quint32;
+
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 
@@ -173,7 +175,7 @@ signals:
 
 private:
     /** @brief A link frame. */
-    void onLinkFrame(quint32 magic, const QJsonObject& obj);
+    void onLinkFrame(Magic magic, const QJsonObject& obj);
 
     /** @brief One payload from the paired device. */
     void onPayload(const QByteArray& payload);

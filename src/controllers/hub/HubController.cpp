@@ -64,7 +64,7 @@ HubController::HubController(QObject* parent) : QObject(parent) {
     connect(reloadTimer_, &QTimer::timeout, this, &HubController::reloadHeld);
 }
 
-void HubController::send(quint32 magic, const QJsonObject& body) {
+void HubController::send(Magic magic, const QJsonObject& body) {
     if (send_) send_(magic, body);
 }
 
@@ -78,34 +78,34 @@ QString HubController::ownOrFp(const QString& fp) const {
 
 // --- What the server says ------------------------------------------------------------------------------------
 
-void HubController::onFrame(quint32 magic, const QJsonObject& obj) {
+void HubController::onFrame(Magic magic, const QJsonObject& obj) {
     switch (magic) {
-        case MAGIC_HUB_LIST_RESPONSE:    onList(obj); break;
-        case MAGIC_HUB_CHANGED:          refresh(); break;
-        case MAGIC_HUB_HISTORY_RESPONSE: onHistory(obj); break;
-        case MAGIC_HUB_MEMBERS_RESPONSE: onMembers(obj); break;
-        case MAGIC_HUB_OP_RESPONSE:      onOpAnswer(obj); break;
-        case MAGIC_HUB_OP_STATE:         onOpState(obj); break;
-        case MAGIC_HUB_EVENT:            onEvent(obj); break;
-        case MAGIC_HUB_AVATAR_RESPONSE:  onAvatar(obj); break;
-        case MAGIC_HUB_PINS_RESPONSE:    onPins(obj); break;
-        case MAGIC_HUB_THREADS_RESPONSE: onThreads(obj); break;
-        case MAGIC_HUB_OUT:              onOut(obj); break;
-        case MAGIC_HUB_SEARCH_RESPONSE:  onSearch(obj); break;
-        case MAGIC_HUB_MOVED:            onMoved(obj); break;
-        case MAGIC_HUB_CHANNEL_RESPONSE:
+        case Magic::HubListResponse:    onList(obj); break;
+        case Magic::HubChanged:          refresh(); break;
+        case Magic::HubHistoryResponse: onHistory(obj); break;
+        case Magic::HubMembersResponse: onMembers(obj); break;
+        case Magic::HubOpResponse:      onOpAnswer(obj); break;
+        case Magic::HubOpState:         onOpState(obj); break;
+        case Magic::HubEvent:            onEvent(obj); break;
+        case Magic::HubAvatarResponse:  onAvatar(obj); break;
+        case Magic::HubPinsResponse:    onPins(obj); break;
+        case Magic::HubThreadsResponse: onThreads(obj); break;
+        case Magic::HubOut:              onOut(obj); break;
+        case Magic::HubSearchResponse:  onSearch(obj); break;
+        case Magic::HubMoved:            onMoved(obj); break;
+        case Magic::HubChannelResponse:
             // The host's operator's own change from the Hubs list (C6): said to the pop-up, the list follows.
             emit channelAnswered(ok(obj) ? QString() : errorWord(obj.value(QLatin1String("error"))));
             refresh();
             break;
-        case MAGIC_HUB_JOIN_RESPONSE: {
+        case Magic::HubJoinResponse: {
             const QString key = hubKey(obj.value(QLatin1String("hostFp")).toString(), obj.value(QLatin1String("hub")).toString());
             if (!ok(obj)) emit joinFailed(key, errorWord(obj.value(QLatin1String("error"))));
             refresh();
             break;
         }
-        case MAGIC_HUB_LEAVE_RESPONSE:   refresh(); break;
-        case MAGIC_HUB_UNSEND_RESPONSE: {
+        case Magic::HubLeaveResponse:   refresh(); break;
+        case Magic::HubUnsendResponse: {
             // Taken off the queue: gone. NOT_FOUND: it left already, and its state comes.
             const QString opId = obj.value(QLatin1String("opId")).toString();
             if (!ok(obj)) break;
@@ -131,7 +131,7 @@ void HubController::onConnected() {
 
     // Acts that were on their way when the connection went: sent again, as they were signed.
     for (const WaitingOp& op : std::as_const(waiting_))
-        if (op.state == WaitingOp::State::Sending) send(MAGIC_HUB_OP, opBody(op));
+        if (op.state == WaitingOp::State::Sending) send(Magic::HubOp, opBody(op));
 
     // The open channel again (D7: events missed meanwhile are not sent again).
     if (isOpen()) {
@@ -146,7 +146,7 @@ void HubController::onConnected() {
 void HubController::sendUnsends() {
     if (!connected_ || unsend_.isEmpty()) return;
     for (const WaitingOp& op : std::as_const(unsend_))
-        send(MAGIC_HUB_UNSEND, QJsonObject{ { "hostFp", op.hostFp }, { "hub", op.hub }, { "opId", op.opId } });
+        send(Magic::HubUnsend, QJsonObject{ { "hostFp", op.hostFp }, { "hub", op.hub }, { "opId", op.opId } });
     unsend_.clear();
     saveSoon();
 }
@@ -157,7 +157,7 @@ void HubController::identityReady() {
     if (!fresh || !connected_) return;
     sendUnsends();
     for (const WaitingOp& op : std::as_const(waiting_))
-        if (op.state == WaitingOp::State::Sending) send(MAGIC_HUB_OP, opBody(op));
+        if (op.state == WaitingOp::State::Sending) send(Magic::HubOp, opBody(op));
 }
 
 void HubController::onDisconnected() {
@@ -247,7 +247,7 @@ void HubController::refresh() {
         return;
     }
     listPending_ = true;
-    send(MAGIC_HUB_LIST, QJsonObject());
+    send(Magic::HubList, QJsonObject());
 }
 
 void HubController::onList(const QJsonObject& obj) {
@@ -475,7 +475,7 @@ void HubController::fetchNewest() {
 
     historyPending_ = true;
     historyBefore_ = 0;
-    send(MAGIC_HUB_HISTORY, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "limit", kHistoryPage } });
+    send(Magic::HubHistory, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "limit", kHistoryPage } });
 }
 
 void HubController::loadOlder() {
@@ -483,7 +483,7 @@ void HubController::loadOlder() {
     if (!h || !connected_ || historyPending_ || !more_ || posts_.isEmpty()) return;
     historyPending_ = true;
     historyBefore_ = posts_.firstKey();
-    send(MAGIC_HUB_HISTORY, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+    send(Magic::HubHistory, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
                                          { "before", double(historyBefore_) }, { "limit", kHistoryPage } });
 }
 
@@ -528,7 +528,7 @@ void HubController::onHistory(const QJsonObject& obj) {
         if (h && connected_) {
             historyPending_ = true;
             historyBefore_ = pageOldest;
-            send(MAGIC_HUB_HISTORY, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+            send(Magic::HubHistory, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
                                                  { "before", double(historyBefore_) }, { "limit", kHistoryPage } });
             return;
         }
@@ -869,7 +869,7 @@ void HubController::fetchMembers(const QString& key) {
     m.failed = false;
     m.ranksOnly = false;
     membersPending_.insert(key, 0);
-    send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
+    send(Magic::HubMembers, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
 }
 
 void HubController::onMembers(const QJsonObject& obj) {
@@ -927,7 +927,7 @@ void HubController::onMembers(const QJsonObject& obj) {
     const int next = offset + got;
     if (got > 0 && next < std::min(state.total, kMembersMax) && state.order.size() < kMembersMax && !state.ranksOnly) {
         membersPending_.insert(key, next);
-        send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", next }, { "limit", kMembersPage } });
+        send(Magic::HubMembers, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", next }, { "limit", kMembersPage } });
     } else {
         state.complete = !state.ranksOnly;   // a ranks-only page leaves the members to fetch when the hub opens
         if (membersDirty_.remove(key)) fetchMembers(key);
@@ -1078,7 +1078,7 @@ void HubController::wantPicture(const QString& key, const Card& c, bool banner) 
     if (!h) return;
     picturesAsked_.insert(asked);
     ++picturesInFlight_;
-    send(MAGIC_HUB_AVATAR, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "fp", c.fp }, { "userId", c.userId },
+    send(Magic::HubAvatar, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "fp", c.fp }, { "userId", c.userId },
                                         { "hash", hash } });
 }
 
@@ -1200,7 +1200,7 @@ HubController::ActError HubController::actIn(const QString& key, WaitingOp w) {
     }
     waiting_.append(w);
     saveSoon();
-    if (connected_) send(MAGIC_HUB_OP, opBody(w));
+    if (connected_) send(Magic::HubOp, opBody(w));
     if (!expiryTimer_->isActive()) expiryTimer_->start();
     emit waitingChanged();
     return ActError::None;
@@ -1341,7 +1341,7 @@ void HubController::unsend(const QString& opId) {
             emit waitingChanged();
             return;
         }
-        send(MAGIC_HUB_UNSEND, QJsonObject{ { "hostFp", w.hostFp }, { "hub", w.hub }, { "opId", w.opId } });
+        send(Magic::HubUnsend, QJsonObject{ { "hostFp", w.hostFp }, { "hub", w.hub }, { "opId", w.opId } });
         return;
     }
 }
@@ -1384,7 +1384,7 @@ void HubController::resend(WaitingOp& w, WaitingOp again) {
     if (!trust_.sign(again)) return;
     w = again;
     saveSoon();
-    if (connected_) send(MAGIC_HUB_OP, opBody(w));
+    if (connected_) send(Magic::HubOp, opBody(w));
     if (!expiryTimer_->isActive()) expiryTimer_->start();
     emit waitingChanged();
 }
@@ -1439,14 +1439,14 @@ void HubController::join(const QString& key) {
     if (!h || h->joined || !connected_) return;
     for (Hub& x : hubs_)
         if (x.key() == key) x.joining = true;
-    send(MAGIC_HUB_JOIN, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub } });
+    send(Magic::HubJoin, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub } });
     emit hubsChanged();
 }
 
 void HubController::leave(const QString& key) {
     const Hub* h = hub(key);
     if (!h || !h->joined || !connected_) return;
-    send(MAGIC_HUB_LEAVE, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub } });
+    send(Magic::HubLeave, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub } });
 }
 
 // --- Pins and threads (protocol 65) --------------------------------------------------------------------------
@@ -1501,7 +1501,7 @@ void HubController::fetchPins() {
     pins_.dirty = false;
     pins_.asked = 0;
     ++pinsInFlight_;
-    send(MAGIC_HUB_PINS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "offset", 0 } });
+    send(Magic::HubPins, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "offset", 0 } });
 }
 
 void HubController::loadMorePins() {
@@ -1510,7 +1510,7 @@ void HubController::loadMorePins() {
     pins_.pending = true;
     pins_.asked = pins_.next;
     ++pinsInFlight_;
-    send(MAGIC_HUB_PINS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+    send(Magic::HubPins, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
                                       { "offset", int(pins_.next) } });
 }
 
@@ -1565,7 +1565,7 @@ void HubController::fetchThreads() {
     threads_.dirty = false;
     threads_.asked = 0;
     ++threadsInFlight_;
-    send(MAGIC_HUB_THREADS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "limit", kThreadsPage } });
+    send(Magic::HubThreads, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "limit", kThreadsPage } });
 }
 
 void HubController::loadMoreThreads() {
@@ -1574,7 +1574,7 @@ void HubController::loadMoreThreads() {
     threads_.pending = true;
     threads_.asked = threads_.posts.last().repliesLast;
     ++threadsInFlight_;
-    send(MAGIC_HUB_THREADS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
+    send(Magic::HubThreads, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ },
                                          { "before", double(threads_.asked) }, { "limit", kThreadsPage } });
 }
 
@@ -1685,7 +1685,7 @@ void HubController::fetchRanks(const QString& key) {
     m.ranksOnly = true;
     m.failed = false;
     membersPending_.insert(key, 0);
-    send(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
+    send(Magic::HubMembers, QJsonObject{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "offset", 0 }, { "limit", kMembersPage } });
 }
 
 std::optional<Post> HubController::heldPost(const QString& postId) const {
@@ -1747,7 +1747,7 @@ void HubController::fetchThread(qint64 before) {
     repliesBefore_ = before;
     QJsonObject body{ { "hostFp", h->hostFp }, { "hub", h->hub }, { "channel", openChannel_ }, { "thread", threadRoot_ }, { "limit", kHistoryPage } };
     if (before > 0) body["before"] = double(before);
-    send(MAGIC_HUB_HISTORY, body);
+    send(Magic::HubHistory, body);
 }
 
 void HubController::loadOlderReplies() {
@@ -2024,7 +2024,7 @@ HubController::ActError HubController::channelAct(const QString& key, const QStr
 }
 
 void HubController::operatorChannel(const QJsonObject& body) {
-    send(MAGIC_HUB_CHANNEL, body);
+    send(Magic::HubChannel, body);
 }
 
 // --- Search (protocol 66) ------------------------------------------------------------------------------------
@@ -2077,7 +2077,7 @@ void HubController::askSearch(int offset) {
     }
     searchWire_ = true;
     searchWireBody_ = body;
-    send(MAGIC_HUB_SEARCH, body);
+    send(Magic::HubSearch, body);
 }
 
 void HubController::clearSearch() {
@@ -2108,7 +2108,7 @@ void HubController::onSearch(const QJsonObject& obj) {
         searchQueued_ = QJsonObject();
         searchWire_ = true;
         searchWireBody_ = next;
-        send(MAGIC_HUB_SEARCH, next);
+        send(Magic::HubSearch, next);
         return;
     }
     const QString key = hubKey(hostFp, hubId);
@@ -2133,7 +2133,7 @@ void HubController::onSearch(const QJsonObject& obj) {
             }
             searchWire_ = true;
             searchWireBody_ = asked;
-            send(MAGIC_HUB_SEARCH, asked);
+            send(Magic::HubSearch, asked);
         });
         return;
     }

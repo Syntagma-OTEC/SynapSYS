@@ -39,7 +39,7 @@ public:
     /** @return What the page is to say. */
     QString description() const;
 
-    /** @return The groups as MAGIC_ROLEMENU_SAVE takes them. */
+    /** @return The groups as Magic::RolemenuSave takes them. */
     QJsonArray groupsJson() const;
 
 private:

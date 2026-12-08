@@ -9,7 +9,7 @@
  * with its state, what waits in its queue, and what can be done about it:
  * pausing, resuming, comparing a key that changed, removing. It asks the
  * server for the list whenever it is shown, after a reconnect, and whenever
- * the server says it changed (MAGIC_PLEXUS_LINKS_CHANGED).
+ * the server says it changed (Magic::PlexusLinksChanged).
  *
  * Wide, the links are a table as the board draws it (PlexusLinks); narrow,
  * each link's columns go onto lines of their own under its name.
@@ -25,6 +25,8 @@
 #include <QSet>
 #include <QStringList>
 #include <QVector>
+
+enum class Magic : quint32;
 
 class ElidedLabel;
 class QDialog;
@@ -56,7 +58,7 @@ public:
     void setAllowed(bool allowed);
 
     /** @brief A Plexus frame from the server: an answer to one of this section's requests, or LINKS_CHANGED. */
-    void onFrame(quint32 magic, const QJsonObject& obj);
+    void onFrame(Magic magic, const QJsonObject& obj);
 
     /** @brief The connection ended: what was asked gets no answer, and the list is asked for again once back. */
     void onConnectionEnded() override;
@@ -92,8 +94,8 @@ public:
     static QString blockedUserShown(const BlockedUser& user);
 
 signals:
-    /** @brief Something to send to the server: one of the MAGIC_PLEXUS_* client frames. */
-    void requestPlexus(quint32 magic, const QJsonObject& body);
+    /** @brief Something to send to the server: one of the Magic::Plexus* client frames. */
+    void requestPlexus(Magic magic, const QJsonObject& body);
 
     /** @brief The count under the title changed; see countText(). */
     void countChanged(const QString& text);
@@ -128,7 +130,7 @@ private:
     void fetch();
 
     /** @brief Sends a request about one link and holds its buttons until the answer. */
-    void sendFor(quint32 magic, const QJsonObject& body);
+    void sendFor(Magic magic, const QJsonObject& body);
 
     /** @brief Checks the Add link fields here first, then asks the server. */
     void add();
@@ -136,7 +138,7 @@ private:
     // --- Answers ---
     void onList(const QJsonObject& obj);
     void onAdded(const QJsonObject& obj);
-    void onActionAnswered(quint32 magic, const QJsonObject& obj);
+    void onActionAnswered(Magic magic, const QJsonObject& obj);
 
     /** @return What the server's error code means, for a notice. */
     QString errorText(const QString& code) const;

@@ -137,7 +137,7 @@ TemplateImportController::TemplateImportController(MessageController* messageCon
 }
 
 void TemplateImportController::requestState() {
-    send(MAGIC_TEMPLATE_STATE, QJsonObject());
+    send(Magic::TemplateState, QJsonObject());
 }
 
 void TemplateImportController::importPlan(const templates::Draft& draft, const tmpl::Plan& plan) {
@@ -159,18 +159,18 @@ void TemplateImportController::importPlan(const templates::Draft& draft, const t
 
     draft_ = draft;
     busy_ = true;
-    socketManager_->sendSecureRequest(MAGIC_TEMPLATE_IMPORT, body);
+    socketManager_->sendSecureRequest(Magic::TemplateImport, body);
 }
 
-void TemplateImportController::handleFrame(quint32 magic, const QJsonObject& obj) {
+void TemplateImportController::handleFrame(Magic magic, const QJsonObject& obj) {
     const bool ok = obj["status"].toString() == QLatin1String("success");
 
-    if (magic == MAGIC_TEMPLATE_STATE_RESPONSE) {
+    if (magic == Magic::TemplateStateResponse) {
         if (ok) emit stateReceived(obj["replaceAllowed"].toBool());
         return;
     }
 
-    if (magic != MAGIC_TEMPLATE_IMPORT_RESPONSE || !busy_) return;
+    if (magic != Magic::TemplateImportResponse || !busy_) return;
 
     if (!ok) {
         busy_ = false;
@@ -244,7 +244,7 @@ void TemplateImportController::settleNext() {
 
     awaitingSave_ = true;
     // Templates carry no question and answer mode: a forum starts as a plain one.
-    send(MAGIC_FORUM_SETTINGS_SAVE, QJsonObject{ {"channelId", next.channelId}, {"content", sealed}, {"tagIds", ids}, {"qa", false} });
+    send(Magic::ForumSettingsSave, QJsonObject{ {"channelId", next.channelId}, {"content", sealed}, {"tagIds", ids}, {"qa", false} });
 }
 
 void TemplateImportController::onForumSaved(bool ok) {
@@ -300,7 +300,7 @@ bool TemplateImportController::importRolesPages() {
         const QString id = roles.value(role.nativeRef);
         if (!role.include || !role.selfAssignable || id.isEmpty()) continue;
         picksWaiting_.insert(id);
-        send(MAGIC_ROLE_MANAGE, QJsonObject{ {"action", "update"}, {"roleId", id}, {"selfAssignable", true} });
+        send(Magic::RoleManage, QJsonObject{ {"action", "update"}, {"roleId", id}, {"selfAssignable", true} });
     }
 
     if (picksWaiting_.isEmpty() || !socketManager_->isConnected()) {
@@ -325,7 +325,7 @@ void TemplateImportController::saveNextRolesPage() {
     request["channelId"] = pendingPages_.first().channelId;
     pageWaiting_ = true;
     pageWait_->start();
-    send(MAGIC_ROLEMENU_SAVE, request);
+    send(Magic::RolemenuSave, request);
 }
 
 void TemplateImportController::finishRolesPages() {
@@ -438,8 +438,8 @@ void TemplateImportController::exportTemplate(const templates::ServerShape& shap
         return;
     }
 
-    for (const QString& id : std::as_const(exportForums_)) send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", id} });
-    for (const QString& id : std::as_const(exportRolePages_)) send(MAGIC_ROLEMENU_GET, QJsonObject{ {"channelId", id} });
+    for (const QString& id : std::as_const(exportForums_)) send(Magic::ForumSettingsGet, QJsonObject{ {"channelId", id} });
+    for (const QString& id : std::as_const(exportRolePages_)) send(Magic::RolemenuGet, QJsonObject{ {"channelId", id} });
     exportWait_->start();
 }
 
@@ -559,7 +559,7 @@ void TemplateImportController::writeExport() {
     emit exported(path);
 }
 
-void TemplateImportController::send(quint32 magic, const QJsonObject& request) {
+void TemplateImportController::send(Magic magic, const QJsonObject& request) {
     if (!socketManager_->isConnected()) return;
     socketManager_->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }

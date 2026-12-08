@@ -13,6 +13,8 @@
 #include <QSet>
 #include <QTimer>
 
+enum class Magic : quint32;
+
 namespace synapsys::controller { class MessageController; }
 
 namespace synapsys::network {
@@ -25,7 +27,7 @@ namespace synapsys::network {
         explicit MailboxAcks(SocketManager& socket) : socket_(socket) {}
 
         /** @brief Hands a queued frame to @p messages under its mailbox mark and counts it as handled; a row seen already is skipped. */
-        void handle(quint32 magic, const QByteArray& body, controller::MessageController& messages);
+        void handle(Magic magic, const QByteArray& body, controller::MessageController& messages);
 
         /** @brief Keeps the frame being handled (one waiting for the user) from being acknowledged until release(). @return Its token; 0 for no mailbox. */
         quint64 hold();
@@ -63,7 +65,7 @@ namespace synapsys::network {
         };
 
         /** @return The row a frame came from, read from its body; id 0 if it came from none or says so wrongly. */
-        static Mark markOf(quint32 magic, const QByteArray& body);
+        static Mark markOf(Magic magic, const QByteArray& body);
 
         /** @brief A token's mark: the top bit is the table. */
         static Mark markOf(quint64 token);

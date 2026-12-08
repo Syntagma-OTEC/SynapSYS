@@ -3,7 +3,7 @@
  * @brief The servers this server links with, as this device last heard them (Plexus).
  * @author SashexSRB
  *
- * Filled from MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: each linked server's
+ * Filled from Magic::PlexusPeersFetchResponse: each linked server's
  * identity key (pinned by the operator by its fingerprint), its alias here,
  * whether its link is up and carries DMs. A remote person's store key names
  * their server only by its tag (PeerRef.h), so this is where the tag turns

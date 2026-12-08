@@ -72,7 +72,7 @@ private slots:
     }
 
     void aReceivedMessageReadsBack() {
-        const auto in = dmwire::parseIncoming(frame(dev('a')), MAGIC_DM_MESSAGE_RECEIVE);
+        const auto in = dmwire::parseIncoming(frame(dev('a')), Magic::DmMessageReceive);
         QVERIFY(in);
         QVERIFY(!in->sentCopy);
         QCOMPARE(in->fromUserId, QStringLiteral("9"));
@@ -86,24 +86,24 @@ private slots:
     void aSentCopyNamesWhomItWentTo() {
         QJsonObject f = frame(dev('a'));
         f.remove("fromUserId");
-        QVERIFY(!dmwire::parseIncoming(f, MAGIC_DM_MESSAGE_SENT_COPY));
+        QVERIFY(!dmwire::parseIncoming(f, Magic::DmMessageSentCopy));
         f["toUserId"] = QStringLiteral("5");
-        auto in = dmwire::parseIncoming(f, MAGIC_DM_MESSAGE_SENT_COPY);
+        auto in = dmwire::parseIncoming(f, Magic::DmMessageSentCopy);
         QVERIFY(in);
         QVERIFY(in->sentCopy);
         QCOMPARE(in->toUserId, QStringLiteral("5"));
 
         f["edit"] = QStringLiteral("m1");
-        in = dmwire::parseIncoming(f, MAGIC_DM_MESSAGE_SENT_COPY);
+        in = dmwire::parseIncoming(f, Magic::DmMessageSentCopy);
         QVERIFY(in);
         QCOMPARE(in->editOf, QStringLiteral("m1"));
     }
 
     void anEditNeedsItsMessage() {
         QJsonObject f = frame(dev('a'));
-        QVERIFY(!dmwire::parseIncoming(f, MAGIC_DM_MESSAGE_EDIT_RECEIVE));
+        QVERIFY(!dmwire::parseIncoming(f, Magic::DmMessageEditReceive));
         f["messageId"] = QStringLiteral("m9");
-        const auto in = dmwire::parseIncoming(f, MAGIC_DM_MESSAGE_EDIT_RECEIVE);
+        const auto in = dmwire::parseIncoming(f, Magic::DmMessageEditReceive);
         QVERIFY(in);
         QCOMPARE(in->editOf, QStringLiteral("m9"));
     }
@@ -113,7 +113,7 @@ private slots:
         const auto broken = [&](auto change) {
             QJsonObject f = good;
             change(f);
-            return !dmwire::parseIncoming(f, MAGIC_DM_MESSAGE_RECEIVE).has_value();
+            return !dmwire::parseIncoming(f, Magic::DmMessageReceive).has_value();
         };
         QVERIFY(broken([](QJsonObject& f) { f["fromDeviceId"] = QStringLiteral("ABC"); }));
         QVERIFY(broken([](QJsonObject& f) { f["fromUserId"] = QStringLiteral("0"); }));
@@ -375,7 +375,7 @@ private slots:
         QCOMPARE(mark.userField, QStringLiteral("fromUserId"));
         QVERIFY(dmwire::normalize(in, tag(), mark.userField));
         QCOMPARE(in["fromUserId"].toString(), QStringLiteral("r") + tag() + QStringLiteral("-9"));
-        const auto parsed = dmwire::parseIncoming(in, MAGIC_DM_MESSAGE_RECEIVE);
+        const auto parsed = dmwire::parseIncoming(in, Magic::DmMessageReceive);
         QVERIFY(parsed);
         QCOMPARE(parsed->fromUserId, QStringLiteral("r") + tag() + QStringLiteral("-9"));
 

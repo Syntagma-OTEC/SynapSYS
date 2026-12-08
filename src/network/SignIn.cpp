@@ -71,8 +71,8 @@ bool SignIn::afterHandshake(PostHandshakeAction action) {
             if (!pendingResumeToken_.isEmpty()) {
                 // Remembered, or a retry, on a server that hands out tokens:
                 // no password and no credential, and nothing to derive.
-                socket_.awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
-                socket_.sendSecureRequest(MAGIC_LOGIN_RESUME,
+                socket_.awaitedAnswers_.insert(Magic::LoginResponse);
+                socket_.sendSecureRequest(Magic::LoginResume,
                                           QJsonDocument(QJsonObject{{"token", pendingResumeToken_}}).toJson(QJsonDocument::Compact));
                 wipeOwned(pendingResumeToken_);
                 return true;
@@ -96,8 +96,8 @@ bool SignIn::afterHandshake(PostHandshakeAction action) {
 
         case PostHandshakeAction::SeedPhraseRecovery: {
             awaitingRecoveryChallenge_ = !pendingRecoveryPhrase.isEmpty();
-            socket_.awaitedAnswers_.insert(MAGIC_RECOVERY_RESPONSE);
-            socket_.sendSecureRequest(MAGIC_RECOVERY_REQUEST,
+            socket_.awaitedAnswers_.insert(Magic::RecoveryResponse);
+            socket_.sendSecureRequest(Magic::RecoveryRequest,
                                       QJsonDocument(QJsonObject{ { "accountId", pendingRecoveryAccountId } }).toJson(QJsonDocument::Compact));
             return true;
         }
@@ -245,7 +245,7 @@ void SignIn::askLoginSalt() {
     ask["username"] = pendingUsername;
     const auth::LoginHints hints = auth::LoginHints::load(socket_.currentServerIdentityKey(), pendingUsername);
     if (!hints.device.isEmpty()) ask["device"] = hints.device;
-    socket_.sendSecureRequest(MAGIC_LOGIN_SALT, QJsonDocument(ask).toJson(QJsonDocument::Compact));
+    socket_.sendSecureRequest(Magic::LoginSalt, QJsonDocument(ask).toJson(QJsonDocument::Compact));
 }
 
 void SignIn::onLoginSalt(const QByteArray& plain) {
@@ -255,7 +255,7 @@ void SignIn::onLoginSalt(const QByteArray& plain) {
         wipeOwned(pendingPassword_);
         QJsonObject err;
         err["error"] = code;
-        socket_.queueFrame(MAGIC_LOGIN_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
+        socket_.queueFrame(Magic::LoginResponse, QJsonDocument(err).toJson(QJsonDocument::Compact));
     };
 
     if ((pendingPassword_.isEmpty() && pendingCredential_.isEmpty()) || pendingUsername.isEmpty()) { wipeOwned(pendingPassword_); return; }
@@ -306,7 +306,7 @@ void SignIn::onLoginSalt(const QByteArray& plain) {
         if (pendingCredential_.isEmpty()) {
             QJsonObject err;
             err["error"] = QStringLiteral("SERVER_ERROR");
-            socket_.queueFrame(MAGIC_LOGIN_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
+            socket_.queueFrame(Magic::LoginResponse, QJsonDocument(err).toJson(QJsonDocument::Compact));
             return;
         }
 
@@ -323,8 +323,8 @@ void SignIn::onLoginSalt(const QByteArray& plain) {
         socket_.account_.addFirstLoginCode(login);
         // A retry after a proof of work is still the login the password was typed for.
         pendingByPassword_ = pendingByPassword_ || typed;
-        socket_.awaitedAnswers_.insert(MAGIC_LOGIN_RESPONSE);
-        socket_.sendSecureRequest(MAGIC_LOGIN, QJsonDocument(login).toJson(QJsonDocument::Compact));
+        socket_.awaitedAnswers_.insert(Magic::LoginResponse);
+        socket_.sendSecureRequest(Magic::Login, QJsonDocument(login).toJson(QJsonDocument::Compact));
     });
     watcher->setFuture(QtConcurrent::run([secret, salt, identity, legacy = !hints.modern, challenge, bits] {
         Derived out;
@@ -374,11 +374,11 @@ void SignIn::prepareBackupCodeRecovery() {
 
         // Not a code at all: refused here, as the server would refuse it.
         if (p.notACode) {
-            socket_.queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
+            socket_.queueFrame(Magic::BackupRecoveryResponse, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
             return;
         }
         if (!p.ok) {
-            socket_.queueFrame(MAGIC_BACKUP_RECOVERY_RESPONSE, QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"));
+            socket_.queueFrame(Magic::BackupRecoveryResponse, QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"));
             return;
         }
 
@@ -388,8 +388,8 @@ void SignIn::prepareBackupCodeRecovery() {
         obj["verifier"]    = p.verifier;
         obj["newPassword"] = p.newCredential;
         obj["newSalt"]     = p.newSalt;
-        socket_.awaitedAnswers_.insert(MAGIC_BACKUP_RECOVERY_RESPONSE);
-        socket_.sendSecureRequest(MAGIC_BACKUP_RECOVERY, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        socket_.awaitedAnswers_.insert(Magic::BackupRecoveryResponse);
+        socket_.sendSecureRequest(Magic::BackupRecovery, QJsonDocument(obj).toJson(QJsonDocument::Compact));
         wipeOwned(p.newCredential);
     });
     watcher->setFuture(QtConcurrent::run([code, newPassword, identity] {
@@ -449,7 +449,7 @@ void SignIn::answerRecoveryChallenge(const QJsonObject& challengeObj) {
         if (!done.ok) {
             QJsonObject err;
             err["error"] = QStringLiteral("SERVER_ERROR");
-            socket_.queueFrame(MAGIC_RECOVERY_RESPONSE, QJsonDocument(err).toJson(QJsonDocument::Compact));
+            socket_.queueFrame(Magic::RecoveryResponse, QJsonDocument(err).toJson(QJsonDocument::Compact));
             return;
         }
 
@@ -458,8 +458,8 @@ void SignIn::answerRecoveryChallenge(const QJsonObject& challengeObj) {
         verify["signature"]   = QString::fromLatin1(done.signature.toHex());
         verify["newPassword"] = done.newCredential;
         verify["newSalt"]     = done.newSalt;
-        socket_.awaitedAnswers_.insert(MAGIC_RECOVERY_RESPONSE);
-        socket_.sendSecureRequest(MAGIC_RECOVERY_VERIFY, QJsonDocument(verify).toJson(QJsonDocument::Compact));
+        socket_.awaitedAnswers_.insert(Magic::RecoveryResponse);
+        socket_.sendSecureRequest(Magic::RecoveryVerify, QJsonDocument(verify).toJson(QJsonDocument::Compact));
         wipeOwned(done.newCredential);
     });
     watcher->setFuture(QtConcurrent::run([phrase, newPassword, accountId, challenge, salt, identity] {
@@ -533,7 +533,7 @@ bool SignIn::acceptRegisteredAccount(const QByteArray& plain) {
         QJsonObject refusal;
         refusal["status"] = QStringLiteral("error");
         refusal["error"] = code;
-        socket_.queueFrame(MAGIC_REGISTER_RESPONSE, QJsonDocument(refusal).toJson(QJsonDocument::Compact));
+        socket_.queueFrame(Magic::RegisterResponse, QJsonDocument(refusal).toJson(QJsonDocument::Compact));
         return false;
     };
 
@@ -563,7 +563,7 @@ bool SignIn::refuseLoginAccount(const QString& code) {
     QJsonObject refusal;
     refusal["status"] = QStringLiteral("error");
     refusal["error"] = code;
-    socket_.queueFrame(MAGIC_LOGIN_RESPONSE, QJsonDocument(refusal).toJson(QJsonDocument::Compact));
+    socket_.queueFrame(Magic::LoginResponse, QJsonDocument(refusal).toJson(QJsonDocument::Compact));
     return false;
 }
 
@@ -662,7 +662,7 @@ void SignIn::sendRegister(const QString& username, const QString& password) {
 
         if (!p.ok) {
             forget();
-            messages_->processMessage("ERROR: Crypto init failed", MAGIC_ERROR);
+            messages_->processMessage("ERROR: Crypto init failed", Magic::Error);
             return;
         }
 
@@ -682,8 +682,8 @@ void SignIn::sendRegister(const QString& username, const QString& password) {
         obj["recoveryKey"]  = QString::fromLatin1(p.recoveryKey.toHex());
         obj["recoverySalt"] = QString::fromLatin1(p.recoverySalt.toHex());
         obj["inviteCode"]   = pendingInviteCode;
-        socket_.awaitedAnswers_.insert(MAGIC_REGISTER_RESPONSE);
-        socket_.sendSecureRequest(MAGIC_REGISTER, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        socket_.awaitedAnswers_.insert(Magic::RegisterResponse);
+        socket_.sendSecureRequest(Magic::Register, QJsonDocument(obj).toJson(QJsonDocument::Compact));
         forget();
     });
 

@@ -171,7 +171,7 @@ namespace synapsys::controller {
             const network::keylog::SignedHead& newer() const { return held.size < other.size ? other : held; }
         };
 
-        void onKeyLogFrame(quint32 magic, const QJsonObject& obj);
+        void onKeyLogFrame(Magic magic, const QJsonObject& obj);
         void onHeadSeen(const QJsonObject& sth);
         void onConnectionNamed();
         void enqueue(const Ask& ask);

@@ -74,8 +74,8 @@ HomePinSource::HomePinSource(const ControllerContext& wiring, const ChannelSourc
 
     // Asked too often for the moment: the open list asks for the page it waits for, once it may.
     connect(w_.messages, &MessageController::requestRefusedForNow, this,
-            [this](quint32 responseMagic, const QString& channelId, int retryAfterSeconds) {
-        if (responseMagic != MAGIC_PIN_LIST_RESPONSE || channelId != channel_) return;
+            [this](Magic responseMagic, const QString& channelId, int retryAfterSeconds) {
+        if (responseMagic != Magic::PinListResponse || channelId != channel_) return;
         QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this] {
             if (!open_) return;
             if (std::exchange(pageAsked_, false)) loadMore();
@@ -105,7 +105,7 @@ void HomePinSource::open(const QString& words) {
 
     // Answers to a search asked before are no longer wanted.
     searchRequest_ = 0;
-    w_.socket->sendSecureRequest(MAGIC_PIN_LIST, QJsonDocument(QJsonObject{ {"channelId", channel_} }).toJson(QJsonDocument::Compact));
+    w_.socket->sendSecureRequest(Magic::PinList, QJsonDocument(QJsonObject{ {"channelId", channel_} }).toJson(QJsonDocument::Compact));
 }
 
 void HomePinSource::loadMore() {
@@ -117,7 +117,7 @@ void HomePinSource::loadMore() {
 
     if (pageAsked_ || !nextAt_.isValid() || nextId_.isEmpty()) return;
     pageAsked_ = true;
-    w_.socket->sendSecureRequest(MAGIC_PIN_LIST, QJsonDocument(QJsonObject{
+    w_.socket->sendSecureRequest(Magic::PinList, QJsonDocument(QJsonObject{
         {"channelId", channel_},
         {"beforeAt", nextAt_.toUTC().toString(Qt::ISODateWithMs)},
         {"beforeId", nextId_},
@@ -126,7 +126,7 @@ void HomePinSource::loadMore() {
 
 MessageSource::Outcome HomePinSource::setPinned(const QString& messageId, bool pin) {
     if (!w_.socket->isConnected()) return {};
-    w_.socket->sendSecureRequest(MAGIC_PIN_SET,
+    w_.socket->sendSecureRequest(Magic::PinSet,
         QJsonDocument(QJsonObject{ {"messageId", messageId}, {"pinned", pin} }).toJson(QJsonDocument::Compact));
     return {};
 }
@@ -149,7 +149,7 @@ void HomePinSource::requestSearch(const QString& olderThan) {
     };
     if (!olderThan.isEmpty()) req["olderThan"] = olderThan;
     searchAppends_ = !olderThan.isEmpty();
-    w_.socket->sendSecureRequest(MAGIC_SEARCH, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    w_.socket->sendSecureRequest(Magic::Search, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 void HomePinSource::onSearchAnswer(const QJsonObject& answer) {

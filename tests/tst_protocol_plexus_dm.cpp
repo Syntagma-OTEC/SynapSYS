@@ -43,8 +43,8 @@ namespace keylog = synapsys::network::keylog;
 
 namespace {
     /** @brief The test hook that sets the life of DM items on a server (server PlexusDmHandler.h). */
-    constexpr quint32 kTestDmTtl = 0x001C00F2;
-    constexpr quint32 kTestDmTtlResponse = 0x101C00F2;
+    constexpr Magic kTestDmTtl = static_cast<Magic>(0x001C00F2);
+    constexpr Magic kTestDmTtlResponse = static_cast<Magic>(0x101C00F2);
 
     using Account = DmSide::Account;
 }
@@ -87,7 +87,7 @@ private:
 
     static QJsonObject page(ProtocolClient& c) {
         c.forget();
-        return ask(c, MAGIC_PLEXUS_LINKS_FETCH, MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, {}).payload;
+        return ask(c, Magic::PlexusLinksFetch, Magic::PlexusLinksFetchResponse, {}).payload;
     }
 
     static QJsonObject linkNamed(const QJsonObject& p, const QString& alias) {
@@ -111,13 +111,13 @@ private:
 
     static Frame add(ProtocolClient& c, const QString& alias, const QString& address, const QString& fingerprint) {
         c.forget();
-        return ask(c, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE, { {"alias", alias}, {"address", address}, {"fingerprint", fingerprint} });
+        return ask(c, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse, { {"alias", alias}, {"address", address}, {"fingerprint", fingerprint} });
     }
 
     static QString hexOf(const QString& formatted) { return QString(formatted).remove(QLatin1Char(':')).toLower(); }
 
     /** @brief Waits for a frame of @p magic that @p wanted accepts; others of that magic are let go. */
-    static bool awaitWhere(ProtocolClient& c, quint32 magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
+    static bool awaitWhere(ProtocolClient& c, Magic magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
                            int timeoutMs = 12000) {
         QElapsedTimer clock;
         clock.start();
@@ -133,7 +133,7 @@ private:
     }
 
     /** @brief How many frames of @p magic that @p wanted accepts come in the next @p quietMs. */
-    static int countWhere(ProtocolClient& c, quint32 magic, const std::function<bool(const QJsonObject&)>& wanted, int quietMs) {
+    static int countWhere(ProtocolClient& c, Magic magic, const std::function<bool(const QJsonObject&)>& wanted, int quietMs) {
         int n = 0;
         for (const Frame& f : c.collect(quietMs))
             if (f.magic == magic && wanted(f.payload)) ++n;
@@ -141,7 +141,7 @@ private:
     }
 
     static QJsonArray peers(ProtocolClient& c) {
-        return ask(c, MAGIC_PLEXUS_PEERS_FETCH, MAGIC_PLEXUS_PEERS_FETCH_RESPONSE, {}).payload.value("servers").toArray();
+        return ask(c, Magic::PlexusPeersFetch, Magic::PlexusPeersFetchResponse, {}).payload.value("servers").toArray();
     }
 
     static QJsonObject peerNamed(ProtocolClient& c, const QString& alias) {
@@ -165,7 +165,7 @@ private:
     }
 
     static Frame lookup(ProtocolClient& c, const QString& server, const QString& name, qint64 knownSize = 0) {
-        return ask(c, MAGIC_PLEXUS_DM_LOOKUP, MAGIC_PLEXUS_DM_LOOKUP_RESPONSE, { {"server", server}, {"name", name}, {"knownSize", knownSize} });
+        return ask(c, Magic::PlexusDmLookup, Magic::PlexusDmLookupResponse, { {"server", server}, {"name", name}, {"knownSize", knownSize} });
     }
 
     static QJsonObject minus(QJsonObject o, const QStringList& keys) {
@@ -200,14 +200,14 @@ private:
     /** @brief Runs alice's request (from @p a) to bob (@p b) and bob's acceptance; true once alice heard it. */
     bool establish(ProtocolClient& a, const Account& alice, ProtocolClient& b, const Account& bob, const QString& aliceServer,
                    const QString& bobServer) {
-        a.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(bobServer, bob.userId, b.deviceId, false));
+        a.send(Magic::DmRequest, DmSide::remoteRequest(bobServer, bob.userId, b.deviceId, false));
         Frame f;
-        if (!awaitWhere(b, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == alice.userId; }, &f)) {
+        if (!awaitWhere(b, Magic::DmRequest, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == alice.userId; }, &f)) {
             qWarning() << "establish: no request reached the other side";
             return false;
         }
-        b.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", aliceServer}, {"toUserId", alice.userId}, {"toDeviceId", a.deviceId} });
-        if (!awaitWhere(a, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == bob.userId; }, &f)) {
+        b.send(Magic::DmRequestAccept, { {"toServer", aliceServer}, {"toUserId", alice.userId}, {"toDeviceId", a.deviceId} });
+        if (!awaitWhere(a, Magic::DmRequestAccept, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == bob.userId; }, &f)) {
             qWarning() << "establish: no acceptance came back";
             return false;
         }
@@ -334,15 +334,15 @@ private slots:
 
         // The operator pauses the link: every member is told, and sees it down; resumed, up again.
         a0.forget();
-        QVERIFY(ask(*adminA_, MAGIC_PLEXUS_LINK_PAUSE, MAGIC_PLEXUS_LINK_PAUSE_RESPONSE, { {"alias", "kestrel"}, {"paused", true} }).status == 0);
-        QVERIFY2(a0.await(MAGIC_PLEXUS_PEERS_CHANGED, nullptr, 8000), "a member was not told the linked servers changed");
+        QVERIFY(ask(*adminA_, Magic::PlexusLinkPause, Magic::PlexusLinkPauseResponse, { {"alias", "kestrel"}, {"paused", true} }).status == 0);
+        QVERIFY2(a0.await(Magic::PlexusPeersChanged, nullptr, 8000), "a member was not told the linked servers changed");
         QVERIFY(!peerNamed(a0, QStringLiteral("kestrel")).value("up").toBool());
         QCOMPARE(lookup(a0, hexB_, QStringLiteral("anyone")).payload.value("status").toString(), QStringLiteral("unreachable"));
 
         a0.forget();
-        QVERIFY(ask(*adminA_, MAGIC_PLEXUS_LINK_PAUSE, MAGIC_PLEXUS_LINK_PAUSE_RESPONSE, { {"alias", "kestrel"}, {"paused", false} }).status == 0);
+        QVERIFY(ask(*adminA_, Magic::PlexusLinkPause, Magic::PlexusLinkPauseResponse, { {"alias", "kestrel"}, {"paused", false} }).status == 0);
         QVERIFY(waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up")));
-        QVERIFY(a0.await(MAGIC_PLEXUS_PEERS_CHANGED, nullptr, 8000));
+        QVERIFY(a0.await(Magic::PlexusPeersChanged, nullptr, 8000));
         QVERIFY(waitPeer(a0, QStringLiteral("kestrel"), [](const QJsonObject& p) { return p.value("up").toBool(); }));
 
         // A server A has no link with is not linked, whoever links with both.
@@ -365,15 +365,15 @@ private slots:
         {
             ProtocolClient s0;
             QVERIFY2(sideB_->connect(s0, shy, 0, &why), qPrintable(why));
-            const Frame set = ask(s0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"mode", "off"} });
+            const Frame set = ask(s0, Magic::PlexusRequestsSet, Magic::PlexusRequestsSetResponse, { {"mode", "off"} });
             QVERIFY2(set.status == 0, qPrintable(describe(set.payload)));
             QCOMPARE(set.payload.value("mode").toString(), QStringLiteral("off"));
             QCOMPARE(set.payload.value("profile").toString(), QStringLiteral("everyone"));
-            const Frame profile = ask(s0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"profile", "nobody"} });
+            const Frame profile = ask(s0, Magic::PlexusRequestsSet, Magic::PlexusRequestsSetResponse, { {"profile", "nobody"} });
             QVERIFY2(profile.status == 0, qPrintable(describe(profile.payload)));
             QCOMPARE(profile.payload.value("mode").toString(), QStringLiteral("off"));
             QCOMPARE(profile.payload.value("profile").toString(), QStringLiteral("nobody"));
-            QCOMPARE(ask(s0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"profile", "friends"} }).payload.value("error").toString(),
+            QCOMPARE(ask(s0, Magic::PlexusRequestsSet, Magic::PlexusRequestsSetResponse, { {"profile", "friends"} }).payload.value("error").toString(),
                      QStringLiteral("INVALID_FORMAT"));
         }
         {
@@ -470,13 +470,13 @@ private slots:
         }
 
         // The head A holds of B, asked for by a member: B's own signature on it.
-        const Frame held = ask(a0, MAGIC_KEYLOG_HEAD, MAGIC_KEYLOG_HEAD_RESPONSE, { {"server", hexB_} });
+        const Frame held = ask(a0, Magic::KeylogHead, Magic::KeylogHeadResponse, { {"server", hexB_} });
         QVERIFY2(held.status == 0, qPrintable(describe(held.payload)));
         QVERIFY(headSigned(keyB_, held.payload.value("sth").toObject()));
         QCOMPARE(held.payload.value("server").toString(), hexB_);
 
         // And a consistency proof between two of B's heads, through A.
-        const Frame proof = ask(a0, MAGIC_KEYLOG_CONSISTENCY, MAGIC_KEYLOG_CONSISTENCY_RESPONSE,
+        const Frame proof = ask(a0, Magic::KeylogConsistency, Magic::KeylogConsistencyResponse,
                                 { {"server", hexB_}, {"from", known}, {"to", h2.value("size").toInteger()} });
         QVERIFY2(proof.status == 0, qPrintable(describe(proof.payload)));
         QVERIFY(keylog::verifyConsistency(static_cast<uint64_t>(known), static_cast<uint64_t>(h2.value("size").toInteger()), root1, root2,
@@ -491,9 +491,9 @@ private slots:
         QVERIFY2(sideA_->connect(a0, alice_, 0, &why), qPrintable(why));
 
         // Alice and bob have no conversation: nothing by id, the same as for an id nobody has.
-        for (const auto& [magic, answer] : { std::make_pair(MAGIC_PREKEY_BUNDLE_REQUEST, MAGIC_PREKEY_BUNDLE_RESPONSE),
-                                             std::make_pair(MAGIC_DM_IDENTITY_REQUEST, MAGIC_DM_IDENTITY_RESPONSE),
-                                             std::make_pair(MAGIC_DEVICE_LIST_FETCH, MAGIC_DEVICE_LIST_FETCH_RESPONSE) }) {
+        for (const auto& [magic, answer] : { std::make_pair(Magic::PrekeyBundleRequest, Magic::PrekeyBundleResponse),
+                                             std::make_pair(Magic::DmIdentityRequest, Magic::DmIdentityResponse),
+                                             std::make_pair(Magic::DeviceListFetch, Magic::DeviceListFetchResponse) }) {
             const Frame known = ask(a0, magic, answer, { {"server", hexB_}, {"userId", bob_.userId} });
             const Frame unknown = ask(a0, magic, answer, { {"server", hexB_}, {"userId", QStringLiteral("987654321987")} });
             QCOMPARE(known.status, quint8(1));
@@ -503,7 +503,7 @@ private slots:
         }
 
         // A frame naming a server where the frame says none goes: refused as malformed, never read as local.
-        const Frame both = ask(a0, MAGIC_PREKEY_BUNDLE_REQUEST, MAGIC_PREKEY_BUNDLE_RESPONSE,
+        const Frame both = ask(a0, Magic::PrekeyBundleRequest, Magic::PrekeyBundleResponse,
                                { {"server", hexB_}, {"toServer", hexB_}, {"userId", bob_.userId} });
         QCOMPARE(both.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
     }
@@ -522,12 +522,12 @@ private slots:
         // The request to each of bob's devices carries the first message, keyed to all of them and to alice's other device.
         QString firstId;
         const QJsonObject first = DmSide::firstMessage(alice_, a0.deviceId, bob_, QStringLiteral("Zmlyc3Q="), &firstId);
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, bob_.userId, b0.deviceId, false, first));
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, bob_.userId, b1.deviceId, false, first));
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, bob_.userId, b0.deviceId, false, first));
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, bob_.userId, b1.deviceId, false, first));
 
         for (ProtocolClient* b : { &b0, &b1 }) {
             Frame f;
-            QVERIFY2(awaitWhere(*b, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == alice_.userId; }, &f),
+            QVERIFY2(awaitWhere(*b, Magic::DmRequest, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == alice_.userId; }, &f),
                      "a device of bob got no request");
             QCOMPARE(f.payload.value("fromServer").toString(), hexA_);
             QCOMPARE(f.payload.value("alias").toString(), QStringLiteral("syntagma"));
@@ -541,12 +541,12 @@ private slots:
 
         // Alice's other device has its copy, once; the sending device hears it was delivered.
         Frame copy;
-        QVERIFY(awaitWhere(a1, MAGIC_DM_MESSAGE_SENT_COPY, [&](const QJsonObject& o) { return o.value("sendId").toString() == firstId; }, &copy));
+        QVERIFY(awaitWhere(a1, Magic::DmMessageSentCopy, [&](const QJsonObject& o) { return o.value("sendId").toString() == firstId; }, &copy));
         QCOMPARE(copy.payload.value("toServer").toString(), hexB_);
         QCOMPARE(copy.payload.value("toUserId").toString(), bob_.userId);
-        QCOMPARE(countWhere(a1, MAGIC_DM_MESSAGE_SENT_COPY, [&](const QJsonObject& o) { return o.value("sendId").toString() == firstId; }, 1000), 0);
+        QCOMPARE(countWhere(a1, Magic::DmMessageSentCopy, [&](const QJsonObject& o) { return o.value("sendId").toString() == firstId; }, 1000), 0);
         Frame status;
-        QVERIFY2(awaitWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) { return o.value("sendId").toString() == firstId; }, &status),
+        QVERIFY2(awaitWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) { return o.value("sendId").toString() == firstId; }, &status),
                  "no delivered status for the first message");
         QCOMPARE(status.payload.value("state").toString(), QStringLiteral("delivered"));
         QCOMPARE(status.payload.value("toServer").toString(), hexB_);
@@ -555,18 +555,18 @@ private slots:
         // Before bob accepts, nothing more goes.
         QString early;
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("ZWFybHk="), &early));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("ZWFybHk="), &early));
         Frame refused;
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &refused));
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &refused));
         QCOMPARE(refused.status, quint8(1));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
         QCOMPARE(refused.payload.value("sendId").toString(), early);
         QCOMPARE(refused.payload.value("toServer").toString(), hexB_);
 
         // Bob accepts on one device.
-        b0.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", alice_.userId}, {"toDeviceId", a0.deviceId} });
+        b0.send(Magic::DmRequestAccept, { {"toServer", hexA_}, {"toUserId", alice_.userId}, {"toDeviceId", a0.deviceId} });
         Frame accepted;
-        QVERIFY2(awaitWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == bob_.userId; },
+        QVERIFY2(awaitWhere(a0, Magic::DmRequestAccept, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == bob_.userId; },
                             &accepted), "alice was not told bob accepted");
         QCOMPARE(accepted.payload.value("fromServer").toString(), hexB_);
         QCOMPARE(accepted.payload.value("alias").toString(), QStringLiteral("kestrel"));
@@ -575,70 +575,70 @@ private slots:
         // Alice to bob: answered queued at once, then both of bob's devices, alice's copy, and delivered.
         QString m1;
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("bTE="), &m1));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("bTE="), &m1));
         Frame queued;
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued));
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &queued));
         QVERIFY2(queued.status == 0, qPrintable(describe(queued.payload)));
         QVERIFY(queued.payload.value("queued").toBool());
         QCOMPARE(queued.payload.value("sendId").toString(), m1);
         for (ProtocolClient* b : { &b0, &b1 }) {
             Frame got;
-            QVERIFY2(awaitWhere(*b, MAGIC_DM_MESSAGE_RECEIVE, [&](const QJsonObject& o) { return o.value("sendId").toString() == m1; }, &got),
+            QVERIFY2(awaitWhere(*b, Magic::DmMessageReceive, [&](const QJsonObject& o) { return o.value("sendId").toString() == m1; }, &got),
                      "a device of bob did not get the message");
             QCOMPARE(got.payload.value("fromServer").toString(), hexA_);
             QCOMPARE(got.payload.value("fromUserId").toString(), alice_.userId);
             QCOMPARE(got.payload.value("body").toObject().value("ciphertext").toString(), QStringLiteral("bTE="));
             QCOMPARE(got.payload.value("key").toObject().value("deviceId").toString(), b->deviceId);
         }
-        QVERIFY(awaitWhere(a1, MAGIC_DM_MESSAGE_SENT_COPY, [&](const QJsonObject& o) { return o.value("sendId").toString() == m1; }, nullptr));
-        QVERIFY(awaitWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) {
+        QVERIFY(awaitWhere(a1, Magic::DmMessageSentCopy, [&](const QJsonObject& o) { return o.value("sendId").toString() == m1; }, nullptr));
+        QVERIFY(awaitWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) {
             return o.value("sendId").toString() == m1 && o.value("state").toString() == QLatin1String("delivered");
         }, nullptr));
 
         // Bob to alice, the other way.
         QString m2;
         b0.forget();
-        b0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(bob_, b0.deviceId, hexA_, alice_, QStringLiteral("bTI="), &m2));
-        QVERIFY(b0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued) && queued.status == 0);
+        b0.send(Magic::DmMessageSend, DmSide::remoteMessage(bob_, b0.deviceId, hexA_, alice_, QStringLiteral("bTI="), &m2));
+        QVERIFY(b0.await(Magic::DmMessageSendResponse, &queued) && queued.status == 0);
         for (ProtocolClient* a : { &a0, &a1 }) {
             Frame got;
-            QVERIFY(awaitWhere(*a, MAGIC_DM_MESSAGE_RECEIVE, [&](const QJsonObject& o) { return o.value("sendId").toString() == m2; }, &got));
+            QVERIFY(awaitWhere(*a, Magic::DmMessageReceive, [&](const QJsonObject& o) { return o.value("sendId").toString() == m2; }, &got));
             QCOMPARE(got.payload.value("fromServer").toString(), hexB_);
             QCOMPARE(got.payload.value("fromUserId").toString(), bob_.userId);
         }
-        QVERIFY(awaitWhere(b1, MAGIC_DM_MESSAGE_SENT_COPY, [&](const QJsonObject& o) { return o.value("sendId").toString() == m2; }, nullptr));
+        QVERIFY(awaitWhere(b1, Magic::DmMessageSentCopy, [&](const QJsonObject& o) { return o.value("sendId").toString() == m2; }, nullptr));
 
         // An edit: bob's devices get the changed message, alice's other device its copy.
         QString e1;
         QJsonObject edit = DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("ZWRpdA=="), &e1);
         edit.insert("messageId", "m1");
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_EDIT, edit);
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued));
+        a0.send(Magic::DmMessageEdit, edit);
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &queued));
         QVERIFY2(queued.status == 0, qPrintable(describe(queued.payload)));
         QCOMPARE(queued.payload.value("messageId").toString(), QStringLiteral("m1"));
         Frame edited;
-        QVERIFY(awaitWhere(b0, MAGIC_DM_MESSAGE_EDIT_RECEIVE, [&](const QJsonObject& o) { return o.value("messageId").toString() == QLatin1String("m1"); },
+        QVERIFY(awaitWhere(b0, Magic::DmMessageEditReceive, [&](const QJsonObject& o) { return o.value("messageId").toString() == QLatin1String("m1"); },
                            &edited));
         QCOMPARE(edited.payload.value("fromServer").toString(), hexA_);
-        QVERIFY(awaitWhere(a1, MAGIC_DM_MESSAGE_SENT_COPY, [&](const QJsonObject& o) { return o.value("edit").toString() == QLatin1String("m1"); }, nullptr));
+        QVERIFY(awaitWhere(a1, Magic::DmMessageSentCopy, [&](const QJsonObject& o) { return o.value("edit").toString() == QLatin1String("m1"); }, nullptr));
 
         // Bob ends it: alice's devices hear, and so does bob's other device.
-        b0.send(MAGIC_DM_SESSION_END, { {"toServer", hexA_}, {"toUserId", alice_.userId} });
+        b0.send(Magic::DmSessionEnd, { {"toServer", hexA_}, {"toUserId", alice_.userId} });
         for (ProtocolClient* a : { &a0, &a1 }) {
             Frame ended;
-            QVERIFY2(awaitWhere(*a, MAGIC_DM_SESSION_END, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == bob_.userId; }, &ended),
+            QVERIFY2(awaitWhere(*a, Magic::DmSessionEnd, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == bob_.userId; }, &ended),
                      "a device of alice did not hear the ending");
             QCOMPARE(ended.payload.value("fromServer").toString(), hexB_);
         }
         Frame sibling;
-        QVERIFY(awaitWhere(b1, MAGIC_DM_SESSION_END, [&](const QJsonObject& o) { return o.value("toUserId").toString() == alice_.userId; }, &sibling));
+        QVERIFY(awaitWhere(b1, Magic::DmSessionEnd, [&](const QJsonObject& o) { return o.value("toUserId").toString() == alice_.userId; }, &sibling));
         QCOMPARE(sibling.payload.value("toServer").toString(), hexA_);
 
         // Ended: no more sends.
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("bGF0ZQ==")));
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &refused));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("bGF0ZQ==")));
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
     }
 
@@ -656,7 +656,7 @@ private slots:
         a0.forget();
         QVERIFY(sideB_->addDevice(bob_));
         Frame changed;
-        QVERIFY2(awaitWhere(a0, MAGIC_DEVICE_LIST_CHANGED, [&](const QJsonObject& o) { return o.value("userId").toString() == bob_.userId; }, &changed),
+        QVERIFY2(awaitWhere(a0, Magic::DeviceListChanged, [&](const QJsonObject& o) { return o.value("userId").toString() == bob_.userId; }, &changed),
                  "alice was not told bob's list changed");
         QCOMPARE(changed.payload.value("server").toString(), hexB_);
         QCOMPARE(changed.payload.value("alias").toString(), QStringLiteral("kestrel"));
@@ -667,11 +667,11 @@ private slots:
         stale.version = before;
         QString sendId;
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, stale, QStringLiteral("c3RhbGU="), &sendId));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, stale, QStringLiteral("c3RhbGU="), &sendId));
         Frame queued;
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued) && queued.status == 0);
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &queued) && queued.status == 0);
         Frame status;
-        QVERIFY2(awaitWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) { return o.value("sendId").toString() == sendId; }, &status),
+        QVERIFY2(awaitWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) { return o.value("sendId").toString() == sendId; }, &status),
                  "no status for keys made for a stale list");
         QCOMPARE(status.payload.value("state").toString(), QStringLiteral("refused"));
         QCOMPARE(status.payload.value("error").toString(), QStringLiteral("DEVICES_CHANGED"));
@@ -693,9 +693,9 @@ private slots:
 
         QString sendId;
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("d2FpdGVk"), &sendId));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("d2FpdGVk"), &sendId));
         Frame queued;
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued));
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &queued));
         QVERIFY2(queued.status == 0 && queued.payload.value("queued").toBool(), qPrintable(describe(queued.payload)));
 
         // Back: the link comes up again, the item goes, bob finds it waiting, alice hears it was delivered.
@@ -703,13 +703,13 @@ private slots:
         adminB_ = std::make_unique<ProtocolClient>();
         QVERIFY(b_.loginOwner(*adminB_, nullptr));
         QVERIFY(waitState(*adminA_, QStringLiteral("kestrel"), QStringLiteral("up"), 30000));
-        QVERIFY2(awaitWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) {
+        QVERIFY2(awaitWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) {
             return o.value("sendId").toString() == sendId && o.value("state").toString() == QLatin1String("delivered");
         }, nullptr, 30000), "no delivered status after the server came back");
 
         ProtocolClient b0;
         QVERIFY2(sideB_->connect(b0, bob_, 0, &why), qPrintable(why));
-        QVERIFY2(awaitWhere(b0, MAGIC_DM_MESSAGE_RECEIVE, [&](const QJsonObject& o) { return o.value("sendId").toString() == sendId; }, nullptr),
+        QVERIFY2(awaitWhere(b0, Magic::DmMessageReceive, [&](const QJsonObject& o) { return o.value("sendId").toString() == sendId; }, nullptr),
                  "bob did not find the message held for him");
     }
 
@@ -737,9 +737,9 @@ private slots:
             ProtocolClient a0;
             QVERIFY2(sideA_->connect(a0, alice_, 0, &why), qPrintable(why));
             a0.forget();
-            a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("ZXhwaXJlZA=="), &sendId));
+            a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexB_, bob_, QStringLiteral("ZXhwaXJlZA=="), &sendId));
             Frame queued;
-            QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued) && queued.status == 0);
+            QVERIFY(a0.await(Magic::DmMessageSendResponse, &queued) && queued.status == 0);
         }
 
         // Alice is offline when it expires: the status waits in her mailbox.
@@ -747,7 +747,7 @@ private slots:
         ProtocolClient again;
         QVERIFY2(sideA_->connect(again, alice_, 0, &why), qPrintable(why));
         Frame status;
-        QVERIFY2(awaitWhere(again, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) { return o.value("sendId").toString() == sendId; }, &status),
+        QVERIFY2(awaitWhere(again, Magic::PlexusDmStatus, [&](const QJsonObject& o) { return o.value("sendId").toString() == sendId; }, &status),
                  qPrintable(QStringLiteral("the expiry was not held for the offline sender; server A said:\n%1").arg(server_.serverOutput().right(3000))));
         QCOMPARE(status.payload.value("state").toString(), QStringLiteral("expired"));
         QVERIFY(status.payload.contains("mailboxId"));
@@ -767,7 +767,7 @@ private slots:
         QVERIFY2(sideA_->connect(a0, alice_, 0, &why), qPrintable(why));
 
         // Alice asks the played server's person; it accepts.
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexF, remoteUser, remoteDevice, false));
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexF, remoteUser, remoteDevice, false));
         FakeLinkPeer::ReceivedItem req;
         QVERIFY2(fern.awaitItem(QStringLiteral("dm/req/v1"), &req), "the request did not reach the played server");
         quint64 seq = 1;
@@ -775,7 +775,7 @@ private slots:
                       itemBody({ {"id", b64(random(16))}, {"fromUserId", remoteUser}, {"fromName", "fernuser"},
                                  {"fromDeviceId", remoteDevice}, {"toUserId", alice_.userId}, {"toDeviceId", a0.deviceId} }), true);
         Frame fernAccept;
-        QVERIFY(awaitWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromServer").toString() == hexF; }, &fernAccept));
+        QVERIFY(awaitWhere(a0, Magic::DmRequestAccept, [&](const QJsonObject& o) { return o.value("fromServer").toString() == hexF; }, &fernAccept));
         QCOMPARE(fernAccept.payload.value("fromName").toString(), QStringLiteral("fernuser"));
 
         // A message the played server takes but never acknowledges: the connection drops, and it expires.
@@ -787,12 +787,12 @@ private slots:
         remote.version = 1;
         QString sendId;
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexF, remote, QStringLiteral("bG9zdA=="), &sendId));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexF, remote, QStringLiteral("bG9zdA=="), &sendId));
         FakeLinkPeer::ReceivedItem msg;
         QVERIFY2(fern.awaitItem(QStringLiteral("dm/msg/v1"), &msg, 10000, nullptr, false), "the message did not reach the played server");
         fern.close();
         Frame status;
-        QVERIFY2(awaitWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) {
+        QVERIFY2(awaitWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) {
             return o.value("sendId").toString() == sendId && o.value("state").toString() == QLatin1String("expired");
         }, &status, 15000), "the message never expired");
         QVERIFY(setTtl(0));
@@ -803,7 +803,7 @@ private slots:
                       itemBody({ {"id", b64(random(16))},
                                  {"receipts", QJsonArray{ QJsonObject{ {"sendId", sendId}, {"fromUserId", alice_.userId}, {"toUserId", remoteUser} } }} }),
                       true);
-        QVERIFY2(awaitWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) {
+        QVERIFY2(awaitWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) {
             return o.value("sendId").toString() == sendId && o.value("state").toString() == QLatin1String("delivered");
         }, nullptr), "the late done did not say delivered");
 
@@ -813,7 +813,7 @@ private slots:
             fern.sendItem(seq++, QStringLiteral("dm/done/v1"),
                           itemBody({ {"id", b64(random(16))},
                                      {"receipts", QJsonArray{ QJsonObject{ {"sendId", id}, {"fromUserId", alice_.userId}, {"toUserId", remoteUser} } }} }));
-        QCOMPARE(countWhere(a0, MAGIC_PLEXUS_DM_STATUS, [&](const QJsonObject& o) {
+        QCOMPARE(countWhere(a0, Magic::PlexusDmStatus, [&](const QJsonObject& o) {
             return o.value("sendId").toString() == sendId || o.value("sendId").toString() == madeUp;
         }, 2500), 0);
 
@@ -839,9 +839,9 @@ private slots:
 
         ProtocolClient back;
         QVERIFY2(sideA_->connect(back, alice_, 0, &why), qPrintable(why));
-        QCOMPARE(countWhere(back, MAGIC_DM_MESSAGE_RECEIVE, [&](const QJsonObject& o) { return o.value("sendId").toString() == repeatedSend; }, 2500), 1);
+        QCOMPARE(countWhere(back, Magic::DmMessageReceive, [&](const QJsonObject& o) { return o.value("sendId").toString() == repeatedSend; }, 2500), 1);
 
-        ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "fernhill"} });
+        ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "fernhill"} });
     }
 
     void anItemForAPairThatNeverAcceptedIsNotDelivered() {
@@ -871,9 +871,9 @@ private slots:
         const QJsonObject r = QJsonDocument::fromJson(refused.body).object();
         QCOMPARE(r.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
         QCOMPARE(r.value("sendId").toString(), sendId);
-        QCOMPARE(countWhere(d0, MAGIC_DM_MESSAGE_RECEIVE, [](const QJsonObject&) { return true; }, 1500), 0);
+        QCOMPARE(countWhere(d0, Magic::DmMessageReceive, [](const QJsonObject&) { return true; }, 1500), 0);
 
-        ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "heron"} });
+        ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "heron"} });
     }
 
     void requestsOffDropsWhatStrangersSend() {
@@ -887,18 +887,18 @@ private slots:
         QVERIFY2(sideA_->connect(a0, alice_, 0, &why), qPrintable(why));
         QCOMPARE(lookup(a0, hexB_, quiet.user).payload.value("status").toString(), QStringLiteral("found"));
 
-        QVERIFY(ask(q0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"mode", "off"} }).status == 0);
+        QVERIFY(ask(q0, Magic::PlexusRequestsSet, Magic::PlexusRequestsSetResponse, { {"mode", "off"} }).status == 0);
         QCOMPARE(lookup(a0, hexB_, quiet.user).payload.value("status").toString(), QStringLiteral("notFound"));
 
         // A request sent anyway (a client that ignores not found) reaches nobody.
         q0.collect(300);
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, quiet.userId, q0.deviceId, false));
-        QCOMPARE(countWhere(q0, MAGIC_DM_REQUEST, [](const QJsonObject&) { return true; }, 3000), 0);
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, quiet.userId, q0.deviceId, false));
+        QCOMPARE(countWhere(q0, Magic::DmRequest, [](const QJsonObject&) { return true; }, 3000), 0);
 
         // Linked again: found again.
-        QVERIFY(ask(q0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"mode", "linked"} }).status == 0);
+        QVERIFY(ask(q0, Magic::PlexusRequestsSet, Magic::PlexusRequestsSetResponse, { {"mode", "linked"} }).status == 0);
         QCOMPARE(lookup(a0, hexB_, quiet.user).payload.value("status").toString(), QStringLiteral("found"));
-        QCOMPARE(ask(q0, MAGIC_PLEXUS_REQUESTS_SET, MAGIC_PLEXUS_REQUESTS_SET_RESPONSE, { {"mode", "friends"} }).payload.value("error").toString(),
+        QCOMPARE(ask(q0, Magic::PlexusRequestsSet, Magic::PlexusRequestsSetResponse, { {"mode", "friends"} }).payload.value("error").toString(),
                  QStringLiteral("INVALID_FORMAT"));
     }
 
@@ -937,19 +937,19 @@ private slots:
         QString toReal, toNobody;
         Account nobody = target;
         nobody.userId = QStringLiteral("987654321987");
-        p0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, target.userId, madeUpDevice, false,
+        p0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, target.userId, madeUpDevice, false,
                                                         DmSide::firstMessage(prober, p0.deviceId, target, QStringLiteral("cmVhbA=="), &toReal)));
-        p0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, nobody.userId, madeUpDevice, false,
+        p0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, nobody.userId, madeUpDevice, false,
                                                         DmSide::firstMessage(prober, p0.deviceId, nobody, QStringLiteral("bm9ib2R5"), &toNobody)));
 
         // The same for both: nothing comes back, no status, no listVersion; and the member sees nothing either.
         const QVector<Frame> heard = p0.collect(5000);
         for (const Frame& f : heard)
-            QVERIFY2(!(f.magic == MAGIC_PLEXUS_DM_STATUS || f.magic == MAGIC_ERROR)
+            QVERIFY2(!(f.magic == Magic::PlexusDmStatus || f.magic == Magic::Error)
                          || (f.payload.value("sendId").toString() != toReal && f.payload.value("sendId").toString() != toNobody
                              && f.payload.value("toUserId").toString() != target.userId && f.payload.value("toUserId").toString() != nobody.userId),
                      qPrintable(describe(f.payload)));
-        QCOMPARE(countWhere(t0, MAGIC_DM_REQUEST, [](const QJsonObject&) { return true; }, 500), 0);
+        QCOMPARE(countWhere(t0, Magic::DmRequest, [](const QJsonObject&) { return true; }, 500), 0);
     }
 
     // Protocol 62 (17g-3b): a remote request canceled by its sender is gone on both servers; the accept that finds it gone
@@ -968,29 +968,29 @@ private slots:
         for (auto* c : { &a0, &d0, &d1 }) c->collect(500);
 
         // Asked, then canceled: dan's devices hear the END; his accept is told NO_REQUEST, naming cat's server.
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, dan.userId, d0.deviceId, false));
-        QVERIFY(awaitWhere(d0, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; }, nullptr));
-        a0.send(MAGIC_DM_SESSION_END, { {"toServer", hexB_}, {"toUserId", dan.userId} });
-        QVERIFY2(awaitWhere(d0, MAGIC_DM_SESSION_END, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; },
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, dan.userId, d0.deviceId, false));
+        QVERIFY(awaitWhere(d0, Magic::DmRequest, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; }, nullptr));
+        a0.send(Magic::DmSessionEnd, { {"toServer", hexB_}, {"toUserId", dan.userId} });
+        QVERIFY2(awaitWhere(d0, Magic::DmSessionEnd, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; },
                             nullptr, 15000), "the cancel never reached the person asked");
         d0.forget();
-        d0.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
+        d0.send(Magic::DmRequestAccept, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
         Frame refused;
-        QVERIFY2(awaitWhere(d0, MAGIC_ERROR, [&](const QJsonObject& o) { return o.value("toUserId").toString() == cat.userId; }, &refused),
+        QVERIFY2(awaitWhere(d0, Magic::Error, [&](const QJsonObject& o) { return o.value("toUserId").toString() == cat.userId; }, &refused),
                  "an accept with no request left was not answered");
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("NO_REQUEST"));
         QCOMPARE(refused.payload.value("toServer").toString(), hexA_);
-        QCOMPARE(countWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == dan.userId; },
+        QCOMPARE(countWhere(a0, Magic::DmRequestAccept, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == dan.userId; },
                             1500), 0);
 
         // Asked again and accepted on d0: d1's accept for the same pair gets no answer.
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, dan.userId, d0.deviceId, false));
-        QVERIFY(awaitWhere(d0, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; }, nullptr));
-        d0.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
-        QVERIFY(awaitWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == dan.userId; }, nullptr));
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, dan.userId, d0.deviceId, false));
+        QVERIFY(awaitWhere(d0, Magic::DmRequest, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == cat.userId; }, nullptr));
+        d0.send(Magic::DmRequestAccept, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
+        QVERIFY(awaitWhere(a0, Magic::DmRequestAccept, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == dan.userId; }, nullptr));
         d1.forget();
-        d1.send(MAGIC_DM_REQUEST_ACCEPT, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
-        QCOMPARE(countWhere(d1, MAGIC_ERROR, [&](const QJsonObject& o) { return o.value("toUserId").toString() == cat.userId; }, 1500), 0);
+        d1.send(Magic::DmRequestAccept, { {"toServer", hexA_}, {"toUserId", cat.userId}, {"toDeviceId", a0.deviceId} });
+        QCOMPARE(countWhere(d1, Magic::Error, [&](const QJsonObject& o) { return o.value("toUserId").toString() == cat.userId; }, 1500), 0);
     }
 
     void crossingRequestsMeetAndAreAcceptedOnBothSides() {
@@ -1005,10 +1005,10 @@ private slots:
         QVERIFY2(sideB_->connect(b0, ben, 0, &why), qPrintable(why));
 
         // Each asks the other: the two requests meet.
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexB_, ben.userId, b0.deviceId, false));
-        QVERIFY(awaitWhere(b0, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == ann.userId; }, nullptr));
-        b0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(hexA_, ann.userId, a0.deviceId, false));
-        QVERIFY(awaitWhere(a0, MAGIC_DM_REQUEST, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == ben.userId; }, nullptr));
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(hexB_, ben.userId, b0.deviceId, false));
+        QVERIFY(awaitWhere(b0, Magic::DmRequest, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == ann.userId; }, nullptr));
+        b0.send(Magic::DmRequest, DmSide::remoteRequest(hexA_, ann.userId, a0.deviceId, false));
+        QVERIFY(awaitWhere(a0, Magic::DmRequest, [&](const QJsonObject& o) { return o.value("fromUserId").toString() == ben.userId; }, nullptr));
 
         // Accepted on both servers, without either answering.
         const auto stateOn = [](ServerFixture& server, const QString& local) {
@@ -1026,15 +1026,15 @@ private slots:
         // And messages go both ways.
         QString m;
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(ann, a0.deviceId, hexB_, ben, QStringLiteral("bWVldA=="), &m));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(ann, a0.deviceId, hexB_, ben, QStringLiteral("bWVldA=="), &m));
         Frame queued;
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued));
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &queued));
         QVERIFY2(queued.status == 0, qPrintable(describe(queued.payload)));
-        QVERIFY(awaitWhere(b0, MAGIC_DM_MESSAGE_RECEIVE, [&](const QJsonObject& o) { return o.value("sendId").toString() == m; }, nullptr));
+        QVERIFY(awaitWhere(b0, Magic::DmMessageReceive, [&](const QJsonObject& o) { return o.value("sendId").toString() == m; }, nullptr));
         b0.forget();
-        b0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(ben, b0.deviceId, hexA_, ann, QStringLiteral("YmFjaw=="), &m));
-        QVERIFY(b0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &queued) && queued.status == 0);
-        QVERIFY(awaitWhere(a0, MAGIC_DM_MESSAGE_RECEIVE, [&](const QJsonObject& o) { return o.value("sendId").toString() == m; }, nullptr));
+        b0.send(Magic::DmMessageSend, DmSide::remoteMessage(ben, b0.deviceId, hexA_, ann, QStringLiteral("YmFjaw=="), &m));
+        QVERIFY(b0.await(Magic::DmMessageSendResponse, &queued) && queued.status == 0);
+        QVERIFY(awaitWhere(a0, Magic::DmMessageReceive, [&](const QJsonObject& o) { return o.value("sendId").toString() == m; }, nullptr));
     }
 
     void aForkedHeadIsKeptAsEvidenceAndRefusesKeyFetches() {
@@ -1060,7 +1060,7 @@ private slots:
         a0.forget();
         aurora.sendItem(2, QStringLiteral("keylog/head/v1"), itemBody({ {"id", b64(random(16))}, {"sth", head(random(32))} }));
 
-        QVERIFY2(a0.await(MAGIC_PLEXUS_PEERS_CHANGED, nullptr, 8000), "members were not told of the fork");
+        QVERIFY2(a0.await(Magic::PlexusPeersChanged, nullptr, 8000), "members were not told of the fork");
         QJsonObject shown;
         QElapsedTimer clock;
         clock.start();
@@ -1073,7 +1073,7 @@ private slots:
 
         // Key fetches and lookups there are refused from now on.
         QCOMPARE(lookup(a0, hexG, QStringLiteral("someone")).payload.value("status").toString(), QStringLiteral("logForked"));
-        QCOMPARE(ask(a0, MAGIC_PREKEY_BUNDLE_REQUEST, MAGIC_PREKEY_BUNDLE_RESPONSE, { {"server", hexG}, {"userId", "5"} }).payload.value("error").toString(),
+        QCOMPARE(ask(a0, Magic::PrekeyBundleRequest, Magic::PrekeyBundleResponse, { {"server", hexG}, {"userId", "5"} }).payload.value("error").toString(),
                  QStringLiteral("PEER_LOG_FORKED"));
 
         // Both heads kept as evidence, and the operator's audit log has it.
@@ -1086,7 +1086,7 @@ private slots:
         QVERIFY(auditPage(*adminA_, { {"action", "plexus.peer_log_forked"} }, &log));
         QVERIFY2(!log.payload.value("entries").toArray().isEmpty(), qPrintable(describe(log.payload)));
 
-        ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "aurora"} });
+        ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "aurora"} });
     }
 
     void aPeerWithoutDmIsNotSupported() {
@@ -1104,17 +1104,17 @@ private slots:
         QVERIFY(!shown.value("dm").toBool());
 
         QCOMPARE(lookup(a0, hexQ, QStringLiteral("someone")).payload.value("status").toString(), QStringLiteral("notSupported"));
-        QCOMPARE(ask(a0, MAGIC_DM_IDENTITY_REQUEST, MAGIC_DM_IDENTITY_RESPONSE, { {"server", hexQ}, {"userId", "5"} }).payload.value("error").toString(),
+        QCOMPARE(ask(a0, Magic::DmIdentityRequest, Magic::DmIdentityResponse, { {"server", hexQ}, {"userId", "5"} }).payload.value("error").toString(),
                  QStringLiteral("NOT_SUPPORTED"));
         Account nobody;
         nobody.userId = QStringLiteral("5");
         a0.forget();
-        a0.send(MAGIC_DM_MESSAGE_SEND, DmSide::remoteMessage(alice_, a0.deviceId, hexQ, nobody, QStringLiteral("eA==")));
+        a0.send(Magic::DmMessageSend, DmSide::remoteMessage(alice_, a0.deviceId, hexQ, nobody, QStringLiteral("eA==")));
         Frame refused;
-        QVERIFY(a0.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &refused));
+        QVERIFY(a0.await(Magic::DmMessageSendResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("NOT_SUPPORTED"));
 
-        ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "quarry"} });
+        ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "quarry"} });
     }
 
     void removingALinkTakesItsConversationsWithIt() {
@@ -1127,7 +1127,7 @@ private slots:
         QVERIFY(count(QStringLiteral("SELECT COUNT(*) FROM dm_remote_sessions s JOIN plexus_links l ON l.link_id = s.link_id "
                                      "WHERE l.alias = 'kestrel'")) > 0);
 
-        QVERIFY(ask(*adminA_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", "kestrel"} }).status == 0);
+        QVERIFY(ask(*adminA_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", "kestrel"} }).status == 0);
         QCOMPARE(count(QStringLiteral("SELECT COUNT(*) FROM dm_remote_sessions WHERE link_id NOT IN (SELECT link_id FROM plexus_links)")), 0);
         QCOMPARE(count(QStringLiteral("SELECT COUNT(*) FROM plexus_peer_heads WHERE link_id NOT IN (SELECT link_id FROM plexus_links)")), 0);
         QCOMPARE(count(QStringLiteral("SELECT COUNT(*) FROM dm_message_mailbox WHERE from_link_id IS NOT NULL "

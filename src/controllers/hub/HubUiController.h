@@ -102,7 +102,7 @@ namespace synapsys::controller {
         void setOperatorTest(std::function<bool()> isOperator) { isOperator_ = std::move(isOperator); }
 
         /** @brief Where an operator's PLEXUS_USER_BLOCK goes (SocketManager::sendPlexusRequest). */
-        void setPlexusSender(std::function<bool(quint32, const QJsonObject&)> send) { plexusSend_ = std::move(send); }
+        void setPlexusSender(std::function<bool(Magic, const QJsonObject&)> send) { plexusSend_ = std::move(send); }
 
         /** @brief Opens "Block <name@alias> on <server>?" for a hub member of another server (operators only). */
         void confirmBlock(const QString& fp, const QString& userId);
@@ -213,7 +213,7 @@ namespace synapsys::controller {
         QPointer<HubChannelsDialog> channelsDialog_;
         QString channelsHub_;                ///< The hub the Channels pop-up keeps.
         std::function<bool()> isOperator_;
-        std::function<bool(quint32, const QJsonObject&)> plexusSend_;
+        std::function<bool(Magic, const QJsonObject&)> plexusSend_;
         QString blockPending_;               ///< "<fp>/<userId>" of a block sent from the members' menu; empty for none.
         QTimer* postsTimer_ = nullptr;       ///< Draws the header and side panel again after member changes.
         QString listShape_;                  ///< What the Hubs list was last built from, but unread counts.

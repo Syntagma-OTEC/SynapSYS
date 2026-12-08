@@ -1097,7 +1097,7 @@ void SyncLogController::pump() {
     k.wipe();
     synapsys::crypto::zeroShared(tagKey);
 
-    if (!socketManager_->sendSyncFrame(MAGIC_SYNC_APPEND, syncwire::appendRequest(entries))) {
+    if (!socketManager_->sendSyncFrame(Magic::SyncAppend, syncwire::appendRequest(entries))) {
         writer_.requeueInFlight();
         return;
     }
@@ -1168,7 +1168,7 @@ void SyncLogController::read() {
 
     readAgain_ = false;
     readBusy_ = true;
-    if (!socketManager_->sendSyncFrame(MAGIC_SYNC_READ, syncwire::readRequest(cursor_.read()))) {
+    if (!socketManager_->sendSyncFrame(Magic::SyncRead, syncwire::readRequest(cursor_.read()))) {
         readBusy_ = false;
         readAgain_ = true;
         return;
@@ -1834,7 +1834,7 @@ void SyncLogController::setHistoryEnabled(bool enabled) {
         return;
     }
     switchWanted_ = enabled;
-    if (!socketManager_->sendSyncFrame(MAGIC_SYNC_SET_ENABLED, QJsonObject{ { "enabled", enabled } })) {
+    if (!socketManager_->sendSyncFrame(Magic::SyncSetEnabled, QJsonObject{ { "enabled", enabled } })) {
         emit stateChanged();
         return;
     }
@@ -1844,11 +1844,11 @@ void SyncLogController::setHistoryEnabled(bool enabled) {
 
 // --- Frames ---
 
-void SyncLogController::onSyncFrame(quint32 magic, const QJsonObject& obj) {
+void SyncLogController::onSyncFrame(Magic magic, const QJsonObject& obj) {
     if (!active_ || !loaded_) return;   // nothing was sent before the state was read
 
     switch (magic) {
-        case MAGIC_SYNC_APPEND_RESPONSE: {
+        case Magic::SyncAppendResponse: {
             const Slot owner = appendSlot_;
             appendSlot_ = Slot::None;
             if (owner == Slot::Fold) onFoldAppend(obj);
@@ -1857,7 +1857,7 @@ void SyncLogController::onSyncFrame(quint32 magic, const QJsonObject& obj) {
             pump();
             return;
         }
-        case MAGIC_SYNC_READ_RESPONSE: {
+        case Magic::SyncReadResponse: {
             const Slot owner = readSlot_;
             readSlot_ = Slot::None;
             if (owner == Slot::Fold) onFoldRead(obj);
@@ -1867,19 +1867,19 @@ void SyncLogController::onSyncFrame(quint32 magic, const QJsonObject& obj) {
             if (readAgain_ && !readBusy_ && readSlot_ == Slot::None) read();
             return;
         }
-        case MAGIC_SYNC_APPENDED:
+        case Magic::SyncAppended:
             // Coalesced by the server already; a little more here, behind the page being read. It names the
             // second's last writer, which may be this device when another wrote in the same second: a device
             // that wrote everything in it is not told at all, so every push is read.
             if (model::ids::isDeviceId(obj.value("device").toString())) pushedTimer_->start();
             return;
-        case MAGIC_SYNC_COMPACT_BEGIN_RESPONSE:
+        case Magic::SyncCompactBeginResponse:
             onFoldBegin(obj);
             return;
-        case MAGIC_SYNC_COMPACT_COMMIT_RESPONSE:
+        case Magic::SyncCompactCommitResponse:
             onFoldCommit(obj);
             return;
-        case MAGIC_SYNC_SET_ENABLED_RESPONSE: {
+        case Magic::SyncSetEnabledResponse: {
             switching_ = false;
             const syncwire::StateAnswer answer = syncwire::parseStateAnswer(obj);
             if (!answer.refusal.error.isEmpty()) {
@@ -1894,10 +1894,10 @@ void SyncLogController::onSyncFrame(quint32 magic, const QJsonObject& obj) {
             emit stateChanged();
             return;
         }
-        case MAGIC_SYNC_PEER_OFFER_RESPONSE:
-        case MAGIC_SYNC_PEER_PAIRED:
-        case MAGIC_SYNC_PEER_MSG:
-        case MAGIC_SYNC_PEER_END:
+        case Magic::SyncPeerOfferResponse:
+        case Magic::SyncPeerPaired:
+        case Magic::SyncPeerMsg:
+        case Magic::SyncPeerEnd:
             onPeerFrame(magic, obj);
             return;
         default:
@@ -1910,15 +1910,15 @@ void SyncLogController::onRefusal(const QString& code, const QJsonObject& obj) {
 
     // A sync frame the dispatcher refused before its handler saw it: its slot is free again.
     bool ok = false;
-    const quint32 refused = obj.value("refused").toString().toUInt(&ok, 16);
-    if (!ok || refused < MAGIC_SYNC_APPEND || refused > MAGIC_SYNC_PEER_END) return;
+    const auto refused = static_cast<Magic>(obj.value("refused").toString().toUInt(&ok, 16));
+    if (!ok || refused < Magic::SyncAppend || refused > Magic::SyncPeerEnd) return;
     qWarning() << "Sync: a frame was refused:" << code << Qt::hex << refused;
 
-    if (refused == MAGIC_SYNC_APPEND) onSyncFrame(MAGIC_SYNC_APPEND_RESPONSE, QJsonObject{ { "error", code } });
-    else if (refused == MAGIC_SYNC_READ) onSyncFrame(MAGIC_SYNC_READ_RESPONSE, QJsonObject{ { "error", code } });
-    else if (refused == MAGIC_SYNC_SET_ENABLED) onSyncFrame(MAGIC_SYNC_SET_ENABLED_RESPONSE, QJsonObject{ { "error", code } });
-    else if (refused == MAGIC_SYNC_COMPACT_BEGIN || refused == MAGIC_SYNC_COMPACT_COMMIT) abortFold(code, 60);
-    else if (refused == MAGIC_SYNC_PEER_OFFER) onPeerFrame(MAGIC_SYNC_PEER_OFFER_RESPONSE, QJsonObject{ { "error", code } });
+    if (refused == Magic::SyncAppend) onSyncFrame(Magic::SyncAppendResponse, QJsonObject{ { "error", code } });
+    else if (refused == Magic::SyncRead) onSyncFrame(Magic::SyncReadResponse, QJsonObject{ { "error", code } });
+    else if (refused == Magic::SyncSetEnabled) onSyncFrame(Magic::SyncSetEnabledResponse, QJsonObject{ { "error", code } });
+    else if (refused == Magic::SyncCompactBegin || refused == Magic::SyncCompactCommit) abortFold(code, 60);
+    else if (refused == Magic::SyncPeerOffer) onPeerFrame(Magic::SyncPeerOfferResponse, QJsonObject{ { "error", code } });
 }
 
 } // namespace synapsys::controller

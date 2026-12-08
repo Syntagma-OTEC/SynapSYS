@@ -131,7 +131,7 @@ namespace synapsys::network {
         void wipePendingCodes();
 
         /** @brief Takes a made code set as the pending one and sends it with its verifiers, wraps and @p request's fields. */
-        void sendCodeSet(quint32 magic, quint32 answer, const QStringList& codes, const QJsonArray& verifiers,
+        void sendCodeSet(Magic magic, Magic answer, const QStringList& codes, const QJsonArray& verifiers,
                          const CodeWraps::Made& wraps, const QString& currentHash, QString& legacy, QJsonObject request);
 
         /** @brief Runs @p work on a worker, then @p done here with its result, the old credential and whether the connection changed. */

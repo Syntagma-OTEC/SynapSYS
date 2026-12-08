@@ -7,7 +7,7 @@
 #pragma once
 
 #include "src/model/Docs.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 
 #include <QDialog>
 #include <QString>

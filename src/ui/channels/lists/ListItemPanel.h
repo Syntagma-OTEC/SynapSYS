@@ -9,7 +9,7 @@
 #include <QPair>
 #include <QStringList>
 #include <QVector>
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 #include "src/ui/base/panels/SidePanel.h"
 
 class QComboBox;

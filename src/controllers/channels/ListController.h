@@ -12,7 +12,7 @@
 #pragma once
 
 #include "ChannelTypeController.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 #include "src/model/Lists.h"
 #include "src/ui/channels/lists/ListView.h"
 
@@ -24,6 +24,8 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+
+enum class Magic : quint32;
 
 class ListItemPanel;
 class QTimer;
@@ -65,8 +67,8 @@ namespace synapsys::controller {
         void placeChanged() override;
         void placeLeft() override;
 
-        /** @brief One frame of MAGIC_LIST_*. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        /** @brief One frame of Magic::List*. */
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief The list's settings and items, as the server sent them. */
         void showList(const QJsonObject& answer);

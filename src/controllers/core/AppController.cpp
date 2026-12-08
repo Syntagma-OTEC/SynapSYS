@@ -928,8 +928,8 @@ void AppController::wirePlexusPeople() {
         [this](const QByteArray& serverKey, const QJsonObject& answer) { return keyLogController_->takeRemote(serverKey, answer); },
         [this](quint64 token, const std::function<void()>& read) { return socketManager->mailbox().replay(token, read); });
     connect(messageController, &MessageController::plexusPeersChanged, this, &AppController::fetchPlexusPeers);
-    connect(messageController, &MessageController::deviceFrame, this, [this](quint32 magic, const QJsonObject& obj) {
-        if (magic != MAGIC_DEVICE_HELLO_RESPONSE || obj.value("status").toString() != QLatin1String("success")) return;
+    connect(messageController, &MessageController::deviceFrame, this, [this](Magic magic, const QJsonObject& obj) {
+        if (magic != Magic::DeviceHelloResponse || obj.value("status").toString() != QLatin1String("success")) return;
         fetchPlexusPeers();
 
         // Held requests' previews not opened on an earlier connection are asked again (once per row per connection).
@@ -990,7 +990,7 @@ void AppController::wirePlexusPeople() {
 }
 
 void AppController::wireHubs() {
-    hubController_->setSender([this](quint32 magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
+    hubController_->setSender([this](Magic magic, const QJsonObject& body) { return socketManager->sendHubRequest(magic, body); });
     synapsys::controller::HubController::Identity hubIdentity;
     hubIdentity.serverKey = [this] { return socketManager->currentServerIdentityKey(); };
     hubIdentity.userId = [this] { return session_->user().userId() != 0 ? QString::number(session_->user().userId()) : QString(); };
@@ -1030,7 +1030,7 @@ void AppController::wireHubs() {
     connect(uiController, &UiController::serverIdentityChanged, hubController_, [this] { emit hubController_->hubsChanged(); });
 
     // Settings › Plexus › Hubs reads the operator's frames, while it is open.
-    connect(messageController, &MessageController::hubFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+    connect(messageController, &MessageController::hubFrame, this, [this](Magic magic, const QJsonObject& obj) {
         auto* page = qobject_cast<ServerSettingsPage*>(uiController->pages()->find(ServerSettingsPage::pageKey()));
         if (!page) return;
         page->hubs()->setOwnKey(socketManager->currentServerIdentityKey());
@@ -1054,12 +1054,12 @@ void AppController::wireHubs() {
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does.
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
     // An operator's block of a hub member of a server not linked here goes as Settings' does.
-    hubUiController_->setPlexusSender([this](quint32 magic, const QJsonObject& body) {
+    hubUiController_->setPlexusSender([this](Magic magic, const QJsonObject& body) {
         socketManager->sendPlexusRequest(magic, body);
         return socketManager->isConnected();
     });
-    connect(messageController, &MessageController::plexusFrame, hubUiController_, [this](quint32 magic, const QJsonObject& obj) {
-        if (magic == MAGIC_PLEXUS_USER_BLOCK_RESPONSE) hubUiController_->onUserBlockAnswered(obj);
+    connect(messageController, &MessageController::plexusFrame, hubUiController_, [this](Magic magic, const QJsonObject& obj) {
+        if (magic == Magic::PlexusUserBlockResponse) hubUiController_->onUserBlockAnswered(obj);
     });
     hubUiController_->setLeavePlace([this] { messageController->setCurrentChannelId(QString()); });
     // A failed hub post's files go up again through the same transfer.
@@ -1818,13 +1818,13 @@ void AppController::onChangeProfileTriggered() {
             if (page) page->setPlexusRequests(shownRequests());
             return;
         }
-        if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, QJsonObject{ { "mode", serverMode } }) && page)
+        if (!socketManager->sendPlexusDmFrame(Magic::PlexusRequestsSet, QJsonObject{ { "mode", serverMode } }) && page)
             page->setPlexusRequests(shownRequests());
     });
     page->setPlexusProfile(plexusProfile_);
     connect(page, &UserSettingsPage::plexusProfileChanged, this, [this, page = QPointer<UserSettingsPage>(page)](bool everyone) {
         const QJsonObject frame{ { "profile", everyone ? QStringLiteral("everyone") : QStringLiteral("nobody") } };
-        if (!socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_REQUESTS_SET, frame) && page) page->setPlexusProfile(plexusProfile_);
+        if (!socketManager->sendPlexusDmFrame(Magic::PlexusRequestsSet, frame) && page) page->setPlexusProfile(plexusProfile_);
     });
     connect(messageController, &MessageController::plexusRequestsSetAnswered, page,
             [this, shownRequests, page = QPointer<UserSettingsPage>(page)](bool ok, const QString& mode, bool profile) {
@@ -2111,8 +2111,8 @@ void AppController::wireCodeRecovery() {
         codeWraps_ = present;
         refreshCodeWrapsLine();
     });
-    connect(messageController, &MessageController::codeWrapsAnswered, this, [this](quint32 magic, const QJsonObject& answer) {
-        if (magic != MAGIC_CODE_WRAPS_SET_RESPONSE) return;
+    connect(messageController, &MessageController::codeWrapsAnswered, this, [this](Magic magic, const QJsonObject& answer) {
+        if (magic != Magic::CodeWrapsSetResponse) return;
         if (answer.value("status").toString() == QLatin1String("success")) {
             codeWraps_ = true;
             refreshCodeWrapsLine();
@@ -2316,7 +2316,7 @@ void AppController::onServerPictureAnnounced(const QString& hash) {
         return;
     }
     uiController->setServerAnimatedPicture(QString());
-    socketManager->sendSecureRequest(MAGIC_SERVER_PICTURE_REQUEST,
+    socketManager->sendSecureRequest(Magic::ServerPictureRequest,
                                      QJsonDocument(QJsonObject{ {"hash", hash} }).toJson(QJsonDocument::Compact));
 }
 
@@ -2447,7 +2447,7 @@ void AppController::switchToDmConversation(const QString& peerUserId) {
 
 void AppController::fetchPlexusPeers() {
     // The linked servers' keys and aliases: every remote person's checks are made under them.
-    socketManager->sendPlexusDmFrame(MAGIC_PLEXUS_PEERS_FETCH, QJsonObject());
+    socketManager->sendPlexusDmFrame(Magic::PlexusPeersFetch, QJsonObject());
 }
 
 void AppController::showRemoteLookup(const QString& address, int status) {

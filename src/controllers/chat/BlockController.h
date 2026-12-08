@@ -23,7 +23,7 @@ namespace synapsys::controller {
      *
      * A block is asked about first, saying what it does; an unblock is not.
      * What the server answers changes the list everywhere through
-     * MAGIC_BLOCKS_CHANGED, so this only has refusals to tell about.
+     * Magic::BlocksChanged, so this only has refusals to tell about.
      */
     class BlockController : public QObject {
         Q_OBJECT

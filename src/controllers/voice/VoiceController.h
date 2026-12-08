@@ -15,6 +15,8 @@
 #include <memory>
 #include <optional>
 
+enum class Magic : quint32;
+
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::network { class SocketManager; }
 namespace synapsys::ui { class IUserPrompts; }
@@ -122,11 +124,11 @@ namespace synapsys::controller {
     /**
      * @brief Calls in voice channels: who is in which, joining and leaving, muting, and the engine that carries the sound.
      *
-     * Joining goes ticket (MAGIC_CALL_TICKET) → the media server
-     * (VoiceEngine::connectTo) → MAGIC_CALL_JOINED, whose answer carries the
+     * Joining goes ticket (Magic::CallTicket) → the media server
+     * (VoiceEngine::connectTo) → Magic::CallJoined, whose answer carries the
      * call's key; only then does the microphone go out. Who is in each call
-     * comes from MAGIC_CALL_LIST after login and MAGIC_CALL_UPDATE after that.
-     * Whom this device hears and is heard by comes from MAGIC_CALL_ROUTE: the
+     * comes from Magic::CallList after login and Magic::CallUpdate after that.
+     * Whom this device hears and is heard by comes from Magic::CallRoute: the
      * server works it out from rooms and held talk keys, the engine keeps to it.
      *
      * Talk keys (priority speaker, broadcast, whisper) change the route while
@@ -251,7 +253,7 @@ namespace synapsys::controller {
         void setHubSide(HubCallSide side) { hubSide_ = std::move(side); }
 
         /** @brief Where hub call frames go; SocketManager::sendHubRequest (its list of hub frames) unless set otherwise. */
-        void setHubSender(std::function<bool(quint32, const QJsonObject&)> send) { hubSend_ = std::move(send); }
+        void setHubSender(std::function<bool(Magic, const QJsonObject&)> send) { hubSend_ = std::move(send); }
 
         /** @brief Joins the call of a hub's voice or streaming channel, leaving any other call first. */
         void joinHub(const HubCallPlace& place, bool voice = true);
@@ -373,10 +375,10 @@ namespace synapsys::controller {
         bool eventFilter(QObject* watched, QEvent* event) override;
 
     private:
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
         /** @brief One hub frame (0x1D): the call frames of protocol 67 are taken, the rest left to HubController. */
-        void handleHubFrame(quint32 magic, const QJsonObject& obj);
+        void handleHubFrame(Magic magic, const QJsonObject& obj);
         void onHubTicket(const QJsonObject& obj);
         void onHubJoined(const QJsonObject& obj);
         void onHubUpdate(const QJsonObject& obj);
@@ -413,7 +415,7 @@ namespace synapsys::controller {
         QJsonObject hubBody() const;
 
         /** @brief Sends a hub call frame (setHubSender()). */
-        void sendHub(quint32 magic, const QJsonObject& body);
+        void sendHub(Magic magic, const QJsonObject& body);
 
         /** @brief Sends HUB_CALL_SET, its kind kept in order: answers come in the order the sets went (@p stream: asks a stream). */
         void sendHubSet(const QJsonObject& body, bool stream);
@@ -429,7 +431,7 @@ namespace synapsys::controller {
         void onList(const QJsonObject& obj);
         void onKey(const QJsonObject& obj);
         void onEnded(const QJsonObject& obj);
-        void onRefused(quint32 magic, const QJsonObject& obj);
+        void onRefused(Magic magic, const QJsonObject& obj);
         void onRooms(const QJsonObject& obj);
         void onRoute(const QJsonObject& obj);
         void onTalk(const QJsonObject& obj);
@@ -488,7 +490,7 @@ namespace synapsys::controller {
         void applyToEngine();
 
         void sendSelf();
-        void send(quint32 magic, const QJsonObject& body);
+        void send(Magic magic, const QJsonObject& body);
         void setPhase(Phase phase);
         QString text(const char* key) const;
 
@@ -557,7 +559,7 @@ namespace synapsys::controller {
             int joinedTries = 0;      ///< HUB_CALL_JOINED asked again after NOT_IN_CALL (LiveKit lists a newcomer late).
         };
         HubCallSide hubSide_;
-        std::function<bool(quint32, const QJsonObject&)> hubSend_;
+        std::function<bool(Magic, const QJsonObject&)> hubSend_;
         HubCall hub_;
         HubCallPlace pendingHub_;     ///< A hub call to join once the engine has let go of the last call.
         bool pendingHubVoice_ = true;

@@ -50,7 +50,7 @@ void SyncLogController::offerNext() {
 
     // Not paired within the wait (no answer, or an answer and no pairing): the next one.
     offeredTo_ = candidates_.takeFirst();
-    if (!socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_OFFER, QJsonObject{ { "toDeviceId", offeredTo_ } })) {
+    if (!socketManager_->sendSyncFrame(Magic::SyncPeerOffer, QJsonObject{ { "toDeviceId", offeredTo_ } })) {
         finishCatchUp();
         return;
     }
@@ -68,8 +68,8 @@ void SyncLogController::finishCatchUp() {
     read();
 }
 
-void SyncLogController::onPeerFrame(quint32 magic, const QJsonObject& obj) {
-    if (magic == MAGIC_SYNC_PEER_OFFER_RESPONSE) {
+void SyncLogController::onPeerFrame(Magic magic, const QJsonObject& obj) {
+    if (magic == Magic::SyncPeerOfferResponse) {
         const syncwire::OfferAnswer answer = syncwire::parseOfferAnswer(obj);
         if (!catchingUp_ || (!answer.toDeviceId.isEmpty() && answer.toDeviceId != offeredTo_)) return;
 
@@ -81,13 +81,13 @@ void SyncLogController::onPeerFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_SYNC_PEER_PAIRED) {
+    if (magic == Magic::SyncPeerPaired) {
         const auto paired = syncwire::parsePaired(obj);
         if (!paired) return;
 
         // Asked by this device only when it asked that one; a giver whenever a sibling asks.
         if (paired->asker && (!catchingUp_ || paired->peerDeviceId != offeredTo_)) {
-            socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_END, QJsonObject{ { "pairId", paired->pairId }, { "reason", "NOT_ASKED" } });
+            socketManager_->sendSyncFrame(Magic::SyncPeerEnd, QJsonObject{ { "pairId", paired->pairId }, { "reason", "NOT_ASKED" } });
             return;
         }
         if (paired->asker) offerTimer_->stop();
@@ -96,12 +96,12 @@ void SyncLogController::onPeerFrame(quint32 magic, const QJsonObject& obj) {
     }
 
     const QString pairId = obj.value("pairId").toString();
-    if (magic == MAGIC_SYNC_PEER_END) {
+    if (magic == Magic::SyncPeerEnd) {
         if (peers_.contains(pairId)) endPeer(pairId, obj.value("reason").toString(), false);
         return;
     }
 
-    // MAGIC_SYNC_PEER_MSG: a payload, an acknowledgement, or the server's refusal.
+    // Magic::SyncPeerMsg: a payload, an acknowledgement, or the server's refusal.
     const auto message = syncwire::parsePeerMessage(obj);
     if (!message) return;
     const auto it = peers_.find(message->pairId);
@@ -119,7 +119,7 @@ void SyncLogController::onPeerFrame(quint32 magic, const QJsonObject& obj) {
     }
     if (!message->payload.isEmpty()) {
         // Every payload acknowledged at once: the server holds at most 8 unacknowledged each way.
-        socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_MSG, syncwire::peerMessageRequest(message->pairId, QByteArray(), 1));
+        socketManager_->sendSyncFrame(Magic::SyncPeerMsg, syncwire::peerMessageRequest(message->pairId, QByteArray(), 1));
         peerPayload(*run, message->payload);
     }
     if (peers_.contains(message->pairId)) pumpPeer(*run);
@@ -128,7 +128,7 @@ void SyncLogController::onPeerFrame(quint32 magic, const QJsonObject& obj) {
 void SyncLogController::startPeer(const syncwire::Paired& paired) {
     AccountKeys::Keys k = keys();
     if (!k.isValid()) {
-        socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_END, QJsonObject{ { "pairId", paired.pairId }, { "reason", "NO_KEYS" } });
+        socketManager_->sendSyncFrame(Magic::SyncPeerEnd, QJsonObject{ { "pairId", paired.pairId }, { "reason", "NO_KEYS" } });
         if (paired.asker) offerNext();
         return;
     }
@@ -157,7 +157,7 @@ void SyncLogController::startPeer(const syncwire::Paired& paired) {
             endPeer(paired.pairId, QStringLiteral("FAILED"), true);
             return;
         }
-        socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_MSG, syncwire::peerMessageRequest(run->pairId, hello, 0));
+        socketManager_->sendSyncFrame(Magic::SyncPeerMsg, syncwire::peerMessageRequest(run->pairId, hello, 0));
         ++run->inFlight;
     }
 }
@@ -181,7 +181,7 @@ void SyncLogController::peerPayload(PeerRun& run, const QByteArray& payload) {
                 endPeer(pairId, QStringLiteral("FAILED"), true);
                 return;
             }
-            socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_MSG, syncwire::peerMessageRequest(pairId, hello, 0));
+            socketManager_->sendSyncFrame(Magic::SyncPeerMsg, syncwire::peerMessageRequest(pairId, hello, 0));
             ++run.inFlight;
         }
         pushLacking(run);
@@ -228,7 +228,7 @@ void SyncLogController::pumpPeer(PeerRun& run) {
     while (run.inFlight < syncwire::kPeerWindow && peer.hasPending()) {
         const QByteArray payload = peer.next();
         if (payload.isEmpty()) break;
-        if (!socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_MSG, syncwire::peerMessageRequest(run.pairId, payload, 0))) {
+        if (!socketManager_->sendSyncFrame(Magic::SyncPeerMsg, syncwire::peerMessageRequest(run.pairId, payload, 0))) {
             endPeer(run.pairId, QStringLiteral("GONE"), false);
             return;
         }
@@ -243,7 +243,7 @@ void SyncLogController::endPeer(const QString& pairId, const QString& reason, bo
     const std::shared_ptr<PeerRun> run = peers_.take(pairId);
     if (!run) return;
     if (tell && online())
-        socketManager_->sendSyncFrame(MAGIC_SYNC_PEER_END, QJsonObject{ { "pairId", pairId }, { "reason", reason.left(32) } });
+        socketManager_->sendSyncFrame(Magic::SyncPeerEnd, QJsonObject{ { "pairId", pairId }, { "reason", reason.left(32) } });
     if (reason != QLatin1String("DONE")) qInfo() << "Sync: a catch-up ended:" << reason;
 
     // The asker reads the log next, whatever the sibling managed.

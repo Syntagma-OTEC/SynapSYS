@@ -10,7 +10,7 @@
 #include <QTemporaryDir>
 
 // Pictures are fetched over the socket; none are in these tests, so the transfer's one call is a stub.
-bool synapsys::network::SocketManager::sendRequest(quint32, const QJsonObject&) { return false; }
+bool synapsys::network::SocketManager::sendRequest(Magic, const QJsonObject&) { return false; }
 
 class TestDocsExport : public QObject {
     Q_OBJECT

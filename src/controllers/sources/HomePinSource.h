@@ -26,7 +26,7 @@ namespace synapsys::controller {
     class ChannelSource;
     class MessageController;
 
-    /** MAGIC_PIN_LIST pages and MAGIC_SEARCH among the pins, for one channel of this server. */
+    /** Magic::PinList pages and Magic::Search among the pins, for one channel of this server. */
     class HomePinSource : public PinSource {
         Q_OBJECT
     public:

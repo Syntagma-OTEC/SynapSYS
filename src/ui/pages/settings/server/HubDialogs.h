@@ -14,6 +14,8 @@
 #include <QString>
 #include <QVector>
 
+enum class Magic : quint32;
+
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -183,7 +185,7 @@ public:
     bool isStale() const { return stale_; }
 
     /** @brief A hub frame: HUB_ROLES_RESPONSE, HUB_MEMBERS_RESPONSE, HUB_ADMIN_ROLE_RESPONSE, HUB_ADMIN_CHANGED. */
-    void onFrame(quint32 magic, const QJsonObject& obj);
+    void onFrame(Magic magic, const QJsonObject& obj);
 
     /** @return The roles shown, for the UI harness. */
     const synapsys::controller::hubwire::Roles& roles() const { return roles_; }
@@ -196,7 +198,7 @@ public:
 
 signals:
     /** @brief A request to send: SocketManager::sendHubRequest. */
-    void request(quint32 magic, const QJsonObject& body);
+    void request(Magic magic, const QJsonObject& body);
 
 private:
     void rebuild();

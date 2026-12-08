@@ -144,7 +144,7 @@ private:
 
     static QJsonObject page(ProtocolClient& c) {
         c.forget();
-        return ask(c, MAGIC_PLEXUS_LINKS_FETCH, MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, {}).payload;
+        return ask(c, Magic::PlexusLinksFetch, Magic::PlexusLinksFetchResponse, {}).payload;
     }
 
     static QJsonObject linkNamed(const QJsonObject& p, const QString& alias) {
@@ -167,7 +167,7 @@ private:
     }
 
     static QJsonObject peerNamed(ProtocolClient& c, const QString& alias) {
-        for (const QJsonValue& v : ask(c, MAGIC_PLEXUS_PEERS_FETCH, MAGIC_PLEXUS_PEERS_FETCH_RESPONSE, {}).payload.value("servers").toArray())
+        for (const QJsonValue& v : ask(c, Magic::PlexusPeersFetch, Magic::PlexusPeersFetchResponse, {}).payload.value("servers").toArray())
             if (v.toObject().value("alias").toString() == alias) return v.toObject();
         return {};
     }
@@ -186,7 +186,7 @@ private:
     }
 
     /** @brief A frame of @p magic that @p wanted takes, within @p timeoutMs; the played peer is read meanwhile, so its link stays up. */
-    static bool awaitWhere(ProtocolClient& c, quint32 magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
+    static bool awaitWhere(ProtocolClient& c, Magic magic, const std::function<bool(const QJsonObject&)>& wanted, Frame* out,
                            Played* played = nullptr, int timeoutMs = 12000) {
         QElapsedTimer clock;
         clock.start();
@@ -213,7 +213,7 @@ private:
         QString why;
         p.alias = alias;
         p.hex = hexOf(p.peer.fingerprint());
-        Frame f = ask(*admin_, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE,
+        Frame f = ask(*admin_, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse,
                       { {"alias", alias}, {"address", "127.0.0.1:9"}, {"fingerprint", p.peer.fingerprint()} });
         if (f.status != 0) {
             qWarning().noquote() << "add" << alias << describe(f.payload);
@@ -229,7 +229,7 @@ private:
     }
 
     void unlink(const QString& alias) {
-        ask(*admin_, MAGIC_PLEXUS_LINK_REMOVE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE, { {"alias", alias} });
+        ask(*admin_, Magic::PlexusLinkRemove, Magic::PlexusLinkRemoveResponse, { {"alias", alias} });
     }
 
     /** @brief One queued item from the played server, the first marked as a jump. */
@@ -246,13 +246,13 @@ private:
     /** @brief alice asks the played server's person @p remoteUser; it accepts. */
     bool pairWith(Played& p, ProtocolClient& a0, const Account& alice, const QString& remoteUser) {
         const QString remoteDevice = randomHex(16);
-        a0.send(MAGIC_DM_REQUEST, DmSide::remoteRequest(p.hex, remoteUser, remoteDevice, false));
+        a0.send(Magic::DmRequest, DmSide::remoteRequest(p.hex, remoteUser, remoteDevice, false));
         FakeLinkPeer::ReceivedItem req;
         if (!p.peer.awaitItem(QStringLiteral("dm/req/v1"), &req, 10000)) return false;
         sendItem(p, QStringLiteral("dm/accept/v1"),
                  itemBody({ {"id", b64(QByteArray::fromHex(randomHex(16).toLatin1()))}, {"fromUserId", remoteUser}, {"fromName", "playeduser"},
                             {"fromDeviceId", remoteDevice}, {"toUserId", alice.userId}, {"toDeviceId", a0.deviceId} }));
-        return awaitWhere(a0, MAGIC_DM_REQUEST_ACCEPT, [&](const QJsonObject& o) {
+        return awaitWhere(a0, Magic::DmRequestAccept, [&](const QJsonObject& o) {
             return o.value("fromServer").toString() == p.hex && o.value("fromUserId").toString() == remoteUser;
         }, nullptr, &p);
     }
@@ -273,10 +273,10 @@ private:
     static Frame ticket(ProtocolClient& c, const Played& p, const QString& remote, const QString& callId, const QString& host,
                         bool waitAnswer = true) {
         c.forget();
-        c.send(MAGIC_CALL_DM_TICKET, { {"peerId", remote}, {"toServer", p.hex}, {"callId", callId}, {"host", host} });
+        c.send(Magic::CallDmTicket, { {"peerId", remote}, {"toServer", p.hex}, {"callId", callId}, {"host", host} });
         Frame f;
         f.status = 254;
-        if (waitAnswer && !c.await(MAGIC_CALL_DM_TICKET_RESPONSE, &f, 8000)) f.status = 255;
+        if (waitAnswer && !c.await(Magic::CallDmTicketResponse, &f, 8000)) f.status = 255;
         return f;
     }
 
@@ -286,13 +286,13 @@ private:
         if (!awaitLive(p, QStringLiteral("ticket"), callId, nullptr)) return false;
         p.peer.sendLive({ {"callId", callId}, {"op", "ticketAnswer"}, {"ok", true} });
         Frame f;
-        return awaitWhere(c, MAGIC_CALL_DM_TICKET_RESPONSE, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; }, &f, &p)
+        return awaitWhere(c, Magic::CallDmTicketResponse, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; }, &f, &p)
             && f.status == 0;
     }
 
     /** @brief Whether @p c is told that tunnel connection @p conn of @p callId is closed, within @p timeoutMs. */
     static bool closedOnDevice(ProtocolClient& c, Played& p, const QString& callId, int conn, int timeoutMs = 5000) {
-        return awaitWhere(c, MAGIC_PLEXUS_CALL_TUNNEL, [&](const QJsonObject& o) {
+        return awaitWhere(c, Magic::PlexusCallTunnel, [&](const QJsonObject& o) {
             return o.value("callId").toString() == callId && o.value("conn").toInt() == conn && o.value("op").toString() == QLatin1String("close");
         }, nullptr, &p, timeoutMs);
     }
@@ -479,7 +479,7 @@ private slots:
 
         // Alice's device gets the relay's credentials: "<expiry>:<callId>" and its HMAC, for eight hours.
         Frame answer;
-        QVERIFY(awaitWhere(a0, MAGIC_CALL_DM_TICKET_RESPONSE, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; },
+        QVERIFY(awaitWhere(a0, Magic::CallDmTicketResponse, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; },
                            &answer, &p));
         QVERIFY2(answer.status == 0, qPrintable(describe(answer.payload)));
         QCOMPARE(answer.payload.value("tunnel").toBool(), true);
@@ -496,36 +496,36 @@ private slots:
 
         // The tunnel: what the device opens goes over the lane as it was sent; what comes back reaches the device.
         const QByteArray head = "GET /route7/rtc?protocol=16 HTTP/1.1\r\nHost: 127.0.0.1:5\r\nUpgrade: websocket\r\n\r\n";
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
         QJsonObject opened;
         QVERIFY(awaitLive(p, QStringLiteral("open"), callId, &opened, 1));
         QCOMPARE(unb64(opened.value("head")), head);
 
         p.peer.sendLive({ {"callId", callId}, {"op", "data"}, {"conn", 1}, {"data", b64("HTTP/1.1 101 Switching Protocols\r\n\r\n")} });
         Frame down;
-        QVERIFY(awaitWhere(a0, MAGIC_PLEXUS_CALL_TUNNEL, [&](const QJsonObject& o) {
+        QVERIFY(awaitWhere(a0, Magic::PlexusCallTunnel, [&](const QJsonObject& o) {
             return o.value("callId").toString() == callId && o.value("op").toString() == QLatin1String("data");
         }, &down, &p));
         QCOMPARE(down.payload.value("conn").toInt(), 1);
         QCOMPARE(unb64(down.payload.value("data")), QByteArray("HTTP/1.1 101 Switching Protocols\r\n\r\n"));
 
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 1}, {"op", "data"}, {"data", b64("from-the-device")} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 1}, {"op", "data"}, {"data", b64("from-the-device")} });
         QJsonObject up;
         QVERIFY(awaitLive(p, QStringLiteral("data"), callId, &up, 1));
         QCOMPARE(unb64(up.value("data")), QByteArray("from-the-device"));
 
         // A connection never opened, a call nobody holds, alice's other device: closed there, nothing goes over the lane.
         const auto closedOn = [&](ProtocolClient& c, const QString& call, int conn) {
-            return awaitWhere(c, MAGIC_PLEXUS_CALL_TUNNEL, [&](const QJsonObject& o) {
+            return awaitWhere(c, Magic::PlexusCallTunnel, [&](const QJsonObject& o) {
                 return o.value("callId").toString() == call && o.value("conn").toInt() == conn && o.value("op").toString() == QLatin1String("close");
             }, nullptr, &p, 5000);
         };
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 2}, {"op", "data"}, {"data", b64("stray")} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 2}, {"op", "data"}, {"data", b64("stray")} });
         QVERIFY(closedOn(a0, callId, 2));
         const QString otherCall = randomHex(16);
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", otherCall}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", otherCall}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(closedOn(a0, otherCall, 1));
-        a1.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 3}, {"op", "open"}, {"data", b64(head)} });
+        a1.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 3}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(closedOn(a1, callId, 3));
         for (const QJsonObject& o : p.peer.takeLive(600))
             QVERIFY2(o.value("conn").toInt() == 1 || o.value("callId").toString() != callId || o.value("op").toString() == QLatin1String("close"),
@@ -536,9 +536,9 @@ private slots:
         QVERIFY(closedOn(a0, callId, 1));
         p.peer.sendLive({ {"callId", callId}, {"op", "end"}, {"reason", "host"} });
         Frame ended;
-        QVERIFY(awaitWhere(a0, MAGIC_PLEXUS_CALL_ENDED, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; }, &ended, &p));
+        QVERIFY(awaitWhere(a0, Magic::PlexusCallEnded, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; }, &ended, &p));
         QCOMPARE(ended.payload, (QJsonObject{ {"server", p.hex}, {"callId", callId}, {"reason", "host"} }));
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(closedOn(a0, callId, 1));
 
         // The host's refusals reach the device as they are, or as the one answer for all; no answer is unreachable.
@@ -553,7 +553,7 @@ private slots:
             if (!awaitLive(p, QStringLiteral("ticket"), id, nullptr)) return false;
             p.peer.sendLive({ {"callId", id}, {"op", "ticketAnswer"}, {"error", error} });
             Frame f;
-            return awaitWhere(b0, MAGIC_CALL_DM_TICKET_RESPONSE, [&](const QJsonObject& o) { return o.value("callId").toString() == id; }, &f, &p)
+            return awaitWhere(b0, Magic::CallDmTicketResponse, [&](const QJsonObject& o) { return o.value("callId").toString() == id; }, &f, &p)
                 && f.status == 1 && f.payload.value("error").toString() == expected;
         };
         QVERIFY(refused(QStringLiteral("CALLS_FULL"), QStringLiteral("CALLS_FULL")));
@@ -563,7 +563,7 @@ private slots:
         ticket(b0, p, remote, silent, QStringLiteral("there"), false);
         QVERIFY(awaitLive(p, QStringLiteral("ticket"), silent, nullptr));
         Frame late;
-        QVERIFY(awaitWhere(b0, MAGIC_CALL_DM_TICKET_RESPONSE, [&](const QJsonObject& o) { return o.value("callId").toString() == silent; },
+        QVERIFY(awaitWhere(b0, Magic::CallDmTicketResponse, [&](const QJsonObject& o) { return o.value("callId").toString() == silent; },
                            &late, &p, 15000));
         QCOMPARE(late.payload.value("error").toString(), QStringLiteral("PEER_UNREACHABLE"));
     }
@@ -676,12 +676,12 @@ private slots:
         }));
 
         // Malformed, a server not linked, no conversation, a device not linked.
-        Frame f = ask(a0, MAGIC_CALL_DM_TICKET, MAGIC_CALL_DM_TICKET_RESPONSE, { {"peerId", r1}, {"toServer", p.hex}, {"callId", randomHex(16)} });
+        Frame f = ask(a0, Magic::CallDmTicket, Magic::CallDmTicketResponse, { {"peerId", r1}, {"toServer", p.hex}, {"callId", randomHex(16)} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
-        f = ask(a0, MAGIC_CALL_DM_TICKET, MAGIC_CALL_DM_TICKET_RESPONSE,
+        f = ask(a0, Magic::CallDmTicket, Magic::CallDmTicketResponse,
                 { {"peerId", r1}, {"toServer", p.hex}, {"callId", randomHex(16)}, {"host", "there"}, {"extra", 1} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
-        f = ask(a0, MAGIC_CALL_DM_TICKET, MAGIC_CALL_DM_TICKET_RESPONSE,
+        f = ask(a0, Magic::CallDmTicket, Magic::CallDmTicketResponse,
                 { {"peerId", r1}, {"toServer", randomHex(32)}, {"callId", randomHex(16)}, {"host", "there"} });
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_LINKED"));
         QCOMPARE(ticket(a0, p, QStringLiteral("899999"), randomHex(16), QStringLiteral("there")).payload.value("error").toString(),
@@ -691,19 +691,19 @@ private slots:
         QCOMPARE(ticket(unbound, p, r1, randomHex(16), QStringLiteral("there")).payload.value("error").toString(), QStringLiteral("DEVICE_NOT_LINKED"));
 
         // Alice's block of a person: no ticket either way, one answer for all.
-        f = ask(a0, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"server", p.hex}, {"userId", r1}, {"blocked", true} });
+        f = ask(a0, Magic::BlockSet, Magic::BlockSetResponse, { {"server", p.hex}, {"userId", r1}, {"blocked", true} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QCOMPARE(ticket(a0, p, r1, randomHex(16), QStringLiteral("there")).payload.value("error").toString(), QStringLiteral("CALL_UNAVAILABLE"));
         QCOMPARE(hostTicket(p, randomHex(16), r1, alice.userId, randomHex(16)).value("error").toString(), QStringLiteral("CALL_UNAVAILABLE"));
-        f = ask(a0, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"server", p.hex}, {"userId", r1}, {"blocked", false} });
+        f = ask(a0, Magic::BlockSet, Magic::BlockSetResponse, { {"server", p.hex}, {"userId", r1}, {"blocked", false} });
         QVERIFY(f.status == 0);
 
         // The operator's block of a person: the same (and their conversations end, so alice asks again after).
-        f = ask(*admin_, MAGIC_PLEXUS_USER_BLOCK, MAGIC_PLEXUS_USER_BLOCK_RESPONSE, { {"fingerprint", p.hex}, {"userId", r2}, {"blocked", true} });
+        f = ask(*admin_, Magic::PlexusUserBlock, Magic::PlexusUserBlockResponse, { {"fingerprint", p.hex}, {"userId", r2}, {"blocked", true} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QCOMPARE(hostTicket(p, randomHex(16), r2, alice.userId, randomHex(16)).value("error").toString(), QStringLiteral("CALL_UNAVAILABLE"));
         QCOMPARE(ticket(a0, p, r2, randomHex(16), QStringLiteral("here")).payload.value("error").toString(), QStringLiteral("CALL_UNAVAILABLE"));
-        f = ask(*admin_, MAGIC_PLEXUS_USER_BLOCK, MAGIC_PLEXUS_USER_BLOCK_RESPONSE, { {"fingerprint", p.hex}, {"userId", r2}, {"blocked", false} });
+        f = ask(*admin_, Magic::PlexusUserBlock, Magic::PlexusUserBlockResponse, { {"fingerprint", p.hex}, {"userId", r2}, {"blocked", false} });
         QVERIFY(f.status == 0);
         QVERIFY(pairWith(p, a0, alice, r2));
 
@@ -742,7 +742,7 @@ private slots:
         QVERIFY(awaitLive(p, QStringLiteral("ticket"), callThere, nullptr));
         p.peer.sendLive({ {"callId", callThere}, {"op", "ticketAnswer"}, {"ok", true} });
         Frame answer;
-        QVERIFY(awaitWhere(a0, MAGIC_CALL_DM_TICKET_RESPONSE, [&](const QJsonObject& o) { return o.value("callId").toString() == callThere; },
+        QVERIFY(awaitWhere(a0, Magic::CallDmTicketResponse, [&](const QJsonObject& o) { return o.value("callId").toString() == callThere; },
                            &answer, &p));
         QCOMPARE(answer.status, quint8(0));
 
@@ -754,7 +754,7 @@ private slots:
         // The link goes and stays away: alice's device is told, and the person there is taken out at LiveKit.
         p.peer.close();
         Frame ended;
-        QVERIFY(awaitWhere(a0, MAGIC_PLEXUS_CALL_ENDED, [&](const QJsonObject& o) { return o.value("callId").toString() == callThere; }, &ended,
+        QVERIFY(awaitWhere(a0, Magic::PlexusCallEnded, [&](const QJsonObject& o) { return o.value("callId").toString() == callThere; }, &ended,
                            nullptr, 12000));
         QCOMPARE(ended.payload.value("reason").toString(), QStringLiteral("link"));
         QTRY_VERIFY_WITH_TIMEOUT(!liveKit_.callsOf(QStringLiteral("RemoveParticipant"), identity).isEmpty(), 10000);
@@ -773,10 +773,10 @@ private slots:
         ticket(a0, p, there, callAgain, QStringLiteral("there"), false);
         QVERIFY(awaitLive(p, QStringLiteral("ticket"), callAgain, nullptr));
         p.peer.sendLive({ {"callId", callAgain}, {"op", "ticketAnswer"}, {"ok", true} });
-        QVERIFY(awaitWhere(a0, MAGIC_CALL_DM_TICKET_RESPONSE, [&](const QJsonObject& o) { return o.value("callId").toString() == callAgain; },
+        QVERIFY(awaitWhere(a0, Magic::CallDmTicketResponse, [&](const QJsonObject& o) { return o.value("callId").toString() == callAgain; },
                            &answer, &p));
         unlink(QStringLiteral("merlin"));
-        QVERIFY(awaitWhere(a0, MAGIC_PLEXUS_CALL_ENDED, [&](const QJsonObject& o) { return o.value("callId").toString() == callAgain; }, &ended,
+        QVERIFY(awaitWhere(a0, Magic::PlexusCallEnded, [&](const QJsonObject& o) { return o.value("callId").toString() == callAgain; }, &ended,
                            nullptr, 5000));
         QCOMPARE(ended.payload.value("reason").toString(), QStringLiteral("link"));
     }
@@ -960,10 +960,10 @@ private slots:
         c0.forget();
         QCOMPARE(ticket(c0, q, rq3, randomHex(16), QStringLiteral("there")).payload.value("error").toString(), QStringLiteral("CALLS_FULL"));
         const QByteArray head = "GET /route7/rtc?protocol=16 HTTP/1.1\r\nHost: 127.0.0.1:5\r\n\r\n";
-        c0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", held}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
+        c0.send(Magic::PlexusCallTunnel, { {"callId", held}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(awaitLive(p, QStringLiteral("open"), held, nullptr, 1));
         Frame f;
-        QVERIFY(!c0.await(MAGIC_PLEXUS_CALL_ENDED, &f, 300));
+        QVERIFY(!c0.await(Magic::PlexusCallEnded, &f, 300));
         q.peer.service(30);
 
         // One call per device: gina's next call ends the one before, on her device and at the host.
@@ -973,8 +973,8 @@ private slots:
         QJsonObject end;
         QVERIFY(awaitLive(p, QStringLiteral("end"), first, &end));
         QCOMPARE(end.value("reason").toString(), QStringLiteral("host"));
-        QVERIFY(awaitWhere(g0, MAGIC_PLEXUS_CALL_ENDED, [&](const QJsonObject& o) { return o.value("callId").toString() == first; }, nullptr, &p));
-        g0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", first}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
+        QVERIFY(awaitWhere(g0, Magic::PlexusCallEnded, [&](const QJsonObject& o) { return o.value("callId").toString() == first; }, nullptr, &p));
+        g0.send(Magic::PlexusCallTunnel, { {"callId", first}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(closedOnDevice(g0, p, first, 1));
 
         // Three relay tickets at once, then six an hour: the fourth is refused before anything is asked.
@@ -1047,17 +1047,17 @@ private slots:
         QVERIFY(callThere(p, a0, remote, callId));
 
         // Alice blocks the person: the sweep ends her side, tells the host, and the tunnel is gone.
-        Frame f = ask(a0, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"server", p.hex}, {"userId", remote}, {"blocked", true} });
+        Frame f = ask(a0, Magic::BlockSet, Magic::BlockSetResponse, { {"server", p.hex}, {"userId", remote}, {"blocked", true} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         Frame ended;
-        QVERIFY(awaitWhere(a0, MAGIC_PLEXUS_CALL_ENDED, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; }, &ended, &p));
+        QVERIFY(awaitWhere(a0, Magic::PlexusCallEnded, [&](const QJsonObject& o) { return o.value("callId").toString() == callId; }, &ended, &p));
         QCOMPARE(ended.payload.value("reason").toString(), QStringLiteral("blocked"));
         QJsonObject end;
         QVERIFY(awaitLive(p, QStringLiteral("end"), callId, &end));
         QCOMPARE(end.value("reason").toString(), QStringLiteral("blocked"));
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(sdkHead("/rtc"))} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(sdkHead("/rtc"))} });
         QVERIFY(closedOnDevice(a0, p, callId, 1));
-        ask(a0, MAGIC_BLOCK_SET, MAGIC_BLOCK_SET_RESPONSE, { {"server", p.hex}, {"userId", remote}, {"blocked", false} });
+        ask(a0, Magic::BlockSet, Magic::BlockSetResponse, { {"server", p.hex}, {"userId", remote}, {"blocked", false} });
     }
 
     void aDeviceFloodingItsTunnelLosesTheConnection() {
@@ -1077,11 +1077,11 @@ private slots:
         const QString callId = randomHex(16);
         QVERIFY(callThere(p, a0, remote, callId));
         const QByteArray head = sdkHead("/rtc");
-        a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
+        a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 1}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(awaitLive(p, QStringLiteral("open"), callId, nullptr, 1));
 
         // 600 frames at once: about the device's burst goes over the lane, then the connection is closed both ways.
-        for (int i = 0; i < 600; ++i) a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 1}, {"op", "data"}, {"data", b64("x")} });
+        for (int i = 0; i < 600; ++i) a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 1}, {"op", "data"}, {"data", b64("x")} });
         QVERIFY(closedOnDevice(a0, p, callId, 1, 8000));
         QVERIFY(awaitLive(p, QStringLiteral("close"), callId, nullptr, 1));
         int through = 0;
@@ -1091,7 +1091,7 @@ private slots:
 
         // Opens have their own budget, eight in ten seconds: of twelve, the last few never reach the host.
         a0.forget();
-        for (int i = 0; i < 12; ++i) a0.send(MAGIC_PLEXUS_CALL_TUNNEL, { {"callId", callId}, {"conn", 2}, {"op", "open"}, {"data", b64(head)} });
+        for (int i = 0; i < 12; ++i) a0.send(Magic::PlexusCallTunnel, { {"callId", callId}, {"conn", 2}, {"op", "open"}, {"data", b64(head)} });
         QVERIFY(closedOnDevice(a0, p, callId, 2, 8000));
         int opens = 0;
         for (const QJsonObject& o : p.peer.takeLive(1500))
@@ -1158,7 +1158,7 @@ private slots:
         p.alias = QStringLiteral("petrel");
         p.hex = hexOf(p.peer.fingerprint());
         const auto unlinked = qScopeGuard([this] { unlink(QStringLiteral("petrel")); });
-        Frame f = ask(*admin_, MAGIC_PLEXUS_LINK_ADD, MAGIC_PLEXUS_LINK_ADD_RESPONSE,
+        Frame f = ask(*admin_, Magic::PlexusLinkAdd, Magic::PlexusLinkAddResponse,
                       { {"alias", p.alias}, {"address", QStringLiteral("127.0.0.1:%1").arg(b.port())}, {"fingerprint", p.peer.fingerprint()} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QVERIFY(waitLink(*admin_, p.alias, [&](const QJsonObject& l) {
@@ -1177,7 +1177,7 @@ private slots:
         QVERIFY(allowlistIs({ "8.8.4.4" }));
 
         // B's key approved: another server now, so what the old one said of its media is gone, and the allowlist with it.
-        f = ask(*admin_, MAGIC_PLEXUS_LINK_APPROVE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE, { {"alias", p.alias}, {"fingerprint", fpB} });
+        f = ask(*admin_, Magic::PlexusLinkApprove, Magic::PlexusLinkApproveResponse, { {"alias", p.alias}, {"fingerprint", fpB} });
         QVERIFY2(f.status == 0, qPrintable(describe(f.payload)));
         QVERIFY(p.peer.awaitDisconnect(5000));
         QVERIFY(allowlistIs({}));

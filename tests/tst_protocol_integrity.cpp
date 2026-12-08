@@ -48,8 +48,8 @@ private:
     quint64 createRole(ProtocolClient& owner, const QString& name) {
         Frame f;
         owner.collect(200); owner.forget();
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", name} });
-        if (!owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f) || f.status != 0) return 0;
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", name} });
+        if (!owner.await(Magic::RoleManageResponse, &f) || f.status != 0) return 0;
         return f.payload.value("roleId").toString().toULongLong();
     }
 
@@ -108,8 +108,8 @@ private slots:
         QVERIFY(login(b, userB_, passB_, &f));
         QCOMPARE(f.status, quint8(0));
         b.collect(300); b.forget();
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", idA_} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("ban")}, {"userId", idA_} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QVERIFY2(f.status != 0, "a member made owner in the database could ban");
         QVERIFY2(server_.serverOutput().contains(QStringLiteral("user_roles[%1,2]").arg(idB_)), qPrintable(server_.serverOutput().right(1500)));
 
@@ -123,8 +123,8 @@ private slots:
         Frame f;
         QVERIFY(loginOwner(owner, &f));
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Plain")} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Plain")} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const quint64 roleId = f.payload.value("roleId").toString().toULongLong();
         QVERIFY(roleId != 0);
@@ -153,8 +153,8 @@ private slots:
         Frame f;
         QVERIFY(loginOwner(owner, &f));
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", id} });
-        QVERIFY(owner.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        owner.send(Magic::UserMgmtAction, { {"action", QStringLiteral("ban")}, {"userId", id} });
+        QVERIFY(owner.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
         QCOMPARE(write(QStringLiteral("UPDATE users SET is_active = 1 WHERE user_id = %1").arg(id.toULongLong())), QString());
@@ -179,9 +179,9 @@ private slots:
 
         ProtocolClient c;
         QVERIFY(c.open(server_.port(), nullptr));
-        c.send(MAGIC_LOGIN, { {"username", name}, {"password", randomHexKey()}, {"legacy", known} });
+        c.send(Magic::Login, { {"username", name}, {"password", randomHexKey()}, {"legacy", known} });
         Frame f;
-        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(c.await(Magic::LoginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
     }
 
@@ -193,9 +193,9 @@ private slots:
 
         ProtocolClient c;
         QVERIFY(c.open(server_.port(), nullptr));
-        c.send(MAGIC_LOGIN, { {"username", name}, {"password", pass}, {"resume", true} });
+        c.send(Magic::Login, { {"username", name}, {"password", pass}, {"resume", true} });
         Frame f;
-        QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+        QVERIFY(c.await(Magic::LoginResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const QString token = f.payload.value("resumeToken").toString();
         QVERIFY(synapsys::auth::isResumeToken(token));
@@ -207,8 +207,8 @@ private slots:
 
         ProtocolClient r;
         QVERIFY(r.open(server_.port(), nullptr));
-        r.send(MAGIC_LOGIN_RESUME, { {"token", token} });
-        QVERIFY(r.await(MAGIC_LOGIN_RESPONSE, &f));
+        r.send(Magic::LoginResume, { {"token", token} });
+        QVERIFY(r.await(Magic::LoginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("RESUME_REFUSED"));
     }
 
@@ -229,8 +229,8 @@ private slots:
         for (const QJsonArray& order : { QJsonArray{ QString::number(shelf), QString::number(ledge) },
                                          QJsonArray{ QString::number(ledge), QString::number(shelf) } }) {
             owner.collect(200); owner.forget();
-            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", order} });
-            QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+            owner.send(Magic::RoleManage, { {"action", QStringLiteral("reorder")}, {"order", order} });
+            QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         }
         owner.close();
 
@@ -331,7 +331,7 @@ private slots:
             QJsonObject{ {"type", "create_channel"}, {"name", "later"}, {"client_id", "temp-later"}, {"category_id", category} } }, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
         Frame tree;
-        QVERIFY(again.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(again.await(Magic::ChannelStructure, &tree));
         bool sawKept = false, sawTouched = false;
         for (const QJsonValue& cat : tree.payload.value("channels").toArray())
             for (const QJsonValue& ch : cat.toObject().value("channels").toArray()) {
@@ -376,8 +376,8 @@ private slots:
         Frame f;
         QVERIFY(loginOwner(owner, &f));
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Doomed")} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Doomed")} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const quint64 doomed = f.payload.value("roleId").toString().toULongLong();
         owner.close();
@@ -390,8 +390,8 @@ private slots:
         ProtocolClient again;
         QVERIFY(loginOwner(again, &f));
         again.collect(300); again.forget();
-        again.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Refused")} });
-        QVERIFY(again.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        again.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Refused")} });
+        QVERIFY(again.await(Magic::RoleManageResponse, &f));
         QVERIFY2(f.status != 0, "a role was made in a table found changed outside the server");
         again.close();
 
@@ -402,8 +402,8 @@ private slots:
         ProtocolClient fixed;
         QVERIFY(loginOwner(fixed, &f));
         fixed.collect(300); fixed.forget();
-        fixed.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Allowed")} });
-        QVERIFY(fixed.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        fixed.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Allowed")} });
+        QVERIFY(fixed.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
     }
 

@@ -22,11 +22,11 @@ namespace {
     constexpr quint64 kControlsBit = quint64(1) << 63;
 }
 
-MailboxAcks::Mark MailboxAcks::markOf(quint32 magic, const QByteArray& body) {
+MailboxAcks::Mark MailboxAcks::markOf(Magic magic, const QByteArray& body) {
     Mark mark;
-    if (magic != MAGIC_DM_MESSAGE_RECEIVE && magic != MAGIC_DM_MESSAGE_EDIT_RECEIVE && magic != MAGIC_DM_REQUEST
-        && magic != MAGIC_DM_MESSAGE_SENT_COPY
-        && magic != MAGIC_DM_REQUEST_ACCEPT && magic != MAGIC_DM_REQUEST_REJECT && magic != MAGIC_DM_SESSION_END)
+    if (magic != Magic::DmMessageReceive && magic != Magic::DmMessageEditReceive && magic != Magic::DmRequest
+        && magic != Magic::DmMessageSentCopy
+        && magic != Magic::DmRequestAccept && magic != Magic::DmRequestReject && magic != Magic::DmSessionEnd)
         return mark;
 
     const QJsonObject obj = QJsonDocument::fromJson(body).object();
@@ -48,7 +48,7 @@ MailboxAcks::Mark MailboxAcks::markOf(quint64 token) {
     return { (token & kControlsBit) ? Table::Controls : Table::Messages, token & ~kControlsBit };
 }
 
-void MailboxAcks::handle(quint32 magic, const QByteArray& body, controller::MessageController& messages) {
+void MailboxAcks::handle(Magic magic, const QByteArray& body, controller::MessageController& messages) {
     // A frame from the server's mailbox is told of once it is handled,
     // dropped as bad or as one seen already included; its row goes then.
     const Mark mark = markOf(magic, body);
@@ -167,7 +167,7 @@ void MailboxAcks::send() {
             QJsonObject ack;
             if (messages > m.acked) ack["messages"] = QString::number(messages);
             if (controls > c.acked) ack["controls"] = QString::number(controls);
-            if (!ack.isEmpty() && socket_.sendRequest(MAGIC_DM_MAILBOX_ACK, ack)) {
+            if (!ack.isEmpty() && socket_.sendRequest(Magic::DmMailboxAck, ack)) {
                 m.acked = std::max(m.acked, messages);
                 c.acked = std::max(c.acked, controls);
                 since_.restart();

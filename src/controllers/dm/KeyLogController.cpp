@@ -79,8 +79,8 @@ KeyLogController::~KeyLogController() {
 void KeyLogController::connectSignals() {
     connect(messages_, &MessageController::keyLogHeadSeen, this, &KeyLogController::onHeadSeen);
     connect(messages_, &MessageController::keyLogFrame, this, &KeyLogController::onKeyLogFrame);
-    connect(messages_, &MessageController::deviceFrame, this, [this](quint32 magic, const QJsonObject& obj) {
-        if (magic == MAGIC_DEVICE_HELLO_RESPONSE && obj.value("status").toString() == QLatin1String("success")) onConnectionNamed();
+    connect(messages_, &MessageController::deviceFrame, this, [this](Magic magic, const QJsonObject& obj) {
+        if (magic == Magic::DeviceHelloResponse && obj.value("status").toString() == QLatin1String("success")) onConnectionNamed();
     });
     connect(dmMessages_, &DmMessageController::logHeadReceived, this, &KeyLogController::onHeard);
     connect(dmMessages_, &DmMessageController::peerHeadReceived, this, &KeyLogController::onPeerHeard);
@@ -498,7 +498,7 @@ void KeyLogController::onPeerHeard(const QString& peerUserId, const QString& pay
             const QJsonObject body{ { "server", heard->fingerprint },
                                     { "from", static_cast<double>(older.size) },
                                     { "to", static_cast<double>(newer.size) } };
-            if (socket_->sendKeyLogFrame(MAGIC_KEYLOG_CONSISTENCY, body))
+            if (socket_->sendKeyLogFrame(Magic::KeylogConsistency, body))
                 remoteAsks_.insert(id, RemoteAsk{ key, *held, heard->head, peerUserId, now });
             return;
         }
@@ -559,7 +559,7 @@ void KeyLogController::onConnectionNamed() {
     if (!ready()) return;
 
     // The server's latest head once a connection, so a log that grew is checked even with nothing fetched.
-    if (!headAsked_ && !retry_.isActive()) headAsked_ = socket_->sendKeyLogFrame(MAGIC_KEYLOG_HEAD, QJsonObject());
+    if (!headAsked_ && !retry_.isActive()) headAsked_ = socket_->sendKeyLogFrame(Magic::KeylogHead, QJsonObject());
 
     // Every head waiting for its proof asked again on a new connection (and at the start), whatever its wait.
     if (!dueMade_) {
@@ -656,19 +656,19 @@ void KeyLogController::pump() {
     }
 
     const QJsonObject ask{ { "from", static_cast<double>(next->older().size) }, { "to", static_cast<double>(next->newer().size) } };
-    if (!socket_->sendKeyLogFrame(MAGIC_KEYLOG_CONSISTENCY, ask)) return;
+    if (!socket_->sendKeyLogFrame(Magic::KeylogConsistency, ask)) return;
     if (!next->unproven) queue_.removeFirst();
     inFlight_ = next;
     answer_.start(keylog::kAnswerTimeoutMs);
 }
 
-void KeyLogController::onKeyLogFrame(quint32 magic, const QJsonObject& obj) {
+void KeyLogController::onKeyLogFrame(Magic magic, const QJsonObject& obj) {
     const QString error = obj.value("error").toString();
     const bool limited = error == QLatin1String("RATE_LIMITED");
     const int waitMs = static_cast<int>(std::clamp<qint64>(obj.value("retryAfterSeconds").toInt(1) * 1000LL, 1000,
                                                            keylog::kRateLimitLongestMs));
 
-    if (magic == MAGIC_KEYLOG_HEAD_RESPONSE) {
+    if (magic == Magic::KeylogHeadResponse) {
         if (obj.value("status").toString() == QLatin1String("success")) {
             onHeadSeen(obj.value("sth").toObject());
         } else if (limited) {
@@ -679,7 +679,7 @@ void KeyLogController::onKeyLogFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic != MAGIC_KEYLOG_CONSISTENCY_RESPONSE || !inFlight_) return;
+    if (magic != Magic::KeylogConsistencyResponse || !inFlight_) return;
 
     // An answer to other sizes than asked is not this one's (one that came after its time ran out): the check
     // asked stays in flight.

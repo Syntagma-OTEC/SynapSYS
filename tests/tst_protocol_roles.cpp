@@ -20,8 +20,8 @@ public:
 
 private slots:
     // -----------------------------------------------------------------------
-    // Roles and permissions: MAGIC_ROLE_MANAGE, MAGIC_ROLE_LIST, overwrites,
-    // MAGIC_USER_MGMT_ACTION rank rules, MAGIC_INVITE_CREATE
+    // Roles and permissions: Magic::RoleManage, Magic::RoleList, overwrites,
+    // Magic::UserMgmtAction rank rules, Magic::InviteCreate
     // -----------------------------------------------------------------------
 
     void aliceIsAnAdministratorForTheRoleCases() {
@@ -66,15 +66,15 @@ private slots:
         QVERIFY(login(b, userB_, passB_, &ignored));
         b.collect(400); b.forget();
 
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Sneaky")},
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Sneaky")},
                                     {"permissions", QString::number(synapsys::model::Administrator)} });
         Frame f;
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QVERIFY(f.status != 0);
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        b.send(MAGIC_INVITE_CREATE, { {"hours", 24} });
-        QVERIFY(b.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        b.send(Magic::InviteCreate, { {"hours", 24} });
+        QVERIFY(b.await(Magic::InviteCreateResponse, &f));
         QVERIFY(f.status != 0);
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
@@ -93,35 +93,35 @@ private slots:
 
         // The owner creates a staff role and a lower crew role; every logged-in
         // client hears about both.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Staff")},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Staff")},
                                         {"permissions", QString::number(ManageRoles | KickMembers)}, {"hoist", true} });
         Frame made;
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &made));
         QCOMPARE(made.status, quint8(0));
         const QString staffId = made.payload.value("roleId").toString();
         QVERIFY(!staffId.isEmpty());
 
         Frame list;
-        QVERIFY2(b.await(MAGIC_ROLE_LIST, &list), "a member never heard of the new role");
+        QVERIFY2(b.await(Magic::RoleList, &list), "a member never heard of the new role");
         QCOMPARE(roleIdNamed(list.payload, QStringLiteral("Staff")), staffId);
         b.collect(300); b.forget();
 
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Crew")},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Crew")},
                                         {"permissions", QString::number(0)} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &made));
         QCOMPARE(made.status, quint8(0));
         const QString crewId = made.payload.value("roleId").toString();
         owner.collect(300); owner.forget();
         b.collect(300); b.forget();
 
         // A role with the same name, in any case, is refused.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("staff")}, {"permissions", "0"} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("staff")}, {"permissions", "0"} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &made));
         QCOMPARE(made.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
 
         // Nor one that only looks the same, in another script's letters.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("St\u0430ff")}, {"permissions", "0"} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("St\u0430ff")}, {"permissions", "0"} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &made));
         QCOMPARE(made.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
 
         // Bob becomes staff and is told so on his live connection.
@@ -132,50 +132,50 @@ private slots:
         b.collect(300); b.forget();
 
         // Staff may create roles, but only out of what staff holds.
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Bouncers")},
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Bouncers")},
                                     {"permissions", QString::number(BanMembers)} });
         Frame f;
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
 
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", crewId},
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", crewId},
                                     {"permissions", QString::number(Administrator)} });
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
         b.collect(200); b.forget();
 
         // Nor may staff touch a role at or above their own, the owner role least of all.
         const QString adminId = roleIdNamed(login.payload, QStringLiteral("Administrator"));
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", adminId} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", adminId} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // Giving a role is targeting someone: the owner outranks staff, so
         // the answer is about rank before it is about the role.
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idA_}, {"roleId", staffId} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("add_role")}, {"userId", idA_}, {"roleId", staffId} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
 
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", QString::number(kOwnerRoleId)} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", QString::number(kOwnerRoleId)} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QVERIFY(f.status != 0);
 
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", QString::number(kOwnerRoleId)} });
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", QString::number(kOwnerRoleId)} });
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QVERIFY(f.status != 0);
 
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", staffId},
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", staffId},
                                     {"permissions", QString::number(ManageRoles | KickMembers | BanMembers)} });
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         b.collect(200); b.forget();
 
         // Reordering trades slots among the roles listed; listing only the
         // crew role cannot lift it past staff, let alone the administrators.
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ crewId }} });
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ crewId }} });
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
-        QVERIFY(b.await(MAGIC_ROLE_LIST, &list));
+        QVERIFY(b.await(Magic::RoleList, &list));
 
         {
             int crewPos = -1, staffPos = -1;
@@ -187,18 +187,18 @@ private slots:
             QVERIFY2(crewPos >= 0 && staffPos >= 0 && crewPos < staffPos, "a reorder lifted a role above the one who moved it");
         }
 
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ crewId, adminId }} });
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ crewId, adminId }} });
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         b.collect(300); b.forget();
 
         // The crew role is below staff, so staff may hand it out and take it back.
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", crewId} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("add_role")}, {"userId", idB_}, {"roleId", crewId} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("remove_role")}, {"userId", idB_}, {"roleId", crewId} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("remove_role")}, {"userId", idB_}, {"roleId", crewId} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.status, quint8(0));
         b.collect(300); b.forget();
 
@@ -211,12 +211,12 @@ private slots:
             QVERIFY2(changeRole(idB_, QStringLiteral("Crew"), true, &why), qPrintable(why));
             b.collect(500); b.forget(); owner.collect(300); owner.forget();
 
-            b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("remove_role")}, {"userId", idB_}, {"roleId", crewId} });
-            QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+            b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("remove_role")}, {"userId", idB_}, {"roleId", crewId} });
+            QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
 
-            b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", crewId} });
-            QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+            b.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", crewId} });
+            QVERIFY(b.await(Magic::RoleManageResponse, &f));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
 
             QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "clear_permissions"}, {"kind", "channel"}, {"id", channelId_},
@@ -228,24 +228,24 @@ private slots:
 
         // Kicking needs the permission and the rank: an administrator is above
         // staff, and nobody is above the owner.
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("kick")}, {"userId", idA_} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("kick")}, {"userId", idA_} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
 
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("kick")}, {"userId", ownerId_} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("kick")}, {"userId", ownerId_} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
 
-        b.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", idA_} });
-        QVERIFY(b.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        b.send(Magic::UserMgmtAction, { {"action", QStringLiteral("ban")}, {"userId", idA_} });
+        QVERIFY(b.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // Even an administrator cannot act on the owner.
         ProtocolClient a;
         QVERIFY(this->login(a, userA_, passA_, &ignored));
         a.collect(400); a.forget();
-        a.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("ban")}, {"userId", ownerId_} });
-        QVERIFY(a.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        a.send(Magic::UserMgmtAction, { {"action", QStringLiteral("ban")}, {"userId", ownerId_} });
+        QVERIFY(a.await(Magic::UserMgmtActionResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INSUFFICIENT_RANK"));
 
         // Back to a plain member; the roles go with their holders' rights.
@@ -253,19 +253,19 @@ private slots:
         owner.collect(300); owner.forget();
 
         // An id counts only as a server writes it: a leading zero names no role.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", QLatin1Char('0') + crewId} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", QLatin1Char('0') + crewId} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ROLE_NOT_FOUND"));
 
         for (const QString& id : { staffId, crewId }) {
-            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
-            QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+            owner.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", id} });
+            QVERIFY(owner.await(Magic::RoleManageResponse, &f));
             QCOMPARE(f.status, quint8(0));
         }
 
         b.collect(300); b.forget();
-        b.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Again")}, {"permissions", "0"} });
-        QVERIFY(b.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        b.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Again")}, {"permissions", "0"} });
+        QVERIFY(b.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
     }
 
@@ -285,20 +285,20 @@ private slots:
                 if (v.toObject().value("id").toString() == id) return RoleDef::fromJson(v.toObject());
             return RoleDef{};
         };
-        const auto refused = [&](ProtocolClient& c, quint32 answer, const char* code) {
+        const auto refused = [&](ProtocolClient& c, Magic answer, const char* code) {
             Frame r;
             return c.await(answer, &r) && r.status != 0 && r.payload.value("error").toString() == QLatin1String(code);
         };
 
         // Made with a name only: whatever else is asked for, a divider gives nothing.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", "create"}, {"name", "Ranks"}, {"divider", true},
+        owner.send(Magic::RoleManage, { {"action", "create"}, {"name", "Ranks"}, {"divider", true},
                                         {"permissions", QString::number(Administrator)}, {"color", 0xff0000}, {"hoist", true} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const QString dividerId = f.payload.value("roleId").toString();
 
         Frame list;
-        QVERIFY(b.await(MAGIC_ROLE_LIST, &list));
+        QVERIFY(b.await(Magic::RoleList, &list));
         RoleDef divider = roleIn(list, dividerId);
         QVERIFY(divider.divider);
         QCOMPARE(divider.permissions, quint64(0));
@@ -307,8 +307,8 @@ private slots:
         for (ProtocolClient* c : { &owner, &b }) { c->collect(300); c->forget(); }
 
         // Nobody can be given one, and no channel can say anything about it.
-        owner.send(MAGIC_USER_MGMT_ACTION, { {"action", "add_role"}, {"userId", idB_}, {"roleId", dividerId} });
-        QVERIFY(refused(owner, MAGIC_USER_MGMT_ACTION_RESPONSE, "DIVIDER"));
+        owner.send(Magic::UserMgmtAction, { {"action", "add_role"}, {"userId", idB_}, {"roleId", dividerId} });
+        QVERIFY(refused(owner, Magic::UserMgmtActionResponse, "DIVIDER"));
 
         const QString category = login.payload.value("channels").toArray().first().toObject().value("id").toString();
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"id", category}, {"kind", "category"},
@@ -317,11 +317,11 @@ private slots:
         owner.collect(300); owner.forget();
 
         // Renamed, it takes the name and nothing else.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", "update"}, {"roleId", dividerId}, {"name", "Rank"},
+        owner.send(Magic::RoleManage, { {"action", "update"}, {"roleId", dividerId}, {"name", "Rank"},
                                         {"permissions", QString::number(Administrator)}, {"color", 0x00ff00} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
-        QVERIFY(owner.await(MAGIC_ROLE_LIST, &list));
+        QVERIFY(owner.await(Magic::RoleList, &list));
         divider = roleIn(list, dividerId);
         QCOMPARE(divider.name, QStringLiteral("Rank"));
         QCOMPARE(divider.permissions, quint64(0));
@@ -336,10 +336,10 @@ private slots:
         QVERIFY2(changeRole(idB_, drawnName, true, &why), qPrintable(why));
         owner.collect(300); owner.forget();
 
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", "to_divider"}, {"roleId", drawn}, {"name", "About"} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", "to_divider"}, {"roleId", drawn}, {"name", "About"} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
-        QVERIFY(owner.await(MAGIC_ROLE_LIST, &list));
+        QVERIFY(owner.await(Magic::RoleList, &list));
         QVERIFY(roleIn(list, drawn).divider);
         QCOMPARE(roleIn(list, drawn).name, QStringLiteral("About"));
 
@@ -349,12 +349,12 @@ private slots:
 
         // But not a role that gives something, and never for someone without the right.
         const QString staff = makeRole(owner, QStringLiteral("== Staff =="), KickMembers);
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", "to_divider"}, {"roleId", staff}, {"name", "Staff"} });
-        QVERIFY(refused(owner, MAGIC_ROLE_MANAGE_RESPONSE, "HAS_PERMISSIONS"));
+        owner.send(Magic::RoleManage, { {"action", "to_divider"}, {"roleId", staff}, {"name", "Staff"} });
+        QVERIFY(refused(owner, Magic::RoleManageResponse, "HAS_PERMISSIONS"));
 
         b.collect(300); b.forget();
-        b.send(MAGIC_ROLE_MANAGE, { {"action", "create"}, {"name", "Sneaky"}, {"divider", true} });
-        QVERIFY(refused(b, MAGIC_ROLE_MANAGE_RESPONSE, "FORBIDDEN"));
+        b.send(Magic::RoleManage, { {"action", "create"}, {"name", "Sneaky"}, {"divider", true} });
+        QVERIFY(refused(b, Magic::RoleManageResponse, "FORBIDDEN"));
 
         dropRoles(owner, { dividerId, drawn, staff });
     }
@@ -382,34 +382,34 @@ private slots:
         QJsonArray ops;
         ops.append(QJsonObject{ {"type", "set_permissions"}, {"id", channelId_}, {"kind", "channel"},
                                 {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"}, {"deny", QString::number(ViewChannel)} });
-        a.send(MAGIC_CHANNEL_UPDATE, { {"ops", ops} });
+        a.send(Magic::ChannelUpdate, { {"ops", ops} });
         Frame f;
-        QVERIFY(a.await(MAGIC_CHANNEL_RESPONSE, &f));
+        QVERIFY(a.await(Magic::ChannelResponse, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
 
         Frame bobTree, aliceTree;
-        QVERIFY2(b.await(MAGIC_CHANNEL_STRUCTURE, &bobTree), "Bob never got a new tree");
+        QVERIFY2(b.await(Magic::ChannelStructure, &bobTree), "Bob never got a new tree");
         QVERIFY2(!listed(bobTree), "the hidden channel is still in Bob's tree");
-        QVERIFY(a.await(MAGIC_CHANNEL_STRUCTURE, &aliceTree));
+        QVERIFY(a.await(Magic::ChannelStructure, &aliceTree));
         QVERIFY2(listed(aliceTree), "an administrator lost sight of the channel");
         a.collect(300); a.forget();
         b.collect(300); b.forget();
 
         // What is said there stays there.
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("not for bob")}, {"channelId", channelId_} });
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("not for bob")}, {"channelId", channelId_} });
         for (const Frame& heard : b.collect(1200))
-            QVERIFY2(!(heard.magic == MAGIC_CHAT_MESSAGE
+            QVERIFY2(!(heard.magic == Magic::ChatMessage
                        && heard.payload.value("message").toObject().value("channelId").toString() == channelId_),
                      "a message from a hidden channel reached someone who cannot see it");
         b.forget();
 
-        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 10} });
-        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &f));
+        b.send(Magic::ChannelHistory, { {"channelId", channelId_}, {"limit", 10} });
+        QVERIFY(b.await(Magic::ChannelHistory, &f));
         QVERIFY(f.status != 0);
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("let me in")}, {"channelId", channelId_} });
-        QVERIFY(b.await(MAGIC_ERROR, &f));
+        b.send(Magic::ChatSend, { {"content", QStringLiteral("let me in")}, {"channelId", channelId_} });
+        QVERIFY(b.await(Magic::Error, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         b.collect(200); b.forget();
 
@@ -418,14 +418,14 @@ private slots:
         QJsonArray lift;
         lift.append(QJsonObject{ {"type", "clear_permissions"}, {"id", channelId_}, {"kind", "channel"},
                                  {"roleId", QString::number(kEveryoneRoleId)} });
-        b.send(MAGIC_CHANNEL_UPDATE, { {"ops", lift} });
-        QVERIFY(b.await(MAGIC_CHANNEL_RESPONSE, &f));
+        b.send(Magic::ChannelUpdate, { {"ops", lift} });
+        QVERIFY(b.await(Magic::ChannelResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
-        a.send(MAGIC_CHANNEL_UPDATE, { {"ops", lift} });
-        QVERIFY(a.await(MAGIC_CHANNEL_RESPONSE, &f));
+        a.send(Magic::ChannelUpdate, { {"ops", lift} });
+        QVERIFY(a.await(Magic::ChannelResponse, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
-        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &bobTree));
+        QVERIFY(b.await(Magic::ChannelStructure, &bobTree));
         QVERIFY2(listed(bobTree), "the channel did not come back once the overwrite was cleared");
     }
 
@@ -458,9 +458,9 @@ private slots:
 
         // Made in order, and kept in it. An empty category is shown to
         // whoever may fill it, and to nobody else.
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         QCOMPARE(only(treeLayout(tree), mine), (QStringList{ "Layout A:a1,a2", "Layout B:b1", "Layout Empty:" }));
-        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(b.await(Magic::ChannelStructure, &tree));
         QCOMPARE(only(treeLayout(tree), mine), (QStringList{ "Layout A:a1,a2", "Layout B:b1" }));
         owner.collect(300); owner.forget();
         b.collect(300); b.forget();
@@ -474,7 +474,7 @@ private slots:
 
         QVERIFY(channelBatch(owner, arrange, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         QCOMPARE(treeLayout(tree).mid(0, 2), (QStringList{ "Layout B:a2,b1", "Layout A:a0,a1" }));
         QCOMPARE(only(treeLayout(tree), { "Layout Empty" }), (QStringList{ "Layout Empty:" }));
         owner.collect(300); owner.forget();
@@ -553,10 +553,10 @@ private slots:
         owner.collect(400); owner.forget();
 
         // Bob may arrange channels, and nothing more.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Arranger")},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Arranger")},
                                         {"permissions", QString::number(ManageChannels)} });
         Frame made;
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &made));
         QCOMPARE(made.status, quint8(0));
         const QString arrangerId = made.payload.value("roleId").toString();
         QString why;
@@ -599,9 +599,9 @@ private slots:
         b.collect(300); b.forget();
 
         // With Manage Permissions as well, following is held to what he holds.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", arrangerId},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", arrangerId},
                                         {"permissions", QString::number(ManageChannels | ManagePermissions)} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
         b.collect(400); b.forget();
 
@@ -612,7 +612,7 @@ private slots:
         // Kept as it was, it goes, and nobody may ping there.
         QVERIFY(channelBatch(b, layout({ laid(ll, { a2 }) }), &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
-        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(b.await(Magic::ChannelStructure, &tree));
         QVERIFY(permsIn(tree, a2) != 0);
         QVERIFY(!(permsIn(tree, a2) & MentionEveryone));
         b.collect(300); b.forget();
@@ -639,14 +639,14 @@ private slots:
 
         QVERIFY(channelBatch(owner, layout({ laid(lb, { p1, b1 }) }), &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
-        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(b.await(Magic::ChannelStructure, &tree));
         QVERIFY2(idOf(tree, "Layout B", "p1").isEmpty(), "a private channel moved out of its category was shown to everyone");
         b.forget();
 
         // Synced with where it is now, Bob sees it.
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "sync_permissions"}, {"id", p1} } }, &f));
         QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
-        QVERIFY(b.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(b.await(Magic::ChannelStructure, &tree));
         QVERIFY(!idOf(tree, "Layout B", "p1").isEmpty());
 
         // The log says which it was.
@@ -659,8 +659,8 @@ private slots:
         QVERIFY2(changeRole(idB_, QStringLiteral("Arranger"), false, &why), qPrintable(why));
 
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", arrangerId} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", arrangerId} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
 
         QJsonArray gone;
         ProtocolClient last;
@@ -754,8 +754,8 @@ private slots:
         }
 
         // An invite is logged by how long it lasts, never by its code.
-        owner.send(MAGIC_INVITE_CREATE, { {"hours", 5} });
-        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        owner.send(Magic::InviteCreate, { {"hours", 5} });
+        QVERIFY(owner.await(Magic::InviteCreateResponse, &f));
         const QString code = f.payload.value("code").toString();
         QVERIFY(!code.isEmpty());
 
@@ -766,10 +766,10 @@ private slots:
         QVERIFY2(!QJsonDocument(f.payload).toJson().contains(code.toUtf8()), "an invite code is in the audit log");
 
         // Bob may read the log now, and a private channel is made and renamed.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Auditor")},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", QStringLiteral("Auditor")},
                                         {"permissions", QString::number(ViewAuditLog)} });
         Frame made;
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &made));
         QCOMPARE(made.status, quint8(0));
         const QString auditorId = made.payload.value("roleId").toString();
 
@@ -844,8 +844,8 @@ private slots:
         // Back as it was.
         QVERIFY2(changeRole(idB_, QStringLiteral("Auditor"), false, &why), qPrintable(why));
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", auditorId} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", auditorId} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
     }
 
@@ -974,8 +974,8 @@ private slots:
         const QString plainRole = makeRole(owner, QStringLiteral("Plain"), 0);
         const QString lead = makeRole(owner, QStringLiteral("Lead"), ManageRoles);
 
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ lead, insider, plainRole }} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("reorder")}, {"order", QJsonArray{ lead, insider, plainRole }} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
         owner.collect(300); owner.forget();
 
@@ -1003,14 +1003,14 @@ private slots:
         // The insider role would hand on sight of the hidden channel, which
         // the lead does not have: not to themselves, not to anyone.
         for (const QString& target : { id, pId }) {
-            l.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", target}, {"roleId", insider} });
-            QVERIFY(l.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+            l.send(Magic::UserMgmtAction, { {"action", QStringLiteral("add_role")}, {"userId", target}, {"roleId", insider} });
+            QVERIFY(l.await(Magic::UserMgmtActionResponse, &f));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CANNOT_GRANT"));
         }
 
         // A role that carries nothing they lack goes through.
-        l.send(MAGIC_USER_MGMT_ACTION, { {"action", QStringLiteral("add_role")}, {"userId", pId}, {"roleId", plainRole} });
-        QVERIFY(l.await(MAGIC_USER_MGMT_ACTION_RESPONSE, &f));
+        l.send(Magic::UserMgmtAction, { {"action", QStringLiteral("add_role")}, {"userId", pId}, {"roleId", plainRole} });
+        QVERIFY(l.await(Magic::UserMgmtActionResponse, &f));
         QVERIFY2(f.status == 0, qPrintable(f.payload.value("error").toString()));
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", innerCat} } }, &f));
@@ -1035,7 +1035,7 @@ private slots:
         const QString destCat = f.payload.value("mappings").toObject().value("temp-zd").toString();
         const QString dest = f.payload.value("mappings").toObject().value("temp-zdc").toString();
 
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t sourceKey = keyIn(tree, channelId_);
         const uint32_t destKey = keyIn(tree, dest);
         QVERIFY(sourceKey != 0 && destKey != 0);
@@ -1060,10 +1060,10 @@ private slots:
         // The mover sends both, with words of their own: those are not used.
         const QString forged = QString::fromStdString(NCCrypt(destKey).msgEncrypt("words nobody said"));
         mod.forget();
-        mod.send(MAGIC_MSG_BULK_MOVE, { {"targetChannelId", dest}, {"items", QJsonArray{
+        mod.send(Magic::MsgBulkMove, { {"targetChannelId", dest}, {"items", QJsonArray{
             QJsonObject{ {"messageId", plebMsg}, {"content", forged} },
             QJsonObject{ {"messageId", ownerMsg}, {"content", forged} } }} });
-        QVERIFY(mod.await(MAGIC_MSG_BULK_MOVE_BROADCAST, &f));
+        QVERIFY(mod.await(Magic::MsgBulkMoveBroadcast, &f));
         mod.collect(400); mod.forget();
 
         const QJsonObject moved = messageById(historyOf(mod, dest), plebMsg);
@@ -1076,8 +1076,8 @@ private slots:
         QVERIFY(!messageById(historyOf(mod, channelId_), ownerMsg).isEmpty());
 
         // Nor may the mover delete it.
-        mod.send(MAGIC_MSG_DELETE, { {"messageId", ownerMsg}, {"channelId", channelId_} });
-        QVERIFY(mod.await(MAGIC_MSG_DELETE, &f));
+        mod.send(Magic::MsgDelete, { {"messageId", ownerMsg}, {"channelId", channelId_} });
+        QVERIFY(mod.await(Magic::MsgDelete, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", destCat} } }, &f));
@@ -1106,19 +1106,19 @@ private slots:
 
         // A member who may send messages but not see the channel types into it: nobody hears,
         // not even the owner showing it.
-        owner.send(MAGIC_VIEWING, { {"channelId", quiet} });
+        owner.send(Magic::Viewing, { {"channelId", quiet} });
         ProtocolClient b;
         QVERIFY(this->login(b, userB_, passB_, &f));
         b.collect(300); b.forget();
-        b.send(MAGIC_TYPING_START, { {"channelId", quiet} });
+        b.send(Magic::TypingStart, { {"channelId", quiet} });
         for (const Frame& heard : owner.collect(800))
-            QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "a member's typing reached a channel they cannot see");
+            QVERIFY2(heard.magic != Magic::TypingIndicator, "a member's typing reached a channel they cannot see");
 
         // Nor does saying it shows the channel make it hear what is typed there.
-        b.send(MAGIC_VIEWING, { {"channelId", quiet} });
-        owner.send(MAGIC_TYPING_START, { {"channelId", quiet} });
+        b.send(Magic::Viewing, { {"channelId", quiet} });
+        owner.send(Magic::TypingStart, { {"channelId", quiet} });
         for (const Frame& heard : b.collect(800))
-            QVERIFY2(heard.magic != MAGIC_TYPING_INDICATOR, "typing reached a member who cannot see the channel");
+            QVERIFY2(heard.magic != Magic::TypingIndicator, "typing reached a member who cannot see the channel");
 
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "delete_category"}, {"id", quietCat} } }, &f));
     }
@@ -1133,9 +1133,9 @@ private slots:
             QString error;
             QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
 
-            c.send(MAGIC_LOGIN, { {"username", who}, {"password", passA_} });
+            c.send(Magic::Login, { {"username", who}, {"password", passA_} });
             Frame f;
-            QVERIFY(c.await(MAGIC_LOGIN_RESPONSE, &f));
+            QVERIFY(c.await(Magic::LoginResponse, &f));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CREDENTIALS"));
         }
 
@@ -1153,24 +1153,24 @@ private slots:
         QVERIFY(loginOwner(owner, &f));
 
         owner.collect(300); owner.forget();
-        owner.send(MAGIC_INVITE_CREATE, { {"hours", 1} });
-        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        owner.send(Magic::InviteCreate, { {"hours", 1} });
+        QVERIFY(owner.await(Magic::InviteCreateResponse, &f));
         const QString invite = f.payload.value("code").toString();
 
         ProtocolClient c;
         QString error;
         QVERIFY2(c.open(server_.port(), &error), qPrintable(error));
 
-        c.send(MAGIC_REGISTER, registration(twin, pass, invite));
-        QVERIFY(c.await(MAGIC_REGISTER_RESPONSE, &f));
+        c.send(Magic::Register, registration(twin, pass, invite));
+        QVERIFY(c.await(Magic::RegisterResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_EXISTS"));
 
         // Nor can an account rename itself into one.
         ProtocolClient b;
         QVERIFY(this->login(b, userB_, passB_, &f));
         b.collect(300); b.forget();
-        b.send(MAGIC_UPDATE, { {"username", twin} });
-        QVERIFY(b.await(MAGIC_UPDATE_RESPONSE, &f));
+        b.send(Magic::Update, { {"username", twin} });
+        QVERIFY(b.await(Magic::UpdateResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("USER_EXISTS"));
     }
 
@@ -1205,17 +1205,17 @@ private slots:
         b.collect(400); b.forget();
 
         // A plain member's @everyone is just a word; an administrator's pings.
-        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("@everyone look")}, {"channelId", channelId_} });
+        b.send(Magic::ChatSend, { {"content", QStringLiteral("@everyone look")}, {"channelId", channelId_} });
         Frame fromBob;
-        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &fromBob));
+        QVERIFY(a.await(Magic::ChatMessage, &fromBob));
         QVERIFY(!fromBob.payload.value("message").toObject().value("mentionEveryone").toBool());
 
         // Bob's own echo, out of the way before Alice's message is waited for.
         b.collect(400); b.forget();
 
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("@everyone look")}, {"channelId", channelId_} });
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("@everyone look")}, {"channelId", channelId_} });
         Frame fromAlice;
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &fromAlice));
+        QVERIFY(b.await(Magic::ChatMessage, &fromAlice));
         QVERIFY(fromAlice.payload.value("message").toObject().value("mentionEveryone").toBool());
         QCOMPARE(fromAlice.payload.value("message").toObject().value("authorRole").toString(), QStringLiteral("Administrator"));
     }
@@ -1232,10 +1232,10 @@ private slots:
 
         // One role anybody may ping, and one only those who may ping everyone may.
         auto create = [&](const QString& name, bool mentionable) {
-            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("create")}, {"name", name},
+            owner.send(Magic::RoleManage, { {"action", QStringLiteral("create")}, {"name", name},
                                             {"permissions", "0"}, {"mentionable", mentionable} });
             Frame made;
-            return owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &made) && made.status == 0 ? made.payload.value("roleId").toString() : QString();
+            return owner.await(Magic::RoleManageResponse, &made) && made.status == 0 ? made.payload.value("roleId").toString() : QString();
         };
 
         const QString open = create(QStringLiteral("Pingable"), true);
@@ -1255,9 +1255,9 @@ private slots:
         };
 
         // A plain member: only the mentionable role survives, once.
-        b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("roles")}, {"channelId", channelId_}, {"mentionRoles", named} });
+        b.send(Magic::ChatSend, { {"content", QStringLiteral("roles")}, {"channelId", channelId_}, {"mentionRoles", named} });
         Frame fromBob;
-        QVERIFY(a.await(MAGIC_CHAT_MESSAGE, &fromBob));
+        QVERIFY(a.await(Magic::ChatMessage, &fromBob));
         QCOMPARE(stampOf(fromBob), QStringList{ open });
         b.collect(400); b.forget();
 
@@ -1266,15 +1266,15 @@ private slots:
         QString why;
         QVERIFY2(changeRole(idA_, QStringLiteral("Administrator"), true, &why), qPrintable(why));
         a.collect(400); a.forget();
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("roles")}, {"channelId", channelId_}, {"mentionRoles", named} });
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("roles")}, {"channelId", channelId_}, {"mentionRoles", named} });
         Frame fromAlice;
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &fromAlice));
+        QVERIFY(b.await(Magic::ChatMessage, &fromAlice));
         QCOMPARE(stampOf(fromAlice), (QStringList{ open, closed }));
 
         // Stored with the message: history carries the same stamp.
-        b.send(MAGIC_CHANNEL_HISTORY, { {"channelId", channelId_}, {"limit", 1} });
+        b.send(Magic::ChannelHistory, { {"channelId", channelId_}, {"limit", 1} });
         Frame history;
-        QVERIFY(b.await(MAGIC_CHANNEL_HISTORY, &history));
+        QVERIFY(b.await(Magic::ChannelHistory, &history));
         const QJsonArray page = history.payload.value("messages").toArray();
         QVERIFY(!page.isEmpty());
         QStringList stored;
@@ -1284,9 +1284,9 @@ private slots:
         // Alice stays an administrator: the role cases after this one expect it.
         owner.collect(300); owner.forget();
         for (const QString& id : { open, closed }) {
-            owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("delete")}, {"roleId", id} });
+            owner.send(Magic::RoleManage, { {"action", QStringLiteral("delete")}, {"roleId", id} });
             Frame gone;
-            QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &gone));
+            QVERIFY(owner.await(Magic::RoleManageResponse, &gone));
         }
     }
 
@@ -1304,20 +1304,20 @@ private slots:
 
         // Even an administrator cannot touch it.
         const QString ownerRole = QString::number(kOwnerRoleId);
-        a.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("Pwned")} });
+        a.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("Pwned")} });
         Frame f;
-        QVERIFY(a.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(a.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // The owner may, but the name and colour are all that change.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole},
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", ownerRole},
                                         {"name", QStringLiteral("Captain")}, {"color", 0x123456},
                                         {"permissions", QString::number(0)}, {"hoist", false} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
         Frame list;
-        QVERIFY(a.await(MAGIC_ROLE_LIST, &list));
+        QVERIFY(a.await(Magic::RoleList, &list));
 
         bool seen = false;
         for (const QJsonValue& v : list.payload.value("roles").toArray()) {
@@ -1333,12 +1333,12 @@ private slots:
         QVERIFY(seen);
 
         // A taken name is still a taken name; then back to what it was.
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("administrator")} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("administrator")} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NAME_TAKEN"));
 
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("Owner")} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", QStringLiteral("update")}, {"roleId", ownerRole}, {"name", QStringLiteral("Owner")} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
     }
 
@@ -1358,13 +1358,13 @@ private slots:
         QVERIFY(loginOwner(owner, &ignored));
         owner.collect(400); owner.forget();
 
-        owner.send(MAGIC_INVITE_CREATE, { {"hours", 100000} });
+        owner.send(Magic::InviteCreate, { {"hours", 100000} });
         Frame f;
-        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::InviteCreateResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
 
-        owner.send(MAGIC_INVITE_CREATE, { {"hours", 2} });
-        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        owner.send(Magic::InviteCreate, { {"hours", 2} });
+        QVERIFY(owner.await(Magic::InviteCreateResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QVERIFY(!f.payload.value("code").toString().isEmpty());
         const QDateTime expires = QDateTime::fromString(f.payload.value("expiresAt").toString(), Qt::ISODate);
@@ -1392,51 +1392,51 @@ private slots:
         };
 
         // A new code reaches every inviter's list at once, with who made it.
-        owner.send(MAGIC_INVITE_CREATE, { {"hours", 3} });
+        owner.send(Magic::InviteCreate, { {"hours", 3} });
         Frame f;
-        QVERIFY(owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f));
+        QVERIFY(owner.await(Magic::InviteCreateResponse, &f));
         QCOMPARE(f.status, quint8(0));
         const QString code = f.payload.value("code").toString();
-        QVERIFY2(owner.await(MAGIC_INVITES_CHANGED, &f), "the maker's own list did not follow");
+        QVERIFY2(owner.await(Magic::InvitesChanged, &f), "the maker's own list did not follow");
 
-        QVERIFY2(other.await(MAGIC_INVITES_CHANGED, &f), "another inviter was not told of the new code");
+        QVERIFY2(other.await(Magic::InvitesChanged, &f), "another inviter was not told of the new code");
         const QJsonObject shown = lists(f.payload.value("invites").toArray(), code);
         QCOMPARE(shown.value("by").toString(), ownerId_);
         QVERIFY(QDateTime::fromString(shown.value("expiresAt").toString(), Qt::ISODate).isValid());
 
-        other.send(MAGIC_INVITE_LIST, {});
-        QVERIFY(other.await(MAGIC_INVITE_LIST_RESPONSE, &f));
+        other.send(Magic::InviteList, {});
+        QVERIFY(other.await(Magic::InviteListResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QVERIFY(!lists(f.payload.value("invites").toArray(), code).isEmpty());
 
         // A member who may not make codes neither sees nor revokes them.
         for (const Frame& seen : b.collect(800))
-            QVERIFY2(seen.magic != MAGIC_INVITES_CHANGED, "a member without Create Invites was sent the codes");
-        b.send(MAGIC_INVITE_LIST, {});
-        QVERIFY(b.await(MAGIC_INVITE_LIST_RESPONSE, &f));
+            QVERIFY2(seen.magic != Magic::InvitesChanged, "a member without Create Invites was sent the codes");
+        b.send(Magic::InviteList, {});
+        QVERIFY(b.await(Magic::InviteListResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
-        b.send(MAGIC_INVITE_REVOKE, { {"code", code} });
-        QVERIFY(b.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        b.send(Magic::InviteRevoke, { {"code", code} });
+        QVERIFY(b.await(Magic::InviteRevokeResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
 
         // Revoked by another inviter: gone from the list, and only once.
-        other.send(MAGIC_INVITE_REVOKE, { {"code", QStringLiteral("not a code")} });
-        QVERIFY(other.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        other.send(Magic::InviteRevoke, { {"code", QStringLiteral("not a code")} });
+        QVERIFY(other.await(Magic::InviteRevokeResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
 
         owner.forget();
-        other.send(MAGIC_INVITE_REVOKE, { {"code", code} });
-        QVERIFY(other.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        other.send(Magic::InviteRevoke, { {"code", code} });
+        QVERIFY(other.await(Magic::InviteRevokeResponse, &f));
         QCOMPARE(f.status, quint8(0));
-        QVERIFY2(owner.await(MAGIC_INVITES_CHANGED, &f), "the maker was not told the code was revoked");
+        QVERIFY2(owner.await(Magic::InvitesChanged, &f), "the maker was not told the code was revoked");
         QVERIFY(lists(f.payload.value("invites").toArray(), code).isEmpty());
 
-        other.send(MAGIC_INVITE_REVOKE, { {"code", code} });
-        QVERIFY(other.await(MAGIC_INVITE_REVOKE_RESPONSE, &f));
+        other.send(Magic::InviteRevoke, { {"code", code} });
+        QVERIFY(other.await(Magic::InviteRevokeResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVITE_INVALID"));
     }
 
-    // --- MAGIC_ROLEMENU_*: Roles channels, where members pick roles for themselves ---
+    // --- Magic::Rolemenu*: Roles channels, where members pick roles for themselves ---
 
     void aRolesChannelHandsOutOnlyEverydayRolesWithinEachGroupsLimit() {
         REQUIRE_SERVER();
@@ -1462,9 +1462,9 @@ private slots:
         struct Cleanup {
             TestProtocolRoles& test; ProtocolClient& owner; QString category; QStringList& roles;
             ~Cleanup() {
-                owner.send(MAGIC_CHANNEL_UPDATE, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
+                owner.send(Magic::ChannelUpdate, { {"ops", QJsonArray{ QJsonObject{ {"type", "delete_category"}, {"id", category} } }} });
                 Frame done;
-                owner.await(MAGIC_CHANNEL_RESPONSE, &done);
+                owner.await(Magic::ChannelResponse, &done);
                 test.dropRoles(owner, roles);
             }
         } cleanup{ *this, owner, category, made };
@@ -1481,9 +1481,9 @@ private slots:
 
         const auto flag = [&](const QString& id, bool on) {
             owner.forget();
-            owner.send(MAGIC_ROLE_MANAGE, { {"action", "update"}, {"roleId", id}, {"selfAssignable", on} });
+            owner.send(Magic::RoleManage, { {"action", "update"}, {"roleId", id}, {"selfAssignable", on} });
             Frame r;
-            if (!owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            if (!owner.await(Magic::RoleManageResponse, &r)) return QStringLiteral("NO_ANSWER");
             owner.collect(200); owner.forget();
             return r.status == 0 ? QString() : r.payload.value("error").toString();
         };
@@ -1496,23 +1496,23 @@ private slots:
         };
         const auto save = [&](ProtocolClient& c, const QJsonArray& groups) {
             c.forget();
-            c.send(MAGIC_ROLEMENU_SAVE, { {"channelId", page}, {"title", "Choose your colours"}, {"description", "Pick roles"}, {"groups", groups} });
+            c.send(Magic::RolemenuSave, { {"channelId", page}, {"title", "Choose your colours"}, {"description", "Pick roles"}, {"groups", groups} });
             Frame r;
-            if (!c.await(MAGIC_ROLEMENU_SAVE_RESPONSE, &r)) return QStringLiteral("NO_ANSWER");
+            if (!c.await(Magic::RolemenuSaveResponse, &r)) return QStringLiteral("NO_ANSWER");
             return r.status == 0 ? QString() : r.payload.value("error").toString();
         };
         const auto pick = [&](ProtocolClient& c, const QString& id, bool on, const QString& where = QString()) {
             c.forget();
-            c.send(MAGIC_ROLEMENU_PICK, { {"channelId", where.isEmpty() ? page : where}, {"roleId", id}, {"on", on} });
+            c.send(Magic::RolemenuPick, { {"channelId", where.isEmpty() ? page : where}, {"roleId", id}, {"on", on} });
             Frame r;
-            if (!c.await(MAGIC_ROLEMENU_PICK_RESPONSE, &r)) return QJsonObject{ {"error", "NO_ANSWER"} };
+            if (!c.await(Magic::RolemenuPickResponse, &r)) return QJsonObject{ {"error", "NO_ANSWER"} };
             return r.payload;
         };
         const auto get = [&](ProtocolClient& c) {
             c.forget();
-            c.send(MAGIC_ROLEMENU_GET, { {"channelId", page} });
+            c.send(Magic::RolemenuGet, { {"channelId", page} });
             Frame r;
-            c.await(MAGIC_ROLEMENU_GET_RESPONSE, &r);
+            c.await(Magic::RolemenuGetResponse, &r);
             return r.payload;
         };
 
@@ -1526,8 +1526,8 @@ private slots:
 
         // Not a page for a text channel.
         owner.forget();
-        owner.send(MAGIC_ROLEMENU_SAVE, { {"channelId", chat}, {"description", ""}, {"groups", QJsonArray()} });
-        QVERIFY(owner.await(MAGIC_ROLEMENU_SAVE_RESPONSE, &f));
+        owner.send(Magic::RolemenuSave, { {"channelId", chat}, {"description", ""}, {"groups", QJsonArray()} });
+        QVERIFY(owner.await(Magic::RolemenuSaveResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CHANNEL_NOT_FOUND"));
 
         QString aName, aPass, aId, bName, bPass, bId;
@@ -1585,8 +1585,8 @@ private slots:
 
         // Likewise given a stronger permission on the role itself: the flag goes, and the page can't be saved with it.
         owner.forget();
-        owner.send(MAGIC_ROLE_MANAGE, { {"action", "update"}, {"roleId", gaming}, {"permissions", QString::number(MentionEveryone)} });
-        QVERIFY(owner.await(MAGIC_ROLE_MANAGE_RESPONSE, &f));
+        owner.send(Magic::RoleManage, { {"action", "update"}, {"roleId", gaming}, {"permissions", QString::number(MentionEveryone)} });
+        QVERIFY(owner.await(Magic::RoleManageResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(pick(b, gaming, true).value("error").toString(), QStringLiteral("NOT_SELF_ASSIGNABLE"));
         QCOMPARE(save(owner, groups), QStringLiteral("NOT_SELF_ASSIGNABLE"));
@@ -1627,9 +1627,9 @@ private slots:
 
         const auto setSetting = [&](const QString& name, int value) {
             owner.forget();
-            owner.send(MAGIC_SETTINGS_UPDATE, { {"name", name}, {"value", value} });
+            owner.send(Magic::SettingsUpdate, { {"name", name}, {"value", value} });
             Frame r;
-            return owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &r) && r.status == 0;
+            return owner.await(Magic::SettingsUpdateResponse, &r) && r.status == 0;
         };
         struct Settings {
             decltype(setSetting)& set;
@@ -1650,8 +1650,8 @@ private slots:
             clock.start();
             while (clock.elapsed() < ms) {
                 for (const Frame& fr : c.collect(150)) {
-                    if (fr.magic == MAGIC_CHANNEL_STRUCTURE) known[&c] = fr.payload.value("channels").toArray();
-                    if (fr.magic == MAGIC_REFLEX_EPHEMERAL) heard.notices << fr.payload;
+                    if (fr.magic == Magic::ChannelStructure) known[&c] = fr.payload.value("channels").toArray();
+                    if (fr.magic == Magic::ReflexEphemeral) heard.notices << fr.payload;
                 }
             }
             heard.tree = known.value(&c);
@@ -1686,7 +1686,7 @@ private slots:
         // For anyone to use, so whoever saves it confirms what it lets them do.
         QCOMPARE(saveReflex(owner, ticket).value("error").toString(), QStringLiteral("NEEDS_CONFIRM"));
         const auto saveConfirmed = [&](const QJsonObject& definition) {
-            return reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+            return reflexAsk(owner, Magic::ReflexSave, Magic::ReflexSaveResponse,
                              { {"definition", definition}, {"enabled", true}, {"confirmEveryone", true} });
         };
         const QJsonObject saved = saveConfirmed(ticket);
@@ -1722,8 +1722,8 @@ private slots:
         QString why;
         QVERIFY2(changeRole(bId, QStringLiteral("Administrator"), true, &why), qPrintable(why));
         b.forget();
-        b.send(MAGIC_SETTINGS_UPDATE, { {"name", "reflexChannels"}, {"value", 1} });
-        QVERIFY(b.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &f));
+        b.send(Magic::SettingsUpdate, { {"name", "reflexChannels"}, {"value", 1} });
+        QVERIFY(b.await(Magic::SettingsUpdateResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("FORBIDDEN"));
         QVERIFY2(changeRole(bId, QStringLiteral("Administrator"), false, &why), qPrintable(why));
         QVERIFY(setSetting(QStringLiteral("reflexChannels"), 1));
@@ -1767,7 +1767,7 @@ private slots:
         QCOMPARE(status, quint8(0));
         useCommand(a, room, QStringLiteral("sweep"), {}, &status);
         QTest::qWait(1500);
-        const QJsonArray runs = reflexAsk(owner, MAGIC_REFLEX_HISTORY, MAGIC_REFLEX_HISTORY_RESPONSE, { {"id", sweeperSaved.value("id").toString()} }).value("runs").toArray();
+        const QJsonArray runs = reflexAsk(owner, Magic::ReflexHistory, Magic::ReflexHistoryResponse, { {"id", sweeperSaved.value("id").toString()} }).value("runs").toArray();
         QVERIFY(!runs.isEmpty());
         for (const QJsonValue& run : runs) QCOMPARE(run.toObject().value("reason").toString(), QStringLiteral("NOT_MINE"));
         QCOMPARE(tickets(listen(owner, 300).tree).size(), 1);
@@ -1776,13 +1776,13 @@ private slots:
         QVERIFY(channelBatch(owner, { QJsonObject{ {"type", "set_permissions"}, {"kind", "channel"}, {"id", made}, {"roleId", staff},
                                                    {"allow", "0"}, {"deny", QString::number(SendMessages)} } }, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("REFLEX_CHANNEL"));
-        QCOMPARE(reflexAsk(a, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", made} }).value("error").toString(),
+        QCOMPARE(reflexAsk(a, Magic::ReflexChannelTakeover, Magic::ReflexChannelTakeoverResponse, { {"channelId", made} }).value("error").toString(),
                  QStringLiteral("FORBIDDEN"));
-        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", "1"} }).value("error").toString(),
+        QCOMPARE(reflexAsk(owner, Magic::ReflexChannelTakeover, Magic::ReflexChannelTakeoverResponse, { {"channelId", "1"} }).value("error").toString(),
                  QStringLiteral("NOT_FOUND"));
-        const QJsonObject taken = reflexAsk(owner, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", made} });
+        const QJsonObject taken = reflexAsk(owner, Magic::ReflexChannelTakeover, Magic::ReflexChannelTakeoverResponse, { {"channelId", made} });
         QVERIFY2(!taken.contains("error"), qPrintable(taken.value("error").toString()));
-        QCOMPARE(reflexAsk(owner, MAGIC_REFLEX_CHANNEL_TAKEOVER, MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, { {"channelId", made} }).value("error").toString(),
+        QCOMPARE(reflexAsk(owner, Magic::ReflexChannelTakeover, Magic::ReflexChannelTakeoverResponse, { {"channelId", made} }).value("error").toString(),
                  QStringLiteral("NOT_FOUND"));
         QVERIFY(auditPage(owner, { {"action", "channel.takeover"} }, &f));
         QVERIFY(!aboutTarget(f, made).isEmpty());
@@ -1804,7 +1804,7 @@ private slots:
         const QJsonObject post = reflexPostIn(owner, second, 3000);
         QVERIFY2(!post.isEmpty(), "the post with the button never came");
         owner.forget();
-        QVERIFY(!reflexAsk(owner, MAGIC_REFLEX_BUTTON, MAGIC_REFLEX_BUTTON_RESPONSE, { {"messageId", post.value("id").toString()}, {"button", 0} }).contains("error"));
+        QVERIFY(!reflexAsk(owner, Magic::ReflexButton, Magic::ReflexButtonResponse, { {"messageId", post.value("id").toString()}, {"button", 0} }).contains("error"));
         heard = listen(owner, 2500);
         QCOMPARE(tickets(heard.tree).size(), 1);
         QCOMPARE(tickets(heard.tree).first().value("id").toString(), made);
@@ -1842,9 +1842,9 @@ private slots:
         ReflexesGone gone{ *this, owner };
         const auto setSetting = [&](const QString& name, int value) {
             owner.forget();
-            owner.send(MAGIC_SETTINGS_UPDATE, { {"name", name}, {"value", value} });
+            owner.send(Magic::SettingsUpdate, { {"name", name}, {"value", value} });
             Frame r;
-            return owner.await(MAGIC_SETTINGS_UPDATE_RESPONSE, &r) && r.status == 0;
+            return owner.await(Magic::SettingsUpdateResponse, &r) && r.status == 0;
         };
         struct Off {
             decltype(setSetting)& set;
@@ -1862,7 +1862,7 @@ private slots:
             {"steps", QJsonArray{
                 QJsonObject{ {"kind", "create_channel"}, {"name", "brief-{member.name}"}, {"category", category}, {"type", "text"} },
                 QJsonObject{ {"kind", "delete_channel"}, {"into", "new"}, {"minutes", 1} } }} };
-        const QJsonObject saved = reflexAsk(owner, MAGIC_REFLEX_SAVE, MAGIC_REFLEX_SAVE_RESPONSE,
+        const QJsonObject saved = reflexAsk(owner, Magic::ReflexSave, Magic::ReflexSaveResponse,
                                             { {"definition", brief}, {"enabled", true}, {"confirmEveryone", true} });
         QVERIFY2(!saved.value("id").toString().isEmpty(), qPrintable(saved.value("error").toString() + " " + saved.value("where").toString()));
 
@@ -1885,7 +1885,7 @@ private slots:
         clock.start();
         while (clock.elapsed() < 150000 && !gone2) {
             for (const Frame& fr : owner.collect(500))
-                if (fr.magic == MAGIC_CHANNEL_STRUCTURE) {
+                if (fr.magic == Magic::ChannelStructure) {
                     tree = fr.payload.value("channels").toArray();
                     const int n = briefs(tree);
                     appeared |= n > 0;
@@ -1921,7 +1921,7 @@ private slots:
         const QString calendar = f.payload.value("mappings").toObject().value("temp-cal").toString();
         QVERIFY(!room.isEmpty() && !calendar.isEmpty());
         Frame tree;
-        QVERIFY(owner.await(MAGIC_CHANNEL_STRUCTURE, &tree));
+        QVERIFY(owner.await(Magic::ChannelStructure, &tree));
         const uint32_t calendarKey = keyIn(tree, calendar);
         QVERIFY(calendarKey != 0);
         auto seal = [calendarKey](const QString& text) { return QString::fromStdString(NCCrypt(calendarKey).msgEncrypt(text.toStdString())); };
@@ -1930,12 +1930,12 @@ private slots:
         // Two events half an hour away; the reminder, an hour ahead, names only the first.
         const qint64 start = QDateTime::currentMSecsSinceEpoch() + 30 * 60 * 1000;
         auto make = [&](const char* title) {
-            owner.send(MAGIC_EVENT_CREATE, QJsonObject{ {"channelId", calendar}, {"title", seal(QString::fromLatin1(title))},
+            owner.send(Magic::EventCreate, QJsonObject{ {"channelId", calendar}, {"title", seal(QString::fromLatin1(title))},
                                                         {"content", seal(QStringLiteral("{}"))},
                                                         {"start", start}, {"end", start + 3600 * 1000}, {"allDay", false},
                                                         {"repeat", "none"}, {"zone", "Europe/Berlin"}, {"colour", 1} });
             Frame made;
-            return owner.await(MAGIC_EVENT_CREATE_RESPONSE, &made) && made.status == 0 ? made.payload.value("eventId").toString() : QString();
+            return owner.await(Magic::EventCreateResponse, &made) && made.status == 0 ? made.payload.value("eventId").toString() : QString();
         };
         const QString first = make("first"), second = make("second");
         QVERIFY(!first.isEmpty() && !second.isEmpty());
@@ -1954,7 +1954,7 @@ private slots:
         while (clock.elapsed() < 9000) {
             for (const Frame& fr : owner.collect(200)) {
                 const QJsonObject msg = fr.payload.value("message").toObject();
-                if (fr.magic == MAGIC_CHAT_MESSAGE && msg.value("channelId").toString() == room && msg.contains("reflex")) ++posts;
+                if (fr.magic == Magic::ChatMessage && msg.value("channelId").toString() == room && msg.contains("reflex")) ++posts;
             }
         }
         QCOMPARE(posts, 1);

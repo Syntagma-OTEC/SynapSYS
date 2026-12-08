@@ -17,6 +17,8 @@
 #include <QStringList>
 #include <QVector>
 
+enum class Magic : quint32;
+
 namespace synapsys::network {
 
     class SocketManager;
@@ -61,7 +63,7 @@ namespace synapsys::network {
 
     public slots:
         /** @brief Takes an answer from the server. */
-        void handleFrame(quint32 magic, const QJsonObject& obj);
+        void handleFrame(Magic magic, const QJsonObject& obj);
 
     signals:
         /** @brief A page of results arrived. */

@@ -512,7 +512,7 @@ f::SettingsText ForumSettingsDialog::settings() const {
 
     for (const TagRow* r : tags_) {
         const QString name = r->name->text().simplified().left(f::kMaxTagNameChars);
-        if (!name.isEmpty() && f::isTagId(r->id)) s.tags.append({ r->id, name });
+        if (!name.isEmpty() && synapsys::model::ids::isShortId(r->id)) s.tags.append({ r->id, name });
     }
     return s;
 }

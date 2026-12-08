@@ -12,6 +12,8 @@
 #include <QSet>
 #include <QString>
 
+enum class Magic : quint32;
+
 class ChatPage;
 class WatchPickDialog;
 class WatchView;
@@ -57,7 +59,7 @@ namespace synapsys::controller {
         void pickerPage(const QJsonObject& obj);
 
         QString channelName(quint64 channelId) const;
-        void send(quint32 magic, const QJsonObject& request);
+        void send(Magic magic, const QJsonObject& request);
 
         QPointer<ChatPage> page_;
         UiController* uiController_;

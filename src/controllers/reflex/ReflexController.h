@@ -20,6 +20,8 @@
 #include <QPointer>
 #include <QVector>
 
+enum class Magic : quint32;
+
 namespace synapsys::network { class AttachmentTransfer; class SocketManager; }
 namespace synapsys::session { class ClientSession; }
 namespace synapsys::ui { class IUserPrompts; }
@@ -237,8 +239,8 @@ namespace synapsys::controller {
         synapsys::ui::IUserPrompts* prompts_ = nullptr;
         qint64 maxFileBytes_ = 0;
 
-        void handleFrame(quint32 magic, const QJsonObject& obj);
-        void send(quint32 magic, const QJsonObject& request);
+        void handleFrame(Magic magic, const QJsonObject& obj);
+        void send(Magic magic, const QJsonObject& request);
 
         /** @brief A channel's commands as last heard, and when. */
         struct Commands {

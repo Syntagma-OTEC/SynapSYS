@@ -17,7 +17,7 @@ class TestCalendarSources : public QObject {
 
 private slots:
     void myCalendarSendsNothing() {
-        static const QRegularExpression sends(QStringLiteral("SocketManager|sendSecureRequest|\\bsend\\(|MAGIC_|context_\\."));
+        static const QRegularExpression sends(QStringLiteral("SocketManager|sendSecureRequest|\\bsend\\(|Magic::|context_\\."));
         for (const char* file : { "personal/MyCalendarSource.h", "personal/MyCalendarSource.cpp", "calendar/CalendarController.h",
                                   "calendar/CalendarController.cpp", "sources/CalendarSource.h" }) {
             const QString text = read(QLatin1String(file));
@@ -28,7 +28,7 @@ private slots:
     }
 
     void onlyTheChannelSourceAsksTheServer() {
-        QVERIFY(read(QStringLiteral("channels/ChannelCalendarSource.cpp")).contains(QStringLiteral("context_.send(MAGIC_EVENT_LIST")));
+        QVERIFY(read(QStringLiteral("channels/ChannelCalendarSource.cpp")).contains(QStringLiteral("context_.send(Magic::EventList")));
     }
 };
 

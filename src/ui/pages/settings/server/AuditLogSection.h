@@ -56,7 +56,7 @@ public:
     static QStringList detailLines(const QJsonObject& entry);
 
 signals:
-    /** @brief A page should be asked for. @p query: {ref, limit, group?, actorId?, before?}; see MAGIC_AUDIT_LOG_REQUEST. */
+    /** @brief A page should be asked for. @p query: {ref, limit, group?, actorId?, before?}; see Magic::AuditLogRequest. */
     void requestAuditLog(const QJsonObject& query);
 
 protected:

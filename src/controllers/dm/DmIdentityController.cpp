@@ -908,10 +908,10 @@ void DmIdentityController::sendHelloAgain() {
     sendHello();
 }
 
-void DmIdentityController::onDeviceFrame(quint32 magic, const QJsonObject& obj) {
+void DmIdentityController::onDeviceFrame(Magic magic, const QJsonObject& obj) {
     if (session_->dmAccountId().isEmpty() || session_->dmMasterKey().isEmpty()) return;
 
-    if (magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE) {
+    if (magic == Magic::DeviceListFetchResponse) {
         // The own list asked for, or a refusal that names no account (it came before the request
         // was read): either way the answer to the check, a refusal being a list that could not be had.
         const QString named = obj.value("userId").toString();
@@ -921,7 +921,7 @@ void DmIdentityController::onDeviceFrame(quint32 magic, const QJsonObject& obj) 
         return;
     }
 
-    if (magic == MAGIC_DEVICE_LIST_PUBLISH_RESPONSE) {
+    if (magic == Magic::DeviceListPublishResponse) {
         if (!publishingFirst_) return;
         const network::DeviceList published = *publishingFirst_;
         publishingFirst_.reset();
@@ -955,7 +955,7 @@ void DmIdentityController::onDeviceFrame(quint32 magic, const QJsonObject& obj) 
         return;
     }
 
-    if (magic != MAGIC_DEVICE_HELLO_RESPONSE) return;
+    if (magic != Magic::DeviceHelloResponse) return;
 
     if (obj.value("status").toString() != QLatin1String("success")) {
         const QString error = obj.value("error").toString();

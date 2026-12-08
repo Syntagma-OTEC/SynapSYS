@@ -482,7 +482,7 @@ void HubRolesDialog::askRoles(int bansOffset) {
     QJsonObject body{ { "hostFp", QString() }, { "hub", hub_ } };
     if (bansOffset > 0) body["bansOffset"] = bansOffset;
     rolesAsked_.append(bansOffset);
-    emit request(MAGIC_HUB_ROLES, body);
+    emit request(Magic::HubRoles, body);
 }
 
 void HubRolesDialog::loadMoreBans() {
@@ -497,7 +497,7 @@ void HubRolesDialog::start() {
     membersAsked_ = 0;
     members_.clear();
     memberKeys_.clear();
-    emit request(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", 0 }, { "limit", hubwire::kMembersPage } });
+    emit request(Magic::HubMembers, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", 0 }, { "limit", hubwire::kMembersPage } });
 }
 
 void HubRolesDialog::send(const QString& fp, const QString& userId, const QString& op, const QString& role, bool removePosts) {
@@ -505,7 +505,7 @@ void HubRolesDialog::send(const QString& fp, const QString& userId, const QStrin
     if (!role.isEmpty()) body["role"] = role;
     if (removePosts) body["removePosts"] = true;
     errorLabel()->hide();
-    emit request(MAGIC_HUB_ADMIN_ROLE, body);
+    emit request(Magic::HubAdminRole, body);
 }
 
 void HubRolesDialog::confirmKick() {
@@ -539,11 +539,11 @@ void HubRolesDialog::setSearch(const QString& text) {
     refreshPicks();
 }
 
-void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
+void HubRolesDialog::onFrame(Magic magic, const QJsonObject& obj) {
     const bool success = obj.value(QLatin1String("status")).toString() == QLatin1String("success");
     const bool ours = obj.value(QLatin1String("hub")).toString() == hub_;
     switch (magic) {
-        case MAGIC_HUB_ROLES_RESPONSE: {
+        case Magic::HubRolesResponse: {
             // Answers come in the order asked: each is the page its request named.
             if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || rolesAsked_.isEmpty()) return;
             const int bansOffset = rolesAsked_.takeFirst();
@@ -578,7 +578,7 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
             refreshPicks();
             return;
         }
-        case MAGIC_HUB_MEMBERS_RESPONSE: {
+        case Magic::HubMembersResponse: {
             if (!ours || !obj.value(QLatin1String("hostFp")).toString().isEmpty() || membersAsked_ < 0) return;
             const int offset = membersAsked_;
             // Only the page asked for (the answer echoes its offset): the members panel may ask pages of the same hub.
@@ -606,7 +606,7 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
             const int next = offset + got;
             if (got > 0 && next < std::min(membersTotal_, hubwire::kMembersMax)) {
                 membersAsked_ = next;
-                emit request(MAGIC_HUB_MEMBERS, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", next },
+                emit request(Magic::HubMembers, QJsonObject{ { "hostFp", QString() }, { "hub", hub_ }, { "offset", next },
                                                              { "limit", hubwire::kMembersPage } });
             }
             // The rows only when the servers' aliases came (the first page); later pages feed the search alone.
@@ -614,7 +614,7 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
             refreshPicks();
             return;
         }
-        case MAGIC_HUB_ADMIN_ROLE_RESPONSE: {
+        case Magic::HubAdminRoleResponse: {
             if (!ours) return;
             if (!success) {
                 errorLabel()->setText(rolesError(hubwire::errorWord(obj.value(QLatin1String("error")))));
@@ -632,7 +632,7 @@ void HubRolesDialog::onFrame(quint32 magic, const QJsonObject& obj) {
             askRoles(0);
             return;
         }
-        case MAGIC_HUB_ADMIN_CHANGED:
+        case Magic::HubAdminChanged:
             // Asked again from the first page, unless that is on its way already.
             if (rolesAsked_.contains(0)) return;
             askRoles(0);

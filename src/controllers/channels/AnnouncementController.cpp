@@ -129,10 +129,10 @@ void AnnouncementController::connectSignals() {
     connect(acksRefresh_, &QTimer::timeout, this, [this] {
         const QSet<QString> again = std::exchange(acksAgain_, {});
         for (const QString& id : again)
-            context_.socket->sendSecureRequest(MAGIC_POST_ACKS, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
+            context_.socket->sendSecureRequest(Magic::PostAcks, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
     });
     connect(delegate, &UiMessageDelegate::postAckClicked, this, [this](const QModelIndex& index) {
-        context_.socket->sendSecureRequest(MAGIC_POST_ACK, QJsonDocument(QJsonObject{
+        context_.socket->sendSecureRequest(Magic::PostAck, QJsonDocument(QJsonObject{
             {"messageId", index.data(UiMessageModel::MessageIdRole).toString()} }).toJson(QJsonDocument::Compact));
     });
     connect(delegate, &UiMessageDelegate::postSeeWhoClicked, this, &AnnouncementController::showMissing);
@@ -182,7 +182,7 @@ void AnnouncementController::placeChanged() {
 
 void AnnouncementController::requestArchive() {
     if (!isOpen() || !context_.socket->isConnected()) return;
-    context_.socket->sendSecureRequest(MAGIC_POST_ARCHIVE, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(Magic::PostArchive, QJsonDocument(QJsonObject{
         {"channelId", QString::number(context_.session->currentChannelId())} }).toJson(QJsonDocument::Compact));
 }
 
@@ -312,7 +312,7 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
             connect(cancel, &QPushButton::clicked, this, [this, group, title] {
                 synapsys::ui::askToConfirm(context_.page->window(), text("label.cancelScheduledTitle"), text("label.cancelScheduledBody").arg(title),
                                            [this, group] {
-                    context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULE_CANCEL,
+                    context_.socket->sendSecureRequest(Magic::PostScheduleCancel,
                         QJsonDocument(QJsonObject{ {"groupId", group} }).toJson(QJsonDocument::Compact));
                 });
             });
@@ -360,7 +360,7 @@ void AnnouncementController::askAcksIn(int first, int last) {
         const QString id = at.data(UiMessageModel::MessageIdRole).toString();
         if (!at.data(UiMessageModel::PostConfirmRole).toBool() || acksAsked_.contains(id)) continue;
         acksAsked_.insert(id);
-        context_.socket->sendSecureRequest(MAGIC_POST_ACKS, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
+        context_.socket->sendSecureRequest(Magic::PostAcks, QJsonDocument(QJsonObject{ {"messageId", id} }).toJson(QJsonDocument::Compact));
     }
 }
 
@@ -383,7 +383,7 @@ void AnnouncementController::showMissing(const QModelIndex& index) {
 
 void AnnouncementController::remind(const QString& messageId, const QString& title) {
     synapsys::ui::askToConfirm(context_.page->window(), text("label.remindTitle"), text("label.remindBody").arg(title), [this, messageId] {
-        context_.socket->sendSecureRequest(MAGIC_POST_REMIND, QJsonDocument(QJsonObject{ {"messageId", messageId} }).toJson(QJsonDocument::Compact));
+        context_.socket->sendSecureRequest(Magic::PostRemind, QJsonDocument(QJsonObject{ {"messageId", messageId} }).toJson(QJsonDocument::Compact));
     });
 }
 
@@ -406,7 +406,7 @@ void AnnouncementController::sendNext() {
     // Every copy made: those for later go to the server together, to wait.
     if (out_->next >= out_->channels.size()) {
         if (out_->at.isValid() && !out_->copies.isEmpty())
-            context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULE, QJsonDocument(QJsonObject{
+            context_.socket->sendSecureRequest(Magic::PostSchedule, QJsonDocument(QJsonObject{
                 { "publishAt", out_->at.toMSecsSinceEpoch() }, { "posts", out_->copies } }).toJson(QJsonDocument::Compact));
         out_.reset();
         return;
@@ -461,7 +461,7 @@ void AnnouncementController::buildCopy(const QString& channelId) {
         out_->copies.append(request);
     } else {
         request["kind"] = posts::kPost;
-        context_.socket->sendSecureRequest(MAGIC_CHAT_SEND, QJsonDocument(request).toJson(QJsonDocument::Compact));
+        context_.socket->sendSecureRequest(Magic::ChatSend, QJsonDocument(request).toJson(QJsonDocument::Compact));
     }
     if (!out_->coverPath.isEmpty()) cover_->commitSent(false, true);
 }
@@ -471,22 +471,22 @@ void AnnouncementController::requestScheduled() {
     if (!isOpen() || !context_.socket->isConnected()
         || !(context_.sources->can(ChannelAction::CreateAnnouncements) || context_.sources->can(ChannelAction::ManageAnnouncements)))
         return;
-    context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(Magic::PostScheduled, QJsonDocument(QJsonObject{
         {"channelId", QString::number(channel)} }).toJson(QJsonDocument::Compact));
 }
 
-void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObject& obj) {
+void AnnouncementController::handleScheduleFrame(Magic magic, const QJsonObject& obj) {
     const bool ok = obj["status"].toString() == QLatin1String("success");
     const QString error = ok ? QString() : context_.messages->getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
     const QString open = QString::number(context_.session->currentChannelId());
 
     switch (magic) {
-        case MAGIC_POST_SCHEDULE_RESPONSE:
+        case Magic::PostScheduleResponse:
             if (ok) context_.prompts->info(text("messageBox.postScheduled.title"), text("messageBox.postScheduled.body"));
             else context_.prompts->warn(text("messageBox.postFailed.title"), error);
             break;
 
-        case MAGIC_POST_SCHEDULED_RESPONSE:
+        case Magic::PostScheduledResponse:
             if (!ok || obj["channelId"].toString() != open || !isOpen()) break;
             if (obj.contains("groupId")) {
                 if (obj["groupId"].toString() == editAsked_) showScheduledEdit(obj);
@@ -496,18 +496,18 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             fillPanel(months_, posters_);
             break;
 
-        case MAGIC_POST_SCHEDULE_CANCEL_RESPONSE:
+        case Magic::PostScheduleCancelResponse:
             if (!ok) context_.prompts->warn(text("messageBox.postFailed.title"), error);
             break;
 
-        case MAGIC_POST_ACKS_RESPONSE:
+        case Magic::PostAcksResponse:
             if (ok && obj["channelId"].toString() == open)
                 context_.ui->getMessageModel()->setPostAcks(obj["messageId"].toString(), QJsonObject{
                     {"count", obj["count"]}, {"total", obj["total"]}, {"mine", obj["mine"]}, {"missing", obj["missing"]},
                     {"remindedAt", obj["remindedAt"]} });
             break;
 
-        case MAGIC_POST_ACK_RESPONSE: {
+        case Magic::PostAckResponse: {
             // Pressed: this account's own at once, the rest as the server counts it.
             if (!ok) {
                 context_.prompts->warn(text("messageBox.postFailed.title"), error);
@@ -523,7 +523,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             break;
         }
 
-        case MAGIC_POST_ACK_UPDATE: {
+        case Magic::PostAckUpdate: {
             // Somebody pressed it: the count now, and who has not, a moment later, for those who see that.
             if (obj["channelId"].toString() != open) break;
             UiMessageModel* model = context_.ui->getMessageModel();
@@ -540,7 +540,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             break;
         }
 
-        case MAGIC_POST_REMIND_RESPONSE:
+        case Magic::PostRemindResponse:
             if (ok) {
                 const int n = obj["reminded"].toInt();
                 context_.prompts->info(text("messageBox.reminded.title"), n == 1 ? text("messageBox.remindedOne.body") : text("messageBox.reminded.body").arg(n));
@@ -554,7 +554,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             }
             break;
 
-        case MAGIC_POST_REMINDER: {
+        case Magic::PostReminder: {
             // A post this account has not pressed Got it on: its title opened, its author named, and said.
             const QString channel = obj["channelId"].toString();
             if (!context_.messages->hasChannelKey(channel)) break;
@@ -568,7 +568,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             break;
         }
 
-        case MAGIC_POST_SCHEDULED_UPDATE: {
+        case Magic::PostScheduledUpdate: {
             // One of this account's could not go out: said, with why.
             const QString channel = obj["channelId"].toString();
             if (obj["failed"].toBool())
@@ -587,7 +587,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
 void AnnouncementController::editScheduled(const QString& groupId) {
     if (!isOpen() || groupId.isEmpty()) return;
     editAsked_ = groupId;
-    context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULED, QJsonDocument(QJsonObject{
+    context_.socket->sendSecureRequest(Magic::PostScheduled, QJsonDocument(QJsonObject{
         {"channelId", QString::number(context_.session->currentChannelId())}, {"groupId", groupId} }).toJson(QJsonDocument::Compact));
 }
 
@@ -658,7 +658,7 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
             if (!roles.isEmpty()) copy["mentionRoles"] = roles;
             posts.append(copy);
         }
-        context_.socket->sendSecureRequest(MAGIC_POST_SCHEDULE, QJsonDocument(QJsonObject{
+        context_.socket->sendSecureRequest(Magic::PostSchedule, QJsonDocument(QJsonObject{
             {"groupId", group}, {"publishAt", dialog->publishAt().toMSecsSinceEpoch()}, {"posts", posts} }).toJson(QJsonDocument::Compact));
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
@@ -702,7 +702,7 @@ void AnnouncementController::editPost(const QModelIndex& index) {
             return;
         }
 
-        context_.socket->sendSecureRequest(MAGIC_MSG_EDIT, QJsonDocument(QJsonObject{
+        context_.socket->sendSecureRequest(Magic::MsgEdit, QJsonDocument(QJsonObject{
             {"messageId", messageId}, {"channelId", channelId}, {"content", sealed} }).toJson(QJsonDocument::Compact));
     });
 

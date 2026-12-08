@@ -152,7 +152,7 @@ void AccountSecurity::wipePendingCodes() {
     wipeOwned(pendingMnemonic_);
 }
 
-void AccountSecurity::sendCodeSet(quint32 magic, quint32 answer, const QStringList& codes, const QJsonArray& verifiers,
+void AccountSecurity::sendCodeSet(Magic magic, Magic answer, const QStringList& codes, const QJsonArray& verifiers,
                                   const CodeWraps::Made& wraps, const QString& currentHash, QString& legacy, QJsonObject request) {
     wipePendingCodes();
     pendingBackupCodes_ = codes;
@@ -274,8 +274,8 @@ void AccountSecurity::sendApoptosisSet(const QString& current, const QString& co
     socket_.signIn_.withLegacy(obj, QStringLiteral("current"), held);
     obj["code"]    = code;
     obj["own"]     = own;
-    socket_.awaitedAnswers_.insert(MAGIC_APOPTOSIS_SET_RESPONSE);
-    socket_.sendSecureRequest(MAGIC_APOPTOSIS_SET, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    socket_.awaitedAnswers_.insert(Magic::ApoptosisSetResponse);
+    socket_.sendSecureRequest(Magic::ApoptosisSet, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void AccountSecurity::sendApoptosisRemove(const QString& current) {
@@ -286,8 +286,8 @@ void AccountSecurity::sendApoptosisRemove(const QString& current) {
 
     QJsonObject obj{ {"current", current} };
     socket_.signIn_.withLegacy(obj, QStringLiteral("current"), current);
-    socket_.awaitedAnswers_.insert(MAGIC_APOPTOSIS_REMOVE_RESPONSE);
-    socket_.sendSecureRequest(MAGIC_APOPTOSIS_REMOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    socket_.awaitedAnswers_.insert(Magic::ApoptosisRemoveResponse);
+    socket_.sendSecureRequest(Magic::ApoptosisRemove, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 bool AccountSecurity::provisionRecoveryIfDue() {
@@ -357,22 +357,22 @@ void AccountSecurity::sendBackupCodeRegenerate(const QString& currentHash, std::
             return;
         }
         if (!made.ok) {
-            messages_->processMessage(QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_BACKUP_REGENERATE_RESPONSE);
+            messages_->processMessage(QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), Magic::BackupRegenerateResponse);
             return;
         }
 
-        sendCodeSet(MAGIC_BACKUP_REGENERATE, MAGIC_BACKUP_REGENERATE_RESPONSE, made.codes, made.verifiers, made.wraps, currentHash,
+        sendCodeSet(Magic::BackupRegenerate, Magic::BackupRegenerateResponse, made.codes, made.verifiers, made.wraps, currentHash,
                     legacy, QJsonObject());
     });
 }
 
 void AccountSecurity::sendCodeWrapsSet(const QJsonArray& wraps, const QJsonObject& keyring, const QByteArray& setId) {
     if (!socket_.canSend() || !socket_.loggedIn_) return;
-    socket_.awaitedAnswers_.insert(MAGIC_CODE_WRAPS_SET_RESPONSE);
+    socket_.awaitedAnswers_.insert(Magic::CodeWrapsSetResponse);
 
     // The set they wrap, as the server names it: wraps of a set replaced meanwhile are refused (SET_MISMATCH).
     const QJsonObject body{ { "wraps", wraps }, { "keyring", keyring }, { "setId", QString::fromLatin1(setId.toBase64()) } };
-    socket_.sendSecureRequest(MAGIC_CODE_WRAPS_SET, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    socket_.sendSecureRequest(Magic::CodeWrapsSet, QJsonDocument(body).toJson(QJsonDocument::Compact));
 }
 
 bool AccountSecurity::sendBackupCodeOpen(const QString& code) {
@@ -387,17 +387,17 @@ bool AccountSecurity::sendBackupCodeOpen(const QString& code) {
         watcher->deleteLater();
         // The connection it was for has gone: said here, as the server cannot.
         if (generation != socket_.connectionGeneration_ || !socket_.canSend()) {
-            messages_->processMessage(QByteArrayLiteral("{\"error\":\"DISCONNECTED\"}"), MAGIC_BACKUP_CODE_OPEN_RESPONSE);
+            messages_->processMessage(QByteArrayLiteral("{\"error\":\"DISCONNECTED\"}"), Magic::BackupCodeOpenResponse);
             return;
         }
 
         // Not a code at all: refused here, as the server would refuse it.
         if (verifier.isEmpty()) {
-            socket_.queueFrame(MAGIC_BACKUP_CODE_OPEN_RESPONSE, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
+            socket_.queueFrame(Magic::BackupCodeOpenResponse, QByteArrayLiteral("{\"error\":\"INVALID_CODE\"}"));
             return;
         }
-        socket_.awaitedAnswers_.insert(MAGIC_BACKUP_CODE_OPEN_RESPONSE);
-        socket_.sendSecureRequest(MAGIC_BACKUP_CODE_OPEN, QJsonDocument(QJsonObject{ { "verifier", verifier } }).toJson(QJsonDocument::Compact));
+        socket_.awaitedAnswers_.insert(Magic::BackupCodeOpenResponse);
+        socket_.sendSecureRequest(Magic::BackupCodeOpen, QJsonDocument(QJsonObject{ { "verifier", verifier } }).toJson(QJsonDocument::Compact));
     });
     watcher->setFuture(QtConcurrent::run([typed] {
         QString verifier;
@@ -430,7 +430,7 @@ void AccountSecurity::sendAccountDelete(const QString& currentHash, bool removeM
     socket_.signIn_.withLegacy(obj, QStringLiteral("current"), currentHash);
     obj["removeMessages"] = removeMessages;
     obj["removeMetadata"] = removeMetadata;
-    socket_.sendSecureRequest(MAGIC_ACCOUNT_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    socket_.sendSecureRequest(Magic::AccountDelete, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void AccountSecurity::sendRecoveryProvision(const QString& currentHash) {
@@ -484,11 +484,11 @@ void AccountSecurity::sendRecoveryProvision(const QString& currentHash) {
             return;
         }
         if (!made.ok) {
-            messages_->processMessage(QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), MAGIC_RECOVERY_PROVISION_RESPONSE);
+            messages_->processMessage(QByteArrayLiteral("{\"error\":\"SERVER_ERROR\"}"), Magic::RecoveryProvisionResponse);
             return;
         }
 
-        sendCodeSet(MAGIC_RECOVERY_PROVISION, MAGIC_RECOVERY_PROVISION_RESPONSE, made.codes, made.verifiers, made.wraps, currentHash,
+        sendCodeSet(Magic::RecoveryProvision, Magic::RecoveryProvisionResponse, made.codes, made.verifiers, made.wraps, currentHash,
                     legacy, QJsonObject{ { "recoveryKey", QString::fromLatin1(made.pubKey.toHex()) },
                                          { "recoverySalt", QString::fromLatin1(made.recoverySalt.toHex()) } });
         pendingMnemonic_ = made.mnemonic;   // after sendCodeSet: it wipes the phrase of the set before

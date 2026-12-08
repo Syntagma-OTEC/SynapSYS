@@ -475,7 +475,7 @@ void ChannelController::handleChannelsUpdate(const QByteArray& payload) {
         return;
     }
 
-    socketManager_->sendSecureRequest(MAGIC_CHANNEL_UPDATE, payload, LAYER_AEAD);
+    socketManager_->sendSecureRequest(Magic::ChannelUpdate, payload, LAYER_AEAD);
 }
 
 void ChannelController::loadMessagesForChannel(uint64_t channelId) {
@@ -492,7 +492,7 @@ void ChannelController::loadMessagesForChannel(uint64_t channelId) {
     QJsonObject req;
     req["channelId"] = QString::number(channelId);
     socketManager_->sendSecureRequest(
-        MAGIC_CHANNEL_HISTORY,
+        Magic::ChannelHistory,
         QJsonDocument(req).toJson(QJsonDocument::Compact),
         LAYER_AEAD
     );
@@ -513,7 +513,7 @@ void ChannelController::requestMoreMessages() {
     req["limit"]     = 50;
 
     socketManager_->sendSecureRequest(
-        MAGIC_CHANNEL_HISTORY,
+        Magic::ChannelHistory,
         QJsonDocument(req).toJson(QJsonDocument::Compact)
     );
 }
@@ -542,7 +542,7 @@ void ChannelController::sendMessageEdit(
     obj["content"]   = encrypted;
 
     socketManager_->sendSecureRequest(
-        MAGIC_MSG_EDIT,
+        Magic::MsgEdit,
         QJsonDocument(obj).toJson(QJsonDocument::Compact)
     );
 }
@@ -558,7 +558,7 @@ void ChannelController::sendMessageDelete(
     obj["channelId"] = channelId;
 
     socketManager_->sendSecureRequest(
-        MAGIC_MSG_DELETE,
+        Magic::MsgDelete,
         QJsonDocument(obj).toJson(QJsonDocument::Compact)
     );
 }
@@ -573,7 +573,7 @@ void ChannelController::handleBulkDeleteMessages(const QStringList& messageIds) 
     for (const auto& id : messageIds) idsArray.append(id);
     obj["messageIds"] = idsArray;
 
-    socketManager_->sendSecureRequest(MAGIC_MSG_BULK_DELETE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    socketManager_->sendSecureRequest(Magic::MsgBulkDelete, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, const QString& targetChannelId) {
@@ -609,7 +609,7 @@ void ChannelController::handleBulkMoveMessages(const QStringList& messageIds, co
     QJsonObject obj;
     obj["targetChannelId"] = targetChannelId;
     obj["items"] = itemsArray;
-    socketManager_->sendSecureRequest(MAGIC_MSG_BULK_MOVE, QJsonDocument(obj).toJson(QJsonDocument::Compact));
+    socketManager_->sendSecureRequest(Magic::MsgBulkMove, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }
 
 void ChannelController::requestMissingReplyParents() {
@@ -619,7 +619,7 @@ void ChannelController::requestMissingReplyParents() {
     QJsonArray batch;
     auto flush = [&] {
         if (batch.isEmpty()) return;
-        socketManager_->sendSecureRequest(MAGIC_MSG_LOOKUP,
+        socketManager_->sendSecureRequest(Magic::MsgLookup,
             QJsonDocument(QJsonObject{ {"ids", batch} }).toJson(QJsonDocument::Compact));
         batch = QJsonArray();
     };
@@ -756,7 +756,7 @@ void ChannelController::requestAround(const QString& messageId) {
     req["around"]    = messageId;
     req["limit"]     = 50;
 
-    socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    socketManager_->sendSecureRequest(Magic::ChannelHistory, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 void ChannelController::requestNewerMessages() {
@@ -771,7 +771,7 @@ void ChannelController::requestNewerMessages() {
     req["after"]     = newest;
     req["limit"]     = 50;
 
-    socketManager_->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    socketManager_->sendSecureRequest(Magic::ChannelHistory, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 QList<synapsys::model::Message> ChannelController::forDisplay(const QVector<synapsys::model::Message>& messages) const {

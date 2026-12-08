@@ -189,8 +189,8 @@ void ThreadController::connectSignals() {
     });
     // Asked too often for the moment: the chips ask again once they may (the list's source asks for its own page).
     connect(context_.messages, &MessageController::requestRefusedForNow, this,
-            [this](quint32 responseMagic, const QString&, int retryAfterSeconds) {
-        if (responseMagic != MAGIC_THREAD_LIST_RESPONSE) return;
+            [this](Magic responseMagic, const QString&, int retryAfterSeconds) {
+        if (responseMagic != Magic::ThreadListResponse) return;
 
         QTimer::singleShot(std::clamp(retryAfterSeconds, 1, 60) * 1000, this, [this] {
             // Ids asked about and never answered are asked about again; known ones stay known.
@@ -641,7 +641,7 @@ void ThreadController::open(const QString& threadId) {
         if (channel == 0 || !context_.session->currentDmPeerId().isEmpty()) return;
         pendingOpen_ = id;
         askedById_.insert(id);
-        context_.send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", QJsonArray{ threadId }} });
+        context_.send(Magic::ThreadList, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", QJsonArray{ threadId }} });
         return;
     }
 
@@ -954,7 +954,7 @@ void ThreadController::requestHistory(bool older) {
         req["limit"] = answering() ? 100 : 50;
     }
 
-    context_.socket->sendSecureRequest(MAGIC_CHANNEL_HISTORY, QJsonDocument(req).toJson(QJsonDocument::Compact));
+    context_.socket->sendSecureRequest(Magic::ChannelHistory, QJsonDocument(req).toJson(QJsonDocument::Compact));
 }
 
 QList<synapsys::model::Message> ThreadController::forDisplay(const QVector<synapsys::model::Message>& messages) const {
@@ -1026,7 +1026,7 @@ void ThreadController::commentOnMessage(const QString& messageId, const QString&
 
     // Started, it opens by itself once the server says so.
     const QString name = cleanThreadName(title);
-    context_.send(MAGIC_THREAD_CREATE, QJsonObject{ {"channelId", QString::number(channel)},
+    context_.send(Magic::ThreadCreate, QJsonObject{ {"channelId", QString::number(channel)},
                                            {"name", name.isEmpty() ? text("label.commentsName") : name},
                                            {"messageId", messageId} });
 }
@@ -1061,7 +1061,7 @@ void ThreadController::askAndStart(const QString& messageId, const QString& sugg
             req["roles"] = roles;
             req["members"] = members;
         }
-        context_.send(MAGIC_THREAD_CREATE, req);
+        context_.send(Magic::ThreadCreate, req);
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -1078,7 +1078,7 @@ void ThreadController::showMenu() {
 
     synapsys::ui::Menu menu(panel_);
     menu.addAction(synapsys::ui::menuIcon(following ? u"mute" : u"bell"), following ? text("menu.unfollowThread") : text("menu.followThread"), this, [this, id = thread.id, following] {
-        context_.send(MAGIC_THREAD_FOLLOW, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
+        context_.send(Magic::ThreadFollow, QJsonObject{ {"threadId", QString::number(id)}, {"on", !following} });
     });
 
     // A private thread's people: shown to everyone in it, changed by its starter or a moderator.
@@ -1091,7 +1091,7 @@ void ThreadController::showMenu() {
                                      [this, id](const QString& typed) {
                 const QString renamed = cleanThreadName(typed);
                 if (renamed.isEmpty() || !threads_.contains(id)) return;
-                context_.send(MAGIC_THREAD_RENAME, QJsonObject{ {"threadId", QString::number(id)}, {"name", renamed} });
+                context_.send(Magic::ThreadRename, QJsonObject{ {"threadId", QString::number(id)}, {"name", renamed} });
             });
         });
     }
@@ -1104,13 +1104,13 @@ void ThreadController::showMenu() {
             if (!thread.locked || thread.movedToPost == 0)
                 menu.addAction(synapsys::ui::menuIcon(u"lock"), thread.locked ? text("menu.unlockThread") : text("menu.lockThread"), this,
                                [this, id = thread.id, on = !thread.locked] {
-                    context_.send(MAGIC_THREAD_LOCK, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
+                    context_.send(Magic::ThreadLock, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
                 });
         }
         if (manage || !(thread.archived && thread.archivedByManager))
             menu.addAction(synapsys::ui::menuIcon(u"inbox"), thread.archived ? text("menu.unarchiveThread") : text("menu.archiveThread"), this,
                            [this, id = thread.id, on = !thread.archived] {
-                context_.send(MAGIC_THREAD_ARCHIVE, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
+                context_.send(Magic::ThreadArchive, QJsonObject{ {"threadId", QString::number(id)}, {"on", on} });
             });
     }
 
@@ -1129,7 +1129,7 @@ void ThreadController::showMenu() {
         menu.addSeparator();
         menu.addAction(synapsys::ui::menuIcon(u"leave"), text("menu.leaveThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askToConfirm(context_.page, text("label.leaveThreadTitle"), text("label.leaveThreadBody").arg(name), [this, id] {
-                if (threads_.contains(id)) context_.send(MAGIC_THREAD_AUDIENCE, QJsonObject{ {"threadId", QString::number(id)}, {"leave", true} });
+                if (threads_.contains(id)) context_.send(Magic::ThreadAudience, QJsonObject{ {"threadId", QString::number(id)}, {"leave", true} });
             });
         });
     }
@@ -1139,7 +1139,7 @@ void ThreadController::showMenu() {
         menu.addSeparator();
         synapsys::ui::Menu::markDanger(menu.addAction(text("menu.deleteThread"), this, [this, id = thread.id, name = thread.name] {
             synapsys::ui::askToConfirm(context_.page, text("label.deleteThreadTitle"), text("label.deleteThreadBody").arg(name), [this, id] {
-                if (threads_.contains(id)) context_.send(MAGIC_THREAD_DELETE, QJsonObject{ {"threadId", QString::number(id)} });
+                if (threads_.contains(id)) context_.send(Magic::ThreadDelete, QJsonObject{ {"threadId", QString::number(id)} });
             });
         }), u"del");
     }
@@ -1171,15 +1171,15 @@ void ThreadController::askToForum() {
     auto* dialog = new ThreadToForumDialog(replies, forums);
     toForum_ = dialog;
     connect(dialog, &ThreadToForumDialog::forumChosen, this, [this](const QString& forumId) {
-        context_.send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", forumId} });
+        context_.send(Magic::ForumSettingsGet, QJsonObject{ {"channelId", forumId} });
     });
     connect(dialog, &QDialog::accepted, this, [this, dialog, id = thread.id] {
         QJsonArray tags;
         for (const QString& t : dialog->tags()) tags.append(t);
-        context_.send(MAGIC_THREAD_TO_FORUM, QJsonObject{ {"threadId", QString::number(id)}, {"forumId", dialog->forumId()}, {"tags", tags} });
+        context_.send(Magic::ThreadToForum, QJsonObject{ {"threadId", QString::number(id)}, {"forumId", dialog->forumId()}, {"tags", tags} });
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
-    context_.send(MAGIC_FORUM_SETTINGS_GET, QJsonObject{ {"channelId", dialog->forumId()} });
+    context_.send(Magic::ForumSettingsGet, QJsonObject{ {"channelId", dialog->forumId()} });
 }
 
 void ThreadController::showPeople() {
@@ -1196,7 +1196,7 @@ void ThreadController::showPeople() {
     connect(dialog, &QDialog::finished, this, [this, dialog, id = thread.id](int result) {
         if (!threads_.contains(id)) return;
         if (result == ThreadPeopleDialog::kLeave) {
-            context_.send(MAGIC_THREAD_AUDIENCE, QJsonObject{ {"threadId", QString::number(id)}, {"leave", true} });
+            context_.send(Magic::ThreadAudience, QJsonObject{ {"threadId", QString::number(id)}, {"leave", true} });
             return;
         }
         if (result != QDialog::Accepted) return;
@@ -1204,7 +1204,7 @@ void ThreadController::showPeople() {
         QJsonArray roles, members;
         for (quint64 role : dialog->roles()) roles.append(QString::number(role));
         for (quint64 member : dialog->members()) members.append(QString::number(member));
-        context_.send(MAGIC_THREAD_AUDIENCE, QJsonObject{ {"threadId", QString::number(id)}, {"roles", roles}, {"members", members} });
+        context_.send(Magic::ThreadAudience, QJsonObject{ {"threadId", QString::number(id)}, {"roles", roles}, {"members", members} });
     });
     synapsys::ui::Overlay::open(dialog, context_.page->window());
 }
@@ -1303,12 +1303,12 @@ void ThreadController::sendUnknownThreads() {
         ids.append(QString::number(id));
 
         if (ids.size() == kLookupBatch) {
-            context_.send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
+            context_.send(Magic::ThreadList, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
             ids = QJsonArray();
         }
     }
 
-    if (!ids.isEmpty()) context_.send(MAGIC_THREAD_LIST, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
+    if (!ids.isEmpty()) context_.send(Magic::ThreadList, QJsonObject{ {"channelId", QString::number(channel)}, {"ids", ids} });
 }
 
 void ThreadController::lookUpUnknownThreads() {
@@ -1330,7 +1330,7 @@ void ThreadController::sendReplyParents() {
     QJsonArray batch;
     auto flush = [&] {
         if (batch.isEmpty()) return;
-        context_.send(MAGIC_MSG_LOOKUP, QJsonObject{ {"ids", batch} });
+        context_.send(Magic::MsgLookup, QJsonObject{ {"ids", batch} });
         batch = QJsonArray();
     };
 

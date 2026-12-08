@@ -59,10 +59,10 @@ void LinkController::connectSignals() {
     connect(messageController_, &MessageController::linkFrame, this, &LinkController::onLinkFrame);
 
     // The list with the new device on it: published (old device), or seen (new device).
-    connect(messageController_, &MessageController::deviceFrame, this, [this](quint32 magic, const QJsonObject& obj) {
+    connect(messageController_, &MessageController::deviceFrame, this, [this](Magic magic, const QJsonObject& obj) {
         const QString own = QString::number(session_->user().userId());
 
-        if (magic == MAGIC_DEVICE_LIST_PUBLISH_RESPONSE && role_ == Role::OldDevice && publishing_) {
+        if (magic == Magic::DeviceListPublishResponse && role_ == Role::OldDevice && publishing_) {
             publishing_ = false;
             if (obj.value("status").toString() != QLatin1String("success")) {
                 const QString error = obj.value("error").toString();
@@ -87,7 +87,7 @@ void LinkController::connectSignals() {
         }
 
         // The new device: told its account's list changed, with it on, perhaps before the link's end.
-        if (magic == MAGIC_DEVICE_LIST_CHANGED && role_ == Role::NewDevice && state_ == State::Finishing
+        if (magic == Magic::DeviceListChanged && role_ == Role::NewDevice && state_ == State::Finishing
             && obj.value("userId").toString() == own)
             takeUpLink();
     });
@@ -217,17 +217,17 @@ bool LinkController::startOldDevice(const QStringList& typed) {
 
 // --- Frames ---
 
-void LinkController::onLinkFrame(quint32 magic, const QJsonObject& obj) {
+void LinkController::onLinkFrame(Magic magic, const QJsonObject& obj) {
     if (role_ == Role::None) return;
     const bool ok = obj.value("status").toString() != QLatin1String("error") && !obj.contains("error");
 
-    if (magic == MAGIC_LINK_WAIT_RESPONSE) {
+    if (magic == Magic::LinkWaitResponse) {
         if (role_ == Role::NewDevice && state_ == State::Waiting && !ok)
             fail(obj.value("error").toString(), 0, false);
         return;
     }
 
-    if (magic == MAGIC_LINK_JOIN_RESPONSE) {
+    if (magic == Magic::LinkJoinResponse) {
         if (role_ != Role::OldDevice || state_ != State::Joining || ok) return;
         const QString error = obj.value("error").toString();
         fail(error.isEmpty() ? QStringLiteral("NO_PENDING_LINK") : error,
@@ -235,7 +235,7 @@ void LinkController::onLinkFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_LINK_PAIRED) {
+    if (magic == Magic::LinkPaired) {
         const QString role = obj.value("role").toString();
         const bool asNew = role == QLatin1String("new");
         if ((asNew && (role_ != Role::NewDevice || state_ != State::Waiting))
@@ -270,7 +270,7 @@ void LinkController::onLinkFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_LINK_MSG) {
+    if (magic == Magic::LinkMsg) {
         // The server's own answer to a payload of this side: over the transfer budget.
         if (!ok) {
             if (obj.value("error").toString() == QLatin1String("RATE_LIMITED"))
@@ -298,7 +298,7 @@ void LinkController::onLinkFrame(quint32 magic, const QJsonObject& obj) {
         return;
     }
 
-    if (magic == MAGIC_LINK_END) {
+    if (magic == Magic::LinkEnd) {
         const QString reason = obj.value("reason").toString();
 
         // The success the old device's list brings: the end of the link, as planned.

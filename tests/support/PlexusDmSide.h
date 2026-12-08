@@ -79,9 +79,9 @@ namespace synapsys::test {
             if (!ownerLogin_(owner)) return false;
             owner.collect(300);
             owner.forget();
-            owner.send(MAGIC_INVITE_CREATE, { {"hours", 1} });
+            owner.send(Magic::InviteCreate, { {"hours", 1} });
             Frame f;
-            if (!owner.await(MAGIC_INVITE_CREATE_RESPONSE, &f) || f.status != 0) return false;
+            if (!owner.await(Magic::InviteCreateResponse, &f) || f.status != 0) return false;
             const QString invite = f.payload.value("code").toString();
 
             static int counter = 0;
@@ -95,9 +95,9 @@ namespace synapsys::test {
             ProtocolClient c;
             QString error;
             if (!c.open(port_, &error)) return false;
-            c.send(MAGIC_REGISTER, { {"username", out->user}, {"password", out->pass}, {"inviteCode", invite},
+            c.send(Magic::Register, { {"username", out->user}, {"password", out->pass}, {"inviteCode", invite},
                                      {"salt", synapsys::auth::newLoginSalt()}, {"verifiers", verifiers} });
-            if (!c.await(MAGIC_REGISTER_RESPONSE, &f) || f.status != 0) return false;
+            if (!c.await(Magic::RegisterResponse, &f) || f.status != 0) return false;
             out->userId = f.payload.value("user").toObject().value("userId").toString();
 
             out->signPub.resize(crypto_sign_PUBLICKEYBYTES);
@@ -112,9 +112,9 @@ namespace synapsys::test {
         bool login(ProtocolClient& c, const Account& a, Frame* out = nullptr) {
             QString error;
             if (!c.open(port_, &error)) return false;
-            c.send(MAGIC_LOGIN, { {"username", a.user}, {"password", a.pass} });
+            c.send(Magic::Login, { {"username", a.user}, {"password", a.pass} });
             Frame f;
-            if (!c.await(MAGIC_LOGIN_RESPONSE, &f)) return false;
+            if (!c.await(Magic::LoginResponse, &f)) return false;
             if (out) *out = f;
             return f.status == 0;
         }
@@ -147,9 +147,9 @@ namespace synapsys::test {
                 QJsonArray opks;
                 for (int i = 0; i < 5; ++i)
                     opks.append(QJsonObject{ {"keyId", QString::number(100 + i)}, {"publicKey", randomB64(crypto_scalarmult_BYTES)} });
-                c.send(MAGIC_PREKEY_UPLOAD, { {"spk", signedPrekey(c, a, id, 7000)}, {"opks", opks}, {"replace", true} });
-                c.send(MAGIC_DEVICE_LIST_FETCH, { {"userId", a.userId} });
-                if (!c.await(MAGIC_DEVICE_LIST_FETCH_RESPONSE, &f)) {
+                c.send(Magic::PrekeyUpload, { {"spk", signedPrekey(c, a, id, 7000)}, {"opks", opks}, {"replace", true} });
+                c.send(Magic::DeviceListFetch, { {"userId", a.userId} });
+                if (!c.await(Magic::DeviceListFetchResponse, &f)) {
                     if (why) *why = QStringLiteral("no list after the prekeys");
                     return false;
                 }
@@ -292,20 +292,20 @@ namespace synapsys::test {
             const QByteArray secret = deviceKeys_.value(deviceId);
             const QByteArray sig = signWith(secret, network::deviceHelloMessage(c.serverIdentityKey(), a.userId.toLatin1(),
                                                                                 deviceId.toLatin1(), c.deviceNonce));
-            c.send(MAGIC_DEVICE_HELLO, { {"deviceId", deviceId}, {"devicePub", QString::fromLatin1(devicePubOf(secret).toBase64())},
+            c.send(Magic::DeviceHello, { {"deviceId", deviceId}, {"devicePub", QString::fromLatin1(devicePubOf(secret).toBase64())},
                                          {"signature", QString::fromLatin1(sig.toBase64())} });
             c.deviceNonce.clear();
             Frame f;
-            if (!c.await(MAGIC_DEVICE_HELLO_RESPONSE, &f)) return {};
+            if (!c.await(Magic::DeviceHelloResponse, &f)) return {};
             if (out) *out = f;
             return f.status == 0 ? f.payload.value("state").toString() : f.payload.value("error").toString();
         }
 
         QString publish(ProtocolClient& c, const QJsonObject& list) {
             for (int attempt = 0; attempt < 20; ++attempt) {
-                c.send(MAGIC_DEVICE_LIST_PUBLISH, list);
+                c.send(Magic::DeviceListPublish, list);
                 Frame f;
-                if (!c.await(MAGIC_DEVICE_LIST_PUBLISH_RESPONSE, &f)) return QStringLiteral("NO_ANSWER");
+                if (!c.await(Magic::DeviceListPublishResponse, &f)) return QStringLiteral("NO_ANSWER");
                 if (f.status == 0) return {};
                 const QString error = f.payload.value("error").toString();
                 if (error != QLatin1String("RATE_LIMITED")) return error;
@@ -327,7 +327,7 @@ namespace synapsys::test {
 
             const QString state = hello(h, a, a.keeper, &f);
             if (state == QLatin1String("first")) {
-                h.send(MAGIC_DM_KEY_UPLOAD, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())} });
+                h.send(Magic::DmKeyUpload, { {"publicKey", a.dhHex}, {"signPublicKey", QString::fromLatin1(a.signPub.toBase64())} });
                 const QString error = publish(h, signedList(h, a, 1, { a.keeper }));
                 if (!error.isEmpty()) return failed(QStringLiteral("first list: ") + error);
                 a.version = 1;

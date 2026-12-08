@@ -20,8 +20,8 @@ public:
 
 private slots:
     // -----------------------------------------------------------------------
-    // Attachments: MAGIC_ATTACH_BEGIN / _CHUNK / _FETCH / _RELEASE, and
-    // MAGIC_CHAT_SEND naming them
+    // Attachments: Magic::AttachBegin / _CHUNK / _FETCH / _RELEASE, and
+    // Magic::ChatSend naming them
     // -----------------------------------------------------------------------
 
     void aChannelFileIsTheUploadersUntilAMessageNamesIt() {
@@ -46,23 +46,23 @@ private slots:
         QVERIFY(fetchBlob(b, id, &error).isEmpty());
         QCOMPARE(error, QStringLiteral("NOT_FOUND"));
 
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("<img:...>look")}, {"channelId", channelId_},
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("<img:...>look")}, {"channelId", channelId_},
                                   {"attachments", QJsonArray{ id }} });
         Frame relayed;
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+        QVERIFY(b.await(Magic::ChatMessage, &relayed));
         const QString messageId = relayed.payload.value("message").toObject().value("id").toString();
         QCOMPARE(fetchBlob(b, id, &error), blob);
 
         // Named once; a second message cannot claim it too, and nobody else ever could.
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("again")}, {"channelId", channelId_},
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("again")}, {"channelId", channelId_},
                                   {"attachments", QJsonArray{ id }} });
         Frame refused;
-        QVERIFY(a.await(MAGIC_ERROR, &refused));
+        QVERIFY(a.await(Magic::Error, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
 
         // Deleting the message takes the file with it.
-        a.send(MAGIC_MSG_DELETE, { {"messageId", messageId}, {"channelId", channelId_} });
-        QVERIFY(b.await(MAGIC_MSG_DELETE_BROADCAST, &ignored));
+        a.send(Magic::MsgDelete, { {"messageId", messageId}, {"channelId", channelId_} });
+        QVERIFY(b.await(Magic::MsgDeleteBroadcast, &ignored));
         QVERIFY(fetchBlob(b, id, &error).isEmpty());
         QCOMPARE(error, QStringLiteral("NOT_FOUND"));
     }
@@ -84,15 +84,15 @@ private slots:
 
         for (const QJsonArray& named : { QJsonArray{ id }, QJsonArray{ QStringLiteral("not an id") },
                                          QJsonArray{ QString(32, QLatin1Char('0')) } }) {
-            b.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("mine now")}, {"channelId", channelId_},
+            b.send(Magic::ChatSend, { {"content", QStringLiteral("mine now")}, {"channelId", channelId_},
                                       {"attachments", named} });
             Frame f;
-            QVERIFY(b.await(MAGIC_ERROR, &f));
+            QVERIFY(b.await(Magic::Error, &f));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
         }
 
         // Its uploader can still take it back before sending.
-        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", id} });
+        a.send(Magic::AttachRelease, { {"attachmentId", id} });
         a.collect(200);
         QVERIFY(fetchBlob(a, id, &error).isEmpty());
         QCOMPARE(error, QStringLiteral("NOT_FOUND"));
@@ -107,43 +107,43 @@ private slots:
         a.collect(400); a.forget();
 
         // 25 MB unless the .env says otherwise, with room for what encryption adds.
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "big"}, {"size", 26 * 1024 * 1024}, {"scope", "channel"} });
+        a.send(Magic::AttachBegin, { {"ref", "big"}, {"size", 26 * 1024 * 1024}, {"scope", "channel"} });
         Frame f;
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("ATTACHMENT_TOO_LARGE"));
         QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("big"));
 
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "full"}, {"size", 25 * 1024 * 1024 + 20000}, {"scope", "channel"} });
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        a.send(Magic::AttachBegin, { {"ref", "full"}, {"size", 25 * 1024 * 1024 + 20000}, {"scope", "channel"} });
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
-        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", f.payload.value("attachmentId").toString()} });
+        a.send(Magic::AttachRelease, { {"attachmentId", f.payload.value("attachmentId").toString()} });
 
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "odd"}, {"size", 10}, {"scope", "everywhere"} });
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        a.send(Magic::AttachBegin, { {"ref", "odd"}, {"size", 10}, {"scope", "everywhere"} });
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
 
         // A chunk of the wrong size ends the upload.
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "r"}, {"size", 5000}, {"scope", "channel"} });
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        a.send(Magic::AttachBegin, { {"ref", "r"}, {"size", 5000}, {"scope", "channel"} });
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         const QString id = f.payload.value("attachmentId").toString();
-        a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", 0},
+        a.send(Magic::AttachChunk, { {"attachmentId", id}, {"index", 0},
                                       {"data", QString::fromLatin1(randomBlob(4000).toBase64())} });
-        QVERIFY(a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+        QVERIFY(a.await(Magic::AttachChunkResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("BAD_CHUNK"));
 
-        a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", 0},
+        a.send(Magic::AttachChunk, { {"attachmentId", id}, {"index", 0},
                                       {"data", QString::fromLatin1(randomBlob(5000).toBase64())} });
-        QVERIFY(a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+        QVERIFY(a.await(Magic::AttachChunkResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
 
         // A DM file needs an accepted session with its recipient.
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "dm"}, {"size", 10}, {"scope", "dm"}, {"toUserId", "123456789"} });
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        a.send(Magic::AttachBegin, { {"ref", "dm"}, {"size", 10}, {"scope", "dm"}, {"toUserId", "123456789"} });
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
 
-        a.send(MAGIC_ATTACH_FETCH, { {"attachmentId", "../../etc/passwd"}, {"index", 0} });
-        QVERIFY(a.await(MAGIC_ATTACH_FETCH_RESPONSE, &f));
+        a.send(Magic::AttachFetch, { {"attachmentId", "../../etc/passwd"}, {"index", 0} });
+        QVERIFY(a.await(Magic::AttachFetchResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
     }
 
@@ -175,10 +175,10 @@ private slots:
         const QString id = uploadBlob(a, sealed.data(), QString(), &error);
         QVERIFY2(!id.isEmpty(), qPrintable(error));
 
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("a file")}, {"channelId", channelId_},
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("a file")}, {"channelId", channelId_},
                                   {"attachments", QJsonArray{ id }} });
         Frame relayed;
-        QVERIFY(b.await(MAGIC_CHAT_MESSAGE, &relayed));
+        QVERIFY(b.await(Magic::ChatMessage, &relayed));
 
         const QByteArray fetched = fetchBlob(b, id, &error);
         QCOMPARE(fetched, sealed.data());
@@ -211,15 +211,15 @@ private slots:
         a.collect(400); a.forget();
 
         const QByteArray blob = randomBlob(2 * 256 * 1024 + 77);
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "s"}, {"size", blob.size()}, {"scope", "channel"} });
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        a.send(Magic::AttachBegin, { {"ref", "s"}, {"size", blob.size()}, {"scope", "channel"} });
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         const QString id = f.payload.value("attachmentId").toString();
         const int chunk = f.payload.value("chunkSize").toInt();
 
         auto send = [&](int i) {
-            a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", id}, {"index", i},
+            a.send(Magic::AttachChunk, { {"attachmentId", id}, {"index", i},
                                           {"data", QString::fromLatin1(blob.mid(qsizetype(i) * chunk, chunk).toBase64())} });
-            return a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f) && f.status == 0;
+            return a.await(Magic::AttachChunkResponse, &f) && f.status == 0;
         };
 
         // The first chunk is in the database already, and still nothing can be fetched.
@@ -236,21 +236,21 @@ private slots:
         QVERIFY(f.payload.value("stored").toBool());
         QCOMPARE(fetchBlob(a, id, &error), blob);
 
-        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", id} });
+        a.send(Magic::AttachRelease, { {"attachmentId", id} });
         a.collect(200);
         QCOMPARE(server_.mongoCount("attachment_chunks", chunksOf), 0);
 
         // An upload given up halfway leaves nothing behind.
-        a.send(MAGIC_ATTACH_BEGIN, { {"ref", "t"}, {"size", blob.size()}, {"scope", "channel"} });
-        QVERIFY(a.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+        a.send(Magic::AttachBegin, { {"ref", "t"}, {"size", blob.size()}, {"scope", "channel"} });
+        QVERIFY(a.await(Magic::AttachBeginResponse, &f));
         const QString halfway = f.payload.value("attachmentId").toString();
-        a.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", halfway}, {"index", 0},
+        a.send(Magic::AttachChunk, { {"attachmentId", halfway}, {"index", 0},
                                       {"data", QString::fromLatin1(blob.left(chunk).toBase64())} });
-        QVERIFY(a.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+        QVERIFY(a.await(Magic::AttachChunkResponse, &f));
         const QString halfwayChunks = QStringLiteral("{attachmentId: '%1'}").arg(halfway);
         QCOMPARE(server_.mongoCount("attachment_chunks", halfwayChunks), 1);
 
-        a.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", halfway} });
+        a.send(Magic::AttachRelease, { {"attachmentId", halfway} });
         a.collect(200);
         QCOMPARE(server_.mongoCount("attachment_chunks", halfwayChunks), 0);
 
@@ -260,13 +260,13 @@ private slots:
             QVERIFY(login(gone, userA_, passA_, &f));
             gone.collect(300); gone.forget();
 
-            gone.send(MAGIC_ATTACH_BEGIN, { {"ref", "u"}, {"size", blob.size()}, {"scope", "channel"} });
-            QVERIFY(gone.await(MAGIC_ATTACH_BEGIN_RESPONSE, &f));
+            gone.send(Magic::AttachBegin, { {"ref", "u"}, {"size", blob.size()}, {"scope", "channel"} });
+            QVERIFY(gone.await(Magic::AttachBeginResponse, &f));
             const QString dropped = f.payload.value("attachmentId").toString();
 
-            gone.send(MAGIC_ATTACH_CHUNK, { {"attachmentId", dropped}, {"index", 0},
+            gone.send(Magic::AttachChunk, { {"attachmentId", dropped}, {"index", 0},
                                              {"data", QString::fromLatin1(blob.left(chunk).toBase64())} });
-            QVERIFY(gone.await(MAGIC_ATTACH_CHUNK_RESPONSE, &f));
+            QVERIFY(gone.await(Magic::AttachChunkResponse, &f));
 
             gone.close();
             const QString droppedChunks = QStringLiteral("{attachmentId: '%1'}").arg(dropped);
@@ -296,20 +296,20 @@ private slots:
         QCOMPARE(fetchBlob(b, id, &error), blob);
 
         // A DM file is never named by a channel message.
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("leak")}, {"channelId", channelId_},
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("leak")}, {"channelId", channelId_},
                                   {"attachments", QJsonArray{ id }} });
         Frame refused;
-        QVERIFY(a.await(MAGIC_ERROR, &refused));
+        QVERIFY(a.await(Magic::Error, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("ATTACHMENT_INVALID"));
 
-        b.send(MAGIC_ATTACH_RELEASE, { {"attachmentId", id} });
+        b.send(Magic::AttachRelease, { {"attachmentId", id} });
         b.collect(200);
         QVERIFY(fetchBlob(b, id, &error).isEmpty());
         QCOMPARE(error, QStringLiteral("NOT_FOUND"));
     }
 
     // -----------------------------------------------------------------------
-    // GIF search: MAGIC_GIF_SEARCH / MAGIC_GIF_MEDIA, against FakeKlipy
+    // GIF search: Magic::GifSearch / Magic::GifMedia, against FakeKlipy
     // -----------------------------------------------------------------------
 
     void gifSearchGoesThroughTheServer() {
@@ -320,9 +320,9 @@ private slots:
         QVERIFY(login(a, userA_, passA_, &ignored));
         a.collect(400); a.forget();
 
-        a.send(MAGIC_GIF_SEARCH, { {"ref", "s1"}, {"q", "cat"}, {"page", 1} });
+        a.send(Magic::GifSearch, { {"ref", "s1"}, {"q", "cat"}, {"page", 1} });
         Frame f;
-        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &f));
+        QVERIFY(a.await(Magic::GifSearchResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QCOMPARE(f.payload.value("ref").toString(), QStringLiteral("s1"));
         QVERIFY(f.payload.value("hasNext").toBool());
@@ -341,13 +341,13 @@ private slots:
         }));
 
         // A second time is served from the server's cache.
-        a.send(MAGIC_GIF_SEARCH, { {"ref", "s2"}, {"q", "cat"}, {"page", 1} });
-        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &f));
+        a.send(Magic::GifSearch, { {"ref", "s2"}, {"q", "cat"}, {"page", 1} });
+        QVERIFY(a.await(Magic::GifSearchResponse, &f));
         QCOMPARE(f.payload.value("results").toArray().size(), 2);
         QCOMPARE(klipy_.requests().size(), asked.size());
 
-        a.send(MAGIC_GIF_SEARCH, { {"ref", "t"}, {"q", ""}, {"page", 1} });
-        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &f));
+        a.send(Magic::GifSearch, { {"ref", "t"}, {"q", ""}, {"page", 1} });
+        QVERIFY(a.await(Magic::GifSearchResponse, &f));
         QCOMPARE(f.payload.value("results").toArray()[0].toObject().value("id").toString(), QStringLiteral("trending-one"));
     }
 
@@ -358,14 +358,14 @@ private slots:
         Frame ignored;
         QVERIFY(login(a, userA_, passA_, &ignored));
         a.collect(400); a.forget();
-        a.send(MAGIC_GIF_SEARCH, { {"ref", "s"}, {"q", "dog"}, {"page", 1} });
-        QVERIFY(a.await(MAGIC_GIF_SEARCH_RESPONSE, &ignored));
+        a.send(Magic::GifSearch, { {"ref", "s"}, {"q", "dog"}, {"page", 1} });
+        QVERIFY(a.await(Magic::GifSearchResponse, &ignored));
 
-        a.send(MAGIC_GIF_MEDIA, { {"ids", QJsonArray{ "dog-one", "dog-two", "elsewhere", "https://example.com/x.gif" }}, {"full", false} });
+        a.send(Magic::GifMedia, { {"ids", QJsonArray{ "dog-one", "dog-two", "elsewhere", "https://example.com/x.gif" }}, {"full", false} });
         QHash<QString, Frame> byId;
         for (int i = 0; i < 4; ++i) {
             Frame f;
-            QVERIFY(a.await(MAGIC_GIF_MEDIA_RESPONSE, &f));
+            QVERIFY(a.await(Magic::GifMediaResponse, &f));
             byId.insert(f.payload.value("id").toString(), f);
         }
 
@@ -374,9 +374,9 @@ private slots:
         QCOMPARE(byId["elsewhere"].payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
         QCOMPARE(byId["https://example.com/x.gif"].payload.value("error").toString(), QStringLiteral("NOT_FOUND"));
 
-        a.send(MAGIC_GIF_MEDIA, { {"ids", QJsonArray{ "dog-one" }}, {"full", true} });
+        a.send(Magic::GifMedia, { {"ids", QJsonArray{ "dog-one" }}, {"full", true} });
         Frame full;
-        QVERIFY(a.await(MAGIC_GIF_MEDIA_RESPONSE, &full));
+        QVERIFY(a.await(Magic::GifMediaResponse, &full));
         QCOMPARE(full.status, quint8(0));
         QCOMPARE(QByteArray::fromBase64(full.payload.value("data").toString().toLatin1()), FakeKlipy::gif("dog-one-md.gif"));
 
@@ -391,7 +391,7 @@ private slots:
         QVERIFY(login(client, userB_, passB_, &ignored));
         client.collect(400); client.forget();
 
-        client.send(MAGIC_TYPING_START, { {"channelId", channelId_.isEmpty() ? QStringLiteral("1") : channelId_} });
+        client.send(Magic::TypingStart, { {"channelId", channelId_.isEmpty() ? QStringLiteral("1") : channelId_} });
         client.collect(200); client.forget();
 
         // Byte for byte the frame the server just accepted. Its sequence
@@ -410,9 +410,9 @@ private slots:
 
         // A frame the server has not seen yet, with one header byte changed.
         // The sealed body is intact; the header is what the tag has to cover.
-        QByteArray frame = client.layerSealForTest(MAGIC_TYPING_STOP,
+        QByteArray frame = client.layerSealForTest(Magic::TypingStop,
             QJsonDocument(QJsonObject{ {"channelId", QStringLiteral("1")} }).toJson(QJsonDocument::Compact));
-        frame[0] = static_cast<char>(frame[0] ^ 0x10);   // MAGIC_TYPING_STOP -> a different magic
+        frame[0] = static_cast<char>(frame[0] ^ 0x10);   // Magic::TypingStop -> a different magic
         client.sendRaw(frame);
         QVERIFY2(client.awaitDisconnect(), "a frame with a relabelled header was tolerated");
     }
@@ -426,7 +426,7 @@ private slots:
         client.collect(400); client.forget();
 
         synapsys::network::SecureRequest plain;
-        plain.header.magic  = MAGIC_TYPING_START;
+        plain.header.magic  = Magic::TypingStart;
         plain.header.status = 0;
         plain.header.flags  = LAYER_NONE;
         plain.body = QByteArrayLiteral("{\"channelId\":\"1\"}");
@@ -490,22 +490,22 @@ private slots:
         const QString saltHex = QString::fromLatin1(salt.toHex());
 
         // A session alone is not enough: the password has to come with it.
-        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", sha256Hex("not it")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex},
+        owner.send(Magic::RecoveryProvision, { {"current", sha256Hex("not it")}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex},
                                                {"verifiers", verifierSet()} });
         Frame refused;
-        QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &refused));
+        QVERIFY(owner.await(Magic::RecoveryProvisionResponse, &refused));
         QVERIFY(refused.status != 0);
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
 
         // The phrase and the codes are one set: without the codes' verifiers, neither.
-        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
-        QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &refused));
+        owner.send(Magic::RecoveryProvision, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex} });
+        QVERIFY(owner.await(Magic::RecoveryProvisionResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
-        owner.send(MAGIC_RECOVERY_PROVISION, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex},
+        owner.send(Magic::RecoveryProvision, { {"current", ownerPass_}, {"recoveryKey", keyHex}, {"recoverySalt", saltHex},
                                                {"verifiers", verifierSet()} });
         Frame issued;
-        QVERIFY(owner.await(MAGIC_RECOVERY_PROVISION_RESPONSE, &issued));
+        QVERIFY(owner.await(Magic::RecoveryProvisionResponse, &issued));
         QCOMPARE(issued.status, quint8(0));
         QVERIFY2(!issued.payload.contains("backupCodes"), "the server answered with backup codes it should never have had");
 
@@ -514,9 +514,9 @@ private slots:
         QString error;
         QVERIFY2(recover.open(server_.port(), &error), qPrintable(error));
 
-        recover.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountId} });
+        recover.send(Magic::RecoveryRequest, { {"accountId", accountId} });
         Frame challenge;
-        QVERIFY(recover.await(MAGIC_RECOVERY_CHALLENGE, &challenge));
+        QVERIFY(recover.await(Magic::RecoveryChallenge, &challenge));
         QCOMPARE(challenge.payload.value("salt").toString(), saltHex);
 
         auto sign = [&priv](const QByteArray& message) {
@@ -529,9 +529,9 @@ private slots:
         };
 
         auto freshChallenge = [&recover, &accountId]() {
-            recover.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountId} });
+            recover.send(Magic::RecoveryRequest, { {"accountId", accountId} });
             Frame f;
-            if (!recover.await(MAGIC_RECOVERY_CHALLENGE, &f)) return QByteArray();
+            if (!recover.await(Magic::RecoveryChallenge, &f)) return QByteArray();
             return QByteArray::fromHex(f.payload.value("challenge").toString().toLatin1());
         };
 
@@ -543,28 +543,28 @@ private slots:
         // key signs names this server, the account and what is being set,
         // so a signature over anything else is good for nothing here.
         const QByteArray bare = QByteArray::fromHex(challenge.payload.value("challenge").toString().toLatin1());
-        recover.send(MAGIC_RECOVERY_VERIFY, { {"accountId", accountId}, {"signature", sign(bare)},
+        recover.send(Magic::RecoveryVerify, { {"accountId", accountId}, {"signature", sign(bare)},
                                               {"newPassword", newCredential}, {"newSalt", newSalt} });
-        QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
+        QVERIFY(recover.await(Magic::RecoveryResponse, &recovered));
         QCOMPARE(recovered.payload.value("error").toString(), QStringLiteral("INVALID_SIGNATURE"));
 
         // Signed for one credential, sent with another.
         QByteArray c = freshChallenge();
         QCOMPARE(c.size(), 32);
 
-        recover.send(MAGIC_RECOVERY_VERIFY, {
+        recover.send(Magic::RecoveryVerify, {
             {"accountId", accountId},
             {"signature", sign(synapsys::auth::recoveryMessage(recover.serverIdentityKey(), accountId, c, newSalt, newCredential))},
             {"newPassword", sha256Hex("somebody else's")}, {"newSalt", newSalt} });
-        QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
+        QVERIFY(recover.await(Magic::RecoveryResponse, &recovered));
         QCOMPARE(recovered.payload.value("error").toString(), QStringLiteral("INVALID_SIGNATURE"));
 
         c = freshChallenge();
-        recover.send(MAGIC_RECOVERY_VERIFY, {
+        recover.send(Magic::RecoveryVerify, {
             {"accountId", accountId},
             {"signature", sign(synapsys::auth::recoveryMessage(recover.serverIdentityKey(), accountId, c, newSalt, newCredential))},
             {"newPassword", newCredential}, {"newSalt", newSalt} });
-        QVERIFY(recover.await(MAGIC_RECOVERY_RESPONSE, &recovered));
+        QVERIFY(recover.await(Magic::RecoveryResponse, &recovered));
         QCOMPARE(recovered.status, quint8(0));
 
         // The salt the client chose is the account's now.
@@ -593,14 +593,14 @@ private slots:
         b.collect(400); b.forget();
 
         // Earlier cases left an accepted session behind; end it first.
-        b.send(MAGIC_DM_SESSION_END, { {"toUserId", idA_} });
+        b.send(Magic::DmSessionEnd, { {"toUserId", idA_} });
         b.collect(400); b.forget();
 
         // Nobody asked, nobody accepted: the server must not carry this.
-        b.send(MAGIC_DM_MESSAGE_SEND, dmMessage(idB_, b.deviceId, idA_));
+        b.send(Magic::DmMessageSend, dmMessage(idB_, b.deviceId, idA_));
 
         Frame f;
-        QVERIFY2(b.await(MAGIC_DM_MESSAGE_SEND_RESPONSE, &f), "no answer to a DM outside any session");
+        QVERIFY2(b.await(Magic::DmMessageSendResponse, &f), "no answer to a DM outside any session");
         QVERIFY(f.status != 0);
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("NO_DM_SESSION"));
     }
@@ -615,21 +615,21 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountA_} });
+        client.send(Magic::RecoveryRequest, { {"accountId", accountA_} });
         Frame real;
-        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &real));
+        QVERIFY(client.await(Magic::RecoveryChallenge, &real));
         QVERIFY2(hex32.match(real.payload.value("salt").toString()).hasMatch(), "no salt with the challenge");
 
         // An account that does not exist gets a challenge and a salt too, and
         // the same salt each time, so the endpoint does not say which ids are real.
         const QString nobody = QStringLiteral("00000000000000000000000000000BAD");
-        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", nobody} });
+        client.send(Magic::RecoveryRequest, { {"accountId", nobody} });
         Frame fake1;
-        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &fake1));
+        QVERIFY(client.await(Magic::RecoveryChallenge, &fake1));
 
-        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", nobody} });
+        client.send(Magic::RecoveryRequest, { {"accountId", nobody} });
         Frame fake2;
-        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &fake2));
+        QVERIFY(client.await(Magic::RecoveryChallenge, &fake2));
 
         QVERIFY(hex32.match(fake1.payload.value("salt").toString()).hasMatch());
         QCOMPARE(fake1.payload.value("salt").toString(), fake2.payload.value("salt").toString());
@@ -649,10 +649,10 @@ private slots:
 
         // One code point cannot be a channel ciphertext, and every client that
         // received it used to terminate on it.
-        a.send(MAGIC_CHAT_SEND, { {"content", QStringLiteral("a")}, {"channelId", channelId_} });
+        a.send(Magic::ChatSend, { {"content", QStringLiteral("a")}, {"channelId", channelId_} });
 
         Frame f;
-        QVERIFY2(a.await(MAGIC_ERROR, &f), "a one-character message was accepted");
+        QVERIFY2(a.await(Magic::Error, &f), "a one-character message was accepted");
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("CONTENT_INVALID"));
     }
 
@@ -672,15 +672,15 @@ private slots:
             QString error;
             QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-            client.send(MAGIC_REGISTER, registration(name, sha256Hex("pw"), server_.inviteCode(20)));
+            client.send(Magic::Register, registration(name, sha256Hex("pw"), server_.inviteCode(20)));
             Frame f;
-            QVERIFY(client.await(MAGIC_REGISTER_RESPONSE, &f));
+            QVERIFY(client.await(Magic::RegisterResponse, &f));
             QVERIFY2(f.status != 0, qPrintable(QStringLiteral("accepted '%1'").arg(name)));
             QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_USERNAME"));
         }
     }
 
-    // --- MAGIC_BACKUP_REGENERATE / _RESPONSE ---
+    // --- Magic::BackupRegenerate / _RESPONSE ---
 
     void backupCodesCanBeRegenerated() {
         REQUIRE_SERVER();
@@ -698,35 +698,35 @@ private slots:
 
         // The codes are made by the client; what it sends is their
         // verifiers, a full set of distinct ones, or nothing changes.
-        client.send(MAGIC_BACKUP_REGENERATE, {});
+        client.send(Magic::BackupRegenerate, {});
         Frame refused;
-        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        QVERIFY(client.await(Magic::BackupRegenerateResponse, &refused));
         QVERIFY(refused.status != 0);
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
         QJsonArray seven = verifierSet();
         seven.removeLast();
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", seven} });
-        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        client.send(Magic::BackupRegenerate, { {"current", passA_}, {"verifiers", seven} });
+        QVERIFY(client.await(Magic::BackupRegenerateResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
         QJsonArray oneEightTimes;
         const QString one = randomHex64();
         for (int i = 0; i < synapsys::auth::kBackupCodeCount; ++i) oneEightTimes.append(one);
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", oneEightTimes} });
-        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        client.send(Magic::BackupRegenerate, { {"current", passA_}, {"verifiers", oneEightTimes} });
+        QVERIFY(client.await(Magic::BackupRegenerateResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
         // A backup code is a password, so a session alone does not get new
         // ones: the current password has to come with the request.
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", sha256Hex("not it either")}, {"verifiers", verifierSet()} });
-        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        client.send(Magic::BackupRegenerate, { {"current", sha256Hex("not it either")}, {"verifiers", verifierSet()} });
+        QVERIFY(client.await(Magic::BackupRegenerateResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRONG_PASSWORD"));
 
         // An account with a device list (17d-3): the codes come with their wraps of the code key and
         // the keyring wrap, or nothing changes.
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", verifierSet()} });
-        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &refused));
+        client.send(Magic::BackupRegenerate, { {"current", passA_}, {"verifiers", verifierSet()} });
+        QVERIFY(client.await(Magic::BackupRegenerateResponse, &refused));
         QCOMPARE(refused.payload.value("error").toString(), QStringLiteral("WRAPS_REQUIRED"));
 
         QJsonArray wraps;
@@ -736,11 +736,11 @@ private slots:
         const QJsonObject keyring{ {"version", 1}, {"blob", QString::fromLatin1(randomBlob(300).toBase64())} };
 
         QStringList fresh;
-        client.send(MAGIC_BACKUP_REGENERATE, { {"current", passA_}, {"verifiers", verifierSet(&fresh)},
+        client.send(Magic::BackupRegenerate, { {"current", passA_}, {"verifiers", verifierSet(&fresh)},
                                                {"wraps", wraps}, {"keyring", keyring} });
 
         Frame f;
-        QVERIFY(client.await(MAGIC_BACKUP_REGENERATE_RESPONSE, &f));
+        QVERIFY(client.await(Magic::BackupRegenerateResponse, &f));
         QCOMPARE(f.status, quint8(0));
         QVERIFY2(!f.payload.contains("backupCodes"), "the server answered with backup codes it should never have had");
         verifiersA_ = fresh;
@@ -753,15 +753,15 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_BACKUP_REGENERATE, {});
+        client.send(Magic::BackupRegenerate, {});
 
         // Not one of the requests a connection may make before logging in,
         // so the connection ends rather than being answered.
         QVERIFY2(client.awaitDisconnect(3000), "an unauthenticated request kept the connection");
-        QVERIFY2(!client.sawAny(MAGIC_BACKUP_REGENERATE_RESPONSE), "an unauthenticated request was answered");
+        QVERIFY2(!client.sawAny(Magic::BackupRegenerateResponse), "an unauthenticated request was answered");
     }
 
-    // --- MAGIC_BACKUP_RECOVERY / MAGIC_RECOVERY_REQUEST / _VERIFY ---
+    // --- Magic::BackupRecovery / Magic::RecoveryRequest / _VERIFY ---
 
     void backupRecoveryRefusesAWrongCode() {
         REQUIRE_SERVER();
@@ -771,7 +771,7 @@ private slots:
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
         // A verifier of a code it does not have.
-        client.send(MAGIC_BACKUP_RECOVERY, {
+        client.send(Magic::BackupRecovery, {
             {"accountId", accountA_},
             {"verifier", randomHex64()},
             {"newPassword", sha256Hex("something new")},
@@ -779,7 +779,7 @@ private slots:
         });
 
         Frame f;
-        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(client.await(Magic::BackupRecoveryResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
     }
 
@@ -799,20 +799,20 @@ private slots:
         Frame f;
 
         // The salt the new credential was derived with comes with it, or nothing changes.
-        client.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
+        client.send(Magic::BackupRecovery, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
                                              {"newPassword", newCredential} });
-        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(client.await(Magic::BackupRecoveryResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("MISSING_FIELDS"));
 
-        client.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
+        client.send(Magic::BackupRecovery, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
                                              {"newPassword", newCredential}, {"newSalt", newSalt} });
-        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(client.await(Magic::BackupRecoveryResponse, &f));
         QCOMPARE(f.status, quint8(0));
 
         // Spent.
-        client.send(MAGIC_BACKUP_RECOVERY, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
+        client.send(Magic::BackupRecovery, { {"accountId", accountId}, {"verifier", verifiers.at(3)},
                                              {"newPassword", sha256Hex("again")}, {"newSalt", newSalt} });
-        QVERIFY(client.await(MAGIC_BACKUP_RECOVERY_RESPONSE, &f));
+        QVERIFY(client.await(Magic::BackupRecoveryResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_CODE"));
 
         // What is stored is a hash of each verifier, not the verifier.
@@ -860,17 +860,17 @@ private slots:
         QVERIFY(decoy != saltA_);
 
         // The same shape either way.
-        client.send(MAGIC_LOGIN_SALT, { {"username", userA_} });
+        client.send(Magic::LoginSalt, { {"username", userA_} });
         Frame real, fake;
-        QVERIFY(client.await(MAGIC_LOGIN_SALT_RESPONSE, &real));
+        QVERIFY(client.await(Magic::LoginSaltResponse, &real));
 
-        client.send(MAGIC_LOGIN_SALT, { {"username", nobody} });
-        QVERIFY(client.await(MAGIC_LOGIN_SALT_RESPONSE, &fake));
+        client.send(Magic::LoginSalt, { {"username", nobody} });
+        QVERIFY(client.await(Magic::LoginSaltResponse, &fake));
         QCOMPARE(real.payload.keys(), fake.payload.keys());
         QCOMPARE(real.status, fake.status);
     }
 
-    // --- MAGIC_PRESENCE_SET / MAGIC_PRESENCE_CHOICE ---
+    // --- Magic::PresenceSet / Magic::PresenceChoice ---
 
     void aChosenPresenceIsShownToEveryoneAndKept() {
         REQUIRE_SERVER();
@@ -885,16 +885,16 @@ private slots:
         QVERIFY2(awaitRosterShowing(watcher, name, QStringLiteral("online")), "a login without a choice is not shown online");
 
         // Chosen, and every session of the account is told.
-        c.send(MAGIC_PRESENCE_SET, { {"choice", "dnd"} });
-        QVERIFY(c.await(MAGIC_PRESENCE_CHOICE, &f));
+        c.send(Magic::PresenceSet, { {"choice", "dnd"} });
+        QVERIFY(c.await(Magic::PresenceChoice, &f));
         QCOMPARE(f.payload.value("choice").toString(), QStringLiteral("dnd"));
         QVERIFY2(awaitRosterShowing(watcher, name, QStringLiteral("dnd")), "Do Not Disturb was not shown");
 
         // Online, while the only session is away, is shown as idle; back, as online.
-        c.send(MAGIC_PRESENCE_SET, { {"choice", "online"}, {"away", true} });
+        c.send(Magic::PresenceSet, { {"choice", "online"}, {"away", true} });
         QVERIFY2(awaitRosterShowing(watcher, name, QStringLiteral("idle")), "an away session was not shown as idle");
 
-        c.send(MAGIC_PRESENCE_SET, { {"away", false} });
+        c.send(Magic::PresenceSet, { {"away", false} });
         QVERIFY2(awaitRosterShowing(watcher, name, QStringLiteral("online")), "coming back did not show as online");
 
         // One away session of two is not idle; both are.
@@ -902,14 +902,14 @@ private slots:
         Frame second;
         QVERIFY(login(c2, name, pass, &second));
 
-        c.send(MAGIC_PRESENCE_SET, { {"away", true} });
+        c.send(Magic::PresenceSet, { {"away", true} });
         watcher.collect(1500);
-        c2.send(MAGIC_PRESENCE_SET, { {"away", true} });
+        c2.send(Magic::PresenceSet, { {"away", true} });
         QVERIFY2(awaitRosterShowing(watcher, name, QStringLiteral("idle")), "every session away was not shown as idle");
 
         Frame roster;
         int entries = 0;
-        c2.send(MAGIC_PRESENCE_SET, { {"away", false} });
+        c2.send(Magic::PresenceSet, { {"away", false} });
         QVERIFY(awaitRosterShowing(watcher, name, QStringLiteral("online"), &roster));
 
         for (const QJsonValue& v : roster.payload.value("activeUsers").toArray())
@@ -917,21 +917,21 @@ private slots:
         QCOMPARE(entries, 1);
 
         // A choice made in one session reaches the other.
-        c.send(MAGIC_PRESENCE_SET, { {"choice", "idle"} });
-        QVERIFY2(c2.await(MAGIC_PRESENCE_CHOICE, &f), "the other session was not told the choice");
+        c.send(Magic::PresenceSet, { {"choice", "idle"} });
+        QVERIFY2(c2.await(Magic::PresenceChoice, &f), "the other session was not told the choice");
         QCOMPARE(f.payload.value("choice").toString(), QStringLiteral("idle"));
         QVERIFY(awaitRosterShowing(watcher, name, QStringLiteral("idle")));
 
         // Anything that is not a presence changes nothing.
         watcher.collect(1200); c.forget();
-        c.send(MAGIC_PRESENCE_SET, { {"choice", "busy"} });
-        c.send(MAGIC_PRESENCE_SET, { {"away", "yes"} });
-        c.send(MAGIC_PRESENCE_SET, { {"choice", "online"}, {"away", 1} });
-        c.send(MAGIC_PRESENCE_SET, {});
+        c.send(Magic::PresenceSet, { {"choice", "busy"} });
+        c.send(Magic::PresenceSet, { {"away", "yes"} });
+        c.send(Magic::PresenceSet, { {"choice", "online"}, {"away", 1} });
+        c.send(Magic::PresenceSet, {});
         const auto after = watcher.collect(1500);
         for (const Frame& fr : after)
-            QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE && fr.magic != MAGIC_USER_LIST_DELTA, "a malformed presence sent a roster");
-        QVERIFY(!c.sawAny(MAGIC_PRESENCE_CHOICE));
+            QVERIFY2(fr.magic != Magic::UserListUpdate && fr.magic != Magic::UserListDelta, "a malformed presence sent a roster");
+        QVERIFY(!c.sawAny(Magic::PresenceChoice));
 
         // Kept for the next login.
         ProtocolClient again;
@@ -939,7 +939,7 @@ private slots:
         QCOMPARE(f.payload.value("presence").toString(), QStringLiteral("idle"));
 
         // The choice is the account's own: no roster entry carries one.
-        QVERIFY(again.await(MAGIC_USER_LIST_UPDATE, &roster));
+        QVERIFY(again.await(Magic::UserListUpdate, &roster));
         for (const QJsonValue& v : roster.payload.value("inactiveUsers").toArray())
             QVERIFY2(!v.toObject().contains("presence"), "an offline entry said something of a presence");
     }
@@ -958,7 +958,7 @@ private slots:
             QVERIFY(login(c, name, pass, &f));
             QVERIFY(awaitRosterShowing(watcher, name, QStringLiteral("online")));
 
-            c.send(MAGIC_PRESENCE_SET, { {"choice", "invisible"} });
+            c.send(Magic::PresenceSet, { {"choice", "invisible"} });
             Frame roster;
             QVERIFY2(awaitRosterShowing(watcher, name, QStringLiteral("offline"), &roster), "an invisible account was listed online");
 
@@ -983,14 +983,14 @@ private slots:
         QCOMPARE(f.payload.value("presence").toString(), QStringLiteral("invisible"));
 
         Frame own;
-        QVERIFY2(back.await(MAGIC_USER_LIST_UPDATE, &own), "an invisible login got no roster of its own");
+        QVERIFY2(back.await(Magic::UserListUpdate, &own), "an invisible login got no roster of its own");
 
         quiet = watcher.collect(2000);
         QVERIFY2(!changeNames(quiet, name), "an invisible account's login was announced");
-        for (const Frame& fr : quiet) QVERIFY2(fr.magic != MAGIC_USER_LIST_UPDATE, "an invisible login sent everyone a roster");
+        for (const Frame& fr : quiet) QVERIFY2(fr.magic != Magic::UserListUpdate, "an invisible login sent everyone a roster");
 
         // Shown again the moment it chooses to be.
-        back.send(MAGIC_PRESENCE_SET, { {"choice", "online"} });
+        back.send(Magic::PresenceSet, { {"choice", "online"} });
         QVERIFY(awaitRosterShowing(watcher, name, QStringLiteral("online")));
     }
 
@@ -1001,10 +1001,10 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountA_} });
+        client.send(Magic::RecoveryRequest, { {"accountId", accountA_} });
 
         Frame f;
-        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &f));
+        QVERIFY(client.await(Magic::RecoveryChallenge, &f));
 
         // Hex, not base64: 32 random bytes written as 64 characters.
         const QString challenge = f.payload.value("challenge").toString();
@@ -1019,11 +1019,11 @@ private slots:
         QString error;
         QVERIFY2(client.open(server_.port(), &error), qPrintable(error));
 
-        client.send(MAGIC_RECOVERY_REQUEST, { {"accountId", accountA_} });
+        client.send(Magic::RecoveryRequest, { {"accountId", accountA_} });
         Frame challenge;
-        QVERIFY(client.await(MAGIC_RECOVERY_CHALLENGE, &challenge));
+        QVERIFY(client.await(Magic::RecoveryChallenge, &challenge));
 
-        client.send(MAGIC_RECOVERY_VERIFY, {
+        client.send(Magic::RecoveryVerify, {
             {"accountId", accountA_},
             {"signature", QString::fromLatin1(QByteArray(crypto_sign_BYTES, '\x00').toHex())},
             {"newPassword", sha256Hex("nope")},
@@ -1031,7 +1031,7 @@ private slots:
         });
 
         Frame f;
-        QVERIFY(client.await(MAGIC_RECOVERY_RESPONSE, &f));
+        QVERIFY(client.await(Magic::RecoveryResponse, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_SIGNATURE"));
     }
 };

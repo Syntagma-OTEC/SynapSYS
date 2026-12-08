@@ -7,7 +7,7 @@
 
 namespace synapsys::controller {
 
-void ControllerContext::send(quint32 magic, const QJsonObject& request) const {
+void ControllerContext::send(Magic magic, const QJsonObject& request) const {
     if (!socket->isConnected()) return;
     socket->sendSecureRequest(magic, QJsonDocument(request).toJson(QJsonDocument::Compact));
 }

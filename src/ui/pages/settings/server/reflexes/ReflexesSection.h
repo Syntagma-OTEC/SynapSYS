@@ -8,7 +8,7 @@
 #include "src/ui/base/panels/SettingsSection.h"
 
 #include "src/model/ChannelType.h"
-#include "src/model/Ids.h"
+#include "src/model/NamedId.h"
 
 #include "ReflexPages.h"
 #include "ReflexUi.h"

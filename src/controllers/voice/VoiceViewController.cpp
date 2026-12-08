@@ -1,4 +1,5 @@
 #include "VoiceViewController.h"
+#include "src/model/NamedId.h"
 #include "src/theme/Typography.h"
 
 #include "VoiceController.h"
