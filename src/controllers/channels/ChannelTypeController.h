@@ -18,15 +18,16 @@ namespace synapsys::controller {
     class ChannelTypeController : public QObject {
         Q_OBJECT
 
-    protected:
-        /** @brief For channels of @p type; @p owner names its buttons on the channel bar. */
-        ChannelTypeController(const ControllerContext& context, model::ChannelType type, const char* owner, QObject* parent);
-
+    public:
         /** @return Whether a channel of its type is open: not a DM, not a thread, the page still there. */
         bool isOpen() const;
 
         /** @return Whether its channel is open and the user may do @p action in it now. */
         bool may(ChannelAction action) const;
+
+    protected:
+        /** @brief For channels of @p type; @p owner names its buttons on the channel bar. */
+        ChannelTypeController(const ControllerContext& context, model::ChannelType type, const char* owner, QObject* parent);
 
         /** @brief Calls refreshPlace() after every change of channel, DM or permissions, once the bar has followed. */
         void watchPlace();

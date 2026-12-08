@@ -25,6 +25,14 @@ namespace synapsys::ui {
         return label;
     }
 
+    /** @brief A wrapping label showing @p words as they are, named @p objectName for the style. */
+    inline QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
+        auto* l = plainLabel(new QLabel(words, parent));
+        l->setObjectName(QString::fromLatin1(objectName));
+        l->setWordWrap(true);
+        return l;
+    }
+
     /** @brief A tooltip that shows text as it is. @return The tooltip, or nothing for no text. */
     inline QString plainToolTip(const QString& text) {
         if (text.isEmpty()) return {};

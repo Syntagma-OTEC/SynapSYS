@@ -1,4 +1,5 @@
 #include "AnnouncementController.h"
+#include "src/ui/base/PlainText.h"
 
 #include "src/store/BlockedUsers.h"
 #include "src/store/NotifySettings.h"
@@ -53,13 +54,7 @@ namespace {
 
     /** @brief Whose the channel bar's action button is, while it is this controller's. */
 
-    QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
-        auto* l = new QLabel(words, parent);
-        l->setObjectName(QString::fromLatin1(objectName));
-        l->setTextFormat(Qt::PlainText);
-        l->setWordWrap(true);
-        return l;
-    }
+    using synapsys::ui::plainLabel;
 }
 
 AnnouncementController::AnnouncementController(const ControllerContext& context, ThreadController* threadController, ComposerController* composer, network::AttachmentTransfer* transfer, QObject* parent)

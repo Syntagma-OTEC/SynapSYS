@@ -38,13 +38,7 @@
 namespace {
     QString text(const char* key) { return QCoreApplication::translate("ListItemPanel", key); }
 
-    QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
-        auto* l = new QLabel(words, parent);
-        l->setObjectName(QString::fromLatin1(objectName));
-        l->setTextFormat(Qt::PlainText);
-        l->setWordWrap(true);
-        return l;
-    }
+    using synapsys::ui::plainLabel;
 
     QPushButton* linkButton(const QString& words, QWidget* parent) {
         auto* b = new QPushButton(words, parent);

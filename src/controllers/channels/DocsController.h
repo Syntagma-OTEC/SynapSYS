@@ -1,20 +1,4 @@
-/**
- * @file DocsController.h
- * @brief Docs channels: their pages, reading and writing them, one writer at a time, and their history.
- * @author SashexSRB
- *
- * A docs channel shows its pages as a tree beside the page open
- * (DocsView). Its titles and words are sealed under the channel's key, and
- * opened here. Writing a page takes holding it: the server lets one
- * connection hold a page at a time, for as long as its editor renews the
- * hold. An edit in progress outlives going to another channel and back; a
- * draft is only lost with the connection, or when its writer leaves it.
- *
- * The bar over the middle says where in the channel the reader is and offers
- * History and Edit; the panel beside says what is on the page, its newest
- * versions and who may edit.
- */
-
+/** @file DocsController.h @brief Docs channels: their pages, reading and writing them, one writer at a time, and their history. */
 #pragma once
 
 #include "ChannelTypeController.h"
@@ -22,14 +6,8 @@
 #include "src/model/Docs.h"
 #include "src/content/DocsText.h"
 
-#include <QHash>
-#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
-#include <QSet>
-#include <QString>
-#include <QStringList>
-#include <QVector>
 
 #include <functional>
 #include <optional>
@@ -37,7 +15,6 @@
 class DocsExport;
 class DocsHistoryDialog;
 class QTimer;
-class QVBoxLayout;
 class SidePanel;
 
 namespace synapsys::network { class AttachmentTransfer; }
@@ -45,6 +22,19 @@ namespace synapsys::network { class AttachmentTransfer; }
 namespace synapsys::controller {
 
     class ComposerAttachments;
+    class DocsCommentsController;
+
+    /** @brief What a docs channel's controllers share: the channel shown, its pages by id, and the page open. */
+    struct DocsState {
+        /** @brief A page as this client knows it: what the server says, and its title opened. */
+        struct Page {
+            model::docs::PageInfo info;
+            QString title;
+        };
+        QString channel;
+        QHash<QString, Page> pages;
+        QString open;
+    };
 
     /** @brief Drives a docs channel's tree, its pages, writing them and their history. */
     class DocsController : public ChannelTypeController {
@@ -55,17 +45,23 @@ namespace synapsys::controller {
         /** @brief Connects everything. Call once. */
         void connectSignals();
 
+        const DocsState& state() const { return state_; }
+
+        /** @return Whether the page with @p pageId may be edited here: the channel lets this account, and the page does. */
+        bool canEditPage(const QString& pageId) const;
+
+        /** @return @p sealed as words; "could not be read" when it does not open. */
+        QString unwrap(const QString& sealed, const QString& channelId) const;
+
+        /** @return Who an id names, for showing. */
+        QString nameOf(quint64 userId) const;
+
     public slots:
         /** @brief The largest file the server takes, as it said at login. */
         void setMaxFileBytes(qint64 bytes);
 
     private:
-
-        /** @brief A page as this client knows it: what the server says, and its title opened. */
-        struct Page {
-            model::docs::PageInfo info;
-            QString title;
-        };
+        using Page = DocsState::Page;
 
         /** @brief A page being written: a new one, or one this connection holds. */
         struct Draft {
@@ -82,6 +78,18 @@ namespace synapsys::controller {
 
         /** @brief One frame of MAGIC_DOCS_*. */
         void handleFrame(quint32 magic, const QJsonObject& obj);
+
+        /** @brief A page an export is gathering, one at a time. @return Whether the answer was only that. */
+        bool takeExportPage(const QJsonObject& obj, bool ok);
+
+        /** @brief The answer to holding the page being written. */
+        void onHoldAnswer(const QJsonObject& obj, bool ok, const QString& error);
+
+        /** @brief The answer to saving the draft: the page read back as saved, or why not. */
+        void onSaveAnswer(quint32 magic, const QJsonObject& obj, bool ok, const QString& error);
+
+        void onHistoryAnswer(const QJsonObject& obj, bool ok);
+        void onVersionAnswer(const QJsonObject& obj, bool ok, const QString& error);
 
         /** @brief The channel's pages, as the server sent them. */
         void showList(const QJsonObject& answer);
@@ -155,36 +163,12 @@ namespace synapsys::controller {
         /** @brief Writes the export once every page in it has its words. */
         void exportIfGathered();
 
-        /** @return Whether the page with @p pageId may be edited here: the channel lets this account, and the page does. */
-        bool canEditPage(const QString& pageId) const;
-
-        /** @return Whether this account may comment on the open page and suggest changes to it. */
-        bool canComment() const;
-
         /** @brief Reads the page, writes it, or suggests changes to it: the bar's modes. */
         enum class Mode { Viewing, Editing, Suggesting };
         void setMode(Mode mode);
 
-        /** @brief Asks for the open page's comments: the first page, or the one after thread @p after. */
-        void requestComments(const QString& after = QString());
-
-        /** @brief A page of the open page's comments, as the server sent it, or why it did not; the rest is asked for. */
-        void showComments(const QJsonObject& answer, bool ok);
-
-        /** @brief Marks on the page the text each open thread is about; notes which are no longer there. */
-        void refreshHighlights();
-
-        /** @brief The Comments tab: the open threads in page order, then the resolved ones if shown. */
-        void fillComments(QVBoxLayout* into);
-
-        /** @brief Asks for a comment, a reply or a suggestion, seals it and sends it. */
-        void writeComment(const QString& threadId, const QString& quote, int block, int from, bool suggestion);
-
         /** @brief Applies an open suggestion to the page: takes the hold, saves the page with it, then settles it. */
         void acceptSuggestion(const QString& id);
-
-        /** @brief Shows a thread's card, marked, in the Comments tab. */
-        void goToThread(const QString& id);
 
         /** @return A page's title and the titles over it, from the top. */
         QStringList pathOf(const QString& pageId) const;
@@ -198,29 +182,20 @@ namespace synapsys::controller {
         /** @return Every page as somewhere a new page may go: id and title, indented by depth. */
         QVector<QPair<QString, QString>> placesForNewPage() const;
 
-        /** @return @p plain sealed under @p channelId's key; empty without one. */
-
-        /** @return @p sealed as words; "could not be read" when it does not open. */
-        QString unwrap(const QString& sealed, const QString& channelId) const;
-
-        /** @return Who an id names, for showing. */
-        QString nameOf(quint64 userId) const;
-
         /** @brief Held weakly: the window may go before the session's and the server's last signals reach this. */
         network::AttachmentTransfer* transfer_;
 
         SidePanel* panel_ = nullptr;
         QTimer*    renew_ = nullptr;
         ComposerAttachments* files_ = nullptr;
+        DocsCommentsController* comments_ = nullptr;
 
-        /** @brief The channel shown, its pages by id, and the roles that write there. */
-        QString channel_;
-        QHash<QString, Page> pages_;
+        /** @brief The channel shown, its pages by id, the page open; and the roles that write there. */
+        DocsState state_;
         QStringList editors_;
         bool listKnown_ = false;
 
         /** @brief The page open, as it reads now; and the one the page view last showed. */
-        QString open_;
         QString shown_;
         QString openBody_;
         QStringList openMedia_;
@@ -274,30 +249,6 @@ namespace synapsys::controller {
         /** @brief Viewing or Suggesting while not writing; the bar's modes, in the order offered. */
         Mode mode_ = Mode::Viewing;
         QVector<Mode> barModes_;
-
-        /** @brief A comment as this client has it: what the server keeps, and its words opened. */
-        struct Talk {
-            model::docs::Comment info;
-            utils::docs::CommentWords words;
-        };
-
-        /** @brief The open page's comments, oldest first; the threads whose text is gone; the one gone to. */
-        QString commentsPage_;
-        QVector<Talk> comments_;
-
-        /** @brief Comments come in pages: asks sent and not yet answered (their generations), which list they belong to, and where it is. */
-        QVector<quint64> commentAsks_;
-        quint64 commentsGeneration_ = 0;
-        bool commentsPaging_ = false;
-        int commentsPages_ = 0;
-        QString commentsAfter_;
-        QVector<Talk> commentsAsLoaded_;   ///< What was shown before the list was asked for again: its opened words are kept.
-        QTimer* commentsRefresh_ = nullptr;
-        QSet<QString> stale_;
-        QHash<QString, QPair<int, int>> where_;   ///< Each open thread's text on the page now: stretch, start.
-        int commentsTab_ = -1;
-        QString currentThread_;
-        bool showResolved_ = false;
 
         /** @brief A suggestion being accepted: its page's words with it applied, saved once held, then settled. */
         QString acceptBody_;

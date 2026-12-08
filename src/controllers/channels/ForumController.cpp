@@ -1,4 +1,5 @@
 #include "ForumController.h"
+#include "src/ui/base/PlainText.h"
 #include "src/store/BlockedUsers.h"
 #include "src/ui/base/Menu.h"
 
@@ -55,13 +56,7 @@ namespace {
 
     /** @brief Whose the channel bar's action button is, while it is this controller's. */
 
-    QLabel* plainLabel(const QString& words, const char* objectName, QWidget* parent) {
-        auto* l = new QLabel(words, parent);
-        l->setObjectName(QString::fromLatin1(objectName));
-        l->setTextFormat(Qt::PlainText);
-        l->setWordWrap(true);
-        return l;
-    }
+    using synapsys::ui::plainLabel;
 
     /** @return The thread a forum post's replies are in, as its message or its state says. */
     QString threadOf(const Message& post) {

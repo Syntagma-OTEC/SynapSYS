@@ -3,7 +3,7 @@
  * @brief What is said about a docs page: a pop-up to comment, reply or suggest a change, and a thread's card.
  * @author SashexSRB
  *
- * Both only show and ask: DocsController opens what was sealed, decides who
+ * Both only show and ask: DocsCommentsController opens what was sealed, decides who
  * may do what, and seals and sends what is written. Everything shown here
  * is someone else's text, so it is shown as plain text.
  */
