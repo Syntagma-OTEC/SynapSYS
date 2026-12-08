@@ -313,6 +313,7 @@ synapsys_add_test(tst_friends   # 17h: markers, record, merge, limits, presence
 target_link_libraries(tst_friends PRIVATE Qt6::Network)
 synapsys_add_test(tst_dmwire   # the v54 DM frames (DmWire.h)
 )
+synapsys_add_test(tst_framedispatch)    # MessageController's frame table
 # What may be a reaction, a server emoji's name and token, and a message's reactions.
 synapsys_add_test(tst_expressions)      # header-only
 target_compile_definitions(tst_expressions PRIVATE SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

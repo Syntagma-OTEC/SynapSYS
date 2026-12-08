@@ -24,6 +24,7 @@
 #include <QStringList>
 
 #include "src/network/wire/DmWire.h"
+#include "src/controllers/chat/FrameTable.h"
 
 using synapsys::model::User;
 using synapsys::model::Message;
@@ -174,6 +175,10 @@ namespace synapsys::controller {
     public slots:
         /** @brief Parses one incoming frame and emits the signal for it. */
         void processMessage(const QByteArray& rawData, quint32 magic);
+
+    public:
+        /** @brief Fills @p t with a row for every frame processMessage() reads. */
+        static void route(FrameTable& t);
 
     signals:
         /** @brief An answer to an attachment transfer arrived. */
@@ -795,12 +800,8 @@ namespace synapsys::controller {
         std::function<bool(const QByteArray&, const QJsonObject&)> checkProofs_;
         std::function<bool(quint64, const std::function<void()>&)> replay_;
 
-        /**
-         * @brief Reads a frame that may be about someone on a linked server: its ids made store keys, its
-         *        proofs checked, or kept until the server is known.
-         * @return false when it is dropped or kept: no handler reads it now.
-         */
-        bool takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj);
+        /** @brief Reads a frame that may be about a linked server's people: ids made store keys, its proofs checked when @p proofs, or kept until the server is known. @return false when it is dropped or kept: no handler reads it now. */
+        bool takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj, bool proofs);
 
         /** @brief MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: into PlexusPeersStore, then what waited is read again. */
         void handlePlexusPeers(const QJsonObject& obj);
@@ -821,7 +822,7 @@ namespace synapsys::controller {
         /** @brief Caches one username and picture, if both are usable. */
         void cacheProfilePicture(const QString& username, const QString& profilePicture);
 
-        // One handler per protocol magic, dispatched from processMessage().
+        // Readers of single frames, routed in route().
 
         /** @brief Reads a login result and emits success or failure. */
         void handleLoginResponse(const QJsonObject& obj);
@@ -910,17 +911,11 @@ namespace synapsys::controller {
         /** @brief Reads the reason the server cut the session off. */
         void handleForcedDisconnect(const QJsonObject& obj);
 
-        /** @brief Logs a frame no handler claims. */
-        void handleUnhandledMagic(quint32 magic, const QJsonObject& obj);
-
         /** @brief Reads a peer's prekey bundle, or the refusal. */
         void handlePrekeyBundleResponse(const QJsonObject& obj);
 
         /** @brief Reads a peer's DM identity keys, or the refusal. */
         void handleDmIdentityResponse(const QJsonObject& obj);
-
-        /** @brief Reads the server's half of the session handshake. */
-        void handleHandshakeInit(const QJsonObject& obj);
 
         /** @brief Reads how many one-time prekeys the server has left. */
         void handlePrekeyCountResponse(const QJsonObject& obj);

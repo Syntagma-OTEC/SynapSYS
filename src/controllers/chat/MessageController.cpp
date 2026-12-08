@@ -23,6 +23,7 @@
 
 using synapsys::model::RosterMember;
 
+using synapsys::controller::Frame;
 using synapsys::controller::MessageController;
 using synapsys::utils::AvatarStore;
 
@@ -72,6 +73,19 @@ namespace {
             if (status == QLatin1String(ok)) return true;
         }
         return false;
+    }
+
+    // The words for a refused answer; empty when it succeeded.
+    QString refusal(MessageController& c, const QJsonObject& obj) {
+        return isSuccessStatus(obj) ? QString() : c.getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
+    }
+
+    // Whether a list was refused; one refused for now says when to ask again.
+    bool listRefused(MessageController& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) return false;
+        if (f.obj["error"].toString() == QLatin1String("RATE_LIMITED"))
+            emit c.requestRefusedForNow(f.magic, f.obj["channelId"].toString(), f.obj["retryAfterSeconds"].toInt());
+        return true;
     }
 }
 
@@ -1198,12 +1212,6 @@ void MessageController::handleForcedDisconnect(const QJsonObject& obj) {
     emit forcedDisconnectReceived(code);
 }
 
-void MessageController::handleUnhandledMagic(quint32 magic, const QJsonObject& obj) {
-    // Logged and dropped: a payload is only ever read by the handler of its own magic.
-    Q_UNUSED(obj);
-    qWarning() << "Unhandled magic value:" << Qt::hex << magic;
-}
-
 void MessageController::handlePrekeyBundleResponse(const QJsonObject& obj) {
     if (!isSuccessStatus(obj)) {
         const QString error = obj["error"].toString(QStringLiteral("NO_PREKEY_BUNDLE"));
@@ -1350,6 +1358,8 @@ void MessageController::handleBulkMessagesBroadcast(const QJsonObject& obj) {
 }
 
 void MessageController::processMessage(const QByteArray& rawData, quint32 magic) {
+    static const FrameTable frames = [] { FrameTable t; route(t); return t; }();
+
     if (rawData.isEmpty()) {
         qDebug() << "Empty message received";
         return;
@@ -1362,679 +1372,359 @@ void MessageController::processMessage(const QByteArray& rawData, quint32 magic)
 
     QJsonObject obj = doc.object();
     noteForHistoryCache(magic, obj);
+    const FrameTable::Row row = frames.rows.value(magic);
 
     // A frame about someone on a linked server: its ids become store keys, its proofs are checked, or it
     // waits for the linked servers' keys; anything off is dropped here, before any handler reads it.
-    if (!takePlexusForm(rawData, magic, obj)) return;
+    if (row.flags.testFlag(FrameTable::Flag::Remote) && !takePlexusForm(rawData, magic, obj, row.flags.testFlag(FrameTable::Flag::Proofs))) return;
 
     // The key log's head that comes with a key or a list: whatever the answer is for, the head counts.
     // Never a linked server's head: that one is checked in takePlexusForm() against what is held for it.
-    if ((magic == MAGIC_DM_IDENTITY_RESPONSE || magic == MAGIC_PREKEY_BUNDLE_RESPONSE || magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE
-         || magic == MAGIC_DEVICE_HELLO_RESPONSE) && isSuccessStatus(obj) && !dmwire::serverMarkOf(obj).remote) {
+    if (row.flags.testFlag(FrameTable::Flag::KeyHead) && isSuccessStatus(obj) && !dmwire::serverMarkOf(obj).remote) {
         const QJsonObject head = obj["log"].toObject()["sth"].toObject();
         if (!head.isEmpty()) emit keyLogHeadSeen(head);
         const QJsonObject listHead = obj["list"].toObject()["log"].toObject()["sth"].toObject();
         if (!listHead.isEmpty() && listHead != head) emit keyLogHeadSeen(listHead);
     }
 
-    switch (magic) {
-    case MAGIC_LOGIN_RESPONSE:              handleLoginResponse(obj); break;
-    case MAGIC_REGISTER_RESPONSE:           handleRegisterResponse(obj); break;
-    case MAGIC_UPDATE_RESPONSE:             handleUpdateResponse(obj); break;
-    case MAGIC_BACKUP_RECOVERY_RESPONSE:
-        if (isSuccessStatus(obj)) emit backupRecoveryAnswered(obj);
-        handleRecoveryResponse(obj);
-        break;
-    case MAGIC_RECOVERY_RESPONSE:           handleRecoveryResponse(obj); break;
-    case MAGIC_BACKUP_CODE_OPEN_RESPONSE:   emit backupCodeOpened(obj); break;
-    case MAGIC_CODE_WRAPS_SET_RESPONSE:
-    case MAGIC_KEYRING_SET_RESPONSE:        emit codeWrapsAnswered(magic, obj); break;
-    case MAGIC_BACKUP_REGENERATE_RESPONSE:  handleBackupRegenerateResponse(obj); break;
-    case MAGIC_ACCOUNT_DELETE_RESPONSE:     handleAccountDeleteResponse(obj); break;
-    case MAGIC_BLOCK_SET_RESPONSE:
-        emit blockSetAnswered(obj["userId"].toString(), isSuccessStatus(obj) ? QString() : obj["error"].toString(QStringLiteral("SERVER_ERROR")));
-        break;
-    case MAGIC_BLOCKS_CHANGED:
-        synapsys::network::BlockedUsers::instance().apply(obj["userId"].toString(), obj["blocked"].toBool(),
-                                                          obj["at"].toString().toLongLong());
-        break;
-    case MAGIC_RECOVERY_PROVISION_RESPONSE: handleRecoveryProvisionResponse(obj); break;
-    case MAGIC_APOPTOSIS_SET_RESPONSE:
-    case MAGIC_APOPTOSIS_REMOVE_RESPONSE: {
-        const bool ok = isSuccessStatus(obj) && obj["apoptosis"].isObject();
-        emit apoptosisAnswered(ok, ok ? obj["apoptosis"].toObject() : QJsonObject(),
-                               ok ? QString() : appendRetryInfo(getErrorMessage(obj["error"].toString("SERVER_ERROR")),
-                                                                obj["error"].toString("SERVER_ERROR"), obj));
-        break;
-    }
-    case MAGIC_CHAT_MESSAGE:
-    case MAGIC_CHAT_HISTORY:                handleChatMessage(obj); break;
-    case MAGIC_MSG_EDIT_BROADCAST:          handleMessageEditBroadcast(obj); break;
-    case MAGIC_MSG_DELETE_BROADCAST:        handleMessageDeleteBroadcast(obj); break;
+    // Logged and dropped: a payload is only ever read by the reader of its own magic.
+    if (row.run) row.run(*this, {magic, obj, rawData});
+    else qWarning() << "Unhandled magic value:" << Qt::hex << magic;
+}
 
-    case MAGIC_PIN_SET_RESPONSE: {
-        const bool ok = isSuccessStatus(obj);
-        const QString error = ok ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED")));
-        emit pinAnswered(obj["messageId"].toString(), ok, error);
-        break;
-    }
+void MessageController::route(FrameTable& t) {
+    using M = MessageController;
+    using F = FrameTable::Flag;
 
-    case MAGIC_PIN_BROADCAST: {
-        const bool pinned = obj["pinned"].toBool();
-        emit pinChanged(obj["channelId"].toString(), obj["messageId"].toString(), pinned,
-                        pinned ? obj["pinnedBy"].toString().toULongLong() : 0,
-                        pinned ? QDateTime::fromString(obj["pinnedAt"].toString(), Qt::ISODate) : QDateTime());
-        break;
-    }
+    t.on<&M::handleLoginResponse>({MAGIC_LOGIN_RESPONSE});
+    t.on<&M::handleRegisterResponse>({MAGIC_REGISTER_RESPONSE});
+    t.on<&M::handleUpdateResponse>({MAGIC_UPDATE_RESPONSE});
+    t.on({MAGIC_BACKUP_RECOVERY_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.backupRecoveryAnswered(f.obj);
+        c.handleRecoveryResponse(f.obj);
+    });
+    t.on<&M::handleRecoveryResponse>({MAGIC_RECOVERY_RESPONSE});
+    t.on<&M::backupCodeOpened>({MAGIC_BACKUP_CODE_OPEN_RESPONSE});
+    t.on<&M::codeWrapsAnswered>({MAGIC_CODE_WRAPS_SET_RESPONSE, MAGIC_KEYRING_SET_RESPONSE});
+    t.on<&M::handleBackupRegenerateResponse>({MAGIC_BACKUP_REGENERATE_RESPONSE});
+    t.on<&M::handleAccountDeleteResponse>({MAGIC_ACCOUNT_DELETE_RESPONSE});
+    t.on<&M::handleRecoveryProvisionResponse>({MAGIC_RECOVERY_PROVISION_RESPONSE});
+    t.on({MAGIC_APOPTOSIS_SET_RESPONSE, MAGIC_APOPTOSIS_REMOVE_RESPONSE}, [](M& c, const Frame& f) {
+        const bool ok = isSuccessStatus(f.obj) && f.obj["apoptosis"].isObject();
+        emit c.apoptosisAnswered(ok, ok ? f.obj["apoptosis"].toObject() : QJsonObject(),
+                                 ok ? QString() : appendRetryInfo(c.getErrorMessage(f.obj["error"].toString("SERVER_ERROR")),
+                                                                  f.obj["error"].toString("SERVER_ERROR"), f.obj));
+    });
+    t.on<&M::handleChatMessage>({MAGIC_CHAT_MESSAGE, MAGIC_CHAT_HISTORY});
+    t.on<&M::handleMessageEditBroadcast>({MAGIC_MSG_EDIT_BROADCAST});
+    t.on<&M::handleMessageDeleteBroadcast>({MAGIC_MSG_DELETE_BROADCAST});
 
-    case MAGIC_PIN_LIST_RESPONSE: {
-        if (!isSuccessStatus(obj)) {
-            if (obj["error"].toString() == QLatin1String("RATE_LIMITED"))
-                emit requestRefusedForNow(magic, obj["channelId"].toString(), obj["retryAfterSeconds"].toInt());
-            break;
-        }
+    t.on({MAGIC_PIN_SET_RESPONSE}, [](M& c, const Frame& f) { emit c.pinAnswered(f.obj["messageId"].toString(), isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_PIN_BROADCAST}, [](M& c, const Frame& f) {
+        const bool pinned = f.obj["pinned"].toBool();
+        emit c.pinChanged(f.obj["channelId"].toString(), f.obj["messageId"].toString(), pinned,
+                          pinned ? f.obj["pinnedBy"].toString().toULongLong() : 0,
+                          pinned ? QDateTime::fromString(f.obj["pinnedAt"].toString(), Qt::ISODate) : QDateTime());
+    });
+    t.on({MAGIC_PIN_LIST_RESPONSE}, [](M& c, const Frame& f) {
+        if (listRefused(c, f)) return;
         QList<Message> pins;
-        for (const QJsonValue& v : obj["messages"].toArray())
-            pins.append(decryptForDisplay(Message::fromJsonObject(v.toObject())));
-        emit pinsReceived(obj["channelId"].toString(), pins, obj["more"].toBool(false),
-                          obj.contains("total") ? obj["total"].toInt() : -1, obj["first"].toBool(true));
-        break;
-    }
+        for (const QJsonValue& v : f.obj["messages"].toArray())
+            pins.append(c.decryptForDisplay(Message::fromJsonObject(v.toObject())));
+        emit c.pinsReceived(f.obj["channelId"].toString(), pins, f.obj["more"].toBool(false),
+                            f.obj.contains("total") ? f.obj["total"].toInt() : -1, f.obj["first"].toBool(true));
+    });
 
-    case MAGIC_THREAD_CREATE_RESPONSE:
-        if (isSuccessStatus(obj)) {
-            const auto thread = synapsys::model::threadFromServer(obj["thread"].toObject());
-            noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
-            emit threadCreated(thread);
+    t.on({MAGIC_THREAD_CREATE_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) {
+            const auto thread = synapsys::model::threadFromServer(f.obj["thread"].toObject());
+            c.noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
+            emit c.threadCreated(thread);
         } else {
-            emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
+            emit c.threadRefused(refusal(c, f.obj));
         }
-        break;
-
-    case MAGIC_THREAD_LIST_RESPONSE: {
-        if (!isSuccessStatus(obj)) {
-            if (obj["error"].toString() == QLatin1String("RATE_LIMITED"))
-                emit requestRefusedForNow(magic, obj["channelId"].toString(), obj["retryAfterSeconds"].toInt());
-            break;
-        }
+    });
+    t.on({MAGIC_THREAD_LIST_RESPONSE}, [](M& c, const Frame& f) {
+        if (listRefused(c, f)) return;
         QVector<synapsys::model::Thread> threads;
-        for (const QJsonValue& v : obj["threads"].toArray()) {
+        for (const QJsonValue& v : f.obj["threads"].toArray()) {
             threads.append(synapsys::model::threadFromServer(v.toObject()));
-            noteThreadParent(QString::number(threads.last().id), QString::number(threads.last().channelId));
+            c.noteThreadParent(QString::number(threads.last().id), QString::number(threads.last().channelId));
         }
         // Asked for by id rather than a page: no place in the list.
-        emit threadsListed(obj["channelId"].toString(), obj["byId"].toBool() ? -1 : obj["offset"].toInt(), threads, obj["more"].toBool());
-        break;
-    }
-
-    case MAGIC_THREAD_TO_FORUM_RESPONSE:
-        if (isSuccessStatus(obj)) {
-            emit threadMovedToForum(obj["threadId"].toString(), obj["forumId"].toString(), obj["postId"].toString());
-            break;
-        }
-        emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_THREAD_RENAME_RESPONSE:
-    case MAGIC_THREAD_DELETE_RESPONSE:
-    case MAGIC_THREAD_FOLLOW_RESPONSE:
-    case MAGIC_THREAD_AUDIENCE_RESPONSE:
-    case MAGIC_THREAD_LOCK_RESPONSE:
-    case MAGIC_THREAD_ARCHIVE_RESPONSE:
-        // What changed reaches everyone, this account too, as MAGIC_THREAD_UPDATE.
-        if (!isSuccessStatus(obj))
-            emit threadRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_THREAD_UPDATE:
-        if (obj["op"].toString() == QLatin1String("deleted")) {
-            emit threadDeleted(obj["threadId"].toString(), obj["channelId"].toString());
-        } else if (obj["op"].toString() == QLatin1String("unreached")) {
+        emit c.threadsListed(f.obj["channelId"].toString(), f.obj["byId"].toBool() ? -1 : f.obj["offset"].toInt(), threads, f.obj["more"].toBool());
+    });
+    t.on({MAGIC_THREAD_TO_FORUM_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.threadMovedToForum(f.obj["threadId"].toString(), f.obj["forumId"].toString(), f.obj["postId"].toString());
+        else emit c.threadRefused(refusal(c, f.obj));
+    });
+    // What changed reaches everyone, this account too, as MAGIC_THREAD_UPDATE.
+    t.on({MAGIC_THREAD_RENAME_RESPONSE, MAGIC_THREAD_DELETE_RESPONSE, MAGIC_THREAD_FOLLOW_RESPONSE, MAGIC_THREAD_AUDIENCE_RESPONSE,
+          MAGIC_THREAD_LOCK_RESPONSE, MAGIC_THREAD_ARCHIVE_RESPONSE}, [](M& c, const Frame& f) {
+        if (!isSuccessStatus(f.obj)) emit c.threadRefused(refusal(c, f.obj));
+    });
+    t.on({MAGIC_THREAD_UPDATE}, [](M& c, const Frame& f) {
+        if (f.obj["op"].toString() == QLatin1String("deleted")) {
+            emit c.threadDeleted(f.obj["threadId"].toString(), f.obj["channelId"].toString());
+        } else if (f.obj["op"].toString() == QLatin1String("unreached")) {
             // Mentions in a private thread that reached nobody: at most a message's worth of ids.
             QVector<quint64> ids;
-            for (const QJsonValue& v : obj["userIds"].toArray())
+            for (const QJsonValue& v : f.obj["userIds"].toArray())
                 if (const quint64 id = v.toString().toULongLong(); id != 0 && ids.size() < 20 && !ids.contains(id)) ids.append(id);
-            if (!ids.isEmpty()) emit threadMentionsUnreached(obj["threadId"].toString(), ids);
+            if (!ids.isEmpty()) emit c.threadMentionsUnreached(f.obj["threadId"].toString(), ids);
         } else {
-            const auto thread = synapsys::model::threadFromServer(obj["thread"].toObject());
-            if (thread.id == 0 || thread.channelId == 0) break;
-            noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
-            emit threadChanged(thread, obj["op"].toString());
+            const auto thread = synapsys::model::threadFromServer(f.obj["thread"].toObject());
+            if (thread.id == 0 || thread.channelId == 0) return;
+            c.noteThreadParent(QString::number(thread.id), QString::number(thread.channelId));
+            emit c.threadChanged(thread, f.obj["op"].toString());
         }
-        break;
+    });
 
-    case MAGIC_RULES_GET_RESPONSE:
-        if (isSuccessStatus(obj)) emit rulesReceived(obj);
-        else emit rulesMissing();
-        break;
+    t.on({MAGIC_RULES_GET_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.rulesReceived(f.obj);
+        else emit c.rulesMissing();
+    });
+    t.on({MAGIC_RULES_SAVE_RESPONSE}, [](M& c, const Frame& f) { emit c.rulesSaved(isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_RULES_AGREE_RESPONSE}, [](M& c, const Frame& f) {
+        emit c.rulesAgreed(isSuccessStatus(f.obj), f.obj["version"].toInt(), refusal(c, f.obj));
+    });
+    t.on<&M::rulesStateReceived>({MAGIC_RULES_UPDATE});
+    t.on({MAGIC_ROLEMENU_GET_RESPONSE}, [](M& c, const Frame& f) { emit c.rolesPageReceived(isSuccessStatus(f.obj), f.obj); });
+    t.on({MAGIC_ROLEMENU_SAVE_RESPONSE}, [](M& c, const Frame& f) { emit c.rolesPageSaved(isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_ROLEMENU_PICK_RESPONSE}, [](M& c, const Frame& f) { emit c.rolePicked(isSuccessStatus(f.obj), f.obj, refusal(c, f.obj)); });
+    t.on<&M::rolesPageChanged>({MAGIC_ROLEMENU_UPDATE});
+    t.on({MAGIC_POST_ARCHIVE_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.postArchiveReceived(f.obj["channelId"].toString(), f.obj["months"].toArray(), f.obj["posters"].toArray());
+    });
+    t.on<&M::postScheduleFrame>({MAGIC_POST_SCHEDULE_RESPONSE, MAGIC_POST_SCHEDULED_RESPONSE, MAGIC_POST_SCHEDULE_CANCEL_RESPONSE,
+                                 MAGIC_POST_SCHEDULED_UPDATE, MAGIC_POST_ACK_RESPONSE, MAGIC_POST_ACKS_RESPONSE, MAGIC_POST_REMIND_RESPONSE,
+                                 MAGIC_POST_ACK_UPDATE, MAGIC_POST_REMINDER});
 
-    case MAGIC_RULES_SAVE_RESPONSE:
-        emit rulesSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
-                        : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
+    t.on({MAGIC_FORUM_LIST_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.forumListReceived(f.obj);
+        else emit c.forumListFailed(f.obj["channelId"].toString(), refusal(c, f.obj));
+    });
+    t.on({MAGIC_FORUM_POST_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.forumPostReceived(f.obj);
+        else emit c.forumPostFailed(f.obj["postId"].toString(), refusal(c, f.obj));
+    });
+    t.on({MAGIC_FORUM_SOLVE_RESPONSE}, [](M& c, const Frame& f) { emit c.forumSolveAnswered(isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_FORUM_TAGS_RESPONSE}, [](M& c, const Frame& f) { emit c.forumTagsAnswered(isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_FORUM_SETTINGS_GET_RESPONSE}, [](M& c, const Frame& f) { if (isSuccessStatus(f.obj)) emit c.forumSettingsReceived(f.obj); });
+    t.on({MAGIC_FORUM_SETTINGS_SAVE_RESPONSE}, [](M& c, const Frame& f) { emit c.forumSettingsSaved(isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_FORUM_UPDATE}, [](M& c, const Frame& f) {
+        emit c.forumPostChanged(f.obj["channelId"].toString(), f.obj["postId"].toString(), f.obj["card"].toObject());
+    });
+    t.on({MAGIC_FORUM_SETTINGS_UPDATE}, [](M& c, const Frame& f) { emit c.forumSettingsChanged(f.obj["channelId"].toString()); });
+    t.on({MAGIC_FORUM_VOTE_RESPONSE}, [](M& c, const Frame& f) {
+        emit c.forumVoteAnswered(f.obj["replyId"].toString(), isSuccessStatus(f.obj), std::max(0, f.obj["votes"].toInt()), f.obj["voted"].toBool(),
+                                 refusal(c, f.obj));
+    });
+    t.on({MAGIC_FORUM_VOTES}, [](M& c, const Frame& f) {
+        emit c.forumVotesChanged(f.obj["channelId"].toString(), f.obj["postId"].toString(), f.obj["replyId"].toString(),
+                                 std::max(0, f.obj["votes"].toInt()));
+    });
+    t.on({MAGIC_FORUM_LOCK_RESPONSE, MAGIC_FORUM_DUPLICATE_RESPONSE, MAGIC_FORUM_MERGE_RESPONSE}, [](M& c, const Frame& f) {
+        emit c.forumModerationAnswered(f.magic, f.obj["postId"].toString(), isSuccessStatus(f.obj), refusal(c, f.obj));
+    });
+    // Nothing found, or the index still being built: no list, and nothing said.
+    t.on({MAGIC_FORUM_SIMILAR_RESPONSE}, [](M& c, const Frame& f) { if (isSuccessStatus(f.obj)) emit c.forumSimilarReceived(f.obj); });
 
-    case MAGIC_RULES_AGREE_RESPONSE:
-        emit rulesAgreed(isSuccessStatus(obj), obj["version"].toInt(), isSuccessStatus(obj) ? QString()
-                         : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
+    t.on<&M::docsFrame>({MAGIC_DOCS_LIST_RESPONSE, MAGIC_DOCS_PAGE_RESPONSE, MAGIC_DOCS_CREATE_RESPONSE, MAGIC_DOCS_SAVE_RESPONSE,
+                         MAGIC_DOCS_LOCK_RESPONSE, MAGIC_DOCS_MOVE_RESPONSE, MAGIC_DOCS_HISTORY_RESPONSE, MAGIC_DOCS_VERSION_RESPONSE,
+                         MAGIC_DOCS_RESTORE_RESPONSE, MAGIC_DOCS_DELETE_RESPONSE, MAGIC_DOCS_ACCESS_RESPONSE, MAGIC_DOCS_TEMPLATES_RESPONSE,
+                         MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE, MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE, MAGIC_DOCS_COMMENTS_RESPONSE,
+                         MAGIC_DOCS_COMMENT_ADD_RESPONSE, MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE, MAGIC_DOCS_COMMENT_DELETE_RESPONSE,
+                         MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE, MAGIC_DOCS_UPDATE});
+    t.on<&M::listFrame>({MAGIC_LIST_GET_RESPONSE, MAGIC_LIST_ITEM_RESPONSE, MAGIC_LIST_CREATE_RESPONSE, MAGIC_LIST_EDIT_RESPONSE,
+                         MAGIC_LIST_MOVE_RESPONSE, MAGIC_LIST_CHECK_RESPONSE, MAGIC_LIST_VOTE_RESPONSE, MAGIC_LIST_DELETE_RESPONSE,
+                         MAGIC_LIST_THREAD_RESPONSE, MAGIC_LIST_SETTINGS_SAVE_RESPONSE, MAGIC_LIST_TEMPLATES_RESPONSE,
+                         MAGIC_LIST_TEMPLATE_SAVE_RESPONSE, MAGIC_LIST_TEMPLATE_DELETE_RESPONSE, MAGIC_LIST_TEMPLATE_APPLY_RESPONSE,
+                         MAGIC_LIST_UPDATE});
+    t.on<&M::mediaFrame>({MAGIC_MEDIA_LIST_RESPONSE, MAGIC_MEDIA_ALBUMS_RESPONSE, MAGIC_MEDIA_ALBUM_RESPONSE, MAGIC_MEDIA_ALBUM_EDIT_RESPONSE,
+                          MAGIC_MEDIA_ALBUM_UPDATE});
+    t.on<&M::watchFrame>({MAGIC_WATCH_START_RESPONSE, MAGIC_WATCH_CONTROL_RESPONSE, MAGIC_WATCH_SETTINGS_RESPONSE, MAGIC_WATCH_STATUS_RESPONSE,
+                          MAGIC_WATCH_STOP_RESPONSE, MAGIC_WATCH_GET_RESPONSE, MAGIC_WATCH_STATE});
+    t.on<&M::callFrame>({MAGIC_CALL_TICKET_RESPONSE, MAGIC_CALL_JOINED_RESPONSE, MAGIC_CALL_LEAVE_RESPONSE, MAGIC_CALL_SELF_RESPONSE,
+                         MAGIC_CALL_MODERATE_RESPONSE, MAGIC_CALL_LIST_RESPONSE, MAGIC_CALL_UPDATE, MAGIC_CALL_KEY, MAGIC_CALL_ENDED,
+                         MAGIC_CALL_ROOMS_RESPONSE, MAGIC_CALL_ROOM_SAVE_RESPONSE, MAGIC_CALL_ROOM_DELETE_RESPONSE, MAGIC_CALL_MOVE_RESPONSE,
+                         MAGIC_CALL_TALK_RESPONSE, MAGIC_CALL_VOICE_SETTINGS_RESPONSE, MAGIC_CALL_VOICE_RESPONSE, MAGIC_CALL_STREAM_RESPONSE,
+                         MAGIC_CALL_DM_TICKET_RESPONSE, MAGIC_CALL_HAND_RESPONSE, MAGIC_CALL_WATCH_RESPONSE, MAGIC_CALL_ROOMS_UPDATE,
+                         MAGIC_CALL_ROUTE, MAGIC_PLEXUS_CALL_TUNNEL, MAGIC_PLEXUS_CALL_ENDED});  // the tunnel: a call on a linked server
+    t.on<&M::eventFrame>({MAGIC_EVENT_LIST_RESPONSE, MAGIC_EVENT_GET_RESPONSE, MAGIC_EVENT_CREATE_RESPONSE, MAGIC_EVENT_EDIT_RESPONSE,
+                          MAGIC_EVENT_DELETE_RESPONSE, MAGIC_EVENT_RSVP_RESPONSE, MAGIC_EVENT_ANSWERS_RESPONSE, MAGIC_EVENT_THREAD_RESPONSE,
+                          MAGIC_EVENT_UPDATE});
+    t.on<&M::schedulingFrame>({MAGIC_SCHED_GET_RESPONSE, MAGIC_SCHED_CREATE_RESPONSE, MAGIC_SCHED_ANSWER_RESPONSE, MAGIC_SCHED_CLOSE_RESPONSE,
+                               MAGIC_SCHED_REMIND_RESPONSE, MAGIC_SCHED_UPDATE, MAGIC_SCHED_REMINDED});
+    t.on<&M::templateFrame>({MAGIC_TEMPLATE_STATE_RESPONSE, MAGIC_TEMPLATE_IMPORT_RESPONSE});
+    t.on<&M::reflexFrame>({MAGIC_REFLEX_LIST_RESPONSE, MAGIC_REFLEX_GET_RESPONSE, MAGIC_REFLEX_SAVE_RESPONSE, MAGIC_REFLEX_DELETE_RESPONSE,
+                           MAGIC_REFLEX_ENABLE_RESPONSE, MAGIC_REFLEX_PAUSE_ALL_RESPONSE, MAGIC_REFLEX_CHANGED, MAGIC_REFLEX_NOTICE,
+                           MAGIC_REFLEX_COMMANDS_RESPONSE, MAGIC_REFLEX_COMMAND_RESPONSE, MAGIC_REFLEX_ACTIONS_RESPONSE,
+                           MAGIC_REFLEX_ACTION_RESPONSE, MAGIC_REFLEX_TEST_RESPONSE, MAGIC_REFLEX_HISTORY_RESPONSE,
+                           MAGIC_REFLEX_STOP_RUN_RESPONSE, MAGIC_REFLEX_RUN_AGAIN_RESPONSE, MAGIC_REFLEX_RUN_NOW_RESPONSE,
+                           MAGIC_REFLEX_VERSIONS_RESPONSE, MAGIC_REFLEX_VERSION_RESPONSE, MAGIC_REFLEX_RESTORE_RESPONSE,
+                           MAGIC_REFLEX_VALUES_RESPONSE, MAGIC_REFLEX_EVENTS_RESPONSE, MAGIC_REFLEX_VALUE_ENTRIES_RESPONSE,
+                           MAGIC_REFLEX_VALUE_SAVE_RESPONSE, MAGIC_REFLEX_VALUE_DELETE_RESPONSE, MAGIC_REFLEX_VALUE_SET_RESPONSE,
+                           MAGIC_REFLEX_EPHEMERAL, MAGIC_REFLEX_BUTTON_RESPONSE, MAGIC_REFLEX_PICK_RESPONSE,
+                           MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE, MAGIC_REFLEX_FORM_ANSWER_RESPONSE, MAGIC_REFLEX_FORM_CANCEL_RESPONSE,
+                           MAGIC_REFLEX_FORM});
 
-    case MAGIC_RULES_UPDATE:
-        emit rulesStateReceived(obj);
-        break;
-
-    case MAGIC_ROLEMENU_GET_RESPONSE:
-        emit rolesPageReceived(isSuccessStatus(obj), obj);
-        break;
-
-    case MAGIC_ROLEMENU_SAVE_RESPONSE:
-        emit rolesPageSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
-                            : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_ROLEMENU_PICK_RESPONSE:
-        emit rolePicked(isSuccessStatus(obj), obj, isSuccessStatus(obj) ? QString()
-                        : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_ROLEMENU_UPDATE:
-        emit rolesPageChanged(obj);
-        break;
-
-    case MAGIC_POST_ARCHIVE_RESPONSE:
-        if (isSuccessStatus(obj)) emit postArchiveReceived(obj["channelId"].toString(), obj["months"].toArray(), obj["posters"].toArray());
-        break;
-
-    case MAGIC_POST_SCHEDULE_RESPONSE:
-    case MAGIC_POST_SCHEDULED_RESPONSE:
-    case MAGIC_POST_SCHEDULE_CANCEL_RESPONSE:
-    case MAGIC_POST_SCHEDULED_UPDATE:
-    case MAGIC_POST_ACK_RESPONSE:
-    case MAGIC_POST_ACKS_RESPONSE:
-    case MAGIC_POST_REMIND_RESPONSE:
-    case MAGIC_POST_ACK_UPDATE:
-    case MAGIC_POST_REMINDER:
-        emit postScheduleFrame(magic, obj);
-        break;
-
-    case MAGIC_FORUM_LIST_RESPONSE:
-        if (isSuccessStatus(obj)) emit forumListReceived(obj);
-        else emit forumListFailed(obj["channelId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_POST_RESPONSE:
-        if (isSuccessStatus(obj)) emit forumPostReceived(obj);
-        else emit forumPostFailed(obj["postId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_SOLVE_RESPONSE:
-        emit forumSolveAnswered(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
-                                : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_TAGS_RESPONSE:
-        emit forumTagsAnswered(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
-                               : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_SETTINGS_GET_RESPONSE:
-        if (isSuccessStatus(obj)) emit forumSettingsReceived(obj);
-        break;
-
-    case MAGIC_FORUM_SETTINGS_SAVE_RESPONSE:
-        emit forumSettingsSaved(isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
-                                : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_UPDATE:
-        emit forumPostChanged(obj["channelId"].toString(), obj["postId"].toString(), obj["card"].toObject());
-        break;
-
-    case MAGIC_FORUM_SETTINGS_UPDATE:
-        emit forumSettingsChanged(obj["channelId"].toString());
-        break;
-
-    case MAGIC_FORUM_VOTE_RESPONSE:
-        emit forumVoteAnswered(obj["replyId"].toString(), isSuccessStatus(obj), std::max(0, obj["votes"].toInt()), obj["voted"].toBool(),
-                               isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_VOTES:
-        emit forumVotesChanged(obj["channelId"].toString(), obj["postId"].toString(), obj["replyId"].toString(),
-                               std::max(0, obj["votes"].toInt()));
-        break;
-
-    case MAGIC_FORUM_LOCK_RESPONSE:
-    case MAGIC_FORUM_DUPLICATE_RESPONSE:
-    case MAGIC_FORUM_MERGE_RESPONSE:
-        emit forumModerationAnswered(magic, obj["postId"].toString(), isSuccessStatus(obj), isSuccessStatus(obj) ? QString()
-                                     : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_FORUM_SIMILAR_RESPONSE:
-        // Nothing found, or the index still being built: no list, and nothing said.
-        if (isSuccessStatus(obj)) emit forumSimilarReceived(obj);
-        break;
-
-    case MAGIC_DOCS_LIST_RESPONSE:
-    case MAGIC_DOCS_PAGE_RESPONSE:
-    case MAGIC_DOCS_CREATE_RESPONSE:
-    case MAGIC_DOCS_SAVE_RESPONSE:
-    case MAGIC_DOCS_LOCK_RESPONSE:
-    case MAGIC_DOCS_MOVE_RESPONSE:
-    case MAGIC_DOCS_HISTORY_RESPONSE:
-    case MAGIC_DOCS_VERSION_RESPONSE:
-    case MAGIC_DOCS_RESTORE_RESPONSE:
-    case MAGIC_DOCS_DELETE_RESPONSE:
-    case MAGIC_DOCS_ACCESS_RESPONSE:
-    case MAGIC_DOCS_TEMPLATES_RESPONSE:
-    case MAGIC_DOCS_TEMPLATE_SAVE_RESPONSE:
-    case MAGIC_DOCS_TEMPLATE_DELETE_RESPONSE:
-    case MAGIC_DOCS_COMMENTS_RESPONSE:
-    case MAGIC_DOCS_COMMENT_ADD_RESPONSE:
-    case MAGIC_DOCS_COMMENT_RESOLVE_RESPONSE:
-    case MAGIC_DOCS_COMMENT_DELETE_RESPONSE:
-    case MAGIC_DOCS_SUGGESTION_SETTLE_RESPONSE:
-    case MAGIC_DOCS_UPDATE:
-        emit docsFrame(magic, obj);
-        break;
-
-    case MAGIC_LIST_GET_RESPONSE:
-    case MAGIC_LIST_ITEM_RESPONSE:
-    case MAGIC_LIST_CREATE_RESPONSE:
-    case MAGIC_LIST_EDIT_RESPONSE:
-    case MAGIC_LIST_MOVE_RESPONSE:
-    case MAGIC_LIST_CHECK_RESPONSE:
-    case MAGIC_LIST_VOTE_RESPONSE:
-    case MAGIC_LIST_DELETE_RESPONSE:
-    case MAGIC_LIST_THREAD_RESPONSE:
-    case MAGIC_LIST_SETTINGS_SAVE_RESPONSE:
-    case MAGIC_LIST_TEMPLATES_RESPONSE:
-    case MAGIC_LIST_TEMPLATE_SAVE_RESPONSE:
-    case MAGIC_LIST_TEMPLATE_DELETE_RESPONSE:
-    case MAGIC_LIST_TEMPLATE_APPLY_RESPONSE:
-    case MAGIC_LIST_UPDATE:
-        emit listFrame(magic, obj);
-        break;
-
-    case MAGIC_MEDIA_LIST_RESPONSE:
-    case MAGIC_MEDIA_ALBUMS_RESPONSE:
-    case MAGIC_MEDIA_ALBUM_RESPONSE:
-    case MAGIC_MEDIA_ALBUM_EDIT_RESPONSE:
-    case MAGIC_MEDIA_ALBUM_UPDATE:
-        emit mediaFrame(magic, obj);
-        break;
-
-    case MAGIC_WATCH_START_RESPONSE:
-    case MAGIC_WATCH_CONTROL_RESPONSE:
-    case MAGIC_WATCH_SETTINGS_RESPONSE:
-    case MAGIC_WATCH_STATUS_RESPONSE:
-    case MAGIC_WATCH_STOP_RESPONSE:
-    case MAGIC_WATCH_GET_RESPONSE:
-    case MAGIC_WATCH_STATE:
-        emit watchFrame(magic, obj);
-        break;
-
-    case MAGIC_CALL_TICKET_RESPONSE:
-    case MAGIC_CALL_JOINED_RESPONSE:
-    case MAGIC_CALL_LEAVE_RESPONSE:
-    case MAGIC_CALL_SELF_RESPONSE:
-    case MAGIC_CALL_MODERATE_RESPONSE:
-    case MAGIC_CALL_LIST_RESPONSE:
-    case MAGIC_CALL_UPDATE:
-    case MAGIC_CALL_KEY:
-    case MAGIC_CALL_ENDED:
-    case MAGIC_CALL_ROOMS_RESPONSE:
-    case MAGIC_CALL_ROOM_SAVE_RESPONSE:
-    case MAGIC_CALL_ROOM_DELETE_RESPONSE:
-    case MAGIC_CALL_MOVE_RESPONSE:
-    case MAGIC_CALL_TALK_RESPONSE:
-    case MAGIC_CALL_VOICE_SETTINGS_RESPONSE:
-    case MAGIC_CALL_VOICE_RESPONSE:
-    case MAGIC_CALL_STREAM_RESPONSE:
-    case MAGIC_CALL_DM_TICKET_RESPONSE:
-    case MAGIC_CALL_HAND_RESPONSE:
-    case MAGIC_CALL_WATCH_RESPONSE:
-    case MAGIC_CALL_ROOMS_UPDATE:
-    case MAGIC_CALL_ROUTE:
-    case MAGIC_PLEXUS_CALL_TUNNEL:   // a call hosted on a linked server, through the home server
-    case MAGIC_PLEXUS_CALL_ENDED:
-        emit callFrame(magic, obj);
-        break;
-
-    case MAGIC_EVENT_LIST_RESPONSE:
-    case MAGIC_EVENT_GET_RESPONSE:
-    case MAGIC_EVENT_CREATE_RESPONSE:
-    case MAGIC_EVENT_EDIT_RESPONSE:
-    case MAGIC_EVENT_DELETE_RESPONSE:
-    case MAGIC_EVENT_RSVP_RESPONSE:
-    case MAGIC_EVENT_ANSWERS_RESPONSE:
-    case MAGIC_EVENT_THREAD_RESPONSE:
-    case MAGIC_EVENT_UPDATE:
-        emit eventFrame(magic, obj);
-        break;
-
-    case MAGIC_SCHED_GET_RESPONSE:
-    case MAGIC_SCHED_CREATE_RESPONSE:
-    case MAGIC_SCHED_ANSWER_RESPONSE:
-    case MAGIC_SCHED_CLOSE_RESPONSE:
-    case MAGIC_SCHED_REMIND_RESPONSE:
-    case MAGIC_SCHED_UPDATE:
-    case MAGIC_SCHED_REMINDED:
-        emit schedulingFrame(magic, obj);
-        break;
-
-    case MAGIC_TEMPLATE_STATE_RESPONSE:
-    case MAGIC_TEMPLATE_IMPORT_RESPONSE:
-        emit templateFrame(magic, obj);
-        break;
-
-    case MAGIC_REFLEX_LIST_RESPONSE:
-    case MAGIC_REFLEX_GET_RESPONSE:
-    case MAGIC_REFLEX_SAVE_RESPONSE:
-    case MAGIC_REFLEX_DELETE_RESPONSE:
-    case MAGIC_REFLEX_ENABLE_RESPONSE:
-    case MAGIC_REFLEX_PAUSE_ALL_RESPONSE:
-    case MAGIC_REFLEX_CHANGED:
-    case MAGIC_REFLEX_NOTICE:
-    case MAGIC_REFLEX_COMMANDS_RESPONSE:
-    case MAGIC_REFLEX_COMMAND_RESPONSE:
-    case MAGIC_REFLEX_ACTIONS_RESPONSE:
-    case MAGIC_REFLEX_ACTION_RESPONSE:
-    case MAGIC_REFLEX_TEST_RESPONSE:
-    case MAGIC_REFLEX_HISTORY_RESPONSE:
-    case MAGIC_REFLEX_STOP_RUN_RESPONSE:
-    case MAGIC_REFLEX_RUN_AGAIN_RESPONSE:
-    case MAGIC_REFLEX_RUN_NOW_RESPONSE:
-    case MAGIC_REFLEX_VERSIONS_RESPONSE:
-    case MAGIC_REFLEX_VERSION_RESPONSE:
-    case MAGIC_REFLEX_RESTORE_RESPONSE:
-    case MAGIC_REFLEX_VALUES_RESPONSE:
-    case MAGIC_REFLEX_EVENTS_RESPONSE:
-    case MAGIC_REFLEX_VALUE_ENTRIES_RESPONSE:
-    case MAGIC_REFLEX_VALUE_SAVE_RESPONSE:
-    case MAGIC_REFLEX_VALUE_DELETE_RESPONSE:
-    case MAGIC_REFLEX_VALUE_SET_RESPONSE:
-    case MAGIC_REFLEX_EPHEMERAL:
-    case MAGIC_REFLEX_BUTTON_RESPONSE:
-    case MAGIC_REFLEX_PICK_RESPONSE:
-    case MAGIC_REFLEX_CHANNEL_TAKEOVER_RESPONSE:
-    case MAGIC_REFLEX_FORM_ANSWER_RESPONSE:
-    case MAGIC_REFLEX_FORM_CANCEL_RESPONSE:
-    case MAGIC_REFLEX_FORM:
-        emit reflexFrame(magic, obj);
-        break;
-
-    case MAGIC_CARD_CREATE_RESPONSE:
-        emit cardCreateAnswered(isSuccessStatus(obj),
-                                isSuccessStatus(obj) ? QString() : getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_CARD_VOTE_RESPONSE:
-    case MAGIC_CARD_SUBMIT_RESPONSE:
-        if (isSuccessStatus(obj)) emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());
-        else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_CARD_CLOSE_RESPONSE:
-        // How it stands now reaches everyone, this account too, as MAGIC_CARD_UPDATE.
-        if (!isSuccessStatus(obj))
-            emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
+    t.on({MAGIC_CARD_CREATE_RESPONSE}, [](M& c, const Frame& f) { emit c.cardCreateAnswered(isSuccessStatus(f.obj), refusal(c, f.obj)); });
+    t.on({MAGIC_CARD_VOTE_RESPONSE, MAGIC_CARD_SUBMIT_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.cardChanged(f.obj["channelId"].toString(), f.obj["messageId"].toString(), f.obj["card"].toObject());
+        else emit c.cardRefused(f.obj["messageId"].toString(), refusal(c, f.obj));
+    });
+    // How it stands now reaches everyone, this account too, as MAGIC_CARD_UPDATE.
+    t.on({MAGIC_CARD_CLOSE_RESPONSE}, [](M& c, const Frame& f) {
+        if (!isSuccessStatus(f.obj)) emit c.cardRefused(f.obj["messageId"].toString(), refusal(c, f.obj));
+    });
     // A reflex's post decided: shown so in every list that has it.
-    case MAGIC_REFLEX_POST_UPDATE: {
+    t.on({MAGIC_REFLEX_POST_UPDATE}, [](M& c, const Frame& f) {
         // The channel's page as kept is out of date now: asked for afresh when it is opened again.
-        historyCache_.remove(obj["channelId"].toString());
-        QJsonObject decided = obj["card"].toObject().value("decided").toObject();
-        if (decided.contains("note")) decided["note"] = unwrap(obj["channelId"].toString(), decided.value("note").toString()).value_or(QString());
-        emit reflexPostDecided(obj["messageId"].toString(), decided);
-        break;
-    }
+        c.historyCache_.remove(f.obj["channelId"].toString());
+        QJsonObject decided = f.obj["card"].toObject().value("decided").toObject();
+        if (decided.contains("note")) decided["note"] = c.unwrap(f.obj["channelId"].toString(), decided.value("note").toString()).value_or(QString());
+        emit c.reflexPostDecided(f.obj["messageId"].toString(), decided);
+    });
+    t.on({MAGIC_CARD_UPDATE}, [](M& c, const Frame& f) {
+        emit c.cardChanged(f.obj["channelId"].toString(), f.obj["messageId"].toString(), f.obj["card"].toObject());
+    });
+    t.on({MAGIC_CARD_MINE_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.cardMineReceived(f.obj["messageId"].toString(), f.obj["answers"]);
+        else emit c.cardRefused(f.obj["messageId"].toString(), refusal(c, f.obj));
+    });
+    t.on({MAGIC_CARD_ANSWERS_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj))
+            emit c.cardAnswersReceived(f.obj["messageId"].toString(), f.obj["channelId"].toString(), f.obj["offset"].toInt(),
+                                       f.obj["responses"].toArray(), f.obj["more"].toBool(), f.obj["total"].toInt());
+        else emit c.cardRefused(f.obj["messageId"].toString(), refusal(c, f.obj));
+    });
 
-    case MAGIC_CARD_UPDATE:
-        emit cardChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["card"].toObject());
-        break;
-
-    case MAGIC_CARD_MINE_RESPONSE:
-        if (isSuccessStatus(obj)) emit cardMineReceived(obj["messageId"].toString(), obj["answers"]);
-        else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_CARD_ANSWERS_RESPONSE:
-        if (isSuccessStatus(obj))
-            emit cardAnswersReceived(obj["messageId"].toString(), obj["channelId"].toString(), obj["offset"].toInt(),
-                                     obj["responses"].toArray(), obj["more"].toBool(), obj["total"].toInt());
-        else emit cardRefused(obj["messageId"].toString(), getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_SEARCH_RESPONSE:
-    case MAGIC_INBOX_RESPONSE: {
+    t.on({MAGIC_SEARCH_RESPONSE, MAGIC_INBOX_RESPONSE}, [](M& c, const Frame& f) {
         // Results in threads are sealed under their channels' keys: known before they are opened.
-        const QJsonObject threads = obj["threads"].toObject();
+        const QJsonObject threads = f.obj["threads"].toObject();
         for (auto it = threads.constBegin(); it != threads.constEnd(); ++it) {
-            const QJsonObject t = it.value().toObject();
-            if (t["id"].toString() == it.key()) noteThreadParent(it.key(), t["channelId"].toString());
+            const QJsonObject thread = it.value().toObject();
+            if (thread["id"].toString() == it.key()) c.noteThreadParent(it.key(), thread["channelId"].toString());
         }
-        if (magic == MAGIC_INBOX_RESPONSE) emit inboxAnswered(obj);
-        else emit searchAnswered(obj);
-        break;
-    }
-
-    case MAGIC_EXPRESSIONS_CHANGED:         emit expressionsReceived(obj["expressions"].toArray()); break;
-    case MAGIC_EXPRESSION_ADD_RESPONSE:     emit expressionAnswered(QStringLiteral("add"), obj); break;
-    case MAGIC_EXPRESSION_RENAME_RESPONSE:  emit expressionAnswered(QStringLiteral("rename"), obj); break;
-    case MAGIC_EXPRESSION_DELETE_RESPONSE:  emit expressionAnswered(QStringLiteral("delete"), obj); break;
-
-    case MAGIC_REACTION_BROADCAST:
-        // One person's reaction, or one reaction taken off for everyone by a moderator.
-        if (obj["cleared"].toBool())
-            emit reactionCleared(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString());
+        if (f.magic == MAGIC_INBOX_RESPONSE) emit c.inboxAnswered(f.obj);
+        else emit c.searchAnswered(f.obj);
+    });
+    t.on({MAGIC_EXPRESSIONS_CHANGED}, [](M& c, const Frame& f) { emit c.expressionsReceived(f.obj["expressions"].toArray()); });
+    t.on({MAGIC_EXPRESSION_ADD_RESPONSE}, [](M& c, const Frame& f) { emit c.expressionAnswered(QStringLiteral("add"), f.obj); });
+    t.on({MAGIC_EXPRESSION_RENAME_RESPONSE}, [](M& c, const Frame& f) { emit c.expressionAnswered(QStringLiteral("rename"), f.obj); });
+    t.on({MAGIC_EXPRESSION_DELETE_RESPONSE}, [](M& c, const Frame& f) { emit c.expressionAnswered(QStringLiteral("delete"), f.obj); });
+    // One person's reaction, or one reaction taken off for everyone by a moderator.
+    t.on({MAGIC_REACTION_BROADCAST}, [](M& c, const Frame& f) {
+        if (f.obj["cleared"].toBool())
+            emit c.reactionCleared(f.obj["channelId"].toString(), f.obj["messageId"].toString(), f.obj["key"].toString());
         else
-            emit reactionChanged(obj["channelId"].toString(), obj["messageId"].toString(), obj["key"].toString(),
-                                 obj["userId"].toString().toULongLong(), obj["on"].toBool());
-        break;
+            emit c.reactionChanged(f.obj["channelId"].toString(), f.obj["messageId"].toString(), f.obj["key"].toString(),
+                                   f.obj["userId"].toString().toULongLong(), f.obj["on"].toBool());
+    });
+    t.on({MAGIC_REACTION_SET_RESPONSE}, [](M& c, const Frame& f) {
+        if (!isSuccessStatus(f.obj)) emit c.reactionRefused(f.obj["error"].toString(), f.obj["max"].toInt());
+    });
 
-    case MAGIC_REACTION_SET_RESPONSE:
-        if (!isSuccessStatus(obj)) emit reactionRefused(obj["error"].toString(), obj["max"].toInt());
-        break;
+    t.on({MAGIC_SETTINGS_RESPONSE, MAGIC_SETTINGS_UPDATE_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.serverSettingsReceived(f.obj["settings"].toObject());
+        else emit c.serverSettingRefused(refusal(c, f.obj));
+    });
+    t.on({MAGIC_SETTINGS_CHANGED}, [](M& c, const Frame& f) { emit c.limitsReceived(f.obj["limits"].toObject()); });
+    t.on({MAGIC_SERVER_PROFILE_CHANGED}, [](M& c, const Frame& f) {
+        emit c.serverProfileChanged(f.obj["name"].toString(), f.obj["motd"].toString(), f.obj.contains("icon"), f.obj["icon"].toString(),
+                                    f.obj["animated"].toString());
+    });
+    t.on({MAGIC_SERVER_PROFILE_UPDATE_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.serverProfileSaved();
+        else emit c.serverProfileRefused(refusal(c, f.obj));
+    });
+    t.on({MAGIC_SERVER_PICTURE_RESPONSE}, [](M& c, const Frame& f) {
+        if (!f.obj.contains("error")) emit c.serverPictureReceived(f.obj["hash"].toString(), QByteArray::fromBase64(f.obj["gif"].toString().toLatin1()));
+    });
 
-    case MAGIC_SETTINGS_RESPONSE:
-    case MAGIC_SETTINGS_UPDATE_RESPONSE:
-        if (isSuccessStatus(obj)) emit serverSettingsReceived(obj["settings"].toObject());
-        else emit serverSettingRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
+    t.on<&M::handleChannelHistory>({MAGIC_CHANNEL_HISTORY});
+    t.on<&M::handleUnreadResponse>({MAGIC_CHANNEL_UNREAD_RESPONSE});
+    t.on<&M::handleChannelStructure>({MAGIC_CHANNEL_STRUCTURE});
+    t.on<&M::handleLookupResponse>({MAGIC_MSG_LOOKUP_RESPONSE});
+    t.on<&M::handleUserListUpdate>({MAGIC_USER_LIST_UPDATE});
+    t.on<&M::handleUserListDelta>({MAGIC_USER_LIST_DELTA});
+    t.on<&M::handleAvatarResponse>({MAGIC_AVATAR_RESPONSE});
+    t.on<&M::handleChannelResponse>({MAGIC_CHANNEL_RESPONSE});
+    t.on<&M::handleUserManagementActionResponse>({MAGIC_USER_MGMT_ACTION_RESPONSE});
+    t.on<&M::handleTypingIndicator>({MAGIC_TYPING_INDICATOR});
+    t.on<&M::handleSystemMessage>({MAGIC_SYSTEM_MESSAGE});
+    t.on<&M::handleServerBroadcast>({MAGIC_SERVER_BROADCAST});
+    t.on<&M::handleLogout>({MAGIC_LOGOUT});
+    t.on<&M::handleServerUnreachable>({MAGIC_ERROR_UNREACHABLE});
+    t.on<&M::handlePrekeyCountResponse>({MAGIC_PREKEY_COUNT});
+    t.on<&M::linkFrame>({MAGIC_LINK_WAIT_RESPONSE, MAGIC_LINK_JOIN_RESPONSE, MAGIC_LINK_PAIRED, MAGIC_LINK_MSG, MAGIC_LINK_END});
+    t.on<&M::syncFrame>({MAGIC_SYNC_APPEND_RESPONSE, MAGIC_SYNC_APPENDED, MAGIC_SYNC_READ_RESPONSE, MAGIC_SYNC_COMPACT_BEGIN_RESPONSE,
+                         MAGIC_SYNC_COMPACT_COMMIT_RESPONSE, MAGIC_SYNC_SET_ENABLED_RESPONSE, MAGIC_SYNC_PEER_OFFER_RESPONSE,
+                         MAGIC_SYNC_PEER_PAIRED, MAGIC_SYNC_PEER_MSG, MAGIC_SYNC_PEER_END});
+    t.on<&M::attachmentFrameReceived>({MAGIC_ATTACH_BEGIN_RESPONSE, MAGIC_ATTACH_CHUNK_RESPONSE, MAGIC_ATTACH_FETCH_RESPONSE});
+    t.on<&M::gifFrameReceived>({MAGIC_GIF_SEARCH_RESPONSE, MAGIC_GIF_MEDIA_RESPONSE});
+    t.on<&M::handleBulkMessagesBroadcast>({MAGIC_MSG_BULK_DELETE_BROADCAST, MAGIC_MSG_BULK_MOVE_BROADCAST});
+    t.on<&M::handleRoleList>({MAGIC_ROLE_LIST});
+    t.on({MAGIC_CHANNEL_VIEWERS_RESPONSE}, [](M& c, const Frame& f) { emit c.channelViewersAnswered(f.obj["channelId"].toString(), f.obj); });
+    t.on<&M::handleRoleManageResponse>({MAGIC_ROLE_MANAGE_RESPONSE});
+    t.on<&M::handleInviteCreateResponse>({MAGIC_INVITE_CREATE_RESPONSE});
+    t.on({MAGIC_INVITE_PAUSE_RESPONSE, MAGIC_INVITE_PAUSE_GET_RESPONSE}, [](M& c, const Frame& f) {
+        if (isSuccessStatus(f.obj)) emit c.invitePauseReceived(f.obj);
+        else emit c.invitePauseFailed(refusal(c, f.obj));
+    });
+    t.on<&M::invitePauseReceived>({MAGIC_INVITE_PAUSE_CHANGED});
+    t.on({MAGIC_INVITE_LIST_RESPONSE}, [](M& c, const Frame& f) { if (isSuccessStatus(f.obj)) emit c.invitesReceived(f.obj["invites"].toArray()); });
+    t.on({MAGIC_INVITES_CHANGED}, [](M& c, const Frame& f) { emit c.invitesReceived(f.obj["invites"].toArray()); });
+    t.on({MAGIC_INVITE_REVOKE_RESPONSE}, [](M& c, const Frame& f) { if (!isSuccessStatus(f.obj)) emit c.inviteRevokeFailed(refusal(c, f.obj)); });
+    t.on<&M::auditLogReceived>({MAGIC_AUDIT_LOG_RESPONSE});
 
-    case MAGIC_SETTINGS_CHANGED:            emit limitsReceived(obj["limits"].toObject()); break;
+    t.on<&M::plexusFrame>({MAGIC_PLEXUS_LINKS_FETCH_RESPONSE, MAGIC_PLEXUS_LINK_ADD_RESPONSE, MAGIC_PLEXUS_LINK_REMOVE_RESPONSE,
+                           MAGIC_PLEXUS_LINK_PAUSE_RESPONSE, MAGIC_PLEXUS_LINK_APPROVE_RESPONSE, MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE,
+                           MAGIC_PLEXUS_USER_BLOCK_RESPONSE, MAGIC_PLEXUS_LINKS_CHANGED});
+    t.on<&M::handlePlexusPeers>({MAGIC_PLEXUS_PEERS_FETCH_RESPONSE});
+    t.on<&M::hubFrame>({MAGIC_HUB_LIST_RESPONSE, MAGIC_HUB_CHANGED, MAGIC_HUB_JOIN_RESPONSE, MAGIC_HUB_LEAVE_RESPONSE, MAGIC_HUB_HISTORY_RESPONSE,
+                        MAGIC_HUB_MEMBERS_RESPONSE, MAGIC_HUB_OP_RESPONSE, MAGIC_HUB_OP_STATE, MAGIC_HUB_UNSEND_RESPONSE, MAGIC_HUB_EVENT,
+                        MAGIC_HUB_AVATAR_RESPONSE, MAGIC_HUB_ADMIN_FETCH_RESPONSE, MAGIC_HUB_ADMIN_CHANGED, MAGIC_HUB_NEW_RESPONSE,
+                        MAGIC_HUB_INVITE_RESPONSE, MAGIC_HUB_ANSWER_RESPONSE, MAGIC_HUB_WITHDRAW_RESPONSE, MAGIC_HUB_REMOVE_SERVER_RESPONSE,
+                        MAGIC_HUB_CLOSE_RESPONSE, MAGIC_HUB_MAY_JOIN_RESPONSE, MAGIC_HUB_CHANNEL_RESPONSE, MAGIC_HUB_PINS_RESPONSE,
+                        MAGIC_HUB_THREADS_RESPONSE, MAGIC_HUB_ROLES_RESPONSE, MAGIC_HUB_OUT, MAGIC_HUB_ADMIN_ROLE_RESPONSE,
+                        MAGIC_HUB_SEARCH_RESPONSE, MAGIC_HUB_CALL_TICKET_RESPONSE, MAGIC_HUB_CALL_JOINED_RESPONSE,
+                        MAGIC_HUB_CALL_LEAVE_RESPONSE, MAGIC_HUB_CALL_SET_RESPONSE, MAGIC_HUB_CALL_MODERATE_RESPONSE,
+                        MAGIC_HUB_CALL_LIST_RESPONSE, MAGIC_HUB_CALL_UPDATE, MAGIC_HUB_CALL_KEY, MAGIC_HUB_CALL_ENDED, MAGIC_HUB_MOVED,
+                        MAGIC_HUB_ADMIN_MOVE_RESPONSE, MAGIC_HUB_ADMIN_MOVE_ANSWER_RESPONSE});
+    t.on({MAGIC_PLEXUS_PEERS_CHANGED}, [](M& c, const Frame&) { emit c.plexusPeersChanged(); });
+    t.on({MAGIC_PLEXUS_REQUESTS_SET_RESPONSE}, [](M& c, const Frame& f) {
+        emit c.plexusRequestsSetAnswered(isSuccessStatus(f.obj), f.obj["mode"].toString(), f.obj["profile"].toString() != QLatin1String("nobody"));
+    });
+    t.on({MAGIC_PRESENCE_CHOICE}, [](M& c, const Frame& f) { emit c.presenceChoiceReceived(f.obj["choice"].toString()); });
 
-    case MAGIC_SERVER_PROFILE_CHANGED:
-        emit serverProfileChanged(obj["name"].toString(), obj["motd"].toString(), obj.contains("icon"), obj["icon"].toString(),
-                                  obj["animated"].toString());
-        break;
-
-    case MAGIC_SERVER_PROFILE_UPDATE_RESPONSE:
-        if (isSuccessStatus(obj)) emit serverProfileSaved();
-        else emit serverProfileRefused(getErrorMessage(obj["error"].toString(QStringLiteral("ACTION_FAILED"))));
-        break;
-
-    case MAGIC_SERVER_PICTURE_RESPONSE:
-        if (!obj.contains("error"))
-            emit serverPictureReceived(obj["hash"].toString(), QByteArray::fromBase64(obj["gif"].toString().toLatin1()));
-        break;
-    case MAGIC_CHANNEL_HISTORY:             handleChannelHistory(obj); break;
-    case MAGIC_CHANNEL_UNREAD_RESPONSE:     handleUnreadResponse(obj); break;
-    case MAGIC_CHANNEL_STRUCTURE:           handleChannelStructure(obj); break;
-    case MAGIC_MSG_LOOKUP_RESPONSE:         handleLookupResponse(obj); break;
-    case MAGIC_USER_LIST_UPDATE:            handleUserListUpdate(obj); break;
-    case MAGIC_USER_LIST_DELTA:             handleUserListDelta(obj); break;
-    case MAGIC_AVATAR_RESPONSE:             handleAvatarResponse(obj); break;
-    case MAGIC_CHANNEL_RESPONSE:            handleChannelResponse(obj); break;
-    case MAGIC_USER_MGMT_ACTION_RESPONSE:   handleUserManagementActionResponse(obj); break;
-    case MAGIC_TYPING_INDICATOR:            handleTypingIndicator(obj); break;
-    case MAGIC_SYSTEM_MESSAGE:              handleSystemMessage(obj); break;
-    case MAGIC_SERVER_BROADCAST:            handleServerBroadcast(obj); break;
-    case MAGIC_LOGOUT:                      handleLogout(rawData); break;
-    case MAGIC_ERROR_UNREACHABLE:           handleServerUnreachable(rawData); break;
-    case MAGIC_ERROR:                       handleForcedDisconnect(obj); break;
-    case MAGIC_PREKEY_BUNDLE_RESPONSE:      handlePrekeyBundleResponse(obj); break;
-    case MAGIC_DM_IDENTITY_RESPONSE:        handleDmIdentityResponse(obj); break;
-    case MAGIC_PREKEY_COUNT:                handlePrekeyCountResponse(obj); break;
-    case MAGIC_DM_MESSAGE_RECEIVE:
-    case MAGIC_DM_MESSAGE_EDIT_RECEIVE:
-    case MAGIC_DM_MESSAGE_SENT_COPY:        handleDmIncoming(obj, magic); break;
-    case MAGIC_DEVICE_HELLO_RESPONSE:
-    case MAGIC_DEVICE_LIST_PUBLISH_RESPONSE:
-    case MAGIC_DEVICE_LIST_FETCH_RESPONSE:
-    case MAGIC_DEVICE_LIST_CHANGED:         emit deviceFrame(magic, obj); break;
-    case MAGIC_KEYLOG_HEAD_RESPONSE:
-    case MAGIC_KEYLOG_CONSISTENCY_RESPONSE: emit keyLogFrame(magic, obj); break;
-    case MAGIC_LINK_WAIT_RESPONSE:
-    case MAGIC_LINK_JOIN_RESPONSE:
-    case MAGIC_LINK_PAIRED:
-    case MAGIC_LINK_MSG:
-    case MAGIC_LINK_END:                    emit linkFrame(magic, obj); break;
-    case MAGIC_SYNC_APPEND_RESPONSE:
-    case MAGIC_SYNC_APPENDED:
-    case MAGIC_SYNC_READ_RESPONSE:
-    case MAGIC_SYNC_COMPACT_BEGIN_RESPONSE:
-    case MAGIC_SYNC_COMPACT_COMMIT_RESPONSE:
-    case MAGIC_SYNC_SET_ENABLED_RESPONSE:
-    case MAGIC_SYNC_PEER_OFFER_RESPONSE:
-    case MAGIC_SYNC_PEER_PAIRED:
-    case MAGIC_SYNC_PEER_MSG:
-    case MAGIC_SYNC_PEER_END:               emit syncFrame(magic, obj); break;
-    case MAGIC_DM_MESSAGE_SEND_RESPONSE:    handleDmMessageSendResponse(obj); break;
-    case MAGIC_DM_REQUEST:                  handleDmRequest(obj); break;
-    case MAGIC_DM_REQUEST_ACCEPT:           handleDmRequestAccept(obj); break;
-    case MAGIC_DM_REQUEST_REJECT:           handleDmRequestReject(obj); break;
-    case MAGIC_DM_SESSION_END:              handleDmSessionEnd(obj); break;
-    case MAGIC_ATTACH_BEGIN_RESPONSE:
-    case MAGIC_ATTACH_CHUNK_RESPONSE:
-    case MAGIC_ATTACH_FETCH_RESPONSE:       emit attachmentFrameReceived(magic, obj); break;
-    case MAGIC_GIF_SEARCH_RESPONSE:
-    case MAGIC_GIF_MEDIA_RESPONSE:          emit gifFrameReceived(magic, obj); break;
-    case MAGIC_MSG_BULK_DELETE_BROADCAST:
-    case MAGIC_MSG_BULK_MOVE_BROADCAST:     handleBulkMessagesBroadcast(obj);  break;
-    case MAGIC_ROLE_LIST:                   handleRoleList(obj); break;
-    case MAGIC_CHANNEL_VIEWERS_RESPONSE:    emit channelViewersAnswered(obj["channelId"].toString(), obj); break;
-    case MAGIC_ROLE_MANAGE_RESPONSE:        handleRoleManageResponse(obj); break;
-    case MAGIC_INVITE_CREATE_RESPONSE:      handleInviteCreateResponse(obj); break;
-    case MAGIC_INVITE_PAUSE_RESPONSE:
-    case MAGIC_INVITE_PAUSE_GET_RESPONSE:
-        if (isSuccessStatus(obj)) emit invitePauseReceived(obj);
-        else emit invitePauseFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
-        break;
-    case MAGIC_INVITE_PAUSE_CHANGED:        emit invitePauseReceived(obj); break;
-    case MAGIC_INVITE_LIST_RESPONSE:
-        if (isSuccessStatus(obj)) emit invitesReceived(obj["invites"].toArray());
-        break;
-    case MAGIC_INVITES_CHANGED:             emit invitesReceived(obj["invites"].toArray()); break;
-    case MAGIC_INVITE_REVOKE_RESPONSE:
-        if (!isSuccessStatus(obj)) emit inviteRevokeFailed(getErrorMessage(obj["error"].toString("ACTION_FAILED")));
-        break;
-    case MAGIC_AUDIT_LOG_RESPONSE:          emit auditLogReceived(obj); break;
-    case MAGIC_PLEXUS_LINKS_FETCH_RESPONSE:
-    case MAGIC_PLEXUS_LINK_ADD_RESPONSE:
-    case MAGIC_PLEXUS_LINK_REMOVE_RESPONSE:
-    case MAGIC_PLEXUS_LINK_PAUSE_RESPONSE:
-    case MAGIC_PLEXUS_LINK_APPROVE_RESPONSE:
-    case MAGIC_PLEXUS_SERVER_BLOCK_RESPONSE:
-    case MAGIC_PLEXUS_USER_BLOCK_RESPONSE:
-    case MAGIC_PLEXUS_LINKS_CHANGED:        emit plexusFrame(magic, obj); break;
-    case MAGIC_PLEXUS_PEERS_FETCH_RESPONSE: handlePlexusPeers(obj); break;
-    case MAGIC_HUB_LIST_RESPONSE:
-    case MAGIC_HUB_CHANGED:
-    case MAGIC_HUB_JOIN_RESPONSE:
-    case MAGIC_HUB_LEAVE_RESPONSE:
-    case MAGIC_HUB_HISTORY_RESPONSE:
-    case MAGIC_HUB_MEMBERS_RESPONSE:
-    case MAGIC_HUB_OP_RESPONSE:
-    case MAGIC_HUB_OP_STATE:
-    case MAGIC_HUB_UNSEND_RESPONSE:
-    case MAGIC_HUB_EVENT:
-    case MAGIC_HUB_AVATAR_RESPONSE:
-    case MAGIC_HUB_ADMIN_FETCH_RESPONSE:
-    case MAGIC_HUB_ADMIN_CHANGED:
-    case MAGIC_HUB_NEW_RESPONSE:
-    case MAGIC_HUB_INVITE_RESPONSE:
-    case MAGIC_HUB_ANSWER_RESPONSE:
-    case MAGIC_HUB_WITHDRAW_RESPONSE:
-    case MAGIC_HUB_REMOVE_SERVER_RESPONSE:
-    case MAGIC_HUB_CLOSE_RESPONSE:
-    case MAGIC_HUB_MAY_JOIN_RESPONSE:
-    case MAGIC_HUB_CHANNEL_RESPONSE:
-    case MAGIC_HUB_PINS_RESPONSE:          // protocol 65
-    case MAGIC_HUB_THREADS_RESPONSE:
-    case MAGIC_HUB_ROLES_RESPONSE:
-    case MAGIC_HUB_OUT:
-    case MAGIC_HUB_ADMIN_ROLE_RESPONSE:
-    case MAGIC_HUB_SEARCH_RESPONSE:        // protocol 66
-    case MAGIC_HUB_CALL_TICKET_RESPONSE:   // protocol 67: VoiceController's
-    case MAGIC_HUB_CALL_JOINED_RESPONSE:
-    case MAGIC_HUB_CALL_LEAVE_RESPONSE:
-    case MAGIC_HUB_CALL_SET_RESPONSE:
-    case MAGIC_HUB_CALL_MODERATE_RESPONSE:
-    case MAGIC_HUB_CALL_LIST_RESPONSE:
-    case MAGIC_HUB_CALL_UPDATE:
-    case MAGIC_HUB_CALL_KEY:
-    case MAGIC_HUB_CALL_ENDED:
-    case MAGIC_HUB_MOVED:                  // protocol 68
-    case MAGIC_HUB_ADMIN_MOVE_RESPONSE:
-    case MAGIC_HUB_ADMIN_MOVE_ANSWER_RESPONSE:
-                                           emit hubFrame(magic, obj); break;
-    case MAGIC_PLEXUS_PEERS_CHANGED:        emit plexusPeersChanged(); break;
-    case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
-    case MAGIC_PLEXUS_PROFILE_CHANGED:      handlePlexusProfiles(magic, obj); break;
-    case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:   emit plexusLookupAnswered(obj); break;
-    case MAGIC_PLEXUS_DM_STATUS:
-        if (const auto status = dmwire::parseStatus(obj)) emit plexusDmStatus(*status);
-        break;
-    case MAGIC_PLEXUS_REQUESTS_SET_RESPONSE:
-        emit plexusRequestsSetAnswered(isSuccessStatus(obj), obj["mode"].toString(), obj["profile"].toString() != QLatin1String("nobody"));
-        break;
-    case MAGIC_PRESENCE_CHOICE:             emit presenceChoiceReceived(obj["choice"].toString()); break;
-    default:                                handleUnhandledMagic(magic, obj); break;
-    }
+    t.on<&M::handlePrekeyBundleResponse>({MAGIC_PREKEY_BUNDLE_RESPONSE}, F::Remote | F::Proofs | F::KeyHead);
+    t.on<&M::handleDmIdentityResponse>({MAGIC_DM_IDENTITY_RESPONSE}, F::Remote | F::Proofs | F::KeyHead);
+    t.on<&M::deviceFrame>({MAGIC_DEVICE_LIST_FETCH_RESPONSE}, F::Remote | F::Proofs | F::KeyHead);
+    t.on<&M::deviceFrame>({MAGIC_DEVICE_LIST_CHANGED}, F::Remote);
+    t.on<&M::deviceFrame>({MAGIC_DEVICE_HELLO_RESPONSE}, F::KeyHead);
+    t.on<&M::deviceFrame>({MAGIC_DEVICE_LIST_PUBLISH_RESPONSE});
+    t.on<&M::plexusLookupAnswered>({MAGIC_PLEXUS_DM_LOOKUP_RESPONSE}, F::Remote | F::Proofs);
+    t.on<&M::handleDmIncoming>({MAGIC_DM_MESSAGE_RECEIVE, MAGIC_DM_MESSAGE_EDIT_RECEIVE, MAGIC_DM_MESSAGE_SENT_COPY}, F::Remote);
+    t.on<&M::handleDmMessageSendResponse>({MAGIC_DM_MESSAGE_SEND_RESPONSE}, F::Remote);
+    t.on<&M::handleDmRequest>({MAGIC_DM_REQUEST}, F::Remote);
+    t.on<&M::handleDmRequestAccept>({MAGIC_DM_REQUEST_ACCEPT}, F::Remote);
+    t.on<&M::handleDmRequestReject>({MAGIC_DM_REQUEST_REJECT}, F::Remote);
+    t.on<&M::handleDmSessionEnd>({MAGIC_DM_SESSION_END}, F::Remote);
+    t.on<&M::keyLogFrame>({MAGIC_KEYLOG_HEAD_RESPONSE, MAGIC_KEYLOG_CONSISTENCY_RESPONSE}, F::Remote);
+    t.on<&M::handlePlexusProfiles>({MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE, MAGIC_PLEXUS_PROFILE_CHANGED}, F::Remote);
+    t.on({MAGIC_PLEXUS_DM_STATUS}, [](M& c, const Frame& f) { if (const auto status = dmwire::parseStatus(f.obj)) emit c.plexusDmStatus(*status); }, F::Remote);
+    t.on<&M::handleForcedDisconnect>({MAGIC_ERROR}, F::Remote);   // a remote frame's refusal: {error, toServer, toUserId}
+    t.on({MAGIC_BLOCK_SET_RESPONSE}, [](M& c, const Frame& f) {   // {server, userId, ...} for a linked server's person
+        emit c.blockSetAnswered(f.obj["userId"].toString(), isSuccessStatus(f.obj) ? QString() : f.obj["error"].toString(QStringLiteral("SERVER_ERROR")));
+    }, F::Remote);
+    t.on({MAGIC_BLOCKS_CHANGED}, [](M&, const Frame& f) {
+        synapsys::network::BlockedUsers::instance().apply(f.obj["userId"].toString(), f.obj["blocked"].toBool(), f.obj["at"].toString().toLongLong());
+    }, F::Remote);
 }
 
 // --- Linked servers (Plexus) ---
-
-namespace {
-    /** @brief The frames that may come in a remote form, or are about linked servers' people. */
-    bool mayBeRemote(quint32 magic) {
-        switch (magic) {
-            case MAGIC_PREKEY_BUNDLE_RESPONSE:
-            case MAGIC_DM_IDENTITY_RESPONSE:
-            case MAGIC_DEVICE_LIST_FETCH_RESPONSE:
-            case MAGIC_DEVICE_LIST_CHANGED:
-            case MAGIC_DM_REQUEST:
-            case MAGIC_DM_REQUEST_ACCEPT:
-            case MAGIC_DM_REQUEST_REJECT:
-            case MAGIC_DM_SESSION_END:
-            case MAGIC_DM_MESSAGE_RECEIVE:
-            case MAGIC_DM_MESSAGE_EDIT_RECEIVE:
-            case MAGIC_DM_MESSAGE_SENT_COPY:
-            case MAGIC_DM_MESSAGE_SEND_RESPONSE:
-            case MAGIC_KEYLOG_HEAD_RESPONSE:
-            case MAGIC_KEYLOG_CONSISTENCY_RESPONSE:
-            case MAGIC_PLEXUS_DM_LOOKUP_RESPONSE:
-            case MAGIC_PLEXUS_DM_STATUS:
-            case MAGIC_ERROR:            // a remote frame's refusal: {error, toServer, toUserId}
-            case MAGIC_BLOCK_SET_RESPONSE:          // {server, userId, ...} for a linked server's person
-            case MAGIC_BLOCKS_CHANGED:
-            case MAGIC_PLEXUS_PROFILES_FETCH_RESPONSE:
-            case MAGIC_PLEXUS_PROFILE_CHANGED:
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    /** @brief Answers whose keys or lists are proven under the linked server's head. */
-    bool carriesProofs(quint32 magic) {
-        return magic == MAGIC_PREKEY_BUNDLE_RESPONSE || magic == MAGIC_DM_IDENTITY_RESPONSE
-            || magic == MAGIC_DEVICE_LIST_FETCH_RESPONSE || magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE;
-    }
-}
 
 void MessageController::setPlexusHooks(std::function<quint64()> hold, std::function<void(quint64)> release,
                                        std::function<void()> askPeers,
@@ -2054,9 +1744,7 @@ void MessageController::clearPlexusParked() {
     peersAsked_ = false;
 }
 
-bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj) {
-    if (!mayBeRemote(magic)) return true;
-
+bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic, QJsonObject& obj, bool proofs) {
     const dmwire::ServerMark mark = dmwire::serverMarkOf(obj);
     if (mark.bad) {
         qWarning() << "Plexus: a frame names its server badly; dropped, magic" << Qt::hex << magic;
@@ -2126,7 +1814,7 @@ bool MessageController::takePlexusForm(const QByteArray& rawData, quint32 magic,
     const bool found = magic == MAGIC_PLEXUS_DM_LOOKUP_RESPONSE
         ? dmwire::parseLookup(obj).status == dmwire::Lookup::Status::Found
         : isSuccessStatus(obj);
-    if (carriesProofs(magic) && found) {
+    if (proofs && found) {
         if (!checkProofs_ || !checkProofs_(server->key, obj)) {
             qWarning() << "Plexus: an answer from" << server->alias << "did not prove its keys; refused";
             obj["status"] = QStringLiteral("error");
