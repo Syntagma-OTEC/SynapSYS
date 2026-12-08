@@ -9,6 +9,7 @@
 #include "support/ProtocolCase.h"
 #include "support/PlexusFixture.h"
 #include "support/PlexusDmSide.h"
+#include "src/shared/Zip.h"
 
 #include <QScopeGuard>
 #include <QThread>
@@ -332,6 +333,81 @@ private slots:
         QVERIFY(consoleLine(owner, QStringLiteral("/ban admin")));
         QVERIFY(server_.serverOutput().contains(QStringLiteral("[ERR] The owner cannot be banned; transfer ownership first")));
         QVERIFY(logged(owner, QStringLiteral("member.ban"), ownerId_).isEmpty());
+    }
+
+    void aConsoleRestrictKeepsTheAccountButStopsItSigningIn() {
+        REQUIRE_PINS();
+        ProtocolClient owner, s1;
+        QVERIFY(ownerIn(owner));
+        Target t;
+        QVERIFY(newTarget(QStringLiteral("restricted"), &t));
+        QVERIFY(loginAs(s1, t.name, t.pass));
+
+        QVERIFY(consoleLine(owner, QStringLiteral("/restrict ") + t.name));
+        QCOMPARE(endedBy(s1), QStringLiteral("ACCOUNT_RESTRICTED"));
+        QVERIFY(server_.serverOutput().contains(QStringLiteral("[INFO] Restricted %1 (1 session(s) ended)").arg(t.name)));
+        ProtocolClient refused;
+        QVERIFY(!loginAs(refused, t.name, t.pass));
+
+        const QList<QJsonObject> entries = logged(owner, QStringLiteral("member.restrict"), t.id);
+        QCOMPARE(entries.size(), 1);
+        QCOMPARE(entries.first().value("actor").toObject(), consoleActor());
+
+        QVERIFY(consoleLine(owner, QStringLiteral("/restrict admin")));
+        QVERIFY(server_.serverOutput().contains(QStringLiteral("[ERR] The owner cannot be restricted; transfer ownership first")));
+
+        QVERIFY(consoleLine(owner, QStringLiteral("/unrestrict ") + t.name));
+        ProtocolClient back;
+        QVERIFY(loginAs(back, t.name, t.pass));
+        QCOMPARE(logged(owner, QStringLiteral("member.unrestrict"), t.id).size(), 1);
+    }
+
+    void aConsoleExportWritesTheMembersDataReadable() {
+        REQUIRE_PINS();
+        ProtocolClient owner, member;
+        QVERIFY(ownerIn(owner));
+        QString category;
+        uint32_t key = 0;
+        const QString room = makeKeyedRoom(owner, QStringLiteral("export-room"), &category, &key);
+        QVERIFY(!room.isEmpty());
+        Target t;
+        QVERIFY(newTarget(QStringLiteral("exported"), &t));
+        QVERIFY(loginAs(member, t.name, t.pass));
+
+        const QString words = QStringLiteral("words only the export opens");
+        member.send(Magic::ChatSend, { {"content", QString::fromStdString(NCCrypt(key).msgEncrypt(words.toStdString()))},
+                                       {"channelId", room} });
+        QVERIFY(owner.await(Magic::ChatMessage, nullptr));
+
+        QVERIFY(consoleLine(owner, QStringLiteral("/export ") + t.name));
+        const QString said = QStringLiteral("[INFO] Exported %1 to ").arg(t.name);
+        QTRY_VERIFY2_WITH_TIMEOUT(server_.serverOutput().contains(said), qPrintable(server_.serverOutput().right(1500)), 15000);
+        const QString output = server_.serverOutput();
+        const qsizetype from = output.indexOf(said) + said.size();
+        const QString path = output.mid(from, output.indexOf(QLatin1Char('\n'), from) - from).trimmed();
+        auto removed = qScopeGuard([&] { QFile::remove(path); });
+
+        QFile file(path);
+        QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(path));
+        QCOMPARE(file.permissions() & (QFileDevice::ReadGroup | QFileDevice::ReadOther), QFileDevice::Permissions());
+        const auto entries = synapsys::zip::zipEntries(file);
+        QVERIFY(entries);
+        QHash<QString, QByteArray> read;
+        for (const synapsys::zip::ZipEntry& e : *entries) {
+            file.seek(qint64(e.dataOffset));
+            read.insert(e.name, file.read(qint64(e.size)));
+        }
+        QVERIFY(read.value("README.html").contains(t.name.toUtf8()));
+        QCOMPARE(QJsonDocument::fromJson(read.value("data/account.json")).object().value("username").toString(), t.name);
+        const QJsonArray messages = QJsonDocument::fromJson(read.value("data/messages.json")).array();
+        QCOMPARE(messages.size(), 1);
+        QCOMPARE(messages.first().toObject().value("content").toString(), words);
+        QCOMPARE(messages.first().toObject().value("channelId").toString(), room);
+        QVERIFY(read.contains("data/files.json") && read.contains("data/invites.json"));
+
+        const QList<QJsonObject> audited = logged(owner, QStringLiteral("member.export"), t.id);
+        QCOMPARE(audited.size(), 1);
+        QCOMPARE(audited.first().value("actor").toObject(), consoleActor());
     }
 
     void everyBanAndUnbanRefreshesTheRosterOfAnOfflineMember() {
