@@ -79,6 +79,7 @@
 #include "src/store/ServerTrustStore.h"
 #include "src/store/SavedMessages.h"
 #include "src/store/KnownAccounts.h"
+#include "src/vault/KeyRing.h"
 #include "src/vault/LocalVault.h"
 #include "src/vault/VaultRotation.h"
 #include "src/prefs/AppLockSettings.h"
@@ -1626,7 +1627,7 @@ void AppController::leaveServer(bool toSignIn) {
     // a rotation still sealing again stops first, and goes on at the next sign-in.
     network::VaultRotation::stop();
     network::DmHistoryStore::closeAll();
-    network::LocalVault::forgetKeys();
+    network::KeyRing::forgetKeys();
 
     // Drops user, channel, DM peer, ephemeral caches/dividers, pending DM
     // modes, and scrubs the DM identity + storage password. A switch keeps
@@ -1945,7 +1946,7 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
     synapsys::network::VaultRotation::stop();
     synapsys::network::DmHistoryStore::closeAll();
     synapsys::network::LocalVault::eraseAccount(accountId);
-    synapsys::network::LocalVault::forgetKeys();
+    synapsys::network::KeyRing::forgetKeys();
 
     // The personal notebooks, their pictures and files, and My calendar too: this device's, under every account,
     // so whoever made the code sign in sees none of them. A fresh, empty set opens with the sign-in that goes on.

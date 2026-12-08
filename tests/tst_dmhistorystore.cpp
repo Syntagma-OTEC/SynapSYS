@@ -13,10 +13,12 @@
 #include <sodium.h>
 
 #include "src/store/dm/DmHistoryStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 using synapsys::network::DmHistoryStore;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
+using synapsys::network::SealedFiles;
 
 namespace {
     const QString kAccount = QStringLiteral("0123456789ABCDEF0123456789ABCDEF");
@@ -39,7 +41,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_dmhistorystore"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
         key_ = QByteArray(crypto_secretbox_KEYBYTES, '\x5a');
     }
 
@@ -168,7 +170,7 @@ private slots:
         DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(kPeer, QStringLiteral("m3"), 3));
         DmHistoryStore::remove(kAccount, kPeer);
         DmHistoryStore::flushWrites();
-        QVERIFY(!QFile::exists(LocalVault::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer)));
+        QVERIFY(!QFile::exists(AccountFiles::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer)));
         QVERIFY(DmHistoryStore::load(kAccount, kPeer, key_).isEmpty());
     }
 
@@ -193,8 +195,8 @@ private slots:
     void aRecordWithoutAnArrivalReadsAsUnnoted() {
         // A record with no "at" at all.
         const QByteArray plain = R"([{"from":"7512758584732555081","to":"1","text":"old","ts":"7","edited":false,"id":"old"}])";
-        LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer),
-                                        LocalVault::seal(key_, plain));
+        SealedFiles::writeJsonAtomically(AccountFiles::accountFile(QStringLiteral("dm_history_"), kAccount, kPeer),
+                                        SealedFiles::seal(key_, plain));
 
         const auto saved = DmHistoryStore::load(kAccount, kPeer, key_);
         QCOMPARE(saved.size(), 1);

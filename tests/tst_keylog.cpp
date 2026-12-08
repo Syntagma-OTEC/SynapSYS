@@ -14,7 +14,7 @@
 
 #include "src/crypto/KeyLog.h"
 #include "src/store/KeyLogStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/wire/DmControl.h"
 
@@ -24,7 +24,7 @@
 
 namespace keylog = synapsys::network::keylog;
 using synapsys::network::KeyLogStore;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 using synapsys::network::DeviceList;
 
 namespace {
@@ -115,14 +115,14 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_keylog"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir(LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir(AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
     void cleanupTestCase() {
         KeyLogStore::instance().close();
-        QDir(LocalVault::dataDir()).removeRecursively();
+        QDir(AccountFiles::dataDir()).removeRecursively();
     }
 
     // --- The server's vectors -------------------------------------------------------------

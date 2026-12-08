@@ -5,7 +5,7 @@
  */
 
 #include "FirstContactStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QDebug>
 #include <QFile>
@@ -37,7 +37,7 @@ void FirstContactStore::readPlain(const QJsonDocument& file) {
     for (const QJsonValue& v : saved.value("hints").toArray()) {
         const QString peer = v.toString();
         if (hintOrder_.size() >= kMaxHints) break;
-        if (LocalVault::isPeerId(peer) && !hints_.contains(peer)) {
+        if (AccountFiles::isPeerId(peer) && !hints_.contains(peer)) {
             hints_.insert(peer);
             hintOrder_.append(peer);
         }
@@ -61,7 +61,7 @@ void FirstContactStore::readPlain(const QJsonDocument& file) {
         r.preview = o.value("preview").toString().left(kMaxPreviewChars);
         r.firstTooLarge = o.value("big").toBool(false);
         if (QJsonDocument(r.first).toJson(QJsonDocument::Compact).size() > kMaxFirstBytes) r.first = QJsonObject();
-        if (!LocalVault::isPeerId(r.fromUserId) || !model::ids::isDeviceId(r.fromDeviceId)
+        if (!AccountFiles::isPeerId(r.fromUserId) || !model::ids::isDeviceId(r.fromDeviceId)
             || r.ephemeralPublicKey.size() != kKeyBytes || heldFrom(r.fromUserId))
             continue;
         held_.append(r);
@@ -87,7 +87,7 @@ void FirstContactStore::clearState() {
 }
 
 bool FirstContactStore::setHintDismissed(const QString& peerUserId, bool dismissed) {
-    if (!isOpen() || !LocalVault::isPeerId(peerUserId) || hints_.contains(peerUserId) == dismissed) return false;
+    if (!isOpen() || !AccountFiles::isPeerId(peerUserId) || hints_.contains(peerUserId) == dismissed) return false;
 
     if (dismissed) {
         hints_.insert(peerUserId);
@@ -121,7 +121,7 @@ std::optional<FirstContactStore::HeldRequest> FirstContactStore::heldFrom(const 
 }
 
 void FirstContactStore::hold(const HeldRequest& request) {
-    if (!isOpen() || !LocalVault::isPeerId(request.fromUserId) || !model::ids::isDeviceId(request.fromDeviceId)
+    if (!isOpen() || !AccountFiles::isPeerId(request.fromUserId) || !model::ids::isDeviceId(request.fromDeviceId)
         || request.ephemeralPublicKey.size() != kKeyBytes)
         return;
 
@@ -192,7 +192,7 @@ QJsonDocument FirstContactStore::writePlain() const {
 }
 
 QString FirstContactStore::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("first_contact_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("first_contact_"), accountId);
 }
 
 }

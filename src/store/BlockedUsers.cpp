@@ -6,7 +6,6 @@
 
 #include "BlockedUsers.h"
 #include "LocalBlocks.h"
-#include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
 
 #include <QDebug>

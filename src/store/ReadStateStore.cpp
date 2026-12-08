@@ -3,7 +3,7 @@
 
 #include "src/model/Ids.h"
 #include "src/platform/DevicePrivateFile.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QDebug>
 #include <QJsonObject>
@@ -11,7 +11,7 @@
 namespace synapsys::network {
 
 QString ReadStateStore::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("read_state_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("read_state_"), accountId);
 }
 
 namespace {

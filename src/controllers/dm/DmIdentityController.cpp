@@ -17,6 +17,8 @@
 #include "src/network/SocketManager.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/crypto/DmIdentityService.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/KeyRing.h"
 #include "src/vault/LocalVault.h"
 #include "src/vault/MasterKeyHolders.h"
 #include "src/vault/VaultRotation.h"
@@ -34,9 +36,11 @@
 #include <QJsonArray>
 #include "src/controllers/chat/MessageController.h"
 
+using synapsys::network::AccountFiles;
+using synapsys::network::KeyRing;
+using synapsys::network::LocalVault;
 using synapsys::network::DmIdentityService;
 using synapsys::network::PrekeyService;
-using synapsys::network::LocalVault;
 using synapsys::network::VaultRotation;
 
 namespace synapsys::controller {
@@ -105,7 +109,7 @@ namespace {
 
             // A rotation still sealing again: what it has not reached yet,
             // the identity perhaps, opens under the key it names.
-            LocalVault::holdKeys(out.masterKey, out.oldKeys);
+            KeyRing::holdKeys(out.masterKey, out.oldKeys);
 
             // Backup codes once wrapped the master key; they open the code key on the server now.
             if (const int dropped = LocalVault::dropBackupCodeWraps(accountId); dropped > 0)
@@ -281,7 +285,7 @@ void DmIdentityController::onPasswordChangeSubmitted(const QString& oldSecret, c
         QFuture<void> replacing = replaceBefore;
         replacing.waitForFinished();
         {
-            QByteArray current = LocalVault::sealingKey(*key);
+            QByteArray current = KeyRing::sealingKey(*key);
             synapsys::crypto::wipeOwned(*key);
             *key = current;
         }
@@ -359,7 +363,7 @@ void DmIdentityController::replaceLocalKeys(const QString& storageSecret) {
             // The new wrap is made under this secret and the old ones go, so
             // it must be the password's: a mistyped one would lock the vault.
             QByteArray opened = LocalVault::openWithPassword(accountId, *secret);
-            const bool matches = !opened.isEmpty() && LocalVault::keyId(opened) == LocalVault::keyId(*key);
+            const bool matches = !opened.isEmpty() && KeyRing::keyId(opened) == KeyRing::keyId(*key);
             synapsys::crypto::wipeOwned(opened);
 
             // A password change never answered may have reached the server:
@@ -371,7 +375,7 @@ void DmIdentityController::replaceLocalKeys(const QString& storageSecret) {
 
                 // Held at once, not when the answer reaches the UI: a copy of
                 // the old key used meanwhile goes to the new one.
-                LocalVault::holdKeys(made.rotation.newKey, { *key });
+                KeyRing::holdKeys(made.rotation.newKey, { *key });
             }
         } catch (const std::exception& e) {
             qWarning() << "DM: could not replace the local keys:" << e.what();
@@ -402,7 +406,7 @@ void DmIdentityController::switchToKey(const QString& accountId, const QByteArra
 
     // Held first: from here on anything sealed under the old key, by a worker
     // still holding a copy of it too, goes under the new one.
-    LocalVault::holdKeys(newKey, oldKeys);
+    KeyRing::holdKeys(newKey, oldKeys);
     session_->replaceDmMasterKey(newKey);
 
     network::masterkeys::replace(oldKey, newKey);
@@ -698,7 +702,7 @@ void DmIdentityController::ensureDmIdentity(const QString& accountId, QString st
             if (openPending_ == 0 && session_->dmMasterKey() != opened.masterKey) {
                 QList<QByteArray> held = opened.oldKeys;
                 held.prepend(opened.masterKey);
-                LocalVault::dropKeys(held);
+                KeyRing::dropKeys(held);
                 synapsys::crypto::wipeOwned(held);
             }
             return;
@@ -1225,7 +1229,7 @@ bool DmIdentityController::startOver() {
     network::DmSessionStore::closeAll();
     clearLocalPrekeys();
     const QString keep = QStringLiteral("dm_device_%1.json").arg(accountId);
-    for (const QString& path : LocalVault::sealedFilesFor(accountId)) {
+    for (const QString& path : AccountFiles::sealedFilesFor(accountId)) {
         const QString name = QFileInfo(path).fileName();
         if (name == keep || !path.contains(accountId)) continue;
         QFile::remove(path);
@@ -1270,7 +1274,7 @@ bool DmIdentityController::reloadIdentityIfReplaced() {
 
     // Prekeys made for the identity this device had before are of no use under the new one.
     clearLocalPrekeys();
-    QFile::remove(QDir(LocalVault::dataDir()).filePath(QStringLiteral("dm_prekeys_%1.json").arg(accountId)));
+    QFile::remove(QDir(AccountFiles::dataDir()).filePath(QStringLiteral("dm_prekeys_%1.json").arg(accountId)));
     return true;
 }
 

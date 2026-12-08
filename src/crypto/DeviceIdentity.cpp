@@ -1,6 +1,7 @@
 #include "DeviceIdentity.h"
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
@@ -114,7 +115,7 @@ DeviceIdentity::FileState DeviceIdentity::read(const QString& accountId, const Q
 
     QByteArray plain;
     try {
-        plain = LocalVault::open(masterKey, LocalVault::readJson(path));
+        plain = SealedFiles::open(masterKey, SealedFiles::readJson(path));
     } catch (const std::exception& e) {
         qWarning() << "Device file could not be opened:" << e.what();
         return FileState::Unreadable;
@@ -202,11 +203,11 @@ bool DeviceIdentity::setName(const QString& accountId, const QByteArray& masterK
 
 void DeviceIdentity::remove(const QString& accountId) {
     const QString path = pathFor(accountId);
-    if (!path.isEmpty()) LocalVault::removeFile(path);
+    if (!path.isEmpty()) SealedFiles::removeFile(path);
 }
 
 QString DeviceIdentity::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_device_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_device_"), accountId);
 }
 
 bool DeviceIdentity::store(const QString& accountId, const QByteArray& masterKey, const Device& device) {
@@ -221,7 +222,7 @@ bool DeviceIdentity::store(const QString& accountId, const QByteArray& masterKey
     obj["signSecretKey"] = QString::fromLatin1(secretB64);
     sodium_memzero(secretB64.data(), static_cast<size_t>(secretB64.size()));
     try {
-        LocalVault::writeSealed(pathFor(accountId), masterKey, QJsonDocument(obj));
+        SealedFiles::writeSealed(pathFor(accountId), masterKey, QJsonDocument(obj));
     } catch (const std::exception& e) {
         qWarning() << "Device file could not be written:" << e.what();
         return false;

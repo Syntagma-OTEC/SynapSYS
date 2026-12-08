@@ -1,7 +1,8 @@
 #include "DeviceNames.h"
 
 #include "src/crypto/DeviceIdentity.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <QDebug>
 #include <QFile>
@@ -18,7 +19,7 @@ QMap<QString, DeviceNames::Entry> DeviceNames::load(const QString& accountId, co
 
     QJsonObject obj;
     try {
-        obj = LocalVault::readSealed(path, masterKey).object().value("devices").toObject();
+        obj = SealedFiles::readSealed(path, masterKey).object().value("devices").toObject();
     } catch (const std::exception& e) {
         qWarning() << "Device names could not be opened:" << e.what();
         return out;
@@ -47,7 +48,7 @@ bool DeviceNames::store(const QString& accountId, const QByteArray& masterKey, c
     }
 
     try {
-        LocalVault::writeSealed(path, masterKey, QJsonDocument(QJsonObject{ {"devices", devices} }));
+        SealedFiles::writeSealed(path, masterKey, QJsonDocument(QJsonObject{ {"devices", devices} }));
     } catch (const std::exception& e) {
         qWarning() << "Device names could not be written:" << e.what();
         return false;
@@ -81,11 +82,11 @@ void DeviceNames::keepOnly(const QString& accountId, const QByteArray& masterKey
 
 void DeviceNames::remove(const QString& accountId) {
     const QString path = pathFor(accountId);
-    if (!path.isEmpty()) LocalVault::removeFile(path);
+    if (!path.isEmpty()) SealedFiles::removeFile(path);
 }
 
 QString DeviceNames::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_device_names_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_device_names_"), accountId);
 }
 
 } // namespace synapsys::network

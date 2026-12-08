@@ -5,7 +5,7 @@
  */
 
 #include "SavedMessages.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include "src/model/Ids.h"
 #include "src/content/TextSanitize.h"
@@ -180,7 +180,7 @@ QJsonDocument SavedMessages::writePlain() const {
 }
 
 QString SavedMessages::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("saved_messages_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("saved_messages_"), accountId);
 }
 
 }

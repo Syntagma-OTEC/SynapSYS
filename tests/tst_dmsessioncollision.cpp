@@ -10,12 +10,12 @@
 #include <sodium.h>
 
 #include "src/store/dm/DmSessionStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/crypto/DmRatchet.h"
 
 using synapsys::crypto::DmRatchet;
 using synapsys::network::DmSessionStore;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 
 namespace {
     const QString kAccount = QStringLiteral("C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0");
@@ -114,7 +114,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_dmsessioncollision"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void exactlyOneSideKeepsItsInitiator() {

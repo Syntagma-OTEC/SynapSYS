@@ -1,9 +1,9 @@
 #include <QtTest>
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/store/ReadStateStore.h"
 
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 using synapsys::network::ReadStateStore;
 
 class TestReadStateStore : public QObject {
@@ -11,14 +11,14 @@ class TestReadStateStore : public QObject {
 
     const QString kAccount = QStringLiteral("0123456789ABCDEF0123456789ABCDEF");
 
-    QString path() const { return LocalVault::dataDir() + "/read_state_" + kAccount + ".json"; }
+    QString path() const { return AccountFiles::dataDir() + "/read_state_" + kAccount + ".json"; }
 
 private slots:
     void initTestCase() {
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_readstatestore"));
         QStandardPaths::setTestModeEnabled(true);
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() { QFile::remove(path()); }

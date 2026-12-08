@@ -6,7 +6,7 @@
 #include "src/ui/base/widgets/PasswordChecklist.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/base/PlainText.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/crypto/Bip39.h"
 
 #include <QButtonGroup>
@@ -190,7 +190,7 @@ void RecoveryForm::submit() {
 
     // Checked here, beside the field: the server would only refuse it, and
     // the id also names files on this machine once the account is back.
-    if (!synapsys::network::LocalVault::isAccountId(accountId)) {
+    if (!synapsys::network::AccountFiles::isAccountId(accountId)) {
         accountError_->setText(tr("errorMsg.invalidAccountId"));
         accountError_->show();
         account_->setFocus(Qt::OtherFocusReason);

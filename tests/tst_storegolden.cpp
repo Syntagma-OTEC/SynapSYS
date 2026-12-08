@@ -30,7 +30,8 @@
 #undef protected
 #undef private
 #include "src/model/PeerRef.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 using namespace synapsys::network;
 
@@ -65,11 +66,11 @@ class TestStoreGolden : public QObject {
     // Sealed as today's code seals it, opened and saved by the store under test: the plaintext comes back byte for byte.
     template <class Store, class Json> void roundTrip(Store& store, const QString& path, const Json& today) {
         QFile::remove(path);
-        LocalVault::writeJsonAtomically(path, LocalVault::seal(key_, QJsonDocument(today).toJson(QJsonDocument::Compact)));
+        SealedFiles::writeJsonAtomically(path, SealedFiles::seal(key_, QJsonDocument(today).toJson(QJsonDocument::Compact)));
         store.open(kAccount, key_);
         QVERIFY(store.isOpen());
         store.save();
-        const QByteArray saved = LocalVault::open(key_, LocalVault::readJson(path));
+        const QByteArray saved = SealedFiles::open(key_, SealedFiles::readJson(path));
         QCOMPARE(QString::fromUtf8(saved), QString::fromUtf8(QJsonDocument(today).toJson(QJsonDocument::Compact)));
         store.close();
         QFile::remove(path);
@@ -79,8 +80,8 @@ private slots:
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
         QStandardPaths::setTestModeEnabled(true);
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir().mkpath(AccountFiles::dataDir());
         key_ = QByteArray(32, '\0');
         randombytes_buf(key_.data(), static_cast<size_t>(key_.size()));
         QSettings().remove(QStringLiteral("announcements/notify"));
@@ -135,8 +136,8 @@ private slots:
 
     // The plain files kept before sign-in: read and written back byte for byte, and the owner's alone.
     void plainServerFiles() {
-        const QString pins = LocalVault::dataDir() + QStringLiteral("/golden_known_servers.json");
-        const QString saved = LocalVault::dataDir() + QStringLiteral("/golden_saved_servers.json");
+        const QString pins = AccountFiles::dataDir() + QStringLiteral("/golden_known_servers.json");
+        const QString saved = AccountFiles::dataDir() + QStringLiteral("/golden_saved_servers.json");
         const QByteArray pinsToday = QJsonDocument(QJsonObject{ { "srv1", QString::fromLatin1(QByteArray(32, '\x07').toBase64()) } })
                                          .toJson(QJsonDocument::Compact);
         const QJsonObject server{ { "id", "s1" }, { "name", "Home" }, { "host", "chat.example.org" }, { "port", 7777 },

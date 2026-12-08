@@ -10,6 +10,7 @@
 #include "src/vault/AccountKeys.h"
 #include "src/vault/CodeWraps.h"
 #include "src/crypto/DmIdentityService.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 #include "src/shared/LoginCredential.h"
 
@@ -19,6 +20,7 @@
 
 using synapsys::network::AccountKeys;
 using synapsys::network::DmIdentityService;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
 namespace CodeWraps = synapsys::network::CodeWraps;
 
@@ -69,7 +71,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_codewraps"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() { LocalVault::eraseAccount(kAccount); }

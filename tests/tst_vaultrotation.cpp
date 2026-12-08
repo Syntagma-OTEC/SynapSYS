@@ -18,13 +18,19 @@
 #include <functional>
 #include <sodium.h>
 
+#include "src/vault/AccountFiles.h"
+#include "src/vault/KeyRing.h"
 #include "src/vault/LocalVault.h"
+#include "src/vault/SealedFiles.h"
 #include "src/vault/VaultRotation.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/crypto/DmRatchet.h"
 
+using synapsys::network::AccountFiles;
+using synapsys::network::KeyRing;
 using synapsys::network::LocalVault;
+using synapsys::network::SealedFiles;
 using synapsys::network::VaultRotation;
 using synapsys::network::DmHistoryStore;
 using synapsys::network::DmSessionStore;
@@ -51,7 +57,7 @@ namespace {
         return synapsys::crypto::DmRatchet::initiator(randomKey(), spkPub);
     }
 
-    QString data(const QString& name) { return LocalVault::dataDir() + QLatin1Char('/') + name; }
+    QString data(const QString& name) { return AccountFiles::dataDir() + QLatin1Char('/') + name; }
 
     /** @brief Every envelope in a JSON value, by where it is. */
     void envelopes(const QJsonValue& v, const QString& at, QList<QPair<QString, QJsonObject>>& out) {
@@ -101,13 +107,13 @@ void TestVaultRotation::initTestCase() {
     QStandardPaths::setTestModeEnabled(true);
     QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
     QCoreApplication::setApplicationName(QStringLiteral("tst_vaultrotation"));
-    QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+    QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
 }
 
 void TestVaultRotation::init() {
     LocalVault::eraseAccount(kAccount);
     QFile::remove(data(QStringLiteral("notes_keys.json")));
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
     notebookKey_ = randomKey();
     otherAccountKey_ = randomKey();
 }
@@ -115,7 +121,7 @@ void TestVaultRotation::init() {
 void TestVaultRotation::cleanup() {
     VaultRotation::stop();
     DmHistoryStore::closeAll();
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
 }
 
 void TestVaultRotation::writeFiles(const QByteArray& key) {
@@ -129,48 +135,48 @@ void TestVaultRotation::writeFiles(const QByteArray& key) {
 
     // An envelope per entry, one of them nested, beside a field in the clear.
     QJsonObject nested;
-    nested["inner"] = LocalVault::seal(key, QByteArrayLiteral("second"));
+    nested["inner"] = SealedFiles::seal(key, QByteArrayLiteral("second"));
     QJsonObject saved;
     saved["clear"] = 5;
-    saved["items"] = QJsonArray{ LocalVault::seal(key, QByteArrayLiteral("first")), nested };
-    LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("saved_messages_"), kAccount), saved);
+    saved["items"] = QJsonArray{ SealedFiles::seal(key, QByteArrayLiteral("first")), nested };
+    SealedFiles::writeJsonAtomically(AccountFiles::accountFile(QStringLiteral("saved_messages_"), kAccount), saved);
 
     // From before key ids.
-    QJsonObject legacy = LocalVault::seal(key, QByteArrayLiteral("{}"));
+    QJsonObject legacy = SealedFiles::seal(key, QByteArrayLiteral("{}"));
     legacy.remove("kid");
-    LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("dm_unread_"), kAccount), legacy);
+    SealedFiles::writeJsonAtomically(AccountFiles::accountFile(QStringLiteral("dm_unread_"), kAccount), legacy);
 
     // Under a key that is not the account's: not this rotation's to touch.
-    LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("member_notes_"), kAccount),
-                                    LocalVault::seal(notebookKey_, QByteArrayLiteral("notebook")));
+    SealedFiles::writeJsonAtomically(AccountFiles::accountFile(QStringLiteral("member_notes_"), kAccount),
+                                    SealedFiles::seal(notebookKey_, QByteArrayLiteral("notebook")));
 
     // The GIF favourites' folder.
-    LocalVault::writeJsonAtomically(LocalVault::accountFolder(QStringLiteral("gifs"), kAccount) + QStringLiteral("/index.json"),
-                                    LocalVault::seal(key, QByteArrayLiteral("[]")));
+    SealedFiles::writeJsonAtomically(AccountFiles::accountFolder(QStringLiteral("gifs"), kAccount) + QStringLiteral("/index.json"),
+                                    SealedFiles::seal(key, QByteArrayLiteral("[]")));
 
     // The notes keyring, with another account's wrap beside this one's.
     QJsonObject wraps;
-    wraps[kAccount] = LocalVault::seal(key, notebookKey_);
-    wraps[kOther] = LocalVault::seal(otherAccountKey_, notebookKey_);
-    LocalVault::writeJsonAtomically(data(QStringLiteral("notes_keys.json")), QJsonObject{ { "version", 1 }, { "wraps", wraps } });
+    wraps[kAccount] = SealedFiles::seal(key, notebookKey_);
+    wraps[kOther] = SealedFiles::seal(otherAccountKey_, notebookKey_);
+    SealedFiles::writeJsonAtomically(data(QStringLiteral("notes_keys.json")), QJsonObject{ { "version", 1 }, { "wraps", wraps } });
 }
 
 void TestVaultRotation::verifyUnder(const QByteArray& newKey) {
     // Nothing held: each file opens under the new key alone, or not at all.
     DmHistoryStore::closeAll();
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
 
-    const QString newId = LocalVault::keyId(newKey);
-    const QString notebookId = LocalVault::keyId(notebookKey_);
-    const QString otherId = LocalVault::keyId(otherAccountKey_);
-    for (const QString& path : LocalVault::sealedFilesFor(kAccount)) {
+    const QString newId = KeyRing::keyId(newKey);
+    const QString notebookId = KeyRing::keyId(notebookKey_);
+    const QString otherId = KeyRing::keyId(otherAccountKey_);
+    for (const QString& path : AccountFiles::sealedFilesFor(kAccount)) {
         QList<QPair<QString, QJsonObject>> found;
-        envelopes(LocalVault::readJson(path), QString(), found);
+        envelopes(SealedFiles::readJson(path), QString(), found);
         for (const auto& [at, envelope] : found) {
             const QString kid = envelope["kid"].toString();
             if (kid == notebookId || kid == otherId) continue;
             QVERIFY2(kid == newId, qPrintable(path + at));
-            QVERIFY(!LocalVault::open(newKey, envelope).isNull());
+            QVERIFY(!SealedFiles::open(newKey, envelope).isNull());
         }
     }
 
@@ -180,12 +186,12 @@ void TestVaultRotation::verifyUnder(const QByteArray& newKey) {
     QCOMPARE(history.first().plaintext, QStringLiteral("kept across the rotation"));
 
     // Left as they were: the notebook's envelope, and the other account's wrap.
-    QCOMPARE(LocalVault::open(notebookKey_, LocalVault::readJson(LocalVault::accountFile(QStringLiteral("member_notes_"), kAccount))),
+    QCOMPARE(SealedFiles::open(notebookKey_, SealedFiles::readJson(AccountFiles::accountFile(QStringLiteral("member_notes_"), kAccount))),
              QByteArrayLiteral("notebook"));
-    const QJsonObject wraps = LocalVault::readJson(data(QStringLiteral("notes_keys.json")))["wraps"].toObject();
-    QCOMPARE(LocalVault::open(otherAccountKey_, wraps[kOther].toObject()), notebookKey_);
-    QCOMPARE(LocalVault::open(newKey, wraps[kAccount].toObject()), notebookKey_);
-    QCOMPARE(LocalVault::readJson(LocalVault::accountFile(QStringLiteral("saved_messages_"), kAccount))["clear"].toInt(), 5);
+    const QJsonObject wraps = SealedFiles::readJson(data(QStringLiteral("notes_keys.json")))["wraps"].toObject();
+    QCOMPARE(SealedFiles::open(otherAccountKey_, wraps[kOther].toObject()), notebookKey_);
+    QCOMPARE(SealedFiles::open(newKey, wraps[kAccount].toObject()), notebookKey_);
+    QCOMPARE(SealedFiles::readJson(AccountFiles::accountFile(QStringLiteral("saved_messages_"), kAccount))["clear"].toInt(), 5);
 
     DmHistoryStore::closeAll();
 }
@@ -197,7 +203,7 @@ void TestVaultRotation::everyFileIsSealedAgainAndTheOldKeyIsGone() {
     const auto made = LocalVault::beginRotation(kAccount, oldKey, kSecret2, true);
     const QList<QByteArray> oldKeys = LocalVault::oldKeysFor(kAccount, made.newKey);
     QCOMPARE(oldKeys, QList<QByteArray>{ oldKey });
-    LocalVault::holdKeys(made.newKey, oldKeys);
+    KeyRing::holdKeys(made.newKey, oldKeys);
 
     // Usable before anything is sealed again: the file names the old key.
     QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevice, made.newKey).ratchet.rootKey, ratchet_.rootKey);
@@ -216,18 +222,18 @@ void TestVaultRotation::anOldVaultCopyAndTheOldPasswordOpenNothingWrittenSince()
     writeFiles(oldKey);
 
     // Someone copies the vault and learns the password.
-    const QString vaultPath = LocalVault::accountFile(QStringLiteral("dm_vault_"), kAccount);
-    const QJsonObject copy = LocalVault::readJson(vaultPath);
+    const QString vaultPath = AccountFiles::accountFile(QStringLiteral("dm_vault_"), kAccount);
+    const QJsonObject copy = SealedFiles::readJson(vaultPath);
 
     const auto made = LocalVault::beginRotation(kAccount, oldKey, kSecret2, true);
-    LocalVault::holdKeys(made.newKey, { oldKey });
+    KeyRing::holdKeys(made.newKey, { oldKey });
     const std::atomic<bool> cancel{ false };
     QVERIFY(VaultRotation::resealAll(kAccount, made.newKey, { oldKey }, cancel));
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
 
     // The old copy and the old password open the old key, and that key opens
     // none of the files as they are now.
-    LocalVault::writeJsonAtomically(vaultPath, copy);
+    SealedFiles::writeJsonAtomically(vaultPath, copy);
     const auto opened = LocalVault::unlock(kAccount, kSecret, kServer);
     QCOMPARE(opened.reset, false);
     QCOMPARE(opened.masterKey, oldKey);
@@ -235,8 +241,8 @@ void TestVaultRotation::anOldVaultCopyAndTheOldPasswordOpenNothingWrittenSince()
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmSessionStore::load(kAccount, kPeer, kDevice, oldKey));
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmHistoryStore::load(kAccount, kPeer, oldKey));
-    const QJsonObject wraps = LocalVault::readJson(data(QStringLiteral("notes_keys.json")))["wraps"].toObject();
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(oldKey, wraps[kAccount].toObject()));
+    const QJsonObject wraps = SealedFiles::readJson(data(QStringLiteral("notes_keys.json")))["wraps"].toObject();
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, SealedFiles::open(oldKey, wraps[kAccount].toObject()));
 }
 
 void TestVaultRotation::aKillAtAnyFileGoesOnAtTheNextSignIn() {
@@ -244,24 +250,24 @@ void TestVaultRotation::aKillAtAnyFileGoesOnAtTheNextSignIn() {
     for (int sealedBeforeKill = 0;; ++sealedBeforeKill) {
         LocalVault::eraseAccount(kAccount);
         QFile::remove(data(QStringLiteral("notes_keys.json")));
-        LocalVault::forgetKeys();
+        KeyRing::forgetKeys();
 
         const QByteArray oldKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
         writeFiles(oldKey);
         const auto made = LocalVault::beginRotation(kAccount, oldKey, kSecret2, true);
 
-        const QStringList files = LocalVault::sealedFilesFor(kAccount);
+        const QStringList files = AccountFiles::sealedFilesFor(kAccount);
         for (int i = 0; i < sealedBeforeKill && i < files.size(); ++i)
-            LocalVault::resealFile(files.at(i), made.newKey, { oldKey });
+            SealedFiles::resealFile(files.at(i), made.newKey, { oldKey });
 
         // The process is gone, and with it every key it held.
         DmHistoryStore::closeAll();
-        LocalVault::forgetKeys();
+        KeyRing::forgetKeys();
 
         const auto opened = LocalVault::unlock(kAccount, kSecret2, kServer);
         QCOMPARE(opened.masterKey, made.newKey);
         QCOMPARE(opened.oldKeys, QList<QByteArray>{ oldKey });
-        LocalVault::holdKeys(opened.masterKey, opened.oldKeys);
+        KeyRing::holdKeys(opened.masterKey, opened.oldKeys);
 
         const std::atomic<bool> cancel{ false };
         QVERIFY(VaultRotation::resealAll(kAccount, opened.masterKey, opened.oldKeys, cancel));
@@ -277,7 +283,7 @@ void TestVaultRotation::aStaleCopyOfTheOldKeyWritesUnderTheNewOne() {
     writeFiles(oldKey);
 
     const auto made = LocalVault::beginRotation(kAccount, oldKey, kSecret2, true);
-    LocalVault::holdKeys(made.newKey, { oldKey });
+    KeyRing::holdKeys(made.newKey, { oldKey });
     const std::atomic<bool> cancel{ false };
     QVERIFY(VaultRotation::resealAll(kAccount, made.newKey, { oldKey }, cancel));
 
@@ -286,8 +292,8 @@ void TestVaultRotation::aStaleCopyOfTheOldKeyWritesUnderTheNewOne() {
     ratchet_ = freshRatchetState();
     DmSessionStore::store(kAccount, kPeer, kDevice, oldKey, ratchet_);
     DmSessionStore::closeAll();
-    QCOMPARE(LocalVault::readJson(LocalVault::deviceFile(QStringLiteral("dm_session_"), kAccount, kPeer, kDevice))["kid"].toString(),
-             LocalVault::keyId(made.newKey));
+    QCOMPARE(SealedFiles::readJson(AccountFiles::deviceFile(QStringLiteral("dm_session_"), kAccount, kPeer, kDevice))["kid"].toString(),
+             KeyRing::keyId(made.newKey));
     verifyUnder(made.newKey);
 }
 
@@ -306,7 +312,7 @@ void TestVaultRotation::theBackgroundRunEndsTheRotation() {
     const QByteArray oldKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
     writeFiles(oldKey);
     const auto made = LocalVault::beginRotation(kAccount, oldKey, kSecret2, true);
-    LocalVault::holdKeys(made.newKey, { oldKey });
+    KeyRing::holdKeys(made.newKey, { oldKey });
 
     // Stopped at once, then started again: the second run finishes it.
     VaultRotation::start(kAccount, made.newKey, { oldKey });

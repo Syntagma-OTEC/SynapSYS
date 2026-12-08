@@ -2,7 +2,8 @@
 
 #include <QDateTime>
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <QDir>
 #include <sodium.h>
@@ -119,12 +120,12 @@ namespace {
         }
         QByteArray plain = QJsonDocument(plainObj).toJson(QJsonDocument::Compact);
 
-        QJsonObject obj = LocalVault::seal(masterKey, plain);
+        QJsonObject obj = SealedFiles::seal(masterKey, plain);
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
         obj["v"] = DmSessionStore::kFormatVersion;
 
-        LocalVault::writeJsonAtomically(path, obj);
+        SealedFiles::writeJsonAtomically(path, obj);
     }
 
     /** @brief Hands the newest state of a file to the writer thread. */
@@ -239,11 +240,11 @@ DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const 
     }
     writer().waitForDone();
 
-    const QJsonObject obj = LocalVault::readJson(path);
+    const QJsonObject obj = SealedFiles::readJson(path);
     if (obj.value("v").toInt() < kFormatVersion)
         throw std::runtime_error("DM session file is from before linked devices");
 
-    QByteArray plain = LocalVault::open(masterKey, obj);
+    QByteArray plain = SealedFiles::open(masterKey, obj);
     QJsonObject plainObj = QJsonDocument::fromJson(plain).object();
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
@@ -418,7 +419,7 @@ void DmSessionStore::remove(const QString& ownAccountId, const QString& peerUser
         wipeOpen(*it);
         opened().erase(it);
     }
-    LocalVault::removeFile(path);
+    SealedFiles::removeFile(path);
 }
 
 void DmSessionStore::removeAll(const QString& ownAccountId, const QString& peerUserId) {
@@ -431,7 +432,7 @@ void DmSessionStore::removeAll(const QString& ownAccountId, const QString& peerU
 
 namespace {
     QString pendingFirstPath(const QString& ownAccountId, const QString& peerUserId) {
-        return LocalVault::accountFile(QStringLiteral("dm_first_"), ownAccountId, peerUserId);
+        return AccountFiles::accountFile(QStringLiteral("dm_first_"), ownAccountId, peerUserId);
     }
 }
 
@@ -451,10 +452,10 @@ void DmSessionStore::storePendingFirst(const QString& ownAccountId, const QStrin
     if (sent) root["sent"] = true;
     if (quiet) root["quiet"] = true;
     QByteArray plain = QJsonDocument(root).toJson(QJsonDocument::Compact);
-    QJsonObject obj = LocalVault::seal(masterKey, plain);
+    QJsonObject obj = SealedFiles::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
     obj["v"] = 1;
-    LocalVault::writeJsonAtomically(path, obj);
+    SealedFiles::writeJsonAtomically(path, obj);
 }
 
 QList<DmSessionStore::FirstPart> DmSessionStore::loadPendingFirst(const QString& ownAccountId, const QString& peerUserId,
@@ -465,8 +466,8 @@ QList<DmSessionStore::FirstPart> DmSessionStore::loadPendingFirst(const QString&
     const QString path = pendingFirstPath(ownAccountId, peerUserId);
     if (path.isEmpty() || !QFile::exists(path)) return out;
     try {
-        const QJsonObject envelope = LocalVault::readJson(path);
-        QByteArray plain = LocalVault::open(masterKey, envelope);
+        const QJsonObject envelope = SealedFiles::readJson(path);
+        QByteArray plain = SealedFiles::open(masterKey, envelope);
         const QJsonObject root = QJsonDocument::fromJson(plain).object();
         const QJsonArray parts = root.value("parts").toArray();
         if (sent) *sent = root.value("sent").toBool(false);
@@ -502,7 +503,7 @@ bool DmSessionStore::pendingFirstExists(const QString& ownAccountId, const QStri
 
 void DmSessionStore::removePendingFirst(const QString& ownAccountId, const QString& peerUserId) {
     const QString path = pendingFirstPath(ownAccountId, peerUserId);
-    if (!path.isEmpty() && QFile::exists(path)) LocalVault::removeFile(path);
+    if (!path.isEmpty() && QFile::exists(path)) SealedFiles::removeFile(path);
 }
 
 // --- Paths ---
@@ -521,13 +522,13 @@ namespace {
     /** @brief Every (peer, device) with a session file of the account. */
     QList<QPair<QString, QString>> sessionFiles(const QString& ownAccountId, const QString& onlyPeer) {
         QList<QPair<QString, QString>> out;
-        if (!LocalVault::isAccountId(ownAccountId)) return out;
-        if (!onlyPeer.isNull() && !LocalVault::isPeerId(onlyPeer)) return out;
+        if (!AccountFiles::isAccountId(ownAccountId)) return out;
+        if (!onlyPeer.isNull() && !AccountFiles::isPeerId(onlyPeer)) return out;
 
         const QString prefix = QStringLiteral("dm_session_") + ownAccountId + QLatin1Char('_')
                              + (onlyPeer.isNull() ? QString() : onlyPeer + QLatin1Char('_'));
         const QString base = QStringLiteral("dm_session_") + ownAccountId + QLatin1Char('_');
-        const QDir dir(LocalVault::dataDir());
+        const QDir dir(AccountFiles::dataDir());
 
         for (const QString& name : dir.entryList({ prefix + QStringLiteral("*.json") }, QDir::Files, QDir::Name)) {
             QString peer, device;
@@ -555,7 +556,7 @@ QStringList DmSessionStore::devices(const QString& ownAccountId, const QString& 
 }
 
 QString DmSessionStore::pathFor(const QString& ownAccountId, const QString& peerUserId, const QString& deviceId) {
-    return LocalVault::deviceFile(QStringLiteral("dm_session_"), ownAccountId, peerUserId, deviceId);
+    return AccountFiles::deviceFile(QStringLiteral("dm_session_"), ownAccountId, peerUserId, deviceId);
 }
 
 } // namespace synapsys::network

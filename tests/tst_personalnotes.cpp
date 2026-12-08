@@ -12,7 +12,8 @@
 
 #include <sodium.h>
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/store/PersonalNotes.h"
 #include "src/store/PersonalCalendar.h"
 #include "src/content/IcsExport.h"
@@ -25,7 +26,8 @@
 #include <QBuffer>
 
 using synapsys::network::DmHistoryStore;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
+using synapsys::network::SealedFiles;
 using synapsys::network::PersonalNotes;
 
 // The keyring, in memory, with a switch: a real one is never touched here.
@@ -69,7 +71,7 @@ namespace {
     }
 
     QStringList notesFiles() {
-        return QDir(LocalVault::dataDir()).entryList({ QStringLiteral("notes_*") }, QDir::Files);
+        return QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("notes_*") }, QDir::Files);
     }
 }
 
@@ -82,8 +84,8 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_personalnotes"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
     void init() {
@@ -91,7 +93,7 @@ private slots:
         PersonalNotes::instance().lock();
         Notes wipe;
         wipe.deleteAll();
-        for (const QString& f : notesFiles()) QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + f);
+        for (const QString& f : notesFiles()) QFile::remove(AccountFiles::dataDir() + QLatin1Char('/') + f);
         keyring().clear();
         keyringOn() = true;
     }
@@ -106,7 +108,7 @@ private slots:
 
         QString id;
         QCOMPARE(n.createNotebook(QStringLiteral("  big\u202e\nideas  "), &id), PersonalNotes::Result::Ok);
-        QVERIFY(LocalVault::isPeerId(id));
+        QVERIFY(AccountFiles::isPeerId(id));
         QCOMPARE(n.notebook(id)->name, QStringLiteral("big ideas"));
         QCOMPARE(n.createNotebook(QStringLiteral("   ")), PersonalNotes::Result::NameInvalid);
         QCOMPARE(n.createNotebook(QString(PersonalNotes::kMaxNameChars + 1, QLatin1Char('n'))), PersonalNotes::Result::NameInvalid);
@@ -166,7 +168,7 @@ private slots:
 
         // Nothing readable on disk: not the words, not the notebook's name.
         for (const QString& f : notesFiles()) {
-            QFile file(LocalVault::dataDir() + QLatin1Char('/') + f);
+            QFile file(AccountFiles::dataDir() + QLatin1Char('/') + f);
             QVERIFY(file.open(QIODevice::ReadOnly));
             const QByteArray bytes = file.readAll();
             QVERIFY2(!bytes.contains("private sentence") && !bytes.contains("secret plans"), qPrintable(f));
@@ -535,9 +537,9 @@ private slots:
         file.close();
         QVERIFY(notes.unlock(kA, key('a')));
         QVERIFY(calendar.events().isEmpty());
-        const QStringList aside = QDir(LocalVault::dataDir()).entryList({ QStringLiteral("calendar.json.broken-*") }, QDir::Files);
+        const QStringList aside = QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("calendar.json.broken-*") }, QDir::Files);
         QCOMPARE(aside.size(), 1);
-        QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + aside.first());
+        QFile::remove(AccountFiles::dataDir() + QLatin1Char('/') + aside.first());
     }
 
     void yearlyComesOnItsDayOnly() {
@@ -690,9 +692,9 @@ private slots:
         DmHistoryStore::closeAll();
 
         // Sealed under some other key now: as a file from another install, or a key gone wrong.
-        const QString path = LocalVault::dataDir() + QStringLiteral("/notes_") + QLatin1String(PersonalNotes::kNotesOwner) + QLatin1Char('_') + id + QStringLiteral(".json");
+        const QString path = AccountFiles::dataDir() + QStringLiteral("/notes_") + QLatin1String(PersonalNotes::kNotesOwner) + QLatin1Char('_') + id + QStringLiteral(".json");
         QVERIFY(QFile::exists(path));
-        LocalVault::writeJsonAtomically(path, LocalVault::seal(key('z'), QByteArrayLiteral("[]")));
+        SealedFiles::writeJsonAtomically(path, SealedFiles::seal(key('z'), QByteArrayLiteral("[]")));
         QFile f(path);
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray before = f.readAll();
@@ -725,7 +727,7 @@ private slots:
         QCOMPARE(notes.addNote(second, QStringLiteral("c")), PersonalNotes::Result::Ok);
         notes.lock();
 
-        QFile index(LocalVault::dataDir() + QStringLiteral("/notes_index.json"));
+        QFile index(AccountFiles::dataDir() + QStringLiteral("/notes_index.json"));
         QVERIFY(index.open(QIODevice::WriteOnly));
         index.write("{ not json");
         index.close();
@@ -738,26 +740,26 @@ private slots:
             found += n.name.startsWith(QStringLiteral("label.recoveredNotebook")) || n.name.startsWith(QStringLiteral("Recovered")) ? 1 : 0;
         }
         QCOMPARE(found, 2);
-        QCOMPARE(QDir(LocalVault::dataDir()).entryList({ QStringLiteral("notes_index.json.broken-*") }, QDir::Files).size(), 1);
+        QCOMPARE(QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("notes_index.json.broken-*") }, QDir::Files).size(), 1);
         QCOMPARE(notes.notes(second).size(), 2);
 
         // A sealed index no key opens is kept as it is, and the notes stay locked.
         notes.lock();
         keyring().clear();
-        LocalVault::writeJsonAtomically(index.fileName(), LocalVault::seal(key('q'), QByteArrayLiteral("{}")));
-        QFile wraps(LocalVault::dataDir() + QStringLiteral("/notes_keys.json"));
+        SealedFiles::writeJsonAtomically(index.fileName(), SealedFiles::seal(key('q'), QByteArrayLiteral("{}")));
+        QFile wraps(AccountFiles::dataDir() + QStringLiteral("/notes_keys.json"));
         wraps.remove();
         QVERIFY(!notes.unlock(kA, key('a')));
         QVERIFY(QFile::exists(index.fileName()));
-        for (const QString& name : QDir(LocalVault::dataDir()).entryList({ QStringLiteral("notes_index.json.broken-*") }, QDir::Files))
-            QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + name);
+        for (const QString& name : QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("notes_index.json.broken-*") }, QDir::Files))
+            QFile::remove(AccountFiles::dataDir() + QLatin1Char('/') + name);
     }
 
     // 16f audit: the notes' owner is no account a server can hand out.
     void theNotesOwnerIsNoAccount() {
-        QVERIFY(!LocalVault::isAccountId(QLatin1String(PersonalNotes::kNotesOwner)));
-        QVERIFY(LocalVault::isAccountId(kA));
-        QVERIFY(LocalVault::accountFile(QStringLiteral("dm_history_"), QLatin1String(PersonalNotes::kNotesOwner), QStringLiteral("1")).isEmpty());
+        QVERIFY(!AccountFiles::isAccountId(QLatin1String(PersonalNotes::kNotesOwner)));
+        QVERIFY(AccountFiles::isAccountId(kA));
+        QVERIFY(AccountFiles::accountFile(QStringLiteral("dm_history_"), QLatin1String(PersonalNotes::kNotesOwner), QStringLiteral("1")).isEmpty());
     }
 
     // 16f audit: a source's picture is a small PNG, by what its header claims.

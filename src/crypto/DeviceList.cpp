@@ -1,7 +1,6 @@
 #include "DeviceList.h"
 
 #include "src/store/dm/DmPeerIdentityStore.h"
-#include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
 #include "src/model/Ids.h"
 #include "src/shared/SecureProtocol.h"

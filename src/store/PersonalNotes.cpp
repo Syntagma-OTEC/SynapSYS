@@ -5,7 +5,8 @@
  */
 
 #include "PersonalNotes.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/platform/AppPaths.h"
 #include "src/platform/CredentialStore.h"
 #include "src/content/TextSanitize.h"
@@ -66,13 +67,13 @@ PersonalNotes& PersonalNotes::instance() {
 
 PersonalNotes::PersonalNotes(QObject* parent) : QObject(parent) {}
 
-QString PersonalNotes::indexPath() { return LocalVault::dataDir() + QStringLiteral("/notes_index.json"); }
-QString PersonalNotes::keysPath() { return LocalVault::dataDir() + QStringLiteral("/notes_keys.json"); }
+QString PersonalNotes::indexPath() { return AccountFiles::dataDir() + QStringLiteral("/notes_index.json"); }
+QString PersonalNotes::keysPath() { return AccountFiles::dataDir() + QStringLiteral("/notes_keys.json"); }
 
 bool PersonalNotes::unlock(const QString& accountId, const QByteArray& masterKey) {
-    if (masterKey.size() != kKeyBytes || !LocalVault::isAccountId(accountId)) return isOpen();
+    if (masterKey.size() != kKeyBytes || !AccountFiles::isAccountId(accountId)) return isOpen();
 
-    QJsonObject keys = LocalVault::readJson(keysPath());
+    QJsonObject keys = SealedFiles::readJson(keysPath());
     QJsonObject wraps = keys.value("wraps").toObject();
 
     // What this run opened, then the keyring, then this account's own wrap: the first that opens the index,
@@ -87,18 +88,18 @@ bool PersonalNotes::unlock(const QString& accountId, const QByteArray& masterKey
     if (wraps.contains(accountId)) {
         QByteArray wrapped;
         try {
-            wrapped = LocalVault::open(masterKey, wraps.value(accountId).toObject());
+            wrapped = SealedFiles::open(masterKey, wraps.value(accountId).toObject());
         } catch (const std::exception&) {
             wrapped.clear();
         }
         if (wrapped.size() == kKeyBytes) candidates.append(wrapped);
     }
 
-    const QJsonObject index = LocalVault::readJson(indexPath());
+    const QJsonObject index = SealedFiles::readJson(indexPath());
     auto opensIndex = [&index](const QByteArray& candidate) {
         if (index.isEmpty()) return true;
         try {
-            QByteArray plain = LocalVault::open(candidate, index);
+            QByteArray plain = SealedFiles::open(candidate, index);
             sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
             return true;
         } catch (const std::exception&) {
@@ -138,11 +139,11 @@ bool PersonalNotes::unlock(const QString& accountId, const QByteArray& masterKey
     // This account opens them from now on, whatever becomes of the keyring. Not written: they open for this run,
     // and the wrap is tried again at the next sign-in.
     if (!wraps.contains(accountId)) {
-        wraps.insert(accountId, LocalVault::seal(masterKey, key));
+        wraps.insert(accountId, SealedFiles::seal(masterKey, key));
         keys.insert("version", 1);
         keys.insert("wraps", wraps);
         try {
-            LocalVault::writeJsonAtomically(keysPath(), keys);
+            SealedFiles::writeJsonAtomically(keysPath(), keys);
         } catch (const std::exception& e) {
             qWarning() << "The notes key could not be kept for this account:" << e.what();
             emit writeFailed();
@@ -481,17 +482,17 @@ void PersonalNotes::deleteAll() {
     // on disk, listed or not; then the index, the wraps and the keyring's copy of the key.
     for (const Notebook& n : std::as_const(notebooks_)) DmHistoryStore::remove(QLatin1String(kNotesOwner), n.id);
     const QString prefix = QStringLiteral("notes_%1_").arg(QLatin1String(kNotesOwner));
-    for (const QString& name : QDir(LocalVault::dataDir()).entryList({ prefix + QStringLiteral("*.json") }, QDir::Files)) {
+    for (const QString& name : QDir(AccountFiles::dataDir()).entryList({ prefix + QStringLiteral("*.json") }, QDir::Files)) {
         const QString id = name.mid(prefix.size()).chopped(5);
-        if (LocalVault::isPeerId(id)) DmHistoryStore::remove(QLatin1String(kNotesOwner), id);
+        if (AccountFiles::isPeerId(id)) DmHistoryStore::remove(QLatin1String(kNotesOwner), id);
     }
     QFile::remove(indexPath());
     QFile::remove(keysPath());
     // My calendar is sealed under the same key: it goes with it (PersonalCalendar::path()), and any copy set aside.
     // So do index copies set aside, unreadable without the key that goes now.
-    for (const QString& name : QDir(LocalVault::dataDir()).entryList({ QStringLiteral("calendar.json*"), QStringLiteral("notes_index.json.broken-*") },
+    for (const QString& name : QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("calendar.json*"), QStringLiteral("notes_index.json.broken-*") },
                                                                       QDir::Files))
-        QFile::remove(LocalVault::dataDir() + QLatin1Char('/') + name);
+        QFile::remove(AccountFiles::dataDir() + QLatin1Char('/') + name);
     QDir(utils::noteFilesDir()).removeRecursively();
     if (utils::CredentialStore::available()) utils::CredentialStore::remove(kKeyringKey);
 
@@ -506,13 +507,13 @@ void PersonalNotes::deleteAll() {
 
 QJsonObject PersonalNotes::seal(const QByteArray& plain) const {
     if (!isOpen()) return {};
-    return LocalVault::seal(key_, plain);
+    return SealedFiles::seal(key_, plain);
 }
 
 QByteArray PersonalNotes::open(const QJsonObject& sealed) const {
     if (!isOpen() || sealed.isEmpty()) return {};
     try {
-        return LocalVault::open(key_, sealed);
+        return SealedFiles::open(key_, sealed);
     } catch (const std::exception&) {
         return {};
     }
@@ -539,7 +540,7 @@ void PersonalNotes::touch(const QString& notebookId, int countDelta) {
 
 void PersonalNotes::loadIndex() {
     notebooks_.clear();
-    const QJsonObject envelope = LocalVault::readJson(indexPath());
+    const QJsonObject envelope = SealedFiles::readJson(indexPath());
     if (envelope.isEmpty() && !QFile::exists(indexPath())) return;
 
     // One that does not read is not written over: set aside, and the notebooks it named found again on disk.
@@ -548,7 +549,7 @@ void PersonalNotes::loadIndex() {
     bool read = !envelope.isEmpty();
     if (read) {
         try {
-            plain = LocalVault::open(key_, envelope);
+            plain = SealedFiles::open(key_, envelope);
         } catch (const std::exception& e) {
             qWarning() << "The notebook index could not be read:" << e.what();
             read = false;
@@ -572,7 +573,7 @@ void PersonalNotes::loadIndex() {
         n.name = oneLine(o.value("name").toString()).left(kMaxNameChars);
         n.count = std::clamp(o.value("count").toInt(), 0, kMaxNotes);
         n.lastMs = o.value("lastMs").toInteger();
-        if (!LocalVault::isPeerId(n.id) || n.name.isEmpty() || find(n.id)) continue;
+        if (!AccountFiles::isPeerId(n.id) || n.name.isEmpty() || find(n.id)) continue;
         notebooks_.append(n);
     }
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
@@ -581,10 +582,10 @@ void PersonalNotes::loadIndex() {
 void PersonalNotes::recoverNotebooks() {
     const QString prefix = QStringLiteral("notes_%1_").arg(QLatin1String(kNotesOwner));
     int found = 0;
-    for (const QString& name : QDir(LocalVault::dataDir()).entryList({ prefix + QStringLiteral("*.json") }, QDir::Files, QDir::Name)) {
+    for (const QString& name : QDir(AccountFiles::dataDir()).entryList({ prefix + QStringLiteral("*.json") }, QDir::Files, QDir::Name)) {
         if (notebooks_.size() >= kMaxNotebooks) break;
         const QString id = name.mid(prefix.size()).chopped(5);
-        if (!LocalVault::isPeerId(id) || find(id)) continue;
+        if (!AccountFiles::isPeerId(id) || find(id)) continue;
 
         // Only what opens under this key: the rest stay on disk as they are.
         QVector<DmHistoryStore::MessageRecord> records;
@@ -613,12 +614,12 @@ void PersonalNotes::saveIndex() {
     for (const Notebook& n : notebooks_)
         list.append(QJsonObject{ {"id", n.id}, {"name", n.name}, {"count", n.count}, {"lastMs", n.lastMs} });
     const QByteArray plain = QJsonDocument(QJsonObject{ {"version", 1}, {"notebooks", list} }).toJson(QJsonDocument::Compact);
-    QJsonObject envelope = LocalVault::seal(key_, plain);
+    QJsonObject envelope = SealedFiles::seal(key_, plain);
     envelope.insert("version", 1);
 
     // A disk that is full or held by another program: kept in memory, written with the next change.
     try {
-        LocalVault::writeJsonAtomically(indexPath(), envelope);
+        SealedFiles::writeJsonAtomically(indexPath(), envelope);
     } catch (const std::exception& e) {
         qWarning() << "The notebook index could not be written:" << e.what();
         emit writeFailed();

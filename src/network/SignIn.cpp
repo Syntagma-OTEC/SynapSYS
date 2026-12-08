@@ -11,6 +11,7 @@
 #include "src/prefs/LoginHints.h"
 #include "src/shared/LoginCredential.h"
 #include "src/store/KnownAccounts.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 
 #include <QDebug>
@@ -493,7 +494,7 @@ bool SignIn::acceptLoginAccount(const QJsonObject& login) {
     // left out, or sent as a number, would skip it, and a fresh vault and DM
     // identity would follow without a word. So would an account id in
     // another letter case, which names other files on a case-sensitive disk.
-    if (!LocalVault::isAccountId(accountId) || !synapsys::model::ids::isUserId(userId) || username.trimmed().isEmpty())
+    if (!AccountFiles::isAccountId(accountId) || !synapsys::model::ids::isUserId(userId) || username.trimmed().isEmpty())
         return refuseLoginAccount(QStringLiteral("BAD_ACCOUNT_ID"));
 
     const QString tag = LocalVault::serverTag(socket_.currentServerIdentityKey());
@@ -536,7 +537,7 @@ bool SignIn::acceptRegisteredAccount(const QByteArray& plain) {
         return false;
     };
 
-    if (!LocalVault::isAccountId(accountId) || !synapsys::model::ids::isUserId(userId) || username.trimmed().isEmpty())
+    if (!AccountFiles::isAccountId(accountId) || !synapsys::model::ids::isUserId(userId) || username.trimmed().isEmpty())
         return refuse(QStringLiteral("BAD_ACCOUNT_ID"));
 
     // A new account is new: an id this device keeps a vault or a record for

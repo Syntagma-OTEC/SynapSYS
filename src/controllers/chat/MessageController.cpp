@@ -2,7 +2,7 @@
 
 #include <QApplication>
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/store/BlockedUsers.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
@@ -501,7 +501,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
             // that is not shaped like an id is a server not to log in to.
             // Nor is one that names the account in a way no server may.
             if (!user.username().isEmpty()
-                && (!usernameFits || !synapsys::network::LocalVault::isAccountId(user.accountId()))) {
+                && (!usernameFits || !synapsys::network::AccountFiles::isAccountId(user.accountId()))) {
                 emit loginFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
                 return;
             }
@@ -580,7 +580,7 @@ void MessageController::handleRegisterResponse(const QJsonObject& obj) {
             User user = User::fromJsonObject(userObj);
             const QString givenId = obj["accountId"].toString();
             if (!user.username().isEmpty()
-                && (!usernameFits || !synapsys::network::LocalVault::isAccountId(givenId) || user.accountId() != givenId)) {
+                && (!usernameFits || !synapsys::network::AccountFiles::isAccountId(givenId) || user.accountId() != givenId)) {
                 emit registerFailed(getErrorMessage(QStringLiteral("BAD_ACCOUNT_ID")));
                 return;
             }

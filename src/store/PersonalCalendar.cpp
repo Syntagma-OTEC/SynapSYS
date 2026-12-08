@@ -5,7 +5,8 @@
  */
 
 #include "PersonalCalendar.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "PersonalNotes.h"
 #include "src/model/Lists.h"
 #include "src/content/TextSanitize.h"
@@ -130,7 +131,7 @@ PersonalCalendar& PersonalCalendar::instance() {
 }
 
 QString PersonalCalendar::path() {
-    return LocalVault::dataDir() + QStringLiteral("/calendar.json");
+    return AccountFiles::dataDir() + QStringLiteral("/calendar.json");
 }
 
 const PersonalCalendar::Event* PersonalCalendar::event(const QString& id) const {
@@ -441,7 +442,7 @@ void PersonalCalendar::flush() {
 
     // A disk that is full or a file held by another program: kept in memory, and tried again in a while.
     try {
-        LocalVault::writeJsonAtomically(path(), QJsonObject{ { "version", kVersion }, { "sealed", sealed } });
+        SealedFiles::writeJsonAtomically(path(), QJsonObject{ { "version", kVersion }, { "sealed", sealed } });
     } catch (const std::exception& e) {
         qWarning() << "My calendar could not be written:" << e.what();
         save_->start(kRetryMs);
@@ -454,7 +455,7 @@ void PersonalCalendar::load() {
     remindedUntil_ = 0;
     open_ = true;
 
-    const QJsonObject file = LocalVault::readJson(path());
+    const QJsonObject file = SealedFiles::readJson(path());
     if (!file.isEmpty()) {
         QByteArray plain = PersonalNotes::instance().open(file.value("sealed").toObject());
         const QJsonObject read = QJsonDocument::fromJson(plain).object();

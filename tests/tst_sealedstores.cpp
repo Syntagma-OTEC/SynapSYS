@@ -20,7 +20,8 @@
 #include "src/store/SavedMessages.h"
 #undef protected
 #include "src/store/SealedAccountStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/vault/MasterKeyHolders.h"
 
 using namespace synapsys::network;
@@ -59,8 +60,8 @@ private slots:
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
         QStandardPaths::setTestModeEnabled(true);
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir().mkpath(AccountFiles::dataDir());
         for (const QString& path : paths(kFirst) + paths(kSecond)) QFile::remove(path);
     }
 
@@ -73,8 +74,8 @@ private slots:
         SealedStores::closeAll();
 
         for (const QString& path : paths(kFirst)) {
-            QVERIFY2(LocalVault::openedCopy(path, newKey).has_value(), qPrintable(path + QStringLiteral(" does not open under the new key")));
-            QVERIFY2(!LocalVault::openedCopy(path, oldKey).has_value(), qPrintable(path + QStringLiteral(" still opens under the old key")));
+            QVERIFY2(SealedFiles::openedCopy(path, newKey).has_value(), qPrintable(path + QStringLiteral(" does not open under the new key")));
+            QVERIFY2(!SealedFiles::openedCopy(path, oldKey).has_value(), qPrintable(path + QStringLiteral(" still opens under the old key")));
         }
     }
 

@@ -29,7 +29,7 @@
  *. Identity and account keys are required: the writer
  * fails without them and the reader refuses the end record unless both
  * came. Store items are
- * opened copies (LocalVault::openedCopy): every envelope opened, so the
+ * opened copies (SealedFiles::openedCopy): every envelope opened, so the
  * receiver seals them under its own master key (writeStore()).
  *
  * Never exported: dm_prekeys_, dm_session_, dm_vault_, dm_device_ (each
@@ -99,7 +99,7 @@ namespace synapsys::network {
         /** @brief One file to send. */
         struct Entry {
             Kind kind = Kind::Store;
-            QString name;          ///< Path relative to LocalVault::dataDir(), as kindOf() accepts it.
+            QString name;          ///< Path relative to AccountFiles::dataDir(), as kindOf() accepts it.
             qint64 sizeHint = 0;   ///< On-disk size, for progress only.
         };
 

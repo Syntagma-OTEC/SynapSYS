@@ -27,10 +27,14 @@
 #include "src/store/SealedAccountStore.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/sync/LinkTransfer.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
+#include "src/vault/SealedFiles.h"
 
 using synapsys::network::LinkTransfer;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
+using synapsys::network::SealedFiles;
 using Kind = LinkTransfer::Kind;
 using Status = LinkTransfer::Reader::Status;
 
@@ -47,17 +51,17 @@ namespace {
         return k;
     }
 
-    QString path(const QString& name) { return LocalVault::dataDir() + QLatin1Char('/') + name; }
+    QString path(const QString& name) { return AccountFiles::dataDir() + QLatin1Char('/') + name; }
 
     void writeSealed(const QString& name, const QByteArray& key, const QByteArray& plain, const QJsonObject& extra = {}) {
-        QJsonObject obj = LocalVault::seal(key, plain);
+        QJsonObject obj = SealedFiles::seal(key, plain);
         for (auto it = extra.begin(); it != extra.end(); ++it) obj.insert(it.key(), it.value());
         QDir().mkpath(QFileInfo(path(name)).absolutePath());
-        LocalVault::writeJsonAtomically(path(name), obj);
+        SealedFiles::writeJsonAtomically(path(name), obj);
     }
 
     QByteArray openFile(const QString& name, const QByteArray& key) {
-        return LocalVault::open(key, LocalVault::readJson(path(name)));
+        return SealedFiles::open(key, SealedFiles::readJson(path(name)));
     }
 
     LinkTransfer::Header header(const QString& account = kAccount) { return { account, kUser, kTag, {}, {} }; }
@@ -145,13 +149,13 @@ class TestLinkTransfer : public QObject {
         for (int i = 0; i < 6; ++i) {
             QJsonObject m;
             m["id"] = i;
-            m["sealed"] = LocalVault::seal(oldKey_, randomBytes(64 * 1024).toHex());
+            m["sealed"] = SealedFiles::seal(oldKey_, randomBytes(64 * 1024).toHex());
             messages.append(m);
         }
         QJsonObject history;
         history["v"] = 3;
         history["messages"] = messages;
-        LocalVault::writeJsonAtomically(path(QStringLiteral("dm_history_%1_7.json").arg(kAccount)), history);
+        SealedFiles::writeJsonAtomically(path(QStringLiteral("dm_history_%1_7.json").arg(kAccount)), history);
 
         writeSealed(QStringLiteral("gifs/%1/index.json").arg(kAccount), oldKey_, R"([{"hash":"h"}])");
         writeSealed(QStringLiteral("gifs/%1/%2.json").arg(kAccount, QString(64, QLatin1Char('a'))), oldKey_, randomBytes(3000));
@@ -184,13 +188,13 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_linktransfer"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {
         LocalVault::eraseAccount(kAccount);
         LocalVault::eraseAccount(kOther);
-        QDir(LocalVault::dataDir() + QStringLiteral("/gifs")).removeRecursively();
+        QDir(AccountFiles::dataDir() + QStringLiteral("/gifs")).removeRecursively();
         oldKey_ = randomBytes(32);
         isk_ = randomBytes(32);
         makeStores();
@@ -271,7 +275,7 @@ private slots:
         const QByteArray identityBefore = openFile(QStringLiteral("dm_identity_%1.json").arg(kAccount), oldKey_);
         const QByteArray gifBefore = openFile(QStringLiteral("gifs/%1/%2.json").arg(kAccount, QString(64, QLatin1Char('a'))), oldKey_);
         LocalVault::eraseAccount(kAccount);
-        QDir(LocalVault::dataDir() + QStringLiteral("/gifs")).removeRecursively();
+        QDir(AccountFiles::dataDir() + QStringLiteral("/gifs")).removeRecursively();
 
         for (const LinkTransfer::Item& item : items) {
             if (item.kind == Kind::Devices) continue;
@@ -282,12 +286,12 @@ private slots:
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, openFile(QStringLiteral("dm_identity_%1.json").arg(kAccount), oldKey_));
 
         // Fields beside a seal stay, nested envelopes are resealed too.
-        const QJsonObject conv = LocalVault::readJson(path(QStringLiteral("dm_conv_%1_7.json").arg(kAccount)));
+        const QJsonObject conv = SealedFiles::readJson(path(QStringLiteral("dm_conv_%1_7.json").arg(kAccount)));
         QCOMPARE(conv.value("v").toInt(), 1);
-        const QJsonObject history = LocalVault::readJson(path(QStringLiteral("dm_history_%1_7.json").arg(kAccount)));
+        const QJsonObject history = SealedFiles::readJson(path(QStringLiteral("dm_history_%1_7.json").arg(kAccount)));
         QCOMPARE(history.value("v").toInt(), 3);
         const QJsonObject firstSealed = history.value("messages").toArray().first().toObject().value("sealed").toObject();
-        QCOMPARE(LocalVault::open(newKey, firstSealed).size(), 128 * 1024);
+        QCOMPARE(SealedFiles::open(newKey, firstSealed).size(), 128 * 1024);
 
         // A devices item is not a file; a name off the list is not written.
         QVERIFY(!LinkTransfer::writeStore(kAccount, QStringLiteral("devices"), {}, newKey));

@@ -7,10 +7,10 @@
 #include <QSignalSpy>
 #include <sodium.h>
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/store/SavedMessages.h"
 
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 using synapsys::network::SavedMessages;
 using Entry = SavedMessages::Entry;
 
@@ -46,7 +46,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_savedmessages"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {

@@ -15,7 +15,7 @@
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/FirstContactStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/store/MemberNotes.h"
 #include "src/store/NotifySettings.h"
 #include "src/store/SavedMessages.h"
@@ -60,9 +60,9 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_syncadapters"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir(LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir(AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
     void init() {
@@ -79,8 +79,8 @@ private slots:
         NotifySettings::instance().close();
         SavedMessages::instance().close();
         FirstContactStore::instance().close();
-        QDir(LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(LocalVault::dataDir());
+        QDir(AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
     void longestPrefixWins() {

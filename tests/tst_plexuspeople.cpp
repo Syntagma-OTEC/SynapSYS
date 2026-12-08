@@ -4,7 +4,7 @@
 
 #include "src/controllers/plexus/PlexusPeople.h"
 #include "src/store/BlockedUsers.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
 #include "src/network/wire/DmControl.h"
@@ -14,7 +14,7 @@ namespace peer = synapsys::network::peer;
 namespace people = synapsys::controller::plexuspeople;
 namespace markup = synapsys::utils::MessageMarkup;
 using synapsys::network::BlockedUsers;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 using synapsys::network::PlexusPeersStore;
 
 namespace {
@@ -85,15 +85,15 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_plexuspeople"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir(LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir(AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
     void cleanupTestCase() {
         PlexusPeersStore::instance().close();
         BlockedUsers::instance().clear();
-        QDir(LocalVault::dataDir()).removeRecursively();
+        QDir(AccountFiles::dataDir()).removeRecursively();
     }
 
     // --- The parked id ------------------------------------------------------------------------

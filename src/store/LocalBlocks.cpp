@@ -2,7 +2,7 @@
 
 #include "BlockedUsers.h"
 #include "src/model/PeerRef.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -21,7 +21,7 @@ namespace {
 }
 
 QString LocalBlocks::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("blocked_local_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("blocked_local_"), accountId);
 }
 
 void LocalBlocks::set(const QString& peerKey, bool blocked, qint64 atMs) {

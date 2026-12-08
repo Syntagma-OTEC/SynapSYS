@@ -5,7 +5,7 @@
  */
 
 #include "KeyLogStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -122,7 +122,7 @@ void KeyLogStore::readPlain(const QJsonDocument& file) {
             if (shaped) c.proof << hash;
         }
         c.viaUserId = o.value("via").toString();
-        if (!shaped || (!c.viaUserId.isEmpty() && !LocalVault::isPeerId(c.viaUserId))) continue;
+        if (!shaped || (!c.viaUserId.isEmpty() && !AccountFiles::isPeerId(c.viaUserId))) continue;
         c.foundMs = o.value("at").toString().toLongLong();
         contradictions_.append(c);
     }
@@ -135,7 +135,7 @@ void KeyLogStore::readPlain(const QJsonDocument& file) {
         sent.size = o.value("size").toString().toULongLong();
         sent.root = QByteArray::fromBase64(o.value("root").toString().toLatin1());
         sent.atMs = o.value("at").toString().toLongLong();
-        if (!LocalVault::isPeerId(peer) || gossip_.contains(peer) || sent.size == 0 || sent.root.size() != keylog::kHashBytes)
+        if (!AccountFiles::isPeerId(peer) || gossip_.contains(peer) || sent.size == 0 || sent.root.size() != keylog::kHashBytes)
             continue;
 
         // The head waiting for its proof told besides, when there was one; older files have none.
@@ -338,7 +338,7 @@ void KeyLogStore::noteGossip(const QStringList& peers, const keylog::SignedHead&
 
     const bool told = extra && extra->isValid();
     for (const QString& peer : peers) {
-        if (!LocalVault::isPeerId(peer)) continue;
+        if (!AccountFiles::isPeerId(peer)) continue;
         gossip_.insert(peer, keylog::GossipSent{ head.size, head.root, atMs, told ? extra->size : 0,
                                                  told ? extra->root : QByteArray() });
         gossipOrder_.removeAll(peer);
@@ -450,7 +450,7 @@ QJsonDocument KeyLogStore::writePlain() const {
 }
 
 QString KeyLogStore::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("key_log_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("key_log_"), accountId);
 }
 
 }

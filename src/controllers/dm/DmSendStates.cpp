@@ -16,7 +16,8 @@
 #include "src/store/PlexusPeersStore.h"
 #include "src/store/dm/DmConversations.h"
 #include "src/ui/chat/UiMessageModel.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 namespace DmControl = synapsys::utils::DmControl;
 
@@ -36,7 +37,7 @@ DmSendStates::DmSendStates(DmMessageController& owner) : owner_(owner) {
 }
 
 QString DmSendStates::path(const QString& accountId) {
-    return network::LocalVault::accountFile(QStringLiteral("dm_sends_"), accountId);
+    return network::AccountFiles::accountFile(QStringLiteral("dm_sends_"), accountId);
 }
 
 void DmSendStates::load() {
@@ -49,7 +50,7 @@ void DmSendStates::load() {
     const QString file = path(account);
     if (!file.isEmpty() && QFile::exists(file)) {
         try {
-            QByteArray plain = network::LocalVault::open(owner_.session_->dmMasterKey(), network::LocalVault::readJson(file));
+            QByteArray plain = network::SealedFiles::open(owner_.session_->dmMasterKey(), network::SealedFiles::readJson(file));
             const QJsonArray list = QJsonDocument::fromJson(plain).object().value("sends").toArray();
             sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
             states_.fromJson(list);
@@ -90,10 +91,10 @@ void DmSendStates::save() {
     });
     try {
         QByteArray plain = QJsonDocument(QJsonObject{ { "sends", list } }).toJson(QJsonDocument::Compact);
-        QJsonObject sealed = network::LocalVault::seal(key, plain);
+        QJsonObject sealed = network::SealedFiles::seal(key, plain);
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         sealed["v"] = 1;
-        network::LocalVault::writeJsonAtomically(file, sealed);
+        network::SealedFiles::writeJsonAtomically(file, sealed);
     } catch (const std::exception& e) {
         qWarning() << "DM: could not keep the send states:" << e.what();
     }

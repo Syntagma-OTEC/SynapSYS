@@ -13,7 +13,7 @@
 #include "src/model/Ids.h"
 #include "src/store/BlockedUsers.h"
 #include "src/crypto/KeyLog.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/model/PeerRef.h"
 #include "src/network/wire/DmControl.h"
 #include "src/voice/call/CallPeers.h"
@@ -58,7 +58,7 @@ private slots:
             QVERIFY2(peer::numericId(id) == 0, what);
             QVERIFY2((PeerRef{ {}, peer::numericId(id), {} }.key({}).isEmpty()), what);
             QVERIFY2(!controller::dmwire::isPeer(id), what);
-            QVERIFY2(!LocalVault::isPeerId(id), what);
+            QVERIFY2(!AccountFiles::isPeerId(id), what);
             QVERIFY2(controller::hubwire::userIdOf(QJsonValue(id)).isEmpty(), what);
             QVERIFY2(!controller::friends::isPersonId(id), what);
             QVERIFY2(!keylog::userIdOf(id).has_value(), what);
@@ -81,7 +81,7 @@ private slots:
             QCOMPARE(peer::userIdOf(peer::remoteKey(kTag, id)), id);
             QCOMPARE(PeerRef({ {}, peer::numericId(id), {} }).key({}), id);
             QVERIFY2(controller::dmwire::isPeer(id), what);
-            QVERIFY2(LocalVault::isPeerId(id), what);
+            QVERIFY2(AccountFiles::isPeerId(id), what);
             QCOMPARE(controller::hubwire::userIdOf(QJsonValue(id)), id);
             QVERIFY2(controller::friends::isPersonId(id), what);
             QVERIFY2(keylog::userIdOf(id).has_value(), what);

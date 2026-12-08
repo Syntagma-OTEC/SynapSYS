@@ -1,6 +1,9 @@
 #include "VaultRotation.h"
 #include "src/crypto/SecretWipe.h"
+#include "AccountFiles.h"
+#include "KeyRing.h"
 #include "LocalVault.h"
+#include "SealedFiles.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -51,7 +54,7 @@ namespace {
 
 void VaultRotation::start(const QString& accountId, const QByteArray& currentKey, const QList<QByteArray>& oldKeys) {
     stop();
-    if (!LocalVault::isAccountId(accountId) || currentKey.isEmpty() || oldKeys.isEmpty()) return;
+    if (!AccountFiles::isAccountId(accountId) || currentKey.isEmpty() || oldKeys.isEmpty()) return;
 
     // Copies of their own, wiped when the run ends.
     auto key = std::make_shared<QByteArray>(currentKey.constData(), currentKey.size());
@@ -100,11 +103,11 @@ bool VaultRotation::resealAll(const QString& accountId, const QByteArray& curren
         int unreadable = 0;
         bool failed = false;
 
-        for (const QString& path : LocalVault::sealedFilesFor(accountId)) {
+        for (const QString& path : AccountFiles::sealedFilesFor(accountId)) {
             if (cancel.load()) return false;
 
             try {
-                const LocalVault::Resealed done = LocalVault::resealFile(path, currentKey, oldKeys);
+                const SealedFiles::Resealed done = SealedFiles::resealFile(path, currentKey, oldKeys);
                 resealed += done.resealed;
                 unreadable += done.unreadable;
             } catch (const std::exception& e) {
@@ -123,7 +126,7 @@ bool VaultRotation::resealAll(const QString& accountId, const QByteArray& curren
         // writing meanwhile writes under the new one.
         if (resealed == 0 && !failed) {
             if (cancel.load() || !LocalVault::finishRotation(accountId, currentKey)) return false;
-            LocalVault::releaseOldKeys(currentKey);
+            KeyRing::releaseOldKeys(currentKey);
             return true;
         }
     }

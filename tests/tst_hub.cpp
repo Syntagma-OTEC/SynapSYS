@@ -17,7 +17,7 @@
 #include "src/store/HubStore.h"
 #include "src/model/Message.h"
 #include "src/network/wire/HubWire.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/model/PeerRef.h"
 #include "src/content/MessageMarkup.h"
 #include "src/store/PlexusPeersStore.h"
@@ -133,9 +133,9 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_hub"));
-        QVERIFY(synapsys::network::LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir(synapsys::network::LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(synapsys::network::LocalVault::dataDir());
+        QVERIFY(synapsys::network::AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir(synapsys::network::AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(synapsys::network::AccountFiles::dataDir());
     }
 
     // The fixed keys of the vectors file.

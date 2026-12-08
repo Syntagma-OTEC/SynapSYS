@@ -13,16 +13,18 @@
 
 #include "src/controllers/chat/MessageController.h"
 #include "src/store/dm/DmHistoryStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/network/SocketManager.h"
 #include "src/session/ClientSession.h"
 #include "src/network/wire/DmControl.h"
 #include "src/content/MessageMarkup.h"
 
+using synapsys::network::AccountFiles;
+using synapsys::network::SealedFiles;
 using synapsys::network::AccountKeys;
 using synapsys::network::Hlc;
-using synapsys::network::LocalVault;
 using synapsys::network::SyncChain;
 using synapsys::network::SyncCrypto;
 using synapsys::network::SyncEntry;
@@ -529,21 +531,21 @@ void SyncLogController::forgetLog() {
     // Not running (stopped, or never started this login): what it kept for the account goes all the same.
     const QString account = active_ ? accountId_ : session_->dmAccountId();
     if (account.isEmpty()) return;
-    const QString path = LocalVault::accountFile(QStringLiteral("sync_state_"), account);
-    const QString cache = LocalVault::accountFile(QStringLiteral("sync_cache_"), account);
+    const QString path = AccountFiles::accountFile(QStringLiteral("sync_state_"), account);
+    const QString cache = AccountFiles::accountFile(QStringLiteral("sync_cache_"), account);
     stop();
-    LocalVault::removeFile(path);
-    LocalVault::removeFile(cache);
+    SealedFiles::removeFile(path);
+    SealedFiles::removeFile(cache);
 }
 
 // --- Kept state ---
 
 QString SyncLogController::statePath() const {
-    return LocalVault::accountFile(QStringLiteral("sync_state_"), accountId_);
+    return AccountFiles::accountFile(QStringLiteral("sync_state_"), accountId_);
 }
 
 QString SyncLogController::cachePath() const {
-    return LocalVault::accountFile(QStringLiteral("sync_cache_"), accountId_);
+    return AccountFiles::accountFile(QStringLiteral("sync_cache_"), accountId_);
 }
 
 struct SyncLogController::Loaded {
@@ -567,7 +569,7 @@ std::shared_ptr<SyncLogController::Loaded> SyncLogController::readKept(const QSt
     const auto open = [&key](const QString& path) {
         QJsonObject obj;
         if (path.isEmpty() || !QFile::exists(path)) return obj;
-        QByteArray plain = LocalVault::open(key, LocalVault::readJson(path));
+        QByteArray plain = SealedFiles::open(key, SealedFiles::readJson(path));
         obj = QJsonDocument::fromJson(plain).object();
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         return obj;
@@ -717,7 +719,7 @@ void SyncLogController::saveNow(bool wait) {
         QByteArray plain = QJsonDocument(obj).toJson(QJsonDocument::Compact);
         bool ok = true;
         try {
-            LocalVault::writeJsonAtomically(path, LocalVault::seal(key, plain));
+            SealedFiles::writeJsonAtomically(path, SealedFiles::seal(key, plain));
         } catch (const std::exception& e) {
             qWarning() << "Sync: the state could not be written:" << e.what();
             ok = false;
@@ -771,7 +773,7 @@ void SyncLogController::saveCache(bool wait) {
         }
         QByteArray plain = QJsonDocument(QJsonObject{ { "v", 1 }, { "dev", dev }, { "e", entries } }).toJson(QJsonDocument::Compact);
         try {
-            LocalVault::writeJsonAtomically(path, LocalVault::seal(key, plain));
+            SealedFiles::writeJsonAtomically(path, SealedFiles::seal(key, plain));
         } catch (const std::exception& e) {
             qWarning() << "Sync: the entries kept for siblings could not be written:" << e.what();
         }

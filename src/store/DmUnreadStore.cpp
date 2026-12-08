@@ -1,6 +1,7 @@
 #include "DmUnreadStore.h"
 #include "SealedAccountStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <QDebug>
 #include <QFile>
@@ -17,7 +18,7 @@ namespace {
     QJsonObject openFile(const QString& path, const QByteArray& masterKey) {
         if (masterKey.isEmpty() || !QFile::exists(path)) return {};
         try {
-            return LocalVault::readSealed(path, masterKey).object();
+            return SealedFiles::readSealed(path, masterKey).object();
         } catch (const std::exception& e) {
             qWarning() << "DmUnreadStore: could not open saved counts:" << e.what();
             return {};
@@ -80,7 +81,7 @@ void DmUnreadStore::save(const QString& ownAccountId, const QByteArray& masterKe
 
     // Losing a save costs a badge, not a message, so it is not fatal.
     try {
-        LocalVault::writeSealed(pathFor(ownAccountId), masterKey, QJsonDocument(obj));
+        SealedFiles::writeSealed(pathFor(ownAccountId), masterKey, QJsonDocument(obj));
     } catch (const std::exception& e) {
         qWarning() << "DmUnreadStore: could not save counts:" << e.what();
     }
@@ -100,7 +101,7 @@ int DmUnreadStore::readUpTo(Extra& extra, const QString& peerUserId, int count, 
 }
 
 QString DmUnreadStore::pathFor(const QString& ownAccountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_unread_"), ownAccountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_unread_"), ownAccountId);
 }
 
 namespace {

@@ -17,13 +17,13 @@
 
 #include "src/store/BlockedUsers.h"
 #include "src/store/LocalBlocks.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/store/MemberNotes.h"
 #include "src/model/PeerRef.h"
 
 using synapsys::network::BlockedUsers;
 using synapsys::network::LocalBlocks;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 using synapsys::network::MemberNotes;
 
 namespace {
@@ -45,7 +45,7 @@ private slots:
         QCoreApplication::setApplicationName(QStringLiteral("tst_blockedusers"));
         QVERIFY(dir_.isValid());
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, dir_.path());
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {

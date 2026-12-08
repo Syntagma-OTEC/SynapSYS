@@ -13,7 +13,8 @@
 
 #include "src/store/BlockedUsers.h"
 #include "src/store/LocalBlocks.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/vault/MasterKeyHolders.h"
 #include "src/store/MemberNotes.h"
 #include "src/model/PeerRef.h"
@@ -34,15 +35,15 @@ class TestMasterKeyHolders : public QObject {
 
     // The file opens under @p key alone: no key ring is held in this process.
     static bool opensUnder(const QString& path, const QByteArray& key) {
-        return LocalVault::openedCopy(path, key).has_value();
+        return SealedFiles::openedCopy(path, key).has_value();
     }
 
 private slots:
     void initTestCase() {
         QVERIFY(sodium_init() >= 0);
         QStandardPaths::setTestModeEnabled(true);
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir().mkpath(AccountFiles::dataDir());
         QFile::remove(LocalBlocks::pathFor(kAccount));
         QFile::remove(PlexusPeersStore::pathFor(kAccount));
         QFile::remove(MemberNotes::pathFor(kAccount));

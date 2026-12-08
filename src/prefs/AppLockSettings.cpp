@@ -6,7 +6,7 @@
 
 #include "AppLockSettings.h"
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QSettings>
 
@@ -25,12 +25,12 @@ namespace {
 }
 
 bool enabled(const QString& accountId) {
-    if (!network::LocalVault::isAccountId(accountId)) return false;
+    if (!network::AccountFiles::isAccountId(accountId)) return false;
     return QSettings().value(group(accountId) + QStringLiteral("/on"), false).toBool();
 }
 
 int idleMinutes(const QString& accountId) {
-    if (!network::LocalVault::isAccountId(accountId)) return kDefaultIdleMinutes;
+    if (!network::AccountFiles::isAccountId(accountId)) return kDefaultIdleMinutes;
 
     // A value edited by hand, or from a later version, is read as the default.
     const int minutes = QSettings().value(group(accountId) + QStringLiteral("/idleMinutes"), kDefaultIdleMinutes).toInt();
@@ -38,7 +38,7 @@ int idleMinutes(const QString& accountId) {
 }
 
 void store(const QString& accountId, bool on, int minutes) {
-    if (!network::LocalVault::isAccountId(accountId)) return;
+    if (!network::AccountFiles::isAccountId(accountId)) return;
 
     QSettings settings;
     settings.setValue(group(accountId) + QStringLiteral("/on"), on);
@@ -46,7 +46,7 @@ void store(const QString& accountId, bool on, int minutes) {
 }
 
 void forget(const QString& accountId) {
-    if (!network::LocalVault::isAccountId(accountId)) return;
+    if (!network::AccountFiles::isAccountId(accountId)) return;
     QSettings().remove(group(accountId));
 }
 }

@@ -1,7 +1,8 @@
 #include "DmIdentityService.h"
 #include "src/crypto/SecretWipe.h"
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <sodium.h>
 
@@ -30,12 +31,12 @@ DmIdentityService::Identity DmIdentityService::load(const QString& accountId, co
     if (!QFile::exists(pathFor(accountId)))
         throw std::runtime_error("No DM identity found for this account");
 
-    const QJsonObject obj = LocalVault::readJson(pathFor(accountId));
+    const QJsonObject obj = SealedFiles::readJson(pathFor(accountId));
 
     // Plaintext layout inside the sealed blob: dhPrivateKey || signPrivateKey
     const int plainLen = crypto_box_SECRETKEYBYTES + crypto_sign_SECRETKEYBYTES;
 
-    QByteArray plain = LocalVault::open(masterKey, obj);
+    QByteArray plain = SealedFiles::open(masterKey, obj);
     if (plain.size() != plainLen) {
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         throw std::runtime_error("Corrupted DM identity file (bad plaintext size)");
@@ -86,13 +87,13 @@ DmIdentityService::Identity DmIdentityService::generateAndStore(const QString& a
     );
 
     QByteArray plain = dhPrivateKey + signPrivateKey;
-    QJsonObject obj = LocalVault::seal(masterKey, plain);
+    QJsonObject obj = SealedFiles::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
     obj["dhPublicKey"]   = QString::fromLatin1(dhPublicKey.toBase64());
     obj["signPublicKey"] = QString::fromLatin1(signPublicKey.toBase64());
 
-    LocalVault::writeJsonAtomically(pathFor(accountId), obj);
+    SealedFiles::writeJsonAtomically(pathFor(accountId), obj);
 
     return Identity{dhPublicKey, dhPrivateKey, signPublicKey, signPrivateKey};
 }
@@ -106,13 +107,13 @@ bool DmIdentityService::store(const QString& accountId, const QByteArray& master
     }
 
     QByteArray plain = checked->dhPrivateKey + checked->signPrivateKey;
-    QJsonObject obj = LocalVault::seal(masterKey, plain);
+    QJsonObject obj = SealedFiles::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
     obj["dhPublicKey"]   = QString::fromLatin1(checked->dhPublicKey.toBase64());
     obj["signPublicKey"] = QString::fromLatin1(checked->signPublicKey.toBase64());
     wipe(*checked);
 
-    LocalVault::writeJsonAtomically(pathFor(accountId), obj);
+    SealedFiles::writeJsonAtomically(pathFor(accountId), obj);
     return true;
 }
 
@@ -168,7 +169,7 @@ void DmIdentityService::remove(const QString& accountId) {
 // --- Paths ---
 
 QString DmIdentityService::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_identity_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_identity_"), accountId);
 }
 
 } // namespace synapsys::network

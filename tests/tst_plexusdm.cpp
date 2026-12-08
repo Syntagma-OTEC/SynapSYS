@@ -7,6 +7,7 @@
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/FirstContactStore.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
@@ -19,6 +20,7 @@ using synapsys::network::DmConversationState;
 using synapsys::network::DmPeerIdentityStore;
 using synapsys::network::DmSessionStore;
 using synapsys::network::FirstContactStore;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
 using synapsys::network::PeerRef;
 using synapsys::network::PlexusPeersStore;
@@ -67,16 +69,16 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_plexusdm"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
-        QDir(LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(LocalVault::dataDir());
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
+        QDir(AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
     void cleanupTestCase() {
         FirstContactStore::instance().close();
         PlexusPeersStore::instance().close();
         DmSessionStore::closeAll();
-        QDir(LocalVault::dataDir()).removeRecursively();
+        QDir(AccountFiles::dataDir()).removeRecursively();
     }
 
     // --- PeerRef ---------------------------------------------------------------------------
@@ -184,7 +186,7 @@ private slots:
 
         // Sealed: another key reads nothing; the file is among the account's sealed files (rotation reseals it).
         QVERIFY(DmSessionStore::loadPendingFirst(kAccount, remote, QByteArray(32, '\x55')).isEmpty());
-        QVERIFY(LocalVault::sealedFilesFor(kAccount).join(QLatin1Char('\n')).contains(QStringLiteral("dm_first_")));
+        QVERIFY(AccountFiles::sealedFilesFor(kAccount).join(QLatin1Char('\n')).contains(QStringLiteral("dm_first_")));
 
         // Gone with the conversation's sessions, or once the first message went.
         DmSessionStore::removeAll(kAccount, remote);
@@ -230,7 +232,7 @@ private slots:
 
         // An address nobody was found at (17g-2b): a conversation and a waiting first message like a found one's.
         const QString nobody = peer::unansweredKey(peer::tagOfServerKey(serverKey(3)), QStringLiteral("nobody"));
-        QVERIFY(LocalVault::isPeerId(nobody));
+        QVERIFY(AccountFiles::isPeerId(nobody));
         DmConversationState::store(kAccount, nobody, kKey, DmConversationState::State{});
         QVERIFY(DmConversationState::exists(kAccount, nobody));
         DmSessionStore::storePendingFirst(kAccount, nobody, kKey, {});
@@ -274,16 +276,16 @@ private slots:
 
     void vaultTakesRemoteKeys() {
         const QString remote = peer::remoteKey(peer::tagOfServerKey(serverKey(4)), QStringLiteral("17"));
-        QVERIFY(LocalVault::isPeerId(QStringLiteral("17")));
-        QVERIFY(LocalVault::isPeerId(remote));
-        QVERIFY(!LocalVault::isPeerId(remote + QStringLiteral("_")));
-        QVERIFY(!LocalVault::isPeerId(QStringLiteral("r1-17")));
+        QVERIFY(AccountFiles::isPeerId(QStringLiteral("17")));
+        QVERIFY(AccountFiles::isPeerId(remote));
+        QVERIFY(!AccountFiles::isPeerId(remote + QStringLiteral("_")));
+        QVERIFY(!AccountFiles::isPeerId(QStringLiteral("r1-17")));
 
         // Files per conversation and per device name it.
         const QString device(32, QLatin1Char('d'));
-        QVERIFY(LocalVault::accountFile(QStringLiteral("dm_conv_"), kAccount, remote).endsWith(kAccount + QLatin1Char('_') + remote + QStringLiteral(".json")));
-        QVERIFY(!LocalVault::deviceFile(QStringLiteral("dm_session_"), kAccount, remote, device).isEmpty());
-        QVERIFY(LocalVault::accountFile(QStringLiteral("dm_conv_"), kAccount, QStringLiteral("r..-1")).isEmpty());
+        QVERIFY(AccountFiles::accountFile(QStringLiteral("dm_conv_"), kAccount, remote).endsWith(kAccount + QLatin1Char('_') + remote + QStringLiteral(".json")));
+        QVERIFY(!AccountFiles::deviceFile(QStringLiteral("dm_session_"), kAccount, remote, device).isEmpty());
+        QVERIFY(AccountFiles::accountFile(QStringLiteral("dm_conv_"), kAccount, QStringLiteral("r..-1")).isEmpty());
     }
 
     // --- Stores keyed by peer ----------------------------------------------------------------

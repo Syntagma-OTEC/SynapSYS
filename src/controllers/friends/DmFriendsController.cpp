@@ -14,7 +14,8 @@
 #include "src/store/BlockedUsers.h"
 #include "src/crypto/ContactLink.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/store/SealedAccountStore.h"
 #include "src/model/PeerRef.h"
 #include "src/store/PlexusPeersStore.h"
@@ -243,7 +244,7 @@ void DmFriendsController::open() {
     const QString path = pathFor(account_);
     if (!path.isEmpty() && QFile::exists(path)) {
         try {
-            const QJsonObject record = network::LocalVault::readSealed(path, session_->dmMasterKey()).object();
+            const QJsonObject record = network::SealedFiles::readSealed(path, session_->dmMasterKey()).object();
             if (!store_.load(record)) qWarning() << "Friends: the saved list is not one; starting empty";
         } catch (const std::exception& e) {
             qWarning() << "Friends: could not open the saved list:" << e.what();
@@ -278,7 +279,7 @@ void DmFriendsController::close() {
 }
 
 QString DmFriendsController::pathFor(const QString& accountId) {
-    return network::LocalVault::accountFile(QStringLiteral("friends_"), accountId);
+    return network::AccountFiles::accountFile(QStringLiteral("friends_"), accountId);
 }
 
 namespace {
@@ -290,7 +291,7 @@ void DmFriendsController::save() const {
 
     // A lost save costs a change the sync log still has; not fatal.
     try {
-        network::LocalVault::writeSealed(pathFor(account_), session_->dmMasterKey(), QJsonDocument(store_.toJson()));
+        network::SealedFiles::writeSealed(pathFor(account_), session_->dmMasterKey(), QJsonDocument(store_.toJson()));
     } catch (const std::exception& e) {
         qWarning() << "Friends: could not save the list:" << e.what();
     }

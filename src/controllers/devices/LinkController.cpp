@@ -22,11 +22,11 @@
 
 using synapsys::crypto::CPace;
 using synapsys::crypto::LinkWords;
+using synapsys::network::LocalVault;
 using synapsys::network::DeviceIdentity;
 using synapsys::network::DeviceList;
 using synapsys::network::DeviceNames;
 using synapsys::network::LinkTransfer;
-using synapsys::network::LocalVault;
 
 namespace synapsys::controller {
 

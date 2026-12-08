@@ -17,6 +17,7 @@
 #include "ui_loginPage.h"
 
 #include "src/platform/CredentialStore.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 #include "src/prefs/AppLockSettings.h"
 
@@ -243,7 +244,7 @@ AuthController::RememberedLogin AuthController::readRememberedLogin(const QStrin
     QByteArray deviceKey = QByteArray::fromBase64(o.value("deviceKey").toString().toLatin1());
     const QString accountId = o.value("accountId").toString();
     const bool keyShaped = deviceKey.isEmpty() || deviceKey.size() == network::LocalVault::kDeviceKeyBytes;
-    if (!synapsys::auth::isResumeToken(token) || !keyShaped || !network::LocalVault::isAccountId(accountId)) {
+    if (!synapsys::auth::isResumeToken(token) || !keyShaped || !network::AccountFiles::isAccountId(accountId)) {
         synapsys::crypto::wipeOwned(deviceKey);
         return out;
     }

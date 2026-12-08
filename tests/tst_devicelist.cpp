@@ -12,11 +12,11 @@
 
 #include "src/crypto/DeviceList.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 using synapsys::network::DeviceList;
 using synapsys::network::DmPeerIdentityStore;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 using Status = DeviceList::Update::Status;
 
 namespace {
@@ -60,11 +60,11 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_devicelist"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {
-        QDir dir(LocalVault::dataDir());
+        QDir dir(AccountFiles::dataDir());
         for (const QString& n : dir.entryList({ QStringLiteral("dm_*") }, QDir::Files))
             QFile::remove(dir.absoluteFilePath(n));
         master_ = randomKey();

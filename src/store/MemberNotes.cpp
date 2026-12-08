@@ -7,7 +7,7 @@
 #include "MemberNotes.h"
 
 #include "src/model/Ids.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QDebug>
 #include <QFile>
@@ -82,7 +82,7 @@ QJsonDocument MemberNotes::writePlain() const {
 }
 
 QString MemberNotes::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("member_notes_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("member_notes_"), accountId);
 }
 
 }

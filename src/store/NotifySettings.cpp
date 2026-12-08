@@ -5,7 +5,7 @@
  */
 
 #include "NotifySettings.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/model/PeerRef.h"
 
 #include <QDateTime>
@@ -280,7 +280,7 @@ QJsonDocument NotifySettings::writePlain() const {
 }
 
 QString NotifySettings::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("notify_settings_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("notify_settings_"), accountId);
 }
 
 }

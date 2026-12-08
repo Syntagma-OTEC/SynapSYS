@@ -15,10 +15,12 @@
 #include <sodium.h>
 
 #include "src/store/dm/DmPeerIdentityStore.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 
 using synapsys::crypto::DmAddress;
 using synapsys::network::DmPeerIdentityStore;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
 using Trust = DmPeerIdentityStore::Trust;
 
@@ -61,11 +63,11 @@ void TestDmPeerIdentity::initTestCase() {
     QStandardPaths::setTestModeEnabled(true);
     QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
     QCoreApplication::setApplicationName(QStringLiteral("tst_dmpeeridentity"));
-    QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+    QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
 }
 
 void TestDmPeerIdentity::init() {
-    QDir dir(LocalVault::dataDir());
+    QDir dir(AccountFiles::dataDir());
     if (dir.exists())
         for (const QString& n : dir.entryList({QStringLiteral("dm_*")}, QDir::Files))
             QFile::remove(dir.absoluteFilePath(n));
@@ -192,7 +194,7 @@ void TestDmPeerIdentity::safetyNumberChangesWithEitherParty() {
 void TestDmPeerIdentity::purgeRemovesThePeerStore() {
     DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('a'), key('b'));
 
-    const QString path = LocalVault::dataDir() + "/dm_peers_" + kAccount + ".json";
+    const QString path = AccountFiles::dataDir() + "/dm_peers_" + kAccount + ".json";
     QVERIFY(QFile::exists(path));
 
     // Sealed under the master key, so a vault reset has to take it too -
@@ -215,9 +217,9 @@ void TestDmPeerIdentity::aDamagedPeersFileIsSetAsideNotFatal() {
     QVERIFY(DmPeerIdentityStore::takeDamaged());
     QVERIFY(!DmPeerIdentityStore::takeDamaged());      // said once
 
-    const QString path = LocalVault::dataDir() + "/dm_peers_" + kAccount + ".json";
+    const QString path = AccountFiles::dataDir() + "/dm_peers_" + kAccount + ".json";
     QVERIFY(!QFile::exists(path));
-    QCOMPARE(QDir(LocalVault::dataDir()).entryList({ QStringLiteral("dm_peers_%1.json.unreadable-*").arg(kAccount) },
+    QCOMPARE(QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("dm_peers_%1.json.unreadable-*").arg(kAccount) },
                                                    QDir::Files).size(), 1);
 
     // And a new one can be written and read.

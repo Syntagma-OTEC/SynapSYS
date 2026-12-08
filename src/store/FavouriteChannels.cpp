@@ -7,7 +7,7 @@
 #include "FavouriteChannels.h"
 
 #include "src/model/Ids.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 
 #include <QDebug>
 #include <QFile>
@@ -81,7 +81,7 @@ QJsonDocument FavouriteChannels::writePlain() const {
 }
 
 QString FavouriteChannels::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("favourite_channels_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("favourite_channels_"), accountId);
 }
 
 }

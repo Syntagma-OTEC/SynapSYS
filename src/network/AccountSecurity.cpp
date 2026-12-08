@@ -9,6 +9,7 @@
 #include "src/crypto/Bip39.h"
 #include "src/crypto/SecretWipe.h"
 #include "src/shared/LoginCredential.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 
 #include <QDebug>
@@ -202,7 +203,7 @@ void AccountSecurity::onLoginApoptosis(const QJsonObject& login) {
     // Not in the middle of a session, whose stores are open: a retry
     // resumes a chain, and erasing the account ends every one.
     bool erased = !erase;
-    if (erase && !socket_.reconnecting_ && LocalVault::isAccountId(accountId) && userId != 0) {
+    if (erase && !socket_.reconnecting_ && AccountFiles::isAccountId(accountId) && userId != 0) {
         emit accountErasureDue(accountId, userId, serverTag, user.value("username").toString());
 
         // Erased there and then (a direct connection): an erase cut short is
@@ -213,7 +214,7 @@ void AccountSecurity::onLoginApoptosis(const QJsonObject& login) {
     // A changed mark is kept only once the erase it asks for has been done;
     // otherwise the next typed sign-in would see it as the one already seen.
     const bool mayRecord = markChanged ? (erase && erased) : erased;
-    if (shaped && mayRecord && LocalVault::isAccountId(accountId)) settings.setValue(key, mark);
+    if (shaped && mayRecord && AccountFiles::isAccountId(accountId)) settings.setValue(key, mark);
 
     emit apoptosisStateChanged(apoptosisState_);
 }

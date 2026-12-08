@@ -24,14 +24,20 @@
 #include <sodium.h>
 
 #include "src/shared/LoginCredential.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/KeyRing.h"
 #include "src/vault/LocalVault.h"
+#include "src/vault/SealedFiles.h"
 #include "src/store/KnownAccounts.h"
 #include "src/crypto/DmIdentityService.h"
 #include "src/store/dm/DmSessionStore.h"
 #include "src/crypto/DmRatchet.h"
 #include "src/prefs/AppLockSettings.h"
 
+using synapsys::network::AccountFiles;
+using synapsys::network::KeyRing;
 using synapsys::network::LocalVault;
+using synapsys::network::SealedFiles;
 using synapsys::network::KnownAccounts;
 using synapsys::network::DmIdentityService;
 using synapsys::network::DmSessionStore;
@@ -125,7 +131,7 @@ void TestLocalVault::initTestCase() {
     QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
     QCoreApplication::setApplicationName(QStringLiteral("tst_localvault"));
 
-    QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+    QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
 }
 
 void TestLocalVault::init() {
@@ -133,7 +139,7 @@ void TestLocalVault::init() {
 }
 
 void TestLocalVault::wipeAccountFiles() {
-    QDir dir(LocalVault::dataDir());
+    QDir dir(AccountFiles::dataDir());
     if (!dir.exists()) return;
 
     for (const QString& name : dir.entryList({QStringLiteral("dm_*"), QStringLiteral("saved_messages_*"),
@@ -149,25 +155,25 @@ void TestLocalVault::anAccountIdThatCouldBeAPathIsRefused() {
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QStringLiteral("a/b"), kSecret, kServer));
     QVERIFY_THROWS_EXCEPTION(std::invalid_argument, LocalVault::unlock(QString(), kSecret, kServer));
 
-    QVERIFY(LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF")));
-    QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF.json")));
+    QVERIFY(AccountFiles::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF")));
+    QVERIFY(!AccountFiles::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDEF.json")));
 
     // One case only: another would name other files on a case-sensitive disk.
-    QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789abcdef0123456789abcdef")));
+    QVERIFY(!AccountFiles::isAccountId(QStringLiteral("0123456789abcdef0123456789abcdef")));
 
     // Nothing that a path, a name filter or a folder walk could take apart.
-    QVERIFY(!LocalVault::isAccountId(QStringLiteral("*")));
-    QVERIFY(!LocalVault::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDE?")));
-    QVERIFY(!LocalVault::isAccountId(QStringLiteral("../../../../../../../../../../..")));
-    QVERIFY(LocalVault::accountFile(QStringLiteral("dm_vault_"), QStringLiteral("..")).isEmpty());
-    QVERIFY(LocalVault::accountFile(QStringLiteral("dm_session_"), kAccount, QStringLiteral("../x")).isEmpty());
-    QVERIFY(LocalVault::accountFolder(QStringLiteral("gifs"), QStringLiteral("../..")).isEmpty());
+    QVERIFY(!AccountFiles::isAccountId(QStringLiteral("*")));
+    QVERIFY(!AccountFiles::isAccountId(QStringLiteral("0123456789ABCDEF0123456789ABCDE?")));
+    QVERIFY(!AccountFiles::isAccountId(QStringLiteral("../../../../../../../../../../..")));
+    QVERIFY(AccountFiles::accountFile(QStringLiteral("dm_vault_"), QStringLiteral("..")).isEmpty());
+    QVERIFY(AccountFiles::accountFile(QStringLiteral("dm_session_"), kAccount, QStringLiteral("../x")).isEmpty());
+    QVERIFY(AccountFiles::accountFolder(QStringLiteral("gifs"), QStringLiteral("../..")).isEmpty());
 }
 
 void TestLocalVault::purgeTouchesNothingOutsideTheDataDirectory() {
     // A folder beside the data directory, and an account id that would climb
     // out to it: the purge removes nothing, wherever the id points.
-    const QString data = LocalVault::dataDir();
+    const QString data = AccountFiles::dataDir();
     QDir().mkpath(data + QStringLiteral("/attachments/dm"));
 
     const QString outside = QFileInfo(data).absolutePath() + QStringLiteral("/purge-target");
@@ -191,24 +197,24 @@ void TestLocalVault::sealOpenRoundTrip() {
     const QByteArray key = freshSessionKey();
     const QByteArray plain = QByteArrayLiteral("the quick brown fox \xF0\x9F\xA6\x8A");
 
-    const QJsonObject envelope = LocalVault::seal(key, plain);
+    const QJsonObject envelope = SealedFiles::seal(key, plain);
     QVERIFY(envelope.contains("nonce"));
     QVERIFY(envelope.contains("cipher"));
     QVERIFY(!envelope.contains("salt"));   // a key, not a password: nothing to stretch
 
-    QCOMPARE(LocalVault::open(key, envelope), plain);
+    QCOMPARE(SealedFiles::open(key, envelope), plain);
 }
 
 void TestLocalVault::openWithWrongKeyThrows() {
-    const QJsonObject envelope = LocalVault::seal(freshSessionKey(), QByteArrayLiteral("payload"));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(freshSessionKey(), envelope));
+    const QJsonObject envelope = SealedFiles::seal(freshSessionKey(), QByteArrayLiteral("payload"));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, SealedFiles::open(freshSessionKey(), envelope));
 }
 
 void TestLocalVault::openRejectsTruncatedCiphertext() {
     const QByteArray key = freshSessionKey();
-    QJsonObject envelope = LocalVault::seal(key, QByteArrayLiteral("payload"));
+    QJsonObject envelope = SealedFiles::seal(key, QByteArrayLiteral("payload"));
     envelope["cipher"] = QString::fromLatin1(QByteArray(4, 'x').toBase64());
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(key, envelope));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, SealedFiles::open(key, envelope));
 }
 
 // --- Unlocking and re-keying ---
@@ -253,7 +259,7 @@ void TestLocalVault::aRotationKeepsTheOldKeyUnderTheNewOne() {
     const auto last = LocalVault::unlock(kAccount, kSecret3, kServer);
     QCOMPARE(last.masterKey, again.newKey);
     QVERIFY(last.oldKeys.isEmpty());
-    QVERIFY(!LocalVault::readJson(LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json").contains("rotation"));
+    QVERIFY(!SealedFiles::readJson(AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json").contains("rotation"));
 }
 
 void TestLocalVault::aRotationNeedsTheVaultsCurrentKey() {
@@ -267,11 +273,11 @@ void TestLocalVault::aRotationNeedsTheVaultsCurrentKey() {
     QCOMPARE(LocalVault::unlock(kAccount, kSecret2, kServer).masterKey, made.newKey);
 
     // Held for the session, the old key wraps as the new one.
-    LocalVault::holdKeys(made.newKey, { before });
+    KeyRing::holdKeys(made.newKey, { before });
     const QByteArray deviceKey = LocalVault::newDeviceKey();
     LocalVault::setDeviceWrap(kAccount, before, deviceKey);
     QCOMPARE(LocalVault::unlockWithDeviceKey(kAccount, deviceKey), made.newKey);
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
 }
 
 void TestLocalVault::anEnvelopeNamesItsKeyAndOpensUnderIt() {
@@ -279,32 +285,32 @@ void TestLocalVault::anEnvelopeNamesItsKeyAndOpensUnderIt() {
     const QByteArray newKey = freshSessionKey();
     const QByteArray plain = QByteArrayLiteral("payload");
 
-    const QJsonObject underOld = LocalVault::seal(oldKey, plain);
-    QCOMPARE(underOld["kid"].toString(), LocalVault::keyId(oldKey));
-    QCOMPARE(LocalVault::keyId(oldKey).size(), 16);
-    QVERIFY(LocalVault::keyId(oldKey) != LocalVault::keyId(newKey));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(newKey, underOld));
+    const QJsonObject underOld = SealedFiles::seal(oldKey, plain);
+    QCOMPARE(underOld["kid"].toString(), KeyRing::keyId(oldKey));
+    QCOMPARE(KeyRing::keyId(oldKey).size(), 16);
+    QVERIFY(KeyRing::keyId(oldKey) != KeyRing::keyId(newKey));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, SealedFiles::open(newKey, underOld));
 
     // Held: what names the old key opens under it, whichever key is given;
     // and sealing under the old key seals under the new.
-    LocalVault::holdKeys(newKey, { oldKey });
-    QCOMPARE(LocalVault::open(newKey, underOld), plain);
-    const QJsonObject redirected = LocalVault::seal(oldKey, plain);
-    QCOMPARE(redirected["kid"].toString(), LocalVault::keyId(newKey));
-    QCOMPARE(LocalVault::open(oldKey, redirected), plain);
+    KeyRing::holdKeys(newKey, { oldKey });
+    QCOMPARE(SealedFiles::open(newKey, underOld), plain);
+    const QJsonObject redirected = SealedFiles::seal(oldKey, plain);
+    QCOMPARE(redirected["kid"].toString(), KeyRing::keyId(newKey));
+    QCOMPARE(SealedFiles::open(oldKey, redirected), plain);
 
     // From before key ids: opens under an old key held.
     QJsonObject legacy = underOld;
     legacy.remove("kid");
-    QCOMPARE(LocalVault::open(newKey, legacy), plain);
+    QCOMPARE(SealedFiles::open(newKey, legacy), plain);
 
     // Released: the old key is gone, and still nothing is sealed under it.
-    LocalVault::releaseOldKeys(newKey);
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::open(newKey, underOld));
-    QCOMPARE(LocalVault::seal(oldKey, plain)["kid"].toString(), LocalVault::keyId(newKey));
+    KeyRing::releaseOldKeys(newKey);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, SealedFiles::open(newKey, underOld));
+    QCOMPARE(SealedFiles::seal(oldKey, plain)["kid"].toString(), KeyRing::keyId(newKey));
 
-    LocalVault::forgetKeys();
-    QCOMPARE(LocalVault::seal(oldKey, plain)["kid"].toString(), LocalVault::keyId(oldKey));
+    KeyRing::forgetKeys();
+    QCOMPARE(SealedFiles::seal(oldKey, plain)["kid"].toString(), KeyRing::keyId(oldKey));
 }
 
 // --- The regression test ---
@@ -324,14 +330,14 @@ void TestLocalVault::passwordChangeKeepsStoresReadable() {
     QCOMPARE(reopened.reset, false);
     QCOMPARE(reopened.discarded, 0);
     QVERIFY(reopened.masterKey != masterKey);
-    LocalVault::holdKeys(reopened.masterKey, reopened.oldKeys);
+    KeyRing::holdKeys(reopened.masterKey, reopened.oldKeys);
 
     const DmSessionStore::Session loaded =
         DmSessionStore::load(kAccount, kPeer, kDevice, reopened.masterKey);
     QCOMPARE(loaded.ratchet.rootKey,      ratchet.rootKey);
     QCOMPARE(loaded.ratchet.sendChainKey,  ratchet.sendChainKey);
     DmSessionStore::closeAll();
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
 }
 
 // --- Backup-code wraps - the path that preserves data ---
@@ -341,17 +347,17 @@ void TestLocalVault::backupCodeWrapsFromBeforeAreDropped() {
     QCOMPARE(LocalVault::dropBackupCodeWraps(kAccount), 0);
 
     // A vault from 17c: wraps of the master key under codes, and the stale mark.
-    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
-    QJsonObject vault = LocalVault::readJson(path);
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QJsonObject vault = SealedFiles::readJson(path);
     QJsonArray wraps = vault["wraps"].toArray();
     for (int i = 0; i < 3; ++i) wraps.append(QJsonObject{ { "type", "backup" }, { "salt", "AAAA" }, { "blob", "AAAA" } });
     vault["wraps"] = wraps;
     vault["codesStale"] = true;
-    LocalVault::writeJsonAtomically(path, vault);
+    SealedFiles::writeJsonAtomically(path, vault);
 
     // Gone, the password wrap kept: the codes open the code key on the server now.
     QCOMPARE(LocalVault::dropBackupCodeWraps(kAccount), 3);
-    const QJsonObject after = LocalVault::readJson(path);
+    const QJsonObject after = SealedFiles::readJson(path);
     QCOMPARE(after["wraps"].toArray().size(), wraps.size() - 3);
     QVERIFY(!after.contains("codesStale"));
     QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
@@ -361,20 +367,20 @@ void TestLocalVault::backupCodeWrapsFromBeforeAreDropped() {
 void TestLocalVault::aVaultSetAsideKeepsNoBackupCodeWraps() {
     // 17d-3 (K11): a vault from 17c with wraps of its master key under codes, set aside: the wraps go first.
     LocalVault::unlock(kAccount, kSecret, kServer);
-    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
-    QJsonObject vault = LocalVault::readJson(path);
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QJsonObject vault = SealedFiles::readJson(path);
     QJsonArray wraps = vault["wraps"].toArray();
     const int kept = wraps.size();
     for (int i = 0; i < 2; ++i) wraps.append(QJsonObject{ { "type", "backup" }, { "salt", "AAAA" }, { "blob", "AAAA" } });
     vault["wraps"] = wraps;
-    LocalVault::writeJsonAtomically(path, vault);
+    SealedFiles::writeJsonAtomically(path, vault);
 
     QVERIFY(LocalVault::setAside(kAccount) >= 1);
     QVERIFY(!QFile::exists(path));
-    const QStringList aside = QDir(LocalVault::dataDir()).entryList(
+    const QStringList aside = QDir(AccountFiles::dataDir()).entryList(
         { QStringLiteral("dm_vault_%1.json.unreadable-*").arg(kAccount) }, QDir::Files);
     QCOMPARE(aside.size(), 1);
-    const QJsonObject asideVault = LocalVault::readJson(LocalVault::dataDir() + "/" + aside.first());
+    const QJsonObject asideVault = SealedFiles::readJson(AccountFiles::dataDir() + "/" + aside.first());
     QCOMPARE(asideVault["wraps"].toArray().size(), kept);
     for (const QJsonValue& v : asideVault["wraps"].toArray()) QVERIFY(v.toObject()["type"].toString() != QLatin1String("backup"));
 }
@@ -420,7 +426,7 @@ void TestLocalVault::purgeRemovesTheVaultAndEveryStoreFile() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
     DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
 
-    const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
+    const QString sessionPath = AccountFiles::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
     QVERIFY(QFile::exists(sessionPath));
     QVERIFY(LocalVault::exists(kAccount));
 
@@ -442,7 +448,7 @@ void TestLocalVault::theOtherSealedStoresAreSetAsideAndPurgedToo() {
                                    QStringLiteral("favourite_channels_"), QStringLiteral("notify_settings_") };
     const auto writeStores = [&prefixes] {
         for (const QString& prefix : prefixes) {
-            QFile f(LocalVault::dataDir() + "/" + prefix + kAccount + ".json");
+            QFile f(AccountFiles::dataDir() + "/" + prefix + kAccount + ".json");
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("{}");
         }
@@ -456,16 +462,16 @@ void TestLocalVault::theOtherSealedStoresAreSetAsideAndPurgedToo() {
     const auto unlocked = LocalVault::unlock(kAccount, kSecret2, kServer);
     QCOMPARE(unlocked.reset, true);
     for (const QString& prefix : prefixes) {
-        QVERIFY(!QFile::exists(LocalVault::dataDir() + "/" + prefix + kAccount + ".json"));
-        QCOMPARE(QDir(LocalVault::dataDir()).entryList({ prefix + kAccount + ".json.unreadable-*" }, QDir::Files).size(), 1);
+        QVERIFY(!QFile::exists(AccountFiles::dataDir() + "/" + prefix + kAccount + ".json"));
+        QCOMPARE(QDir(AccountFiles::dataDir()).entryList({ prefix + kAccount + ".json.unreadable-*" }, QDir::Files).size(), 1);
     }
 
     // Purged, the set-aside copies go as well.
     writeStores();
     LocalVault::purge(kAccount);
     for (const QString& prefix : prefixes) {
-        QVERIFY(!QFile::exists(LocalVault::dataDir() + "/" + prefix + kAccount + ".json"));
-        QCOMPARE(QDir(LocalVault::dataDir()).entryList({ prefix + kAccount + ".json*" }, QDir::Files).size(), 0);
+        QVERIFY(!QFile::exists(AccountFiles::dataDir() + "/" + prefix + kAccount + ".json"));
+        QCOMPARE(QDir(AccountFiles::dataDir()).entryList({ prefix + kAccount + ".json*" }, QDir::Files).size(), 0);
     }
 }
 
@@ -473,7 +479,7 @@ void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
     DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
 
-    const QString sessionPath = LocalVault::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
+    const QString sessionPath = AccountFiles::dataDir() + "/dm_session_" + kAccount + "_" + kPeer + "_" + kDevice + ".json";
     QVERIFY(QFile::exists(sessionPath));
 
     // The password was changed on another device: this one now logs in with a
@@ -487,10 +493,10 @@ void TestLocalVault::unopenableVaultResetsAndReportsIt() {
 
     // Set aside, not deleted: the old material is still there under a dated
     // suffix, still sealed, for whoever has the password that opens it.
-    const QStringList aside = QDir(LocalVault::dataDir()).entryList(
+    const QStringList aside = QDir(AccountFiles::dataDir()).entryList(
         { QStringLiteral("dm_session_%1_%2_%3.json.unreadable-*").arg(kAccount, kPeer, kDevice) }, QDir::Files);
     QCOMPARE(aside.size(), 1);
-    QVERIFY(QFile::exists(LocalVault::dataDir() + "/" + aside.first()));
+    QVERIFY(QFile::exists(AccountFiles::dataDir() + "/" + aside.first()));
 
     // And the fresh vault is usable from here on.
     const auto again = LocalVault::unlock(kAccount, kSecret2, kServer);
@@ -547,11 +553,11 @@ void TestLocalVault::aWrongDeviceKeyOpensNothingAndSetsNothingAside() {
 }
 
 void TestLocalVault::thePasswordWrapKeepsItsSettingAndAnOldOneIsMadeAgain() {
-    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
 
     // A new wrap says what it was made under.
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    QJsonObject wrap = LocalVault::readJson(path)["wraps"].toArray().first().toObject();
+    QJsonObject wrap = SealedFiles::readJson(path)["wraps"].toArray().first().toObject();
     QCOMPARE(wrap["type"].toString(), QStringLiteral("password"));
     QCOMPARE(static_cast<unsigned long long>(wrap["ops"].toDouble()), static_cast<unsigned long long>(crypto_pwhash_OPSLIMIT_MODERATE));
     QCOMPARE(static_cast<size_t>(wrap["mem"].toDouble()), static_cast<size_t>(crypto_pwhash_MEMLIMIT_MODERATE));
@@ -566,32 +572,32 @@ void TestLocalVault::thePasswordWrapKeepsItsSettingAndAnOldOneIsMadeAgain() {
                            reinterpret_cast<const unsigned char*>(salt.constData()),
                            crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
                            crypto_pwhash_ALG_DEFAULT), 0);
-    QJsonObject legacy = LocalVault::seal(wrappingKey, masterKey);
+    QJsonObject legacy = SealedFiles::seal(wrappingKey, masterKey);
     legacy["type"] = QStringLiteral("password");
     legacy["salt"] = QString::fromLatin1(salt.toBase64());
 
-    QJsonObject vault = LocalVault::readJson(path);
+    QJsonObject vault = SealedFiles::readJson(path);
     vault["version"] = 1;
     vault["wraps"] = QJsonArray{ legacy };
-    LocalVault::writeJsonAtomically(path, vault);
+    SealedFiles::writeJsonAtomically(path, vault);
 
     // Still opens, and is made again under today's setting.
     const auto unlocked = LocalVault::unlock(kAccount, kSecret, kServer);
     QCOMPARE(unlocked.reset, false);
     QCOMPARE(unlocked.masterKey, masterKey);
 
-    wrap = LocalVault::readJson(path)["wraps"].toArray().first().toObject();
+    wrap = SealedFiles::readJson(path)["wraps"].toArray().first().toObject();
     QCOMPARE(static_cast<unsigned long long>(wrap["ops"].toDouble()), static_cast<unsigned long long>(crypto_pwhash_OPSLIMIT_MODERATE));
     QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
 
     // A setting far past any this version makes is not run at all.
-    vault = LocalVault::readJson(path);
+    vault = SealedFiles::readJson(path);
     QJsonArray wraps = vault["wraps"].toArray();
     wrap = wraps.first().toObject();
     wrap["mem"] = 64.0 * 1024 * 1024 * 1024;
     wraps[0] = wrap;
     vault["wraps"] = wraps;
-    LocalVault::writeJsonAtomically(path, vault);
+    SealedFiles::writeJsonAtomically(path, vault);
     QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).reset, true);
 }
 
@@ -666,7 +672,7 @@ void TestLocalVault::aPasswordChangeKeepsBothWrapsUntilItIsSettled() {
     QVERIFY(!opened.reset);
     QCOMPARE(opened.masterKey, lost.newKey);
     QCOMPARE(opened.oldKeys, (QList<QByteArray>{ taken.newKey, masterKey }));
-    QVERIFY(!LocalVault::readJson(LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json").contains("pending"));
+    QVERIFY(!SealedFiles::readJson(AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json").contains("pending"));
     opened = LocalVault::unlock(kAccount, kSecret2, kServer);
     QVERIFY(opened.reset);
 }
@@ -719,7 +725,7 @@ void TestLocalVault::aChangeWithoutANewKeyStillWrapsTheNewPassword() {
     Q_UNUSED(wrap)
 
     // Never for a key a rotation replaced.
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
     const QByteArray current = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
     const auto made = LocalVault::beginRotation(kAccount, current, kSecret2, true);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::addPasswordWrap(kAccount, current, kSecret3));
@@ -735,11 +741,11 @@ void TestLocalVault::codesWrappedUnderAReplacedKeyGoToTheNewOne() {
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, LocalVault::setDeviceWrap(kAccount, masterKey, LocalVault::newDeviceKey()));
 
     // A worker that still held the old key, while the session holds both: wrapped under the new one.
-    LocalVault::holdKeys(made.newKey, { masterKey });
+    KeyRing::holdKeys(made.newKey, { masterKey });
     const QByteArray deviceKey = LocalVault::newDeviceKey();
     LocalVault::setDeviceWrap(kAccount, masterKey, deviceKey);
     QCOMPARE(LocalVault::unlockWithDeviceKey(kAccount, deviceKey), made.newKey);
-    LocalVault::forgetKeys();
+    KeyRing::forgetKeys();
 }
 
 void TestLocalVault::aLongRunOfRotationsStillRedirects() {
@@ -749,30 +755,30 @@ void TestLocalVault::aLongRunOfRotationsStillRedirects() {
     QByteArray last;
     for (int i = 0; i < 40; ++i) {
         last = freshSessionKey();
-        LocalVault::holdKeys(last, { previous });
-        LocalVault::releaseOldKeys(last);
+        KeyRing::holdKeys(last, { previous });
+        KeyRing::releaseOldKeys(last);
         previous = last;
     }
-    QCOMPARE(LocalVault::seal(first, QByteArrayLiteral("x"))["kid"].toString(), LocalVault::keyId(last));
-    QVERIFY(LocalVault::isSucceededBy(first, last));
-    QVERIFY(!LocalVault::isSucceededBy(last, first));
-    LocalVault::dropKeys({ last });
-    QCOMPARE(LocalVault::seal(first, QByteArrayLiteral("x"))["kid"].toString(), LocalVault::keyId(first));
-    LocalVault::forgetKeys();
+    QCOMPARE(SealedFiles::seal(first, QByteArrayLiteral("x"))["kid"].toString(), KeyRing::keyId(last));
+    QVERIFY(KeyRing::isSucceededBy(first, last));
+    QVERIFY(!KeyRing::isSucceededBy(last, first));
+    KeyRing::dropKeys({ last });
+    QCOMPARE(SealedFiles::seal(first, QByteArrayLiteral("x"))["kid"].toString(), KeyRing::keyId(first));
+    KeyRing::forgetKeys();
 }
 
 void TestLocalVault::aVaultFromBeforeKeyIdsKnowsItsCurrentKey() {
-    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
 
     // As an older version wrote it: the password wrap says nothing of the key it holds.
-    QJsonObject vault = LocalVault::readJson(path);
+    QJsonObject vault = SealedFiles::readJson(path);
     QJsonArray wraps = vault["wraps"].toArray();
     QJsonObject wrap = wraps.at(0).toObject();
     wrap.remove("holds");
     wraps.replace(0, wrap);
     vault["wraps"] = wraps;
-    LocalVault::writeJsonAtomically(path, vault);
+    SealedFiles::writeJsonAtomically(path, vault);
 
     // A change waiting for its answer: its key is not the vault's yet, the old one still is.
     const auto pending = LocalVault::beginRotation(kAccount, masterKey, kSecret2, false);
@@ -789,7 +795,7 @@ void TestLocalVault::purgeTakesWhatWasSetAsideToo() {
 
     // Another password: the old material is set aside, readable with the old one.
     QVERIFY(LocalVault::unlock(kAccount, kSecret2, kServer).reset);
-    QDir dir(LocalVault::dataDir());
+    QDir dir(AccountFiles::dataDir());
     QVERIFY(!dir.entryList({ QStringLiteral("dm_vault_%1.json.unreadable-*").arg(kAccount) }, QDir::Files).isEmpty());
 
     // Deleting the account's DM material deletes that too.
@@ -807,13 +813,13 @@ void TestLocalVault::anIdentityFileWithForeignPublicKeysIsRefused() {
     QCOMPARE(loaded.signPublicKey, made.signPublicKey);
 
     // Somebody else's public key in the clear part of the file is not taken.
-    const QString path = LocalVault::dataDir() + "/dm_identity_" + kAccount + ".json";
+    const QString path = AccountFiles::dataDir() + "/dm_identity_" + kAccount + ".json";
     QVERIFY(QFile::exists(path));
-    QJsonObject obj = LocalVault::readJson(path);
+    QJsonObject obj = SealedFiles::readJson(path);
     QByteArray foreign(crypto_box_PUBLICKEYBYTES, 0);
     randombytes_buf(foreign.data(), static_cast<size_t>(foreign.size()));
     obj["dhPublicKey"] = QString::fromLatin1(foreign.toBase64());
-    LocalVault::writeJsonAtomically(path, obj);
+    SealedFiles::writeJsonAtomically(path, obj);
 
     QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmIdentityService::load(kAccount, masterKey));
 }
@@ -824,7 +830,7 @@ void TestLocalVault::thePasswordCheckOpensAndChangesNothing() {
     QVERIFY(!LocalVault::exists(kAccount));
 
     const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
-    const QString path = LocalVault::dataDir() + "/dm_vault_" + kAccount + ".json";
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
     const QByteArray before = file.readAll();
@@ -840,7 +846,7 @@ void TestLocalVault::thePasswordCheckOpensAndChangesNothing() {
     file.close();
 
     // Nothing was set aside for the wrong one.
-    const QStringList aside = QDir(LocalVault::dataDir()).entryList({QStringLiteral("*unreadable*")});
+    const QStringList aside = QDir(AccountFiles::dataDir()).entryList({QStringLiteral("*unreadable*")});
     QVERIFY2(aside.isEmpty(), qPrintable(aside.join(", ")));
     QCOMPARE(LocalVault::unlock(kAccount, kSecret, kServer).masterKey, masterKey);
 }

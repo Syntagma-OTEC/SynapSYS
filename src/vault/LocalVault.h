@@ -1,66 +1,32 @@
 /**
  * @file LocalVault.h
- * @brief The master key every local DM store is sealed under, and the sealed
- *        envelope they all share.
- * @author SashexSRB
+ * @brief The vault: the master key every local store is sealed under, the wraps that open it, and its rotation.
  *
- * A single random master key seals everything, and the password only wraps
- * the master key.
+ * One random master key seals everything; the password only wraps it. The wraps: the password's; at most one device
+ * wrap while the login is remembered, opened by a random key in the system's credential store, so nothing derived
+ * from the password is kept (forgetting the login removes it, a password change leaves it); and backup-code wraps of
+ * older vaults, dropped when the vault opens (the codes open the account's code key on the server now, CodeWraps.h).
+ * Every password change, and an asked-for rotation, makes a new master key; the old ones stay in the vault, sealed
+ * under it, until VaultRotation has sealed every file again. Each envelope names its key ("kid"), so nothing waits for
+ * that; once no file names an old key it leaves the vault, and a copy of the vault taken before, with the old
+ * password, then opens only what was in that copy. Seed-phrase recovery has no wrap on purpose, a designed property
+ * (SECURITY.md): it restores the account and costs this device's DM history (purge()).
  *
- * The vault file holds a list of wraps, not one, and that is what makes the
- * two recovery paths behave differently on purpose:
- *
- *   - PASSWORD wrap - the everyday one.
- *   - BACKUP wraps  - one per backup code, in older vaults. The codes open the
- *                     account's code key on the server now (CodeWraps.h),
- *                     never this master key; wraps left from before are
- *                     removed when the vault opens (dropBackupCodeWraps()).
- *   - DEVICE wrap   - at most one, while the login is remembered on this
- *                     device: a random key kept in the system's credential
- *                     store opens it, so nothing derived from the password
- *                     is kept anywhere. Forgetting the login removes it, and
- *                     a password change leaves it as it is.
- *
- * The master key is replaced at every password change and when asked for:
- * a new one is made, the old one is
- * kept in the vault sealed under the new one, and every file is sealed again
- * under the new key in the background (VaultRotation). Each envelope names
- * the key it is sealed under ("kid"), so nothing waits for that: a file opens
- * under whichever key it names. When no file names an old key any more, the
- * old keys leave the vault. A copy of the vault taken before, with the old
- * password, then opens only what was in that copy.
- *
- * Seed-phrase recovery has no wrap, deliberately. It is the nuclear option:
- * it restores access to the account and destroys the DM material on the
- * device, by calling purge(). That is a designed property, not a gap; see
- * SECURITY.md. Backup codes are the path that preserves data, and they are
- * regenerable while logged in; the seed phrase is the one that always works
- * and always costs you the history.
- *
- * @warning The master key is the root secret for all local DM data. It lives
- *          in ClientSession for the duration of a session and is zeroed on
- *          logout; do not copy it anywhere longer-lived.
+ * @warning The master key is the root secret for all local DM data. It lives in ClientSession for the duration of a
+ *          session and is zeroed on logout; do not copy it anywhere longer-lived.
  */
 
 #pragma once
 
 #include <QByteArray>
-#include <QJsonDocument>
 #include <QJsonObject>
-#include <QDir>
 #include <QString>
 #include <QStringList>
 #include <QList>
 
-#include <optional>
-
-#include "src/model/Ids.h"
-
-class QRecursiveMutex;
-
 namespace synapsys::network {
 
-    /** @brief Holds the master key every local DM store seals under, and the envelope they all share. */
+    /** @brief The vault file: the wraps that open the master key, its rotation, and the account files it owns. */
     class LocalVault {
     public:
         /** @brief Outcome of opening an account's vault. */
@@ -244,65 +210,6 @@ namespace synapsys::network {
          */
         static void settlePasswordWrap(const QString& accountId, const QString& wrapId, bool keep);
 
-        // --- Key ids and the keys in memory ---------------------------------------
-
-        /**
-         * @brief A key's id, as an envelope sealed under it names it.
-         *
-         * A hash under a domain of its own: it says which key, and nothing of it.
-         *
-         * @param key A master key.
-         * @return 16 hex characters; empty for a key of the wrong size.
-         */
-        static QString keyId(const QByteArray& key);
-
-        /**
-         * @brief Keeps a session's keys at hand, so a file opens under whichever key it names.
-         *
-         * Sealing under one of @p oldKeys seals under @p currentKey instead,
-         * for as long as the process runs: a copy of an old key a worker still
-         * holds never writes under it.
-         *
-         * @param currentKey The session's master key.
-         * @param oldKeys The keys it replaced and files may still be sealed under.
-         */
-        static void holdKeys(const QByteArray& currentKey, const QList<QByteArray>& oldKeys);
-
-        /**
-         * @brief Wipes the old keys held for @p currentKey; sealing under them still goes to it.
-         * @param currentKey The key that replaced them.
-         */
-        static void releaseOldKeys(const QByteArray& currentKey);
-
-        /** @brief Wipes every key held; for the end of a session. */
-        static void forgetKeys();
-
-        /**
-         * @brief Wipes these keys if held, and what they redirect to; for an opening whose result was dropped.
-         * @param keys The keys.
-         */
-        static void dropKeys(const QList<QByteArray>& keys);
-
-        /**
-         * @brief Whether @p newKey is @p key, or the key that replaced it through the rotations held.
-         * @param key A master key, perhaps an old copy.
-         * @param newKey The session's master key.
-         */
-        static bool isSucceededBy(const QByteArray& key, const QByteArray& newKey);
-
-        /**
-         * @brief Removes a file under its fileLock(), so a reseal never writes it back.
-         * @param path The file.
-         * @return Whether it was removed.
-         */
-        static bool removeFile(const QString& path);
-
-        /**
-         * @brief The key to seal under in place of @p key: the key that replaced it, or itself.
-         * @param key A master key.
-         */
-        static QByteArray sealingKey(const QByteArray& key);
-
         // --- The device wrap -----------------------------------------------------
 
         /** @brief Size of a device key, in bytes. */
@@ -481,183 +388,6 @@ namespace synapsys::network {
          */
         static int setAside(const QString& accountId);
 
-        /**
-         * @brief Whether a string is an account id as the server makes them.
-         *
-         * Exactly 32 hex digits. The server hands it out, and it becomes part
-         * of file names, name filters and folders that get deleted here.
-         *
-         * @param accountId The id.
-         * @return true if it is shaped like one.
-         */
-        static bool isAccountId(const QString& accountId);
-
-        /**
-         * @brief Whether a string names a DM peer: a user id as the server sends them (decimal digits), or the
-         *        store key of someone on a linked server, "r<serverTag>-<userId>" (PeerRef.h).
-         * @param peerKey The id.
-         * @return true if it is shaped like one.
-         */
-        static bool isPeerId(const QString& peerKey);
-
-
-        /**
-         * @brief A file of an account's under the data directory.
-         * @param prefix What the name starts with, as "dm_vault_".
-         * @param accountId The account; see isAccountId().
-         * @param peerUserId The peer, for files kept per conversation; null for none.
-         * @return The path, or empty when either id is not shaped like one.
-         */
-        static QString accountFile(const QString& prefix, const QString& accountId,
-                                   const QString& peerUserId = QString());
-
-        /**
-         * @brief A file of an account's kept per device of a peer, as "dm_session_<account>_<peer>_<device>.json".
-         * @param prefix What the name starts with.
-         * @param accountId The account; see isAccountId().
-         * @param peerUserId The peer; see isPeerId().
-         * @param deviceId The peer's device; see model::ids::isDeviceId().
-         * @return The path, or empty when any id is not shaped like one.
-         */
-        static QString deviceFile(const QString& prefix, const QString& accountId,
-                                  const QString& peerUserId, const QString& deviceId);
-
-        /**
-         * @brief A folder of an account's under the data directory.
-         * @param sub The folder it is in, as "gifs".
-         * @param accountId The account; see isAccountId().
-         * @return The path, or empty when the id is not shaped like one.
-         */
-        static QString accountFolder(const QString& sub, const QString& accountId);
-
-        /**
-         * @brief Whether a folder is inside the data directory, resolved.
-         * @param dir The folder, which must exist.
-         * @return false for anything outside it, or for the directory itself.
-         */
-        static bool insideDataDir(const QDir& dir);
-
-        // --- The envelope every store shares ------------------------------------
-
-        /**
-         * @brief Seals a payload under a key.
-         *
-         * The envelope names the key ("kid"). A key a rotation replaced seals
-         * under the key that replaced it; see holdKeys().
-         *
-         * @param key The key to seal under, normally the master key.
-         * @param plaintext The bytes to seal.
-         * @return An object carrying `nonce` and `cipher`, to be merged into
-         *         whatever else the store keeps in the clear.
-         */
-        static QJsonObject seal(const QByteArray& key, const QByteArray& plaintext);
-
-        /**
-         * @brief Opens an envelope produced by @ref seal.
-         *
-         * Under the key the envelope names when that one is held (holdKeys());
-         * one from before key ids under @p key, or else any key held.
-         *
-         * @param key The key it was sealed under.
-         * @param envelope The object carrying `nonce` and `cipher`.
-         * @return The recovered plaintext.
-         * @throws std::runtime_error if @p key is wrong or the envelope is corrupt.
-         */
-        static QByteArray open(const QByteArray& key, const QJsonObject& envelope);
-
-        /**
-         * @brief A store file with every envelope in it opened, for handing to another device.
-         *
-         * Each object carrying `nonce` and `cipher` is replaced by
-         * {"$plain": base64 of its plaintext}; everything else is copied as
-         * it is. sealedCopy() undoes it under another key. The result holds
-         * the store's secrets in the clear: wipe it when done.
-         *
-         * @param path The file.
-         * @param key The key its envelopes are sealed under (or one the key ring holds).
-         * @return The opened copy, or nothing when the file is absent, unparseable,
-         *         or holds an envelope that does not open.
-         */
-        static std::optional<QJsonObject> openedCopy(const QString& path, const QByteArray& key);
-
-        /**
-         * @brief The reverse of openedCopy(): every {"$plain": ...} sealed under @p key.
-         * @param opened An opened copy.
-         * @param key The key to seal under.
-         * @return The file to write, or nothing when a "$plain" is not base64.
-         */
-        static std::optional<QJsonObject> sealedCopy(const QJsonObject& opened, const QByteArray& key);
-
-        // --- Paths and shared file handling -------------------------------------
-
-        /** @brief Directory the stores live in. @return Absolute path, created if it did not exist. */
-        static QString dataDir();
-
-        /**
-         * @brief Writes @p obj through a temporary file and renames it into place.
-         *
-         * Every store goes through this: a half-written seal is a lost
-         * conversation. Holds fileLock() for @p path while it writes.
-         *
-         * @param path Where the file should end up.
-         * @param obj What to write.
-         */
-        static void writeJsonAtomically(const QString& path, const QJsonObject& obj);
-
-        /**
-         * @brief Reads and parses a JSON file.
-         * @param path The file to read.
-         * @return The object, or an empty one if the file is absent or unparseable.
-         */
-        static QJsonObject readJson(const QString& path);
-
-        /** @return The JSON a file sealed under @p key holds; empty for no file or one without a cipher; throws when it does not open. */
-        static QJsonDocument readSealed(const QString& path, const QByteArray& key);
-
-        /** @brief Seals @p json under @p key, wipes the plaintext and writes it atomically; throws when it cannot. */
-        static void writeSealed(const QString& path, const QByteArray& key, const QJsonDocument& json);
-
-        /**
-         * @brief The lock a file is written under.
-         *
-         * One of a fixed set, picked by the path. Recursive, so a caller that
-         * reads, changes and writes a file holds it across all three.
-         *
-         * @param path The file.
-         */
-        static QRecursiveMutex& fileLock(const QString& path);
-
-        /**
-         * @brief Every file sealed under an account's master key, oldest written first.
-         *
-         * The stores, the GIF favourites and the notes keyring; not the vault,
-         * and not the DM attachments, which have keys of their own.
-         *
-         * @param accountId The account.
-         * @return Absolute paths.
-         */
-        static QStringList sealedFilesFor(const QString& accountId);
-
-        /** @brief What resealFile() did to one file. */
-        struct Resealed {
-            int resealed = 0;   ///< Envelopes sealed again under the current key.
-            int unreadable = 0; ///< Envelopes naming an old key that did not open under it.
-        };
-
-        /**
-         * @brief Seals again, under @p currentKey, every envelope in a file that one of @p oldKeys opens.
-         *
-         * Read, sealed and written under fileLock(), so a store's write is
-         * never lost to it. The file is left as it is when nothing changed.
-         *
-         * @param path The file.
-         * @param currentKey The key to seal under.
-         * @param oldKeys The keys to open with.
-         * @return What was done.
-         * @throws std::runtime_error when the file cannot be written.
-         */
-        static Resealed resealFile(const QString& path, const QByteArray& currentKey, const QList<QByteArray>& oldKeys);
-
     private:
         /**
          * @brief Where this account's vault file lives.
@@ -696,21 +426,6 @@ namespace synapsys::network {
          * @return false for a setting outside what this version would ever use.
          */
         static bool wrapCost(const QJsonObject& wrap, unsigned long long& opsLimit, size_t& memLimit);
-
-        /**
-         * @brief open() under exactly @p key, whatever the envelope names.
-         * @param key The key to open with.
-         * @param envelope The object carrying `nonce` and `cipher`.
-         * @throws std::runtime_error if @p key does not open it.
-         */
-        static QByteArray openRaw(const QByteArray& key, const QJsonObject& envelope);
-
-        /**
-         * @brief seal() without a key id: for wraps, whose key is derived.
-         * @param key The key to seal under.
-         * @param plaintext The bytes to seal.
-         */
-        static QJsonObject sealRaw(const QByteArray& key, const QByteArray& plaintext);
 
         /**
          * @brief The old keys of a vault's rotation or pending entry, opened under @p key.

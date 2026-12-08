@@ -1,6 +1,7 @@
 #include "GifFavorites.h"
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/platform/AppPaths.h"
 
 #include <QCryptographicHash>
@@ -34,7 +35,7 @@ namespace {
 }
 
 QString GifFavorites::dirFor(const QString& accountId) {
-    return LocalVault::accountFolder(QStringLiteral("gifs"), accountId);
+    return AccountFiles::accountFolder(QStringLiteral("gifs"), accountId);
 }
 
 QString GifFavorites::pathFor(const QString& accountId) {
@@ -95,13 +96,13 @@ bool GifFavorites::add(const QByteArray& file, const QString& name, const QSize&
     }
 
     synapsys::utils::makePrivateDir(dir);
-    LocalVault::writeJsonAtomically(filePath(dir, hash), LocalVault::seal(key(), file));
+    SealedFiles::writeJsonAtomically(filePath(dir, hash), SealedFiles::seal(key(), file));
     files_.insert(hash, new QByteArray(file), static_cast<int>(std::max<qsizetype>(1, file.size() / 1024)));
     entries_.prepend({ hash, name, size, QDateTime::currentMSecsSinceEpoch(), source });
 
     while (entries_.size() > kMaxEntries) {
         const Entry dropped = entries_.takeLast();
-        LocalVault::removeFile(filePath(dir, dropped.hash));
+        SealedFiles::removeFile(filePath(dir, dropped.hash));
         files_.remove(dropped.hash);
     }
 
@@ -117,7 +118,7 @@ void GifFavorites::remove(const QString& hash) {
     entries_.removeIf([&hash](const Entry& e) { return e.hash == hash; });
     if (entries_.size() == before) return;
 
-    LocalVault::removeFile(filePath(dirFor(accountId_), hash));
+    SealedFiles::removeFile(filePath(dirFor(accountId_), hash));
     files_.remove(hash);
     save();
     emit changed();
@@ -128,7 +129,7 @@ QByteArray GifFavorites::file(const QString& hash) {
     if (QByteArray* cached = files_.object(hash)) return *cached;
 
     try {
-        const QByteArray bytes = LocalVault::open(key(), LocalVault::readJson(filePath(dirFor(accountId_), hash)));
+        const QByteArray bytes = SealedFiles::open(key(), SealedFiles::readJson(filePath(dirFor(accountId_), hash)));
         // What comes out has to be what went in.
         if (hashOf(bytes) != hash) return {};
         files_.insert(hash, new QByteArray(bytes), static_cast<int>(std::max<qsizetype>(1, bytes.size() / 1024)));

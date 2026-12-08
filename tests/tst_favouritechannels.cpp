@@ -10,14 +10,14 @@
 
 #include "src/controllers/personal/FavouritesController.h"
 #include "src/store/FavouriteChannels.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/ui/sidebar/ChannelTreeRoles.h"
 #include "src/ui/sidebar/ChannelTreeView.h"
 #include "src/ui/sidebar/UnreadBadge.h"
 
 using synapsys::controller::FavouritesController;
 using synapsys::network::FavouriteChannels;
-using synapsys::network::LocalVault;
+using synapsys::network::AccountFiles;
 
 namespace {
     const QString kAccount = QStringLiteral("ACC0000000000000000000000000000F");
@@ -46,7 +46,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_favouritechannels"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {

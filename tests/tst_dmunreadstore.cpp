@@ -3,11 +3,13 @@
 
 #include "src/store/dm/DmSessionStore.h"
 #include "src/store/DmUnreadStore.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 #include "src/crypto/DmRatchet.h"
 
 using synapsys::network::DmSessionStore;
 using synapsys::network::DmUnreadStore;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
 
 class TestDmUnreadStore : public QObject {
@@ -33,7 +35,7 @@ class TestDmUnreadStore : public QObject {
         return synapsys::crypto::DmRatchet::initiator(secret, spkPub);
     }
 
-    QString unreadPath() const { return LocalVault::dataDir() + "/dm_unread_" + kAccount + ".json"; }
+    QString unreadPath() const { return AccountFiles::dataDir() + "/dm_unread_" + kAccount + ".json"; }
 
     void wipe() { LocalVault::purge(kAccount); }
 
@@ -43,7 +45,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_dmunreadstore"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() { wipe(); }

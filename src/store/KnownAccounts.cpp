@@ -1,5 +1,6 @@
 #include "KnownAccounts.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <QJsonObject>
 #include <QDebug>
@@ -27,14 +28,14 @@ namespace {
         root["servers"] = servers;
 
         try {
-            LocalVault::writeJsonAtomically(KnownAccounts::path(), root);
+            SealedFiles::writeJsonAtomically(KnownAccounts::path(), root);
         } catch (const std::exception& e) {
             qWarning() << "KnownAccounts: could not be written:" << e.what();
         }
     }
 
     QJsonObject load() {
-        const QJsonObject root = LocalVault::readJson(KnownAccounts::path());
+        const QJsonObject root = SealedFiles::readJson(KnownAccounts::path());
         return root.value("v").toInt() == kVersion ? root.value("servers").toObject() : QJsonObject();
     }
 }
@@ -85,7 +86,7 @@ bool KnownAccounts::heldByAnother(const QString& serverTag, quint64 userId, cons
 
 void KnownAccounts::remember(const QString& serverTag, quint64 userId, const QString& username, const QString& accountId)
 {
-    if (!isServerTag(serverTag) || !userId || username.trimmed().isEmpty() || !LocalVault::isAccountId(accountId)) return;
+    if (!isServerTag(serverTag) || !userId || username.trimmed().isEmpty() || !AccountFiles::isAccountId(accountId)) return;
 
     QJsonObject servers = load();
     const QJsonObject before = servers.value(serverTag).toObject();
@@ -142,7 +143,7 @@ void KnownAccounts::forgetServer(const QString& serverTag) {
 }
 
 QString KnownAccounts::path() {
-    return LocalVault::dataDir() + QStringLiteral("/known_accounts.json");
+    return AccountFiles::dataDir() + QStringLiteral("/known_accounts.json");
 }
 
 } // namespace synapsys::network

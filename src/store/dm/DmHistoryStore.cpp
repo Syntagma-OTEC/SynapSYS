@@ -2,7 +2,8 @@
 #include "src/store/PersonalNotes.h"
 
 #include "DmSessionStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <sodium.h>
 
@@ -242,10 +243,10 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::readFile(const QString& p
     QVector<MessageRecord> result;
     if (!QFile::exists(path)) return result;
 
-    const QJsonObject obj = LocalVault::readJson(path);
+    const QJsonObject obj = SealedFiles::readJson(path);
     if (!obj.contains("cipher")) return result;
 
-    QByteArray plain = LocalVault::open(masterKey, obj);
+    QByteArray plain = SealedFiles::open(masterKey, obj);
     QJsonArray arr = QJsonDocument::fromJson(plain).array();
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
@@ -351,7 +352,7 @@ void DmHistoryStore::remove(const QString& ownAccountId, const QString& peerUser
         wipeOpen(*it);
         opened().erase(it);
     }
-    LocalVault::removeFile(path);
+    SealedFiles::removeFile(path);
 }
 
 void DmHistoryStore::flushWrites() {
@@ -666,20 +667,20 @@ void DmHistoryStore::writeFile(const QString& path, const QByteArray& masterKey,
 
     QByteArray plain = QJsonDocument(arr).toJson(QJsonDocument::Compact);
 
-    const QJsonObject obj = LocalVault::seal(masterKey, plain);
+    const QJsonObject obj = SealedFiles::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
-    LocalVault::writeJsonAtomically(path, obj);
+    SealedFiles::writeJsonAtomically(path, obj);
 }
 
 QString DmHistoryStore::pathFor(const QString& ownAccountId, const QString& peerUserId) {
     // Personal notebooks keep files of their own name: nothing that clears an account's messages reaches them.
     // Their owner is no account (isAccountId refuses it, so no server can hand it out): the path is made here.
     if (ownAccountId == QLatin1String(PersonalNotes::kNotesOwner)) {
-        if (!LocalVault::isPeerId(peerUserId)) return QString();
-        return LocalVault::dataDir() + QStringLiteral("/notes_") + ownAccountId + QLatin1Char('_') + peerUserId + QStringLiteral(".json");
+        if (!AccountFiles::isPeerId(peerUserId)) return QString();
+        return AccountFiles::dataDir() + QStringLiteral("/notes_") + ownAccountId + QLatin1Char('_') + peerUserId + QStringLiteral(".json");
     }
-    return LocalVault::accountFile(QStringLiteral("dm_history_"), ownAccountId, peerUserId);
+    return AccountFiles::accountFile(QStringLiteral("dm_history_"), ownAccountId, peerUserId);
 }
 
 } // namespace synapsys::network

@@ -12,7 +12,9 @@
 #include "src/vault/AccountKeys.h"
 #include "src/crypto/DeviceIdentity.h"
 #include "src/sync/LinkTransfer.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
+#include "src/vault/SealedFiles.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <QJsonArray>
@@ -22,7 +24,9 @@
 using synapsys::network::AccountKeys;
 using synapsys::network::DeviceIdentity;
 using synapsys::network::LinkTransfer;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
+using synapsys::network::SealedFiles;
 
 namespace {
     const QString kAccount = QStringLiteral("A1B2C3D4E5F60718293A4B5C6D7E8F92");
@@ -45,7 +49,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_deviceidentity"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {
@@ -69,7 +73,7 @@ private slots:
         QCOMPARE(DeviceIdentity::load(kAccount, master_).deviceId, d.deviceId);
 
         // Nothing of it in the clear.
-        QFile f(LocalVault::dataDir() + QStringLiteral("/dm_device_%1.json").arg(kAccount));
+        QFile f(AccountFiles::dataDir() + QStringLiteral("/dm_device_%1.json").arg(kAccount));
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(!f.readAll().contains(d.deviceId.toLatin1()));
     }
@@ -156,8 +160,8 @@ private slots:
         const QString oldId = DeviceIdentity::randomHexId();
         const QByteArray plain = QJsonDocument(QJsonObject{ {"deviceId", oldId}, {"name", "Old laptop"},
                                                             {"platform", "linux"} }).toJson(QJsonDocument::Compact);
-        LocalVault::writeJsonAtomically(LocalVault::dataDir() + QStringLiteral("/dm_device_%1.json").arg(kAccount),
-                                        LocalVault::seal(master_, plain));
+        SealedFiles::writeJsonAtomically(AccountFiles::dataDir() + QStringLiteral("/dm_device_%1.json").arg(kAccount),
+                                        SealedFiles::seal(master_, plain));
         QVERIFY(DeviceIdentity::exists(kAccount));
         QVERIFY(!DeviceIdentity::load(kAccount, master_).isValid());
 
@@ -277,8 +281,8 @@ private slots:
         legacy["ck"] = QString::fromLatin1(ck.toBase64());
         legacy["version"] = 2;
         legacy["unacked"] = QJsonArray{ QString(32, QLatin1Char('a')) };
-        const QString path = LocalVault::accountFile(QStringLiteral("dm_account_keys_"), kAccount);
-        LocalVault::writeJsonAtomically(path, LocalVault::seal(master_, QJsonDocument(legacy).toJson(QJsonDocument::Compact)));
+        const QString path = AccountFiles::accountFile(QStringLiteral("dm_account_keys_"), kAccount);
+        SealedFiles::writeJsonAtomically(path, SealedFiles::seal(master_, QJsonDocument(legacy).toJson(QJsonDocument::Compact)));
 
         const AccountKeys::Keys loaded = AccountKeys::load(kAccount, master_);
         QVERIFY(loaded.isValid());

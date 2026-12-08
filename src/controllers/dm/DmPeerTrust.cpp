@@ -8,7 +8,7 @@
 #include "src/session/ClientSession.h"
 #include "src/network/SocketManager.h"
 #include "src/store/dm/DmPeerIdentityStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/KeyRing.h"
 #include "src/ui/dm/SafetyNumberDialog.h"
 #include "src/ui/dm/DmConversationsView.h"
 #include "src/ui/shell/Overlay.h"
@@ -188,7 +188,7 @@ bool DmPeerTrust::trustIdentity(const QString& peerKey, const QByteArray& dhPubl
 
     // The login may have ended or another vault opened while asked; a key a rotation replaced meanwhile is still this vault's.
     const auto stillThisVault = [&] {
-        return owner_.session_->dmAccountId() == accountId && network::LocalVault::isSucceededBy(masterKey, owner_.session_->dmMasterKey());
+        return owner_.session_->dmAccountId() == accountId && network::KeyRing::isSucceededBy(masterKey, owner_.session_->dmMasterKey());
     };
 
     if (trust == Trust::FirstContact) {

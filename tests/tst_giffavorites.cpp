@@ -8,9 +8,11 @@
 #include <sodium.h>
 
 #include "src/store/GifFavorites.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 
 using synapsys::network::GifFavorites;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
 
 namespace {
@@ -34,7 +36,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("Syntagma"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_giffavorites"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {

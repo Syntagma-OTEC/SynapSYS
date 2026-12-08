@@ -3,7 +3,8 @@
 
 #include "src/crypto/DeviceIdentity.h"
 #include "src/store/SealedAccountStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/shared/SecureProtocol.h"
 #include "SyncItems.h"
 
@@ -118,7 +119,7 @@ std::optional<LinkTransfer::Kind> LinkTransfer::kindFromName(const QString& name
 }
 
 std::optional<LinkTransfer::Kind> LinkTransfer::kindOf(const QString& name, const QString& accountId) {
-    if (!LocalVault::isAccountId(accountId)) return std::nullopt;
+    if (!AccountFiles::isAccountId(accountId)) return std::nullopt;
 
     // The account id is 32 upper-case hex digits (checked): safe inside a pattern.
     const QString a = accountId;
@@ -136,9 +137,9 @@ std::optional<LinkTransfer::Kind> LinkTransfer::kindOf(const QString& name, cons
 
 QList<LinkTransfer::Entry> LinkTransfer::exportableFiles(const QString& accountId) {
     QList<Entry> out;
-    if (!LocalVault::isAccountId(accountId)) return out;
+    if (!AccountFiles::isAccountId(accountId)) return out;
 
-    const QDir dir(LocalVault::dataDir());
+    const QDir dir(AccountFiles::dataDir());
     const QStringList patterns = { QStringLiteral("*_%1.json").arg(accountId),
                                    QStringLiteral("*_%1_*.json").arg(accountId) };
     for (const QFileInfo& f : dir.entryInfoList(patterns, QDir::Files, QDir::Name)) {
@@ -147,8 +148,8 @@ QList<LinkTransfer::Entry> LinkTransfer::exportableFiles(const QString& accountI
     }
 
     const QString gifsRel = QStringLiteral("gifs/") + accountId;
-    const QDir gifs(LocalVault::dataDir() + QLatin1Char('/') + gifsRel);
-    if (gifs.exists() && LocalVault::insideDataDir(gifs)) {
+    const QDir gifs(AccountFiles::dataDir() + QLatin1Char('/') + gifsRel);
+    if (gifs.exists() && AccountFiles::insideDataDir(gifs)) {
         for (const QFileInfo& f : gifs.entryInfoList({ QStringLiteral("*.json") }, QDir::Files, QDir::Name)) {
             const QString name = gifsRel + QLatin1Char('/') + f.fileName();
             const std::optional<Kind> kind = kindOf(name, accountId);
@@ -166,7 +167,7 @@ QList<LinkTransfer::Entry> LinkTransfer::exportableFiles(const QString& accountI
 std::optional<QJsonObject> LinkTransfer::readStore(const QString& accountId, const QString& name,
                                                    const QByteArray& masterKey) {
     if (!kindOf(name, accountId)) return std::nullopt;
-    return LocalVault::openedCopy(LocalVault::dataDir() + QLatin1Char('/') + name, masterKey);
+    return SealedFiles::openedCopy(AccountFiles::dataDir() + QLatin1Char('/') + name, masterKey);
 }
 
 bool LinkTransfer::writeStore(const QString& accountId, const QString& name, const QJsonObject& opened,
@@ -174,11 +175,11 @@ bool LinkTransfer::writeStore(const QString& accountId, const QString& name, con
     const std::optional<Kind> kind = kindOf(name, accountId);
     if (!kind || *kind == Kind::Devices || *kind == Kind::Gate) return false;
 
-    std::optional<QJsonObject> sealed = LocalVault::sealedCopy(opened, masterKey);
+    std::optional<QJsonObject> sealed = SealedFiles::sealedCopy(opened, masterKey);
     if (!sealed) return false;
 
     try {
-        LocalVault::writeJsonAtomically(LocalVault::dataDir() + QLatin1Char('/') + name, *sealed);
+        SealedFiles::writeJsonAtomically(AccountFiles::dataDir() + QLatin1Char('/') + name, *sealed);
     } catch (const std::exception& e) {
         qWarning() << "Link: a received store could not be written:" << e.what();
         return false;
@@ -226,7 +227,7 @@ LinkTransfer::Writer::Writer(const QByteArray& isk, const Header& header, const 
       progress_(std::move(progress))
 {
     QByteArray key = streamKey(isk);
-    if (key.isEmpty() || !LocalVault::isAccountId(header.accountId)) {
+    if (key.isEmpty() || !AccountFiles::isAccountId(header.accountId)) {
         fail(QStringLiteral("bad key or header"));
         return;
     }
@@ -547,7 +548,7 @@ bool LinkTransfer::Reader::record(char type, const QByteArray& bytes, bool lastI
 
         // For this account on this server, and nobody else's.
         if (h->value("accountId").toString() != expected_.accountId || h->value("userId").toString() != QString::number(expected_.userId)
-            || h->value("serverTag").toString() != expected_.serverTag || !LocalVault::isAccountId(expected_.accountId))
+            || h->value("serverTag").toString() != expected_.serverTag || !AccountFiles::isAccountId(expected_.accountId))
             return refuse(QStringLiteral("transfer for another account"));
 
         // And for this device: the one the old device puts on the list.

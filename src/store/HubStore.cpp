@@ -6,7 +6,8 @@
 
 #include "HubStore.h"
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 
 #include <QDebug>
 #include <QFile>
@@ -18,7 +19,7 @@
 namespace synapsys::controller::hub {
 
 QString HubStore::pathFor(const QString& accountId) {
-    return network::LocalVault::accountFile(QStringLiteral("hub_"), accountId);
+    return network::AccountFiles::accountFile(QStringLiteral("hub_"), accountId);
 }
 
 HubStore::Contents HubStore::load(const QString& accountId, const QByteArray& masterKey) {
@@ -27,7 +28,7 @@ HubStore::Contents HubStore::load(const QString& accountId, const QByteArray& ma
     if (path.isEmpty() || masterKey.isEmpty() || !QFile::exists(path)) return out;
 
     try {
-        const QJsonObject root = network::LocalVault::readSealed(path, masterKey).object();
+        const QJsonObject root = network::SealedFiles::readSealed(path, masterKey).object();
         out.reads = hubwire::readsFromJson(root.value(QLatin1String("reads")).toObject());
         out.waiting = hubwire::waitingFromJson(root.value(QLatin1String("waiting")).toArray());
         for (const QJsonValue& v : root.value(QLatin1String("unsend")).toArray()) {
@@ -51,7 +52,7 @@ bool HubStore::save(const QString& accountId, const QByteArray& masterKey, const
 
     // Nothing left to keep: no file either.
     if (contents.reads.isEmpty() && contents.waiting.isEmpty() && contents.unsend.isEmpty()) {
-        if (QFile::exists(path)) network::LocalVault::removeFile(path);
+        if (QFile::exists(path)) network::SealedFiles::removeFile(path);
         return true;
     }
 
@@ -63,10 +64,10 @@ bool HubStore::save(const QString& accountId, const QByteArray& masterKey, const
                                                       { "waiting", hubwire::waitingToJson(contents.waiting) },
                                                       { "unsend", unsend } })
                                .toJson(QJsonDocument::Compact);
-        QJsonObject sealed = network::LocalVault::seal(masterKey, plain);
+        QJsonObject sealed = network::SealedFiles::seal(masterKey, plain);
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
         sealed["v"] = 1;
-        network::LocalVault::writeJsonAtomically(path, sealed);
+        network::SealedFiles::writeJsonAtomically(path, sealed);
         return true;
     } catch (const std::exception& e) {
         qWarning() << "Hubs: could not keep the hub file:" << e.what();

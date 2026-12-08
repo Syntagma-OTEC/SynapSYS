@@ -5,7 +5,7 @@
  */
 
 #include "PlexusPeersStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
 #include "src/model/PeerRef.h"
 #include "src/model/User.h"
 
@@ -372,7 +372,7 @@ QJsonDocument PlexusPeersStore::writePlain() const {
 }
 
 QString PlexusPeersStore::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("plexus_peers_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("plexus_peers_"), accountId);
 }
 
 }

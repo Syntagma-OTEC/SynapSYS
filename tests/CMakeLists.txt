@@ -182,7 +182,7 @@ synapsys_add_test(tst_channelviewers
 target_link_libraries(tst_channelviewers PRIVATE Qt6::Gui)
 synapsys_add_test(tst_markdownhighlighter)
 target_link_libraries(tst_markdownhighlighter PRIVATE Qt6::Gui)
-# LocalVault::dataDir goes through AppPaths, so anything linking the vault
+# AccountFiles::dataDir goes through AppPaths, so anything linking the vault
 # needs it too.
 synapsys_add_test(tst_dmhistorystore)
 synapsys_add_test(tst_personalnotes)

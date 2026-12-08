@@ -1,6 +1,7 @@
 #include "PrekeyService.h"
 
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/shared/SecureProtocol.h"
 
 #include <sodium.h>
@@ -93,9 +94,9 @@ PrekeyService::PrekeyBundle PrekeyService::load(const QString& accountId, const 
     if (!QFile::exists(pathFor(accountId)))
         throw std::runtime_error("No prekey store found for this account");
 
-    const QJsonObject obj = LocalVault::readJson(pathFor(accountId));
+    const QJsonObject obj = SealedFiles::readJson(pathFor(accountId));
 
-    QByteArray plain = LocalVault::open(masterKey, obj);
+    QByteArray plain = SealedFiles::open(masterKey, obj);
     QJsonObject plainObj = QJsonDocument::fromJson(plain).object();
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
@@ -123,10 +124,10 @@ void PrekeyService::store(const QString& accountId, const QByteArray& masterKey,
 
     QByteArray plain = QJsonDocument(plainObj).toJson(QJsonDocument::Compact);
 
-    const QJsonObject obj = LocalVault::seal(masterKey, plain);
+    const QJsonObject obj = SealedFiles::seal(masterKey, plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
-    LocalVault::writeJsonAtomically(pathFor(accountId), obj);
+    SealedFiles::writeJsonAtomically(pathFor(accountId), obj);
 }
 
 void PrekeyService::consumeOneTimePrekey(PrekeyBundle& bundle, qint64 keyId) {
@@ -145,7 +146,7 @@ bool PrekeyService::needsRotation(const SignedPrekey& current) {
 // --- Paths and key-id allocation ---
 
 QString PrekeyService::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_prekeys_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_prekeys_"), accountId);
 }
 
 qint64 PrekeyService::reserveKeyIdBlock(int count) {

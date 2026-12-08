@@ -1,7 +1,8 @@
 #include "AccountKeys.h"
 #include "src/crypto/SecretWipe.h"
 
-#include "LocalVault.h"
+#include "AccountFiles.h"
+#include "SealedFiles.h"
 
 #include <sodium.h>
 
@@ -128,7 +129,7 @@ AccountKeys::Keys AccountKeys::load(const QString& accountId, const QByteArray& 
 
     QJsonObject obj;
     try {
-        obj = LocalVault::readSealed(path, masterKey).object();
+        obj = SealedFiles::readSealed(path, masterKey).object();
     } catch (const std::exception& e) {
         qWarning() << "Account keys could not be opened:" << e.what();
         return {};
@@ -315,11 +316,11 @@ std::optional<AccountKeys::Keys> AccountKeys::fromJson(const QJsonObject& obj) {
 
 void AccountKeys::remove(const QString& accountId) {
     const QString path = pathFor(accountId);
-    if (!path.isEmpty()) LocalVault::removeFile(path);
+    if (!path.isEmpty()) SealedFiles::removeFile(path);
 }
 
 QString AccountKeys::pathFor(const QString& accountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_account_keys_"), accountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_account_keys_"), accountId);
 }
 
 bool AccountKeys::store(const QString& accountId, const QByteArray& masterKey, const Keys& keys) {
@@ -328,7 +329,7 @@ bool AccountKeys::store(const QString& accountId, const QByteArray& masterKey, c
     QJsonObject obj = toJson(keys, true);
     if (!keys.unacked.isEmpty()) obj["unacked"] = QJsonArray::fromStringList(keys.unacked);
     try {
-        LocalVault::writeSealed(pathFor(accountId), masterKey, QJsonDocument(obj));
+        SealedFiles::writeSealed(pathFor(accountId), masterKey, QJsonDocument(obj));
     } catch (const std::exception& e) {
         qWarning() << "Account keys could not be written:" << e.what();
         return false;

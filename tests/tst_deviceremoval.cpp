@@ -10,11 +10,13 @@
 #include <sodium.h>
 
 #include "src/controllers/devices/DeviceRemoval.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
 
 namespace devremoval = synapsys::controller::devremoval;
 using Verdict = devremoval::Verdict;
 using synapsys::network::DeviceList;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
 
 namespace {
@@ -32,14 +34,14 @@ namespace {
     }
 
     void touch(const QString& name) {
-        const QString path = LocalVault::dataDir() + QLatin1Char('/') + name;
+        const QString path = AccountFiles::dataDir() + QLatin1Char('/') + name;
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile f(path);
         QVERIFY(f.open(QIODevice::WriteOnly));
         f.write("{}");
     }
 
-    bool there(const QString& name) { return QFile::exists(LocalVault::dataDir() + QLatin1Char('/') + name); }
+    bool there(const QString& name) { return QFile::exists(AccountFiles::dataDir() + QLatin1Char('/') + name); }
 }
 
 class TestDeviceRemoval : public QObject {
@@ -65,15 +67,15 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_deviceremoval"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {
-        QDir(LocalVault::dataDir()).removeRecursively();
-        QDir().mkpath(LocalVault::dataDir());
+        QDir(AccountFiles::dataDir()).removeRecursively();
+        QDir().mkpath(AccountFiles::dataDir());
     }
 
-    void cleanupTestCase() { QDir(LocalVault::dataDir()).removeRecursively(); }
+    void cleanupTestCase() { QDir(AccountFiles::dataDir()).removeRecursively(); }
 
     void decisions_data() {
         QTest::addColumn<bool>("wasListed");
@@ -153,7 +155,7 @@ private slots:
         QVERIFY(there(QStringLiteral("dm_identity_E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0.json")));
 
         // All of it in one folder next to the vault.
-        const QDir quarantine(LocalVault::dataDir() + QStringLiteral("/quarantine"));
+        const QDir quarantine(AccountFiles::dataDir() + QStringLiteral("/quarantine"));
         const QStringList folders = quarantine.entryList({ kAccount + QStringLiteral("-*") }, QDir::Dirs | QDir::NoDotAndDotDot);
         QCOMPARE(folders.size(), 1);
         const QDir moved(quarantine.absoluteFilePath(folders.first()));

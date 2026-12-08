@@ -12,12 +12,16 @@
 
 #include "src/store/dm/DmConversationState.h"
 #include "src/store/dm/DmSessionStore.h"
+#include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
+#include "src/vault/SealedFiles.h"
 #include "src/crypto/DmRatchet.h"
 
 using synapsys::network::DmConversationState;
 using synapsys::network::DmSessionStore;
+using synapsys::network::AccountFiles;
 using synapsys::network::LocalVault;
+using synapsys::network::SealedFiles;
 
 namespace {
     const QString kAccount = QStringLiteral("00112233445566778899AABBCCDDEE02");
@@ -48,9 +52,9 @@ namespace {
         plainObj["keepOut"] = keepOut;
         plainObj["keepIn"] = keepIn;
         if (!agreed.isEmpty()) plainObj["agreed"] = agreed;
-        QJsonObject obj = LocalVault::seal(key, QJsonDocument(plainObj).toJson(QJsonDocument::Compact));
+        QJsonObject obj = SealedFiles::seal(key, QJsonDocument(plainObj).toJson(QJsonDocument::Compact));
         obj["v"] = 2;
-        LocalVault::writeJsonAtomically(LocalVault::accountFile(QStringLiteral("dm_session_"), kAccount, peer), obj);
+        SealedFiles::writeJsonAtomically(AccountFiles::accountFile(QStringLiteral("dm_session_"), kAccount, peer), obj);
     }
 }
 
@@ -63,7 +67,7 @@ private slots:
         QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName(QStringLiteral("SynapSYS-test"));
         QCoreApplication::setApplicationName(QStringLiteral("tst_dmconversationstate"));
-        QVERIFY(LocalVault::dataDir().contains(QStringLiteral("qttest")));
+        QVERIFY(AccountFiles::dataDir().contains(QStringLiteral("qttest")));
     }
 
     void init() {
@@ -89,7 +93,7 @@ private slots:
         QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevA, key).ratchet.rootKey, a.rootKey);
         QCOMPARE(DmSessionStore::load(kAccount, kPeer, kDevB, key).ratchet.rootKey, b.rootKey);
 
-        QVERIFY(QFile::exists(LocalVault::dataDir() + QStringLiteral("/dm_session_%1_%2_%3.json").arg(kAccount, kPeer, kDevA)));
+        QVERIFY(QFile::exists(AccountFiles::dataDir() + QStringLiteral("/dm_session_%1_%2_%3.json").arg(kAccount, kPeer, kDevA)));
 
         // A removed device goes alone; the conversation's end takes all.
         DmSessionStore::remove(kAccount, kPeer, kDevA);
@@ -131,7 +135,7 @@ private slots:
 
         // Sealed: another key opens nothing, and nothing is in the clear.
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, DmConversationState::load(kAccount, kPeer, randomKey()));
-        QFile f(LocalVault::dataDir() + QStringLiteral("/dm_conv_%1_%2.json").arg(kAccount, kPeer));
+        QFile f(AccountFiles::dataDir() + QStringLiteral("/dm_conv_%1_%2.json").arg(kAccount, kPeer));
         QVERIFY(f.open(QIODevice::ReadOnly));
         QVERIFY(!f.readAll().contains("keepOut"));
         f.close();
@@ -158,7 +162,7 @@ private slots:
 
         // What was set aside goes with a purge.
         LocalVault::purge(kAccount);
-        QVERIFY(QDir(LocalVault::dataDir()).entryList({ QStringLiteral("*%1*").arg(kAccount) }, QDir::Files).isEmpty());
+        QVERIFY(QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("*%1*").arg(kAccount) }, QDir::Files).isEmpty());
     }
 
     void legacySessionsAreDroppedAndTheirAgreementKept() {
@@ -188,7 +192,7 @@ private slots:
         QVERIFY(!DmConversationState::load(kAccount, QStringLiteral("14"), key).ephemeral());
 
         for (const QString& peer : QStringList{ "11", "12", "13", "14" })
-            QVERIFY(!QFile::exists(LocalVault::accountFile(QStringLiteral("dm_session_"), kAccount, peer)));
+            QVERIFY(!QFile::exists(AccountFiles::accountFile(QStringLiteral("dm_session_"), kAccount, peer)));
         QVERIFY(DmSessionStore::exists(kAccount, kPeer, kDevA));
     }
 

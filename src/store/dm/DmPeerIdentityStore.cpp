@@ -1,7 +1,8 @@
 #include "DmPeerIdentityStore.h"
 
 #include "src/store/SealedAccountStore.h"
-#include "src/vault/LocalVault.h"
+#include "src/vault/AccountFiles.h"
+#include "src/vault/SealedFiles.h"
 #include "src/shared/IdentityFingerprint.h"
 #include "src/shared/SecureProtocol.h"
 #include "src/shared/UsernamePolicy.h"
@@ -36,7 +37,7 @@ namespace {
         if (!QFile::exists(path)) return QJsonObject();
 
         try {
-            return LocalVault::readSealed(path, masterKey).object();
+            return SealedFiles::readSealed(path, masterKey).object();
         } catch (const std::exception& e) {
             // Bit rot, or somebody's hand: kept apart, as set-aside stores are,
             // rather than lost, and not a reason for every sign-in to fail.
@@ -101,7 +102,7 @@ void DmPeerIdentityStore::pin(const QString& ownAccountId,
         entry["devices"] = previous["devices"];
 
     peers[peerUserId] = entry;
-    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
+    SealedFiles::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 DmPeerIdentityStore::PeerIdentity DmPeerIdentityStore::load(const QString& ownAccountId,
@@ -153,7 +154,7 @@ void DmPeerIdentityStore::setVerified(const QString& ownAccountId,
     }
     peers[peerUserId] = entry;
 
-    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
+    SealedFiles::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 void DmPeerIdentityStore::setLinkServer(const QString& ownAccountId, const QString& peerUserId, const QByteArray& masterKey,
@@ -169,7 +170,7 @@ void DmPeerIdentityStore::setLinkServer(const QString& ownAccountId, const QStri
     if (!entry["verified"].toBool(false) || entry["linkServerFp"].toString() == serverFpHex) return;
     entry["linkServerFp"] = serverFpHex;
     peers[peerUserId] = entry;
-    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
+    SealedFiles::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 bool DmPeerIdentityStore::nameTakenByAnother(const QString& ownAccountId, const QString& peerUserId,
@@ -201,7 +202,7 @@ void DmPeerIdentityStore::noteName(const QString& ownAccountId, const QString& p
     if (entry.value("name").toString() == name) return;
     entry["name"] = name;
     peers[peerUserId] = entry;
-    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
+    SealedFiles::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 QString DmPeerIdentityStore::safetyNumber(const crypto::DmAddress& own,
@@ -257,14 +258,14 @@ QJsonObject DmPeerIdentityStore::deviceListEntry(const QString& ownAccountId, co
 
 void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const QString& peerKey,
                                              const QByteArray& masterKey, const QJsonObject& devices) {
-    if (!LocalVault::isPeerId(peerKey)) return;
+    if (!AccountFiles::isPeerId(peerKey)) return;
 
     const QString path = pathFor(ownAccountId);
     if (path.isEmpty()) return;
 
     // Read, changed and written under the file's lock, so two lists kept at
     // once do not lose one another.
-    const QMutexLocker locked(&LocalVault::fileLock(path));
+    const QMutexLocker locked(&SealedFiles::fileLock(path));
     QJsonObject peers = readPeers(path, masterKey);
 
     QJsonObject entry = peers.value(peerKey).toObject();
@@ -277,11 +278,11 @@ void DmPeerIdentityStore::setDeviceListEntry(const QString& ownAccountId, const 
 
     if (entry.isEmpty()) peers.remove(peerKey);
     else peers[peerKey] = entry;
-    LocalVault::writeSealed(path, masterKey, QJsonDocument(peers));
+    SealedFiles::writeSealed(path, masterKey, QJsonDocument(peers));
 }
 
 QString DmPeerIdentityStore::pathFor(const QString& ownAccountId) {
-    return LocalVault::accountFile(QStringLiteral("dm_peers_"), ownAccountId);
+    return AccountFiles::accountFile(QStringLiteral("dm_peers_"), ownAccountId);
 }
 
 namespace {
