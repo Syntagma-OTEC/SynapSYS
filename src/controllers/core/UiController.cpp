@@ -1,11 +1,7 @@
 #include "src/ui/base/widgets/BusyOverlay.h"
 #include "src/ui/base/rows/ServerIcon.h"
-#include "src/ui/people/friends/FriendMenu.h"
-#include "src/store/BlockedUsers.h"
 #include "UiController.h"
-#include "src/controllers/sources/MemberSource.h"
 
-#include "src/ui/notify/NotifyMenus.h"
 #include "src/ui/chat/markdown/MessageDocument.h"
 #include "src/ui/channels/CreateChannelDialog.h"
 #include "src/ui/pages/settings/server/PrivateAccessBox.h"
@@ -56,25 +52,6 @@
 
 using synapsys::controller::UiController;
 
-namespace synapsys::controller {
-
-    /** This server's roster in the members column, through the open channel's viewers: a member's card and menu as UiController's. */
-    class HomeMemberSource : public MemberSource {
-    public:
-        HomeMemberSource(UiController* ui, UsersTreeView* list) : MemberSource(ui), ui_(ui), list_(list) {}
-
-        QAbstractItemModel* model() const override { return list_ ? list_->rosterRows() : nullptr; }
-
-        void openCard(const QModelIndex& row, const QRect& globalRow) override { ui_->onMemberClicked(row, globalRow); }
-
-        void openMenu(const QModelIndex& row, const QPoint& globalPos) override { ui_->onMemberContextMenu(row, globalPos); }
-
-    private:
-        UiController* ui_;
-        QPointer<UsersTreeView> list_;   ///< Goes with the page when the window closes.
-    };
-}
-
 namespace {
     /** @brief The smallest the window gets. */
 #if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
@@ -110,7 +87,8 @@ UiController::UiController(LoginPage* loginPage, ChatPage* chatPage, QMainWindow
     : QObject(parent), ui(chatPage->form()), loginUi_(loginPage->form()), mainWindow(mainWindow),
       themeManager(themeManager), translationManager(translationManager), stackedWidget(nullptr),
       loginPage_(loginPage), chatPage_(chatPage), messageModel(nullptr),
-      messageLists_(new MessageListController(this, chatPage, mainWindow)) {
+      messageLists_(new MessageListController(this, chatPage, mainWindow)),
+      memberCards_(new MemberCardController(this, static_cast<UsersTreeView*>(ui->usrTreeView), mainWindow)) {
     setupUiComponents();
 }
 
@@ -145,15 +123,13 @@ void UiController::setupUiComponents() {
     serverHeader_ = chatPage_->serverHeader();
     sidebarSwitch_ = chatPage_->sidebarSwitch();
     selfPanel_ = chatPage_->selfPanel();
-    connect(selfPanel_, &SelfPanel::clicked, this, &UiController::showOwnCard);
+    connect(selfPanel_, &SelfPanel::clicked, memberCards_, &MemberCardController::showOwnCard);
 
     // Pictures are read from the store when a row is drawn, never copied into the rows.
     const auto pictureSource = [](const QString& hash) { return synapsys::utils::AvatarStore::instance().get(hash); };
     usersTreeModel = new UsersTreeModel(this);
     usersTreeModel->setPictureSource(pictureSource);
     static_cast<UsersTreeView*>(ui->usrTreeView)->setUsersModel(usersTreeModel);
-    // A click on a member: their card; a right click: their card, a message, their id, and the server's reflexes.
-    homeMembers_ = new HomeMemberSource(this, static_cast<UsersTreeView*>(ui->usrTreeView));
 
     adminUserModel = new AdminUserModel(this);
     adminUserModel->setPictureSource(pictureSource);
@@ -222,6 +198,7 @@ void UiController::setupUiComponents() {
 void UiController::setSession(session::ClientSession* session) {
     session_ = session;
     messageLists_->setSession(session);
+    memberCards_->setSession(session);
 
     connect(session_, &session::ClientSession::permissionsChanged, this, &UiController::updateAdminAccess);
     connect(session_, &session::ClientSession::cleared, this, &UiController::updateAdminAccess);
@@ -264,86 +241,6 @@ void UiController::setSession(session::ClientSession* session) {
     connect(session_, &session::ClientSession::currentChannelChanged, this, [this](quint64 channelId) {
         if (channelId != 0) sidebarSwitch_->setPage(SidebarSwitch::Page::Channels);
     });
-}
-
-MemberCard* UiController::memberCard() {
-    if (!memberCard_) {
-        memberCard_ = new MemberCard(session_, mainWindow);
-        if (memberMenu_) memberCard_->setMenuExtension(memberMenu_);
-        connect(memberCard_, &MemberCard::sendMessageRequested, this, &UiController::requestStartDm);
-        connect(memberCard_, &MemberCard::editProfileRequested, this, &UiController::editProfileActionTriggered);
-        connect(memberCard_, &MemberCard::presenceChosen, this, &UiController::presenceChosen);
-        connect(memberCard_, &MemberCard::blockRequested, this, &UiController::requestBlockChange);
-        connect(memberCard_, &MemberCard::blockKeyRequested, this, &UiController::requestBlockChangeKey);
-        auto* members = static_cast<UsersTreeView*>(ui->usrTreeView);
-        connect(memberCard_, &MemberCard::hidden, members, [members] { members->setChosenUserId(0); });
-
-        connect(memberCard_, &MemberCard::roleAddRequested, this, [this](quint64 userId, quint64 roleId) {
-            emit requestUserManagementAction(QStringLiteral("add_role"), userId, QString::number(roleId));
-        });
-        connect(memberCard_, &MemberCard::roleRemoveRequested, this, &UiController::removeRoleFromCard);
-        connect(memberCard_, &MemberCard::endTimeoutRequested, this, [this](quint64 userId) {
-            emit requestUserManagementAction(QStringLiteral("end_timeout"), userId, QString());
-        });
-
-        // The card follows the member's roles while it is open: what was just
-        // given or taken shows as soon as the server says so.
-        const auto follow = [this] {
-            if (!memberCard_->isVisible()) return;
-            const QModelIndex row = usersTreeModel->indexOfUser(memberCard_->userId());
-            if (!row.isValid()) return;
-            memberCard_->setRoles(row.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>());
-            memberCard_->setTimedOutUntil(row.data(UsersTreeModel::TimedOutUntilRole).toLongLong());
-        };
-        connect(usersTreeModel, &UsersTreeModel::treeRebuilt, memberCard_, follow);
-        connect(usersTreeModel, &UsersTreeModel::membersChanged, memberCard_, [this, follow](const QSet<quint64>& ids) {
-            if (ids.contains(memberCard_->userId())) follow();
-        });
-    }
-
-    return memberCard_;
-}
-
-void UiController::removeRoleFromCard(quint64 userId, quint64 roleId) {
-    const auto role = session_ ? session_->role(roleId) : std::nullopt;
-    if (!role) return;
-
-    auto send = [this, userId, roleId] {
-        emit requestUserManagementAction(QStringLiteral("remove_role"), userId, QString::number(roleId));
-    };
-
-    // Taking from oneself the role that lets one give roles back is asked about first:
-    // nobody below can undo it.
-    const bool self = userId == session_->user().userId();
-    if (!self || !(role->permissions & (model::ManageRoles | model::Administrator))) {
-        send();
-        return;
-    }
-
-    memberCard_->hide();
-    synapsys::ui::askToConfirm(mainWindow,
-        QCoreApplication::translate("UiController", "messageBox.removeOwnRole.title"),
-        QCoreApplication::translate("UiController", "messageBox.removeOwnRole.body").arg(role->name),
-        send);
-}
-
-void UiController::showOwnCard(const QRect& anchor) {
-    if (!session_ || !session_->isAuthenticated()) return;
-
-    const User& me = session_->user();
-    MemberCard::Info info;
-    info.userId       = me.userId();
-    info.username     = me.username();
-    info.displayName  = me.displayName();
-    info.avatarBase64 = me.profilePicture();
-    info.bannerHash   = me.bannerHash();
-    info.bio          = me.bio();
-    info.customStatus = me.customStatus();
-    info.roles        = me.roles();
-    info.createdAt    = me.createdAt();
-    info.mark         = synapsys::model::shownOf(session_->shownPresence());
-
-    memberCard()->showFor(info, anchor, MemberCard::Placement::Above);
 }
 
 void UiController::updateAdminAccess() {
@@ -580,57 +477,6 @@ void UiController::onChannelBatchFailed() {
     if (serverSettings_ && !sidebar) serverSettings_->channels()->onSaveFailed();
 }
 
-void UiController::onImagesStored() {
-    if (memberCard_ && memberCard_->isVisible()) memberCard_->refreshImages();
-}
-
-void UiController::onMemberClicked(const QModelIndex& index, const QRect& rowRect) {
-    if (!session_) return;
-    memberCard()->showFor(cardInfoFor(index), rowRect);
-
-    // Their row stays marked while the card is open.
-    static_cast<UsersTreeView*>(ui->usrTreeView)->setChosenUserId(index.data(UsersTreeModel::UserIdRole).toULongLong());
-}
-
-void UiController::showCardFor(quint64 userId, const QRect& anchor) {
-    if (!session_) return;
-
-    // Only someone the roster knows: an account since deleted has no card.
-    const QModelIndex row = usersTreeModel->indexOfUser(userId);
-    if (!row.isValid()) return;
-
-    memberCard()->showFor(cardInfoFor(row), anchor, MemberCard::Placement::RightOf);
-}
-
-bool UiController::showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf) {
-    if (!session_) return false;
-    const QModelIndex row = usersTreeModel->indexOfUser(userId);
-    if (!row.isValid()) return false;
-    showCardAt(cardInfoFor(row), anchor, leftOf);
-    return true;
-}
-
-void UiController::showCardAt(const MemberCard::Info& info, const QRect& anchor, bool leftOf) {
-    memberCard()->showFor(info, anchor, leftOf ? MemberCard::Placement::LeftOf : MemberCard::Placement::RightOf);
-}
-
-MemberCard::Info UiController::cardInfoFor(const QModelIndex& index) const {
-    MemberCard::Info info;
-    info.userId       = index.data(UsersTreeModel::UserIdRole).toULongLong();
-    info.username     = index.data(UsersTreeModel::UsernameRole).toString();
-    info.displayName  = index.data(UsersTreeModel::DisplayNameRole).toString();
-    info.avatarBase64 = index.data(UsersTreeModel::AvatarBase64Role).toString();
-    info.bannerHash   = index.data(UsersTreeModel::BannerHashRole).toString();
-    info.bio          = index.data(UsersTreeModel::BioRole).toString();
-    info.customStatus = index.data(UsersTreeModel::CustomStatusRole).toString();
-    info.roles        = index.data(UsersTreeModel::RoleIdsRole).value<QVector<quint64>>();
-    info.createdAt    = index.data(UsersTreeModel::CreatedAtRole).toDateTime();
-    info.timedOutUntil = index.data(UsersTreeModel::TimedOutUntilRole).toLongLong();
-    info.mark   = static_cast<synapsys::model::Shown>(index.data(UsersTreeModel::StatusRole).toInt());
-    info.banned = info.mark == synapsys::model::Shown::Banned;
-    return info;
-}
-
 UiMessageModel* UiController::getMessageModel() const { return messageModel; }
 QStandardItemModel* UiController::getChannelModel() const { return channelModel; }
 
@@ -681,7 +527,7 @@ void UiController::endSessionUi() {
     // Pages and overlays that act on the server are for this login only.
     pages_->closeAll(synapsys::ui::Scope::Session);
     synapsys::ui::Overlay::closeAll(mainWindow, synapsys::ui::Scope::Session);
-    if (memberCard_) memberCard_->hide();
+    memberCards_->hideCard();
     chatPage_->noticeBar()->hide();
 
     // Nor the last server's avatars, which are written out and let go.
@@ -704,60 +550,11 @@ void UiController::handleEmojiButton(QWidget* anchor) {
     emojiPicker->popUpOver(anchor);
 }
 
-void UiController::setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend) {
-    memberMenu_ = std::move(extend);
-    if (memberCard_) memberCard_->setMenuExtension(memberMenu_);
-}
-
-void UiController::onMemberContextMenu(const QModelIndex& index, const QPoint& globalPos) {
-    auto* tree = ui->usrTreeView;
-    const quint64 userId = index.data(UsersTreeModel::UserIdRole).toULongLong();
-    if (userId == 0 || !session_) return;
-
-    using synapsys::ui::menuIcon;
-    const QString username = index.data(UsersTreeModel::UsernameRole).toString();
-    const QRect row(tree->viewport()->mapToGlobal(tree->visualRect(index).topLeft()), tree->visualRect(index).size());
-    const bool self = userId == session_->user().userId();
-
-    synapsys::ui::Menu menu;
-    const QPersistentModelIndex member(index);
-    menu.addAction(menuIcon(u"user"), QCoreApplication::translate("UiController", "contextAction.profile.text"),
-                   [this, member, row] { if (member.isValid()) onMemberClicked(member, row); });
-    if (!self && !username.isEmpty())
-        menu.addAction(menuIcon(u"dm"), QCoreApplication::translate("UiController", "contextAction.sendMessage.text"),
-                       [this, userId, username] { emit requestStartDm(QString::number(userId), username); });
-    if (!self) synapsys::ui::notify::addDmMuteEntry(menu, QString::number(userId));
-    if (session_->mayOpenMembersPage())
-        menu.addAction(menuIcon(u"id"), QCoreApplication::translate("UiController", "contextAction.copyUserId.text"),
-                       [userId] { QApplication::clipboard()->setText(QString::number(userId)); });
-
-    // Add friend: hidden for a friend, for oneself and when friends are not wired.
-    if (!self) synapsys::ui::friends::addEntry(menu, QString(), QString::number(userId), username, QString());
-
-    // The server's reflexes for a member, in a section of their own.
-    if (memberMenu_) memberMenu_(menu, userId);
-
-    // Blocking last, after a line, in red; unblocking is not dangerous and stays plain.
-    if (!self) {
-        menu.addSeparator();
-        if (synapsys::network::BlockedUsers::instance().isBlocked(userId)) {
-            menu.addAction(menuIcon(u"block"), QCoreApplication::translate("UiController", "contextAction.unblockUser.text"),
-                           [this, userId] { requestBlockChange(userId, false); });
-        } else {
-            QAction* block = menu.addAction(QCoreApplication::translate("UiController", "contextAction.blockUser.text"),
-                                            [this, userId] { requestBlockChange(userId, true); });
-            synapsys::ui::Menu::markDanger(block, u"block");
-        }
-    }
-
-    menu.exec(globalPos);
-}
-
 void UiController::openMessageLink(const QString& href, const QString& text) {
     // A mention opens its person's card, by the pointer, wherever it was clicked.
     if (href.startsWith(QLatin1String(MessageDocument::kUserLinkScheme))) {
         const quint64 id = href.mid(int(qstrlen(MessageDocument::kUserLinkScheme))).toULongLong();
-        if (id != 0) showCardFor(id, QRect(QCursor::pos(), QSize(1, 1)));
+        if (id != 0) memberCards_->showMemberCard(id, QRect(QCursor::pos(), QSize(1, 1)));
         return;
     }
 

@@ -111,7 +111,7 @@ void EventController::connectSignals() {
     connect(messageController, &MessageController::roleManageResult,
             uiController, &UiController::onRoleManageResult);
     connect(messageController, &MessageController::imagesStored,
-            uiController, &UiController::onImagesStored);
+            uiController->memberCards(), &MemberCardController::refreshImages);
     connect(messageController, &MessageController::imagesStored,
             uiController->messageLists(), &MessageListController::refreshPictures);
 

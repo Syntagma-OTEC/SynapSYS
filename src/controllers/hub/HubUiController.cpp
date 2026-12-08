@@ -899,7 +899,7 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
 
     // This server's people: the card this server shows them with; another server's (or one who left): name@alias.
     const bool here = fp.isEmpty() || fp == hubs_->ownFingerprint();
-    if (here && lists_->showMemberCardAt(userId.toULongLong(), anchor, leftOf)) return;
+    if (here && lists_->memberCards()->showMemberCard(userId.toULongLong(), anchor, leftOf)) return;
     const QString server = here ? hubs_->homeName() : hubs_->serverName(key, fp);
     const auto linked = here ? std::nullopt : network::PlexusPeersStore::instance().byFingerprint(fp);
     MemberCard::Info info;
@@ -920,7 +920,7 @@ void HubUiController::showCard(const QString& fp, const QString& userId, const Q
     const auto about = network::PlexusPeersStore::Profile{ {}, {}, c->bio, c->customStatus, c->bannerHash }.cleaned();
     std::tie(info.bio, info.customStatus, info.bannerHash) = std::tie(about.bio, about.customStatus, about.bannerHash);
     for (const bool banner : { false, true }) hubs_->wantPicture(key, *c, banner);
-    lists_->showCardAt(info, anchor, leftOf);
+    lists_->memberCards()->showCardAt(info, anchor, leftOf);
 }
 
 }

@@ -1,6 +1,6 @@
 /**
  * @file MemberSource.h
- * @brief The people the members column lists: this server's roster (UiController's), or an open Plexus Hub's members by server (HubUiController's). MemberListController shows the open place's.
+ * @brief The people the members column lists: this server's roster (MemberCardController), or an open Plexus Hub's members by server (HubUiController's). MemberListController shows the open place's.
  * @author SashexSRB
  */
 

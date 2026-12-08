@@ -20,10 +20,10 @@
 #include <QStandardItemModel>
 #include "src/model/Presence.h"
 #include "src/model/User.h"
-#include "src/ui/people/MemberCard.h"
 #include "src/ui/pages/settings/server/AdminUserModel.h"
 #include "src/ui/people/UsersTreeModel.h"
 #include "src/controllers/chat/MessageListController.h"
+#include "src/controllers/chat/MemberCardController.h"
 #include "src/theme/ThemeManager.h"
 #include "src/i18n/TranslationManager.h"
 
@@ -56,13 +56,9 @@ namespace synapsys::ui { class Page; class PageStack; }
 
 namespace synapsys::controller {
 
-    class HomeMemberSource;
-    class MemberSource;
-
     /** @brief Manages UI initialization, state transitions, and UI-related models. */
     class UiController : public QObject {
         Q_OBJECT
-        friend class HomeMemberSource;
     public:
         /** @brief Sets up the models and views of both pages and switches between them. */
         explicit UiController(LoginPage* loginPage, ChatPage* chatPage, QMainWindow* mainWindow, ThemeManager* themeManager, TranslationManager* translationManager, QObject* parent = nullptr);
@@ -88,8 +84,8 @@ namespace synapsys::controller {
         /** @brief The model backing the users tree. @return The model, owned here. */
         UsersTreeModel* getUsersTreeModel() const { return usersTreeModel; }
 
-        /** @return This server's roster as the members column lists it (MemberListController). */
-        MemberSource* homeMembers() const { return homeMembers_; }
+        /** @return This server's roster as the members column lists it, and the member card. */
+        MemberCardController* memberCards() const { return memberCards_; }
 
         /** @return Every bound list of messages: their rows, hover, menus and requests. */
         MessageListController* messageLists() const { return messageLists_; }
@@ -139,9 +135,6 @@ namespace synapsys::controller {
         /** @brief Shows the emoji picker anchored to a composer. */
         void handleEmojiButton(QWidget* anchor);
 
-        /** @brief More for a member's context menu: on their card, and in the members list. */
-        void setMemberMenuExtension(std::function<void(QMenu&, quint64)> extend);
-
         /** @brief The first entries of a channel's or a category's menu in the channel list. */
         void setChannelMenuLead(std::function<void(synapsys::ui::Menu&, const QModelIndex&)> lead);
 
@@ -163,19 +156,7 @@ namespace synapsys::controller {
         /** @brief The server answered a role change; forwarded to the server settings if open. */
         void onRoleManageResult(bool success, const QString& action, const QString& roleId, const QString& error);
 
-        /** @brief Pictures arrived by hash; an open member card re-reads its banner. */
-        void onImagesStored();
-
     public slots:
-        /** @brief Opens a member's card beside what was clicked elsewhere, as a call's person menu. */
-        void showMemberCard(quint64 userId, const QRect& anchor) { showCardFor(userId, anchor); }
-
-        /** @brief A member's card from elsewhere (a Plexus Hub's lists), beside @p anchor or to its left. */
-        bool showMemberCardAt(quint64 userId, const QRect& anchor, bool leftOf);
-
-        /** @brief The one card, for someone this roster may not hold. */
-        void showCardAt(const MemberCard::Info& info, const QRect& anchor, bool leftOf);
-
         /** @brief Opens a link from a message, asking first when it is not what it says. */
         void openMessageLink(const QString& href, const QString& text);
 
@@ -224,9 +205,6 @@ namespace synapsys::controller {
 
         /** @brief "Share my contact" from the self panel's menu. */
         void shareContactRequested();
-
-        /** @brief The user asked for a moderation action. @p roleId: The role, for role actions; empty otherwise. */
-        void requestUserManagementAction(const QString& action, quint64 userId, const QString& roleId);
 
         /** @brief The user asked to start a direct message. */
         void requestStartDm(const QString& peerKey, const QString& username);
@@ -326,16 +304,11 @@ namespace synapsys::controller {
         /** @brief Shows the profile wherever it is shown: the header, and the server settings when open. */
         void showServerProfile();
 
-        /** @brief See setMemberMenuExtension(). */
-        std::function<void(QMenu&, quint64)> memberMenu_;
-
         /** @brief See setChannelMenuLead(). */
         std::function<void(synapsys::ui::Menu&, const QModelIndex&)> channelMenuLead_;
 
-        /** @brief The member card, created on first use. */
-        MemberCard* memberCard_ = nullptr;
-        MemberSource* homeMembers_ = nullptr;   ///< See homeMembers().
         MessageListController* messageLists_;   ///< See messageLists().
+        MemberCardController* memberCards_;     ///< See memberCards().
 
         /** @brief Chooses between the channels and the conversations in the left column. */
         SidebarSwitch* sidebarSwitch_ = nullptr;
@@ -343,33 +316,12 @@ namespace synapsys::controller {
         /** @brief The logged-in account, at the foot of the left column. */
         SelfPanel* selfPanel_ = nullptr;
 
-        /** @return The member card, created and wired on first use. */
-        MemberCard* memberCard();
-
-        /** @brief Opens the logged-in account's own card above the profile panel. */
-        void showOwnCard(const QRect& anchor);
-
-        /** @brief Takes a role from a member, as their card asked; asks first when it is one's own way to manage roles. */
-        void removeRoleFromCard(quint64 userId, quint64 roleId);
-
         /** @brief Model backing the server settings' Members section. */
         AdminUserModel* adminUserModel = nullptr;
 
     private slots:
         /** @brief Opens the server settings page, or brings it forward if it is open. */
         void openServerSettings();
-
-        /** @brief Shows the card of a clicked member beside the members list. */
-        void onMemberClicked(const QModelIndex& index, const QRect& rowRect);
-
-        /** @brief The members list's context menu for the member in @p index, at @p globalPos. */
-        void onMemberContextMenu(const QModelIndex& index, const QPoint& globalPos);
-
-        /** @brief Opens a member's card beside what was clicked in a conversation. */
-        void showCardFor(quint64 userId, const QRect& anchor);
-
-        /** @brief What a member's card shows, from their row in the roster. @return The card's contents. */
-        MemberCard::Info cardInfoFor(const QModelIndex& index) const;
     };
 
 }

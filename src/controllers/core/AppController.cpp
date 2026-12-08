@@ -835,7 +835,7 @@ void AppController::connectSignals() {
     connect(serverListController_, &ServerListController::serversChanged, this, &AppController::refreshServerColumn);
     connect(serverSwitch_, &ServerSwitchController::switchingChanged, this, &AppController::refreshServerColumn);
     connect(messageController, &MessageController::loginSuccessful, this, &AppController::refreshServerColumn, Qt::QueuedConnection);
-    connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, &UiController::showMemberCard);
+    connect(voiceViewController_, &synapsys::controller::VoiceViewController::profileRequested, uiController, [cards = uiController->memberCards()](quint64 id, const QRect& at) { cards->showMemberCard(id, at); });
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::messageRequested, uiController, &UiController::requestStartDm);
     connect(voiceViewController_, &synapsys::controller::VoiceViewController::openPlaceRequested, this, [this](const synapsys::model::Place& place) {
         if (place.kind == synapsys::model::PlaceKind::HubChannel) hubUiController_->openChannel(place.hubId, place.id);
@@ -1032,7 +1032,7 @@ void AppController::connectSignals() {
     // The members column lists the open place's members: the roster, or the open hub's.
     memberListController_ = new MemberListController(uiController->chatPage()->membersPanel(), session_, this);
     memberListController_->connectSignals();
-    memberListController_->setSources(uiController->homeMembers(), channelSources_);
+    memberListController_->setSources(uiController->memberCards(), channelSources_);
     // The host's operator of a hub hosted here keeps its channels unsigned, as Settings does.
     hubUiController_->setOperatorTest([this] { return session_->can(model::Administrator) || session_->isOwner(); });
     // An operator's block of a hub member of a server not linked here goes as Settings' does.
@@ -1328,7 +1328,7 @@ void AppController::connectSignals() {
     auto* serverSettings = new ServerSettingsController(socketManager, messageController, session_, uiController,
                                                         templateImportController_, reflexController_, this);
     connect(uiController, &UiController::serverSettingsOpened, serverSettings, &ServerSettingsController::wire);
-    connect(uiController, &UiController::requestUserManagementAction, serverSettings, &ServerSettingsController::sendUserAction);
+    connect(uiController->memberCards(), &MemberCardController::requestUserManagementAction, serverSettings, &ServerSettingsController::sendUserAction);
     connect(reflexController_, &ReflexController::pausedItself, this,
             [this](const QString&, const QString& name, const QString&, const QJsonObject&) {
         uiController->chatPage()->noticeBar()->showNotice(

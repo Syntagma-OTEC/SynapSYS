@@ -312,9 +312,9 @@ UiMessageDelegate* MessageListController::wireRows(UiMessageView* view, UiMessag
 
     // An author's name or picture opens their card beside it, and so does a mention of someone.
     connect(msgDelegate, &UiMessageDelegate::authorClicked, this, [this](const QModelIndex& index, const QRect& anchor) {
-        ui_->showMemberCard(index.data(UiMessageModel::UserIdRole).toString().toULongLong(), anchor);
+        ui_->memberCards()->showMemberCard(index.data(UiMessageModel::UserIdRole).toString().toULongLong(), anchor);
     });
-    connect(msgDelegate, &UiMessageDelegate::userMentionClicked, ui_, &UiController::showMemberCard);
+    connect(msgDelegate, &UiMessageDelegate::userMentionClicked, this, [this](quint64 id, const QRect& at) { ui_->memberCards()->showMemberCard(id, at); });
 
     // Choosing messages to delete or move together is the channel's list's alone.
     if (main) connect(msgDelegate, &UiMessageDelegate::checkToggled, this, &MessageListController::onBulkCheckToggled);
