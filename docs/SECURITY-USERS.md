@@ -41,6 +41,14 @@ A server has to know who sent a message, to whom and when. SECURITY.md lists
 everything a server stores, how long it keeps it and why.
 [Details](../SECURITY.md#what-the-server-keeps)
 
+## A copy of your data
+
+"Download my data" in your Privacy settings saves a copy of what a server keeps
+about you, after you type your password again. Your other devices are told when
+you ask. Direct messages are not in it, because they live on your devices: each
+conversation can be exported on its own.
+[Details](../SECURITY.md#a-copy-of-your-data)
+
 ## Your password and recovery
 
 Your password never leaves your device. The server keeps only a value it can

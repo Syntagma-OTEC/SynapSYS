@@ -101,6 +101,12 @@ and nobody outside can see that. What a particular server really keeps is up
 to its operator: ask them. The details of the software's own rules are in
 SECURITY.md, "What the server keeps".
 
+A copy of your data that you ask for is written to a file on the server,
+encrypted under a key that exists only while the server runs. It is deleted
+once your app has downloaded it, or after seven days at the latest. A copy the
+operator writes for you at the console is not encrypted, and stays until the
+operator deletes it.
+
 ## Your rights
 
 Under the GDPR (and similar laws elsewhere) you can ask the **operator** of a
@@ -108,6 +114,14 @@ server for a copy of your data, to correct it, to delete it, to restrict or
 object to its use, and to have it in a portable form; and you can complain to
 a data protection authority. The app gives you some of this directly:
 
+- **Copy:** under Settings → Profile & Settings → Privacy, "Download my data"
+  saves a .zip of what the server keeps about you: your account and profile,
+  what you wrote in channels, posts and comments, your roles and settings, and
+  the files you sent, with a README that says what is where. You type your
+  password again, and you can ask once a day. Your direct messages are not in
+  it, because the server does not have them: export each conversation from it.
+  The copy holds your own data only: what names other people as well is
+  counted, not given out (see SECURITY.md, "A copy of your data").
 - **Correct:** edit your profile at any time.
 - **Delete:** delete your account under Settings → Profile & Settings →
   Security. You choose whether your messages go with it and whether anything
@@ -119,8 +133,10 @@ a data protection authority. The app gives you some of this directly:
 - **Direct messages:** these are on your device and the other person's, not
   on the server; delete them in the app, or remove the conversation.
 
-Anything else (a copy of what the server holds, a correction you cannot make
-yourself, a question about backups) goes to the operator.
+Anything else goes to the operator: a copy when you can no longer sign in, a
+correction you cannot make yourself, a question about backups, or restricting
+your account. The operator can stop an account signing in while keeping it as
+it is, and its messages stay visible.
 
 ## Children
 

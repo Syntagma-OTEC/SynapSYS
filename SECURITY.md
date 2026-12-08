@@ -872,7 +872,7 @@ is what the software does, not a promise about any particular server.
 
 | What | How long | What for |
 |---|---|---|
-| Your account: user id, account id, username (encrypted, see below), a keyed hash of your login credential and the salt it is derived with (see [Your password](#your-password)), hashes of your unused backup codes' verifiers, your recovery public key and the salt it was derived with (encrypted, see below), when the account was created, whether it is banned, and whether direct messages may wait for you | Until the account is deleted | Logging in, recovery and moderation. A ban marks the account, pauses the reflexes it saved last and starts the 30-day forgetting of its saved values; nothing else is removed |
+| Your account: user id, account id, username (encrypted, see below), a keyed hash of your login credential and the salt it is derived with (see [Your password](#your-password)), hashes of your unused backup codes' verifiers, your recovery public key and the salt it was derived with (encrypted, see below), when the account was created, whether it is banned or restricted, and whether direct messages may wait for you | Until the account is deleted | Logging in, recovery and moderation. A ban marks the account, pauses the reflexes it saved last and starts the 30-day forgetting of its saved values; nothing else is removed |
 | Your profile: display name, avatar, banner, bio and status (display name, bio and status encrypted, see below) | Until you change it, or the account is deleted | Shown to every account on the server |
 | The roles you hold | Until they are changed | Deciding what you may do. Visible to every account |
 | A media channel's album: its sealed name, who made it, its cover (one of its items, a picture of the channel, or a picture uploaded for it, whose file is the album's own and whose token is sealed) and the items it holds in order, each with its kind | Until deleted, or the channel is. A deleted item leaves every album, and stops being a cover; an uploaded cover goes when it is replaced or the album goes | Showing albums. Visible to everyone who can see the channel; the name and an uploaded cover only to those who hold its key |
@@ -1081,6 +1081,57 @@ server's user alone. Delete it once the owner has logged in.
   and files included, and a category takes all of its channels. The default
   channel, and the category holding it, cannot be deleted.
 
+
+### A copy of your data
+
+Settings → Profile & Settings → Privacy → Your data asks the server for a copy
+of what it keeps about the account. The app asks for the password again, and
+the server checks it as it checks a password change, under the same limit on
+tries. There is one copy a day: a second request within 24 hours of the last
+is told how long to wait. Each request goes into the audit log as
+`member.export`, made by the account itself.
+
+The server builds the copy in the background, into a file in `exports/` beside
+its key, sealed with XChaCha20-Poly1305 under a key made for that copy and held
+only in memory. Every signed-in device of the account is told that a copy is
+being made. A device that did not ask shows a notice with a way to change the
+password, in case someone else did. The app fetches the file in pieces, as it
+fetches an attachment. The server deletes it once the app has it, after seven
+days if the app never fetches it, when the account is deleted, and at every
+start, because its key is gone with the run that made it.
+
+The copy is a .zip. README.html says what each file holds; `data/*.json` hold
+the account's rows and documents as the server keeps them, opened from their
+sealed form. Files the account sent in channels were encrypted on its devices,
+and the server cannot open them: `data/files.json` lists them. The app fetches
+each one, opens it with the key from the message that carried it and adds it
+under `files/` before it saves the .zip. A file the server no longer has is
+left out, and the app says how many.
+
+Left out, each with its reason in README.html:
+
+- **Direct messages and their files.** They live on the devices, not on the
+  server. Each conversation has its own export, which tells the other person.
+- **What waits in the mailboxes.** It is ciphertext only the devices can read;
+  the copy counts it.
+- **Key material and the sealed sync log** between the account's own devices.
+- **Other people's data.** Rows that name other people as well are counted,
+  and records someone else keeps about the account, such as a moderator's, are
+  left out.
+- **Reflex rows kept under keyed tags or inside sealed data**, which cannot be
+  matched to the account without opening every one.
+- **What linked servers hold.** Ask each of them.
+
+The saved .zip is not encrypted. Keep it as carefully as the account itself.
+
+An operator can write the same copy at the console with `/export <user>`, for
+a request that comes some other way, such as from someone who can no longer
+sign in. That file is not sealed and has no `files/`, since only the account's
+own app can open those. It is readable by the server's user alone, in a folder
+only that user may enter, and stays there until the operator deletes it;
+Second Apoptosis empties the folder. `/restrict <user>` ends an account's
+sessions and stops it signing in, and leaves everything it wrote where it was,
+visible as before, until `/unrestrict <user>`. Both are in the audit log.
 ---
 
 ## Your password
