@@ -115,11 +115,11 @@ void CardController::connectSignals() {
 
             const QDateTime at = QDateTime::fromString(r["at"].toString(), Qt::ISODateWithMs);
             const quint64 userId = r["userId"].toString().toULongLong();
-            const QString name = names->nameForUserId(userId);
+            const QString name = names->context()->nameForUserId(userId);
 
             // Pictures are found by username: a display name is anyone's to choose.
-            const QString username = names->usernameForUserId(userId);
-            rows.append({ name, username, names->avatarForName(username),
+            const QString username = names->context()->usernameForUserId(userId);
+            rows.append({ name, username, names->context()->avatarForName(username),
                           DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
         }
 

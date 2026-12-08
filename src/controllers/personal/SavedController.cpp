@@ -207,18 +207,18 @@ bool SavedController::describe(const QModelIndex& index, SavedMessages::Entry* o
                 entry.where = row.data(DmConversationsModel::PeerUsernameRole).toString();
         }
     } else if (const quint64 parent = session_->threadParent(channel); parent != 0) {
-        entry.where = text("label.inThread").arg(model->nameForChannelId(parent), threadController_->knownThread(channel).name);
+        entry.where = text("label.inThread").arg(model->context()->nameForChannelId(parent), threadController_->knownThread(channel).name);
     } else {
-        entry.where = QStringLiteral("#") + model->nameForChannelId(channel);
+        entry.where = QStringLiteral("#") + model->context()->nameForChannelId(channel);
     }
 
     entry.authorId = m.userId() != 0 ? QString::number(m.userId()) : QString();
     entry.author = index.data(UiMessageModel::ShownNameRole).toString();
     entry.sentMs = m.timestamp().toMSecsSinceEpoch();
     entry.text = MessageDocument::plainExcerpt(index.data(UiMessageModel::BodyRole).toString(),
-        [model](quint64 id) { return model->nameForUserId(id); }, kExcerptChars,
-        [model](quint64 id) { return model->nameForChannelId(id); },
-        [model](quint64 id) { return model->nameForRoleId(id); });
+        [model](quint64 id) { return model->context()->nameForUserId(id); }, kExcerptChars,
+        [model](quint64 id) { return model->context()->nameForChannelId(id); },
+        [model](quint64 id) { return model->context()->nameForRoleId(id); });
     *out = entry;
     return true;
 }

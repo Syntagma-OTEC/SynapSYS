@@ -456,8 +456,8 @@ UiMessageDelegate::MeasureKey UiMessageDelegate::measureKey(const QModelIndex& i
     // A reflex's card names people and roles, and greys what this account may not press.
     const bool reflex = index.data(UiMessageModel::ReflexCardRole).isValid();
     if (model) {
-        k.names = reflex ? model->textGeneration() : 0;
-        k.account = model->accountGeneration();
+        k.names = reflex ? model->context()->textGeneration() : 0;
+        k.account = model->context()->accountGeneration();
     }
     if (reflex && heldRoles_) k.held = heldRoles_();
 
@@ -545,20 +545,20 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
 
         const MessageDocument::Style style = documentStyleFor(option, deleted);
         const MessageDocument::NameForId nameFor = [model](quint64 id) {
-            return model ? model->nameForUserId(id) : QString();
+            return model ? model->context()->nameForUserId(id) : QString();
         };
         const MessageDocument::NameForId channelFor = [model](quint64 id) {
-            return model ? model->nameForChannelId(id) : QString();
+            return model ? model->context()->nameForChannelId(id) : QString();
         };
 
         MessageDocument::Roles roles;
-        roles.name = [model](quint64 id) { return model ? model->nameForRoleId(id) : QString(); };
-        roles.colour = [model](quint64 id) { return model ? model->colorForRoleId(id) : QColor(); };
+        roles.name = [model](quint64 id) { return model ? model->context()->nameForRoleId(id) : QString(); };
+        roles.colour = [model](quint64 id) { return model ? model->context()->colorForRoleId(id) : QColor(); };
         for (quint64 id : index.data(UiMessageModel::MentionRolesRole).value<QVector<quint64>>()) roles.pinging.insert(id);
 
         entry->built = deleted ? MessageDocument::buildPlain(body, style, availableWidth)
                                : MessageDocument::build(body, nameFor, everyone, style, availableWidth, channelFor, roles,
-                                                        model ? model->userServers() : QHash<quint64, synapsys::ui::ServerFace>());
+                                                        model ? model->context()->userServers() : QHash<quint64, synapsys::ui::ServerFace>());
 
         // Compact: a plain first paragraph starts after the name; anything else has the name over it.
         entry->compact = compact_;
@@ -581,7 +581,7 @@ UiMessageDelegate::CachedLayout* UiMessageDelegate::ensureContentLayout(const QM
         entry->base = option.palette.base().color().rgba();
         entry->namesInWords = !deleted && (body.contains(QLatin1String("<@")) || body.contains(QLatin1String("<#")));
         entry->emojiInWords = !deleted && body.contains(QLatin1String("<emoji:"));
-        entry->names = entry->namesInWords && model ? model->textGeneration() : 0;
+        entry->names = entry->namesInWords && model ? model->context()->textGeneration() : 0;
         entry->catalog = entry->emojiInWords ? synapsys::utils::ExpressionCatalog::instance().generation() : 0;
         entry->settings = deleted ? settingsGeneration_ : 0;
         entry->docWidth = availableWidth;
@@ -1148,8 +1148,8 @@ QString UiMessageDelegate::reactionKeyAt(const QRect& itemRect, const QModelInde
 namespace {
     /** @brief A person as a tooltip names them: the name they chose, and the username nobody else can wear. */
     QString personTip(const UiMessageModel& model, quint64 userId) {
-        const QString username = model.usernameForUserId(userId);
-        const QString shown = model.nameForUserId(userId);
+        const QString username = model.context()->usernameForUserId(userId);
+        const QString shown = model.context()->nameForUserId(userId);
         if (username.isEmpty()) return shown;
         if (shown.isEmpty() || shown == username) return QLatin1Char('@') + username;
         return QStringLiteral("%1 (@%2)").arg(shown, username);
@@ -3100,7 +3100,7 @@ QVector<UiMessageDelegate::ReactionChip> UiMessageDelegate::placeReactionChips(c
     if (reactions.isEmpty() && !post) return chips;
 
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-    const quint64 me = model ? model->ownUserId() : 0;
+    const quint64 me = model ? model->context()->ownUserId() : 0;
     QFont countFont = font;
     countFont = synapsys::theme::textFont(synapsys::theme::Text::Meta, countFont);
     countFont.setBold(true);
@@ -3714,7 +3714,7 @@ QRect UiMessageDelegate::voteButtonRect(const QRect& row, const QModelIndex& ind
 
     // Not on one's own.
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-    if (model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->ownUserId()) return {};
+    if (model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->context()->ownUserId()) return {};
     return QRect(card.left() + kVoteInset, card.top() + 10, 32, 28);
 }
 
@@ -3939,7 +3939,7 @@ UiMessageDelegate::PostGeometry UiMessageDelegate::postGeometry(const QRect& row
         const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
         const QFontMetrics fm(font), sm(postSmallFont(font));
         const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-        const bool own = model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->ownUserId();
+        const bool own = model && index.data(UiMessageModel::UserIdRole).toULongLong() == model->context()->ownUserId();
         const QString label = acks.value("mine").toBool() ? tr("button.gotItDone") : tr("button.gotIt");
         if (!own) g.gotIt = QRect(x, y, fm.horizontalAdvance(label) + 2 * 14, POST_ACK_H);
         const QString counted = acks.isEmpty() ? QStringLiteral("…")
@@ -4285,7 +4285,7 @@ namespace {
 
 bool UiMessageDelegate::mayReadAnswers(const QModelIndex& index) const {
     const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-    const quint64 me = model ? model->ownUserId() : 0;
+    const quint64 me = model ? model->context()->ownUserId() : 0;
     return canManageMessages_ || (me != 0 && index.data(UiMessageModel::UserIdRole).toULongLong() == me);
 }
 
@@ -4397,9 +4397,9 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
             }
             text = out + text.mid(last);
         };
-        swap(role, QLatin1Char('@'), [model](quint64 id) { return model ? model->nameForRoleId(id) : QString(); });
-        swap(person, QLatin1Char('@'), [model](quint64 id) { return model ? model->nameForUserId(id) : QString(); });
-        swap(channel, QLatin1Char('#'), [model](quint64 id) { return model ? model->nameForChannelId(id) : QString(); });
+        swap(role, QLatin1Char('@'), [model](quint64 id) { return model ? model->context()->nameForRoleId(id) : QString(); });
+        swap(person, QLatin1Char('@'), [model](quint64 id) { return model ? model->context()->nameForUserId(id) : QString(); });
+        swap(channel, QLatin1Char('#'), [model](quint64 id) { return model ? model->context()->nameForChannelId(id) : QString(); });
         text.replace(escaped, QStringLiteral("\\1"));
         // Each drawn on one line: a break would garble it, a direction mark reorder it.
         return synapsys::text::withoutControls(text);
@@ -4474,7 +4474,7 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
         const QVector<quint64> held = heldRoles_ ? heldRoles_() : QVector<quint64>();
         QStringList picked;
         for (const QJsonValue& r : menu.value("roles").toArray())
-            if (held.contains(r.toString().toULongLong()) && model) picked << model->nameForRoleId(r.toString().toULongLong());
+            if (held.contains(r.toString().toULongLong()) && model) picked << model->context()->nameForRoleId(r.toString().toULongLong());
         const bool multiple = menu.value("multiple").toBool();
         QString shown;
         if (!picked.isEmpty())
@@ -4491,7 +4491,7 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
         if (!may) {
             QStringList names;
             for (quint64 r : who)
-                if (const QString name = model ? model->nameForRoleId(r) : QString(); !name.isEmpty()) names << name;
+                if (const QString name = model ? model->context()->nameForRoleId(r) : QString(); !name.isEmpty()) names << name;
             if (!names.isEmpty()) only = tr("label.onlyRoles").arg(names.join(QStringLiteral(", ")));
         }
         if (!only.isEmpty()) g.menuOnly = sfm.elidedText(only, Qt::ElideRight, width);
@@ -4509,7 +4509,7 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
         QStringList said;
         const int button = decided.value("button").toInt(-1);
         if (button >= 0 && button < buttons.size()) said << plain(buttons[button].toObject().value("label").toString());
-        const QString by = model ? model->nameForUserId(decided.value("by").toString().toULongLong()) : QString();
+        const QString by = model ? model->context()->nameForUserId(decided.value("by").toString().toULongLong()) : QString();
         if (!by.isEmpty()) said << by;
         const QString note = decided.value("note").toString().simplified();
         g.decided = wrapped(QStringLiteral("✓ ") + (note.isEmpty() ? said.join(QStringLiteral(" · ")) : plain(note)), small, width, 2);
@@ -4538,7 +4538,7 @@ UiMessageDelegate::ReflexGeometry UiMessageDelegate::layReflexPost(const QModelI
             const bool may = roles.isEmpty() || !mayPress_ || mayPress_(roles);
             if (!may)
                 for (quint64 r : roles)
-                    if (const QString name = model ? model->nameForRoleId(r) : QString(); !name.isEmpty() && !onlyFor.contains(name)) onlyFor << name;
+                    if (const QString name = model ? model->context()->nameForRoleId(r) : QString(); !name.isEmpty() && !onlyFor.contains(name)) onlyFor << name;
             g.buttons.append(QRect(x, rowTop, w, REFLEX_BUTTON_H));
             g.enabled.append(may);
             g.labels.append(fm.elidedText(label, Qt::ElideRight, w - 20));
@@ -5122,7 +5122,7 @@ bool UiMessageDelegate::documentStands(const CachedLayout* layout, const QModelI
     // for words that hold some, and the language only for a deleted message's label.
     if (layout->namesInWords) {
         const auto* model = qobject_cast<const UiMessageModel*>(index.model());
-        if (layout->names != (model ? model->textGeneration() : 0)) return false;
+        if (layout->names != (model ? model->context()->textGeneration() : 0)) return false;
     }
     if (layout->emojiInWords && layout->catalog != synapsys::utils::ExpressionCatalog::instance().generation()) return false;
 

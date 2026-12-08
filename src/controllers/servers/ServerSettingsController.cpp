@@ -99,7 +99,7 @@ void ServerSettingsController::wire(ServerSettingsPage* page) {
     connect(messages_, &MessageController::serverProfileRefused, page->profile(), &ServerProfileSection::onRefused);
     connect(messages_, &MessageController::expressionAnswered, page->expressions(), &ExpressionsSection::onAnswer);
 
-    const auto nameOf = [this](quint64 id) { return ui_->getMessageModel()->nameForUserId(id); };
+    const auto nameOf = [this](quint64 id) { return ui_->getMessageModel()->context()->nameForUserId(id); };
     invites->setMemberNames(nameOf);
     page->expressions()->setUploaderNames(nameOf);
 

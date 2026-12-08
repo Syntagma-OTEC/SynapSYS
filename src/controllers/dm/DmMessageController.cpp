@@ -140,8 +140,8 @@ QString DmMessageController::ownUserId() const {
 
 QString DmMessageController::previewOf(const QString& plaintext) const {
     return MessageDocument::plainExcerpt(plaintext, [this](quint64 id) {
-        return uiController_->getMessageModel()->nameForUserId(id);
-    }, 60, [this](quint64 id) { return uiController_->getMessageModel()->nameForChannelId(id); });
+        return uiController_->getMessageModel()->context()->nameForUserId(id);
+    }, 60, [this](quint64 id) { return uiController_->getMessageModel()->context()->nameForChannelId(id); });
 }
 
 bool DmMessageController::isEphemeral(const QString& peerUserId) const {

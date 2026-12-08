@@ -213,7 +213,7 @@ void WatchController::applyState(const QJsonObject& pushed) {
     notes.insert(host, text("label.watchHosting") + (notes.contains(host) ? QStringLiteral(" · ") + notes.value(host) : QString()));
     streamView_->setWatchNotes(notes);
 
-    const QString starter = uiController_->getMessageModel()->nameForUserId(host);
+    const QString starter = uiController_->getMessageModel()->context()->nameForUserId(host);
     const int people = std::max(1, int(voice_->members(call_).size()));
     s.line = text("label.watchLine").arg(channelName(source), starter.isEmpty() ? text("label.watchSomeone") : starter)
            + QStringLiteral(" · ") + text("label.watchInStepCount").arg(inStep).arg(people);

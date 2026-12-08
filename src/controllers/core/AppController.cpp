@@ -1584,7 +1584,7 @@ void AppController::leaveServer(bool toSignIn) {
 
     typingController_->resetAll();
     channelUnreadController_->reset();
-    uiController->getMessageModel()->setOwnUserId(0);
+    uiController->getMessageModel()->context()->setOwnUserId(0);
     synapsys::utils::ExpressionCatalog::instance().clear();
 
     dmIdentityController_->clearLocalPrekeys();
@@ -1864,7 +1864,7 @@ void AppController::onChangeProfileTriggered() {
                 if (channels->item(row)->data(PersistentIdRole).toString() == id) return channels->item(row)->text();
             return QString();
         }
-        return QStringLiteral("#") + uiController->getMessageModel()->nameForChannelId(number);
+        return QStringLiteral("#") + uiController->getMessageModel()->context()->nameForChannelId(number);
     });
     connect(page->privacy(), &ui::PrivacySection::unblockRequested, uiController, [this](quint64 userId) {
         uiController->requestBlockChange(userId, false);
@@ -1962,7 +1962,7 @@ void AppController::eraseAccountHere(const QString& accountId, quint64 userId, c
                                 QStringLiteral("/attachments/outgoing"), QStringLiteral("/attachments/ephemeral") })
         QDir(data + sub).removeRecursively();
     synapsys::utils::AvatarStore::instance().eraseAll();
-    QFile::remove(UiMessageModel::profilePictureCachePath(serverTag));
+    QFile::remove(MessageContext::profilePictureCachePath(serverTag));
 
     QSettings settings;
     if (!serverTag.isEmpty() && userId != 0) {

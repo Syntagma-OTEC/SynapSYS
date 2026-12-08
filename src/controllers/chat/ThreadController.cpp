@@ -82,10 +82,8 @@ ThreadController::ThreadController(const ControllerContext& context, QObject* pa
 
     panel_ = context_.page->threadPanel();
     list_ = context_.page->threadListPanel();
-    model_ = new UiMessageModel(this);
-
     // Names, pictures and roles are the channel list's: the same people.
-    model_->followContextOf(context_.ui->getMessageModel());
+    model_ = new UiMessageModel(this, context_.ui->getMessageModel()->context());
 
     // What may be done in it is what its channel allows.
     context_.ui->messageLists()->bindMessageList(panel_->view(), model_, panel_->input(), [this] { return openParentId(); }, false);
@@ -891,7 +889,7 @@ void ThreadController::refreshHeader() {
     if (it == threads_.constEnd()) return;
 
     const QString state = it->archived ? text("label.threadStateArchived") : it->locked ? text("label.threadStateLocked") : QString();
-    panel_->setThread(it->name, context_.ui->getMessageModel()->nameForChannelId(it->channelId),
+    panel_->setThread(it->name, context_.ui->getMessageModel()->context()->nameForChannelId(it->channelId),
                       static_cast<int>(it->followers.size()), state.toUpper(), it->archived, it->isPrivate);
 }
 
@@ -925,7 +923,7 @@ void ThreadController::applyPermissions() {
         panel_->input()->setPlaceholderText(text("placeholder.postLocked"));
     else if (!write && context_.session->mustAgreeToRules())
         panel_->input()->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
-            .arg(context_.ui->getMessageModel()->nameForChannelId(context_.session->rules().channel)));
+            .arg(context_.ui->getMessageModel()->context()->nameForChannelId(context_.session->rules().channel)));
     else
         panel_->input()->setPlaceholderText(forum_ && write ? text("placeholder.replyToPost")
             : QCoreApplication::translate("AppController", write ? "placeholder.threadInput.text" : "placeholder.messageInputReadOnly.text"));
@@ -1008,9 +1006,9 @@ void ThreadController::startFromMessage(const QModelIndex& index) {
     // Its first words, as a name to start from.
     UiMessageModel* model = context_.ui->getMessageModel();
     const QString excerpt = MessageDocument::plainExcerpt(index.data(UiMessageModel::ContentRole).toString(),
-        [model](quint64 id) { return model->nameForUserId(id); }, 60,
-        [model](quint64 id) { return model->nameForChannelId(id); },
-        [model](quint64 id) { return model->nameForRoleId(id); });
+        [model](quint64 id) { return model->context()->nameForUserId(id); }, 60,
+        [model](quint64 id) { return model->context()->nameForChannelId(id); },
+        [model](quint64 id) { return model->context()->nameForRoleId(id); });
     askAndStart(messageId, cleanThreadName(excerpt));
 }
 
@@ -1045,7 +1043,7 @@ void ThreadController::askAndStart(const QString& messageId, const QString& sugg
 
     // A chat channel's thread may be private; a post's or an item's comments are its readers'.
     const quint64 me = context_.session->user().userId();
-    auto* dialog = new ThreadStartDialog(context_.session, people(), context_.ui->getMessageModel()->nameForChannelId(channel), suggestion,
+    auto* dialog = new ThreadStartDialog(context_.session, people(), context_.ui->getMessageModel()->context()->nameForChannelId(channel), suggestion,
                                          model::takesChat(context_.session->channelType(channel)), me);
     connect(dialog, &QDialog::accepted, this, [this, dialog, channel, messageId] {
         const QString name = cleanThreadName(dialog->name());
@@ -1161,7 +1159,7 @@ void ThreadController::askToForum() {
     for (quint64 id : context_.session->channelIds())
         if (context_.session->channelType(id) == model::ChannelType::Forum && context_.session->threadParent(id) == 0
             && context_.session->canIn(id, model::ViewChannel) && context_.session->canIn(id, model::CreateForumPosts))
-            forums.append({ QString::number(id), names->nameForChannelId(id) });
+            forums.append({ QString::number(id), names->context()->nameForChannelId(id) });
     std::sort(forums.begin(), forums.end(), [](const auto& a, const auto& b) { return a.second.localeAwareCompare(b.second) < 0; });
     if (forums.isEmpty()) {
         context_.prompts->info(text("messageBox.threadToForum.title"), text("label.threadToForumNoForum"));
@@ -1192,7 +1190,7 @@ void ThreadController::showPeople() {
     const quint64 me = context_.session->user().userId();
     const auto starter = roster_.constFind(thread.createdBy);
     const QString starterName = starter != roster_.constEnd() ? starter->name : text("label.unknownMember");
-    auto* dialog = new ThreadPeopleDialog(context_.session, people(), thread.name, context_.ui->getMessageModel()->nameForChannelId(thread.channelId),
+    auto* dialog = new ThreadPeopleDialog(context_.session, people(), thread.name, context_.ui->getMessageModel()->context()->nameForChannelId(thread.channelId),
                                           thread.createdBy, starterName, thread.roles, thread.members, mayChangePeople(thread),
                                           thread.members.contains(me));
     connect(dialog, &QDialog::finished, this, [this, dialog, id = thread.id](int result) {

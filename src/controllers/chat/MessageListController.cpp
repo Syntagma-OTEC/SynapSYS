@@ -812,7 +812,7 @@ MessageMenuRules::Offers HomeMenuRules::offers(const QModelIndex& index) const {
         for (quint64 id : session->channelIds())
             if (session->channelType(id) == model::ChannelType::List && session->threadParent(id) == 0
                 && session->canIn(id, model::ViewChannel) && session->canIn(id, model::CreateListItems))
-                o.lists.append({ owner_->ui_->getMessageModel()->nameForChannelId(id), id });
+                o.lists.append({ owner_->ui_->getMessageModel()->context()->nameForChannelId(id), id });
         std::sort(o.lists.begin(), o.lists.end(), [](const auto& a, const auto& b) { return a.name.localeAwareCompare(b.name) < 0; });
         o.listWords = words;
     }

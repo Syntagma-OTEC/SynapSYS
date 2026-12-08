@@ -75,7 +75,7 @@ private slots:
 
         // In a channel: only what the server stamped, and what it stamped must be what the text says.
         UiMessageModel model;
-        model.setOwnUserId(10);
+        model.context()->setOwnUserId(10);
         model.setMessages({ stamped, unstamped, wrong });
         const auto source = [&model](int row) { return model.data(model.index(row), UiMessageModel::ForwardRole); };
         QVERIFY(source(0).isValid());
@@ -102,7 +102,7 @@ private slots:
         blocks.reset(QJsonArray{ QJsonObject{ {"userId", "20"}, {"at", "1"} } });
 
         UiMessageModel model;
-        model.setOwnUserId(10);
+        model.context()->setOwnUserId(10);
         model.setMessages({ message("1", 10, "me"), message("2", 20, "kai"), message("3", 20, "kai"),
                             message("4", 30, "sam"), message("5", 20, "kai") });
 
@@ -159,7 +159,7 @@ private slots:
         BlockedUsers::instance().reset(QJsonArray{ QJsonObject{ {"userId", "20"}, {"at", "1"} } });
 
         UiMessageModel model;
-        model.setOwnUserId(10);
+        model.context()->setOwnUserId(10);
         Message m = message("1", 30, "sam");
         m.setReactions({ Reaction{ QStringLiteral("a"), { 10, 20 }, 0 }, Reaction{ QStringLiteral("b"), { 20 }, 0 } });
         model.setMessages({ m });
@@ -321,11 +321,11 @@ private slots:
         QCOMPARE(nameAt(model, 0), QStringLiteral("alice"));
         QCOMPARE(nameAt(model, 2), QStringLiteral("label.deletedUser"));
 
-        model.setUserNames({ {10, "alice"} });
+        model.context()->setUserNames({ {10, "alice"} });
         QCOMPARE(nameAt(model, 0), QStringLiteral("alice"));
         QCOMPARE(nameAt(model, 1), QStringLiteral("label.deletedUser"));   // bob has since gone
         QCOMPARE(nameAt(model, 2), QStringLiteral("label.deletedUser"));
-        QCOMPARE(model.nameForUserId(20), QStringLiteral("label.deletedUser"));
+        QCOMPARE(model.context()->nameForUserId(20), QStringLiteral("label.deletedUser"));
     }
 
     void aMessageKeptWithoutItsAuthorIsADeletedUser() {
@@ -336,28 +336,28 @@ private slots:
 
     void systemMessagesKeepTheirName() {
         UiMessageModel model;
-        model.setUserNames({ {10, "alice"} });
+        model.context()->setUserNames({ {10, "alice"} });
         model.setMessages({ message("1", 0, "[SERVER]") });
         QCOMPARE(nameAt(model, 0), QStringLiteral("[SERVER]"));
     }
 
     void theAvatarCacheTakesOnlyUsernamesAndAvatarSizedPictures() {
         UiMessageModel model;
-        model.setProfilePictureCache({
+        model.context()->setProfilePictureCache({
             { QStringLiteral("alice"), QStringLiteral("iVBORw0KGgo=") },
             { QStringLiteral("bad\tname"), QStringLiteral("iVBORw0KGgo=") },
             { QStringLiteral("evil\nline"), QStringLiteral("iVBORw0KGgo=") },
             { QStringLiteral("bob"), QString(2 * 1024 * 1024, QLatin1Char('A')) },
         });
 
-        QCOMPARE(model.profilePictureCacheMap().keys(), QStringList{ QStringLiteral("alice") });
+        QCOMPARE(model.context()->profilePictureCacheMap().keys(), QStringList{ QStringLiteral("alice") });
 
         // Each server keeps its own: another one's names are not this one's people.
-        model.setAvatarScope(QString(32, QLatin1Char('a')));
-        QVERIFY(model.profilePictureCacheMap().contains(QStringLiteral("alice")));
-        model.setAvatarScope(QString(32, QLatin1Char('b')));
-        QVERIFY(model.profilePictureCacheMap().isEmpty());
-        model.setAvatarScope(QString());
+        model.context()->setAvatarScope(QString(32, QLatin1Char('a')));
+        QVERIFY(model.context()->profilePictureCacheMap().contains(QStringLiteral("alice")));
+        model.context()->setAvatarScope(QString(32, QLatin1Char('b')));
+        QVERIFY(model.context()->profilePictureCacheMap().isEmpty());
+        model.context()->setAvatarScope(QString());
     }
 
     void aPreviewForALinkTheMessageDoesNotShowIsDropped() {
@@ -492,40 +492,40 @@ private slots:
     void namesAndRolesChangeTheGenerationOnlyWhenTheyChange() {
         UiMessageModel model;
         model.setMessages({ message("1", 10, "a") });
-        model.setUserNames({ {10, "alice"} });
-        const quint64 names = model.textGeneration();
-        model.setUserNames({ {10, "alice"} });
-        QCOMPARE(model.textGeneration(), names);
-        model.setUserNames({ {10, "alicia"} });
-        QVERIFY(model.textGeneration() != names);
+        model.context()->setUserNames({ {10, "alice"} });
+        const quint64 names = model.context()->textGeneration();
+        model.context()->setUserNames({ {10, "alice"} });
+        QCOMPARE(model.context()->textGeneration(), names);
+        model.context()->setUserNames({ {10, "alicia"} });
+        QVERIFY(model.context()->textGeneration() != names);
 
         synapsys::model::RoleDef role;
         role.id = 5000;
         role.name = QStringLiteral("Crew");
         role.color = 0x336699;
-        model.setRoles({ role });
-        const quint64 text = model.textGeneration(), account = model.accountGeneration();
+        model.context()->setRoles({ role });
+        const quint64 text = model.context()->textGeneration(), account = model.context()->accountGeneration();
 
-        // The same list again, as a following list is handed on every change: nothing is redone or said.
-        QSignalSpy context(&model, &UiMessageModel::contextChanged);
+        // The same list again, as a second list is handed on every change: nothing is redone or said.
+        QSignalSpy context(model.context().get(), &MessageContext::colorsChanged);
         QSignalSpy changed(&model, &UiMessageModel::dataChanged);
-        model.setRoles({ role });
+        model.context()->setRoles({ role });
         QCOMPARE(context.count(), 0);
         QCOMPARE(changed.count(), 0);
-        QCOMPARE(model.textGeneration(), text);
-        QCOMPARE(model.accountGeneration(), account);
+        QCOMPARE(model.context()->textGeneration(), text);
+        QCOMPARE(model.context()->accountGeneration(), account);
 
         role.color = 0x993366;
-        model.setRoles({ role });
+        model.context()->setRoles({ role });
         QCOMPARE(context.count(), 1);
-        QVERIFY(model.textGeneration() != text);
-        QVERIFY(model.accountGeneration() != account);
+        QVERIFY(model.context()->textGeneration() != text);
+        QVERIFY(model.context()->accountGeneration() != account);
 
         // An author's colour follows the roles they hold.
-        model.setUserRoles({ {10, {5000}} });
-        QCOMPARE(model.authorColor(10), QColor::fromRgb(0x993366));
-        model.setUserRoles({ {10, {}} });
-        QVERIFY(!model.authorColor(10).isValid());
+        model.context()->setUserRoles({ {10, {5000}} });
+        QCOMPARE(model.context()->authorColor(10), QColor::fromRgb(0x993366));
+        model.context()->setUserRoles({ {10, {}} });
+        QVERIFY(!model.context()->authorColor(10).isValid());
     }
 
     void aReflexCardIsHeldToTheServersOwnLimits() {

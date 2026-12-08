@@ -540,9 +540,9 @@ void NotesController::saveMessage(const QModelIndex& index, const QString& noteb
     // The words as typed: people, channels and roles by name, for they are on no server here.
     const QString content = model->messages().at(index.row()).content();
     const QString words = utils::MessageMarkup::decodeMentions(model::forward::parts(content).body,
-        [model](quint64 id) { return model->nameForUserId(id); },
-        [model](quint64 id) { return model->nameForChannelId(id); },
-        [model](quint64 id) { return model->nameForRoleId(id); });
+        [model](quint64 id) { return model->context()->nameForUserId(id); },
+        [model](quint64 id) { return model->context()->nameForChannelId(id); },
+        [model](quint64 id) { return model->context()->nameForRoleId(id); });
 
     const Server server = server_ ? server_() : Server();
     QJsonObject source{

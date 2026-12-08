@@ -117,7 +117,7 @@ void NotifyController::openDialog(NotifySettings::Kind kind, const QString& id) 
     } else {
         const quint64 category = session_->categoryOfChannel(number);
         const bool posts = session_->channelType(number) == model::ChannelType::Announcements;
-        name = QStringLiteral("#") + uiController_->getMessageModel()->nameForChannelId(number);
+        name = QStringLiteral("#") + uiController_->getMessageModel()->context()->nameForChannelId(number);
         inherited = NotifySettings::instance().levelFor(QString(), idText(category), posts);
         if (category != 0 && NotifySettings::instance().place(NotifySettings::Kind::Category, QString::number(category)).level
                                  != NotifySettings::Level::Follow)

@@ -2,6 +2,7 @@
 #include "DmNames.h"
 #include "src/controllers/plexus/PlexusPeople.h"
 
+#include <QDir>
 #include <QGuiApplication>
 #include <QScrollBar>
 #include <QTimer>
@@ -709,7 +710,7 @@ void DmConversationController::onExportRequested(const QString& peerUserId) {
 
     utils::DmTranscript::Header header{ peerName, session_->user().username(), QDateTime::currentDateTime() };
     auto* model = uiController_->getMessageModel();
-    auto* writer = new utils::DmTranscriptWriter(header, entries, [model](quint64 id) { return model->nameForUserId(id); }, path, this);
+    auto* writer = new utils::DmTranscriptWriter(header, entries, [model](quint64 id) { return model->context()->nameForUserId(id); }, path, this);
 
     connect(writer, &utils::DmTranscriptWriter::finished, this, [this, peerUserId, peerName, path, tr](bool ok, const QString& error) {
         if (!ok) {

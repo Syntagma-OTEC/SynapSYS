@@ -69,7 +69,7 @@ void ReactionController::toggle(const QModelIndex& index, const QString& key) {
     if (!index.isValid() || !ex::isReactionKey(key)) return;
 
     const auto* rows = qobject_cast<const UiMessageModel*>(index.model());
-    const quint64 me = rows ? rows->ownUserId() : 0;
+    const quint64 me = rows ? rows->context()->ownUserId() : 0;
     bool mine = false;
     for (const auto& r : index.data(UiMessageModel::ReactionsRole).value<QVector<synapsys::model::Reaction>>())
         if (r.key == key) mine = r.users.contains(me);

@@ -33,7 +33,7 @@ ConversationSearchSource::ConversationSearchSource(UiController* ui, session::Cl
     : SearchSource(parent), ui_(ui), session_(session), channels_(channels) {}
 
 QString ConversationSearchSource::placeholder() const {
-    return text("placeholder.searchConversation").arg(ui_->getMessageModel()->nameForUserId(session_->currentDmPeerId().toULongLong()));
+    return text("placeholder.searchConversation").arg(ui_->getMessageModel()->context()->nameForUserId(session_->currentDmPeerId().toULongLong()));
 }
 
 QString ConversationSearchSource::placeKey() const {
@@ -45,7 +45,7 @@ utils::SearchNames ConversationSearchSource::names() const {
     utils::SearchNames n;
     const quint64 peer = session_->currentDmPeerId().toULongLong();
     n.members.append({ session_->user().userId(), session_->user().username() });
-    n.members.append({ peer, ui_->getMessageModel()->nameForUserId(peer) });
+    n.members.append({ peer, ui_->getMessageModel()->context()->nameForUserId(peer) });
     return n;
 }
 
@@ -104,9 +104,9 @@ void ConversationSearchSource::run(const utils::SearchQuery& query) {
         if (!all) continue;
 
         const QString excerpt = MessageDocument::plainExcerpt(m.content(),
-            [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
-            [model](quint64 id) { return model->nameForChannelId(id); },
-            [model](quint64 id) { return model->nameForRoleId(id); });
+            [model](quint64 id) { return model->context()->nameForUserId(id); }, kExcerptLength,
+            [model](quint64 id) { return model->context()->nameForChannelId(id); },
+            [model](quint64 id) { return model->context()->nameForRoleId(id); });
         found_.append({ m.id(), QString(), QString(), m.username(), m.timestamp(), excerpt });
     }
 

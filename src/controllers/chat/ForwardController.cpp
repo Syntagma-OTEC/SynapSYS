@@ -231,9 +231,9 @@ void ForwardController::open(const QModelIndex& index) {
     preview.fromDm = source.dm;
     const auto* model = static_cast<const UiMessageModel*>(index.model());
     preview.text = MessageDocument::plainExcerpt(utils::MessageMarkup::body(source.content),
-        [model](quint64 id) { return model->nameForUserId(id); }, 300,
-        [model](quint64 id) { return model->nameForChannelId(id); },
-        [model](quint64 id) { return model->nameForRoleId(id); });
+        [model](quint64 id) { return model->context()->nameForUserId(id); }, 300,
+        [model](quint64 id) { return model->context()->nameForChannelId(id); },
+        [model](quint64 id) { return model->context()->nameForRoleId(id); });
     for (const Attachment& a : utils::MessageMarkup::attachments(source.content)) preview.files << a.name;
     for (const FileAttachment& f : utils::MessageMarkup::files(source.content)) preview.files << f.name;
 
@@ -533,7 +533,7 @@ UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& 
     const quint64 place = source.value(QStringLiteral("channelId")).toString().toULongLong();
     const quint64 parent = context_.session->threadParent(place);
     const quint64 channel = parent != 0 ? parent : place;
-    const QString channelName = names->nameForChannelId(channel);
+    const QString channelName = names->context()->nameForChannelId(channel);
     const bool seen = context_.session->channelIds().contains(channel) && context_.session->canIn(channel, model::ViewChannel);
     if (seen && !channelName.isEmpty()) {
         const model::Thread thread = threadController_->knownThread(place);
@@ -544,7 +544,7 @@ UiMessageDelegate::ForwardSource ForwardController::describe(const QVariantMap& 
 
     // By the name they have now, when they are known here; else as the forwarder saw it.
     if (const quint64 author = source.value(QStringLiteral("authorId")).toString().toULongLong(); author != 0) {
-        const QString name = names->nameForUserId(author);
+        const QString name = names->context()->nameForUserId(author);
         if (name != QCoreApplication::translate("UiMessageModel", "label.unknownUser")
             && name != QCoreApplication::translate("UiMessageModel", "label.deletedUser"))
             out.author = name;

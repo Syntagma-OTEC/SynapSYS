@@ -321,7 +321,7 @@ void ChannelController::applyChannelPermissions() {
     // lock say why and until when; refreshModeration() keeps that current.
     if (!send && session_->mustAgreeToRules())
         ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController", "placeholder.rulesFirst.text")
-            .arg(uiController_->getMessageModel()->nameForChannelId(session_->rules().channel)));
+            .arg(uiController_->getMessageModel()->context()->nameForChannelId(session_->rules().channel)));
     else if (send || (!session_->isTimedOut() && !session_->moderation(channel).lockActive(QDateTime::currentMSecsSinceEpoch())))
         ui_->inputMessage->setPlaceholderText(QCoreApplication::translate("AppController",
             send ? "placeholder.messageInput.text" : "placeholder.messageInputReadOnly.text"));
@@ -421,7 +421,7 @@ void ChannelController::refreshModeration() {
             .arg(momentText(until), synapsys::ui::TimeText::shortLength(until - now)));
         ticking = true;
     } else if (!send && !session_->mustAgreeToRules() && locked) {
-        QString who = uiController_->getMessageModel()->nameForUserId(m.lockedBy);
+        QString who = uiController_->getMessageModel()->context()->nameForUserId(m.lockedBy);
         if (who.isEmpty()) who = QCoreApplication::translate("ChannelController", "label.aModerator");
 
         QStringList open;

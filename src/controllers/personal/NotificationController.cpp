@@ -143,7 +143,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
     // Desktop notifications only while the window is not in front: inside the app, the badges say it.
     if (!Prefs::enabled() || front) return;
     UiMessageModel* model = uiController_->getMessageModel();
-    const QString channel = model->nameForChannelId(place.toULongLong());
+    const QString channel = model->context()->nameForChannelId(place.toULongLong());
 
     // A post tells of itself by its title.
     if (post) {
@@ -162,9 +162,9 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
 
     QString body;
     if (Prefs::showText())
-        body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->nameForUserId(id); },
-                                             kExcerptLength, [model](quint64 id) { return model->nameForChannelId(id); },
-                                             [model](quint64 id) { return model->nameForRoleId(id); });
+        body = MessageDocument::plainExcerpt(plaintext, [model](quint64 id) { return model->context()->nameForUserId(id); },
+                                             kExcerptLength, [model](quint64 id) { return model->context()->nameForChannelId(id); },
+                                             [model](quint64 id) { return model->context()->nameForRoleId(id); });
 
     if (reason == Reason::None && !followed.isEmpty()) {
         showOnDesktop(kChannelKey + place,
@@ -181,7 +181,7 @@ void NotificationController::onChannelMessageArrived(const model::Message& messa
         switch (reason) {
             case Reason::Reply:    body = QCoreApplication::translate("NotificationController", "label.notificationReplied"); break;
             case Reason::Everyone: body = QCoreApplication::translate("NotificationController", "label.notificationEveryone"); break;
-            case Reason::Role:     body = QCoreApplication::translate("NotificationController", "label.notificationRole").arg(model->nameForRoleId(roleId)); break;
+            case Reason::Role:     body = QCoreApplication::translate("NotificationController", "label.notificationRole").arg(model->context()->nameForRoleId(roleId)); break;
             case Reason::Mention:  body = QCoreApplication::translate("NotificationController", "label.notificationMentioned"); break;
             default:               body = QCoreApplication::translate("NotificationController", "label.notificationNewMessage"); break;
         }

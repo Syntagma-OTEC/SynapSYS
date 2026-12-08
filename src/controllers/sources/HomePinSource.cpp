@@ -194,10 +194,10 @@ QVector<PinsPanel::Entry> HomePinSource::entriesFor(const QList<model::Message>&
         if (network::BlockedUsers::instance().isBlocked(m.userId())) continue;
 
         const QString text = MessageDocument::plainExcerpt(utils::cards::summary(m),
-            [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
-            [model](quint64 id) { return model->nameForChannelId(id); },
-            [model](quint64 id) { return model->nameForRoleId(id); });
-        const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
+            [model](quint64 id) { return model->context()->nameForUserId(id); }, kExcerptLength,
+            [model](quint64 id) { return model->context()->nameForChannelId(id); },
+            [model](quint64 id) { return model->context()->nameForRoleId(id); });
+        const QString author = m.username().isEmpty() ? model->context()->nameForUserId(m.userId()) : m.username();
         pins.append({ m.id(), QString(), QString(), author, m.timestamp(), text });
     }
     return pins;

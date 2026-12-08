@@ -625,7 +625,7 @@ MediaView::Item MediaController::itemFrom(const model::Message& sealed) const {
     item.comments = comments_.value(sealed.id());
 
     // Who added it, and what it is: how long, how large, from where.
-    const QString who = context_.ui->getMessageModel()->nameForUserId(sealed.userId());
+    const QString who = context_.ui->getMessageModel()->context()->nameForUserId(sealed.userId());
     const QString by = who.isEmpty() ? sealed.username() : who;
     item.by = by;
     const QVector<Attachment> pictures = markup::attachments(words.body);
@@ -965,7 +965,7 @@ void MediaController::showAlbums(const QJsonObject& obj) {
         a.id = o["id"].toString();
         a.name = unwrap(channel_, o["name"].toString());
         a.makerId = o["makerId"].toString().toULongLong();
-        a.maker = context_.ui->getMessageModel()->nameForUserId(a.makerId);
+        a.maker = context_.ui->getMessageModel()->context()->nameForUserId(a.makerId);
         a.coverId = o["coverId"].toString();
         a.cover = albumCover(o);
         a.count = o["count"].toInt();
@@ -1020,7 +1020,7 @@ void MediaController::showAlbum(const QJsonObject& obj) {
     shown.id = albumId;
     shown.name = unwrap(channel_, album["name"].toString());
     shown.makerId = album["makerId"].toString().toULongLong();
-    shown.maker = context_.ui->getMessageModel()->nameForUserId(shown.makerId);
+    shown.maker = context_.ui->getMessageModel()->context()->nameForUserId(shown.makerId);
     shown.coverId = album["coverId"].toString();
     shown.cover = albumCover(album);
     shown.count = int(albumItems_.size());

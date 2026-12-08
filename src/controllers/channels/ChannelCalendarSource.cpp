@@ -378,8 +378,8 @@ void ChannelCalendarSource::handleFrame(quint32 magic, const QJsonObject& obj) {
                 const char* key = status == QLatin1String("going") ? "label.calendarSaidGoing"
                                 : status == QLatin1String("maybe") ? "label.calendarSaidMaybe" : "label.calendarSaidCant";
                 // Pictures are found by username: a display name is anyone's to choose.
-                const QString username = names->usernameForUserId(userId);
-                rows.append({ name, username, names->avatarForName(username),
+                const QString username = names->context()->usernameForUserId(userId);
+                rows.append({ name, username, names->context()->avatarForName(username),
                               text(key) + QStringLiteral(" · ") + DateTimeFormat::instance().messageTimestamp(at.toLocalTime()), opened });
             }
 
@@ -591,7 +591,7 @@ bool ChannelCalendarSource::fillPanel(const QString& eventId, qint64, EventPanel
     QStringList byline{ text("label.calendarBy").arg(nameOf(e.info.organizerId)) };
     const QString call = callPlaceOf(e.info);
     if (e.info.placeChannelId != 0 && call.isEmpty()) {
-        const QString place = context_.ui->getMessageModel()->nameForChannelId(e.info.placeChannelId);
+        const QString place = context_.ui->getMessageModel()->context()->nameForChannelId(e.info.placeChannelId);
         if (!place.isEmpty()) byline << text("label.calendarIn").arg(place);
     }
     if (!words.place.isEmpty()) byline << text("label.calendarAt").arg(words.place);
@@ -643,8 +643,8 @@ bool ChannelCalendarSource::fillPanel(const QString& eventId, qint64, EventPanel
         if (d.people.size() == kPeopleShown) break;
         const quint64 userId = id.toULongLong();
         const QString name = nameOf(userId);
-        const QString username = names->usernameForUserId(userId);
-        d.people.append({ name, username, names->avatarForName(username) });
+        const QString username = names->context()->usernameForUserId(userId);
+        d.people.append({ name, username, names->context()->avatarForName(username) });
     }
     d.moreGoing = std::max(0, open_.counts[0] - int(d.people.size()));
 
@@ -817,7 +817,7 @@ EventDialog::Choices ChannelCalendarSource::placeChoices() const {
     EventDialog::Choices choices;
     for (quint64 id : context_.session->channelIds()) {
         if (context_.session->threadParent(id) != 0 || !context_.session->canIn(id, model::ViewChannel)) continue;
-        const QString name = context_.ui->getMessageModel()->nameForChannelId(id);
+        const QString name = context_.ui->getMessageModel()->context()->nameForChannelId(id);
         if (name.isEmpty()) continue;
         choices.places.append({ name, id });
 
@@ -983,7 +983,7 @@ void ChannelCalendarSource::saveCopy(const QString& eventId) {
     copy.description = words.description;
     copy.place = words.place;
     if (copy.place.isEmpty() && it->info.placeChannelId != 0)
-        copy.place = context_.ui->getMessageModel()->nameForChannelId(it->info.placeChannelId);
+        copy.place = context_.ui->getMessageModel()->context()->nameForChannelId(it->info.placeChannelId);
     copy.startMs = it->info.startMs;
     copy.endMs = it->info.endMs;
     copy.allDay = it->info.allDay;
@@ -996,7 +996,7 @@ void ChannelCalendarSource::saveCopy(const QString& eventId) {
     copy.source = QJsonObject{
         { "kind", "server" }, { "server", server.value("server").toString() }, { "serverId", serverId },
         { "serverIcon", server.value("serverIcon").toString() }, { "channelId", channel_ },
-        { "channel", context_.ui->getMessageModel()->nameForChannelId(channel_.toULongLong()) },
+        { "channel", context_.ui->getMessageModel()->context()->nameForChannelId(channel_.toULongLong()) },
         { "eventId", eventId }, { "organiser", nameOf(it->info.organizerId) },
         { "savedMs", QString::number(QDateTime::currentMSecsSinceEpoch()) },
         { "snap", network::PersonalCalendar::snapshotOf(it->info, it->title) } };
@@ -1026,7 +1026,7 @@ void ChannelCalendarSource::exportOpen() {
     file.description = words.description;
     file.location = words.place;
     if (file.location.isEmpty() && it->info.placeChannelId != 0)
-        file.location = context_.ui->getMessageModel()->nameForChannelId(it->info.placeChannelId);
+        file.location = context_.ui->getMessageModel()->context()->nameForChannelId(it->info.placeChannelId);
     file.startMs = it->info.startMs;
     file.endMs = it->info.endMs;
     file.allDay = it->info.allDay;
@@ -1496,7 +1496,7 @@ QString ChannelCalendarSource::unwrap(const QString& sealed, const QString& chan
 
 QString ChannelCalendarSource::nameOf(quint64 userId) const {
     if (userId == 0) return {};
-    const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
+    const QString name = context_.ui->getMessageModel()->context()->nameForUserId(userId);
     return name.isEmpty() ? text("label.calendarSomeone") : name;
 }
 
@@ -1523,7 +1523,7 @@ QString ChannelCalendarSource::callPlaceOf(const events::EventInfo& e) const {
     const model::ChannelType type = context_.session->channelType(channel);
     if (type != model::ChannelType::Voice && type != model::ChannelType::Streaming) return QString();
 
-    const QString name = context_.ui->getMessageModel()->nameForChannelId(channel);
+    const QString name = context_.ui->getMessageModel()->context()->nameForChannelId(channel);
     if (name.isEmpty()) return QString();
     if (e.placeRoomId == 0 || !voice_) return name;
 

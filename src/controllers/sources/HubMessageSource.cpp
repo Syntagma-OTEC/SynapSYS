@@ -262,9 +262,9 @@ void HubMessageSource::clear() {
 
 void HubMessageSource::showNames() {
     for (UiMessageModel* model : { rows_, threadRows_ }) {
-        model->setOwnUserId(self());
-        model->setUserNames(names_, shown_, servers_);
-        model->setChannelNames(channelNames_);
+        model->context()->setOwnUserId(self());
+        model->context()->setUserNames(names_, shown_, servers_);
+        model->context()->setChannelNames(channelNames_);
     }
     // A file waiting for the host says whom it waits for.
     const Hub* h = hubs_->hub(hubs_->openHub());

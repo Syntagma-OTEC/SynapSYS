@@ -295,9 +295,9 @@ void AnnouncementController::fillPanel(const QJsonArray& months, const QJsonArra
         QString detail = QLocale().toString(when, QLocale::ShortFormat);
         QStringList elsewhere;
         for (const QJsonValue& c : v.toObject()["channels"].toArray())
-            if (c.toString().toULongLong() != channel) elsewhere << QStringLiteral("#") + names->nameForChannelId(c.toString().toULongLong());
+            if (c.toString().toULongLong() != channel) elsewhere << QStringLiteral("#") + names->context()->nameForChannelId(c.toString().toULongLong());
         if (!elsewhere.isEmpty()) detail += QStringLiteral(" · ") + text("label.alsoIn").arg(elsewhere.join(QStringLiteral(", ")));
-        if (post.authorId != me) detail += QStringLiteral(" · ") + names->nameForUserId(post.authorId);
+        if (post.authorId != me) detail += QStringLiteral(" · ") + names->context()->nameForUserId(post.authorId);
         column->addWidget(plainLabel(detail, "sidePanelMuted", row));
 
         auto* actions = new QHBoxLayout;
@@ -373,7 +373,7 @@ void AnnouncementController::showMissing(const QModelIndex& index) {
     const QJsonObject acks = index.data(UiMessageModel::PostAcksRole).toJsonObject();
     UiMessageModel* names = context_.ui->getMessageModel();
     QStringList missing;
-    for (const QJsonValue& v : acks.value("missing").toArray()) missing << names->nameForUserId(v.toString().toULongLong());
+    for (const QJsonValue& v : acks.value("missing").toArray()) missing << names->context()->nameForUserId(v.toString().toULongLong());
 
     const QString id = index.data(UiMessageModel::MessageIdRole).toString();
     const QString title = index.data(UiMessageModel::PostTitleRole).toString();
@@ -401,7 +401,7 @@ model::NamedIds AnnouncementController::otherPostChannels() const {
         if (id != open && context_.session->channelType(id) == model::ChannelType::Announcements && context_.session->threadParent(id) == 0
             && context_.session->canIn(id, model::ViewChannel) && context_.session->canIn(id, model::CreateAnnouncements)
             && context_.messages->hasChannelKey(QString::number(id)))
-            out.append({ names->nameForChannelId(id), id });
+            out.append({ names->context()->nameForChannelId(id), id });
     std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.name.localeAwareCompare(b.name) < 0; });
     return out;
 }
@@ -570,7 +570,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             QString title;
             if (const auto plain = context_.messages->unwrap(channel, obj["content"].toString()))
                 title = posts::PostText::fromJson(QJsonDocument::fromJson(plain->toUtf8()).object()).title.simplified();
-            emit postReminded(channel, title, context_.ui->getMessageModel()->nameForUserId(obj["authorId"].toString().toULongLong()));
+            emit postReminded(channel, title, context_.ui->getMessageModel()->context()->nameForUserId(obj["authorId"].toString().toULongLong()));
             break;
         }
 
@@ -579,7 +579,7 @@ void AnnouncementController::handleScheduleFrame(quint32 magic, const QJsonObjec
             const QString channel = obj["channelId"].toString();
             if (obj["failed"].toBool())
                 context_.prompts->warn(text("messageBox.postNotPublished.title"),
-                               text("messageBox.postNotPublished.body").arg(context_.ui->getMessageModel()->nameForChannelId(channel.toULongLong()),
+                               text("messageBox.postNotPublished.body").arg(context_.ui->getMessageModel()->context()->nameForChannelId(channel.toULongLong()),
                                     context_.messages->getErrorMessage(obj["reason"].toString(QStringLiteral("ACTION_FAILED")))));
             if (channel == open) requestScheduled();
             break;
@@ -619,9 +619,9 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
 
     UiMessageModel* names = context_.ui->getMessageModel();
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(here->words.body)),
-        [names](quint64 id) { return names->usernameForUserId(id); },
-        [names](quint64 id) { return names->nameForChannelId(id); },
-        [names](quint64 id) { return names->nameForRoleId(id); });
+        [names](quint64 id) { return names->context()->usernameForUserId(id); },
+        [names](quint64 id) { return names->context()->nameForChannelId(id); },
+        [names](quint64 id) { return names->context()->nameForRoleId(id); });
 
     PostDialog::Publishing publishing;
     publishing.offered = true;
@@ -630,7 +630,7 @@ void AnnouncementController::showScheduledEdit(const QJsonObject& answer) {
     publishing.confirm = here->words.confirm;
     for (const Copy& c : std::as_const(copies))
         if (c.channel != open) {
-            publishing.channels.append({ names->nameForChannelId(c.channel.toULongLong()), c.channel.toULongLong() });
+            publishing.channels.append({ names->context()->nameForChannelId(c.channel.toULongLong()), c.channel.toULongLong() });
             publishing.also.append(c.channel.toULongLong());
         }
 
@@ -686,9 +686,9 @@ void AnnouncementController::editPost(const QModelIndex& index) {
     UiMessageModel* names = context_.ui->getMessageModel();
     // As it would have been typed: names for the tokens.
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(words.body)),
-        [names](quint64 id) { return names->usernameForUserId(id); },
-        [names](quint64 id) { return names->nameForChannelId(id); },
-        [names](quint64 id) { return names->nameForRoleId(id); });
+        [names](quint64 id) { return names->context()->usernameForUserId(id); },
+        [names](quint64 id) { return names->context()->nameForChannelId(id); },
+        [names](quint64 id) { return names->context()->nameForRoleId(id); });
 
     auto* dialog = new PostDialog(words.title, typed, !pictures.isEmpty(), true, words.layout);
     const QString messageId = message.id(), channelId = message.channelId();

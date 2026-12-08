@@ -38,6 +38,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QTimer>
+#include <QTimeZone>
 #include <QVBoxLayout>
 
 #include <utility>
@@ -344,12 +345,12 @@ ForumView::Row ForumController::rowOf(const Message& sealed) const {
     row.id = sealed.id();
     row.title = words.title;
     row.excerpt = MessageDocument::plainExcerpt(MessageMarkup::body(words.body),
-        [names](quint64 id) { return names->nameForUserId(id); }, 160,
-        [names](quint64 id) { return names->nameForChannelId(id); },
-        [names](quint64 id) { return names->nameForRoleId(id); });
+        [names](quint64 id) { return names->context()->nameForUserId(id); }, 160,
+        [names](quint64 id) { return names->context()->nameForChannelId(id); },
+        [names](quint64 id) { return names->context()->nameForRoleId(id); });
     for (const QString& tag : state.tags)
         if (const QString name = tagName(tag); !name.isEmpty()) row.tags << name;
-    row.author = names->nameForUserId(sealed.userId());
+    row.author = names->context()->nameForUserId(sealed.userId());
     if (row.author.isEmpty()) row.author = sealed.username();
     row.replies = state.replies;
     row.lastActivity = state.lastActivityMs > 0 ? QDateTime::fromMSecsSinceEpoch(state.lastActivityMs, QTimeZone::UTC)
@@ -464,7 +465,7 @@ void ForumController::fillPanel() {
         }
 
         if (state.solutionId != 0) {
-            status->addWidget(plainLabel((qa_ ? text("label.acceptedBy") : text("label.solvedBy")).arg(names->nameForUserId(state.solvedBy)),
+            status->addWidget(plainLabel((qa_ ? text("label.acceptedBy") : text("label.solvedBy")).arg(names->context()->nameForUserId(state.solvedBy)),
                                          "sidePanelSolved", panel_));
             if (mayManagePost(post)) {
                 auto* reopen = new QPushButton(qa_ ? text("button.unacceptAnswer") : text("button.reopen"), panel_);
@@ -500,7 +501,7 @@ void ForumController::fillPanel() {
             QVBoxLayout* who = panel_->addSection(text("label.inThisPost"), peopleTab);
             QStringList named;
             for (const QString& id : std::as_const(participants_)) {
-                const QString name = names->nameForUserId(id.toULongLong());
+                const QString name = names->context()->nameForUserId(id.toULongLong());
                 if (!name.isEmpty()) named << name;
             }
             who->addWidget(plainLabel(named.join(QStringLiteral(", ")), "sidePanelText", panel_));
@@ -689,9 +690,9 @@ void ForumController::editPost(const QModelIndex& index) {
 
     // As it would have been typed: names for the tokens.
     const QString typed = MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(words.body)),
-        [names](quint64 id) { return names->usernameForUserId(id); },
-        [names](quint64 id) { return names->nameForChannelId(id); },
-        [names](quint64 id) { return names->nameForRoleId(id); });
+        [names](quint64 id) { return names->context()->usernameForUserId(id); },
+        [names](quint64 id) { return names->context()->nameForChannelId(id); },
+        [names](quint64 id) { return names->context()->nameForRoleId(id); });
 
     QVector<QPair<QString, QString>> tags;
     for (const auto& t : std::as_const(settings_.tags)) tags.append({ t.id, t.name });

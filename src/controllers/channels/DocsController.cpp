@@ -203,8 +203,8 @@ void DocsController::connectSignals() {
         });
 
         UiMessageModel* names = context_.ui->getMessageModel();
-        pageView->setNames([names](quint64 id) { return names->nameForUserId(id); },
-                           [names](quint64 id) { return names->nameForChannelId(id); });
+        pageView->setNames([names](quint64 id) { return names->context()->nameForUserId(id); },
+                           [names](quint64 id) { return names->context()->nameForChannelId(id); });
     };
 
     wirePage(view->page());
@@ -1762,7 +1762,7 @@ QString DocsController::unwrap(const QString& sealed, const QString& channelId) 
 
 QString DocsController::nameOf(quint64 userId) const {
     if (userId == 0) return {};
-    const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
+    const QString name = context_.ui->getMessageModel()->context()->nameForUserId(userId);
     return name.isEmpty() ? text("label.docsSomeone") : name;
 }
 

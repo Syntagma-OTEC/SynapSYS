@@ -94,7 +94,7 @@ void MessageController::cacheProfilePicture(const QString& username, const QStri
     if (username.isEmpty() || profilePicture.isEmpty()) return;
 
     // As many names as the model keeps, and no more.
-    if (!profilePictureCache.contains(username) && profilePictureCache.size() >= UiMessageModel::kMaxCachedAvatars) return;
+    if (!profilePictureCache.contains(username) && profilePictureCache.size() >= MessageContext::kMaxCachedAvatars) return;
     profilePictureCache[username] = profilePicture;
 }
 
@@ -109,7 +109,7 @@ void MessageController::updateProfilePictureCache(const User& user) {
     if (!AvatarStore::instance().put(user.profilePictureHash(), profilePic)) return;
 
     cacheProfilePicture(username, profilePic);
-    messageModel->setProfilePictureCache(profilePictureCache);
+    messageModel->context()->setProfilePictureCache(profilePictureCache);
 }
 
 void MessageController::loadChannelKeys(const QJsonArray& structure) {
@@ -516,7 +516,7 @@ void MessageController::handleLoginResponse(const QJsonObject& obj) {
                 // Pictures are known by username, and names are per server:
                 // nothing learned on the last login carries into this one.
                 profilePictureCache.clear();
-                messageModel->setAvatarScope(QString());
+                messageModel->context()->setAvatarScope(QString());
                 // Nothing said while away reached the pages kept.
                 historyCache_.clear();
                 passwordChangeRequired_ = user.mustChangePassword();
@@ -921,7 +921,7 @@ void MessageController::noteRosterMembers(const QVector<RosterMember>& changed, 
         cacheProfilePicture(m.username, image);
         if (profilePictureCache.contains(m.username)) pictures.insert(m.username, image);
     }
-    if (!pictures.isEmpty()) messageModel->setProfilePictureCache(pictures);
+    if (!pictures.isEmpty()) messageModel->context()->setProfilePictureCache(pictures);
 
     // Who is someone new, or holds other roles than before: what can change
     // who sees which channel. Someone leaving changes nothing there.
@@ -968,8 +968,8 @@ void MessageController::noteRosterMembers(const QVector<RosterMember>& changed, 
         }
     }
 
-    if (names) messageModel->setUserNames(rosterNames_, rosterDisplayNames_);
-    if (roles) messageModel->setUserRoles(rosterRoles_);
+    if (names) messageModel->context()->setUserNames(rosterNames_, rosterDisplayNames_);
+    if (roles) messageModel->context()->setUserRoles(rosterRoles_);
     if (rolesMoved) emit memberRolesChanged();
 }
 
@@ -1095,8 +1095,8 @@ void MessageController::handleTypingIndicator(const QJsonObject& obj) {
 
     // Shown by the name they chose, when the roster knows them by their id.
     const quint64 userId = obj["userId"].toString().toULongLong();
-    const QString shown = userId != 0 && !messageModel->usernameForUserId(userId).isEmpty()
-        ? messageModel->nameForUserId(userId) : username;
+    const QString shown = userId != 0 && !messageModel->context()->usernameForUserId(userId).isEmpty()
+        ? messageModel->context()->nameForUserId(userId) : username;
 
     // Someone blocked is not shown typing; a stop still goes through, for one blocked mid-sentence.
     if (isTyping && synapsys::network::BlockedUsers::instance().isBlocked(userId)) return;
@@ -1129,7 +1129,7 @@ void MessageController::handleServerBroadcast(const QJsonObject& obj) {
 void MessageController::handleLogout(const QByteArray& rawData) {
     historyCache_.clear();
     profilePictureCache.clear();
-    messageModel->setAvatarScope(QString());
+    messageModel->context()->setAvatarScope(QString());
     QString reason = QString::fromUtf8(rawData);
     emit logoutReceived(reason.isEmpty() ? "Disconnected from server" : reason);
 }

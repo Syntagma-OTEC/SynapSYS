@@ -42,7 +42,7 @@ class TestMessageList : public QObject {
             crew.id = 5001;
             crew.name = QStringLiteral("Crew");
             crew.position = 1;
-            model.setRoles({ crew });
+            model.context()->setRoles({ crew });
             view.show();
             QCoreApplication::processEvents();
         }
@@ -101,7 +101,7 @@ private slots:
         QFETCH(bool, compact);
         List l;
         l.delegate->setCompact(compact);
-        l.model.setUserNames({ {10, "alice"}, {20, "bob"} });
+        l.model.context()->setUserNames({ {10, "alice"}, {20, "bob"} });
         l.model.setMessages({
             message("1", 10, QStringLiteral("hello"), 0),
             message("2", 10, QStringLiteral("and on, following the one above"), 1),
@@ -147,20 +147,20 @@ private slots:
 
     void aRenameRewrapsTheMessagesThatNameThem() {
         List l;
-        l.model.setUserNames({ {10, "al"}, {20, "bob"} });
+        l.model.context()->setUserNames({ {10, "al"}, {20, "bob"} });
         l.model.setMessages({ message("1", 20, QStringLiteral("hi <@10>"), 0), message("2", 20, QStringLiteral("hi there"), 30) });
         const int naming = l.rowOf("1").height();
         const int plain = l.rowOf("2").height();
 
         // A name as long as a line and more: the message that shows it wraps, the other does not change.
-        l.model.setUserNames({ {10, QString(40, QLatin1Char('w')) + QLatin1Char(' ') + QString(80, QLatin1Char('w'))}, {20, "bob"} });
+        l.model.context()->setUserNames({ {10, QString(40, QLatin1Char('w')) + QLatin1Char(' ') + QString(80, QLatin1Char('w'))}, {20, "bob"} });
         QVERIFY(l.rowOf("1").height() > naming);
         QCOMPARE(l.rowOf("2").height(), plain);
     }
 
     void aReflexsButtonsFollowTheRolesThisAccountHolds() {
         List l;
-        l.model.setUserNames({ {10, "alice"} });
+        l.model.context()->setUserNames({ {10, "alice"} });
         l.model.setMessages({ reflexPost("1", 0) });
 
         // Without the role, its button is greyed and says who it is for, under it.
@@ -175,7 +175,7 @@ private slots:
     void aDecisionTakenBackBringsTheButtonsBack() {
         List l;
         l.held = { 5001 };
-        l.model.setUserNames({ {10, "alice"} });
+        l.model.context()->setUserNames({ {10, "alice"} });
         l.model.setMessages({ reflexPost("1", 0) });
         const int open = l.rowOf("1").height();
 

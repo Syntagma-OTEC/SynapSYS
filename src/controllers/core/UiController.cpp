@@ -531,7 +531,7 @@ void UiController::endSessionUi() {
     chatPage_->noticeBar()->hide();
 
     // Nor the last server's avatars, which are written out and let go.
-    if (messageModel) messageModel->setAvatarScope(QString());
+    if (messageModel) messageModel->context()->setAvatarScope(QString());
 
     if (emojiPicker) {
         emojiPicker->hide();

@@ -601,7 +601,7 @@ QString ComposerController::composeOutgoing(const QString& typed, const QString&
         return MessageMarkup::withAttachments(attachments, MessageMarkup::withFiles(files, own->encode(typed)));
 
     const QString linked = MessageMarkup::encodeChannelMentions(synapsys::utils::ExpressionCatalog::instance().withTokens(typed),
-                                                                model_->channelList());
+                                                                model_->context()->channelList());
     if (!inChannel())
         return MessageMarkup::withReply(replyRef, MessageMarkup::withAttachments(attachments,
             MessageMarkup::withFiles(files, MessageMarkup::withLinkPreview(preview, linked))));
@@ -893,9 +893,9 @@ void ComposerController::beginMessageEdit(const QModelIndex& index) {
     UiMessageModel* model = model_;
     if (const MentionCodec* own = ownMentions()) input_->setPlainText(own->typed(MessageMarkup::body(raw)));
     else input_->setPlainText(MessageMarkup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(MessageMarkup::body(raw)),
-        [model](quint64 id) { return model->usernameForUserId(id); },
-        [model](quint64 id) { return model->nameForChannelId(id); },
-        [model](quint64 id) { return model->nameForRoleId(id); }));
+        [model](quint64 id) { return model->context()->usernameForUserId(id); },
+        [model](quint64 id) { return model->context()->nameForChannelId(id); },
+        [model](quint64 id) { return model->context()->nameForRoleId(id); }));
     input_->showCustomEmoji();
 
     QTextCursor cursor = input_->textCursor();

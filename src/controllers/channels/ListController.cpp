@@ -300,7 +300,7 @@ void ListController::handleFrame(quint32 magic, const QJsonObject& obj) {
             else if (list == channel_ && isOpen()) openItem(obj["itemId"].toString());
             else if (fromMessage)
                 context_.prompts->info(text("messageBox.listAdded.title"),
-                               text("messageBox.listAdded.body").arg(context_.ui->getMessageModel()->nameForChannelId(list.toULongLong())));
+                               text("messageBox.listAdded.body").arg(context_.ui->getMessageModel()->context()->nameForChannelId(list.toULongLong())));
             break;
         }
 
@@ -512,7 +512,7 @@ ListView::Card ListController::cardOf(const QString& id, const Item& item) const
     c.voted = i.voted;
     if (i.assignee != 0) {
         c.assignee = nameOf(i.assignee);
-        c.assigneeUsername = context_.ui->getMessageModel()->usernameForUserId(i.assignee);
+        c.assigneeUsername = context_.ui->getMessageModel()->context()->usernameForUserId(i.assignee);
     }
     const QDate due = QDate::fromString(i.due, Qt::ISODate);
     c.due = due.isValid() ? QLocale().toString(due, QStringLiteral("d MMM")) : QString();
@@ -592,7 +592,7 @@ void ListController::refreshPictures() {
         QString picture = row.isValid() ? row.data(UsersTreeModel::AvatarBase64Role).toString() : QString();
         if (picture.isEmpty()) {
             UiMessageModel* messages = context_.ui->getMessageModel();
-            picture = messages->avatarForName(messages->usernameForUserId(assignee));
+            picture = messages->context()->avatarForName(messages->context()->usernameForUserId(assignee));
         }
         if (!picture.isEmpty()) pictures.insert(shown, picture);
     }
@@ -613,7 +613,7 @@ void ListController::refreshPanel() {
         d.loading = !openLoaded_;
         d.body = openText_.body;
         if (!openText_.sourceChannel.isEmpty())
-            d.source = context_.ui->getMessageModel()->nameForChannelId(openText_.sourceChannel.toULongLong());
+            d.source = context_.ui->getMessageModel()->context()->nameForChannelId(openText_.sourceChannel.toULongLong());
         d.checklist = openText_.checklist;
         d.checks = info.checks;
         for (const auto& c : columns()) d.columns.append({ c.id, c.name });
@@ -838,12 +838,12 @@ void ListController::addFromMessage(quint64 listId, const QString& channelId, co
     UiMessageModel* names = context_.ui->getMessageModel();
     QString said = markup::body(words);
     if (said.trimmed().isEmpty() || synapsys::model::expressions::stickerTokenPattern().match(said).hasMatch())
-        said = MessageDocument::plainExcerpt(words, [names](quint64 id) { return names->nameForUserId(id); }, lists::kMaxTitleChars);
+        said = MessageDocument::plainExcerpt(words, [names](quint64 id) { return names->context()->nameForUserId(id); }, lists::kMaxTitleChars);
     else
         said = markup::decodeMentions(synapsys::utils::ExpressionCatalog::withNames(said),
-            [names](quint64 id) { return names->usernameForUserId(id); },
-            [names](quint64 id) { return names->nameForChannelId(id); },
-            [names](quint64 id) { return names->nameForRoleId(id); });
+            [names](quint64 id) { return names->context()->usernameForUserId(id); },
+            [names](quint64 id) { return names->context()->nameForChannelId(id); },
+            [names](quint64 id) { return names->context()->nameForRoleId(id); });
 
     // The first line that says something, as the title; the words as the description, and the way back.
     QString title;
@@ -967,7 +967,7 @@ void ListController::saveTemplate() {
     const quint64 channel = context_.session->currentChannelId();
     if (!context_.page || !isOpen() || !may(ChannelAction::ManageChannel)) return;
 
-    auto* dialog = new ListTemplateSaveDialog(context_.ui->getMessageModel()->nameForChannelId(channel), int(items_.size()));
+    auto* dialog = new ListTemplateSaveDialog(context_.ui->getMessageModel()->context()->nameForChannelId(channel), int(items_.size()));
     const QString channelId = channel_;
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
         if (channelId != channel_) return;
@@ -1034,7 +1034,7 @@ QString ListController::unwrap(const QString& sealed) const {
 
 QString ListController::nameOf(quint64 userId) const {
     if (userId == 0) return {};
-    const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
+    const QString name = context_.ui->getMessageModel()->context()->nameForUserId(userId);
     return name.isEmpty() ? text("label.listSomeone") : name;
 }
 

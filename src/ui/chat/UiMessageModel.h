@@ -1,42 +1,37 @@
 /**
  * @file UiMessageModel.h
- * @brief Model for storing and managing chat messages, including profile pictures.
+ * @brief Model for storing and managing chat messages; who is who in them is its MessageContext.
  * @author SashexSRB
  */
 
 #pragma once
 
-#include "src/ui/base/rows/ServerIcon.h"
 #include <optional>
 #include <QAbstractListModel>
 
 #include <functional>
-#include <QFile>
-#include <QDir>
-#include <QTimer>
 #include <QSet>
 #include <QVariantList>
 #include <vector>
 #include "src/model/Message.h"
-#include "src/model/Role.h"
-#include <QColor>
 #include <QDate>
 #include <QJsonObject>
 #include "src/content/MessageMarkup.h"
-#include "src/model/Ids.h"
+#include "src/ui/chat/MessageContext.h"
+#include <memory>
 
 using synapsys::model::Message;
 
-/** @brief Holds the messages on screen and the avatars they are painted with. */
+/** @brief Holds the messages on screen; names, roles and avatars come from its context(). */
 class UiMessageModel : public QAbstractListModel {
     Q_OBJECT
 
 public:
-    /** @brief Constructs the message model. */
-    explicit UiMessageModel(QObject *parent = nullptr);
+    /** @brief A list's model; @p context shared with another list of the same place, or a new one of its own. */
+    explicit UiMessageModel(QObject *parent = nullptr, std::shared_ptr<MessageContext> context = {});
 
-    /** @brief Flushes any pending avatar-cache write before going away. */
-    ~UiMessageModel() override;
+    /** @return Who is who in its rows: names, roles, channels, the logged-in account and avatars. */
+    const std::shared_ptr<MessageContext>& context() const { return context_; }
 
     /** @brief Roles for accessing message data. */
     enum Roles {
@@ -133,88 +128,8 @@ public:
     /** @brief How many messages the model holds. @return The row count. */
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
 
-    /** @brief The avatar cache as it currently stands. @return Username to base64 avatar. */
-    QMap<QString, QString> profilePictureCacheMap() const;
-
-    /** @brief Where one server's avatar cache lives, under the app data directory. @return The file, or empty for a tag that is not one. */
-    static QString profilePictureCachePath(const QString& serverTag);
-
-    /** @brief Adds to the avatar cache. */
-    void setProfilePictureCache(const QMap<QString, QString>& cache);
-
-    /** @brief Which server's avatars are cached, read and saved. @p serverTag: The server's LocalVault::serverTag(), or empty. */
-    void setAvatarScope(const QString& serverTag);
-
-    /** @brief Most usernames the avatar cache holds. */
-    static constexpr int kMaxCachedAvatars = 2000;
-
-
-    /** @brief Supplies the current username, and display name, for each user id; another server's person's server, for pills. */
-    void setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId = {},
-                      const QHash<quint64, synapsys::ui::ServerFace>& serversByUserId = {});
-
-    /** @return Another server's people's servers by user id, as setUserNames() gave them. */
-    const QHash<quint64, synapsys::ui::ServerFace>& userServers() const { return serverByUserId_; }
-
-    /** @brief Records which roles each user holds, from the roster, for the author colour. */
-    void setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId);
-
-    /** @brief Records the role list, for the author colour. */
-    void setRoles(const QVector<synapsys::model::RoleDef>& roles);
-
-    /** @brief The colour of a user's highest coloured role. @return The colour, invalid if none of their roles has one. */
-    QColor authorColor(quint64 userId) const;
-
-    /** @brief Supplies channel names, for a reply whose parent now lives in another channel. */
-    void setChannelNames(const QHash<QString, QString>& namesById);
-
-    /** @brief Records who is logged in, so a mention of them can be told apart. */
-    void setOwnUserId(quint64 userId);
-
-    /** @return The logged-in account; see setOwnUserId(). */
-    quint64 ownUserId() const { return ownUserId_; }
-
-    /** @brief Records the roles the logged-in account holds, so a mention of one of them counts. */
-    void setOwnRoles(const QVector<quint64>& roles);
-
-    /** @brief Takes who is who from @p source, now and whenever it changes there. */
-    void followContextOf(UiMessageModel* source);
-
-    /** @brief The name to show for an account: in a mention, a list, a notification. */
-    QString nameForUserId(quint64 userId) const;
-
-    /** @return A number that changes whenever the names, roles or channels that messages' words show by id do. */
-    quint64 textGeneration() const { return textGeneration_; }
-
-    /** @return A number that changes whenever who this account is does: its id, its roles, or what the roles allow. */
-    quint64 accountGeneration() const { return accountGeneration_; }
-
     /** @brief A reflex's card cut to what the server ever sends: so many fields, buttons and roles, each so long. */
     static QJsonObject boundedReflexCard(const QJsonObject& card);
-
-    /** @return The picture of whoever goes by @p name now, as base64; empty when there is none. */
-    QString avatarForName(const QString& name) const { return profilePictureCache.value(name); }
-
-    /** @brief The name a channel link shows. @return Its current name, or a placeholder for a channel that is gone. */
-    QString nameForChannelId(quint64 channelId) const;
-
-    /** @return Every account's current username, by id, as the roster gave them. */
-    const QHash<quint64, QString>& userNames() const { return currentNameByUserId_; }
-
-    /** @brief The username of an account, for what has to name it exactly. */
-    QString usernameForUserId(quint64 userId) const { return currentNameByUserId_.value(userId); }
-
-    /** @return Every channel's name, by id, as the tree gave them. */
-    const QHash<QString, QString>& channelNames() const { return channelNames_; }
-
-    /** @brief The name a role mention shows. @return Its current name, or a placeholder for a role that is gone. */
-    QString nameForRoleId(quint64 roleId) const;
-
-    /** @brief The colour a role mention is drawn in. @return Its colour, invalid for a role without one or one that is gone. */
-    QColor colorForRoleId(quint64 roleId) const;
-
-    /** @return Every channel's name and id, for turning typed "#name" into links. */
-    synapsys::model::NamedIds channelList() const;
 
     /** @brief Says whether every reply parent that exists is already loaded. */
     void setRepliesResolveLocally(bool local);
@@ -258,12 +173,6 @@ public:
 
     /** @brief Removes every message from the model. */
     void clear();
-
-    /** @brief Reads the avatar cache of the server in scope from disk. */
-    void loadProfilePictureCache();
-
-    /** @brief Writes the avatar cache to disk. */
-    void saveProfilePictureCache();
 
     /** @brief Tells the views to repaint with the current avatars. */
     void refreshProfilePictures();
@@ -359,9 +268,6 @@ signals:
     /** @brief The "new messages" line was placed, moved or taken away. */
     void newMessagesLineChanged();
 
-    /** @brief Who is who changed: names, roles, avatars, channel names or the logged-in account. */
-    void contextChanged();
-
     /** @brief Reflexes' pictures it shows and has not got, by hash: to be asked for. */
     void picturesNeeded(const QStringList& hashes);
 
@@ -370,27 +276,7 @@ private:
     /** @brief The messages on screen, oldest first. */
     QList<Message> m_messages;
 
-    /** @brief Avatar per username, as base64. */
-    QHash<QString, QString> profilePictureCache;
-
-    /** @brief The server whose avatars these are; see setAvatarScope(). */
-    QString avatarScope_;
-
-    /** @brief Roles held per user id; see setUserRoles(). */
-    QHash<quint64, QVector<quint64>> rolesByUserId_;
-
-    /** @brief The role list; see setRoles(). */
-    QVector<synapsys::model::RoleDef> roles_;
-
-    /** @brief Current username per user id; see setUserNames(). */
-    QHash<quint64, QString> currentNameByUserId_;
-
-    /** @brief Current display name per user id, for those who chose one; see setUserNames(). */
-    QHash<quint64, QString> displayNameByUserId_;
-    QHash<quint64, synapsys::ui::ServerFace> serverByUserId_;   ///< See setUserNames().
-
-    /** @brief The logged-in account; see setOwnUserId(). */
-    quint64 ownUserId_ = 0;
+    std::shared_ptr<MessageContext> context_;   ///< See context().
 
     /** @return Whether @p msg was written by someone the logged-in account blocked. */
     bool byBlocked(const Message& msg) const;
@@ -421,9 +307,6 @@ private:
 
     /** @brief See setBlockedTest(). */
     std::function<bool(quint64)> blockedTest_;
-
-    /** @brief The roles the logged-in account holds; see setOwnRoles(). */
-    QVector<quint64> ownRoles_;
 
     /** @brief One message's markup, worked out once and reused by every role. */
     struct Markup {
@@ -462,9 +345,6 @@ private:
     /** @brief One Stamp per row of m_messages. */
     mutable QList<Stamp> stamps_;
 
-    /** @return A revision no row of any list has had. */
-    static quint64 nextRevision();
-
     /** @return A fresh Stamp for a message entering the list. */
     static Stamp freshStamp();
 
@@ -482,13 +362,6 @@ private:
 
     /** @brief Puts a message entering the list within what it may hold; see boundedReflexCard(). */
     static Message admitted(const Message& msg);
-
-    /** @brief See textGeneration() and accountGeneration(). */
-    quint64 textGeneration_ = 0;
-    quint64 accountGeneration_ = 0;
-
-    /** @brief Author colour per user id, worked out once per roster and role list; see authorColor(). */
-    mutable QHash<quint64, QColor> authorColours_;
 
     /** @brief Reply parents supplied from outside the loaded page, by id. */
     QHash<QString, Message> referenced_;
@@ -524,8 +397,6 @@ private:
     /** @brief The preview of a reply's parent. */
     QVariantMap replyPreviewFor(const QString& ref, const QString& replyChannelId) const;
 
-    /** @brief Channel name per id; see setChannelNames(). */
-    QHash<QString, QString> channelNames_;
     QHash<QString, QJsonObject> postAcks_;   ///< By message: see PostAcksRole.
     QHash<QString, int> sendStates_;         ///< By message: see SendStateRole.
 
@@ -564,12 +435,6 @@ private:
     /** @brief Pictures already asked for, so each is asked for once. */
     QSet<QString> askedPictures_;
 
-    /** @brief Whether a member list has arrived, so an id missing from it is a deleted account. */
-    bool rosterKnown_ = false;
-
-    /** @brief Whether avatars it learns are saved; not for one that follows another, which saves them. */
-    bool savesAvatars_ = true;
-
     /** @brief See setNewMessagesLine(). */
     QString newMessagesId_;
     bool answers_ = false;
@@ -579,12 +444,6 @@ private:
 
     /** @brief Tells the views the line's row changed, both what it carries and how it is grouped. */
     void notifyNewMessagesRow(const QString& messageId);
-
-    /** @brief Debounces disk writes, so a burst of roster updates costs one. */
-    QTimer* m_saveTimer;
-
-    /** @brief Restarts the debounce timer, deferring the next cache write. */
-    void scheduleProfilePictureCacheSave();
 };
 
 Q_DECLARE_METATYPE(QVector<synapsys::utils::MessageMarkup::Attachment>)

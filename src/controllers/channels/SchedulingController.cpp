@@ -445,7 +445,7 @@ void SchedulingController::refreshPanel() {
         }
         if (const quint64 calendar = targetCalendar(); calendar != 0 && !best.isEmpty()) {
             // A long name cut short: the panel is narrow.
-            QString name = context_.ui->getMessageModel()->nameForChannelId(calendar);
+            QString name = context_.ui->getMessageModel()->context()->nameForChannelId(calendar);
             if (name.size() > 24) name = name.left(23) + QStringLiteral("…");
             d.createEvent = text("button.schedulingCreateEvent").arg(name);
         }
@@ -551,7 +551,7 @@ QString SchedulingController::unwrap(const QString& sealed, const QString& chann
 
 QString SchedulingController::nameOf(quint64 userId) const {
     if (userId == 0) return {};
-    const QString name = context_.ui->getMessageModel()->nameForUserId(userId);
+    const QString name = context_.ui->getMessageModel()->context()->nameForUserId(userId);
     return name.isEmpty() ? text("label.schedulingSomeone") : name;
 }
 

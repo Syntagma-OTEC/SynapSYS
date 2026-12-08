@@ -157,7 +157,7 @@ void RulesController::showRules(const QJsonObject& r) {
     if (version == 0) {
         view->setEmpty(mayEdit);
     } else {
-        view->setRules(words_, version, names->nameForUserId(r["updatedBy"].toString().toULongLong()),
+        view->setRules(words_, version, names->context()->nameForUserId(r["updatedBy"].toString().toULongLong()),
                        QDateTime::fromString(r["updatedAt"].toString(), Qt::ISODateWithMs));
         if (r["mustAgree"].toBool()) view->setAgreement(RulesView::Agreement::Needed);
         else if (state.agreed > 0) view->setAgreement(RulesView::Agreement::Agreed, state.agreed);
@@ -192,7 +192,7 @@ void RulesController::showRules(const QJsonObject& r) {
     for (int i = static_cast<int>(changes.size()) - 1; i >= 0; --i) {
         const QJsonObject c = changes[i].toObject();
         auto* line = plainLabel(text("label.rulesChange").arg(c["version"].toInt())
-                                    .arg(names->nameForUserId(c["by"].toString().toULongLong()),
+                                    .arg(names->context()->nameForUserId(c["by"].toString().toULongLong()),
                                          DateTimeFormat::instance().messageTimestamp(
                                              QDateTime::fromString(c["at"].toString(), Qt::ISODateWithMs).toLocalTime())),
                                 "sidePanelText", panel_);

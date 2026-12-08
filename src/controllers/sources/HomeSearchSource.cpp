@@ -51,8 +51,8 @@ QString HomeSearchSource::placeholder() const {
 utils::SearchNames HomeSearchSource::names() const {
     utils::SearchNames n;
     UiMessageModel* model = ui_->getMessageModel();
-    for (auto it = model->userNames().constBegin(); it != model->userNames().constEnd(); ++it) n.members.append({ it.key(), it.value() });
-    for (auto it = model->channelNames().constBegin(); it != model->channelNames().constEnd(); ++it) n.channels.append({ it.key(), it.value() });
+    for (auto it = model->context()->userNames().constBegin(); it != model->context()->userNames().constEnd(); ++it) n.members.append({ it.key(), it.value() });
+    for (auto it = model->context()->channelNames().constBegin(); it != model->context()->channelNames().constEnd(); ++it) n.channels.append({ it.key(), it.value() });
     return n;
 }
 
@@ -161,16 +161,16 @@ void HomeSearchSource::onAnswer(const QJsonObject& answer) {
 
         const model::Message m = messages_->decryptForDisplay(found);
         const QString excerpt = MessageDocument::plainExcerpt(synapsys::utils::cards::summary(m),
-            [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
-            [model](quint64 id) { return model->nameForChannelId(id); },
-            [model](quint64 id) { return model->nameForRoleId(id); });
-        const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
+            [model](quint64 id) { return model->context()->nameForUserId(id); }, kExcerptLength,
+            [model](quint64 id) { return model->context()->nameForChannelId(id); },
+            [model](quint64 id) { return model->context()->nameForRoleId(id); });
+        const QString author = m.username().isEmpty() ? model->context()->nameForUserId(m.userId()) : m.username();
 
         // In a thread: its channel, and the thread's name after it.
         const auto thread = resultThreads_.constFind(m.channelId());
         const QString where = thread == resultThreads_.constEnd()
-            ? model->nameForChannelId(m.channelId().toULongLong())
-            : text("label.searchInThread").arg(model->nameForChannelId(thread->channelId), thread->name);
+            ? model->context()->nameForChannelId(m.channelId().toULongLong())
+            : text("label.searchInThread").arg(model->context()->nameForChannelId(thread->channelId), thread->name);
 
         results.append({ m.id(), m.channelId(), where, author, m.timestamp(), excerpt });
     }

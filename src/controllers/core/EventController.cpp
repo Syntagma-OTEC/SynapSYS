@@ -172,7 +172,7 @@ void EventController::connectSignals() {
 
 void EventController::onLoginSuccessful(const User& user) {
     // Avatars are kept per server: the same username elsewhere is someone else.
-    uiController->getMessageModel()->setAvatarScope(
+    uiController->getMessageModel()->context()->setAvatarScope(
         synapsys::network::LocalVault::serverTag(socketManager->currentServerIdentityKey()));
 
     session_->setUser(user);
@@ -203,8 +203,8 @@ void EventController::applyIdentityToUi(const User& user) {
     delegate->setCurrentUsername(user.username());
 
     uiController->messageLists()->setCurrentUsername(user.username());
-    uiController->getMessageModel()->setOwnUserId(user.userId());
-    uiController->getMessageModel()->setOwnRoles(user.roles());
+    uiController->getMessageModel()->context()->setOwnUserId(user.userId());
+    uiController->getMessageModel()->context()->setOwnRoles(user.roles());
 
     uiController->updateAdminAccess();
 
@@ -355,7 +355,7 @@ void EventController::onRolesReceived(const QJsonArray& roles) {
     session_->setRoles(parsed);
     uiController->getUsersTreeModel()->setRoles(parsed);
     uiController->getAdminUserModel()->setRoles(parsed);
-    uiController->getMessageModel()->setRoles(parsed);
+    uiController->getMessageModel()->context()->setRoles(parsed);
 }
 
 void EventController::onSystemMessageReceived(const QString& msg) {
@@ -474,7 +474,7 @@ void EventController::onChannelsLoaded(const QJsonArray& channelsArray) {
         }
     }
 
-    uiController->getMessageModel()->setChannelNames(channelNames);
+    uiController->getMessageModel()->context()->setChannelNames(channelNames);
     session_->setChannelTypes(types);
     session_->setModeration(moderation);
     session_->setReflexChannels(reflexMade);

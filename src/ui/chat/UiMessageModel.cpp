@@ -3,9 +3,6 @@
 #include <QLocale>
 
 #include "src/model/Ids.h"
-#include "src/media/AnimatedPicture.h"
-#include "src/platform/AppPaths.h"
-#include "src/shared/UsernamePolicy.h"
 #include "src/content/CardText.h"
 #include "src/content/MessageMarkup.h"
 #include "src/model/User.h"
@@ -16,17 +13,10 @@
 #include "src/ui/chat/markdown/MessageDocument.h"
 
 #include <QBuffer>
-#include <QCoreApplication>
-#include <QMutex>
-#include <QPointer>
-#include <QThreadPool>
-#include <QFile>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
-#include <QFileInfo>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QPoint>
 
 #include <algorithm>
@@ -39,66 +29,6 @@
 namespace MessageMarkup = synapsys::utils::MessageMarkup;
 
 namespace {
-    /** @brief The largest avatar the server takes, as base64. */
-    constexpr qsizetype kMaxAvatarBase64 = (synapsys::utils::AnimatedPicture::kMaxAvatarBytes + 2) / 3 * 4;
-
-    /** @brief Whether an entry may go into the avatar cache. */
-    bool fitsAvatarCache(const QString& username, const QString& base64) {
-        return synapsys::utils::isValidUsername(username) && !base64.isEmpty() && base64.size() <= kMaxAvatarBase64
-            && !base64.contains(QLatin1Char('\t')) && !base64.contains(QLatin1Char('\n')) && !base64.contains(QLatin1Char('\r'));
-    }
-
-    /**
-     * @brief The avatar cache files, read and written on worker threads one
-     *        at a time: tens of megabytes, and a sync to disk, off the GUI thread.
-     */
-    QMutex& avatarFileLock() {
-        static QMutex lock;
-        return lock;
-    }
-
-    /** @brief Files being read now, by path, so none is written over before it is in; GUI thread only. */
-    QHash<QString, int>& avatarFilesLoading() {
-        static QHash<QString, int> loading;
-        return loading;
-    }
-
-    /** @brief Reads one cache file, held to the same rules as what comes in. Any thread. */
-    QHash<QString, QString> readAvatarFile(const QString& path, int most) {
-        const QMutexLocker hold(&avatarFileLock());
-        QHash<QString, QString> out;
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return out; // none yet
-
-        QTextStream in(&file);
-        while (!in.atEnd() && out.size() < most) {
-            const QString line = in.readLine(kMaxAvatarBase64 + 64);
-            const qsizetype sep = line.indexOf(QLatin1Char('\t'));
-            if (sep < 1) continue;
-
-            const QString key = line.left(sep);
-            const QString value = line.mid(sep + 1);
-            if (fitsAvatarCache(key, value)) out.insert(key, value);
-        }
-        return out;
-    }
-
-    /** @brief Writes one cache file whole or not at all: a write cut short leaves the last good file. Any thread. */
-    void writeAvatarFile(const QString& path, const QHash<QString, QString>& cache) {
-        const QMutexLocker hold(&avatarFileLock());
-        synapsys::utils::makePrivateDir(QFileInfo(path).absolutePath());
-
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return;
-
-        QTextStream out(&file);
-        for (auto it = cache.constBegin(); it != cache.constEnd(); ++it)
-            if (fitsAvatarCache(it.key(), it.value())) out << it.key() << "\t" << it.value() << "\n";
-        out.flush();
-
-        if (file.commit()) synapsys::utils::makePrivateFile(path);
-    }
-
     /** @brief What the server holds a reflex's card to, as server/src/model/Reflex.h has it. */
     namespace reflexLimits {
         constexpr int kMaxButtons = 5;
@@ -124,19 +54,31 @@ namespace {
     }
 }
 
-UiMessageModel::UiMessageModel(QObject *parent)
-    : QAbstractListModel(parent)
+UiMessageModel::UiMessageModel(QObject *parent, std::shared_ptr<MessageContext> context)
+    : QAbstractListModel(parent), context_(context ? std::move(context) : std::make_shared<MessageContext>())
 {
+    // Who is who changed: the rows that show it are drawn again.
+    const auto repaint = [this](const QVector<int>& roles) {
+        if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), roles);
+    };
+    connect(context_.get(), &MessageContext::namesChanged, this, [repaint] {
+        repaint({UsernameRole, ShownNameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
+    });
+    connect(context_.get(), &MessageContext::colorsChanged, this, [repaint] { repaint({AuthorColorRole}); });
+    connect(context_.get(), &MessageContext::accountChanged, this, [this, repaint] {
+        blockedDirty_ = true;
+        forgetMarkup();
+        repaint({MentionsMeRole});
+    });
+    connect(context_.get(), &MessageContext::channelsChanged, this, &UiMessageModel::notifyReplyPreviewsChanged);
+    connect(context_.get(), &MessageContext::avatarsChanged, this, [repaint] { repaint({ProfilePictureRole}); });
+
     // A new format, or midnight turning "Today" into "Yesterday", rewrites
     // every timestamp and separator.
     connect(&DateTimeFormat::instance(), &DateTimeFormat::changed, this, [this] {
         for (Stamp& s : stamps_) s.day = QDate();
         if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {TimestampRole, DaySeparatorRole, ShortTimeRole});
     });
-
-    m_saveTimer = new QTimer(this);
-    m_saveTimer->setSingleShot(true);
-    connect(m_saveTimer, &QTimer::timeout, this, &UiMessageModel::saveProfilePictureCache);
 
     // Runs of blocked messages are worked out once per change of rows, before any view asks.
     const auto dirty = [this] { blockedDirty_ = true; };
@@ -151,27 +93,14 @@ UiMessageModel::UiMessageModel(QObject *parent)
     connect(&BlockedUsers::instance(), &BlockedUsers::displayChanged, this, &UiMessageModel::blocksChanged);
 }
 
-UiMessageModel::~UiMessageModel() {
-    if (m_saveTimer && m_saveTimer->isActive()) {
-        m_saveTimer->stop();
-        saveProfilePictureCache();
-    }
-}
-
 int UiMessageModel::rowCount(const QModelIndex &parent) const {
     Q_UNUSED(parent);
     return m_messages.size();
 }
 
-quint64 UiMessageModel::nextRevision() {
-    // Shared by every list, so a delegate never takes one list's row for another's.
-    static quint64 last = 0;
-    return ++last;
-}
-
 UiMessageModel::Stamp UiMessageModel::freshStamp() {
     Stamp s;
-    s.text = nextRevision();
+    s.text = MessageContext::nextRevision();
     s.row = s.text;
     return s;
 }
@@ -179,7 +108,7 @@ UiMessageModel::Stamp UiMessageModel::freshStamp() {
 void UiMessageModel::touch(int row, bool words) {
     if (row < 0 || row >= stamps_.size()) return;
     Stamp& s = stamps_[row];
-    s.row = nextRevision();
+    s.row = MessageContext::nextRevision();
     if (!words) return;
     s.text = s.row;
     s.marked = false;
@@ -260,13 +189,6 @@ void UiMessageModel::indexAppended(int first) {
         if (!m_messages[i].id().isEmpty()) rowById_.insert(m_messages[i].id(), i);
 }
 
-QMap<QString, QString> UiMessageModel::profilePictureCacheMap() const {
-    QMap<QString, QString> result;
-    for (auto it = profilePictureCache.constBegin(); it != profilePictureCache.constEnd(); ++it)
-        result.insert(it.key(), it.value());
-    return result;
-}
-
 void UiMessageModel::refreshProfilePictures() {
     emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
 }
@@ -326,7 +248,7 @@ bool UiMessageModel::isFromDeletedAccount(const Message& msg) const {
     // A reflex has no account, and never had one.
     if (msg.userId() == Message::kReflexAuthorId) return false;
     if (msg.userId() == 0) return false;
-    if (rosterKnown_) return !currentNameByUserId_.contains(msg.userId());
+    if (context_->rosterKnown()) return !context_->userNames().contains(msg.userId());
     // Before the member list: the server names every author it still has.
     return msg.username().isEmpty();
 }
@@ -339,168 +261,12 @@ QString UiMessageModel::usernameFor(const Message& msg) const {
     // Fall back to the stored name for anything predating user ids, and for
     // system messages that have no author.
     if (msg.userId() == 0) return msg.username();
-    return currentNameByUserId_.value(msg.userId(), msg.username());
+    return context_->userNames().value(msg.userId(), msg.username());
 }
 
 QString UiMessageModel::shownNameFor(const Message& msg) const {
     if (isFromDeletedAccount(msg) || msg.userId() == 0 || msg.userId() == Message::kReflexAuthorId) return usernameFor(msg);
-    return displayNameByUserId_.value(msg.userId(), usernameFor(msg));
-}
-
-void UiMessageModel::setUserNames(const QHash<quint64, QString>& namesByUserId, const QHash<quint64, QString>& displayNamesByUserId,
-                                  const QHash<quint64, synapsys::ui::ServerFace>& serversByUserId) {
-    serverByUserId_ = serversByUserId;
-    // The member list is every account there is, so it replaces what was
-    // known: an id that has left it belongs to a deleted account.
-    QHash<quint64, QString> names;
-    for (auto it = namesByUserId.constBegin(); it != namesByUserId.constEnd(); ++it)
-        if (it.key() != 0 && !it.value().isEmpty()) names.insert(it.key(), it.value());
-
-    // Only for accounts there are.
-    QHash<quint64, QString> shown;
-    for (auto it = displayNamesByUserId.constBegin(); it != displayNamesByUserId.constEnd(); ++it)
-        if (names.contains(it.key()) && !it.value().isEmpty()) shown.insert(it.key(), it.value());
-
-    const bool changed = !rosterKnown_ || names != currentNameByUserId_ || shown != displayNameByUserId_;
-    currentNameByUserId_ = names;
-    displayNameByUserId_ = shown;
-    rosterKnown_ = true;
-    if (!changed) return;
-
-    // Mentions name people too: what is laid out from them is redone.
-    textGeneration_ = nextRevision();
-    emit contextChanged();
-    if (rowCount() == 0) return;
-
-    // Reply previews name people as well, so they are redone with the rest.
-    emit dataChanged(index(0), index(rowCount() - 1),
-                     {UsernameRole, ShownNameRole, ProfilePictureRole, BodyRole, ReplyPreviewRole});
-}
-
-void UiMessageModel::setUserRoles(const QHash<quint64, QVector<quint64>>& rolesByUserId) {
-    if (rolesByUserId_ == rolesByUserId) return;
-    rolesByUserId_ = rolesByUserId;
-    authorColours_.clear();
-    if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
-    emit contextChanged();
-}
-
-namespace {
-    /** @return Whether two role lists are the same, every field of every role. */
-    bool sameRoles(const QVector<synapsys::model::RoleDef>& a, const QVector<synapsys::model::RoleDef>& b) {
-        return std::equal(a.cbegin(), a.cend(), b.cbegin(), b.cend(), [](const auto& x, const auto& y) {
-            return x.id == y.id && x.name == y.name && x.color == y.color && x.position == y.position
-                && x.permissions == y.permissions && x.hoist == y.hoist && x.mentionable == y.mentionable && x.divider == y.divider;
-        });
-    }
-}
-
-void UiMessageModel::setRoles(const QVector<synapsys::model::RoleDef>& roles) {
-    // The same list again, as a second list following this one is handed on every change: nothing to redo.
-    if (sameRoles(roles_, roles)) return;
-    roles_ = roles;
-    authorColours_.clear();
-
-    // Role mentions show their names and colours; what a role allows decides what this account may press.
-    textGeneration_ = nextRevision();
-    accountGeneration_ = textGeneration_;
-    if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {AuthorColorRole});
-    emit contextChanged();
-}
-
-QColor UiMessageModel::authorColor(quint64 userId) const {
-    if (userId == 0 || roles_.isEmpty()) return {};
-    if (auto it = authorColours_.constFind(userId); it != authorColours_.constEnd()) return *it;
-
-    // The highest role with a colour colours the name.
-    const auto heldIt = rolesByUserId_.constFind(userId);
-    const QVector<quint64> none;
-    const QVector<quint64>& held = heldIt == rolesByUserId_.constEnd() ? none : *heldIt;
-    const quint32 colour = synapsys::model::topRoleColor(roles_, held);
-    const QColor best = colour ? QColor::fromRgb(colour) : QColor();
-
-    // One per author: held to the roster's size, which bounds the ids that have roles.
-    if (authorColours_.size() > 4 * kMaxCachedAvatars) authorColours_.clear();
-    authorColours_.insert(userId, best);
-    return best;
-}
-
-void UiMessageModel::setOwnUserId(quint64 userId) {
-    if (ownUserId_ == userId) return;
-    ownUserId_ = userId;
-    blockedDirty_ = true;
-    forgetMarkup();
-    accountGeneration_ = nextRevision();
-    if (rowCount() > 0)
-        emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
-    emit contextChanged();
-}
-
-void UiMessageModel::setOwnRoles(const QVector<quint64>& roles) {
-    if (ownRoles_ == roles) return;
-    ownRoles_ = roles;
-    forgetMarkup();
-    accountGeneration_ = nextRevision();
-    if (rowCount() > 0)
-        emit dataChanged(index(0), index(rowCount() - 1), {MentionsMeRole});
-    emit contextChanged();
-}
-
-void UiMessageModel::followContextOf(UiMessageModel* source) {
-    if (!source || source == this) return;
-    savesAvatars_ = false;
-
-    auto take = [this, source] {
-        // The source's pictures and no others: what another server's names had goes with it.
-        for (auto it = profilePictureCache.begin(); it != profilePictureCache.end();)
-            it = source->profilePictureCache.contains(it.key()) ? std::next(it) : profilePictureCache.erase(it);
-
-        QMap<QString, QString> avatars;
-        for (auto it = source->profilePictureCache.constBegin(); it != source->profilePictureCache.constEnd(); ++it)
-            avatars.insert(it.key(), it.value());
-        setProfilePictureCache(avatars);
-        if (source->rosterKnown_) setUserNames(source->currentNameByUserId_, source->displayNameByUserId_);
-        setUserRoles(source->rolesByUserId_);
-        setRoles(source->roles_);
-        setChannelNames(source->channelNames_);
-        setOwnUserId(source->ownUserId_);
-        setOwnRoles(source->ownRoles_);
-    };
-
-    take();
-    connect(source, &UiMessageModel::contextChanged, this, take);
-}
-
-QString UiMessageModel::nameForUserId(quint64 userId) const {
-    const QString name = displayNameByUserId_.value(userId, currentNameByUserId_.value(userId));
-    if (!name.isEmpty()) return name;
-
-    const bool deleted = userId == synapsys::model::User::kDeletedUserId || rosterKnown_;
-    return deleted ? tr("label.deletedUser") : tr("label.unknownUser");
-}
-
-QString UiMessageModel::nameForChannelId(quint64 channelId) const {
-    const QString name = channelNames_.value(QString::number(channelId));
-    return name.isEmpty() ? tr("label.unknownChannel") : name;
-}
-
-QString UiMessageModel::nameForRoleId(quint64 roleId) const {
-    for (const synapsys::model::RoleDef& r : roles_)
-        if (r.id == roleId) return r.name;
-    return tr("label.deletedRole");
-}
-
-QColor UiMessageModel::colorForRoleId(quint64 roleId) const {
-    for (const synapsys::model::RoleDef& r : roles_)
-        if (r.id == roleId) return r.color ? QColor::fromRgb(r.color) : QColor();
-    return {};
-}
-
-synapsys::model::NamedIds UiMessageModel::channelList() const {
-    synapsys::model::NamedIds out;
-    for (auto it = channelNames_.constBegin(); it != channelNames_.constEnd(); ++it)
-        out.append({ it.value(), it.key().toULongLong() });
-    return out;
+    return context_->displayNames().value(msg.userId(), usernameFor(msg));
 }
 
 QVariantMap UiMessageModel::forwardOf(const Message& msg, const QString& text, bool dm) {
@@ -552,7 +318,7 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
         m.body = MessageMarkup::body(post.body);
         const auto pictures = MessageMarkup::attachments(post.body);
         if (!pictures.isEmpty()) m.previewImage = pictures.first();
-        m.mentionsMe = ownUserId_ != 0 && MessageMarkup::mentionedUsers(m.body).contains(ownUserId_);
+        m.mentionsMe = context_->ownUserId() != 0 && MessageMarkup::mentionedUsers(m.body).contains(context_->ownUserId());
         return m;
     }
 
@@ -570,7 +336,7 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
     }
 
     m.replyRef = MessageMarkup::replyRef(source);
-    m.mentionsMe = ownUserId_ != 0 && MessageMarkup::replyPing(source) == ownUserId_;
+    m.mentionsMe = context_->ownUserId() != 0 && MessageMarkup::replyPing(source) == context_->ownUserId();
     m.body = item ? synapsys::utils::cards::mediaOf(msg).title : MessageMarkup::body(source);
     m.attachments = MessageMarkup::attachments(source);
 
@@ -613,31 +379,23 @@ const UiMessageModel::Markup& UiMessageModel::markupAt(int row) const {
     if (!item && !forum) m.forward = forwardOf(msg, source, repliesResolveLocally_);
     if (!m.forward.isEmpty()) return m;
 
-    if (ownUserId_ != 0) {
+    if (context_->ownUserId() != 0) {
         // The server stamped whether the author could ping everyone; from
         // anyone who could not, @everyone and @here are plain words.
         const bool broadcasts = msg.mentionEveryone();
         m.mentionsMe = m.mentionsMe
-            || MessageMarkup::mentionedUsers(m.body).contains(ownUserId_)
+            || MessageMarkup::mentionedUsers(m.body).contains(context_->ownUserId())
             || (broadcasts && (MessageMarkup::mentionsEveryone(m.body) || MessageMarkup::mentionsHere(m.body)));
 
         // A role of ours counts only where the server let the author ping it.
         if (!m.mentionsMe) {
             const QVector<quint64> stamped = msg.mentionRoles();
             for (quint64 role : MessageMarkup::mentionedRoles(m.body))
-                if (stamped.contains(role) && ownRoles_.contains(role)) { m.mentionsMe = true; break; }
+                if (stamped.contains(role) && context_->ownRoles().contains(role)) { m.mentionsMe = true; break; }
         }
     }
 
     return m;
-}
-
-void UiMessageModel::setChannelNames(const QHash<QString, QString>& namesById) {
-    if (channelNames_ == namesById) return;
-    channelNames_ = namesById;
-    textGeneration_ = nextRevision();
-    notifyReplyPreviewsChanged();
-    emit contextChanged();
 }
 
 QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& replyChannelId) const {
@@ -673,24 +431,24 @@ QVariantMap UiMessageModel::replyPreviewFor(const QString& ref, const QString& r
     const QString language = QLocale().name();
     if (!excerpts_.contains(ref) && excerpts_.size() >= kMaxCachedExcerpts) excerpts_.clear();
     Excerpt& excerpt = excerpts_[ref];
-    if (!excerpt.made || excerpt.generation != textGeneration_ || excerpt.language != language || excerpt.source != source) {
+    if (!excerpt.made || excerpt.generation != context_->textGeneration() || excerpt.language != language || excerpt.source != source) {
         excerpt.text = MessageDocument::plainExcerpt(source,
-                                                [this](quint64 id) { return nameForUserId(id); }, 120,
-                                                [this](quint64 id) { return nameForChannelId(id); },
-                                                [this](quint64 id) { return nameForRoleId(id); });
+                                                [this](quint64 id) { return context_->nameForUserId(id); }, 120,
+                                                [this](quint64 id) { return context_->nameForChannelId(id); },
+                                                [this](quint64 id) { return context_->nameForRoleId(id); });
         excerpt.source = source;
-        excerpt.generation = textGeneration_;
+        excerpt.generation = context_->textGeneration();
         excerpt.language = language;
         excerpt.made = true;
     }
     preview["excerpt"] = excerpt.text;
     // No picture for a deleted account: the one made for its name stands for it, as for anyone without one.
-    preview["avatar"]  = isFromDeletedAccount(*parent) ? QString() : profilePictureCache.value(usernameFor(*parent));
+    preview["avatar"]  = isFromDeletedAccount(*parent) ? QString() : context_->avatarForName(usernameFor(*parent));
     preview["username"] = usernameFor(*parent);
 
     // Moved apart, by a bulk move of either one: say where the parent is now.
     if (!parent->channelId().isEmpty() && !replyChannelId.isEmpty() && parent->channelId() != replyChannelId) {
-        const QString name = channelNames_.value(parent->channelId());
+        const QString name = context_->channelNames().value(parent->channelId());
         preview["channel"] = name.isEmpty() ? tr("label.unknownChannel") : name;
     }
 
@@ -768,26 +526,6 @@ QString UiMessageModel::newestMessageId() const {
     return {};
 }
 
-void UiMessageModel::setProfilePictureCache(const QMap<QString, QString>& cache) {
-    bool changed = false;
-    for (auto it = cache.constBegin(); it != cache.constEnd(); ++it) {
-        if (!fitsAvatarCache(it.key(), it.value())) continue;
-
-        auto existing = profilePictureCache.constFind(it.key());
-        if (existing == profilePictureCache.constEnd() && profilePictureCache.size() >= kMaxCachedAvatars) continue;
-        if (existing == profilePictureCache.constEnd() || existing.value() != it.value()) {
-            profilePictureCache[it.key()] = it.value();
-            changed = true;
-        }
-    }
-
-    if (!changed) return; // avoid a disk write + full-model dataChanged for a no-op update
-
-    if (savesAvatars_) scheduleProfilePictureCacheSave();
-    emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
-    emit contextChanged();
-}
-
 QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     if (!index.isValid() || index.row() >= m_messages.size()) {
         return QVariant();
@@ -805,7 +543,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         // Who used it, by the name they are shown by now; what they asked, as the server wrote it.
         if (!isReflexPost(msg) || msg.invokerId() == 0) return QVariant();
         const quint64 who = msg.invokerId();
-        const QString name = displayNameByUserId_.value(who, currentNameByUserId_.value(who));
+        const QString name = context_->displayNames().value(who, context_->userNames().value(who));
         return QVariantMap{ {"name", name.isEmpty() ? tr("label.deletedUser") : name}, {"used", msg.invocationName()},
                             {"kind", msg.invocationKind()}, {"args", msg.invocationArgs()} };
     }
@@ -873,7 +611,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
         QVector<synapsys::model::Reaction> shown;
         for (synapsys::model::Reaction r : msg.reactions()) {
             r.users.erase(std::remove_if(r.users.begin(), r.users.end(), [&](quint64 id) {
-                return id != ownUserId_ && blocks.isBlocked(id);
+                return id != context_->ownUserId() && blocks.isBlocked(id);
             }), r.users.end());
             if (!r.users.isEmpty()) shown.append(r);
         }
@@ -915,7 +653,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
             const QString own = msg.personaPicture().isEmpty() ? QString() : synapsys::utils::AvatarStore::instance().get(msg.personaPicture());
             return own.isEmpty() ? reflexAvatar() : own;
         }
-        return isFromDeletedAccount(msg) ? QString() : profilePictureCache.value(usernameFor(msg), QString());
+        return isFromDeletedAccount(msg) ? QString() : context_->avatarForName(usernameFor(msg));
 
     case MessageIdRole:  return msg.id();
     case EditedRole:     return msg.edited();
@@ -923,7 +661,7 @@ QVariant UiMessageModel::data(const QModelIndex &index, int role) const {
     case AuthorRoleRole: return msg.authorRole();
     case MentionEveryoneRole: return msg.mentionEveryone();
     case MentionRolesRole: return QVariant::fromValue(msg.mentionRoles());
-    case AuthorColorRole: return msg.userId() == Message::kReflexAuthorId ? QVariant() : authorColor(msg.userId());
+    case AuthorColorRole: return msg.userId() == Message::kReflexAuthorId ? QVariant() : context_->authorColor(msg.userId());
     case UserIdRole:     return QVariant::fromValue<quint64>(msg.userId());
     case BodyRole:           return markupAt(row).body;
     case ForwardRole: {
@@ -1036,89 +774,6 @@ void UiMessageModel::clear() {
     endResetModel();
 
     if (hadLine) emit newMessagesLineChanged();
-}
-
-QString UiMessageModel::profilePictureCachePath(const QString& serverTag) {
-    if (!synapsys::model::ids::isTag(serverTag)) return {};
-
-    // Under the app's own data, not wherever the process happened to start.
-    return synapsys::utils::appDataDir() + QStringLiteral("/profilePictures/") + serverTag + QStringLiteral(".cch");
-}
-
-void UiMessageModel::setAvatarScope(const QString& serverTag) {
-    if (serverTag == avatarScope_) return;
-
-    // What the old one learned is written out under its own name first.
-    if (m_saveTimer->isActive()) {
-        m_saveTimer->stop();
-        saveProfilePictureCache();
-    }
-
-    // Unscoped is this login before its server was known: what it learned
-    // is the new server's. Anything else is another server's, and goes.
-    const QHash<QString, QString> carried = avatarScope_.isEmpty() ? profilePictureCache : QHash<QString, QString>();
-    avatarScope_ = serverTag;
-    profilePictureCache.clear();
-    loadProfilePictureCache();
-
-    for (auto it = carried.constBegin(); it != carried.constEnd(); ++it)
-        if (profilePictureCache.size() < kMaxCachedAvatars || profilePictureCache.contains(it.key()))
-            profilePictureCache.insert(it.key(), it.value());
-
-    if (!carried.isEmpty() && savesAvatars_) scheduleProfilePictureCacheSave();
-    if (rowCount() > 0) emit dataChanged(index(0), index(rowCount() - 1), {ProfilePictureRole});
-    emit contextChanged();
-}
-
-void UiMessageModel::loadProfilePictureCache() {
-    // The one file every server once shared goes: its names were not told apart by server.
-    QFile::remove(synapsys::utils::appDataDir() + QStringLiteral("/profilePictureCache.cch"));
-
-    const QString path = profilePictureCachePath(avatarScope_);
-    if (path.isEmpty()) return;
-
-    // Read on a worker and merged when it is in. What was learned meanwhile is
-    // newer than the file and stays; a scope changed meanwhile takes nothing.
-    ++avatarFilesLoading()[path];
-    const QPointer<UiMessageModel> self(this);
-    const QString scope = avatarScope_;
-    const int most = kMaxCachedAvatars;
-    QThreadPool::globalInstance()->start([self, path, scope, most] {
-        QHash<QString, QString> read = readAvatarFile(path, most);
-        QCoreApplication* app = QCoreApplication::instance();
-        if (!app) return;
-
-        QMetaObject::invokeMethod(app, [self, path, scope, read = std::move(read)] {
-            if (--avatarFilesLoading()[path] <= 0) avatarFilesLoading().remove(path);
-            if (!self || self->avatarScope_ != scope || read.isEmpty()) return;
-
-            bool added = false;
-            for (auto it = read.constBegin(); it != read.constEnd(); ++it) {
-                if (self->profilePictureCache.contains(it.key()) || self->profilePictureCache.size() >= kMaxCachedAvatars) continue;
-                self->profilePictureCache.insert(it.key(), it.value());
-                added = true;
-            }
-            if (!added) return;
-
-            if (self->rowCount() > 0) emit self->dataChanged(self->index(0), self->index(self->rowCount() - 1), {ProfilePictureRole});
-            emit self->contextChanged();
-        }, Qt::QueuedConnection);
-    });
-}
-
-void UiMessageModel::saveProfilePictureCache() {
-    const QString path = profilePictureCachePath(avatarScope_);
-    if (path.isEmpty()) return;
-
-    // Not over a file still being read: what it holds is not in the cache yet.
-    if (avatarFilesLoading().value(path) > 0) {
-        if (savesAvatars_) scheduleProfilePictureCacheSave();
-        return;
-    }
-
-    // Written from a copy on a worker; the application waits for it before it ends.
-    const QHash<QString, QString> cache = profilePictureCache;
-    QThreadPool::globalInstance()->start([path, cache] { writeAvatarFile(path, cache); });
 }
 
 void UiMessageModel::prependMessages(const QList<Message>& all) {
@@ -1454,15 +1109,12 @@ void UiMessageModel::notifyNewMessagesRow(const QString& messageId) {
     emit dataChanged(at, at, {NewMessagesRole, ContinuationRole});
 }
 
-void UiMessageModel::scheduleProfilePictureCacheSave() {
-    m_saveTimer->start(1000); // restarts the countdown on every call, write happens ~1s after the last update in a burst
-}
 // --- Blocked people ----------------------------------------------------------
 
 bool UiMessageModel::byBlocked(const Message& msg) const {
     // A line across the conversation, such as a moderator's notice, is never theirs to hide.
     const quint64 author = msg.userId();
-    if (isDivider(msg) || author == 0 || author == Message::kReflexAuthorId || author == ownUserId_) return false;
+    if (isDivider(msg) || author == 0 || author == Message::kReflexAuthorId || author == context_->ownUserId()) return false;
     if (blockedTest_) return blockedTest_(author);
 
     return synapsys::network::BlockedUsers::instance().isBlocked(author);

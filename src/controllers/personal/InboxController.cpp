@@ -273,9 +273,9 @@ void InboxController::onAnswer(const QJsonObject& answer) {
 
         const model::Message m = messageController_->decryptForDisplay(found);
         const QDateTime at = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.value("at").toDouble()));
-        const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
+        const QString author = m.username().isEmpty() ? model->context()->nameForUserId(m.userId()) : m.username();
         reminded.insert(m.id());
-        items.append({ { m.id(), m.channelId(), QStringLiteral("#") + model->nameForChannelId(m.channelId().toULongLong()), author, at,
+        items.append({ { m.id(), m.channelId(), QStringLiteral("#") + model->context()->nameForChannelId(m.channelId().toULongLong()), author, at,
                          text("label.pleaseRead").arg(utils::cards::postOf(m).title.simplified()) }, InboxPanel::Kind::Reminder,
                        freshAfterMs_ > 0 && at.toMSecsSinceEpoch() > freshAfterMs_ });
     }
@@ -305,16 +305,16 @@ void InboxController::onAnswer(const QJsonObject& answer) {
         }
 
         const QString excerpt = MessageDocument::plainExcerpt(utils::cards::summary(m),
-            [model](quint64 id) { return model->nameForUserId(id); }, kExcerptLength,
-            [model](quint64 id) { return model->nameForChannelId(id); },
-            [model](quint64 id) { return model->nameForRoleId(id); });
-        const QString author = m.username().isEmpty() ? model->nameForUserId(m.userId()) : m.username();
+            [model](quint64 id) { return model->context()->nameForUserId(id); }, kExcerptLength,
+            [model](quint64 id) { return model->context()->nameForChannelId(id); },
+            [model](quint64 id) { return model->context()->nameForRoleId(id); });
+        const QString author = m.username().isEmpty() ? model->context()->nameForUserId(m.userId()) : m.username();
 
         // In a thread: its channel, and the thread's name after it.
         const auto thread = threads_.constFind(m.channelId());
         const QString where = thread == threads_.constEnd()
-            ? QStringLiteral("#") + model->nameForChannelId(m.channelId().toULongLong())
-            : text("label.inThread").arg(model->nameForChannelId(thread->channelId), thread->name);
+            ? QStringLiteral("#") + model->context()->nameForChannelId(m.channelId().toULongLong())
+            : text("label.inThread").arg(model->context()->nameForChannelId(thread->channelId), thread->name);
 
         items.append({ { m.id(), m.channelId(), where, author, m.timestamp(), excerpt }, kind,
                        freshAfterMs_ > 0 && m.timestamp().toMSecsSinceEpoch() > freshAfterMs_ });
