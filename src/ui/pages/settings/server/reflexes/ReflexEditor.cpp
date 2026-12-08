@@ -1,4 +1,5 @@
 #include "ReflexEditor.h"
+#include "ReflexSteps.h"
 #include "src/ui/base/widgets/TabStrip.h"
 #include "src/theme/Typography.h"
 #include "FieldGrid.h"
