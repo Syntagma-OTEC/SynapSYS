@@ -1152,6 +1152,25 @@ private slots:
         QCOMPARE(QString::fromStdString(NCCrypt(key).msgDecrypt(waved.value("content").toString().toStdString())),
                  QStringLiteral("%1 waves at <@%2>").arg(mName, ownerId_));
     }
+
+    // A run kept as servers before 1.0 first kept them (owner, time and data, no shape): the server does not start on it.
+    void rowsOfTheFirstReflexShapeStopTheServer() {
+        REQUIRE_SERVER();
+        if (server_.mongoEval("print(1)") != "1") QSKIP("mongosh is not available to look");
+        QCOMPARE(server_.mongoEval("d.reflex_runs.insertOne({_id: NumberLong('7'), owner: NumberLong('1'), at: NumberLong('1'), data: '{}'}); print('ok')"),
+                 QStringLiteral("ok"));
+        QString why;
+        QVERIFY(!server_.restart(&why));
+        QVERIFY2(why.contains(QLatin1String("reflex rows in a shape from before 1.0")), qPrintable(why.right(1500)));
+
+        // Brought up to date (here: gone), it starts as before.
+        QCOMPARE(server_.mongoEval("d.reflex_runs.deleteOne({_id: NumberLong('7')}); print('ok')"), QStringLiteral("ok"));
+        QVERIFY2(server_.restart(&why), qPrintable(why));
+        ProtocolClient owner;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QCOMPARE(f.status, quint8(0));
+    }
 };
 
 QTEST_MAIN(TestProtocolReflexes)
