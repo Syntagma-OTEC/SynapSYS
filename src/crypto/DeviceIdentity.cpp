@@ -120,15 +120,15 @@ DeviceIdentity::FileState DeviceIdentity::read(const QString& accountId, const Q
         qWarning() << "Device file could not be opened:" << e.what();
         return FileState::Unreadable;
     }
-    const QJsonObject obj = QJsonDocument::fromJson(plain).object();
+    const QJsonDocument doc = QJsonDocument::fromJson(plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    const QJsonObject obj = doc.object();
 
     out.name = cleanName(obj.value("name").toString());
     const QString platform = obj.value("platform").toString();
     out.platform = isPlatform(platform) ? platform : QStringLiteral("other");
 
-    // Read strictly: an id of another shape would name other files, and one
-    // its key does not hash to is a file from before device keys.
+    // Read strictly: an id of another shape would name other files; only a file without keys predates device keys.
     out.deviceId = obj.value("deviceId").toString();
     out.signPublicKey = QByteArray::fromBase64(obj.value("signPublicKey").toString().toLatin1());
     out.signSecretKey = QByteArray::fromBase64(obj.value("signSecretKey").toString().toLatin1());
@@ -144,7 +144,8 @@ DeviceIdentity::FileState DeviceIdentity::read(const QString& accountId, const Q
         out.wipeSecret();
         out.deviceId.clear();
         out.signPublicKey.clear();
-        return FileState::BeforeKeys;
+        const bool beforeKeys = doc.isObject() && !obj.contains("signPublicKey") && !obj.contains("signSecretKey");
+        return beforeKeys ? FileState::BeforeKeys : FileState::Unreadable;
     }
     return FileState::Usable;
 }

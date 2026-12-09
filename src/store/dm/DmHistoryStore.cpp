@@ -241,15 +241,11 @@ QVector<DmHistoryStore::MessageRecord> DmHistoryStore::loadFromDisk(const QStrin
 
 QVector<DmHistoryStore::MessageRecord> DmHistoryStore::readFile(const QString& path, const QByteArray& masterKey) {
     QVector<MessageRecord> result;
-    if (!QFile::exists(path)) return result;
+    const QJsonDocument doc = SealedFiles::readSealed(path, masterKey);
+    if (doc.isNull()) return result;
+    if (!doc.isArray()) throw std::runtime_error("Not a conversation: " + path.toStdString());
 
-    const QJsonObject obj = SealedFiles::readJson(path);
-    if (!obj.contains("cipher")) return result;
-
-    QByteArray plain = SealedFiles::open(masterKey, obj);
-    QJsonArray arr = QJsonDocument::fromJson(plain).array();
-    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-
+    const QJsonArray arr = doc.array();
     for (const QJsonValue& v : arr) {
         QJsonObject m = v.toObject();
         QVector<synapsys::model::Reaction> reactions;

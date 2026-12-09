@@ -57,6 +57,12 @@ namespace {
                  QStringLiteral("*_%1_*.json").arg(accountId), QStringLiteral("*_%1_*.json.*").arg(accountId) };
     }
 
+    /** @return @p vault, known to be no newer than this client; a later one throws, before anything is written or set aside. */
+    QJsonObject known(QJsonObject vault) {
+        if (vault.value("version").toInt(kVaultVersion) > kVaultVersion) throw SealedFiles::NewerFormat();
+        return vault;
+    }
+
     /** @brief How many password wraps a vault holds. */
     int passwordWrapCount(const QJsonObject& vault) {
         int n = 0;
@@ -77,7 +83,7 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     const QString path = vaultPathFor(accountId);
 
     if (QFile::exists(path)) {
-        QJsonObject vault = SealedFiles::readJson(path);
+        QJsonObject vault = known(SealedFiles::readJson(path));
         bool outdated = false;
         int opened = -1;
         result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret, &opened, &outdated);
@@ -493,7 +499,7 @@ QByteArray LocalVault::openWithPassword(const QString& accountId, const QString&
         const QMutexLocker locked(&vaultFileLock());
         const QString path = vaultPathFor(accountId);
         if (!QFile::exists(path)) return {};
-        vault = SealedFiles::readJson(path);
+        vault = known(SealedFiles::readJson(path));
     }
 
     // Read and left as it is: a wrong password here is only a wrong password.
@@ -516,7 +522,7 @@ QByteArray LocalVault::unlockWithDeviceKey(const QString& accountId, const QByte
     // there would be no password wrap, and the next login would lose it all.
     QByteArray wrappingKey = deviceWrappingKey(deviceKey);
     QByteArray masterKey;
-    for (const QJsonValue& v : SealedFiles::readJson(path)["wraps"].toArray()) {
+    for (const QJsonValue& v : known(SealedFiles::readJson(path))["wraps"].toArray()) {
         const QJsonObject wrap = v.toObject();
         if (wrap["type"].toString() != QLatin1String(kWrapDevice)) continue;
 

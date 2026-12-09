@@ -472,8 +472,10 @@ void AppController::wireDirectMessages() {
     connect(dmSessionController_, &DmSessionController::dmSessionEstablished,
             dmConversationController_, &DmConversationController::onDmSessionEstablished);
     connect(dmIdentityController_, &DmIdentityController::identityFailed, this, [this](const QString& why) {
-        if (why != QLatin1String("VAULT_OF_ANOTHER_SERVER")) return;
-        prompts_->warn(text("messageBox.vaultOfAnotherServer.title"), text("messageBox.vaultOfAnotherServer.body"));
+        if (why == QLatin1String("VAULT_OF_ANOTHER_SERVER"))
+            prompts_->warn(text("messageBox.vaultOfAnotherServer.title"), text("messageBox.vaultOfAnotherServer.body"));
+        else if (why == QLatin1String("LOCAL_DATA_NEWER"))
+            prompts_->warn(text("messageBox.vaultOfAnotherServer.title"), text("messageBox.localDataNewer.body"));
     });
 
     // The remembered key no longer opens the vault: signed out, the password asked for (it renews the login); queued after the login.

@@ -178,6 +178,39 @@ private slots:
         QVERIFY(!renewed);
     }
 
+    // Keys that do not pair, as a later client or a damaged file may hold: never replaced by a new device.
+    void aFileWithKeysThatDoNotPairStays() {
+        const QString path = AccountFiles::dataDir() + QStringLiteral("/dm_device_%1.json").arg(kAccount);
+        const QByteArray plain = QJsonDocument(QJsonObject{ {"deviceId", DeviceIdentity::randomHexId()},
+                                                            {"signPublicKey", QString::fromLatin1(randomKey().toBase64())},
+                                                            {"signSecretKey", QString::fromLatin1(randomKey().toBase64())} })
+                                     .toJson(QJsonDocument::Compact);
+        SealedFiles::writeJsonAtomically(path, SealedFiles::seal(master_, plain));
+        const QJsonObject before = SealedFiles::readJson(path);
+
+        bool renewed = false;
+        QVERIFY(!DeviceIdentity::loadOrCreate(kAccount, master_, &renewed).isValid());
+        QVERIFY(!renewed);
+        QCOMPARE(SealedFiles::readJson(path), before);
+    }
+
+    // Account keys that do not read keep their ring: neither a new pair nor an imported one is written over them.
+    void unreadableAccountKeysAreLeftAsTheyAre() {
+        AccountKeys::Keys v1 = AccountKeys::create(kAccount, master_);
+        const QString path = AccountFiles::dataDir() + QStringLiteral("/dm_account_keys_%1.json").arg(kAccount);
+        QJsonObject later = SealedFiles::readJson(path);
+        later[QStringLiteral("format")] = SealedFiles::kSealedFormat + 1;
+        SealedFiles::writeJsonAtomically(path, later);
+
+        AccountKeys::Keys v2 = v1;
+        v2.version = 2;
+        v2.sk = randomKey();
+        v2.ck = randomKey();
+        QVERIFY(!AccountKeys::install(kAccount, master_, v2));
+        QVERIFY(!AccountKeys::import(kAccount, master_, v2));
+        QCOMPARE(SealedFiles::readJson(path), later);
+    }
+
     void randomIdsAreShaped() {
         const QString a = DeviceIdentity::randomHexId(), b = DeviceIdentity::randomHexId();
         QVERIFY(a != b);

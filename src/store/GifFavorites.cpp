@@ -79,7 +79,7 @@ QString GifFavorites::hashForSource(const QString& source) const {
 }
 
 bool GifFavorites::add(const QByteArray& file, const QString& name, const QSize& size, const QString& source) {
-    if (!isOpen() || !file.startsWith("GIF8") || file.size() > kMaxFileBytes) return false;
+    if (!isOpen() || isReadOnly() || !file.startsWith("GIF8") || file.size() > kMaxFileBytes) return false;
 
     const QString hash = hashOf(file);
     const QString dir = dirFor(accountId_);
@@ -112,7 +112,7 @@ bool GifFavorites::add(const QByteArray& file, const QString& name, const QSize&
 }
 
 void GifFavorites::remove(const QString& hash) {
-    if (!isOpen()) return;
+    if (!isOpen() || isReadOnly()) return;
 
     const auto before = entries_.size();
     entries_.removeIf([&hash](const Entry& e) { return e.hash == hash; });

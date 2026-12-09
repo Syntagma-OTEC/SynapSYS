@@ -192,6 +192,10 @@ Neue Identität: %3</translation>
             <translation>Dieses Gerät verwahrt die Direktnachrichten eines Kontos mit dieser Kennung für einen anderen Server, deshalb wurden sie hier nicht geöffnet. Hast du das nicht erwartet, gibt sich dieser Server womöglich als dieses Konto aus. Direktnachrichten bleiben bei dieser Anmeldung aus.</translation>
         </message>
         <message>
+            <source>messageBox.localDataNewer.body</source>
+            <translation>Eine neuere Version von SynapSYS hat die Direktnachrichten dieses Kontos auf diesem Gerät gespeichert, deshalb lässt diese Version sie unverändert. Öffne sie mit jener Version. Direktnachrichten bleiben bei dieser Anmeldung aus.</translation>
+        </message>
+        <message>
             <source>placeholder.threadInput.text</source>
             <translation>Im Thread antworten...</translation>
         </message>

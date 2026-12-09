@@ -58,6 +58,8 @@ QJsonObject SealedFiles::sealRaw(const QByteArray& key, const QByteArray& plaint
 }
 
 QByteArray SealedFiles::open(const QByteArray& key, const QJsonObject& envelope) {
+    if (envelope.value("format").toInt(kSealedFormat) > kSealedFormat) throw NewerFormat();
+
     // Under the key it names, when that is held and is not the one given.
     const QString kid = envelope.value("kid").toString();
     if (!kid.isEmpty() && kid != KeyRing::keyId(key)) {
@@ -119,11 +121,13 @@ QJsonObject SealedFiles::readJson(const QString& path) {
 }
 
 QJsonDocument SealedFiles::readSealed(const QString& path, const QByteArray& key) {
+    if (!QFile::exists(path)) return {};
     const QJsonObject envelope = readJson(path);
-    if (!envelope.contains("cipher")) return {};
+    if (!envelope.contains("cipher")) throw std::runtime_error("Not a sealed file: " + path.toStdString());
     QByteArray plain = open(key, envelope);
     const QJsonDocument json = QJsonDocument::fromJson(plain);
     sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+    if (json.isNull()) throw std::runtime_error("Sealed file holds no JSON: " + path.toStdString());
     return json;
 }
 

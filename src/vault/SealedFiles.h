@@ -8,6 +8,7 @@
 #include <QString>
 
 #include <optional>
+#include <stdexcept>
 
 class QRecursiveMutex;
 
@@ -16,10 +17,16 @@ namespace synapsys::network {
     /** @brief Seals and opens the envelopes the stores keep, and writes their files whole or not at all. */
     class SealedFiles {
     public:
+        static constexpr int kSealedFormat = 1; ///< The newest "format" beside a seal this client reads (absent is 1); a later one is refused, left as it is.
+
+        struct NewerFormat : std::runtime_error {
+            NewerFormat() : std::runtime_error("LOCAL_DATA_NEWER") {}
+        };
+
         /** @return @p plaintext sealed: `nonce`, `cipher` and the key's id ("kid"); a key a rotation replaced seals under its successor (KeyRing). */
         static QJsonObject seal(const QByteArray& key, const QByteArray& plaintext);
 
-        /** @return What @p envelope holds, opened under the key it names when held, else @p key or any key held; throws when none opens it. */
+        /** @return What @p envelope holds, opened under the key it names when held, else @p key or any key held; throws when none opens it, NewerFormat for a later format. */
         static QByteArray open(const QByteArray& key, const QJsonObject& envelope);
 
         /** @return The file with every envelope opened under @p key (or one the ring holds) as {"$plain": base64}, for another device; secrets in the clear, wipe it when done. Nothing if absent, unparseable, or one does not open. */
@@ -34,7 +41,7 @@ namespace synapsys::network {
         /** @return The JSON object in @p path; empty when absent or unparseable. */
         static QJsonObject readJson(const QString& path);
 
-        /** @return The JSON a file sealed under @p key holds; empty for no file or one without a cipher; throws when it does not open. */
+        /** @return The JSON a file sealed under @p key holds; empty for no file; throws when it holds no seal, does not open or is not JSON. */
         static QJsonDocument readSealed(const QString& path, const QByteArray& key);
 
         /** @brief Seals @p json under @p key, wipes the plaintext and writes it atomically; throws when it cannot. */

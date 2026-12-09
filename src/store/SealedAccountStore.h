@@ -23,7 +23,7 @@ namespace synapsys::network {
         Q_OBJECT
 
     public:
-        /** @brief Opens @p accountId's file under @p masterKey, closing what was open; a file that does not open leaves it empty. */
+        /** @brief Opens @p accountId's file under @p masterKey, closing what was open; a file that does not open leaves it empty and read-only. */
         virtual void open(const QString& accountId, const QByteArray& masterKey);
 
         /** @brief Wipes its key copy and forgets what it held. */
@@ -50,9 +50,10 @@ namespace synapsys::network {
         /** @brief Forgets what it holds, as on close. */
         virtual void clearState() = 0;
 
-        /** @brief Seals writePlain() and writes it; a save that fails costs that save, never what is held. */
+        /** @brief Seals writePlain() and writes it, unless read-only; a save that fails costs that save, never what is held. */
         void save() const;
 
+        bool isReadOnly() const { return readOnly_; }
         /** @return The key it seals under, for a store that seals more files than its own. */
         const QByteArray& key() const { return masterKey_; }
 
@@ -61,6 +62,7 @@ namespace synapsys::network {
     private:
         StorePolicy policy_;
         QByteArray masterKey_;
+        bool readOnly_ = false;
     };
 
     /** @brief Every SealedAccountStore, each added from its own file: open, close, rotation and link export reach them all. */

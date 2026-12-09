@@ -96,6 +96,7 @@ private slots:
 
     void sessionsArePerDevice();
     void unopenableVaultResetsAndReportsIt();
+    void aNewerVaultIsRefusedAndLeftAsItIs();
     void theOtherSealedStoresAreSetAsideAndPurgedToo();
     void anAccountIdThatCouldBeAPathIsRefused();
     void purgeTouchesNothingOutsideTheDataDirectory();
@@ -502,6 +503,28 @@ void TestLocalVault::unopenableVaultResetsAndReportsIt() {
     const auto again = LocalVault::unlock(kAccount, kSecret2, kServer);
     QCOMPARE(again.reset, false);
     QCOMPARE(again.masterKey, unlocked.masterKey);
+}
+
+// A later client's vault: refused before anything is set aside, erased or written, whatever opens it.
+void TestLocalVault::aNewerVaultIsRefusedAndLeftAsItIs() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    const QByteArray deviceKey = LocalVault::newDeviceKey();
+    LocalVault::setDeviceWrap(kAccount, masterKey, deviceKey);
+    DmSessionStore::store(kAccount, kPeer, kDevice, masterKey, freshRatchetState());
+
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QJsonObject vault = SealedFiles::readJson(path);
+    vault["version"] = vault["version"].toInt() + 1;
+    SealedFiles::writeJsonAtomically(path, vault);
+    const QStringList before = QDir(AccountFiles::dataDir()).entryList(QDir::Files);
+
+    QVERIFY_THROWS_EXCEPTION(SealedFiles::NewerFormat, LocalVault::unlock(kAccount, kSecret, kServer));
+    QVERIFY_THROWS_EXCEPTION(SealedFiles::NewerFormat, LocalVault::unlock(kAccount, kSecret2, kServer, true));
+    QVERIFY_THROWS_EXCEPTION(SealedFiles::NewerFormat, LocalVault::unlockWithDeviceKey(kAccount, deviceKey));
+    QVERIFY_THROWS_EXCEPTION(SealedFiles::NewerFormat, LocalVault::openWithPassword(kAccount, kSecret));
+
+    QCOMPARE(SealedFiles::readJson(path), vault);
+    QCOMPARE(QDir(AccountFiles::dataDir()).entryList(QDir::Files), before);
 }
 
 void TestLocalVault::aDeviceKeyOpensTheVaultThroughAPasswordChange() {

@@ -20,18 +20,20 @@ void SealedAccountStore::open(const QString& accountId, const QByteArray& master
     accountId_ = accountId;
     masterKey_ = QByteArray(masterKey.constData(), masterKey.size());
 
-    // Sealed under another key (a reset vault) or damaged: nothing in it can be read, and nothing else stops.
+    // Damaged, or from a later client: nothing in it is read, nothing written over it, and nothing else stops.
     QJsonDocument saved;
     try {
         saved = SealedFiles::readSealed(path, masterKey_);
     } catch (const std::exception& e) {
-        qWarning() << metaObject()->className() << "could not be opened:" << e.what();
+        qWarning() << metaObject()->className() << "could not be opened, left as it is:" << e.what();
+        readOnly_ = true;
     }
     readPlain(saved);
 }
 
 void SealedAccountStore::close() {
     accountId_.clear();
+    readOnly_ = false;
     if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
     masterKey_.clear();
     clearState();
@@ -45,7 +47,7 @@ void SealedAccountStore::replaceKey(const QByteArray& newKey) {
 }
 
 void SealedAccountStore::save() const {
-    if (!isOpen()) return;
+    if (!isOpen() || readOnly_) return;
 
     try {
         SealedFiles::writeSealed(policy_.pathFor(accountId_), masterKey_, writePlain());

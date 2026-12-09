@@ -186,6 +186,7 @@ bool AccountKeys::install(const QString& accountId, const QByteArray& masterKey,
 
     Keys held = load(accountId, masterKey);
     const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
+    if (!held.isValid() && exists(accountId)) return false;
     if (held.isValid()) {
         if (keys.version <= held.version) return false;
         mergeRing(next, held);
@@ -242,22 +243,22 @@ bool AccountKeys::import(const QString& accountId, const QByteArray& masterKey, 
     if (exists(accountId)) {
         Keys held = load(accountId, masterKey);
         const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
-        if (held.isValid()) {
-            const bool older = keys.version < held.version;
-            const bool differs = keys.version == held.version
-                && (!sameKey(keys.sk, held.sk) || !sameKey(keys.ck, held.ck));
-            const bool keepHeld = keys.version == held.version && (!differs || !preferred(keys, held));
+        if (!held.isValid()) return false;
 
-            if (older || keepHeld) {
-                bool grew = mergeRing(held, keys);
-                grew = addToRing(held, keys.sk, keys.version) || grew;
-                if (grew && store(accountId, masterKey, held) && ringGrew) *ringGrew = true;
-                return !older;
-            }
+        const bool older = keys.version < held.version;
+        const bool differs = keys.version == held.version
+            && (!sameKey(keys.sk, held.sk) || !sameKey(keys.ck, held.ck));
+        const bool keepHeld = keys.version == held.version && (!differs || !preferred(keys, held));
 
-            mergeRing(taken, held);
-            addToRing(taken, held.sk, held.version);
+        if (older || keepHeld) {
+            bool grew = mergeRing(held, keys);
+            grew = addToRing(held, keys.sk, keys.version) || grew;
+            if (grew && store(accountId, masterKey, held) && ringGrew) *ringGrew = true;
+            return !older;
         }
+
+        mergeRing(taken, held);
+        addToRing(taken, held.sk, held.version);
     }
 
     // A newer pair (or the preferred one of a version): its SK is one this device did not hold.

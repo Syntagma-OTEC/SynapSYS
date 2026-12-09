@@ -15,6 +15,7 @@
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/vault/AccountFiles.h"
 #include "src/vault/SealedFiles.h"
+#include "src/vault/SealedFiles.h"
 
 using synapsys::network::DmHistoryStore;
 using synapsys::network::AccountFiles;
@@ -47,6 +48,27 @@ private slots:
 
     void init() { DmHistoryStore::remove(kAccount, kPeer); }
     void cleanupTestCase() { DmHistoryStore::remove(kAccount, kPeer); }
+
+    // A later client's file, or one whose root is not a conversation: neither read nor written over.
+    void aConversationThatDoesNotReadIsLeftAsItIs() {
+        DmHistoryStore::appendMessage(kAccount, kPeer, key_, record(QStringLiteral("1"), QStringLiteral("kept"), 1));
+        DmHistoryStore::flushWrites();
+        DmHistoryStore::closeAll();
+        const QString path = AccountFiles::dataDir() + QStringLiteral("/dm_history_%1_%2.json").arg(kAccount, kPeer);
+        QJsonObject later = SealedFiles::readJson(path);
+        later[QStringLiteral("format")] = SealedFiles::kSealedFormat + 1;
+        const QJsonObject notAList = SealedFiles::seal(key_, QByteArrayLiteral("{\"m\":[]}"));
+
+        for (const QJsonObject& file : { later, notAList }) {
+            SealedFiles::writeJsonAtomically(path, file);
+            QVERIFY_THROWS_EXCEPTION(std::exception, DmHistoryStore::load(kAccount, kPeer, key_));
+            QVERIFY_THROWS_EXCEPTION(std::exception, DmHistoryStore::appendMessage(kAccount, kPeer, key_,
+                                                                                   record(kPeer, QStringLiteral("lost"), 2)));
+            DmHistoryStore::flushWrites();
+            DmHistoryStore::closeAll();
+            QCOMPARE(SealedFiles::readJson(path), file);
+        }
+    }
 
     void aRecordIsStampedWithWhenItCame() {
         const qint64 before = QDateTime::currentMSecsSinceEpoch();

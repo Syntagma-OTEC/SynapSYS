@@ -1,10 +1,11 @@
 /**
  * @file tst_sealedstores.cpp
- * @brief The SealedStores registry: a rotation reaches every store, and another account opens none of the first one's.
+ * @brief The SealedStores registry: a rotation reaches every store, another account opens none of the first one's, and a file that does not open is never written over.
  * @author SashexSRB
  */
 #include <QtTest>
 #include <QFile>
+#include <QJsonObject>
 #include <QStandardPaths>
 #include <sodium.h>
 
@@ -44,6 +45,11 @@ class TestSealedStores : public QObject {
                  PlexusPeersStore::pathFor(account), GifFavorites::pathFor(account), LocalBlocks::pathFor(account) };
     }
 
+    static QByteArray readAll(const QString& path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
     static void saveAll() {
         FavouriteChannels::instance().save();
         MemberNotes::instance().save();
@@ -81,6 +87,7 @@ private slots:
 
     // Signed out and in as someone else: nothing of the first account shows, and its files stay as they were.
     void anotherAccountOpensNothingOfTheFirst() {
+        for (const QString& path : paths(kFirst) + paths(kSecond)) QFile::remove(path);
         const QByteArray firstKey = randomKey(), secondKey = randomKey();
         SealedStores::openAll(kFirst, firstKey);
         QVERIFY(MemberNotes::instance().setNote(20, QStringLiteral("met at the workshop")));
@@ -96,6 +103,37 @@ private slots:
         SealedStores::openAll(kFirst, firstKey);
         QCOMPARE(MemberNotes::instance().note(20), QStringLiteral("met at the workshop"));
         QVERIFY(FavouriteChannels::instance().contains(QStringLiteral("101")));
+        SealedStores::closeAll();
+    }
+
+    // Under another key, or in a later client's format: read as empty, and every save leaves the file as it was.
+    void aFileThatDoesNotOpenIsLeftAsItIs() {
+        for (const QString& path : paths(kFirst)) QFile::remove(path);
+        const QByteArray key = randomKey();
+        const QString path = MemberNotes::pathFor(kFirst);
+        SealedStores::openAll(kFirst, key);
+        QVERIFY(MemberNotes::instance().setNote(20, QStringLiteral("kept")));
+        SealedStores::closeAll();
+
+        QJsonObject envelope = SealedFiles::readJson(path);
+        envelope[QStringLiteral("format")] = SealedFiles::kSealedFormat + 1;
+        SealedFiles::writeJsonAtomically(path, envelope);
+
+        for (const QByteArray& opener : { key, randomKey() }) {
+            const QByteArray before = readAll(path);
+            SealedStores::openAll(kFirst, opener);
+            QVERIFY(MemberNotes::instance().note(20).isEmpty());
+            MemberNotes::instance().setNote(21, QStringLiteral("not written"));
+            saveAll();
+            SealedStores::closeAll();
+            QCOMPARE(readAll(path), before);
+        }
+
+        // The same format again: it opens, with what it held.
+        envelope.remove(QStringLiteral("format"));
+        SealedFiles::writeJsonAtomically(path, envelope);
+        SealedStores::openAll(kFirst, key);
+        QCOMPARE(MemberNotes::instance().note(20), QStringLiteral("kept"));
         SealedStores::closeAll();
     }
 };

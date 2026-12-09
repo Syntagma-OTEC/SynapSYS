@@ -192,6 +192,10 @@ New Identity: %3</translation>
             <translation>This device keeps the direct messages of an account with this id for another server, so they were not opened here. If you did not expect this, this server may be passing itself off as that account. Direct messages stay off for this login.</translation>
         </message>
         <message>
+            <source>messageBox.localDataNewer.body</source>
+            <translation>A newer version of SynapSYS saved this account&apos;s direct messages on this device, so this version leaves them as they are. Open them with that version. Direct messages stay off for this login.</translation>
+        </message>
+        <message>
             <source>placeholder.threadInput.text</source>
             <translation>Reply in the thread...</translation>
         </message>
