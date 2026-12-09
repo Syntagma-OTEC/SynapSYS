@@ -292,6 +292,10 @@ Neue Identität: %3</translation>
             <translation>Gespeicherte Server verwalten …</translation>
         </message>
         <message>
+            <source>action.sourceCode</source>
+            <translation>Quellcode</translation>
+        </message>
+        <message>
             <source>action.removeServer</source>
             <translation>Aus gespeicherten Servern entfernen</translation>
         </message>

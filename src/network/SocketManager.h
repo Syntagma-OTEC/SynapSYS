@@ -131,13 +131,11 @@ namespace synapsys::network {
         /** @brief Whether the socket is open. @return true if connected. */
         bool isConnected() const;
 
-        /**
-         * @brief Whether the server's Apoptosis Codes are armed, as it said before anyone logs in.
-         *
-         * Shown on the register screen and in About this server, so members
-         * know what typing a code does there. False until a handshake says otherwise.
-         */
+        /** @brief Whether the server said its Apoptosis Codes are armed (register screen, About this server); false until it does. */
         bool apoptosisArmed() const { return apoptosisArmed_; }
+
+        /** @brief Where the connected server said its source is, an http(s) address; empty when it did not. */
+        QString sourceLink() const { return sourceLink_; }
 
         /** @return The account's codes, recovery phrase, deletion and Apoptosis Code. */
         AccountSecurity& account() { return account_; }
@@ -567,6 +565,7 @@ namespace synapsys::network {
 
         /** @brief Whether the server said its Apoptosis Codes are armed, in this connection's handshake. */
         bool apoptosisArmed_ = false;
+        QString sourceLink_;
 
         /** @brief The connection is a Probe: a server that cannot be reached is not worth a warning. */
         bool quietProbe_ = false;

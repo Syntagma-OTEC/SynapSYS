@@ -175,6 +175,7 @@ void SocketManager::beginConnection(
     keyAgreed_ = false;
     handshakeCompleted = false;
     apoptosisArmed_ = false;
+    sourceLink_.clear();
     rxBuffer.clear();
     clientNonce.clear();
 
@@ -604,6 +605,9 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
 
     pendingIconBytes = iconBytes;
     apoptosisArmed_ = info.value("apoptosis").toObject().value("armed").toBool(false);
+    const QString source = info.value("source").toString();
+    const bool web = source.startsWith(QLatin1String("https://")) || source.startsWith(QLatin1String("http://"));
+    sourceLink_ = web && source.size() <= 512 ? source : QString();
 
     // Checked as signed, shown cleaned: one line, nothing invisible, short
     // enough that it cannot pose as the fingerprint or the question around it.

@@ -292,6 +292,10 @@ New Identity: %3</translation>
             <translation>Manage saved servers…</translation>
         </message>
         <message>
+            <source>action.sourceCode</source>
+            <translation>Source code</translation>
+        </message>
+        <message>
             <source>action.removeServer</source>
             <translation>Remove from saved servers</translation>
         </message>

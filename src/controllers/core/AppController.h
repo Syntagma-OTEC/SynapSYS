@@ -14,6 +14,7 @@
 
 #include <QObject>
 #include <QMainWindow>
+#include <QMenu>
 #include <QString>
 
 #include "UiController.h"
@@ -151,6 +152,9 @@ public slots:
 
     /** @brief The saved servers in order, to drag, clear the trust of, or remove. */
     void openManageServers();
+
+    /** @brief Adds Source code to a server menu when the connected server said where its source is. */
+    void addSourceItem(QMenu& menu);
 
     /** @brief Signs out because the user asked to. */
     void signOut();

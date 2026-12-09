@@ -858,7 +858,8 @@ void AppController::wireCalls() {
         synapsys::ui::Menu menu(mainWindow);
         QAction* manage = menu.addAction(synapsys::ui::menuIcon(u"list"), text("action.manageServers"));
         QAction* remove = nullptr;
-        if (id != serverSwitch_->currentServerId()) {
+        if (id == serverSwitch_->currentServerId()) addSourceItem(menu);
+        else {
             menu.addSeparator();
             remove = synapsys::ui::Menu::markDanger(menu.addAction(text("action.removeServer")), u"del");
         }
@@ -1695,6 +1696,7 @@ void AppController::openServerMenu(const QPoint& at) {
     menu.addSeparator();
     QAction* add = menu.addAction(synapsys::ui::menuIcon(u"plus"), text("action.addServer"));
     QAction* manage = menu.addAction(synapsys::ui::menuIcon(u"list"), text("action.manageServers"));
+    addSourceItem(menu);
     menu.addSeparator();
     QAction* leave = synapsys::ui::Menu::markDanger(menu.addAction(text("action.disconnect")), u"logout");
 
@@ -1704,6 +1706,13 @@ void AppController::openServerMenu(const QPoint& at) {
     else if (chosen == manage) openManageServers();
     else if (chosen == leave) signOut();
     else if (!picked.isEmpty()) serverSwitch_->switchTo(picked);
+}
+
+void AppController::addSourceItem(QMenu& menu) {
+    const QString link = socketManager->sourceLink();
+    if (link.isEmpty()) return;
+    QAction* source = menu.addAction(synapsys::ui::menuIcon(u"link"), text("action.sourceCode"));
+    connect(source, &QAction::triggered, this, [this, link] { uiController->openMessageLink(link, link); });
 }
 
 void AppController::openManageServers() {
