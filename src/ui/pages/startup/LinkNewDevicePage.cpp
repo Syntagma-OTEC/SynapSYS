@@ -10,7 +10,6 @@
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/crypto/LinkWords.h"
 
-#include <QFontDatabase>
 #include <QFontMetrics>
 #include <QFrame>
 #include <QGridLayout>
@@ -106,8 +105,7 @@ LinkNewDevicePage::LinkNewDevicePage(LinkController* link, CodeRecoveryControlle
     auto* grid = new QGridLayout(wordsPage);
     grid->setContentsMargins(0, 0, 0, 0);
     grid->setSpacing(8);
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono = synapsys::theme::textFont(synapsys::theme::Text::Heading, mono);
+    const QFont mono = synapsys::theme::monospaceFont(synapsys::theme::Text::Heading, QFont::DemiBold);
     for (int i = 0; i < synapsys::crypto::LinkWords::kWordCount; ++i) {
         auto* cell = new QFrame(wordsPage);
         cell->setObjectName("linkWordCell");

@@ -11,6 +11,7 @@
  * login page switches between signing in, registering and recovering.
  */
 
+#include "src/theme/Typography.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/shell/Page.h"
@@ -38,7 +39,6 @@
 #include <QApplication>
 #include <QColorDialog>
 #include <QDateTime>
-#include <QFontDatabase>
 #include <QFrame>
 #include <QComboBox>
 #include <QDialog>
@@ -1208,7 +1208,7 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
     QVERIFY(found);
     QVERIFY(allPlain);
 
-    QCOMPARE(printFamily, QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
+    QCOMPARE(printFamily, synapsys::theme::monospaceFont().family());
     // The fingerprint stands alone, before the name, which cannot reach it.
     QCOMPARE(seenPrint, print);
     QVERIFY(seenName.contains(fake));

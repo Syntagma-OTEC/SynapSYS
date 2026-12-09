@@ -4,6 +4,7 @@
 #include "CodeHighlighter.h"
 #include "MathFormula.h"
 #include "src/content/MessageMarkup.h"
+#include "src/theme/Typography.h"
 #include "src/model/Expressions.h"
 
 #include <algorithm>
@@ -48,8 +49,7 @@ namespace {
         QTextOption opt = doc->defaultTextOption();
         opt.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
 
-        QFont mono(QStringLiteral("monospace"));
-        mono.setStyleHint(QFont::Monospace);
+        QFont mono = synapsys::theme::monospaceFont();
         mono.setPointSizeF(style.font.pointSizeF() * 0.87);
         opt.setTabStopDistance(QFontMetricsF(mono).horizontalAdvance(QLatin1Char(' ')) * 4);
         doc->setDefaultTextOption(opt);
@@ -166,7 +166,7 @@ namespace {
                 // "is this code?" gets the same answer for blocks and inline.
                 QTextCharFormat mono;
                 mono.setFontFixedPitch(true);
-                mono.setFontFamilies({ QStringLiteral("monospace") });
+                mono.setFontFamilies(synapsys::theme::monospaceFont().families());
                 mono.setFontPointSize(style.font.pointSizeF() * 0.87);
                 QTextCursor whole(b);
                 whole.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);

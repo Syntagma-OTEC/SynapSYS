@@ -1,5 +1,6 @@
 #include "QtUserPrompts.h"
 #include "src/ui/base/PlainText.h"
+#include "src/theme/Typography.h"
 
 #include "src/ui/base/Icons.h"
 #include "src/ui/shell/Overlay.h"
@@ -9,7 +10,6 @@
 #include <QClipboard>
 #include <QDialog>
 #include <QEventLoop>
-#include <QFontDatabase>
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -142,7 +142,7 @@ bool QtUserPrompts::confirmNewServerIdentity(const QString& serverName,
     print->setObjectName("serverFingerprint");
     print->setTextFormat(Qt::PlainText);
     print->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    print->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    print->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Meta));
     print->setAccessibleName(tr("label.fingerprint"));
     print->setAccessibleDescription(fingerprint);
     boxLine->addWidget(print, 1);

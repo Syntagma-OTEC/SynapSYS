@@ -5,11 +5,11 @@
  */
 
 #include "LicenseTexts.h"
+#include "src/theme/Typography.h"
 
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QFile>
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -50,7 +50,7 @@ QVector<Component> thirdParty() {
         { QStringLiteral("QR Code generator (Nayuki)"), text("label.mitLicense"), { path("qrcodegen-LICENSE.txt") } },
         { QStringLiteral("Latin Modern Math"), text("label.gustLicense"),
           { path("GUST-FONT-LICENSE.txt"), path("LatinModernMath-NOTICE.txt"), path("LPPL-1.3c.txt") } },
-        { QStringLiteral("IBM Plex Sans"), text("label.plexLicense"), { path("OFL-IBM-Plex.txt") } },
+        { QStringLiteral("IBM Plex Sans, IBM Plex Mono"), text("label.plexLicense"), { path("OFL-IBM-Plex.txt") } },
         { text("label.componentUnicode"), text("label.unicodeLicense"), { path("Unicode-3.0.txt") } },
     };
 
@@ -97,7 +97,7 @@ LicenseTextsDialog::LicenseTextsDialog(QWidget* parent) : QDialog(parent) {
     text_->setObjectName(QStringLiteral("licenseText"));
     text_->setReadOnly(true);
     text_->setLineWrapMode(QPlainTextEdit::WidgetWidth);
-    text_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    text_->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Meta));
     text_->setMinimumHeight(160);
     v->addWidget(text_, 1);
 

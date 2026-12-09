@@ -62,17 +62,19 @@ int App::run() {
     setWindowIcon(icon);
 
     initializeUiFont(":/style/assets/fonts/IBMPlexSansCondensed-Regular.ttf");
-    // Its heavier cuts, so the text styles' 600 and 700 are drawn as such, not left regular.
-    for (const char* cut : { "SemiBold", "Bold" })
-        QFontDatabase::addApplicationFont(QStringLiteral(":/style/assets/fonts/IBMPlexSansCondensed-%1.ttf").arg(QLatin1String(cut)));
+    const auto addCuts = [](const QString& face, std::initializer_list<const char*> cuts) {
+        for (const char* cut : cuts)
+            QFontDatabase::addApplicationFont(QStringLiteral(":/style/assets/fonts/%1-%2.ttf").arg(face, QLatin1String(cut)));
+    };
+    // Its heavier cuts, so the text styles' 600 and 700 are drawn as such, and the face theme::monospaceFont asks for.
+    addCuts(QStringLiteral("IBMPlexSansCondensed"), { "SemiBold", "Bold" });
+    addCuts(QStringLiteral("IBMPlexMono"), { "Regular", "Medium", "SemiBold" });
 
     // Plex's own fonts for the scripts the condensed one has not, next after it: they keep its size and
     // weight, where whatever the system has would not. CJK is left to the system's fonts.
     QStringList families{ QApplication::font().family() };
     for (const char* script : { "Arabic", "Hebrew", "Devanagari", "Thai" }) {
-        for (const char* cut : { "Regular", "SemiBold", "Bold" })
-            QFontDatabase::addApplicationFont(QStringLiteral(":/style/assets/fonts/IBMPlexSans%1-%2.ttf")
-                                                  .arg(QLatin1String(script), QLatin1String(cut)));
+        addCuts(QStringLiteral("IBMPlexSans%1").arg(QLatin1String(script)), { "Regular", "SemiBold", "Bold" });
         families << QStringLiteral("IBM Plex Sans %1").arg(QLatin1String(script));
     }
     QFont ui = QApplication::font();

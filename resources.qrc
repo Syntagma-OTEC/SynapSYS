@@ -21,6 +21,9 @@
         <file>assets/fonts/IBMPlexSansThai-Regular.ttf</file>
         <file>assets/fonts/IBMPlexSansThai-SemiBold.ttf</file>
         <file>assets/fonts/IBMPlexSansThai-Bold.ttf</file>
+        <file>assets/fonts/IBMPlexMono-Regular.ttf</file>
+        <file>assets/fonts/IBMPlexMono-Medium.ttf</file>
+        <file>assets/fonts/IBMPlexMono-SemiBold.ttf</file>
     </qresource>
     <qresource prefix="/math">
         <file alias="latinmodern-math.clm2">assets/math/latinmodern-math.clm2</file>

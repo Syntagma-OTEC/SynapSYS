@@ -10,7 +10,6 @@
 #include "src/crypto/LinkWords.h"
 #include "src/ui/base/dialogs/PopupDialog.h"
 
-#include <QFontDatabase>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -87,8 +86,7 @@ LinkDeviceDialog::LinkDeviceDialog(LinkController* link, const QString& ownName,
     auto* grid = new QGridLayout;
     grid->setHorizontalSpacing(8);
     grid->setVerticalSpacing(8);
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono = synapsys::theme::textFont(synapsys::theme::Text::Body, mono);
+    const QFont mono = synapsys::theme::monospaceFont(synapsys::theme::Text::Body);
     for (int i = 0; i < LinkWords::kWordCount; ++i) {
         auto* cell = new QVBoxLayout;
         cell->setSpacing(4);

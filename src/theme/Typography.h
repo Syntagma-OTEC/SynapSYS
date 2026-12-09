@@ -57,7 +57,7 @@ namespace synapsys::theme {
      */
     QFont textFont(Text text, const QFont& base);
 
-    /** @return The system's fixed-width face at @p text's size and @p weight: for what is copied letter for letter. */
+    /** @return The bundled fixed-width face (the system's after it) at @p text's size and @p weight: for what is copied letter for letter. */
     QFont monospaceFont(Text text = Text::Body, QFont::Weight weight = QFont::Normal);
 
     /** @return The palette color @p text is drawn in where nothing else is asked for. */

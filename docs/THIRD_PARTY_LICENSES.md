@@ -156,13 +156,14 @@ this app's. The system's library, dynamically linked, used unmodified.
 - Homepage: https://pipewire.org
 - License text: `licenses/PipeWire-COPYING.txt`
 
-## IBM Plex Sans — SIL Open Font License 1.1
+## IBM Plex Sans and IBM Plex Mono — SIL Open Font License 1.1
 
 Copyright (c) 2017 IBM Corp.
 
 Bundled as `IBMPlexSans-Regular.ttf`, `IBMPlexSans-Bold.ttf`, `IBMPlexSansCondensed-Regular.ttf`, `IBMPlexSansCondensed-SemiBold.ttf` and `IBMPlexSansCondensed-Bold.ttf`
 (version 3.0, with Cyrillic and Greek), and IBM Plex Sans Arabic, Devanagari, Hebrew and Thai, each as
-`IBMPlexSans<Script>-Regular.ttf`, `-SemiBold.ttf` and `-Bold.ttf`, embedded in the application resources.
+`IBMPlexSans<Script>-Regular.ttf`, `-SemiBold.ttf` and `-Bold.ttf`, and IBM Plex Mono (version 2.5.0) as
+`IBMPlexMono-Regular.ttf`, `-Medium.ttf` and `-SemiBold.ttf`, embedded in the application resources.
 Used unmodified and not renamed.
 
 - Homepage: https://github.com/IBM/plex

@@ -1,4 +1,5 @@
 #include "MarkdownHighlighter.h"
+#include "src/theme/Typography.h"
 
 #include <algorithm>
 
@@ -23,7 +24,7 @@ void MarkdownHighlighter::setColours(const QColor& text, const QColor& accent, b
     tint.setAlpha(26);
     code_ = QTextCharFormat();
     code_.setFontFixedPitch(true);
-    code_.setFontFamilies({ QStringLiteral("monospace") });
+    code_.setFontFamilies(synapsys::theme::monospaceFont().families());
     code_.setBackground(tint);
 
     link_ = QTextCharFormat();

@@ -14,7 +14,6 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QEvent>
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLayout>
 #include <QShowEvent>
@@ -83,8 +82,7 @@ ApoptosisStep::ApoptosisStep(QWidget* parent) : StepCard(kMinWidth, kMaxWidth, p
     codeBox_->setObjectName("stepCodeBox");
     codeBox_->setAlignment(Qt::AlignCenter);
     codeBox_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    mono = synapsys::theme::textFont(synapsys::theme::Text::Title, mono);
+    QFont mono = synapsys::theme::monospaceFont(synapsys::theme::Text::Title, QFont::DemiBold);
     mono.setLetterSpacing(QFont::PercentageSpacing, 106);
     codeBox_->setFont(mono);
     codeBox_->setMinimumHeight(52);

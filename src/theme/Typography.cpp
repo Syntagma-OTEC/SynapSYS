@@ -35,6 +35,7 @@ QFont textFont(Text text, const QFont& base) {
 
 QFont monospaceFont(Text text, QFont::Weight weight) {
     QFont f = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    f.setFamilies({ QStringLiteral("IBM Plex Mono"), f.family() });
     f.setPixelSize(textSize(text));
     f.setWeight(weight);
     return f;

@@ -6,7 +6,6 @@
 #include "src/ui/base/PlainText.h"
 #include "src/shared/LoginCredential.h"
 
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -38,8 +37,7 @@ BackupCodeDialog::BackupCodeDialog(CodeRecoveryController* recovery, QWidget* pa
     name->setObjectName("popupFieldName");
     code_ = new QLineEdit(this);
     code_->setObjectName("popupField");
-    QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    code_->setFont(synapsys::theme::textFont(synapsys::theme::Text::Body, mono));
+    code_->setFont(synapsys::theme::monospaceFont(synapsys::theme::Text::Body));
     code_->setPlaceholderText(tr("placeholder.backupCode"));
     code_->setMaxLength(kFieldMaxLength);
     code_->setFixedHeight(40);
