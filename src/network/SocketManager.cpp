@@ -261,16 +261,19 @@ void SocketManager::beginConnection(
                 }
 
                 if (obj.value("type").toString() == "HANDSHAKE_OK" && obj.contains("pubkey")) {
-                    // Who the server is comes inside the session, so all
-                    // that is here is the version and its ephemeral key. The
-                    // version is in the transcript the server signs, so a
-                    // relay cannot announce an older protocol on its behalf.
+                    // Who the server is comes inside the session. Its version is in the transcript it signs,
+                    // so a relay cannot announce another one on its behalf.
                     const int proto = obj.value("proto").toInt(-1);
-                    if (proto != static_cast<int>(kProtocolVersion)) {
-                        qWarning() << "Server speaks protocol" << proto << "; this client speaks" << kProtocolVersion;
-                        endBeforeSession(tr("The server speaks a different protocol version. Refusing to connect."), true);
+                    const int protoMin = obj.value("protoMin").toInt(-1);
+                    if (!protocolAccepts(proto, protoMin)) {
+                        qWarning() << "Server speaks protocol" << proto << "down to" << protoMin << "; this client" << int(kProtocolVersion);
+                        endBeforeSession(protoMin > kProtocolVersion
+                                             ? QCoreApplication::translate("SocketManager", "errorMsg.appTooOld")
+                                             : QCoreApplication::translate("SocketManager", "errorMsg.serverTooOld"),
+                                         true);
                         return;
                     }
+                    pendingServerProtocol = static_cast<quint8>(proto);
 
                     const QByteArray serverPub = QByteArray::fromBase64(obj.value("pubkey").toString().toLatin1());
                     try {
@@ -583,7 +586,7 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
     // session is the one the identity key vouches for.
     const QByteArray signedMessage = handshakeTranscript(
         clientNonce, secureLayer->getPublicKey(), pendingServerEphemeralPub, serverName.toUtf8(), iconHash,
-        kProtocolVersion);
+        pendingServerProtocol);
     const bool sigValid = identityKey.size() == crypto_sign_PUBLICKEYBYTES
         && signature.size() == crypto_sign_BYTES
         && crypto_sign_verify_detached(

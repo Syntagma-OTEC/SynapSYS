@@ -3618,6 +3618,14 @@ Read this number to them over something the server does not control — in perso
             <source>errorMsg.serverFull</source>
             <translation>This server is at capacity right now. Please try again in a moment.</translation>
         </message>
+        <message>
+            <source>errorMsg.appTooOld</source>
+            <translation>This app is too old for this server. Update SynapSYS to connect.</translation>
+        </message>
+        <message>
+            <source>errorMsg.serverTooOld</source>
+            <translation>This server runs an older version than this app supports. Ask its operator to update it.</translation>
+        </message>
     </context>
     <context>
         <name>UiController</name>

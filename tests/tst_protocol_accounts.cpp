@@ -75,7 +75,7 @@ private slots:
         QCOMPARE(ok.value("type").toString(), QStringLiteral("HANDSHAKE_OK"));
         QStringList keys = ok.keys();
         keys.sort();
-        QCOMPARE(keys, (QStringList{ "proto", "pubkey", "type" }));
+        QCOMPARE(keys, (QStringList{ "proto", "protoMin", "pubkey", "type" }));
         QVERIFY(!answer.contains("TestServer"));
         raw.abort();
 

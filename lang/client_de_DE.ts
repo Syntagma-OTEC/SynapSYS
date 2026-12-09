@@ -3618,6 +3618,14 @@ Lies dieser Person die Nummer über einen Weg vor, den der Server nicht kontroll
             <source>errorMsg.serverFull</source>
             <translation>Dieser Server ist derzeit ausgelastet. Bitte versuche es gleich noch einmal.</translation>
         </message>
+        <message>
+            <source>errorMsg.appTooOld</source>
+            <translation>Diese App ist zu alt für diesen Server. Aktualisiere SynapSYS, um dich zu verbinden.</translation>
+        </message>
+        <message>
+            <source>errorMsg.serverTooOld</source>
+            <translation>Dieser Server läuft mit einer älteren Version, als diese App unterstützt. Bitte den Betreiber, ihn zu aktualisieren.</translation>
+        </message>
     </context>
     <context>
         <name>UiController</name>

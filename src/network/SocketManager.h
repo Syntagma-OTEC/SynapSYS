@@ -551,6 +551,7 @@ namespace synapsys::network {
 
         /** @brief The server's ephemeral key, for the transcript its signature covers. */
         QByteArray pendingServerEphemeralPub;
+        quint8 pendingServerProtocol = 0;  ///< The version it announced, which that transcript covers too.
 
         /** @brief The server's identity key, held while the user confirms it. */
         QByteArray pendingServerIdentityKey;
