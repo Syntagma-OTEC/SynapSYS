@@ -12,6 +12,7 @@
 #include <algorithm>
 
 #include "src/controllers/chat/MessageController.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/store/dm/DmHistoryStore.h"
 #include "src/vault/AccountFiles.h"
 #include "src/vault/SealedFiles.h"
@@ -566,18 +567,12 @@ struct SyncLogController::Loaded {
 std::shared_ptr<SyncLogController::Loaded> SyncLogController::readKept(const QString& statePath, const QString& cachePath,
                                                                        const QByteArray& key, const QString& deviceId) {
     auto out = std::make_shared<Loaded>();
-    const auto open = [&key](const QString& path) {
-        QJsonObject obj;
-        if (path.isEmpty() || !QFile::exists(path)) return obj;
-        QByteArray plain = SealedFiles::open(key, SealedFiles::readJson(path));
-        obj = QJsonDocument::fromJson(plain).object();
-        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-        return obj;
-    };
+    const auto open = [&key](const QString& path) { return path.isEmpty() ? QJsonObject() : SealedFiles::readSealed(path, key).object(); };
 
-    // The state: another device's file (an id made again) or another version reads from the start.
+    // The state: another device's file (an id made again) or an older version reads from the start; a later one is left as it is.
     try {
         const QJsonObject obj = open(statePath);
+        if (obj.value("v").toInt() > kStateVersion) synapsys::utils::DevicePrivateFile::hold(statePath);
         if (obj.value("v").toInt() == kStateVersion && obj.value("dev").toString() == deviceId) {
             out->chain = SyncChain::fromJson(obj.value("chain").toObject());
             out->writer = SyncWriter::fromJson(deviceId, obj.value("writer").toObject());

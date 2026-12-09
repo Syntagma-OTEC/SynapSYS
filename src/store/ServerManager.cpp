@@ -117,8 +117,9 @@ QString ServerManager::defaultPath() {
 }
 
 void ServerManager::load() {
-    const QJsonArray arr = synapsys::utils::DevicePrivateFile::read(path).array();
-    for (const auto& v : arr) {
+    const QJsonDocument file = synapsys::utils::DevicePrivateFile::read(path);
+    if (!file.isNull() && !file.isArray()) synapsys::utils::DevicePrivateFile::hold(path);
+    for (const auto& v : file.array()) {
         QJsonObject o = v.toObject();
         model::SavedServer s;
         s.id = o["id"].toString();

@@ -7,6 +7,7 @@
 #include "DmFriendsController.h"
 
 #include "src/store/dm/DmConversations.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/controllers/dm/DmMessageController.h"
 #include "src/controllers/dm/DmSessionController.h"
 #include "src/network/wire/DmWire.h"
@@ -245,7 +246,7 @@ void DmFriendsController::open() {
     if (!path.isEmpty() && QFile::exists(path)) {
         try {
             const QJsonObject record = network::SealedFiles::readSealed(path, session_->dmMasterKey()).object();
-            if (!store_.load(record)) qWarning() << "Friends: the saved list is not one; starting empty";
+            if (!store_.load(record)) utils::DevicePrivateFile::hold(path);
         } catch (const std::exception& e) {
             qWarning() << "Friends: could not open the saved list:" << e.what();
         }

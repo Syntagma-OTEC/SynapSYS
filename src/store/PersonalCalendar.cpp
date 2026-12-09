@@ -461,8 +461,10 @@ void PersonalCalendar::load() {
         const QJsonObject read = QJsonDocument::fromJson(plain).object();
         sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
 
-        // One that does not read is put aside, never written over: a fresh calendar starts beside it.
-        if (file.value("version").toInt() != kVersion || read.isEmpty()) {
+        // One of a later client stays shut and as it is; one that does not read is put aside, a fresh calendar beside it.
+        if (file.value("version").toInt() > kVersion) {
+            open_ = false;
+        } else if (file.value("version").toInt() != kVersion || read.isEmpty()) {
             QFile::rename(path(), path() + QStringLiteral(".broken-") + QString::number(QDateTime::currentMSecsSinceEpoch()));
         } else {
             // Each server's picture put back on the events saved from it (a file from before kept one in each).

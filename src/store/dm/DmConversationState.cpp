@@ -61,9 +61,7 @@ DmConversationState::State DmConversationState::load(const QString& ownAccountId
     const QString path = pathFor(ownAccountId, peerUserId);
     if (path.isEmpty() || !QFile::exists(path)) return State{};
 
-    const QJsonObject envelope = SealedFiles::readJson(path);
-    if (envelope.isEmpty()) throw std::runtime_error("DM conversation file is damaged");
-    return fromPlain(unseal(envelope, masterKey));
+    return fromPlain(SealedFiles::readSealed(path, masterKey).object());
 }
 
 void DmConversationState::store(const QString& ownAccountId, const QString& peerUserId,

@@ -122,13 +122,19 @@ QJsonObject SealedFiles::readJson(const QString& path) {
 
 QJsonDocument SealedFiles::readSealed(const QString& path, const QByteArray& key) {
     if (!QFile::exists(path)) return {};
-    const QJsonObject envelope = readJson(path);
-    if (!envelope.contains("cipher")) throw std::runtime_error("Not a sealed file: " + path.toStdString());
-    QByteArray plain = open(key, envelope);
-    const QJsonDocument json = QJsonDocument::fromJson(plain);
-    sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
-    if (json.isNull()) throw std::runtime_error("Sealed file holds no JSON: " + path.toStdString());
-    return json;
+    try {
+        const QJsonObject envelope = readJson(path);
+        if (!envelope.contains("cipher")) throw std::runtime_error("Not a sealed file: " + path.toStdString());
+        QByteArray plain = open(key, envelope);
+        const QJsonDocument json = QJsonDocument::fromJson(plain);
+        sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+        if (json.isNull()) throw std::runtime_error("Sealed file holds no JSON: " + path.toStdString());
+        synapsys::utils::DevicePrivateFile::release(path);
+        return json;
+    } catch (const std::exception&) {
+        synapsys::utils::DevicePrivateFile::hold(path);
+        throw;
+    }
 }
 
 void SealedFiles::writeSealed(const QString& path, const QByteArray& key, const QJsonDocument& json) {

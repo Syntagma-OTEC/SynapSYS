@@ -17,6 +17,9 @@
 #include "src/store/dm/DmPeerIdentityStore.h"
 #include "src/vault/AccountFiles.h"
 #include "src/vault/LocalVault.h"
+#include "src/vault/SealedFiles.h"
+#include <QJsonDocument>
+#include <QJsonObject>
 
 using synapsys::crypto::DmAddress;
 using synapsys::network::DmPeerIdentityStore;
@@ -221,6 +224,28 @@ void TestDmPeerIdentity::aDamagedPeersFileIsSetAsideNotFatal() {
     QVERIFY(!QFile::exists(path));
     QCOMPARE(QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("dm_peers_%1.json.unreadable-*").arg(kAccount) },
                                                    QDir::Files).size(), 1);
+
+    // A later client's file: read as empty, left where it is, and nothing pinned over it.
+    QVERIFY(QFile::rename(QDir(AccountFiles::dataDir()).absoluteFilePath(QDir(AccountFiles::dataDir()).entryList(
+        { QStringLiteral("dm_peers_%1.json.unreadable-*").arg(kAccount) }, QDir::Files).first()), path));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QJsonObject later = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    later[QStringLiteral("format")] = synapsys::network::SealedFiles::kSealedFormat + 1;
+    QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(later).toJson());
+    file.close();
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray before = file.readAll();
+    file.close();
+    QVERIFY(!DmPeerIdentityStore::load(kAccount, kPeer, master_).isValid());
+    QVERIFY(!DmPeerIdentityStore::takeDamaged());
+    QVERIFY_THROWS_EXCEPTION(std::exception, DmPeerIdentityStore::pin(kAccount, kPeer, master_, key('c'), key('d')));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), before);
+    file.close();
+    QFile::remove(path);
 
     // And a new one can be written and read.
     DmPeerIdentityStore::pin(kAccount, kPeer, other, key('c'), key('d'));

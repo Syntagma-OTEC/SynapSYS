@@ -243,6 +243,7 @@ DmSessionStore::Session DmSessionStore::load(const QString& ownAccountId, const 
     const QJsonObject obj = SealedFiles::readJson(path);
     if (obj.value("v").toInt() < kFormatVersion)
         throw std::runtime_error("DM session file is from before linked devices");
+    if (obj.value("v").toInt() > kFormatVersion) throw SealedFiles::NewerFormat();
 
     QByteArray plain = SealedFiles::open(masterKey, obj);
     QJsonObject plainObj = QJsonDocument::fromJson(plain).object();

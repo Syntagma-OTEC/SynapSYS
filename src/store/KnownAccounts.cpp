@@ -1,6 +1,7 @@
 #include "KnownAccounts.h"
 #include "src/vault/AccountFiles.h"
 #include "src/vault/SealedFiles.h"
+#include "src/platform/DevicePrivateFile.h"
 
 #include <QJsonObject>
 #include <QDebug>
@@ -36,7 +37,9 @@ namespace {
 
     QJsonObject load() {
         const QJsonObject root = SealedFiles::readJson(KnownAccounts::path());
-        return root.value("v").toInt() == kVersion ? root.value("servers").toObject() : QJsonObject();
+        if (root.value("v").toInt() == kVersion) return root.value("servers").toObject();
+        if (!root.isEmpty()) synapsys::utils::DevicePrivateFile::hold(KnownAccounts::path());
+        return {};
     }
 }
 

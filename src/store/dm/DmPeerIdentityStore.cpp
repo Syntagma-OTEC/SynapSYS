@@ -38,9 +38,11 @@ namespace {
 
         try {
             return SealedFiles::readSealed(path, masterKey).object();
+        } catch (const SealedFiles::NewerFormat&) {
+            qWarning() << "DM: the pinned peers are a later client's; left as they are, nothing pinned meanwhile";
+            return QJsonObject();
         } catch (const std::exception& e) {
-            // Bit rot, or somebody's hand: kept apart, as set-aside stores are,
-            // rather than lost, and not a reason for every sign-in to fail.
+            // Bit rot, or somebody's hand: kept apart, as set-aside stores are, rather than lost; no reason for a sign-in to fail.
             qWarning() << "DM: the pinned peers could not be opened and were set aside:" << e.what();
             const QString aside = path + QStringLiteral(".unreadable-")
                                 + QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMddhhmmss"));

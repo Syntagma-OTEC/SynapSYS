@@ -5,6 +5,7 @@
  */
 #include <QtTest>
 #include <QFile>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <sodium.h>
@@ -21,6 +22,11 @@
 #include "src/store/SavedMessages.h"
 #undef protected
 #include "src/store/SealedAccountStore.h"
+#include "src/store/KnownAccounts.h"
+#include "src/store/ReadStateStore.h"
+#include "src/store/ServerManager.h"
+#include "src/store/ServerTrustStore.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/vault/AccountFiles.h"
 #include "src/vault/SealedFiles.h"
 #include "src/vault/MasterKeyHolders.h"
@@ -48,6 +54,12 @@ class TestSealedStores : public QObject {
     static QByteArray readAll(const QString& path) {
         QFile f(path);
         return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
+    static void writeAs(const QString& path, const QByteArray& bytes) {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        f.write(bytes);
     }
 
     static void saveAll() {
@@ -129,12 +141,46 @@ private slots:
             QCOMPARE(readAll(path), before);
         }
 
-        // The same format again: it opens, with what it held.
+        // The same format again, as another program writes it: it opens, with what it held.
         envelope.remove(QStringLiteral("format"));
-        SealedFiles::writeJsonAtomically(path, envelope);
+        writeAs(path, QJsonDocument(envelope).toJson());
         SealedStores::openAll(kFirst, key);
         QCOMPARE(MemberNotes::instance().note(20), QStringLiteral("kept"));
         SealedStores::closeAll();
+    }
+
+    // A plain file of a shape this client does not know, or no JSON at all: read as empty, and never written over.
+    void aPlainFileItDoesNotKnowIsLeftAsItIs() {
+        const QString tag = QStringLiteral("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a");
+        const QString servers = AccountFiles::dataDir() + QStringLiteral("/saved_servers.json");
+        const QString pins = AccountFiles::dataDir() + QStringLiteral("/known_servers.json");
+        const QList<std::pair<QString, QByteArray>> files = {
+            { KnownAccounts::path(), R"({"v":2,"servers":{}})" },
+            { servers, R"({"servers":[]})" },
+            { pins, R"({"srv1":{"key":"x"}})" },
+            { ReadStateStore::pathFor(kFirst), R"({"version":2,"channels":{}})" },
+        };
+        for (const auto& [path, bytes] : files) {
+            writeAs(path, bytes);
+            KnownAccounts::remember(tag, 1, QStringLiteral("alice"), kFirst);
+            ServerManager(servers).add(QStringLiteral("Friends"), QStringLiteral("chat.example.org"), 7000);
+            ServerTrustStore(pins).trust(QStringLiteral("srv2"), QByteArray(32, '\x09'));
+            ReadStateStore rs(kFirst);
+            rs.setLastRead(QStringLiteral("101"), QStringLiteral("777"));
+            rs.save();
+            QCOMPARE(readAll(path), bytes);
+            QFile::remove(path);
+        }
+
+        // No JSON: held as it is; once it is gone, written again.
+        const QString path = KnownAccounts::path();
+        writeAs(path, "not json");
+        QVERIFY(synapsys::utils::DevicePrivateFile::read(path).isNull());
+        QVERIFY(!synapsys::utils::DevicePrivateFile::write(path, QJsonDocument(QJsonObject{ { "v", 1 } })));
+        QCOMPARE(readAll(path), QByteArray("not json"));
+        QFile::remove(path);
+        QVERIFY(synapsys::utils::DevicePrivateFile::write(path, QJsonDocument(QJsonObject{ { "v", 1 } })));
+        QFile::remove(path);
     }
 };
 

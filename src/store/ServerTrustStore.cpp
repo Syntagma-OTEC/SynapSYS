@@ -43,9 +43,13 @@ namespace synapsys::network {
     }
 
     void ServerTrustStore::load() {
-        const QJsonObject obj = synapsys::utils::DevicePrivateFile::read(path).object();
-        for (auto it = obj.begin(); it != obj.end(); ++it)
-            entries[it.key()] = QByteArray::fromBase64(it.value().toString().toLatin1());
+        const QJsonDocument file = synapsys::utils::DevicePrivateFile::read(path);
+        const QJsonObject obj = file.object();
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
+            if (it.value().isString()) entries[it.key()] = QByteArray::fromBase64(it.value().toString().toLatin1());
+            else synapsys::utils::DevicePrivateFile::hold(path);
+        }
+        if (!file.isNull() && !file.isObject()) synapsys::utils::DevicePrivateFile::hold(path);
     }
 
     void ServerTrustStore::save() const {

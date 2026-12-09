@@ -50,9 +50,7 @@ void DmSendStates::load() {
     const QString file = path(account);
     if (!file.isEmpty() && QFile::exists(file)) {
         try {
-            QByteArray plain = network::SealedFiles::open(owner_.session_->dmMasterKey(), network::SealedFiles::readJson(file));
-            const QJsonArray list = QJsonDocument::fromJson(plain).object().value("sends").toArray();
-            sodium_memzero(plain.data(), static_cast<size_t>(plain.size()));
+            const QJsonArray list = network::SealedFiles::readSealed(file, owner_.session_->dmMasterKey()).object().value("sends").toArray();
             states_.fromJson(list);
             for (const auto& [id, e] : states_.all())
                 if (e.first) firstSendIds_.insert(e.peer, id);

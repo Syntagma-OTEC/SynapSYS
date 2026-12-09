@@ -16,12 +16,15 @@ QString ReadStateStore::pathFor(const QString& accountId) {
 
 namespace {
     const bool kLinked = SealedStores::addFile({ &ReadStateStore::pathFor, true });
+    constexpr int kVersion = 1;
 }
 
 ReadStateStore::ReadStateStore(const QString& accountId)
     : path_(pathFor(accountId))
 {
-    const QJsonObject channels = synapsys::utils::DevicePrivateFile::read(path_).object().value("channels").toObject();
+    const QJsonObject file = synapsys::utils::DevicePrivateFile::read(path_).object();
+    if (file.contains("version") && file.value("version").toInt() != kVersion) synapsys::utils::DevicePrivateFile::hold(path_);
+    const QJsonObject channels = file.value("channels").toObject();
     for (auto it = channels.constBegin(); it != channels.constEnd() && positions_.size() < kMaxChannels; ++it) {
         const QString id = it.value().toString();
         if (model::ids::isDecimalId(it.key()) && model::ids::isDecimalId(id)) positions_.insert(it.key(), id);
@@ -71,7 +74,7 @@ void ReadStateStore::save() const {
         channels.insert(it.key(), it.value());
 
     QJsonObject root;
-    root["version"]  = 1;
+    root["version"]  = kVersion;
     root["channels"] = channels;
 
     // Losing a save costs a badge that comes back, not data, so it is not fatal.

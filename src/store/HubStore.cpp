@@ -7,6 +7,7 @@
 #include "HubStore.h"
 
 #include "src/vault/AccountFiles.h"
+#include "src/platform/DevicePrivateFile.h"
 #include "src/vault/SealedFiles.h"
 
 #include <QDebug>
@@ -52,7 +53,7 @@ bool HubStore::save(const QString& accountId, const QByteArray& masterKey, const
 
     // Nothing left to keep: no file either.
     if (contents.reads.isEmpty() && contents.waiting.isEmpty() && contents.unsend.isEmpty()) {
-        if (QFile::exists(path)) network::SealedFiles::removeFile(path);
+        if (QFile::exists(path) && !utils::DevicePrivateFile::held(path)) network::SealedFiles::removeFile(path);
         return true;
     }
 

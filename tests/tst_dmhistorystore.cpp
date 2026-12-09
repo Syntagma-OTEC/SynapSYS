@@ -60,6 +60,7 @@ private slots:
         const QJsonObject notAList = SealedFiles::seal(key_, QByteArrayLiteral("{\"m\":[]}"));
 
         for (const QJsonObject& file : { later, notAList }) {
+            QFile::remove(path);
             SealedFiles::writeJsonAtomically(path, file);
             QVERIFY_THROWS_EXCEPTION(std::exception, DmHistoryStore::load(kAccount, kPeer, key_));
             QVERIFY_THROWS_EXCEPTION(std::exception, DmHistoryStore::appendMessage(kAccount, kPeer, key_,

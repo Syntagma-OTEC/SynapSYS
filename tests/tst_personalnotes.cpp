@@ -540,6 +540,21 @@ private slots:
         const QStringList aside = QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("calendar.json.broken-*") }, QDir::Files);
         QCOMPARE(aside.size(), 1);
         QFile::remove(AccountFiles::dataDir() + QLatin1Char('/') + aside.first());
+
+        // A later client's calendar: shut, and left as it is.
+        const QByteArray later = "{\"version\": 99, \"sealed\": {}}";
+        notes.lock();
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(later);
+        file.close();
+        QVERIFY(notes.unlock(kA, key('a')));
+        QVERIFY(!calendar.isOpen());
+        QCOMPARE(calendar.add({}), PersonalCalendar::Result::Locked);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), later);
+        file.close();
+        QVERIFY(QDir(AccountFiles::dataDir()).entryList({ QStringLiteral("calendar.json.broken-*") }, QDir::Files).isEmpty());
+        QFile::remove(PersonalCalendar::path());
     }
 
     void yearlyComesOnItsDayOnly() {

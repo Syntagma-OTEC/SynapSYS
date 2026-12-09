@@ -1386,7 +1386,10 @@ private slots:
         file.close();
         QVERIFY(synapsys::controller::hub::HubStore::load(account, QByteArray(32, 'x')).waiting.isEmpty());
 
-        // Nothing to keep: no file.
+        // Nothing to keep: no file; but one that did not open last is kept until it opens again.
+        QVERIFY(synapsys::controller::hub::HubStore::save(account, key, {}));
+        QVERIFY(QFile::exists(synapsys::controller::hub::HubStore::pathFor(account)));
+        QCOMPARE(synapsys::controller::hub::HubStore::load(account, key).waiting.size(), 2);
         QVERIFY(synapsys::controller::hub::HubStore::save(account, key, {}));
         QVERIFY(!QFile::exists(synapsys::controller::hub::HubStore::pathFor(account)));
 

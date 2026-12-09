@@ -1,6 +1,7 @@
 #include "SealedAccountStore.h"
 
 #include "src/vault/SealedFiles.h"
+#include "src/platform/DevicePrivateFile.h"
 
 #include <QDebug>
 #include <QFileInfo>
@@ -26,14 +27,12 @@ void SealedAccountStore::open(const QString& accountId, const QByteArray& master
         saved = SealedFiles::readSealed(path, masterKey_);
     } catch (const std::exception& e) {
         qWarning() << metaObject()->className() << "could not be opened, left as it is:" << e.what();
-        readOnly_ = true;
     }
     readPlain(saved);
 }
 
 void SealedAccountStore::close() {
     accountId_.clear();
-    readOnly_ = false;
     if (!masterKey_.isEmpty()) sodium_memzero(masterKey_.data(), static_cast<size_t>(masterKey_.size()));
     masterKey_.clear();
     clearState();
@@ -46,8 +45,12 @@ void SealedAccountStore::replaceKey(const QByteArray& newKey) {
     masterKey_ = QByteArray(newKey.constData(), newKey.size());
 }
 
+bool SealedAccountStore::isReadOnly() const {
+    return isOpen() && synapsys::utils::DevicePrivateFile::held(policy_.pathFor(accountId_));
+}
+
 void SealedAccountStore::save() const {
-    if (!isOpen() || readOnly_) return;
+    if (isReadOnly()) return;
 
     try {
         SealedFiles::writeSealed(policy_.pathFor(accountId_), masterKey_, writePlain());
