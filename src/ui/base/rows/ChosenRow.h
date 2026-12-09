@@ -27,17 +27,17 @@ namespace synapsys::ui {
         const bool left = edge == ChosenEdge::Left;
 
         // Tighter corners on the accent's side, as a border down one edge gives them.
-        const qreal near = kChosenBarRadius, far = kChosenRadius;
+        const qreal tight = kChosenBarRadius, wide = kChosenRadius;
         QPainterPath shape;
-        shape.moveTo(row.left() + (left ? near : far), row.top());
-        shape.lineTo(row.right() - (left ? far : near), row.top());
-        shape.quadTo(row.right(), row.top(), row.right(), row.top() + (left ? far : near));
-        shape.lineTo(row.right(), row.bottom() - (left ? far : near));
-        shape.quadTo(row.right(), row.bottom(), row.right() - (left ? far : near), row.bottom());
-        shape.lineTo(row.left() + (left ? near : far), row.bottom());
-        shape.quadTo(row.left(), row.bottom(), row.left(), row.bottom() - (left ? near : far));
-        shape.lineTo(row.left(), row.top() + (left ? near : far));
-        shape.quadTo(row.left(), row.top(), row.left() + (left ? near : far), row.top());
+        shape.moveTo(row.left() + (left ? tight : wide), row.top());
+        shape.lineTo(row.right() - (left ? wide : tight), row.top());
+        shape.quadTo(row.right(), row.top(), row.right(), row.top() + (left ? wide : tight));
+        shape.lineTo(row.right(), row.bottom() - (left ? wide : tight));
+        shape.quadTo(row.right(), row.bottom(), row.right() - (left ? wide : tight), row.bottom());
+        shape.lineTo(row.left() + (left ? tight : wide), row.bottom());
+        shape.quadTo(row.left(), row.bottom(), row.left(), row.bottom() - (left ? tight : wide));
+        shape.lineTo(row.left(), row.top() + (left ? tight : wide));
+        shape.quadTo(row.left(), row.top(), row.left() + (left ? tight : wide), row.top());
         shape.closeSubpath();
 
         painter->save();

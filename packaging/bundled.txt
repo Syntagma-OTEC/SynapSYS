@@ -1,0 +1,19 @@
+# Every library or plugin file a package may carry (a glob on its name, any case), and the heading of
+# docs/THIRD_PARTY_LICENSES.md that covers it. cmake/BundleNotices.cmake fails cpack on a file not listed here.
+liblivekit.so*              LiveKit client SDK
+liblivekit_ffi.so*          LiveKit client SDK
+livekit.dll                 LiveKit client SDK
+livekit_ffi.dll             LiveKit client SDK
+libsodium.dll               libsodium
+qt6*.dll                    Qt 6
+q*.dll                      Qt 6
+*mediaplugin.dll            Qt 6
+av*-*.dll                   FFmpeg
+sw*-*.dll                   FFmpeg
+opengl32sw.dll              Mesa
+msvcp140*.dll               Microsoft redistributables
+vcruntime140*.dll           Microsoft redistributables
+concrt140.dll               Microsoft redistributables
+d3dcompiler_47.dll          Microsoft redistributables
+dxcompiler.dll              Microsoft redistributables
+dxil.dll                    Microsoft redistributables

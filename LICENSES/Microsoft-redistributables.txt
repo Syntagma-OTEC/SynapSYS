@@ -1,0 +1,8 @@
+The Windows package carries these files of Microsoft's, beside the app:
+
+  msvcp140*.dll, vcruntime140*.dll, concrt140.dll   the Visual C++ runtime
+  d3dcompiler_47.dll, dxcompiler.dll, dxil.dll       the Direct3D shader compilers
+
+They are Microsoft's redistributable files, which the Visual Studio and
+Windows SDK license terms allow an application to ship with it. They are not
+covered by this app's license; Microsoft's terms for them apply.

@@ -121,4 +121,8 @@ set(CPACK_SOURCE_IGNORE_FILES
     "/synapsys_credentials\\.txt$"
 )
 
+# Every library in a package has a notice, or cpack stops (BundleNotices.cmake).
+set(CPACK_SYNAPSYS_BUNDLED_TABLE "${CMAKE_SOURCE_DIR}/packaging/bundled.txt")
+set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_SOURCE_DIR}/cmake/BundleNotices.cmake")
+
 include(CPack)

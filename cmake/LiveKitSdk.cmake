@@ -6,6 +6,7 @@
 #   LiveKit::livekit            imported target
 #   livekit_deploy_runtime(tgt...) copies the SDK's shared libraries next to tgt
 #   livekit_install_runtime()   installs them alongside the app
+#   livekit_install_notices(tgt dest) shows the FFI's crate list under About and installs its crate notices in dest
 
 set(LIVEKIT_SDK_VERSION "1.12.2" CACHE STRING "LiveKit C++ SDK release to download")
 set(LIVEKIT_SDK_DIR "" CACHE PATH "Unpacked LiveKit C++ SDK release (empty = download)")
@@ -110,6 +111,7 @@ endif()
 # release library's place wherever that one would be copied. The engine checks
 # at run time that cbr=1 was agreed and sends silence until it was.
 set(LIVEKIT_FFI_LIB "" CACHE FILEPATH "LiveKit FFI library built with livekit-ffi-cbr.patch (empty = build it here with cargo)")
+set(LIVEKIT_FFI_NOTICES "" CACHE PATH "Crate notices of LIVEKIT_FFI_LIB, made by cmake/CrateNotices.cmake from its source")
 option(LIVEKIT_FFI_VAAPI "The FFI library given in LIVEKIT_FFI_LIB was built with VA-API (libva's headers found)" OFF)
 option(LIVEKIT_FFI_NVENC "The FFI library given in LIVEKIT_FFI_LIB was built with NVENC (CUDA_HOME set)" OFF)
 set(_lk_ffi_name "${CMAKE_SHARED_LIBRARY_PREFIX}livekit_ffi${CMAKE_SHARED_LIBRARY_SUFFIX}")
@@ -217,16 +219,25 @@ else()
         PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -q -- .
               COMMAND "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_LIST_DIR}/livekit-ffi-cbr.patch"
         CONFIGURE_COMMAND ""
-        # The SDK's own lints and its C/C++ build-script warnings are upstream's, not ours: capped here.
+        # Upstream's lints and build-script warnings, capped; a cfg flag joins the SDK's per-target flags, RUSTFLAGS would not.
         BUILD_COMMAND "${CMAKE_COMMAND}" -E env "LK_CUSTOM_WEBRTC=${livekit_webrtc_SOURCE_DIR}"
-                      "CARGO_TARGET_DIR=${_lk_ffi_prefix}/target" ${_lk_cuda_env}
-                      "RUSTFLAGS=--cap-lints=allow" "CFLAGS=-w" "CXXFLAGS=-w"
+                      "CARGO_TARGET_DIR=${_lk_ffi_prefix}/target" ${_lk_cuda_env} "CFLAGS=-w" "CXXFLAGS=-w"
                       "${CARGO_EXECUTABLE}" build --release --locked -p livekit-ffi
+                      --config "target.'cfg(all())'.rustflags=['--cap-lints=allow']"
         BUILD_IN_SOURCE ON
         INSTALL_COMMAND ""
         BUILD_BYPRODUCTS "${_lk_ffi}"
         USES_TERMINAL_BUILD ON)
     set(LIVEKIT_FFI_TARGET livekit_ffi_cbr)
+
+    # Every crate linked into it, with its licence texts.
+    set(LIVEKIT_FFI_NOTICES "${_lk_ffi_prefix}/notices")
+    ExternalProject_Add_Step(livekit_ffi_cbr notices
+        COMMAND "${CMAKE_COMMAND}" "-DSOURCE=<SOURCE_DIR>" "-DOUT=${LIVEKIT_FFI_NOTICES}" "-DCARGO=${CARGO_EXECUTABLE}"
+                "-DLICENSES=${CMAKE_SOURCE_DIR}/LICENSES" -P "${CMAKE_CURRENT_LIST_DIR}/CrateNotices.cmake"
+        DEPENDEES build
+        DEPENDS "${CMAKE_CURRENT_LIST_DIR}/CrateNotices.cmake"
+        BYPRODUCTS "${LIVEKIT_FFI_NOTICES}/CRATES.txt")
 endif()
 
 list(FILTER LIVEKIT_RUNTIME_LIBS EXCLUDE REGEX "livekit_ffi")
@@ -266,4 +277,16 @@ function(livekit_install_runtime)
     else()
         install(FILES ${LIVEKIT_RUNTIME_LIBS} DESTINATION lib/${PROJECT_NAME})
     endif()
+endfunction()
+
+# A package without the crate notices of the FFI library it carries is refused when it is installed.
+function(livekit_install_notices target destination)
+    if(NOT LIVEKIT_FFI_NOTICES)
+        install(CODE "message(FATAL_ERROR \"No crate notices for LIVEKIT_FFI_LIB: make them with cmake/CrateNotices.cmake and pass LIVEKIT_FFI_NOTICES\")")
+        return()
+    endif()
+    set_source_files_properties("${LIVEKIT_FFI_NOTICES}/CRATES.txt" PROPERTIES GENERATED TRUE)
+    qt_add_resources(${target} livekit_crates PREFIX "/licenses/livekit-ffi" BASE "${LIVEKIT_FFI_NOTICES}"
+                     FILES "${LIVEKIT_FFI_NOTICES}/CRATES.txt")
+    install(DIRECTORY "${LIVEKIT_FFI_NOTICES}/" DESTINATION "${destination}")
 endfunction()

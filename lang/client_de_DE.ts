@@ -1732,6 +1732,30 @@ Die neuen Codes werden dir einmalig angezeigt. Fortfahren?</translation>
             <translation>PipeWire (Linux)</translation>
         </message>
         <message>
+            <source>label.bsd3License</source>
+            <translation>BSD-3-Clause-Lizenz</translation>
+        </message>
+        <message>
+            <source>label.componentCrates</source>
+            <translation>Rust-Crates (in der LiveKit-FFI-Bibliothek)</translation>
+        </message>
+        <message>
+            <source>label.cratesLicense</source>
+            <translation>Jedes unter eigener Lizenz: MIT, Apache 2.0, MPL 2.0 und weitere</translation>
+        </message>
+        <message>
+            <source>label.componentMesa</source>
+            <translation>Mesa-Software-OpenGL (Windows)</translation>
+        </message>
+        <message>
+            <source>label.componentMicrosoft</source>
+            <translation>Microsoft-Laufzeit und Shader-Compiler (Windows)</translation>
+        </message>
+        <message>
+            <source>label.microsoftLicense</source>
+            <translation>Weitergabebedingungen von Microsoft</translation>
+        </message>
+        <message>
             <source>label.mitLicense</source>
             <translation>MIT-Lizenz</translation>
         </message>

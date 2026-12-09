@@ -223,7 +223,9 @@
     </qresource>
     <qresource prefix="/licenses">
         <file>LICENSE</file>
+        <file>LICENSES/Apache-2.0.txt</file>
         <file>LICENSES/CC-BY-NC-SA-4.0.txt</file>
+        <file>LICENSES/fmt-LICENSE.txt</file>
         <file>LICENSES/GPL-3.0.txt</file>
         <file>LICENSES/GUST-FONT-LICENSE.txt</file>
         <file>LICENSES/LatinModernMath-NOTICE.txt</file>
@@ -232,10 +234,17 @@
         <file>LICENSES/libsodium-LICENSE.txt</file>
         <file>LICENSES/LiveKit-LICENSE.txt</file>
         <file>LICENSES/LPPL-1.3c.txt</file>
+        <file>LICENSES/Mesa-LICENSE.txt</file>
+        <file>LICENSES/Microsoft-redistributables.txt</file>
         <file>LICENSES/MicroTeX-LICENSE.txt</file>
+        <file>LICENSES/MIT.txt</file>
+        <file>LICENSES/MPL-2.0.txt</file>
         <file>LICENSES/OFL-IBM-Plex.txt</file>
         <file>LICENSES/PipeWire-COPYING.txt</file>
+        <file>LICENSES/protobuf-LICENSE.txt</file>
         <file>LICENSES/qrcodegen-LICENSE.txt</file>
+        <file>LICENSES/Qt-third-party.txt</file>
+        <file>LICENSES/spdlog-LICENSE.txt</file>
         <file>LICENSES/Unicode-3.0.txt</file>
         <file>LICENSES/WebRTC-LICENSE.txt</file>
     </qresource>

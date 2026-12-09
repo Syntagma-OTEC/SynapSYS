@@ -145,7 +145,7 @@ set_target_properties(synapsys_voice_engine PROPERTIES AUTOMOC ON)
 target_include_directories(synapsys_voice_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(synapsys_voice_engine PUBLIC Qt6::Core Qt6::Multimedia)
 if(SYNAPSYS_VOICE)
-    target_link_libraries(synapsys_voice_engine PRIVATE LiveKit::livekit)
+    target_link_libraries(synapsys_voice_engine PRIVATE LiveKit::livekit Sodium::sodium)
     target_compile_definitions(synapsys_voice_engine PUBLIC SYNAPSYS_HAVE_VOICE=1)
     if(LIVEKIT_FFI_VAAPI)
         target_compile_definitions(synapsys_voice_engine PRIVATE SYNAPSYS_LIVEKIT_VAAPI=1)
@@ -353,12 +353,15 @@ set(SYNAPSYS_LICENSE_FILES
 
 if(WIN32)
     install(FILES ${SYNAPSYS_LICENSE_FILES} DESTINATION .)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/ DESTINATION licenses)
+    set(_synapsys_licenses licenses)
 else()
     install(FILES ${SYNAPSYS_LICENSE_FILES}
             DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME})
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/
-            DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/licenses)
+    set(_synapsys_licenses ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/licenses)
+endif()
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/LICENSES/ DESTINATION ${_synapsys_licenses})
+if(SYNAPSYS_VOICE)
+    livekit_install_notices(SynapSYS_Client ${_synapsys_licenses}/livekit-ffi)
 endif()
 
 # ---------------------------------------------------------------------------

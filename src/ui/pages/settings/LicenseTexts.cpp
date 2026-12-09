@@ -33,12 +33,18 @@ Component sounds() {
 }
 
 QVector<Component> thirdParty() {
-    return {
-        { QStringLiteral("Qt 6"), text("label.qtLicense"), { path("LGPL-3.0.txt"), path("GPL-3.0.txt") } },
+    QVector<Component> parts = {
+        { QStringLiteral("Qt 6"), text("label.qtLicense"),
+          { path("LGPL-3.0.txt"), path("GPL-3.0.txt"), path("Qt-third-party.txt") } },
         { text("label.componentFfmpeg"), text("label.ffmpegLicense"), { path("LGPL-2.1.txt") } },
         { QStringLiteral("libsodium"), text("label.sodiumLicense"), { path("libsodium-LICENSE.txt") } },
         { text("label.componentLivekit"), text("label.livekitLicense"), { path("LiveKit-LICENSE.txt") } },
+        { QStringLiteral("Protocol Buffers"), text("label.bsd3License"), { path("protobuf-LICENSE.txt") } },
+        { QStringLiteral("Abseil"), text("label.livekitLicense"), { path("Apache-2.0.txt") } },
+        { QStringLiteral("spdlog, {fmt}"), text("label.mitLicense"), { path("spdlog-LICENSE.txt"), path("fmt-LICENSE.txt") } },
         { text("label.componentWebrtc"), text("label.webrtcLicense"), { path("WebRTC-LICENSE.txt") } },
+        { text("label.componentMesa"), text("label.mitLicense"), { path("Mesa-LICENSE.txt"), path("Apache-2.0.txt") } },
+        { text("label.componentMicrosoft"), text("label.microsoftLicense"), { path("Microsoft-redistributables.txt") } },
         { text("label.componentPipewire"), text("label.mitLicense"), { path("PipeWire-COPYING.txt") } },
         { QStringLiteral("MicroTeX"), text("label.mitLicense"), { path("MicroTeX-LICENSE.txt") } },
         { QStringLiteral("QR Code generator (Nayuki)"), text("label.mitLicense"), { path("qrcodegen-LICENSE.txt") } },
@@ -47,6 +53,11 @@ QVector<Component> thirdParty() {
         { QStringLiteral("IBM Plex Sans"), text("label.plexLicense"), { path("OFL-IBM-Plex.txt") } },
         { text("label.componentUnicode"), text("label.unicodeLicense"), { path("Unicode-3.0.txt") } },
     };
+
+    const QString crates = QStringLiteral("livekit-ffi/CRATES.txt");
+    if (QFile::exists(QStringLiteral(":/licenses/") + crates))
+        parts.insert(4, { text("label.componentCrates"), text("label.cratesLicense"), { crates } });
+    return parts;
 }
 }
 
