@@ -54,7 +54,7 @@ using synapsys::controller::UiController;
 
 namespace {
     /** @brief The smallest the window gets. */
-#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+#if defined(Q_OS_ANDROID)
     constexpr QSize kMinimumWindow(480, 360);
 #else
     constexpr QSize kMinimumWindow(800, 480);

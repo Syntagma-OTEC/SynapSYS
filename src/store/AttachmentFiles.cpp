@@ -24,10 +24,6 @@
 #include <windows.h>
 #endif
 
-#ifdef Q_OS_MACOS
-#include <sys/xattr.h>
-#endif
-
 namespace synapsys::utils {
 
 void AttachmentFiles::markFromInternet(const QString& path) {
@@ -40,13 +36,6 @@ void AttachmentFiles::markFromInternet(const QString& path) {
     DWORD written = 0;
     WriteFile(h, zone, DWORD(sizeof(zone) - 1), &written, nullptr);
     CloseHandle(h);
-#elif defined(Q_OS_MACOS)
-    // The quarantine flag a browser sets: Gatekeeper asks before anything in
-    // it runs. "0081" is "downloaded, not yet approved".
-    const QByteArray value = QStringLiteral("0081;%1;SynapSYS;")
-        .arg(QDateTime::currentSecsSinceEpoch(), 8, 16, QLatin1Char('0')).toLatin1();
-    const QByteArray file = QFile::encodeName(path);
-    setxattr(file.constData(), "com.apple.quarantine", value.constData(), static_cast<size_t>(value.size()), 0, 0);
 #else
     Q_UNUSED(path)
 #endif

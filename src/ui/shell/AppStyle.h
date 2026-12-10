@@ -13,7 +13,7 @@ namespace synapsys::ui {
     /** @brief Hands out the app's stroke icons (see Icons.h) for Qt's standard ones. */
     class AppStyle : public QProxyStyle {
     public:
-        /** @brief Wraps the platform's default style. */
+        /** @brief Wraps Fusion on every platform: the style sheet is written for it, the native styles ignore parts of it. */
         AppStyle();
 
         /** @brief Dialog button boxes without icons; the rest as the base style says. */

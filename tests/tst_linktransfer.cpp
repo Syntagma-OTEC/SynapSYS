@@ -551,7 +551,7 @@ private slots:
         const QByteArray tag = LinkTransfer::deviceTag(mac, sid, kDevice, QStringLiteral("linux"));
         QCOMPARE(tag.size(), 32);
         QCOMPARE(LinkTransfer::deviceTag(mac, sid, kDevice, QStringLiteral("linux")), tag);
-        QVERIFY(LinkTransfer::deviceTag(mac, sid, kDevice, QStringLiteral("macos")) != tag);
+        QVERIFY(LinkTransfer::deviceTag(mac, sid, kDevice, QStringLiteral("windows")) != tag);
         QVERIFY(LinkTransfer::deviceTag(mac, sid, QString(32, QLatin1Char('b')), QStringLiteral("linux")) != tag);
         QVERIFY(LinkTransfer::deviceTag(LinkTransfer::macKey(randomBytes(32)), sid, kDevice, QStringLiteral("linux")) != tag);
 

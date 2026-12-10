@@ -16,7 +16,7 @@ get_filename_component(_out "${_notices}" DIRECTORY)
 
 file(GLOB_RECURSE _files RELATIVE "${CPACK_TEMPORARY_INSTALL_DIRECTORY}"
      "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.so" "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.so.*"
-     "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.dll" "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.dylib")
+     "${CPACK_TEMPORARY_INSTALL_DIRECTORY}/*.dll")
 list(SORT _files CASE INSENSITIVE)
 set(_bundled "Libraries and plugins in this package, and the section of THIRD_PARTY_LICENSES.md for each:\n")
 set(_missing "")

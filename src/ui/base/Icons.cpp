@@ -76,7 +76,7 @@ namespace {
 }
 
 QString iconPath(QStringView name) {
-    return isIconName(name) ? QStringLiteral(":/icons/assets/icons/") + name + QStringLiteral(".svg") : QString();
+    return isIconName(name) ? QStringLiteral(":/icons/assets/icons/%1.svg").arg(name) : QString();
 }
 
 bool hasIcon(QStringView name) {

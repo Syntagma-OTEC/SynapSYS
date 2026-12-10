@@ -110,7 +110,7 @@ public:
     /** @return The new device's words (NewDevice, from Waiting on); empty otherwise. */
     QStringList words() const { return words_; }
 
-    /** @return The new device's platform, as it said ("linux", "windows", "macos", "other"); OldDevice, from Confirm on. */
+    /** @return The new device's platform, as it said ("linux", "windows", "other"); OldDevice, from Confirm on. */
     QString peerPlatform() const { return peerPlatform_; }
 
     /** @return The other device's id, once paired. */

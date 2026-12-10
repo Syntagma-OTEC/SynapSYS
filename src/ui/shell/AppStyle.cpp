@@ -12,7 +12,7 @@
 namespace synapsys::ui {
 
 AppStyle::AppStyle()
-    : QProxyStyle()
+    : QProxyStyle(QStringLiteral("Fusion"))
 {
 }
 

@@ -10,7 +10,7 @@
 
 namespace synapsys::ui {
 
-    /** @brief @p platform: "linux", "windows", "macos", "other", or empty. */
+    /** @brief @p platform: "linux", "windows", "other", or empty. */
     QString platformLabel(const QString& platform);
 
     /** @brief @p name: The device's name; may be empty. @p platform: What it runs on; may be empty. */

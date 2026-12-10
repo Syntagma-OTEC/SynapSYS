@@ -29,10 +29,6 @@ bool runsWhenOpened(const QString& fileName) {
         QStringLiteral("py"), QStringLiteral("pyw"), QStringLiteral("jar"),
         // Linux.
         QStringLiteral("desktop"), QStringLiteral("sh"), QStringLiteral("appimage"),
-        // macOS: commands, installers, disk images, workflows, shortcuts.
-        QStringLiteral("command"), QStringLiteral("tool"), QStringLiteral("terminal"), QStringLiteral("app"),
-        QStringLiteral("pkg"), QStringLiteral("mpkg"), QStringLiteral("dmg"), QStringLiteral("workflow"),
-        QStringLiteral("fileloc"), QStringLiteral("webloc"), QStringLiteral("inetloc"),
     };
 
     // Trailing dots and spaces are left out first, as Windows leaves them

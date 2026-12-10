@@ -70,8 +70,8 @@ namespace synapsys::utils {
          * @brief Marks a saved file as come from the internet, as a browser marks a download.
          *
          * On Windows the Zone.Identifier stream, so the system asks before
-         * running it and opens a document from it in protected view; on macOS
-         * the quarantine flag. Nothing to do elsewhere, nothing lost if it fails.
+         * running it and opens a document from it in protected view. Nothing to
+         * do elsewhere, nothing lost if it fails.
          *
          * @param path The file saved.
          */

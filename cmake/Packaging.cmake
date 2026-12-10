@@ -7,7 +7,6 @@ Included from the top-level CMakeLists.txt.
   Windows -> NSIS installer (.exe) + a plain .zip
   Linux   -> a .tar.gz with install.sh / uninstall.sh, everywhere; and a
              .deb when built on Debian or Ubuntu
-  macOS   -> .dmg
 
 Build a package with:
   cpack --preset linux-release
@@ -57,8 +56,6 @@ if(WIN32)
     else()
         message(STATUS "No ${_synapsys_win_icon}: installer will use the default NSIS icon.")
     endif()
-elseif(APPLE)
-    set(CPACK_GENERATOR "DragNDrop")
 else()
     # The archive is named for what it runs on: a build against glibc does
     # not start on musl (Alpine), nor an x86_64 build on ARM.

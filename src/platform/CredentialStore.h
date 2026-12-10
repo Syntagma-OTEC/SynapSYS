@@ -5,8 +5,8 @@
  *
  * On Linux this is the Secret Service (GNOME Keyring, KWallet's compatibility
  * layer) over D-Bus; on Windows it is DPAPI, which ties the blob to the user
- * account. Where neither exists (a Linux build without QtDBus, a macOS build)
- * nothing is kept at all: a remembered login in the plain settings file would
+ * account. Where neither exists (a Linux build without QtDBus) nothing is
+ * kept at all: a remembered login in the plain settings file would
  * be a resume token and the key to the DM vault, for anyone who can read the
  * file.
  * store() refuses, load() finds nothing, and hasBackend() lets the login page

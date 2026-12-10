@@ -11,7 +11,6 @@ namespace synapsys::ui {
 
         if (platform == QLatin1String("linux"))   return tr("label.platformLinux");
         if (platform == QLatin1String("windows")) return tr("label.platformWindows");
-        if (platform == QLatin1String("macos"))   return tr("label.platformMacos");
         return tr("label.platformOther");
     }
 
@@ -20,7 +19,7 @@ namespace synapsys::ui {
         if (!cleaned.isEmpty()) return cleaned;
 
         // Nameless: by what it runs on, when that is known.
-        if (platform == QLatin1String("linux") || platform == QLatin1String("windows") || platform == QLatin1String("macos"))
+        if (platform == QLatin1String("linux") || platform == QLatin1String("windows"))
             return QCoreApplication::translate("DeviceLabels", "label.unnamedDevice").arg(platformLabel(platform));
         return QCoreApplication::translate("DeviceLabels", "label.unnamedDeviceOther");
     }

@@ -55,7 +55,7 @@ public:
     struct Device {
         QString deviceId;        ///< 32 lower-case hex digits.
         QString name;            ///< What the user calls it; may be empty (show a generic label then).
-        QString platform;        ///< "linux", "windows", "macos", "other", or empty when this device does not know.
+        QString platform;        ///< "linux", "windows", "other", or empty when this device does not know.
         qint64 lastActiveMs = 0; ///< When the server last saw it, ms since the epoch; 0 when not known.
         bool thisDevice = false; ///< The device this runs on ("This device" pill; it cannot be removed here).
     };

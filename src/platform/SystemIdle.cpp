@@ -2,8 +2,6 @@
 
 #if defined(Q_OS_WIN)
 #include <windows.h>
-#elif defined(Q_OS_MACOS)
-#include <ApplicationServices/ApplicationServices.h>
 #elif defined(SYNAPSYS_HAVE_QTDBUS)
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -12,7 +10,7 @@
 
 namespace synapsys::utils {
 
-#if defined(SYNAPSYS_HAVE_QTDBUS) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+#if defined(SYNAPSYS_HAVE_QTDBUS) && !defined(Q_OS_WIN)
 namespace {
     /** @brief Which desktop interface answered, so the others are not asked every time. */
     enum class Source { Unknown, Mutter, ScreenSaver, None };
@@ -39,10 +37,6 @@ qint64 systemIdleMs() {
 
     // Both wrap at the same 49.7 days, so their difference is right across a wrap.
     return static_cast<qint64>(static_cast<DWORD>(GetTickCount() - info.dwTime));
-#elif defined(Q_OS_MACOS)
-    const double seconds = CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState,
-                                                                  kCGAnyInputEventType);
-    return seconds >= 0 ? static_cast<qint64>(seconds * 1000.0) : -1;
 #elif defined(SYNAPSYS_HAVE_QTDBUS)
     static Source source = Source::Unknown;
 

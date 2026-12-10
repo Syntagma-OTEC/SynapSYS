@@ -4,6 +4,11 @@ project(SynapSYS_Client
         LANGUAGES CXX
 )
 
+# Linux and Windows only.
+if(APPLE)
+    message(FATAL_ERROR "SynapSYS does not support macOS.")
+endif()
+
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 # ---------------------------------------------------------------------------
 # Build type
@@ -85,7 +90,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent
 # over D-Bus on Linux, DPAPI on Windows. Optional on Linux so a build without
 # D-Bus still works; CredentialStore then keeps nothing, and "remember me" is
 # not offered.
-if(UNIX AND NOT APPLE)
+if(UNIX)
     find_package(Qt6 COMPONENTS DBus)
 endif()
 find_package(Sodium REQUIRED)
@@ -121,7 +126,7 @@ add_library(synapsys_voice_engine STATIC ${VOICE_ENGINE_SOURCES})
 # On X11, windows are listed from the window manager (src/voice/capture/x11/X11Windows.cpp: Qt's own list shows
 # panels and desktops, and many windows without their titles) and read through Composite and shared
 # memory (X11WindowGrabber: Qt's capture reads the screen, so a covered window shows what covers it).
-if(UNIX AND NOT APPLE)
+if(UNIX)
     find_package(PkgConfig QUIET)
     if(PkgConfig_FOUND)
         pkg_check_modules(XCB QUIET IMPORTED_TARGET xcb xcb-composite xcb-shm)
@@ -134,7 +139,7 @@ endif()
 
 # A stream's own sound is read from PipeWire (src/voice/engine/livekit/SoundCapture.cpp): one program's,
 # or every program's but this app's. Without it, Go live offers no sound.
-if(SYNAPSYS_VOICE AND UNIX AND NOT APPLE AND PkgConfig_FOUND)
+if(SYNAPSYS_VOICE AND UNIX AND PkgConfig_FOUND)
     pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
     if(PIPEWIRE_FOUND)
         target_link_libraries(synapsys_voice_engine PRIVATE PkgConfig::PIPEWIRE)
@@ -204,10 +209,6 @@ endif()
 if(WIN32)
     target_link_libraries(synapsys_client_core PUBLIC crypt32 ws2_32 advapi32)
 endif()
-# How long the computer has gone untouched, for presence; see SystemIdle.cpp.
-if(APPLE)
-    target_link_libraries(synapsys_client_core PUBLIC "-framework ApplicationServices")
-endif()
 
 qt_add_executable(SynapSYS_Client
         ${CMAKE_CURRENT_SOURCE_DIR}/src/app/main.cpp
@@ -230,7 +231,7 @@ target_link_libraries(SynapSYS_Client PRIVATE synapsys_client_core)
 if(SYNAPSYS_VOICE)
     livekit_deploy_runtime(SynapSYS_Client)
     livekit_install_runtime()
-    if(UNIX AND NOT APPLE)
+    if(UNIX)
         set_property(TARGET SynapSYS_Client APPEND PROPERTY INSTALL_RPATH "$ORIGIN/../lib/${PROJECT_NAME}")
     endif()
 endif()
@@ -284,7 +285,7 @@ add_custom_target(Translations ALL DEPENDS ${QM_FILES})
 add_dependencies(SynapSYS_Client Translations)
 
 # The .qm files are made where a single-configuration generator (Ninja, Make) puts the
-# executable; only a multi-configuration one (Visual Studio, Xcode) puts it in a folder per
+# executable; only a multi-configuration one (Visual Studio) puts it in a folder per
 # configuration, where they are copied. No COMMENT: Ninja folds a POST_BUILD comment into the
 # link step's one status line.
 if(CMAKE_CONFIGURATION_TYPES)

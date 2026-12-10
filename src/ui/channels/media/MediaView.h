@@ -21,6 +21,7 @@
 
 #include "src/model/Message.h"
 #include "src/content/MessageMarkup.h"
+#include "src/ui/media/VideoPlayerDialog.h"
 
 #include <QHash>
 #include <QPointer>
@@ -41,7 +42,6 @@ class MediaDock;
 class MediaTileList;
 class SoundQueue;
 class VideoPlayer;
-class VideoPlayerDialog;
 
 /** @brief A media channel's gallery and viewer. */
 class MediaView : public QWidget {

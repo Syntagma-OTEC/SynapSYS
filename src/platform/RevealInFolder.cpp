@@ -6,7 +6,7 @@
 #include <QProcess>
 #include <QUrl>
 
-#if defined(SYNAPSYS_HAVE_QTDBUS) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+#if defined(SYNAPSYS_HAVE_QTDBUS) && !defined(Q_OS_WIN)
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -22,9 +22,6 @@ void revealInFolder(const QString& path) {
     // One argument, as Explorer wants it: "/select," and the path together.
     if (QProcess::startDetached(QStringLiteral("explorer.exe"),
                                 { QStringLiteral("/select,") + QDir::toNativeSeparators(info.absoluteFilePath()) }))
-        return;
-#elif defined(Q_OS_MACOS)
-    if (QProcess::startDetached(QStringLiteral("open"), { QStringLiteral("-R"), info.absoluteFilePath() }))
         return;
 #elif defined(SYNAPSYS_HAVE_QTDBUS)
     // What every freedesktop file manager answers to: select these, in their folder.

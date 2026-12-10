@@ -21,15 +21,6 @@ namespace {
         return QCoreApplication::translate("ShortcutsSheet", key);
     }
 
-    /** @return A modifier or key as written on the key, the way this platform names it. */
-    QString key(const char* name) {
-#ifdef Q_OS_MACOS
-        if (qstrcmp(name, "key.ctrl") == 0) return QStringLiteral("⌘");
-        if (qstrcmp(name, "key.alt") == 0) return QStringLiteral("⌥");
-#endif
-        return text(name);
-    }
-
     struct Entry {
         const char* what;
         QStringList keys;
@@ -44,7 +35,7 @@ ShortcutsSheet::ShortcutsSheet(QWidget* parent)
     setMinimumWidth(600);
 
 
-    const QString ctrl = key("key.ctrl"), alt = key("key.alt"), shift = key("key.shift"), esc = key("key.esc");
+    const QString ctrl = text("key.ctrl"), alt = text("key.alt"), shift = text("key.shift"), esc = text("key.esc");
     const QString upDown = QStringLiteral("↑ ↓");
 
     // Only what the chat binds today; a row for something not built yet would promise it.
@@ -58,16 +49,16 @@ ShortcutsSheet::ShortcutsSheet(QWidget* parent)
             { "row.nextUnread", { alt, shift, upDown } },
             { "row.search", { ctrl, QStringLiteral("F") } },
             { "row.nthServer", { ctrl, QStringLiteral("1–9") } },
-            { "row.previousServer", { ctrl, key("key.tab") } },
+            { "row.previousServer", { ctrl, text("key.tab") } },
             { "row.closePanel", { esc } } } },
         { "group.reading", {
             { "row.markChannelRead", { esc } },
             { "row.markServerRead", { shift, esc } },
-            { "row.markUnread", { alt, key("key.click") } },
+            { "row.markUnread", { alt, text("key.click") } },
             { "row.saveMessage", { ctrl, QStringLiteral("S") } } } },
         { "group.writing", {
             { "row.editLast", { QStringLiteral("↑") } },
-            { "row.newLine", { shift, key("key.enter") } },
+            { "row.newLine", { shift, text("key.enter") } },
             { "row.cancelReply", { esc } } } },
         { "group.view", {
             { "row.bigger", { ctrl, QStringLiteral("=") } },

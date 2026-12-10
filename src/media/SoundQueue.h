@@ -19,6 +19,7 @@
 #pragma once
 
 #include "src/content/MessageMarkup.h"
+#include "src/ui/media/VideoPlayerDialog.h"
 
 #include <QObject>
 #include <QPointer>
@@ -28,7 +29,6 @@ class QAudioOutput;
 class QIODevice;
 class QMediaPlayer;
 class QWidget;
-class VideoPlayerDialog;
 
 /** @brief Plays a queue of sounds and videos from media channels and messages. */
 class SoundQueue : public QObject {

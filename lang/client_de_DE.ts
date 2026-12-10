@@ -23015,10 +23015,6 @@ Erreicht unter %2</translation>
             <translation>Windows</translation>
         </message>
         <message>
-            <source>label.platformMacos</source>
-            <translation>macOS</translation>
-        </message>
-        <message>
             <source>label.platformOther</source>
             <translation>Anderes System</translation>
         </message>

@@ -344,8 +344,9 @@ private slots:
     void safetyWordsAreDeterministic() {
         // The number's 32 bytes, as identityFingerprint() writes them, and the words they give: pinned, so
         // every version of every client reads the same words for the same number.
-        QString number;
-        for (int i = 0; i < 16; ++i) number += (i ? QStringLiteral(":") : QString()) + QStringLiteral("%1%2").arg(i * 2, 2, 16, QLatin1Char('0')).arg(i * 2 + 1, 2, 16, QLatin1Char('0'));
+        QStringList groups;
+        for (int i = 0; i < 16; ++i) groups << QStringLiteral("%1%2").arg(i * 2, 2, 16, QLatin1Char('0')).arg(i * 2 + 1, 2, 16, QLatin1Char('0'));
+        const QString number = groups.join(QLatin1Char(':'));
         QCOMPARE(contact::safetyNumberBytes(number), QByteArray::fromHex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"));
 
         // Eleven bits a word from the first 88 bits of BLAKE2b-128(label, NUL, the 32 bytes).

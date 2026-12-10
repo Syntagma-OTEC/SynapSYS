@@ -64,15 +64,12 @@ QString DeviceIdentity::currentPlatform() {
     const QString kernel = QSysInfo::kernelType();
 
     if (os == QLatin1String("windows") || kernel == QLatin1String("winnt")) return QStringLiteral("windows");
-    if (os == QLatin1String("macos") || os == QLatin1String("osx") || kernel == QLatin1String("darwin"))
-        return QStringLiteral("macos");
     if (kernel == QLatin1String("linux")) return QStringLiteral("linux");
     return QStringLiteral("other");
 }
 
 bool DeviceIdentity::isPlatform(const QString& platform) {
-    return platform == QLatin1String("linux") || platform == QLatin1String("windows")
-        || platform == QLatin1String("macos") || platform == QLatin1String("other");
+    return platform == QLatin1String("linux") || platform == QLatin1String("windows") || platform == QLatin1String("other");
 }
 
 QString DeviceIdentity::cleanName(const QString& name) {

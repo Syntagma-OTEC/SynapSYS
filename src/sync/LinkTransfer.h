@@ -206,7 +206,7 @@ namespace synapsys::network {
             /**
              * @brief The platforms of the account's devices, by id, sent with their names.
              *
-             * Call before the first next(). Only "linux", "windows", "macos" and "other" go.
+             * Call before the first next(). Only "linux", "windows" and "other" go.
              */
             void setDevicePlatforms(const QMap<QString, QString>& platforms) { devicePlatforms_ = platforms; }
 

@@ -38,7 +38,7 @@ namespace synapsys::network {
         struct Device {
             QString deviceId;        ///< 32 lower-case hex digits, deviceIdFor(signPublicKey).
             QString name;            ///< What the user calls this device; may be empty.
-            QString platform;        ///< "linux", "windows", "macos" or "other".
+            QString platform;        ///< "linux", "windows" or "other".
             QByteArray signPublicKey; ///< The device's own Ed25519 public key, 32 bytes.
             QByteArray signSecretKey; ///< Its secret half, 64 bytes; never leaves this device.
 
@@ -94,7 +94,7 @@ namespace synapsys::network {
         /** @brief Deletes the device file (Start over, or a removed device erasing its material). */
         static void remove(const QString& accountId);
 
-        /** @brief The platform this build runs on, from QSysInfo. @return "linux", "windows", "macos" or "other". */
+        /** @brief The platform this build runs on, from QSysInfo. @return "linux", "windows" or "other". */
         static QString currentPlatform();
 
         /**

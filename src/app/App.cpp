@@ -5,10 +5,12 @@
 #include "src/ui/shell/RoundedPopups.h"
 
 #include "src/theme/DisplayPrefs.h"
+#include "src/theme/Typography.h"
 #include "src/platform/AppPaths.h"
 #include "src/platform/SingleInstance.h"
 
 #include <QIcon>
+#include <QScreen>
 #include <QProcess>
 #include <QThreadPool>
 #include <QLockFile>
@@ -151,8 +153,10 @@ void App::initializeUiFont(const QString& fontPath) {
     } else {
         QStringList families = QFontDatabase::applicationFontFamilies(fontId);
         if (!families.isEmpty()) {
+            // The Body role's pixels in points, through the screen's DPI: the same size as the pixel roles at any DPI.
+            const qreal bodyPx = synapsys::theme::textStyle(synapsys::theme::Text::Body).px * synapsys::theme::DisplayPrefs::instance().textScale() / 100.0;
             QFont appFont(families.at(0));
-            appFont.setPointSizeF(kBaseFontPoints * synapsys::theme::DisplayPrefs::instance().textScale() / 100.0);
+            appFont.setPointSizeF(bodyPx * 72.0 / primaryScreen()->logicalDotsPerInchY());
             setFont(appFont);
         }
     }

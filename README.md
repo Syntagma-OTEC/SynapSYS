@@ -64,6 +64,7 @@ cmake --preset linux-release && cmake --build --preset linux-release
 ```
 
 Requires Qt 6, libsodium and CMake 3.21+. On Windows, the MSVC build has calls and the MSYS2 build does not; see docs/BUILD.md.
+SynapSYS runs on Linux and Windows; macOS is not supported.
 
 ## Tests
 

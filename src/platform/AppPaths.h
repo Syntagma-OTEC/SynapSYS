@@ -15,7 +15,7 @@
  * keys onto infrastructure they do not control, silently, as a side effect of
  * signing in at work. AppLocalDataLocation stays on the machine.
  *
- * On Linux and macOS the two resolve to the same directory, so this changes
+ * On Linux the two resolve to the same directory, so this changes
  * nothing there.
  */
 

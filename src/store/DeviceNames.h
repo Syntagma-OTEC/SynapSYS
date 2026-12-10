@@ -25,7 +25,7 @@ namespace synapsys::network {
         /** @brief What is known of one device. */
         struct Entry {
             QString name;      ///< As cleaned by DeviceIdentity::cleanName(); may be empty.
-            QString platform;  ///< "linux", "windows", "macos", "other", or empty when not known.
+            QString platform;  ///< "linux", "windows", "other", or empty when not known.
         };
 
         /** @brief Most entries kept. */

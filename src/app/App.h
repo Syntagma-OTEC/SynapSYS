@@ -50,7 +50,4 @@ private:
 
     /** @brief Loads the bundled interface font and makes it the default. */
     void initializeUiFont(const QString& fontPath);
-
-    /** @brief The app font's size at 100 % text, in points. */
-    static constexpr int kBaseFontPoints = 12;
 };

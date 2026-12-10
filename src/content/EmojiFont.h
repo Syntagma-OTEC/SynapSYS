@@ -16,8 +16,6 @@ namespace EmojiFont {
     inline QString familyName() {
 #if defined(Q_OS_WIN)
         return QStringLiteral("Segoe UI Emoji");
-#elif defined(Q_OS_MACOS)
-        return QStringLiteral("Apple Color Emoji");
 #else
         return QStringLiteral("Noto Color Emoji");
 #endif
