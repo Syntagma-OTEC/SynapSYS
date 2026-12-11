@@ -11,7 +11,7 @@ for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\
 call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >NUL || exit /b 1
 if not defined LIBCLANG_PATH set "LIBCLANG_PATH=%VCINSTALLDIR%Tools\Llvm\x64\bin"
 
-cmake --preset windows-msvc-release -DSYNAPSYS_BUILD_TESTS=ON || exit /b 1
+cmake --preset windows-msvc-release -DSYNAPSYS_BUILD_TESTS=ON -DENABLE_LTO=OFF || exit /b 1
 cmake --build --preset windows-msvc-release || exit /b 1
 cmake --build --preset windows-msvc-release --target windeployqt || exit /b 1
 
