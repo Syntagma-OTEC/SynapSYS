@@ -1,8 +1,19 @@
 #include "utils/utils.h"
 
+#include <stdexcept>
+
 const std::locale& microtex::defaultLocale() {
 #if !defined(__WIN32__)
-  static const std::locale locale("en_US.UTF-8");
+  // A system without en_US.UTF-8 would throw here and leave every sub- or superscript as code.
+  static const std::locale locale = [] {
+    for (const char* name : {"en_US.UTF-8", "C.UTF-8", ""}) {
+      try {
+        return std::locale(name);
+      } catch (const std::runtime_error&) {
+      }
+    }
+    return std::locale::classic();
+  }();
 #else
   static const std::locale locale("C");
 #endif

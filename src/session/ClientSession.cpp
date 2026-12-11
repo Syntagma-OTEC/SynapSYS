@@ -210,10 +210,6 @@ void ClientSession::setPendingOutgoingDmMode(const QString& peerUserId, bool eph
     pendingOutgoingDmMode_[peerUserId] = ephemeral;
 }
 
-bool ClientSession::takePendingOutgoingDmMode(const QString& peerUserId) {
-    return pendingOutgoingDmMode_.take(peerUserId);
-}
-
 void ClientSession::clearPendingOutgoingDmMode(const QString& peerUserId) {
     pendingOutgoingDmMode_.remove(peerUserId);
 }

@@ -252,18 +252,18 @@ private slots:
         QCOMPARE(k.key, home.pub);
 
         // A server this one does not know: the host's word, only when vouched for and matching the fingerprint.
-        ServerEntry far;
-        far.fp = farFp;
-        far.serverKey = author.pub;
-        far.viaHost = true;
-        k = keyForServer(farFp, ownFp, host.pub, linked, { far });
+        ServerEntry distant;
+        distant.fp = farFp;
+        distant.serverKey = author.pub;
+        distant.viaHost = true;
+        k = keyForServer(farFp, ownFp, host.pub, linked, { distant });
         QCOMPARE(k.source, KeySource::ViaHost);
         QCOMPARE(k.key, author.pub);
-        far.viaHost = false;
-        QCOMPARE(keyForServer(farFp, ownFp, host.pub, linked, { far }).source, KeySource::Unknown);
-        far.viaHost = true;
-        far.serverKey = home.pub;   // a key whose fingerprint is another's
-        QCOMPARE(keyForServer(farFp, ownFp, host.pub, linked, { far }).source, KeySource::Unknown);
+        distant.viaHost = false;
+        QCOMPARE(keyForServer(farFp, ownFp, host.pub, linked, { distant }).source, KeySource::Unknown);
+        distant.viaHost = true;
+        distant.serverKey = home.pub;   // a key whose fingerprint is another's
+        QCOMPARE(keyForServer(farFp, ownFp, host.pub, linked, { distant }).source, KeySource::Unknown);
         QCOMPARE(keyForServer(farFp, ownFp, host.pub, linked, {}).source, KeySource::Unknown);
     }
 
@@ -519,8 +519,8 @@ private slots:
     void reviewController() {
         const Keys own = fromSeed(kHomeSeed), author = fromSeed(kAuthorSeed);
         const Keys older = fromSeed("606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f");
-        const Keys far = fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
-        const QString ownFp = fpOf(own.pub), farFp = fpOf(far.pub);
+        const Keys distant = fromSeed("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+        const QString ownFp = fpOf(own.pub), farFp = fpOf(distant.pub);
         synapsys::controller::HubController hubs;
         QVector<QPair<Magic, QJsonObject>> sent;
         hubs.setSender([&](Magic magic, const QJsonObject& body) { sent.append({ magic, body }); return true; });
@@ -566,7 +566,7 @@ private slots:
         const Card newer = makeCard(own, own.pub, hub, author.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString(), kIssued);
         const Card old = makeCard(own, own.pub, hub, older.pub, ownFp, QStringLiteral("42"), QStringLiteral("kestrel"), QString(), QString(), kIssued - 5000);
         // 5: a server only the host knows, whose reported key is another's: its people never verify, no key shown.
-        const Card farCard = makeCard(far, own.pub, hub, far.pub, farFp, QStringLiteral("7"), QStringLiteral("ari"), QString(), QString());
+        const Card farCard = makeCard(distant, own.pub, hub, distant.pub, farFp, QStringLiteral("7"), QStringLiteral("ari"), QString(), QString());
         hubs.onFrame(Magic::HubMembersResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "total", 2 },
             { "servers", QJsonArray{ QJsonObject{ { "fp", farFp }, { "alias", "Syntagma" }, { "serverKey", QString::fromLatin1(own.pub.toBase64()) },
                                                   { "viaHost", true }, { "iconHash", QString(64, QLatin1Char('c')) } } } },
@@ -574,7 +574,7 @@ private slots:
         hubs.onFrame(Magic::HubHistoryResponse, QJsonObject{ { "status", "success" }, { "hostFp", "" }, { "hub", hub }, { "channel", kChannel },
             { "more", false }, { "cards", QJsonArray{ cardJson(old), cardJson(farCard) } },
             { "posts", QJsonArray{ postJson(1, older, QStringLiteral("by the old key")), postJson(2, author, QStringLiteral("by the new key")),
-                                   postJson(3, far, QStringLiteral("from far"), farFp, far.pub, QStringLiteral("7")) } } });
+                                   postJson(3, distant, QStringLiteral("from distant"), farFp, distant.pub, QStringLiteral("7")) } } });
         QCOMPARE(hubs.checkOf(1), Check::Valid);
         QCOMPARE(hubs.checkOf(2), Check::Valid);
         QVERIFY(hubs.checkOf(3) != Check::Valid);

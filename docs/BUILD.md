@@ -21,10 +21,12 @@ List them any time with `cmake --list-presets`.
 - A C++17 compiler: GCC or Clang, on glibc or musl, with libstdc++ or libc++
 - Qt 6.8 or newer: Core, Gui, Network, Widgets, Svg, Concurrent, Multimedia,
   MultimediaWidgets and LinguistTools; DBus optionally (see below)
-- libsodium
-- For voice (`SYNAPSYS_VOICE`, on by default): Rust's `cargo` (https://rustup.rs),
-  git, `protoc` and libclang (Debian/Ubuntu `protobuf-compiler libclang-dev`,
-  Arch `protobuf clang`, Fedora `protobuf-compiler clang-devel`). The build downloads the LiveKit C++ SDK and libwebrtc, both checked
+- libsodium 1.0.19 or newer
+- For voice (`SYNAPSYS_VOICE`, on by default): Rust 1.86 or newer with `cargo`
+  (https://rustup.rs), git, `protoc`, libclang and clang 21 or newer, which
+  LiveKit's libwebrtc is built for (Debian/Ubuntu `protobuf-compiler
+  libclang-dev` and clang 21 from https://apt.llvm.org, Arch `protobuf clang`,
+  Fedora `protobuf-compiler clang clang-devel`). The build downloads the LiveKit C++ SDK and libwebrtc, both checked
   against known hashes, and builds the SDK's FFI library from source with
   `cmake/livekit-ffi-cbr.patch`, so voice goes out at a constant bitrate
   (about 3 minutes, once). `-DLIVEKIT_FFI_LIB=<file>` uses one built that way
@@ -48,7 +50,16 @@ settings file instead, saying so on the log.
 ```bash
 sudo apt install cmake ninja-build qt6-base-dev qt6-svg-dev qt6-tools-dev \
                   qt6-l10n-tools qt6-image-formats-plugins qt6-multimedia-dev \
-                  qt6-wayland libsodium-dev
+                  qt6-wayland
+```
+
+Their libsodium is 1.0.18, older than the 1.0.19 the client needs, so build
+it from its release (`packaging/linux/Dockerfile.release` does the same):
+
+```bash
+curl -LO https://download.libsodium.org/libsodium/releases/libsodium-1.0.22.tar.gz
+tar -xzf libsodium-1.0.22.tar.gz && cd libsodium-1.0.22
+./configure && make && sudo make install
 ```
 
 **Arch / Arch-based (pacman)**
@@ -163,6 +174,9 @@ musl gives each thread a 128 KiB stack where glibc gives 8 MiB, which is
 small for image decoding, math layout and Qt's own thread pools. The client
 links with `-z stack-size=8388608`, which musl honours for every thread and
 glibc ignores, so threads get the same 8 MiB on both.
+
+With GCC on Alpine, Release builds go without LTO: GCC cannot inline the
+checked wrappers of Alpine's fortify headers in a link-time optimized link.
 
 A binary built against glibc does not run on musl, nor the other way round,
 which is why the package name says which one it is for (see below).

@@ -152,8 +152,8 @@ private slots:
         const int naming = l.rowOf("1").height();
         const int plain = l.rowOf("2").height();
 
-        // A name as long as a line and more: the message that shows it wraps, the other does not change.
-        l.model.context()->setUserNames({ {10, QString(40, QLatin1Char('w')) + QLatin1Char(' ') + QString(80, QLatin1Char('w'))}, {20, "bob"} });
+        // A name longer than a line in any font: the message that shows it wraps, the other does not change.
+        l.model.context()->setUserNames({ {10, QStringLiteral("wwwwwwwwww ").repeated(40)}, {20, "bob"} });
         QVERIFY(l.rowOf("1").height() > naming);
         QCOMPARE(l.rowOf("2").height(), plain);
     }

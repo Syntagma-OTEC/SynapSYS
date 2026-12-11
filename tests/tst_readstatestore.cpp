@@ -80,9 +80,11 @@ private slots:
         QCOMPARE(again.lastRead(QStringLiteral("7")), QStringLiteral("900"));
         QCOMPARE(again.lastRead(QStringLiteral("8")), QStringLiteral("12"));
 
+#ifndef Q_OS_WIN
         const QFile::Permissions perms = QFile::permissions(path());
         QVERIFY(perms & QFile::ReadOwner);
         QVERIFY(!(perms & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteGroup | QFile::WriteOther)));
+#endif
     }
 
     void anotherAccountSharesNothing() {

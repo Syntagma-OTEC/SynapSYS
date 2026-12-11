@@ -361,7 +361,8 @@ private slots:
 
         // Written elsewhere: notes between lines of "---", a long one cut at its paragraphs.
         const QString para(3000, QLatin1Char('p'));
-        const md::Read plain = md::read(QStringLiteral("\xFEFFone\r\n---\r\n\r\n%1\n\n%1\n---\n\n").arg(para).toUtf8());
+        // The byte order mark as a QChar: MSVC refuses \xFEFF in a string literal.
+        const md::Read plain = md::read((QChar(0xFEFF) + QStringLiteral("one\r\n---\r\n\r\n%1\n\n%1\n---\n\n").arg(para)).toUtf8());
         QVERIFY(plain.title.isEmpty());
         QCOMPARE(plain.notes.size(), 3);
         QCOMPARE(plain.notes.at(0).text, QStringLiteral("one"));

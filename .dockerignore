@@ -1,0 +1,11 @@
+# What packaging/linux/Dockerfile.release builds from: the source, without builds, local settings or release output.
+.git
+.github
+.idea
+build
+cmake-build-*
+graphify-out
+dist
+*.patch
+*.rej
+*.orig

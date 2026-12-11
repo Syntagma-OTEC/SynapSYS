@@ -25,8 +25,8 @@ public:
     /** @brief The users list's "Send Direct Message": the conversation if there is one, else a request (a lookup on a linked server). */
     void requestStartDm(const QString& peerKey, const QString& username);
 
-    /** @brief Fetches the peer's bundle and sends a DM request; @p ephemeral asks for no history. */
-    void startDmRequest(const QString& targetUserId, bool ephemeral);
+    /** @brief Fetches the peer's bundle and sends a DM request (history kept). */
+    void startDmRequest(const QString& targetUserId);
 
     /** @brief A friend request to someone here with no conversation: sessions made at once, friendFirstReady() says it may go first (no row). */
     void startFriendRequest(const QString& peerKey, const QByteArray& linkFp = QByteArray());
@@ -40,7 +40,7 @@ public:
     /** @return Whether a request this account sent to @p peerUserId is still out here (not accepted, not canceled). */
     bool outgoingRequestHere(const QString& peerUserId);
 
-    /** @return Whether a request to @p peer on a linked server went with its first message and is not answered yet ("Request sent"). */
+    /** @return Whether a request to @p peer went and is not answered yet ("Request sent"). */
     bool requestOutstanding(const QString& peer);
 
     /** @brief Cancels a request this account sent once the user says so ("Cancel request?"). */
@@ -67,15 +67,9 @@ private:
     friend class DmSessionController;
     friend class DmRemoteLookup;
 
-    /** @brief A request we sent, held until the peer accepts it. */
+    /** @brief A request we sent, its sessions stored at once and itself kept sealed until the peer accepts it. */
     struct Request {
-        /** @brief One device's: the session key, held until the accept confirms, and its signed prekey for the ratchet's first step. */
-        struct Part {
-            QByteArray sessionKey;
-            QByteArray peerSpkPublicKey;
-        };
-
-        /** @brief What a request to a device on a linked server sends with the first message. */
+        /** @brief What a request to one device sends, with the first message if one waits. */
         struct RemotePart {
             QByteArray ephemeralPublicKey;
             qint64 spkKeyId = 0;
@@ -83,18 +77,18 @@ private:
             qint64 opkKeyId = 0;
         };
 
-        QHash<QString, Part> parts;             ///< One per device of the person that was asked, by device id.
-        bool ephemeral = false;                 ///< Whether we asked for no history.
-        bool remote = false;                    ///< Sessions stored at once (a linked server's person, a friend request).
         bool firstSent = false;                 ///< Its requests went, with the first message.
         QHash<QString, RemotePart> remoteParts; ///< By device id, until the first message goes.
         bool quiet = false;                     ///< A friend request's: no row while it waits.
     };
 
     /** @brief A new conversation's verified bundle: the person is asked once per device of theirs. */
-    void sendRequest(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified, bool ephemeral);
+    void sendRequest(const dmwire::Bundle& bundle, const network::DmHandshakeService::VerifiedBundle& verified);
 
-    /** @brief The peer accepted: the sessions with every device asked are kept. */
+    /** @brief Sends @p out's device requests with @p first (may be empty) and keeps it as sent; false when not every one went. */
+    bool sendRequests(const QString& peer, Request& out, const QJsonObject& first);
+
+    /** @brief The peer accepted: the conversation is agreed. */
     void onAccepted(const QString& fromUserId);
 
     /** @brief The peer declined, or one device of theirs could not answer ("KEYS"). */
@@ -103,14 +97,8 @@ private:
     /** @brief Another own device's request was accepted: the conversation starts here (plexuspeople::acceptWithoutRequestHere). */
     void adoptAcceptElsewhere(const QString& peer);
 
-    /** @brief Drops a request this account sent, on this device only: keys zeroed, stores, row. */
+    /** @brief Drops a request this account sent, on this device only: memory, stores, row. */
     void dropOutgoingRequest(const QString& peerUserId);
-
-    /** @brief Forgets the request out to @p peerUserId held in memory, its keys zeroed. */
-    void wipe(const QString& peerUserId);
-
-    /** @brief Forgets every request held in memory, keys zeroed (logout). */
-    void clear();
 
     /** @brief A found lookup: the person's keys checked and pinned, sessions with their devices made. */
     void setUpRemote(const dmwire::Bundle& bundle, bool quiet = false);

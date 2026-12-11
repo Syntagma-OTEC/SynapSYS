@@ -8,6 +8,8 @@
  * runs (a vector pins them).
  */
 
+#include <future>
+
 #include <QtTest>
 #include <sodium.h>
 
@@ -455,8 +457,12 @@ private slots:
         QVERIFY(running.listen());
         QStringList got;
         connect(&running, &SingleInstance::linkReceived, this, [&got](const QString& l) { got << l; });
-        QVERIFY(SingleInstance::handOver({ QStringLiteral("-style"), QStringLiteral("synapsys://chat.example.org/u/robin#0.1") }));
+        // Handed over from another thread, as from another process: a named pipe's writer waits for its reader.
+        auto handed = std::async(std::launch::async, [] {
+            return SingleInstance::handOver({ QStringLiteral("-style"), QStringLiteral("synapsys://chat.example.org/u/robin#0.1") });
+        });
         QVERIFY(QTest::qWaitFor([&] { return !got.isEmpty(); }, 3000));
+        QVERIFY(handed.get());
         QCOMPARE(got, QStringList{ QStringLiteral("synapsys://chat.example.org/u/robin#0.1") });
     }
 };

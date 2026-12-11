@@ -473,7 +473,7 @@ void FirstContactController::finishMatched(const PendingLink& pending, const QSt
         if (!ready() || session_->dmAccountId() != account) return;
         if (!remote) {
             if (!sessions_->trust().pinVerified(peerKey, dhPublicKey, signPublicKey, QStringLiteral("link"))) return;
-            sessions_->outgoing().startDmRequest(peerKey, false);
+            sessions_->outgoing().startDmRequest(peerKey);
             return;
         }
 

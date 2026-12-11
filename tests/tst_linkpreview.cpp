@@ -83,8 +83,8 @@ private slots:
         QCOMPARE(LinkPreviewFetcher::parse(late, page, nullptr).title, QStringLiteral("Head title"));
 
         // Nor is anything past the first bytes.
-        const QByteArray far = QByteArray(LinkPreviewFetcher::kMaxParseBytes + 10, ' ') + "<title>Far title</title>";
-        QVERIFY(LinkPreviewFetcher::parse(far, page, nullptr).title.isEmpty());
+        const QByteArray oversized = QByteArray(LinkPreviewFetcher::kMaxParseBytes + 10, ' ') + "<title>Far title</title>";
+        QVERIFY(LinkPreviewFetcher::parse(oversized, page, nullptr).title.isEmpty());
 
         // Openers that never close, in the most a page may be, cost next to nothing.
         QElapsedTimer clock;

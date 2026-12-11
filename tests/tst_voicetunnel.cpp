@@ -23,23 +23,52 @@ namespace {
     // A throwaway self-signed certificate for this test only.
     const char* kCertificate =
     "-----BEGIN CERTIFICATE-----\n"
-    "MIIBkDCCATWgAwIBAgIULVMISG9Zk4jf6kT/I6Ntj/qR6AcwCgYIKoZIzj0EAwIw\n"
-    "HDEaMBgGA1UEAwwRdm9pY2UtdHVubmVsLXRlc3QwIBcNMjYxMDI5MDgzNjI2WhgP\n"
-    "MjEyNjEwMDUwODM2MjZaMBwxGjAYBgNVBAMMEXZvaWNlLXR1bm5lbC10ZXN0MFkw\n"
-    "EwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzz208auZKzFWGRJkwVAEdgiGxOeRHpQ5\n"
-    "oyRTrNxSWBQxcqpVO3kKjDo6KklNoii2kyiTXMaSPDwyaPhFyFc9bKNTMFEwHQYD\n"
-    "VR0OBBYEFDA5IU49zmQuCWiK/FNhV1dGwQISMB8GA1UdIwQYMBaAFDA5IU49zmQu\n"
-    "CWiK/FNhV1dGwQISMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSQAwRgIh\n"
-    "AJhn6POFluAPr3Df7PbtfCc/t9W9dEWxGhwIMZ0f7kKPAiEAnVlApA+7NY0BSYk/\n"
-    "AdKFjuVDRaqE6fbgdmmPpkJGI74=\n"
+    "MIIC+zCCAeOgAwIBAgIUFrug3wYq3rA9jPDk6DKIbR5sCiMwDQYJKoZIhvcNAQEL\n"
+    "BQAwFDESMBAGA1UEAwwJMTI3LjAuMC4xMCAXDTI2MTIxMTEwMzkyM1oYDzIxMjYx\n"
+    "MTE3MTAzOTIzWjAUMRIwEAYDVQQDDAkxMjcuMC4wLjEwggEiMA0GCSqGSIb3DQEB\n"
+    "AQUAA4IBDwAwggEKAoIBAQDV9flKRVTMnUxU4jH/BHAW1TD6ediOr5ygB4WBV1HI\n"
+    "zbdpmHjjg3DLl/MNEX/9bc1bCzn5evFYVbGrOJ+fwOY5R04z94ORd/KeB+uriPaO\n"
+    "XaP+WF9rBz/LpFaYuECH5q251XoH0ixvuJd1On6XfWTSEH60xOif3f4PJfSwG/Hi\n"
+    "nw1jlEZ8AMLOietlnPxrF50oxnrUAeW9CvApiM0cpxIk4XAXdPQFtdXzw+264/1L\n"
+    "UTsxMwy2/v758qudZllOad5R93COMqwtV9OwJUw9qefgv8wP3/gBSuOFVeQMzDT+\n"
+    "ypQDK8jR2eDmpua0oWVXMrUlf+rzyLDcxqI5auV3V/mdAgMBAAGjQzBBMB0GA1Ud\n"
+    "DgQWBBQ3bOYeHDgA92UCNs2Gju2STzHOgDAPBgNVHREECDAGhwR/AAABMA8GA1Ud\n"
+    "EwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAE+xRYvSL+VfBgeFSah0VrLQ\n"
+    "5Hxq9Z6/GLQETdWA6Ef5w9E/+c40AArLsIHLsSeSU3KQzPiNJIrgeLRJZ2REfvy3\n"
+    "+VJ9Z1aQKXKsT4lhprDO6yrkUjOBmlhplKSkCJIPyfh6JsNswTFcsMTFPRKU76vU\n"
+    "1EUNTqHQP8qmDUvU+PFNwj0GpiA3P3Dmiq3NooONXwmy9qUsV1Vq2wKDXzO2v6kx\n"
+    "yIKJgyyucwBGRkCdS9E0FZxVXN+KaBn52KSCXbrw4TSvtqeYJbjlOY9Xn/VzKhUL\n"
+    "Dax8oL07OAA2w94rLTqlZkhLp2I8460YrnnQpfiylrEoyElPE9JepFbKzYRXe+g=\n"
     "-----END CERTIFICATE-----\n";
 
     const char* kKey =
-    "-----BEGIN PRIVATE KEY-----\n"
-    "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgJKGCfZZzYK9ytaCO\n"
-    "pHBFbNX3iTn058ThqMv7E5CZHjGhRANCAATPPbTxq5krMVYZEmTBUAR2CIbE55Ee\n"
-    "lDmjJFOs3FJYFDFyqlU7eQqMOjoqSU2iKLaTKJNcxpI8PDJo+EXIVz1s\n"
-    "-----END PRIVATE KEY-----\n";
+    "-----BEGIN RSA PRIVATE KEY-----\n"
+    "MIIEowIBAAKCAQEA1fX5SkVUzJ1MVOIx/wRwFtUw+nnYjq+coAeFgVdRyM23aZh4\n"
+    "44Nwy5fzDRF//W3NWws5+XrxWFWxqzifn8DmOUdOM/eDkXfyngfrq4j2jl2j/lhf\n"
+    "awc/y6RWmLhAh+atudV6B9Isb7iXdTp+l31k0hB+tMTon93+DyX0sBvx4p8NY5RG\n"
+    "fADCzonrZZz8axedKMZ61AHlvQrwKYjNHKcSJOFwF3T0BbXV88PtuuP9S1E7MTMM\n"
+    "tv7++fKrnWZZTmneUfdwjjKsLVfTsCVMPann4L/MD9/4AUrjhVXkDMw0/sqUAyvI\n"
+    "0dng5qbmtKFlVzK1JX/q88iw3MaiOWrld1f5nQIDAQABAoIBACBWUbwQ6HUYXP4D\n"
+    "Rc0mLY613/YrTjiagBCLsnjO6rRvqwXRnou8ROLwbzKNb4us+bmF49g55ZoVMYoQ\n"
+    "P8fUTrdfeIlQIlltCIUr60l8pM71hiCd2KYDbXfouZHRXydrDNymUBA4irDD9Fgq\n"
+    "ZBGfSQqapZvKmuH2mjxN30Jypsc6PbZB7CvwfTIkh+ELKTKhmubKZfBnOdE7oHON\n"
+    "5zs1AjvumXTVyUZVR97ukabB87E8sambKSaODgbTQoKcLA9RS72SMytkUXnullci\n"
+    "I9RZUO5v266T/WatqYgpPq4la1K5G0vGRj/WOESOCNc5Zlrytwvq1kWYMKR5w91o\n"
+    "9rMIKd0CgYEA/4nXXMAV71BzaGmTbvieyzL6DZ5TiZ58BuKo1d6zPCT/z3/of3ZH\n"
+    "8gN0A7ghZeN5XXhcuvZazXon++VoyyhlsTaOxcMN/wmPIFbuLOcBEw0TOTGbw6DW\n"
+    "1VtS36bYkitVjoo/VZ8lw8R6o33RjT8yW13UWRBOedWwJIHMmbWjKssCgYEA1ljo\n"
+    "S+y/jqZI6O4oQDNCRbZJz22HbkbkQueMIOBVcW+kSSvRdcWc7IovYqY3r5eYhXOn\n"
+    "PC3IISReYowc6hggySPWBryUYlYahT9OQVAQq+TXSxV7IHv6KZCf030HeSjJt3k+\n"
+    "sJqrA3LoEmKdJWOFK8jPduUKw0zO/liQGpk8WDcCgYEA0ErfTS8Vshh1ueo0zwPB\n"
+    "DAjlYixoE4knt8URsiLxHllaWxz7usoDIvZFnrJ8Jr0gtFvj2lHs+ghUhzMcFF09\n"
+    "ZxH9lp3DzttP2yCAzAEQEyNZRAl32iJEe20RRFSPu7Wu650suvIaqlSBUrrAEM4u\n"
+    "keMNr/tmvFC+X0OeLryr37kCgYAtMzppKFeMwUwGspISV7zV7obKExLIEnL4GNPX\n"
+    "6vaZoS1HsNHOwAlDaDBt4RdFE/a5zZWqfw0A0CaHKXy/cK8ZO1FawlGYGwgkqSDb\n"
+    "bQLW/L7ZuoHoa7xpH3JUqrz0s8E1y3+IxlThuU1u8xSoWcAvZ304WTxXys6rnAln\n"
+    "UoEDKQKBgBntvwMhhqUVbHhC5IC3z1u97F1AmP/jxWLDaBkGagRl4h/2mD75QojB\n"
+    "eBKtlFGbF+wvYj1ASjkhuYWJUCI1wcgrClJAAyJhYTUSiuCSRh2ZMkkLy5i4MZCA\n"
+    "aoXgHyu208OymH+9KBXStKaHO68zCld+j3EXVvzaTqBjBUknwY6s\n"
+    "-----END RSA PRIVATE KEY-----\n";
 
     const QByteArray kRequest = "GET /rtc?access_token=t HTTP/1.1\r\nHost: 127.0.0.1:1\r\nUpgrade: websocket\r\n\r\n";
 
@@ -82,7 +111,7 @@ private:
 void TestVoiceTunnel::initTestCase() {
     if (!QSslSocket::supportsSsl()) QSKIP("no TLS backend");
     certificate_ = QSslCertificate(QByteArray(kCertificate));
-    key_ = QSslKey(QByteArray(kKey), QSsl::Ec);
+    key_ = QSslKey(QByteArray(kKey), QSsl::Rsa);
     QVERIFY(!certificate_.isNull());
     QVERIFY(!key_.isNull());
 }

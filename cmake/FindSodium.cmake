@@ -72,9 +72,16 @@ if(WIN32)
     mark_as_advanced(Sodium_RUNTIME_LIBRARY)
 endif()
 
+# The version its header states, for find_package(Sodium <version>).
+if(Sodium_INCLUDE_DIR AND EXISTS "${Sodium_INCLUDE_DIR}/sodium/version.h")
+    file(STRINGS "${Sodium_INCLUDE_DIR}/sodium/version.h" _sodium_version REGEX "define SODIUM_VERSION_STRING ")
+    string(REGEX REPLACE ".*\"([0-9.]+)\".*" "\\1" Sodium_VERSION "${_sodium_version}")
+endif()
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(Sodium
         REQUIRED_VARS Sodium_LIBRARY Sodium_INCLUDE_DIR
+        VERSION_VAR Sodium_VERSION
 )
 
 if(Sodium_FOUND AND NOT TARGET Sodium::sodium)

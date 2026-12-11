@@ -403,9 +403,6 @@ public:
     /** @brief Records the mode of an outgoing request. */
     void setPendingOutgoingDmMode(const QString& peerUserId, bool ephemeral);
 
-    /** @brief Reads and removes the stored mode. @return The mode, or false if none was stored. */
-    bool takePendingOutgoingDmMode(const QString& peerUserId);
-
     /** @brief Forgets an outgoing request's mode. */
     void clearPendingOutgoingDmMode(const QString& peerUserId);
 

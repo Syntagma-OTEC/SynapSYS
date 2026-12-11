@@ -115,10 +115,10 @@ private slots:
         QString error;
         QVERIFY2(fresh.open(server_.port(), &error), qPrintable(error));
 
-        QByteArray small(synapsys::network::SecureRequest::kHeaderSize, '\0');
-        qToBigEndian<quint32>(64u * 1024u, reinterpret_cast<uchar*>(small.data()));
-        small.append(QByteArray(AEAD_NONCE_SIZE, '\0'));
-        fresh.sendRaw(small);
+        QByteArray declared(synapsys::network::SecureRequest::kHeaderSize, '\0');
+        qToBigEndian<quint32>(64u * 1024u, reinterpret_cast<uchar*>(declared.data()));
+        declared.append(QByteArray(AEAD_NONCE_SIZE, '\0'));
+        fresh.sendRaw(declared);
         QVERIFY2(fresh.awaitDisconnect(3000), "a connection not logged in was let declare a frame no login needs");
     }
 

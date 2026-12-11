@@ -10,7 +10,7 @@
 #include <QStandardPaths>
 #include <sodium.h>
 
-#define protected public
+#include "support/StoreSave.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/FirstContactStore.h"
 #include "src/store/GifFavorites.h"
@@ -63,15 +63,15 @@ class TestSealedStores : public QObject {
     }
 
     static void saveAll() {
-        FavouriteChannels::instance().save();
-        MemberNotes::instance().save();
-        NotifySettings::instance().save();
-        SavedMessages::instance().save();
-        FirstContactStore::instance().save();
-        KeyLogStore::instance().save();
-        PlexusPeersStore::instance().save();
-        GifFavorites::instance().save();
-        LocalBlocks::instance().save();
+        synapsys::test::saveStore(FavouriteChannels::instance());
+        synapsys::test::saveStore(MemberNotes::instance());
+        synapsys::test::saveStore(NotifySettings::instance());
+        synapsys::test::saveStore(SavedMessages::instance());
+        synapsys::test::saveStore(FirstContactStore::instance());
+        synapsys::test::saveStore(KeyLogStore::instance());
+        synapsys::test::saveStore(PlexusPeersStore::instance());
+        synapsys::test::saveStore(GifFavorites::instance());
+        synapsys::test::saveStore(LocalBlocks::instance());
     }
 
 private slots:

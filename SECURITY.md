@@ -20,11 +20,25 @@ that matters.
 If you run a server, watch the repository for releases. Nothing phones home to
 tell you an update exists.
 
+## Verifying a release
+
+Every release carries `SHA256SUMS`, the hash of each of its files, and
+`SHA256SUMS.minisig`, a minisign signature over it. A stable release is signed
+with the maintainer's key, which never touches the build service:
+`packaging/minisign.pub`. A nightly is signed with a separate nightly key that
+the build service holds, `packaging/minisign-nightly.pub`; it says only that
+the files came from this project's builds.
+
+```bash
+minisign -Vm SHA256SUMS -p minisign.pub
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
 ## The source is the specification
 
 SynapSYS is AGPL-3.0. Everything claimed below is checkable against the code at
-<https://git.syntagma.site/sashex/SynapSYS-Client> and
-<https://git.syntagma.site/sashex/SynapSYS-Server>, and you are encouraged to
+<https://github.com/Syntagma-OTEC/SynapSYS> and
+<https://github.com/Syntagma-OTEC/SynapSYS-Server>, and you are encouraged to
 check rather than take it on trust. That is most of the reason the project is
 open.
 

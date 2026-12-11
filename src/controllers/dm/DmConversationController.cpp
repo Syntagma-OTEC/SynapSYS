@@ -169,9 +169,8 @@ bool DmConversationController::ensureRow(const QString& peerUserId) {
     const bool ephemeral = dmconv::state(session_->dmAccountId(), peerUserId, session_->dmMasterKey(), &readable).ephemeral();
     if (!readable) return false;
 
-    // A request to a linked server's person still outstanding (here, or on another device of one's own): a request.
-    const bool pending = network::peer::isRemote(peerUserId)
-                         && network::DmSessionStore::pendingFirstExists(session_->dmAccountId(), peerUserId);
+    // A request still outstanding (here, or on another device of one's own): a request.
+    const bool pending = network::DmSessionStore::pendingFirstExists(session_->dmAccountId(), peerUserId);
     onConversationUpsertRequested(peerUserId, dmnames::shown(peerUserId, uiController_->getUsersTreeModel()),
                                   pending ? DmConversationsModel::SessionState::Pending : DmConversationsModel::SessionState::Active,
                                   ephemeral);
@@ -494,10 +493,9 @@ void DmConversationController::refreshDmComposerState() {
     bool sessionExists = dmconv::exists(session_->dmAccountId(), session_->currentDmPeerId(),
                                         QString::number(session_->user().userId()));
 
-    // A request to a linked server's person whose first message went (or, for an address nobody was found at, was
-    // kept here): nothing more until they accept, the same either way.
+    // A request that went (or, for an address nobody was found at, was kept here): nothing more until they accept.
     const bool remote = network::peer::isRemote(peer);
-    if (remote && requestOutstanding_ && requestOutstanding_(peer)) sessionExists = false;
+    if (requestOutstanding_ && requestOutstanding_(peer)) sessionExists = false;
     if (!sessionExists) {
         ui_->inputMessage->setEnabled(false);
         ui_->inputMessage->setPlaceholderText(

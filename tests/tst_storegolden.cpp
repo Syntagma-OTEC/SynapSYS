@@ -11,8 +11,7 @@
 #include <QStandardPaths>
 #include <sodium.h>
 
-#define private public
-#define protected public
+#include "support/StoreSave.h"
 #include "src/store/BlockedUsers.h"
 #include "src/store/FavouriteChannels.h"
 #include "src/store/FirstContactStore.h"
@@ -69,7 +68,8 @@ class TestStoreGolden : public QObject {
         SealedFiles::writeJsonAtomically(path, SealedFiles::seal(key_, QJsonDocument(today).toJson(QJsonDocument::Compact)));
         store.open(kAccount, key_);
         QVERIFY(store.isOpen());
-        store.save();
+        if constexpr (std::is_base_of_v<SealedAccountStore, Store>) synapsys::test::saveStore(store);
+        else store.save();
         const QByteArray saved = SealedFiles::open(key_, SealedFiles::readJson(path));
         QCOMPARE(QString::fromUtf8(saved), QString::fromUtf8(QJsonDocument(today).toJson(QJsonDocument::Compact)));
         store.close();
@@ -155,7 +155,9 @@ private slots:
             QFile f(path);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QCOMPARE(f.readAll(), today);
+#ifndef Q_OS_WIN
             QCOMPARE(QFile::permissions(path) & ~(QFile::ReadUser | QFile::WriteUser), QFile::ReadOwner | QFile::WriteOwner);
+#endif
             QFile::remove(path);
         }
     }

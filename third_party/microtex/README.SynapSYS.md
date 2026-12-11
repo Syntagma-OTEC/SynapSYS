@@ -26,11 +26,15 @@ as `assets/math/latinmodern-math.clm2`, under the GUST Font License, see
 1. `lib/microtexexport.h`: `MICROTEX_STATIC` makes `MICROTEX_EXPORT` empty, so
    the static library links on MSVC, where it would otherwise be
    `__declspec(dllimport)`.
+2. `lib/utils/utils.cpp`: `defaultLocale()` falls back to `C.UTF-8`, the
+   user's locale and then the classic one when `en_US.UTF-8` is not
+   installed, where upstream throws and formulas with sub- or superscripts
+   stay as code.
 
-That is the only change to upstream code. To update, copy `lib/` and
+Those are the only changes to upstream code. To update, copy `lib/` and
 `platform/qt/graphic_qt.*` from a newer commit, drop `lib/wrapper/`,
 `lib/microtexapi.h`, `meson.build` and upstream's `CMakeLists.txt` files,
-re-apply the change above, and update the commit here.
+re-apply the changes above, and update the commit here.
 
 ## Why it is safe to feed it other people's messages
 

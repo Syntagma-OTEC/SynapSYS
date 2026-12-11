@@ -396,7 +396,7 @@ void DmSessionController::onPrekeyBundleReceived(const dmwire::Bundle& bundle) {
         return;
     }
 
-    const bool ephemeral = newConversation ? session_->takePendingOutgoingDmMode(peerKey) : false;
+    if (newConversation) session_->clearPendingOutgoingDmMode(peerKey);
 
     try {
         const DmHandshakeService::VerifiedBundle verified = verifyLogged(bundle, serverKey);
@@ -452,7 +452,7 @@ void DmSessionController::onPrekeyBundleReceived(const dmwire::Bundle& bundle) {
         }
 
         // A new conversation: the person is asked once per device of theirs; any one answers.
-        outgoing_.sendRequest(bundle, verified, ephemeral);
+        outgoing_.sendRequest(bundle, verified);
     } catch (const std::exception& e) {
         qWarning() << "Failed to use the prekey bundle of" << peerKey << ":" << e.what();
         failSessions(QStringLiteral("INVALID_BUNDLE"));
@@ -1041,6 +1041,12 @@ void DmSessionController::onDmIdentityReceived(
         qWarning() << "DM: could not record the agreement with" << peerKey << "-" << e.what();
     }
 
+    // A request of ours to them that crossed theirs: this agreement answers it too (a friend request's stays).
+    if (outgoing_.outgoingRequestHere(peerKey) && !outgoing_.quietRequestTo(peerKey)) {
+        outgoing_.pending_.remove(peerKey);
+        DmSessionStore::removePendingFirst(session_->dmAccountId(), peerKey);
+    }
+
     QString displayName = dmnames::shown(peerKey, uiController_->getUsersTreeModel());
     emit conversationUpsertRequested(peerKey, displayName, DmConversationsModel::SessionState::Active, p.ephemeral);
     // A held request's row is there already, and an upsert leaves a row as it is: a conversation now.
@@ -1183,8 +1189,8 @@ void DmSessionController::closeByServer(const QString& peerUserId) {
     const bool held = firstContact.heldFrom(peerUserId).has_value();
     if (held) firstContact.drop(peerUserId);
 
-    // A request of ours still out to them, and what it kept in memory.
-    outgoing_.wipe(peerUserId);
+    // A request of ours still out to them.
+    outgoing_.pending_.remove(peerUserId);
     pendingIncomingDmRequests_.remove(peerUserId);
 
     // The conversation: every device session and the agreement. Its row stays while this runs, closed.
@@ -1235,7 +1241,7 @@ void DmSessionController::setOwnControlSender(std::function<bool(const QString&)
 }
 
 void DmSessionController::clearPendingRequests() {
-    outgoing_.clear();
+    outgoing_.pending_.clear();
     pendingIncomingDmRequests_.clear();
     parkedDeviceRequests_.clear();
     devicesBeforeAccept_.clear();

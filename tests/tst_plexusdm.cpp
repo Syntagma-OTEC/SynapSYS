@@ -448,9 +448,12 @@ private slots:
         QVERIFY(!store.byTag(peer::tagOfServerKey(fernhill))->linked);
         QVERIFY(!store.fetched());
         QCOMPARE(store.nameOf(juno), QStringLiteral("juno"));
-        QFile file(PlexusPeersStore::pathFor(kAccount));
-        QVERIFY(file.open(QIODevice::ReadOnly));
-        QVERIFY(!file.readAll().contains("juno"));
+        {
+            // Closed again before the next save: Windows does not replace a file another handle holds open.
+            QFile file(PlexusPeersStore::pathFor(kAccount));
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QVERIFY(!file.readAll().contains("juno"));
+        }
 
         // A linked alias under a new key: said once, for the old key's tag; the old conversations are named apart.
         const QByteArray kestrel2 = serverKey(15);

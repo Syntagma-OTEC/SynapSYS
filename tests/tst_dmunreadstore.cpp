@@ -70,8 +70,10 @@ private slots:
         const QByteArray raw = f.readAll();
         QVERIFY2(!raw.contains("424242"), "a peer id is readable on disk");
 
+#ifndef Q_OS_WIN
         const QFile::Permissions perms = QFile::permissions(unreadPath());
         QVERIFY(!(perms & (QFile::ReadGroup | QFile::ReadOther | QFile::WriteGroup | QFile::WriteOther)));
+#endif
 
         QVERIFY(DmUnreadStore::load(kAccount, randomKey()).isEmpty());
         QVERIFY(DmUnreadStore::load(kAccount, QByteArray()).isEmpty());

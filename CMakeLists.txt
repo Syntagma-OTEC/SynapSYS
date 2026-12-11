@@ -73,8 +73,16 @@ set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 if(ENABLE_LTO AND CMAKE_BUILD_TYPE STREQUAL "Release")
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _ipo_supported OUTPUT _ipo_error)
+    # GCC cannot inline fortify-headers' checked wrappers (Alpine's _FORTIFY_SOURCE) in a link-time optimized link.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND EXISTS "${CMAKE_SYSROOT}/usr/include/fortify/stdio.h")
+        set(_ipo_supported NO)
+        set(_ipo_error "GCC with fortify-headers")
+    endif()
     if(_ipo_supported)
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+        # Such a link holds the whole program in memory: two at a time, however many jobs compile.
+        set_property(GLOBAL APPEND PROPERTY JOB_POOLS lto_link=2)
+        set(CMAKE_JOB_POOL_LINK lto_link)
     else()
         message(STATUS "LTO requested but not supported: ${_ipo_error}")
     endif()
@@ -93,7 +101,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Concurrent
 if(UNIX)
     find_package(Qt6 COMPONENTS DBus)
 endif()
-find_package(Sodium REQUIRED)
+# 1.0.19 brought the HKDF the DM handshake and ratchet derive their keys with.
+find_package(Sodium 1.0.19 REQUIRED)
 
 # MicroTeX, vendored, draws the formulas in math blocks and inline math.
 add_subdirectory(third_party/microtex)

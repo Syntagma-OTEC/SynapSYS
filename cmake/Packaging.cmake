@@ -43,7 +43,7 @@ if(WIN32)
         WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys' '' 'URL:SynapSYS contact link'
         WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys' 'URL Protocol' ''
         WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys\\\\DefaultIcon' '' '$INSTDIR\\\\SynapSYS.exe,0'
-        WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys\\\\shell\\\\open\\\\command' '' '\"$INSTDIR\\\\SynapSYS.exe\" \"%1\"'
+        WriteRegStr SHCTX 'Software\\\\Classes\\\\synapsys\\\\shell\\\\open\\\\command' '' '\\\"$INSTDIR\\\\SynapSYS.exe\\\" \\\"%1\\\"'
     ")
     set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS "
         DeleteRegKey SHCTX 'Software\\\\Classes\\\\synapsys'
@@ -106,16 +106,17 @@ endif()
 # A source package is what the repository holds, never what a working copy
 # picked up beside it: an operator's .env, a build tree, a log, the invite
 # codes and the console's secrets would otherwise go out with the sources.
+# Escaped twice: cpack reads them back from a generated file.
 set(CPACK_SOURCE_IGNORE_FILES
-    "/\\.git/"
-    "/\\.idea/"
+    "/\\\\.git/"
+    "/\\\\.idea/"
     "/build/"
     "/cmake-build-[^/]*/"
-    "/\\.env(\\..*)?$"
-    "\\.log(\\.[0-9]+)?$"
-    "/invite_codes\\.json$"
-    "/console-secrets\\.txt$"
-    "/synapsys_credentials\\.txt$"
+    "/\\\\.env(\\\\..*)?$"
+    "\\\\.log(\\\\.[0-9]+)?$"
+    "/invite_codes\\\\.json$"
+    "/console-secrets\\\\.txt$"
+    "/synapsys_credentials\\\\.txt$"
 )
 
 # Every library in a package has a notice, or cpack stops (BundleNotices.cmake).

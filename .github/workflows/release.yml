@@ -1,0 +1,93 @@
+# Nightly on every push to master (the rolling "nightly" pre-release), stable on every v* tag.
+# Linux (packaging/release.sh) and Windows (packaging/windows/build-release.cmd) build and test apart; the publish job
+# puts out what built: the Linux packages always, the Windows installer when it built, the notes saying when not.
+
+name: release
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/master' }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lane
+        run: sh packaging/lane.sh >> "$GITHUB_ENV"
+
+      - name: Build and test
+        run: sh packaging/release.sh "$VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - name: Long paths
+        run: git config --global core.longpaths true
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lane
+        shell: bash
+        run: sh packaging/lane.sh >> "$GITHUB_ENV"
+
+      - name: Dependencies
+        run: powershell -NoProfile -File packaging\windows\fetch-deps.ps1 -Dest C:\deps
+
+      - name: Build and test
+        shell: cmd
+        run: packaging\windows\build-release.cmd %VERSION%
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: [linux, windows]
+    if: always() && needs.linux.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Lane
+        run: sh packaging/lane.sh >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Install minisign
+        if: env.LANE == 'nightly'
+        run: sudo apt-get update && sudo apt-get install -y minisign
+
+      - name: Publish
+        env:
+          NAME: SynapSYS
+          GH_TOKEN: ${{ github.token }}
+          MISSING: ${{ needs.windows.result != 'success' && 'the Windows installer' || '' }}
+          NOTE: The -linux-musl archive (Alpine, Chimera) has no voice or video calls; the glibc packages and the Windows installer have them.
+          MINISIGN_KEY: ${{ env.LANE == 'nightly' && secrets.MINISIGN_NIGHTLY_KEY || '' }}
+        run: sh packaging/publish.sh dist

@@ -1,0 +1,93 @@
+# The Linux packages a release carries, each built, tested and packaged in its own container:
+#
+#   glibc   Debian 13, so it runs on that and anything newer: the .deb and the .tar.gz, with calls
+#   musl    Alpine 3.22: the -linux-musl .tar.gz, without calls (LiveKit ships no musl SDK)
+#
+#   docker build -f packaging/linux/Dockerfile.release --target glibc-packages --output type=local,dest=dist .
+#
+# JOBS caps the parallel compile and test jobs (all cores if empty); each job of an optimized link takes gigabytes.
+#
+# The unit tests run before cpack: a failing one stops the build, and the release with it.
+
+ARG DEBIAN_IMAGE=debian:13-slim
+ARG ALPINE_IMAGE=alpine:3.22
+
+FROM ${DEBIAN_IMAGE} AS glibc
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        ca-certificates curl git build-essential cmake ninja-build pkg-config file dpkg-dev fonts-dejavu-core \
+        qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-l10n-tools qt6-multimedia-dev qt6-image-formats-plugins \
+        libxcb1-dev libxcb-composite0-dev libxcb-shm0-dev libpipewire-0.3-dev \
+        protobuf-compiler libclang-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+# webrtc-sys compiles its C++ with the clang++ it finds, 21 or later; Debian has 19. LLVM's own packages, their key
+# checked by hash. CMake still takes GCC, which it looks for first.
+RUN mkdir -p /etc/apt/keyrings \
+ && curl -fsSLo /etc/apt/keyrings/llvm.asc https://apt.llvm.org/llvm-snapshot.gpg.key \
+ && echo "8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d  /etc/apt/keyrings/llvm.asc" | sha256sum -c - \
+ && echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/trixie/ llvm-toolchain-trixie-21 main" \
+        > /etc/apt/sources.list.d/llvm.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends clang-21 \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s /usr/bin/clang-21 /usr/local/bin/clang \
+ && ln -s /usr/bin/clang++-21 /usr/local/bin/clang++
+
+# Debian's libsodium (1.0.18) lacks the HKDF the client needs: 1.0.22 from its release, checked, linked in statically.
+RUN curl -fsSLo /tmp/sodium.tar.gz https://download.libsodium.org/libsodium/releases/libsodium-1.0.22.tar.gz \
+ && echo "adbdd8f16149e81ac6078a03aca6fc03b592b89ef7b5ed83841c086191be3349  /tmp/sodium.tar.gz" | sha256sum -c - \
+ && mkdir /tmp/sodium \
+ && tar -C /tmp/sodium --strip-components=1 -xzf /tmp/sodium.tar.gz \
+ && cd /tmp/sodium \
+ && ./configure --disable-shared --with-pic --prefix=/usr/local > /dev/null \
+ && make -j"$(nproc)" install > /dev/null \
+ && cd / \
+ && rm -rf /tmp/sodium /tmp/sodium.tar.gz
+
+# LiveKit's crates need a newer Rust than Debian's: rustup, checked against its hash, with a fixed toolchain.
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl -fsSLo /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.3/x86_64-unknown-linux-gnu/rustup-init \
+ && echo "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55  /tmp/rustup-init" | sha256sum -c - \
+ && chmod +x /tmp/rustup-init \
+ && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.98.1 \
+ && rm /tmp/rustup-init
+
+COPY . /src/client
+
+ARG JOBS=
+RUN cmake -S /src/client -B /src/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNAPSYS_BUILD_TESTS=ON \
+ && CARGO_BUILD_JOBS=${JOBS:-$(nproc)} cmake --build /src/build -j"${JOBS:-$(nproc)}" \
+ && QT_QPA_PLATFORM=offscreen ctest --test-dir /src/build -LE "protocol|uishots|e2e" --output-on-failure -j"${JOBS:-$(nproc)}" \
+ && cd /src/build \
+ && cpack \
+ && mkdir /out \
+ && cp *.deb *.tar.gz /out/
+
+FROM ${ALPINE_IMAGE} AS musl
+
+RUN apk add --no-cache \
+        build-base cmake samurai pkgconf git font-dejavu tzdata \
+        qt6-qtbase-dev qt6-qtsvg-dev qt6-qttools-dev qt6-qtmultimedia-dev qt6-qtimageformats libsodium-dev libxcb-dev
+
+# The calendar tests need a system time zone, which a bare container lacks and every desktop has.
+ENV TZ=UTC
+
+COPY . /src/client
+
+ARG JOBS=
+RUN cmake -S /src/client -B /src/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSYNAPSYS_BUILD_TESTS=ON \
+        -DSYNAPSYS_VOICE=OFF \
+ && CARGO_BUILD_JOBS=${JOBS:-$(nproc)} cmake --build /src/build -j"${JOBS:-$(nproc)}" \
+ && QT_QPA_PLATFORM=offscreen ctest --test-dir /src/build -LE "protocol|uishots|e2e" --output-on-failure -j"${JOBS:-$(nproc)}" \
+ && cd /src/build \
+ && cpack -G TGZ \
+ && mkdir /out \
+ && cp *.tar.gz /out/
+
+FROM scratch AS glibc-packages
+COPY --from=glibc /out/ /
+
+FROM scratch AS musl-packages
+COPY --from=musl /out/ /

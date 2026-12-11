@@ -182,8 +182,9 @@ bool SingleInstance::handOver(const QStringList& links, int timeoutMs) {
     const QString name = serverName();
     if (name.isEmpty()) return false;
 
+    // Read and write: on Windows a write-only pipe socket drops as its write completes, reported as unwritten.
     QLocalSocket socket;
-    socket.connectToServer(name, QIODevice::WriteOnly);
+    socket.connectToServer(name);
     if (!socket.waitForConnected(timeoutMs)) return false;
 
     QByteArray out;
