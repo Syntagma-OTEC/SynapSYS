@@ -455,6 +455,13 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
         return;
     }
 
+    // A new paragraph, never Qt's soft break: the message would carry it as U+2028, one line to Markdown.
+    if (e->matches(QKeySequence::InsertLineSeparator)) {
+        insertPlainText(QStringLiteral("\n"));
+        e->accept();
+        return;
+    }
+
     if (e->key() == Qt::Key_Escape) {
         emit escapePressed();
         e->accept();
@@ -467,10 +474,8 @@ void DynQTextEdit::keyPressEvent(QKeyEvent* e) {
         return;
     }
 
-    // Checked before every character-producing keystroke, not once after an
-    // insertion: Qt re-derives the cursor's char format from whatever character
-    // is adjacent whenever it moves, so the cursor can inherit an emoji's font
-    // through paths other than having just inserted one.
+    // Checked before every character-producing keystroke: Qt re-derives the cursor's char format from the adjacent
+    // character whenever it moves, so the cursor can inherit an emoji's font by paths other than inserting one.
     if (!e->text().isEmpty()) {
         const QTextCharFormat cur = textCursor().charFormat();
         const QStringList families = cur.fontFamilies().toStringList();
@@ -543,6 +548,7 @@ QString DynQTextEdit::textBetween(int from, int to) const {
     }
 
     out.replace(QChar::Nbsp, QLatin1Char(' '));
+    out.replace(QChar::LineSeparator, QLatin1Char('\n'));
     return out;
 }
 

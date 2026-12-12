@@ -11,6 +11,7 @@
  * login page switches between signing in, registering and recovering.
  */
 
+#include "src/ui/composer/DynQTextEdit.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/shell/Page.h"
@@ -168,6 +169,7 @@ private slots:
     void tabStaysInsideTheOverlay();
     void focusTakenFromBehindComesBack();
     void shortcutsBehindDoNotFire();
+    void shiftEnterStartsALineTheMessageKeeps();
     void shortcutsInsideStillFire();
     void stackedOverlaysHandFocusDown();
     void endOfLoginClosesSessionOverlays();
@@ -579,6 +581,24 @@ void TestPages::focusTakenFromBehindComesBack() {
     // Something behind grabs the focus, as code reacting to a message might.
     composer->setFocus();
     QTRY_VERIFY(dialog->isAncestorOf(QApplication::focusWidget()));
+}
+
+void TestPages::shiftEnterStartsALineTheMessageKeeps() {
+    DynQTextEdit input(chat);
+    input.show();
+    input.setFocus();
+    QTest::keyClicks(&input, QStringLiteral("```"));
+    QTest::keyClick(&input, Qt::Key_Return, Qt::ShiftModifier);
+    QTest::keyClicks(&input, QStringLiteral("code"));
+    QTest::keyClick(&input, Qt::Key_Enter, Qt::ShiftModifier | Qt::KeypadModifier);
+    QTest::keyClicks(&input, QStringLiteral("```"));
+    QCOMPARE(input.typedText(), QStringLiteral("```\ncode\n```"));
+    QCOMPARE(input.document()->blockCount(), 3);
+
+    // Pasted text may still hold a soft break; it is sent as a line all the same.
+    input.clear();
+    input.insertPlainText(QStringLiteral("a") + QChar(QChar::LineSeparator) + QStringLiteral("b"));
+    QCOMPARE(input.typedText(), QStringLiteral("a\nb"));
 }
 
 void TestPages::shortcutsBehindDoNotFire() {
