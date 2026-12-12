@@ -1612,6 +1612,34 @@ private slots:
         QVERIFY(auditPage(owner, QJsonObject{}, &f));
         for (const QJsonValue& v : f.payload.value("entries").toArray())
             QVERIFY(!v.toObject().value("action").toString().startsWith(QLatin1String("pick.")));
+
+        // A log reader who may not see the page is not told where a pick was made; the owner is.
+        QString auditorName, auditorPass, auditorId;
+        QVERIFY(registerThrowaway(QStringLiteral("auditor"), &auditorName, &auditorPass, &auditorId));
+        const QString reader = role(QStringLiteral("Auditor"), ViewAuditLog);
+        QVERIFY(!reader.isEmpty() && setRole(owner, auditorId, reader, true));
+        QVERIFY(channelBatch(owner, QJsonArray{ QJsonObject{ {"type", "set_permissions"}, {"id", page}, {"kind", "channel"},
+                                                             {"roleId", QString::number(kEveryoneRoleId)}, {"allow", "0"},
+                                                             {"deny", QString::number(ViewChannel)} } }, &f));
+        QVERIFY2(f.payload.value("success").toBool(), qPrintable(f.payload.value("error").toString()));
+        ProtocolClient auditor;
+        QVERIFY(loginAs(auditor, auditorName, auditorPass));
+        const auto pickChannels = [&](ProtocolClient& c) {
+            c.forget();
+            Frame log;
+            QStringList out;
+            if (!auditPage(c, { {"group", "picks"} }, &log)) return QStringList{ QStringLiteral("NO_ANSWER") };
+            for (const QJsonValue& v : log.payload.value("entries").toArray())
+                if (v.toObject().value("actor").toObject().value("id").toString() == aId) {
+                    const QJsonObject details = v.toObject().value("details").toObject();
+                    out << (details.contains("channel") ? details.value("channel").toString() : QStringLiteral("-"));
+                }
+            return out;
+        };
+        const QStringList hidden = pickChannels(auditor), shown = pickChannels(owner);
+        QVERIFY(!hidden.isEmpty());
+        QCOMPARE(hidden, QStringList(hidden.size(), QStringLiteral("-")));
+        QCOMPARE(shown, QStringList(shown.size(), page));
     }
 
     void reflexesMakeChannelsOnlyWhenTheOwnerSaysSoAndCloseOnlyTheirOwn() {

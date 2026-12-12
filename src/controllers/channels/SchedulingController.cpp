@@ -27,7 +27,6 @@
 #include <QJsonDocument>
 #include <QLocale>
 #include <QPushButton>
-#include <QTimeZone>
 #include <QTimer>
 
 #include <algorithm>
@@ -510,9 +509,7 @@ void SchedulingController::newPoll() {
         }
 
         // Asked in this device's time.
-        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
-        QJsonObject request{ {"channelId", channelId}, {"title", title},
-                             {"zone", model::events::isZone(zone) ? zone : QStringLiteral("UTC")},
+        QJsonObject request{ {"channelId", channelId}, {"title", title}, {"zone", model::events::deviceZone()},
                              {"firstDay", v.firstDay.toString(Qt::ISODate)}, {"days", v.days}, {"from", v.fromMinute}, {"to", v.toMinute} };
 
         // When it closes: so long from now, or when its last evening ends; within what the server allows.

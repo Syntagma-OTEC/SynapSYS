@@ -910,6 +910,10 @@ void HubController::onMembers(const QJsonObject& obj) {
             }
             state.admins = page.admins;
             for (ServerEntry& s : page.servers) s.fp = ownOrFp(s.fp);
+            for (const ServerEntry& gone : std::as_const(state.servers))
+                if (!gone.alias.isEmpty() && state.leftNames.size() < kServersMax * 4
+                    && std::none_of(page.servers.cbegin(), page.servers.cend(), [&](const ServerEntry& s) { return s.fp == gone.fp; }))
+                    state.leftNames.insert(gone.fp, gone.alias);
             state.servers = page.servers;
             trust_.forget();   // the host's word on servers may have changed
         }
@@ -1031,7 +1035,7 @@ QString HubController::serverName(const QString& key, const QString& fp) const {
 
     // Only the host's word: never a name this client uses for another server (finding 5).
     const ServerEntry* s = server(key, wanted);
-    return vouched(s ? s->alias : QString(), wanted);
+    return vouched(s ? s->alias : members_.value(key).leftNames.value(wanted), wanted);
 }
 
 QString HubController::plainMentions(const QString& key, const QString& words) const {

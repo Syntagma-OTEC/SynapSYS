@@ -831,6 +831,61 @@ private slots:
     // and the DM guard both ways
     // -----------------------------------------------------------------------
 
+    void queuedEditsFromOneSenderStopAtTwoMegabytesAndOthersStillGetThrough() {
+        REQUIRE_SERVER();
+
+        QString senderId, otherId, recipientId;
+        QVERIFY(throwawayDmAccount(QStringLiteral("editor"), &senderId));
+        QVERIFY(throwawayDmAccount(QStringLiteral("editor2"), &otherId));
+        QVERIFY(throwawayDmAccount(QStringLiteral("editee"), &recipientId));
+        ProtocolClient s1, s2, r;
+        QVERIFY(loginDevice(s1, senderId, 0));
+        QVERIFY(loginDevice(s2, otherId, 0));
+        QVERIFY(loginDevice(r, recipientId, 0));
+        QVERIFY(establishDmSession(s1, r, senderId, recipientId));
+        QVERIFY(establishDmSession(s2, r, otherId, recipientId));
+
+        // The recipient holds controls in its mailbox and goes offline.
+        r.send(Magic::DmMailboxPrefUpdate, { {"enabled", true} });
+        r.collect(300);
+        r.close();
+        for (ProtocolClient* c : { &s1, &s2 }) { c->collect(300); c->forget(); }
+
+        // An edit with the largest body there is: taken, whether held or not.
+        const QString body = QString::fromLatin1(QByteArray(96 * 1024, 'e').toBase64());
+        auto edit = [&](ProtocolClient& c, const QString& from, const QString& messageId) {
+            for (int attempt = 0; attempt < 10; ++attempt) {
+                QJsonObject e = dmMessage(from, c.deviceId, recipientId, body);
+                e["messageId"] = messageId;
+                c.forget();
+                c.send(Magic::DmMessageEdit, e);
+                Frame f;
+                if (!c.await(Magic::DmMessageSendResponse, &f)) return QStringLiteral("NO_ANSWER");
+                if (f.payload.value("error").toString() != QLatin1String("RATE_LIMITED")) return f.payload.value("error").toString(f.payload.value("status").toString());
+                QTest::qWait(1000 * std::max(1, f.payload.value("retryAfterSeconds").toInt()));
+            }
+            return QStringLiteral("RATE_LIMITED");
+        };
+        for (int i = 1; i <= 20; ++i) QCOMPARE(edit(s1, senderId, QStringLiteral("e%1").arg(i)), QStringLiteral("success"));
+        QCOMPARE(edit(s2, otherId, QStringLiteral("o1")), QStringLiteral("success"));
+
+        // One sender's held edits stop short of 2 MiB; another sender's still fits.
+        QString why;
+        const auto held = [&](const QString& from) {
+            return server_.query(QStringLiteral("SELECT COUNT(*), COALESCE(SUM(LENGTH(payload)), 0), COALESCE(MAX(LENGTH(payload)), 0) "
+                                                "FROM dm_control_mailbox WHERE to_user_id = %1 AND from_user_id = %2 AND kind = 'EDIT'")
+                                     .arg(recipientId, from), &why).value(0);
+        };
+        const QVariantList mine = held(senderId), theirs = held(otherId);
+        QVERIFY2(mine.size() == 3, qPrintable(why));
+        const qint64 cap = 2 * 1024 * 1024;
+        QVERIFY2(mine.at(0).toInt() > 10 && mine.at(0).toInt() < 20, qPrintable(mine.at(0).toString()));
+        QVERIFY(mine.at(1).toLongLong() <= cap);
+        QVERIFY(mine.at(1).toLongLong() + mine.at(2).toLongLong() > cap);
+        QCOMPARE(theirs.value(0).toInt(), 1);
+        QVERIFY(server_.serverOutput().contains(QStringLiteral("Could not hold a DM \"EDIT\" for %1 from %2").arg(recipientId, senderId)));
+    }
+
     void blockingGuardsDirectMessagesBothWays() {
         REQUIRE_SERVER();
 
@@ -2461,6 +2516,7 @@ private slots:
         a.send(Magic::DmSessionEnd, { {"toUserId", idB_} });
         a.collect(300);
     }
+
 };
 
 QTEST_MAIN(TestProtocolDms)

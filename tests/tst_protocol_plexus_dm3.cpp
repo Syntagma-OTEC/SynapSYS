@@ -982,6 +982,53 @@ private slots:
         QCOMPARE(count(b_.fixture(), QStringLiteral("SELECT COUNT(*) FROM dm_remote_sessions WHERE local_user_id = %1").arg(bob.userId)), 1);
     }
 
+    void oneMembersQueuedItemsStopAtAThousandPerLink() {
+        REQUIRE_ALL();
+        QString why;
+
+        Account alice, carol, bob;
+        QVERIFY(sideA_->registerAccount(QStringLiteral("alice"), &alice));
+        QVERIFY(sideA_->registerAccount(QStringLiteral("carol"), &carol));
+        QVERIFY(sideB_->registerAccount(QStringLiteral("bob"), &bob));
+        ProtocolClient a0, c0, b0;
+        QVERIFY2(sideA_->connect(a0, alice, 0, &why), qPrintable(why));
+        QVERIFY2(sideA_->connect(c0, carol, 0, &why), qPrintable(why));
+        QVERIFY2(sideB_->connect(b0, bob, 0, &why), qPrintable(why));
+        for (auto* c : { &a0, &c0, &b0 }) c->collect(400);
+        QVERIFY(establish(a0, alice, b0, bob, hexA_, hexB_));
+        QVERIFY(establish(c0, carol, b0, bob, hexA_, hexB_));
+
+        // Behind a paused link; the rows the case adds go before it is resumed, however the case ends.
+        const QString mine = QStringLiteral("FROM plexus_queue WHERE owner_user_id = %1").arg(alice.userId);
+        const auto resume = qScopeGuard([&] {
+            server_.query(QStringLiteral("DELETE %1 AND seq >= 4000000000").arg(mine));
+            ask(*adminA_, Magic::PlexusLinkPause, Magic::PlexusLinkPauseResponse, { {"alias", "kestrel"}, {"paused", false} });
+        });
+        QVERIFY(ask(*adminA_, Magic::PlexusLinkPause, Magic::PlexusLinkPauseResponse, { {"alias", "kestrel"}, {"paused", true} }).status == 0);
+        const auto send = [&](ProtocolClient& c, const Account& from, const char* tag) {
+            c.forget();
+            const Frame f = ask(c, Magic::DmMessageSend, Magic::DmMessageSendResponse,
+                                DmSide::remoteMessage(from, c.deviceId, hexB_, bob, QString::fromLatin1(tag)));
+            return f.status == 0 ? QStringLiteral("OK") : f.payload.value("error").toString();
+        };
+        QCOMPARE(send(a0, alice, "Zmlyc3Q="), QStringLiteral("OK"));
+        const int perSend = count(server_, QStringLiteral("SELECT COUNT(*) ") + mine);
+        QVERIFY(perSend >= 1);
+
+        // Her share filled to one send short of 1,000 items: that send goes, the next is refused.
+        server_.query(QStringLiteral("INSERT INTO plexus_queue (link_id, seq, kind, body, body_hash, created_at, expires_at, owner_user_id) "
+                                     "SELECT q.link_id, 4000000000 + s.seq, 'dm/msg/v1', 'x', UNHEX(SHA2('x', 256)), 0, 99999999999999, %1 "
+                                     "FROM seq_1_to_%2 s, (SELECT link_id %3 LIMIT 1) q")
+                          .arg(alice.userId).arg(1000 - 2 * perSend).arg(mine));
+        QCOMPARE(count(server_, QStringLiteral("SELECT COUNT(*) ") + mine), 1000 - perSend);
+        QCOMPARE(send(a0, alice, "bGFzdA=="), QStringLiteral("OK"));
+        QCOMPARE(count(server_, QStringLiteral("SELECT COUNT(*) ") + mine), 1000);
+        QCOMPARE(send(a0, alice, "b25lIHRvbyBtYW55"), QStringLiteral("PEER_UNREACHABLE"));
+
+        // Another member's share is their own.
+        QCOMPARE(send(c0, carol, "Y2Fyb2w="), QStringLiteral("OK"));
+    }
+
     void chunksPushedWithoutTheirMessageAreCappedLikeFiles() {
         REQUIRE_ALL();
         QString why;

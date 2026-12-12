@@ -26211,14 +26211,6 @@ Erreicht unter %2</translation>
             <translation>%1 blockieren</translation>
         </message>
         <message>
-            <source>label.blockTitle</source>
-            <translation>%1 blockieren?</translation>
-        </message>
-        <message>
-            <source>label.blockText</source>
-            <translation>Die Person kann dir nicht mehr schreiben, und die Freundschaft endet. Sie erfährt es nicht.</translation>
-        </message>
-        <message>
             <source>button.block</source>
             <translation>Blockieren</translation>
         </message>

@@ -11,7 +11,6 @@
  * login page switches between signing in, registering and recovering.
  */
 
-#include "src/theme/Typography.h"
 #include "src/ui/shell/Overlay.h"
 #include "src/ui/shell/OverlayMessages.h"
 #include "src/ui/shell/Page.h"
@@ -61,6 +60,8 @@
 #include <QSpinBox>
 #include <QSignalSpy>
 #include <QStackedWidget>
+#include <QFontDatabase>
+#include <QFontInfo>
 #include <QTest>
 #include <QTextDocument>
 #include <QTextEdit>
@@ -1182,6 +1183,8 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
     QString seenPrint, seenName, printFamily;
     int printAt = -1, nameAt = -1;
     bool allPlain = true, found = false;
+    // The bundled face, registered as the app does: the fingerprint must be drawn in it, not merely ask for it.
+    QVERIFY(QFontDatabase::addApplicationFont(QStringLiteral(":/style/assets/fonts/IBMPlexMono-Regular.ttf")) >= 0);
 
     withDialogLater(window, "serverIdentityQuestion", [&](QDialog* dialog) {
         // Read, then answered no matter what: a failed check in here would
@@ -1192,7 +1195,7 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
         if (found) {
             seenPrint = printLabel->text();
             seenName = nameLabel->text();
-            printFamily = printLabel->font().family();
+            printFamily = QFontInfo(printLabel->font()).family();
             // Each in a box of its own: their boxes' places in the dialog.
             printAt = dialog->layout()->indexOf(printLabel->parentWidget());
             nameAt = dialog->layout()->indexOf(nameLabel->parentWidget());
@@ -1208,7 +1211,7 @@ void TestPages::serverIdentityShowsTheFingerprintFirstAndAlone() {
     QVERIFY(found);
     QVERIFY(allPlain);
 
-    QCOMPARE(printFamily, synapsys::theme::monospaceFont().family());
+    QCOMPARE(printFamily, QStringLiteral("IBM Plex Mono"));
     // The fingerprint stands alone, before the name, which cannot reach it.
     QCOMPARE(seenPrint, print);
     QVERIFY(seenName.contains(fake));

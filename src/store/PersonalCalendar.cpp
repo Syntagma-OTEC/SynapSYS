@@ -151,7 +151,7 @@ std::optional<PersonalCalendar::Event> PersonalCalendar::clean(Event e) {
     const qint64 latest = QDateTime(QDate(9000, 1, 1), QTime(0, 0), QTimeZone::UTC).toMSecsSinceEpoch();
     if (e.startMs < earliest || e.startMs > latest || e.endMs < e.startMs || e.endMs - e.startMs > ev::kMaxDurationMs) return std::nullopt;
     if (e.untilMs != 0 && (e.untilMs < e.startMs || e.repeat == ev::Repeat::NoRepeat)) e.untilMs = 0;
-    if (!ev::isZone(e.zone)) e.zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+    if (!ev::isZone(e.zone)) e.zone = ev::deviceZone();
     e.colour = std::clamp(e.colour, 0, model::lists::kColours - 1);
     e.source = cleanSource(e.source);
     if (std::find(std::begin(kReminders), std::end(kReminders), e.reminder) == std::end(kReminders)) e.reminder = -1;

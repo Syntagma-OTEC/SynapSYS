@@ -26211,14 +26211,6 @@ Reached at %2</translation>
             <translation>Block %1</translation>
         </message>
         <message>
-            <source>label.blockTitle</source>
-            <translation>Block %1?</translation>
-        </message>
-        <message>
-            <source>label.blockText</source>
-            <translation>They can no longer message you, and the friendship ends. They are not told.</translation>
-        </message>
-        <message>
             <source>button.block</source>
             <translation>Block</translation>
         </message>

@@ -66,6 +66,7 @@ namespace synapsys::controller {
             QHash<QString, QVector<hubwire::Card>> cards;
             /** @brief Server keys from members' cards, for a server that left the hub: fp -> key, a few at most. */
             QHash<QString, QByteArray> leftKeys;
+            QHash<QString, QString> leftNames;       ///< fp -> the host's last name for a server that left, a few at most.
             QStringList order;                       ///< memberKey()s of the members list, as fetched.
             bool complete = false;                   ///< Every page is in (or kMembersMax reached).
             bool failed = false;                     ///< The host did not answer (HOST_OFFLINE).

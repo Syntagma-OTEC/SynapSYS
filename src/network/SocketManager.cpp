@@ -165,7 +165,16 @@ void SocketManager::beginConnection(
 ) {
     teardownSocket();
     endedByServer_ = false;
+    currentServerId = serverId;
+    currentHost = host;
+    currentPort = port;
+    pendingAction = action;
+    quietProbe_ = action == PostHandshakeAction::Probe;
+    signIn_.begin(username, password, credential, inviteCode, resumeToken);
+    openConnection();
+}
 
+void SocketManager::openConnection() {
     if (secureLayer) {
         delete secureLayer;
         secureLayer = nullptr;
@@ -178,10 +187,6 @@ void SocketManager::beginConnection(
     sourceLink_.clear();
     rxBuffer.clear();
     clientNonce.clear();
-
-    currentServerId = serverId;
-    currentHost = host;
-    currentPort = port;
     pendingServerEphemeralPub.clear();
     pendingServerIdentityKey.clear();
     pendingServerName.clear();
@@ -200,9 +205,6 @@ void SocketManager::beginConnection(
     socket->setReadBufferSize(kMaxHandshakeBytes);
 
     handshakeCompleted  = false;
-    pendingAction       = action;
-    quietProbe_         = action == PostHandshakeAction::Probe;
-    signIn_.begin(username, password, credential, inviteCode, resumeToken);
 
     connect(socket, &QTcpSocket::connected, this, [this]() {
         qDebug() << "Socket connected";
@@ -460,6 +462,7 @@ void SocketManager::beginConnection(
     connect(socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
         // Nobody answered at this endpoint; the next one may.
         if (!reachedServer_ && tryNextEndpoint()) return;
+        if (!pendingServerIdentityKey.isEmpty()) return;
 
         connectionFailed(socket->errorString());
     });
@@ -467,7 +470,6 @@ void SocketManager::beginConnection(
     connect(socket, &QTcpSocket::disconnected, this, [this]() {
         qDebug() << "Socket disconnected";
         setupTimer_->stop();
-        abandonIdentityQuestion();
         deviceNonce_.clear();
         helloInFlight_ = false;
         emit connectionEnded();
@@ -481,6 +483,9 @@ void SocketManager::beginConnection(
         if (draining_ || !pendingFrames_.isEmpty()) endedWhileDraining_ = true;
         else emit connectionFramesHandled();
         if (!socket) return;
+
+        // The server's pre-login deadline ends the connection, not the question: its answer decides.
+        if (!pendingServerIdentityKey.isEmpty()) return;
 
         if (reconnectArmed_) {
             // Not Magic::Logout, which would send the UI back to the login screen.
@@ -501,7 +506,7 @@ void SocketManager::beginConnection(
 
     // Looked up again every time, so a server that moved is followed.
     const quint64 generation = connectionGeneration_;
-    resolver_->resolve(host, port, [this, generation](const QList<Endpoint>& endpoints) {
+    resolver_->resolve(currentHost, currentPort, [this, generation](const QList<Endpoint>& endpoints) {
         if (generation != connectionGeneration_ || !socket) return;
 
         if (endpoints.isEmpty()) {
@@ -621,9 +626,7 @@ void SocketManager::onServerInfo(const QByteArray& plain) {
         // The user's time, not the server's: nothing is waited for meanwhile.
         setupTimer_->stop();
 
-        // Asked after this read is over: the question waits for the user in
-        // a nested loop, and asked from in here the socket would not be read
-        // meanwhile, its buffer unchecked, but grow.
+        // Asked after this read: the question waits in a nested loop, which must not run inside the socket's read.
         const QString serverId = currentServerId;
         const QString fingerprint = ServerTrustStore::fingerprint(identityKey);
         const quint64 generation = connectionGeneration_;
@@ -788,11 +791,10 @@ void SocketManager::disarmReconnect() {
 }
 
 bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust) {
-    // A late answer: the connection that asked is gone, or it was about
-    // another server. It must not end the connection that is up now.
+    // A late answer, about another connection or server: it must not end the one that is up now.
     if (pendingServerIdentityKey.isEmpty() || serverId != currentServerId) return false;
 
-    if (!trust || !isConnected()) {
+    if (!trust) {
         disconnectFromServer();
         pendingServerEphemeralPub.clear();
         pendingServerIdentityKey.clear();
@@ -803,6 +805,13 @@ bool SocketManager::confirmNewServerIdentity(const QString& serverId, bool trust
     trustStore.trust(currentServerId, pendingServerIdentityKey);
     pendingServerIdentityKey.clear();
     pendingServerName.clear();
+
+    // Hung up while the user read: the same sign-in again, and the pinned key must match there.
+    if (!isConnected()) {
+        teardownSocket(true);
+        openConnection();
+        return true;
+    }
     setupTimer_->start();
     finishHandshake();
     return true;
@@ -861,7 +870,7 @@ void SocketManager::disconnectFromServer() {
     teardownSocket();
 }
 
-void SocketManager::teardownSocket() {
+void SocketManager::teardownSocket(bool keepSignIn) {
     loggedIn_ = false;
     deviceNonce_.clear();
     helloInFlight_ = false;
@@ -876,8 +885,10 @@ void SocketManager::teardownSocket() {
     reachedServer_ = false;
 
     // Whatever was waiting on this connection will not be answered on it.
-    signIn_.wipe();
-    account_.wipe();
+    if (!keepSignIn) {
+        signIn_.wipe();
+        account_.wipe();
+    }
     abandonIdentityQuestion();
     signIn_.awaitingRecoveryChallenge_ = false;
 

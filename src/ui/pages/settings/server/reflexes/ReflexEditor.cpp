@@ -7,6 +7,7 @@
 #include "EventPicker.h"
 #include "ReflexMedia.h"
 #include "src/controllers/reflex/ReflexController.h"
+#include "src/model/Events.h"
 #include "src/theme/DisplayPrefs.h"
 
 #include "ReflexPersonaDialog.h"
@@ -1267,7 +1268,7 @@ void ReflexEditor::load(const QJsonObject& definition, bool enabled, const QStri
         monthDay_->setValue(trigger.value("day").toInt(1));
         const QDate date = QDate::fromString(trigger.value("date").toString(), Qt::ISODate);
         date_->setDate(date.isValid() ? date : QDate::currentDate().addDays(1));
-        choose(zone_, trigger.value("zone").toString(QString::fromUtf8(QTimeZone::systemTimeZoneId())));
+        choose(zone_, trigger.value("zone").toString(synapsys::model::events::deviceZone()));
         const QJsonArray days = trigger.value("days").toArray();
         for (int i = 0; i < dayButtons_.size(); ++i) {
             const QSignalBlocker hold(dayButtons_[i]);

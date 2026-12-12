@@ -1288,6 +1288,9 @@ void DmSessionController::holdRemoteRequest(const dmwire::Request& r) {
     }
     store.hold(held);
 
+    // A new request replaced the old one and its preview: asked again, unless an answer is still on its way.
+    if (!previewWanted_.contains(from)) previewAsked_.remove(from);
+
     // A friend's new conversation: accepted unasked, its first message read once the session is made.
     const bool local = !network::peer::isRemote(from);
     if (isFriend(from) && !dmconv::exists(session_->dmAccountId(), from, ownUserId())) {

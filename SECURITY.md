@@ -34,6 +34,10 @@ minisign -Vm SHA256SUMS -p minisign.pub
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
+The stable key's id is `6487FA8A575BC746`, as `minisign.pub` names it. The id
+is also published outside this repository: compare the two, so that a key
+swapped in the repository does not go unnoticed.
+
 ## The source is the specification
 
 SynapSYS is AGPL-3.0. Everything claimed below is checkable against the code at
@@ -172,20 +176,23 @@ discussions of 50 replies each, and 2 MiB of comment text.
 **Announcements can wait, and ask for a "Got it".** A scheduled announcement
 waits on the server, sealed, until its time: at most 20 per channel and 5 per
 author, up to a year ahead. When the time comes, the server checks again that
-its author may still post there. Its author sees and edits it; those with
-Manage Announcements see it and may cancel it, which is in the audit log. A
-post that asks readers to confirm keeps who pressed "Got it": everyone sees how
-many have; its author, while they may still post announcements there, and
-those with Manage Announcements see who has not, and may remind them, once
-every 12 hours for each post and at most 20 times in 12 hours in all.
+its author may still post there; a banned author's announcements are not
+published. Its author sees and edits it; those with Manage Announcements see
+it and may cancel it, which is in the audit log. A post that asks readers to
+confirm keeps who pressed "Got it": everyone sees how many have; its author,
+while they may still post announcements there, and those with Manage
+Announcements see who has not, and may remind them, once every 12 hours for
+each post and at most 20 times in 12 hours in all.
 
 **Threads can be locked, archived and kept private.** Manage threads (given
 by an upgrade to every role that had Manage Messages) locks, archives,
 renames and deletes threads; a thread's starter may lock or archive their
 own, and only a manager undoes what a manager did. Nobody but managers
-writes in a locked thread, and nobody in an archived one: messages, polls and
-forms alike. A thread may become a forum post: the server seals a copy of its
-messages under the forum's key, and its files stay where they were.
+writes in a locked thread, and nobody in an archived one: messages, edits,
+poll votes and form answers alike. A locked forum post takes no edit to its
+body but from those with Manage forum posts. A thread may become a forum
+post: the server seals a copy of its messages under the forum's key, and its
+files stay where they were.
 A private thread is seen only by its starter, the roles and members they let
 in, and holders of Manage private threads (given by an upgrade to every role
 that had Manage Channels); Manage Messages and Manage threads alone do not open
@@ -193,9 +200,11 @@ it, Administrator does. Everyone else learns only that a message started a
 private thread: never its name, messages, people or activity, which search,
 the inbox, thread lists, the member list and every push leave out. A mention
 of someone not let in notifies nobody, and only its writer is told. A member
-keeps at most 20 active private threads in a channel. The audit log records
-what moderators do to a private thread without its name. Like a private
-channel, a private thread is private from members, not from the operator.
+keeps at most 20 active private threads in a channel, and at most 500
+threads of their own there in all, archived ones included. The audit log
+records what moderators do to a private thread without its name. Like a
+private channel, a private thread is private from members, not from the
+operator.
 
 **A channel can be private from its first moment.** Made from a category's
 "+" in the channel list, a private channel and who may see it go in one
@@ -297,8 +306,9 @@ someone who could lift that lock themselves.
 
 Sound, screens and cameras go through LiveKit, a media server the
 operator runs beside this server. This server never carries them: it decides
-who may join and send, in a ticket valid for 60 seconds and one join, and hands
-out the call's key.
+who may join and send, in a ticket valid for 60 seconds, and hands out the
+call's key. The server takes each ticket for one join; LiveKit itself takes
+the token in it until it expires.
 
 **The operator can listen to channel calls**, as they can read channel text.
 The server makes a key for each call and gives it to members over the
@@ -965,7 +975,7 @@ up stays reserved for its old holder for 30 days, look-alikes included.
 | What | How long | What for |
 |---|---|---|
 | A direct message sent while you were offline: the ciphertext, sender, recipient, time sent, and the ratchet header needed to decrypt it | Until your client has handled it and says so, then deleted; one it has not acknowledged when a connection drops comes again at the next sign-in. It does not otherwise expire | Delivering it when you are back. At most 1,000 wait per account, 200 of them from any one person |
-| Conversation requests, acceptances, declines, edits, deletions and endings sent while you were offline | Until delivered. A new request from the same person replaces the old one | The same. At most 2,000 or 32 MB wait per account, and at most 200 edits from any one person |
+| Conversation requests, acceptances, declines, edits, deletions and endings sent while you were offline | Until delivered. A new request from the same person replaces the old one | The same. At most 2,000 or 32 MB wait per account, and at most 200 edits, or 2 MB of them, from any one person |
 | A direct-message attachment: the encrypted file, who sent it, who may fetch it, and its size | Until the recipient's client releases it after fetching it, or 30 days if it never does | The same. The server has no key for it. At most 200 wait per account, 40 of them from any one person |
 | An upload that never made it into a message | One hour; one cut off by a restart, a day | Files are uploaded before the message that carries them is sent |
 
@@ -1165,7 +1175,12 @@ else, not even to an account with the same name and password on another
 server, and anyone who has it still has to pay an Argon2 for every guess at
 the password behind it. Accounts made before this kept an Argon2 hash of an
 older credential; the first login after the update sends both, and the server
-replaces the old hash with the keyed one.
+replaces the old hash with the keyed one. The server checks the older
+credential, at the cost of an Argon2, only for an account that still holds
+such a hash; for any other name, unknown ones included, it costs nothing. So
+on a server upgraded from a version before 1.0, a slower answer tells that a
+name has not signed in since before protocol 53. A server that started on 1.0
+holds no such names.
 
 **Logging in from your own device.** After a password login the server hands
 your device a cookie that says it has logged in to this account before. It is
@@ -1506,7 +1521,8 @@ server does not start; to put such a database back on purpose, remove that
 file, and everything in it is sealed again as it stands at the next start. A
 backup restored with its seals but not its anchor makes the server read-only
 where it differs; `/integrity` shows where, and `/integrity accept all`, or
-removing `integrity.anchor`, takes what the databases hold as what they
+removing `integrity.anchor` while the server is stopped (a running server
+writes it again when it stops), takes what the databases hold as what they
 should.
 
 **DM identities are pinned, but first contact is unverified.** The client
@@ -1552,7 +1568,8 @@ anonymous on a server.
 different words and 20 mentions of a message, takes at most 5,000 words it has
 never seen from one author a day, and stops adding new words once it knows two
 million; a search with no words looks through the newest 400,000 messages. Past those, older or longer content is not found by search, though
-it is still there.
+it is still there. A search word of one ASCII letter or digit matches only
+that whole word, not every word that starts with it.
 
 **Metadata is not protected.** Encryption hides what is said, not who says it
 to whom. The server knows every account, who has a direct conversation with
@@ -1572,6 +1589,23 @@ than later ones. A status shown for a friend on another server is best
 effort: after a crash it fades to offline within 25 minutes. At most 1,000
 friends, 100 requests waiting on others and 200 waiting on you, and status
 shared with at most 100 friends.
+
+**Smaller limits, as of 1.0.** Known, and left as they are for this release:
+
+- Anyone who knows a username can keep new-device sign-ins for it locked, 5
+  minutes at a time. Known devices, resume tokens and recovery are unaffected.
+- Someone with write access to your data folder can swap or roll back sealed
+  local files.
+- When one of a person's devices has a full mailbox, it misses messages that
+  their other devices get.
+- X3DH intermediates are not zeroed in memory.
+- A call ticket is single use in the server's registry. The token itself is
+  valid at LiveKit until it expires.
+- Video size and bitrate limits are kept by clients, not enforced by the
+  server.
+- Verify a download with `SHA256SUMS` and minisign. The key id is published
+  outside the repository.
+- The Windows installer has no Authenticode signature.
 
 ---
 

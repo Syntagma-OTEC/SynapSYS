@@ -88,6 +88,14 @@ private:
             QFAIL(qPrintable(QStringLiteral("server died:\n%1").arg(server_.serverOutput()))); \
     } while (false)
 
+    /** @brief A client of its own, whose trust question waits for the case to answer it. */
+    struct LoneClient {
+        UiMessageModel model;
+        QListView view;
+        MessageController messages{ &model, &view };
+        SocketManager socket{ &messages, nullptr };
+    };
+
     /** @brief Logs in through SocketManager as the application does, by password. */
     bool login(const QString& name, const QString& password, QString* why = nullptr) {
         QSignalSpy ok(messages_, &MessageController::loginSuccessful);
@@ -535,6 +543,59 @@ private slots:
 
         QVERIFY(reached.isEmpty());
         QVERIFY(!socket_->isConnected());
+    }
+
+    // The server hangs up while the trust question is up: Trust still pins, and the same sign-in runs again.
+    void aTrustAnsweredAfterTheServerHungUpPinsAndSignsIn() {
+        REQUIRE_SERVER();
+        LoneClient c;
+        QSignalSpy asked(&c.socket, &SocketManager::newServerIdentityDiscovered);
+        QSignalSpy withdrawn(&c.socket, &SocketManager::serverIdentityQuestionWithdrawn);
+        QSignalSpy ended(&c.socket, &SocketManager::connectionEnded);
+        QSignalSpy ok(&c.messages, &MessageController::loginSuccessful);
+        c.socket.connectAndAuthenticate(QStringLiteral("tst_late_trust"), QStringLiteral("127.0.0.1"), server_.port(),
+                                        PostHandshakeAction::Login, name_, password_);
+        QTRY_VERIFY_WITH_TIMEOUT(!asked.isEmpty(), 15000);
+
+        // The server's deadline passes while the user reads; the question stays.
+        QTRY_VERIFY_WITH_TIMEOUT(!ended.isEmpty(), 45000);
+        QVERIFY(withdrawn.isEmpty());
+
+        QVERIFY(c.socket.confirmNewServerIdentity(QStringLiteral("tst_late_trust"), true));
+        QTRY_VERIFY_WITH_TIMEOUT(!ok.isEmpty(), 15000);
+        QCOMPARE(asked.size(), 1);
+    }
+
+    // Another key on the connection after Trust: the pinned key holds, the change is raised, nobody signs in.
+    void aKeySwappedWhileTheQuestionWasUpRaisesTheAlarm() {
+        REQUIRE_SERVER();
+        LoneClient c;
+        auto* resolver = new TableResolver;
+        const QString record = QStringLiteral("_synapsys._tcp.swap.test");
+        resolver->table.insert(record, { { QStringLiteral("127.0.0.1"), server_.port(), 10, 0 } });
+        c.socket.setEndpointResolver(resolver);
+        QSignalSpy asked(&c.socket, &SocketManager::newServerIdentityDiscovered);
+        QSignalSpy ended(&c.socket, &SocketManager::connectionEnded);
+        QSignalSpy changed(&c.socket, &SocketManager::serverIdentityChanged);
+        QSignalSpy ok(&c.messages, &MessageController::loginSuccessful);
+        c.socket.connectAndAuthenticate(QStringLiteral("tst_key_swap"), QStringLiteral("swap.test"), 0,
+                                        PostHandshakeAction::Login, name_, password_);
+        QTRY_VERIFY_WITH_TIMEOUT(!asked.isEmpty(), 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(!ended.isEmpty(), 45000);
+
+        // Meanwhile another server, with an identity of its own, answers at that name.
+        ServerFixture other;
+        other.setExtraEnv({ {"SERVER_IDENTITY_SEED_B64", QString::fromLatin1(QByteArray(32, '\x5a').toBase64())} });
+        QString why;
+        QVERIFY2(other.start(&why), qPrintable(why));
+        resolver->table.insert(record, { { QStringLiteral("127.0.0.1"), other.port(), 10, 0 } });
+
+        QVERIFY(c.socket.confirmNewServerIdentity(QStringLiteral("tst_key_swap"), true));
+        QTRY_VERIFY_WITH_TIMEOUT(!changed.isEmpty(), 15000);
+        QCOMPARE(changed.first().at(1).toString(), asked.first().at(2).toString());
+        QVERIFY(changed.first().at(2).toString() != asked.first().at(2).toString());
+        QTest::qWait(1000);
+        QVERIFY(ok.isEmpty());
     }
 };
 

@@ -88,8 +88,7 @@ void ServerListController::connectSignals() {
             // Listed before the handshake goes on, which sets its icon.
             if (trusted && adding) serverManager_.addWithId(serverId, serverName, pendingAddHost_, pendingAddPort_);
 
-            // The socket has the last word: if the connection that asked has
-            // gone meanwhile, nothing was pinned, and the server is not kept.
+            // The socket has the last word: pinned nothing if another connection replaced the one that asked.
             const bool pinned = socketManager_->confirmNewServerIdentity(serverId, trusted);
             if (trusted && adding && !pinned) serverManager_.remove(serverId);
 
@@ -107,7 +106,7 @@ void ServerListController::connectSignals() {
             }
         });
 
-    // The connection that asked has ended: the question can only answer no now.
+    // Another connection replaced the one that asked: the question can only answer no now.
     connect(socketManager_, &network::SocketManager::serverIdentityQuestionWithdrawn,
         this, [this](const QString&) { prompts_->withdrawServerIdentityQuestion(); });
 

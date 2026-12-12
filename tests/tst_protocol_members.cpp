@@ -315,6 +315,8 @@ private slots:
         const QString saved = inTwiceWithAReflex(owner, t, s1, s2);
         QVERIFY(!saved.isEmpty());
 
+        // Only the owner runs console lines, test hooks or not.
+        QVERIFY(!consoleLine(s1, QStringLiteral("/ban ") + t.name));
         QVERIFY(consoleLine(owner, QStringLiteral("/ban ") + t.name));
         QCOMPARE(endedBy(s1), QStringLiteral("BANNED_BY_ADMIN"));
         QCOMPARE(endedBy(s2), QStringLiteral("BANNED_BY_ADMIN"));
@@ -791,7 +793,8 @@ private slots:
         QVERIFY(loginAs(observer, userB_, passB_));
         observer.collect(500); observer.forget();
         ts.collect(300); ts.forget();
-        auto back = qScopeGuard([&] { consoleLine(owner, QStringLiteral("/owner admin")); });
+        // Console lines are the owner's: the heir moves it back.
+        auto back = qScopeGuard([&] { consoleLine(ts, QStringLiteral("/owner admin")); });
         const QString ownerRole = QString::number(synapsys::model::kOwnerRoleId);
         Frame f;
 
@@ -802,7 +805,8 @@ private slots:
         QVERIFY(ts.await(Magic::ChannelStructure, &f, 5000));
         QVERIFY(rosterUntil(observer, [&] { return rosterRoleOf(observer, t.id, ownerRole); }));
 
-        QVERIFY(consoleLine(owner, QStringLiteral("/owner admin")));
+        QVERIFY(!consoleLine(owner, QStringLiteral("/owner admin")));
+        QVERIFY(consoleLine(ts, QStringLiteral("/owner admin")));
         back.dismiss();
         ProtocolClient fresh;
         QVERIFY(loginOwner(fresh, &f));

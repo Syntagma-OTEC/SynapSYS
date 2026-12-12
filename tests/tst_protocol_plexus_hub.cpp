@@ -780,6 +780,35 @@ private slots:
         QCOMPARE(server_.mongoCount(QStringLiteral("hub_reactions"), filter), qint64(0));
     }
 
+    void aPostTakesTwentyEmojiAndMoreOfThoseItHas() {
+        REQUIRE_ALL();
+        const QString postId = randomId();
+        QVERIFY(ask(a1C_, Magic::HubOp, Magic::HubOpResponse, act(a1_, keyA_, keyA_, QString(), hub1_, pages_, "post", postId, QStringLiteral("react away")))
+                    .status == 0);
+
+        // A reaction as the host answers it, waiting out the per-member limit.
+        const auto react = [&](ProtocolClient& c, const Account& who, const QString& emoji) {
+            for (int attempt = 0; attempt < 15; ++attempt) {
+                const Frame f = ask(c, Magic::HubOp, Magic::HubOpResponse, act(who, keyA_, keyA_, QString(), hub1_, pages_, "react", postId, emoji));
+                if (f.payload.value("error").toString() != QLatin1String("RATE_LIMITED")) return f.status == 0 ? QString() : f.payload.value("error").toString();
+                QTest::qWait(1100);
+            }
+            return QStringLiteral("RATE_LIMITED");
+        };
+
+        // Twenty different ones from two members.
+        for (int i = 1; i <= 20; ++i)
+            QCOMPARE(react(i <= 10 ? a1C_ : a2C_, i <= 10 ? a1_ : a2_, QStringLiteral("e%1").arg(i)), QString());
+
+        // At the cap: one already there is taken from a third member, a new one is not.
+        QCOMPARE(react(ownerC_, owner_, QStringLiteral("e5")), QString());
+        QCOMPARE(react(ownerC_, owner_, QStringLiteral("e21")), QStringLiteral("NOT_ALLOWED"));
+        const QJsonArray reactions = postWithId(history(a1C_, QString(), hub1_, pages_), postId).value("reactions").toArray();
+        QCOMPARE(reactions.size(), 20);
+
+        QVERIFY(ask(a1C_, Magic::HubOp, Magic::HubOpResponse, act(a1_, keyA_, keyA_, QString(), hub1_, pages_, "delete", postId)).status == 0);
+    }
+
     void membersPagesAndPictures() {
         REQUIRE_ALL();
 

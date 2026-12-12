@@ -497,6 +497,13 @@ private slots:
         QVERIFY(kept->colour < 8);
         QVERIFY(ev::isZone(kept->zone));
 
+        // A zone this side does not know becomes this device's; no zone reads as UTC, as occurrences() counts it.
+        PersonalCalendar::Event odd = e;
+        odd.zone = QStringLiteral("Not/AZone");
+        const auto cleaned = PersonalCalendar::clean(odd);
+        QVERIFY(cleaned && cleaned->zone == ev::deviceZone() && ev::isZone(cleaned->zone));
+        QCOMPARE(ev::zoneOf(ev::EventInfo{}), QTimeZone(QTimeZone::UTC));
+
         // Refused: no title, an end before the start, longer than a fortnight.
         PersonalCalendar::Event bad = e;
         bad.title = QStringLiteral("  ");

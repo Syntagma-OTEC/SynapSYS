@@ -89,6 +89,17 @@ namespace {
         return false;                                           // EXIF, XMP, IPTC and the rest
     }
 
+    bool keepPngChunk(const QByteArray& type) {
+        static const QByteArrayList kKept = { "IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "cICP",
+                                              "sBIT", "bKGD", "pHYs", "acTL", "fcTL", "fdAT" };
+        return kKept.contains(type);                            // text, EXIF, times and anything unknown go
+    }
+
+    bool keepWebpChunk(const QByteArray& fourcc) {
+        static const QByteArrayList kKept = { "VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP" };
+        return kKept.contains(fourcc);                          // EXIF, XMP and anything unknown go
+    }
+
     bool pngHasChunk(const QByteArray& png, const char* type) {
         for (qsizetype pos = 8; pos + 12 <= png.size();) {
             const quint32 len = be32(png, pos);
@@ -186,14 +197,12 @@ QByteArray stripJpeg(const QByteArray& d) {
 
 QByteArray stripPng(const QByteArray& d) {
     if (sniff(d) != QLatin1String("png")) return {};
-    static const QByteArrayList kDropped = { "tEXt", "zTXt", "iTXt", "eXIf", "tIME" };
-
     QByteArray out = d.left(8);
     for (qsizetype pos = 8; pos + 12 <= d.size();) {
         const quint32 len = be32(d, pos);
         if (len > quint32(d.size() - pos - 12)) return {};
         const QByteArray type = d.mid(pos + 4, 4);
-        if (!kDropped.contains(type)) out.append(d.mid(pos, 12 + len));
+        if (keepPngChunk(type)) out.append(d.mid(pos, 12 + len));
         pos += 12 + len;
         if (type == "IEND") return out;
     }
@@ -211,7 +220,7 @@ QByteArray stripWebp(const QByteArray& d) {
         const qsizetype size = le32(d, pos + 4);
         if (size > end - pos - 8) return {};
         const qsizetype padded = std::min<qsizetype>(size + (size & 1), end - pos - 8);
-        if (fourcc != "EXIF" && fourcc != "XMP ") body.append(d.mid(pos, 8 + padded));
+        if (keepWebpChunk(fourcc)) body.append(d.mid(pos, 8 + padded));
         pos += 8 + padded;
     }
 

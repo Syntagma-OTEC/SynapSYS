@@ -1,6 +1,7 @@
 #include "NewReflexDialog.h"
 
 #include "ReflexUi.h"
+#include "src/model/Events.h"
 #include "src/theme/ThemeColors.h"
 
 #include <QButtonGroup>
@@ -12,7 +13,6 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStyle>
-#include <QTimeZone>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -286,7 +286,7 @@ QJsonArray NewReflexDialog::neededValues() const {
 
 QJsonObject NewReflexDialog::chosen() const {
     // A schedule runs in the time zone of whoever makes it, unless they choose another.
-    const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+    const QString zone = synapsys::model::events::deviceZone();
     const auto post = [](const QString& text, const QString& pings) {
         return QJsonObject{ {"kind", "post"}, {"channel", QString()}, {"text", text}, {"pings", pings} };
     };

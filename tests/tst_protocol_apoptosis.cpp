@@ -87,6 +87,9 @@ public:
 
     const QByteArray& seen() const { return seen_; }
 
+    /** @brief Sends @p sig, as a service manager or a container stop does. */
+    void signal(int sig) const { if (pid_ > 0) ::kill(pid_, sig); }
+
     /** @brief What the terminal showed, to @p path, for a failure that needs looking at. */
     void dump(const QString& path) const {
         QFile f(path);
@@ -122,9 +125,10 @@ public:
     TestProtocolApoptosis() : ProtocolCase(Setup::None) {}
 
 private:
-    void consoleFiresAndDrops(bool erase) {
+    void consoleFiresAndDrops(bool erase, bool stopSignal = false) {
 #if !defined(Q_OS_LINUX)
         Q_UNUSED(erase);
+        Q_UNUSED(stopSignal);
         QSKIP("the console is driven through a Linux pseudo-terminal");
 #else
         if (!usable_) QSKIP(qPrintable(skipReason_));
@@ -188,8 +192,17 @@ private:
             pty.type(code + '\r');
         }
 
+        // A stop signal while the drop is pending runs it at once, before the deadline.
+        QElapsedTimer sinceSignal;
+        if (stopSignal) {
+            QTest::qWait(500);
+            sinceSignal.start();
+            pty.signal(SIGTERM);
+        }
+
         // Gone within its deadline, the drop included.
         const bool exited = pty.waitExit(40000);
+        if (stopSignal) QVERIFY2(sinceSignal.elapsed() < 8000, qPrintable(QString::number(sinceSignal.elapsed())));
         if (qEnvironmentVariableIsSet("PTY_DUMP")) pty.dump(qEnvironmentVariable("PTY_DUMP") + (erase ? "-erase" : "-lock"));
         QVERIFY(exited);
         QVERIFY(!QFile::exists(fx.workingDirectory() + "/server.key"));
@@ -727,6 +740,23 @@ private slots:
     // databases go before the server is gone.
     void secondApoptosisAtTheConsoleLockDropsBothDatabases() { consoleFiresAndDrops(false); }
     void eraseServerAtTheConsoleDropsBothDatabases() { consoleFiresAndDrops(true); }
+    void aStopSignalDuringAPendingDropRunsItAtOnce() { consoleFiresAndDrops(false, true); }
+
+    void aStopSignalTellsEveryoneAndStopsInOrder() {
+        if (!usable_) QSKIP(qPrintable(skipReason_));
+        ServerFixture fx;
+        QString why;
+        QVERIFY2(fx.start(&why), qPrintable(why));
+        ProtocolClient c;
+        QVERIFY(c.open(fx.port(), &why));
+
+        // SIGTERM through the fixture's stop: the members told, then the ordinary shutdown, not a kill.
+        fx.stopKeepingDatabases();
+        Frame f;
+        QVERIFY(c.await(Magic::SystemMessage, &f, 3000));
+        QVERIFY(f.payload.value("message").toString().startsWith(QStringLiteral("Server is shutting down")));
+        QVERIFY2(fx.serverOutput().contains(QStringLiteral("Server stopped.")), qPrintable(fx.serverOutput().right(2000)));
+    }
 
     void anUnknownDropValueStopsTheServer() {
         if (!usable_) QSKIP(qPrintable(skipReason_));

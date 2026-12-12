@@ -296,7 +296,7 @@ void MyCalendarSource::refreshUpcoming() {
     for (const auto& [id, start] : upcoming(3)) {
         const PersonalCalendar::Event* e = PersonalCalendar::instance().event(id);
         if (!e) continue;
-        const QDate day = e->allDay ? QDateTime::fromMSecsSinceEpoch(start, CalendarView::zoneOf(e->info())).date() : QDateTime::fromMSecsSinceEpoch(start).date();
+        const QDate day = e->allDay ? QDateTime::fromMSecsSinceEpoch(start, ev::zoneOf(e->info())).date() : QDateTime::fromMSecsSinceEpoch(start).date();
         const QString title = e->allDay ? e->title
                                         : DateTimeFormat::instance().formatTime(QDateTime::fromMSecsSinceEpoch(start).time())
                                               + QLatin1Char(' ') + e->title;
@@ -443,7 +443,7 @@ void MyCalendarSource::edit(const QString& eventId) {
     v.place = e->place;
     v.allDay = e->allDay;
     if (e->allDay) {
-        const QTimeZone zone = CalendarView::zoneOf(e->info());
+        const QTimeZone zone = ev::zoneOf(e->info());
         v.start = QDateTime(QDateTime::fromMSecsSinceEpoch(e->startMs, zone).date(), QTime(0, 0));
         v.end = QDateTime(QDateTime::fromMSecsSinceEpoch(e->endMs, zone).date(), QTime(0, 0));
     } else {
@@ -451,7 +451,7 @@ void MyCalendarSource::edit(const QString& eventId) {
         v.end = QDateTime::fromMSecsSinceEpoch(e->endMs);
     }
     v.repeat = e->repeat;
-    if (e->untilMs > 0) v.until = QDateTime::fromMSecsSinceEpoch(e->untilMs, CalendarView::zoneOf(e->info())).date();
+    if (e->untilMs > 0) v.until = QDateTime::fromMSecsSinceEpoch(e->untilMs, ev::zoneOf(e->info())).date();
     v.colour = e->colour;
     v.reminder = e->reminder;
 
@@ -482,7 +482,7 @@ void MyCalendarSource::save(const QString& id, const EventDialog::Values& v) {
     e.description = v.description;
     e.place = v.place;
     e.allDay = v.allDay;
-    e.zone = CalendarView::deviceZone();
+    e.zone = ev::deviceZone();
     const QTimeZone zone(e.zone.toUtf8());
     if (v.allDay) {
         e.startMs = QDateTime(v.start.date(), QTime(0, 0), zone).toMSecsSinceEpoch();
@@ -576,7 +576,7 @@ void MyCalendarSource::exportEvents(bool all) {
         file.startMs = e.startMs;
         file.endMs = e.endMs;
         file.allDay = e.allDay;
-        file.zone = CalendarView::zoneOf(e.info()).id();
+        file.zone = ev::zoneOf(e.info()).id();
         file.repeat = e.repeat;
         file.untilMs = e.untilMs;
         out.append(file);
@@ -646,7 +646,7 @@ void MyCalendarSource::importPath(const QString& path) {
     for (const PersonalCalendar::Event& e : calendar.events()) existing.insert(e.title.simplified().toLower() + QLatin1Char('|') + QString::number(e.startMs));
 
     // Each as an event to make here, and what it is, to pick from.
-    const QString zone = CalendarView::deviceZone();
+    const QString zone = ev::deviceZone();
     QVector<PersonalCalendar::Event> made;
     QVector<IcsImportDialog::Row> rows;
     for (const utils::ics::Imported& in : parsed.events) {

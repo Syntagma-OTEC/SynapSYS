@@ -1490,6 +1490,7 @@ protected slots:
             // Every case connects from the loopback, many times a second at times.
             {"ACCEPT_RATE_LIMIT", "100000"},
             {"LOGIN_RATE_LIMIT", "100000"},
+            {"LOGIN_NET_RATE_LIMIT", "100000"},
             // The profile case saves more than ten times; its own budget is not what it checks.
             {"SERVER_PROFILE_RATE_LIMIT", "1000"},
         };

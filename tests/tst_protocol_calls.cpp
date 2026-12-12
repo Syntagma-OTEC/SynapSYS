@@ -237,6 +237,40 @@ private slots:
             QVERIFY(c.toObject().value("channelId").toString() != place->voice);
     }
 
+    void aStrayAtLiveKitIsRemovedWhileAHeldMemberStays() {
+        REQUIRE_SERVER();
+        if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");
+
+        ProtocolClient owner, a;
+        Frame f;
+        QVERIFY(loginOwner(owner, &f));
+        QVERIFY(login(a, userA_, passA_, &f));
+        const auto place = makeCallPlace(owner, "strays");
+        QVERIFY(place);
+        a.collect(400); a.forget();
+
+        // a in the call; at LiveKit also a member nobody let in, and an identity that is not a member's.
+        const QString room = "c" + place->voice, ghost = QStringLiteral("u987654321"), other = QStringLiteral("hub-guest");
+        QVERIFY(!joinCall(a, place->voice, idA_).contains("error"));
+        liveKit_.admit(room, ghost);
+        liveKit_.admit(room, other);
+        liveKit_.forget();
+
+        // A role change brings the sweep forward: the stray goes, the held member and the other identity stay.
+        const QString role = makeRole(owner, QStringLiteral("Sweep %1").arg(QDateTime::currentMSecsSinceEpoch() % 100000), 0);
+        QVERIFY(!role.isEmpty());
+        dropRoles(owner, { role });
+        QVERIFY(awaitLiveKitCall("RemoveParticipant", ghost, 35000));
+        QVERIFY(!liveKit_.isIn(room, ghost));
+        QVERIFY(liveKit_.isIn(room, "u" + idA_));
+        QVERIFY(liveKit_.isIn(room, other));
+        QVERIFY(liveKit_.callsOf("RemoveParticipant", "u" + idA_).isEmpty());
+
+        a.send(Magic::CallLeave, {});
+        QVERIFY(a.await(Magic::CallLeaveResponse, &f));
+        liveKit_.leave(room, other);
+    }
+
     void oneCallAtATimeAndLosingConnectEndsIt() {
         REQUIRE_SERVER();
         if (ownerPass_.isEmpty()) QSKIP("owner bootstrap case did not run");

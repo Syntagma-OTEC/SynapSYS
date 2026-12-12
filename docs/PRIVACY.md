@@ -39,13 +39,18 @@ The app talks only to the places listed here.
 The operator can read channel messages and files, as with any chat server that
 keeps them. They cannot read your direct messages or direct-message files.
 
+Before a JPEG, PNG or WebP picture is sent, the app keeps only the parts of
+the file that are needed to show it. Camera details, location, comments,
+times and anything the app does not know are left out.
+
 **2. The operator's call server (LiveKit),** when you join a call or watch a
 stream. It sees your IP address, which call you are in, when you join and
 leave, whether your microphone is open, and how much you send. It does not
 see what is said or shown: sound, pictures and screens are encrypted on your
 device. Direct-message calls are encrypted end to end: not even the operator
 can listen. In channel calls the server makes the call's key, so the operator
-could.
+could. Leaving a call, or losing the connection to the server, leaves the
+call room and releases your microphone.
 
 **3. Websites you link to,** only for link previews and only when you send
 the link. When you paste a link, your device fetches a little of the page
@@ -83,7 +88,9 @@ your password opens:
   credential store where there is one.
 
 Nothing of this leaves your device unless you send it. The app lock keeps it
-closed until your password is typed. Deleting your account from this device,
+closed until your password is typed. Exporting a direct conversation makes
+one HTML file, on your device only, with its pictures at full size and not
+encrypted; the other person is told that you exported it. Deleting your account from this device,
 or removing a server from the list, removes what belongs to it.
 
 ## What a server keeps, and for how long

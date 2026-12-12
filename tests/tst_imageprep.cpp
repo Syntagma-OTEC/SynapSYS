@@ -152,10 +152,12 @@ private slots:
         QVERIFY(back == img);
     }
 
-    void aPngKeepsEverythingButMetadata() {
-        const QByteArray png = encoded(picture(16, 16), "png");
+    void aPngKeepsOnlyWhatDrawsIt() {
+        QByteArray png = encoded(picture(16, 16), "png");
+        png.insert(8 + 12 + 13, pngChunk("gAMA", be32(45455)));
         QByteArray tagged = png;
-        tagged.insert(8 + 12 + 13, pngChunk("eXIf", kSecret) + pngChunk("tIME", QByteArray(7, '\x01')));
+        // Known metadata and chunks nobody listed go alike: a keep-list, not a deny-list.
+        tagged.insert(8 + 12 + 13, pngChunk("eXIf", kSecret) + pngChunk("tIME", QByteArray(7, '\x01')) + pngChunk("prVt", kSecret));
         QCOMPARE(ImagePrep::stripPng(tagged), png);
     }
 
@@ -174,7 +176,11 @@ private slots:
         exif += le32(quint32(kSecret.size())) + kSecret;
         if (kSecret.size() & 1) exif += '\0';
 
-        const QByteArray body = vp8x + image + exif;
+        QByteArray unknown("ZZZZ", 4);
+        unknown += le32(quint32(kSecret.size())) + kSecret;
+        if (kSecret.size() & 1) unknown += '\0';
+
+        const QByteArray body = vp8x + image + exif + unknown;
         const QByteArray webp = QByteArray("RIFF", 4) + le32(quint32(4 + body.size())) + QByteArray("WEBP", 4) + body;
         QVERIFY(!ImagePrep::decode(webp, QStringLiteral("webp")).isNull());
 

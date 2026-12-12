@@ -15,6 +15,7 @@
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -82,8 +83,11 @@ void DataDownload::onNotice(const QJsonObject& notice) {
 
 void DataDownload::fetchArchive(const QJsonObject& ready) {
     archiveId_ = ready["exportId"].toString();
-    work_ = path_ + QStringLiteral(".parts");
-    if (!QDir().mkpath(work_)) return set(State::Failed, 0, work_);
+    // A fresh folder beside the target, never one that was there already: only it is removed afterwards.
+    QTemporaryDir fresh(path_ + QStringLiteral(".parts-XXXXXX"));
+    if (!fresh.isValid()) return set(State::Failed, 0, fresh.errorString());
+    fresh.setAutoRemove(false);
+    work_ = fresh.path();
     set(State::Fetching);
     transfer_.fetchToFile(archiveId_, work_ + QStringLiteral("/archive.zip"), qint64(ready["size"].toDouble()));
 }

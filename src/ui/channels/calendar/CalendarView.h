@@ -105,12 +105,6 @@ public:
     /** @return When @p occurrence of @p e happens, in words: a day-long one by its days where it was made. */
     static QString whenText(const synapsys::model::events::EventInfo& e, qint64 occurrence);
 
-    /** @return The zone @p e is counted in here: its own when this device knows it, this device's otherwise. */
-    static QTimeZone zoneOf(const synapsys::model::events::EventInfo& e);
-
-    /** @return This device's zone by name; UTC when the calendar knows none by its name. */
-    static QString deviceZone();
-
     /** @return The key of @p eventId's occurrence at @p start. */
     static QString occurrenceKey(const QString& eventId, qint64 start);
 

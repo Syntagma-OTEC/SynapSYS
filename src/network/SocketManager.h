@@ -362,8 +362,11 @@ namespace synapsys::network {
         /** @brief Ends a retry the server answered with a refusal. */
         void onReconnectLoginFailed(const QString& error);
 
-        /** @brief Closes and forgets the socket, leaving the retry state alone. */
-        void teardownSocket();
+        /** @brief Closes and forgets the socket, leaving the retry state alone (and the sign-in with @p keepSignIn). */
+        void teardownSocket(bool keepSignIn = false);
+
+        /** @brief A new socket to currentHost for pendingAction, the sign-in as it stands. */
+        void openConnection();
 
         /** @brief Connects the socket to the endpoint at endpointIndex_. */
         void connectToEndpoint();

@@ -204,6 +204,8 @@ private:
 
     /** @brief The removal's list was refused as stale once already: the next refusal ends it. */
     bool retriedStale_ = false;
+    /** @brief publishing_ is the list unchanged at the next version, for keys a failed removal left ahead of it. */
+    bool catchingUp_ = false;
 
     /** @brief The account keys went again on this connection (resendUnackedKeys()). */
     bool keysResent_ = false;

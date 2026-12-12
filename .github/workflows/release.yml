@@ -1,6 +1,7 @@
 # Nightly on every push to master (the rolling "nightly" pre-release), stable on every v* tag.
-# Linux (packaging/release.sh) and Windows (packaging/windows/build-release.cmd) build and test apart; the publish job
-# puts out what built: the Linux packages always, the Windows installer when it built, the notes saying when not.
+# Linux (packaging/release.sh) and Windows (packaging/windows/build-release.cmd) build and test apart. A nightly puts
+# out what built: the Linux packages always, the Windows installer when it built, the notes saying when not. A stable
+# release needs both and stays a draft until sign-release.sh has signed it.
 
 name: release
 
@@ -10,8 +11,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# Read only; the publish job alone may write releases.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -23,6 +25,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Lane
         run: sh packaging/lane.sh >> "$GITHUB_ENV"
@@ -44,6 +48,8 @@ jobs:
         run: git config --global core.longpaths true
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Lane
         shell: bash
@@ -64,12 +70,16 @@ jobs:
 
   publish:
     needs: [linux, windows]
-    if: always() && needs.linux.result == 'success'
+    # A nightly goes out without the Windows installer when it failed; a stable tag stops.
+    if: always() && needs.linux.result == 'success' && (needs.windows.result == 'success' || !startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Lane
         run: sh packaging/lane.sh >> "$GITHUB_ENV"

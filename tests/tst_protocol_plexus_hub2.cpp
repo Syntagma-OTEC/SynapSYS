@@ -1287,6 +1287,72 @@ private slots:
             return true;
         }));
     }
+
+    void anAnswerOverTheLinksByteBudgetIsRateLimitedAtOnce() {
+        REQUIRE_ALL();
+        QString why;
+
+        // Six more of B's members, to read the lobby.
+        std::vector<Account> accounts(6);
+        std::vector<std::unique_ptr<ProtocolClient>> clients;
+        QVector<M> readers;
+        for (int i = 0; i < 6; ++i) {
+            clients.push_back(std::make_unique<ProtocolClient>());
+            QVERIFY2(member(*sideB_, QStringLiteral("bread%1").arg(i), accounts[i], *clients.back(), &why), qPrintable(why));
+            readers.append({ &accounts[i], clients.back().get(), 'B' });
+            QVERIFY(joinAndWait(readers.last()));
+        }
+
+        // Thirty long posts: one page of history is a whole answer's worth of bytes.
+        const M writers[] = { owner, a1, a2, a3 };
+        for (int i = 0; i < 30; ++i) {
+            QString id;
+            QCOMPARE(post(writers[i % 4], lobby_, QString(3900, QLatin1Char('a' + i % 26)), &id), QStringLiteral("stored"));
+        }
+        Frame page;
+        history(readers[0], lobby_, 50, 0, &page);
+        QVERIFY2(page.status == 0, qPrintable(describe(page.payload)));
+        QVERIFY(QJsonDocument(page.payload).toJson(QJsonDocument::Compact).size() > 64 * 1024);
+
+        // Read in turns, each reader well inside its own limit of reads and the lane far below its frames: only the bytes run out.
+        QVector<QList<qint64>> asked(readers.size());
+        QElapsedTimer clock;
+        clock.start();
+        int pages = 1;
+        qint64 tookMs = 0;
+        QString refused;
+        while (refused.isEmpty() && clock.elapsed() < 150000) {
+            bool any = false;
+            for (int i = 0; i < readers.size() && refused.isEmpty(); ++i) {
+                QList<qint64>& times = asked[i];
+                while (!times.isEmpty() && clock.elapsed() - times.first() > 10500) times.removeFirst();
+                if (times.size() >= 15) continue;
+                times.append(clock.elapsed());
+                any = true;
+                QElapsedTimer one;
+                one.start();
+                history(readers[i], lobby_, 50, 0, &page);
+                if (page.status == 0) {
+                    ++pages;
+                } else {
+                    refused = page.payload.value("error").toString();
+                    tookMs = one.elapsed();
+                }
+            }
+            if (!any) QTest::qWait(100);
+        }
+
+        // Refused in a few bytes, at once, not left to the member's home server to give up on.
+        QVERIFY2(refused == QLatin1String("RATE_LIMITED"), qPrintable(describe(page.payload)));
+        QVERIFY2(tookMs < 5000, qPrintable(QString::number(tookMs)));
+        QVERIFY2(pages > 100, qPrintable(QString::number(pages)));
+        qInfo().noquote() << pages << "pages before RATE_LIMITED, after" << clock.elapsed() << "ms";
+
+        // Asked again shortly, it is answered.
+        QTest::qWait(3000);
+        history(readers[0], lobby_, 50, 0, &page);
+        QVERIFY2(page.status == 0, qPrintable(describe(page.payload)));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestProtocolPlexusHub2)

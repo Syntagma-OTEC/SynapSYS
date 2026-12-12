@@ -112,9 +112,13 @@ namespace synapsys::test {
          * straight to the database: without this the rows it wrote carry no
          * seal and the server ignores them (RowSeal.h).
          */
-        bool restartSealingRows(QString* why) {
-            QFile::remove(workDir_.path() + QStringLiteral("/integrity-rows-v1"));
-            return restart(why);
+        bool restartSealingRows(QString* why) { return restartWithout(QStringLiteral("integrity-rows-v1"), why); }
+
+        /** @brief Stops the server, removes @p file from its working directory, and starts it again. */
+        bool restartWithout(const QString& file, QString* why) {
+            stopKeepingDatabases();
+            QFile::remove(workDir_.path() + QLatin1Char('/') + file);
+            return launch(why);
         }
 
         /** @return The server binary these cases run. */

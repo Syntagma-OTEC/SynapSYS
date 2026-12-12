@@ -109,7 +109,7 @@ void VoiceController::connectSignals() {
         forgetCalls();
         send(Magic::CallList, {});
     });
-    // A DM call's room is the media server's alone: without the connection it is left, not only forgotten.
+    // A call's room is the media server's: without the connection it is left, not only forgotten.
     auto drop = [this] {
         // What waited for the engine goes with the connection: nothing is left to join it with.
         pendingJoin_ = 0;
@@ -128,21 +128,17 @@ void VoiceController::connectSignals() {
             return;
         }
         const QString dm = dmPeer_;
-        if (dm.isEmpty()) {
-            reset();
-            return;
-        }
-        pendingDm_.clear();
-        synapsys::crypto::wipeShared(pendingDmKey_);
 
-        // A call hosted elsewhere lived on this connection: its tunnel has nobody left to tell.
-        if (dmTunneled_) {
+        // A DM call hosted elsewhere lived on this connection: its tunnel has nobody left to tell.
+        if (!dm.isEmpty() && dmTunneled_) {
             tunnel_->silence();
             tunnel_->close();
         }
+
+        // A channel call's room is left too: the server that would take this device out may have restarted.
         engine_->disconnectFrom();
         reset();
-        emit dmDropped(dm);
+        if (!dm.isEmpty()) emit dmDropped(dm);
     };
     connect(socketManager_, &network::SocketManager::reconnecting, this, drop);
     connect(socketManager_, &network::SocketManager::connectionEnded, this, drop);
@@ -305,8 +301,7 @@ void VoiceController::goLive(quint64 channelId, const std::optional<voice::Video
                              const std::optional<voice::VideoSource>& camera, int level, const QString& title) {
     if (channelId == 0 || (!screen && !camera)) return;
 
-    // Streaming from outside the call joins it to watch first (which resets what was pending);
-    // the stream follows the join.
+    // Streaming from outside the call joins it to watch first (which resets what was pending); the stream follows.
     const bool joining = channelId != channel_ || phase_ == Phase::Out;
     if (joining) join(channelId, false);
     if (channel_ != channelId && pendingJoin_ != channelId) return;  // The join did not start.

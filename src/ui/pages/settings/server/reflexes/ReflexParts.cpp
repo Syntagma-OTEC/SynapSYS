@@ -193,7 +193,7 @@ namespace synapsys::ui::reflexes {
         for (quint64 id : std::as_const(ids_)) names << (nameOf_ ? nameOf_(id) : QString::number(id));
         const QString shown = names.isEmpty() ? emptyText_ : names.join(QStringLiteral(", "));
         setItemText(0, shown);
-        setToolTip(shown);
+        setToolTip(ui::plainToolTip(shown));
         setAccessibleDescription(shown);
     }
 

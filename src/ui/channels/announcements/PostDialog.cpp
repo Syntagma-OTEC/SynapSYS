@@ -2,6 +2,7 @@
 
 #include "src/ui/base/Icons.h"
 #include "src/ui/base/widgets/Chip.h"
+#include "src/model/Events.h"
 #include "src/theme/ThemeColors.h"
 #include "src/ui/base/PlainText.h"
 #include "src/ui/base/widgets/ToggleSwitch.h"
@@ -13,7 +14,6 @@
 #include <QMenu>
 #include <QComboBox>
 #include <QRegularExpressionValidator>
-#include <QTimeZone>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -230,7 +230,7 @@ void PostDialog::refresh() {
     }
     if (zone_ && later) {
         const QDateTime local(date_->date(), pickedTime());
-        zone_->setText(text("label.postZone").arg(QString::fromUtf8(QTimeZone::systemTimeZoneId()),
+        zone_->setText(text("label.postZone").arg(synapsys::model::events::deviceZone(),
                                                   local.toUTC().toString(QStringLiteral("HH:mm"))));
     }
     if (!editing_) post_->setText(later ? text("button.schedulePost") : text("button.publishPost"));

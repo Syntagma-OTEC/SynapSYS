@@ -97,6 +97,7 @@ private slots:
     void sessionsArePerDevice();
     void unopenableVaultResetsAndReportsIt();
     void aNewerVaultIsRefusedAndLeftAsItIs();
+    void anUnreadableVaultIsNeitherChangedNorReplaced();
     void theOtherSealedStoresAreSetAsideAndPurgedToo();
     void anAccountIdThatCouldBeAPathIsRefused();
     void purgeTouchesNothingOutsideTheDataDirectory();
@@ -524,6 +525,25 @@ void TestLocalVault::aNewerVaultIsRefusedAndLeftAsItIs() {
     QVERIFY_THROWS_EXCEPTION(SealedFiles::NewerFormat, LocalVault::openWithPassword(kAccount, kSecret));
 
     QCOMPARE(SealedFiles::readJson(path), vault);
+    QCOMPARE(QDir(AccountFiles::dataDir()).entryList(QDir::Files), before);
+}
+
+void TestLocalVault::anUnreadableVaultIsNeitherChangedNorReplaced() {
+    const QByteArray masterKey = LocalVault::unlock(kAccount, kSecret, kServer).masterKey;
+    const QString path = AccountFiles::dataDir() + "/dm_vault_" + kAccount + ".json";
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly) && file.write("{ not json") > 0);
+    file.close();
+    const QStringList before = QDir(AccountFiles::dataDir()).entryList(QDir::Files);
+
+    // A read that comes back without wraps is not an empty vault: nothing is written, set aside or made anew.
+    QVERIFY_THROWS_EXCEPTION(std::exception, LocalVault::setDeviceWrap(kAccount, masterKey, LocalVault::newDeviceKey()));
+    QVERIFY_THROWS_EXCEPTION(std::exception, LocalVault::addPasswordWrap(kAccount, masterKey, kSecret2));
+    QVERIFY_THROWS_EXCEPTION(std::exception, LocalVault::beginRotation(kAccount, masterKey, kSecret2, true));
+    QVERIFY_THROWS_EXCEPTION(std::exception, LocalVault::unlock(kAccount, kSecret, kServer));
+
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("{ not json"));
     QCOMPARE(QDir(AccountFiles::dataDir()).entryList(QDir::Files), before);
 }
 

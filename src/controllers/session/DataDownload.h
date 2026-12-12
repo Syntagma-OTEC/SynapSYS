@@ -75,7 +75,7 @@ namespace synapsys::controller {
         QString detail_;
         QString path_;
         QString archiveId_;
-        QString work_;          ///< A folder of its own beside path_, for the archive and the files on their way.
+        QString work_;          ///< A fresh folder beside path_ made for this download, for the archive and the files on their way.
         QVector<File> files_;
         int next_ = 0;
         int missing_ = 0;

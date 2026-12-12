@@ -778,11 +778,6 @@ namespace {
         return QFontInfo(style.font).pixelSize() * kMathScale;
     }
 
-    // Most formulas one message sets: each is a parse and a layout, and a message
-    // of nothing else would make every build of its row a stall. The first ones
-    // count; the rest stay as the code they were written as.
-    constexpr int kMaxFormulas = 64;
-
     // ```math blocks, as GitHub writes display math: a run of code blocks in
     // that language becomes one formula of its own, set at the left edge like
     // the rest of the message, if it renders; if it does not, it stays the

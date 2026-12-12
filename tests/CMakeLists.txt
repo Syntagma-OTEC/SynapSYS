@@ -146,7 +146,7 @@ target_link_libraries(tst_linkpreview PRIVATE Qt6::Network)
 synapsys_add_test(tst_wallpaper)
 target_link_libraries(tst_wallpaper PRIVATE Qt6::Gui Qt6::Concurrent)
 set_tests_properties(tst_wallpaper PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-synapsys_add_test(tst_pages
+synapsys_add_test(tst_pages ${CMAKE_SOURCE_DIR}/resources.qrc
         # Folded away in a narrow window, the servers open from a button, over a shade.
         # The recovery details as a step of making an account, in the login page.
         # Step 3: the Apoptosis Code, a generated one or the holder's own.
@@ -242,6 +242,7 @@ if(TARGET Qt6::Network AND TARGET Qt6::Sql)
                 SYNAPSYS_CLIENT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
         set_tests_properties(${name} PROPERTIES TIMEOUT 600 LABELS protocol)
     endforeach()
+
 
     # The client's own connection code against a real server, built as the application is.
     synapsys_add_test(tst_clientflows ${CMAKE_SOURCE_DIR}/resources.qrc)

@@ -8,6 +8,7 @@
 #include <QCoreApplication>
 #include <QHash>
 #include <QLocale>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTextDocument>
 
@@ -95,23 +96,22 @@ namespace {
     const QColor kMathColour(0xe0, 0xe0, 0xe4);
     constexpr qreal kMathPixels = 17;
 
-    /** @brief A formula as an inline SVG element, empty if it does not render. */
-    QString mathSvg(const QString& tex, bool display, qreal* descent = nullptr) {
+    /** @brief A formula as an inline SVG element, empty if it does not render or @p budget is spent (each try takes one). */
+    QString mathSvg(const QString& tex, bool display, int& budget, qreal* descent = nullptr) {
+        if (budget-- <= 0) return {};
         const MathFormula::Handle f = MathFormula::render(tex, kMathPixels, kMathColour, display);
         if (!f) return {};
         if (descent) *descent = MathFormula::descent(f);
         return QString::fromUtf8(MathFormula::toSvg(f));
     }
 
-    /**
-     * @brief Markdown between fences, with its inline math drawn.
-     *
-     * Each $`...`$ that renders is swapped for a marker before the Markdown
-     * is laid out, and the marker for the formula after: the formula is our
-     * own SVG, never text that went through the page's sanitising.
-     */
-    QString textHtml(const QString& text, const MessageMarkup::NameForId& names) {
+    /** @brief Markdown between fences, each inline formula that renders swapped for a marker and back for our own SVG after. */
+    QString textHtml(const QString& text, const MessageMarkup::NameForId& names, int& budget) {
         static const QRegularExpression inlineMath(QStringLiteral("\\$`([^`\n]+)`\\$"));
+        QString token;
+        do token = QStringLiteral("M%1x").arg(QRandomGenerator::global()->generate64(), 16, 16, QLatin1Char('0'));
+        while (text.contains(token));
+        const auto mark = [&](qsizetype i) { return token + QString::number(i) + QLatin1Char('x'); };
         QString marked;
         QStringList formulas;
         qsizetype last = 0;
@@ -119,18 +119,24 @@ namespace {
         for (auto it = inlineMath.globalMatch(text); it.hasNext();) {
             const QRegularExpressionMatch m = it.next();
             qreal descent = 0;
-            const QString svg = mathSvg(m.captured(1), false, &descent);
+            const QString svg = mathSvg(m.captured(1), false, budget, &descent);
             if (svg.isEmpty()) continue;
 
-            marked += text.mid(last, m.capturedStart(0) - last) + QStringLiteral("SYNMATH%1Z").arg(formulas.size());
+            marked += text.mid(last, m.capturedStart(0) - last) + mark(formulas.size());
             formulas << QStringLiteral("<span class=\"math\" style=\"vertical-align: -%1px\">%2</span>").arg(descent).arg(svg);
             last = m.capturedEnd(0);
         }
         marked += text.mid(last);
 
+        // Each marker once, in order.
         QString html = documentHtml(marked, names);
-        for (int i = formulas.size() - 1; i >= 0; --i)
-            html.replace(QStringLiteral("SYNMATH%1Z").arg(i), formulas[i]);
+        qsizetype from = 0;
+        for (qsizetype i = 0; i < formulas.size(); ++i) {
+            const qsizetype at = html.indexOf(mark(i), from);
+            if (at < 0) break;
+            html.replace(at, mark(i).size(), formulas[i]);
+            from = at + formulas[i].size();
+        }
         return html;
     }
 
@@ -140,17 +146,18 @@ namespace {
                                               QRegularExpression::DotMatchesEverythingOption);
         QString out;
         qsizetype last = 0;
+        int budget = MessageDocument::kMaxFormulas;
 
         for (auto it = fence.globalMatch(body); it.hasNext();) {
             const QRegularExpressionMatch m = it.next();
-            out += textHtml(body.mid(last, m.capturedStart(2) - last), names);
+            out += textHtml(body.mid(last, m.capturedStart(2) - last), names, budget);
             // A math block is drawn, as in the app; one that does not render stays code.
             const QString svg = m.captured(3).trimmed().compare(QLatin1String("math"), Qt::CaseInsensitive) == 0
-                                ? mathSvg(m.captured(4), true) : QString();
+                                ? mathSvg(m.captured(4), true, budget) : QString();
             out += svg.isEmpty() ? codeHtml(m.captured(2), names) : QStringLiteral("<div class=\"math\">%1</div>").arg(svg);
             last = m.capturedEnd(2);
         }
-        out += textHtml(body.mid(last), names);
+        out += textHtml(body.mid(last), names, budget);
         return out;
     }
 

@@ -283,6 +283,9 @@ private slots:
                                         QJsonObject{ {"name", "maxStickers"}, {"value", 501} },
                                         QJsonObject{ {"name", "maxStickers"}, {"value", 2.5} },
                                         QJsonObject{ {"name", "maxStickers"}, {"value", "5"} },
+                                        QJsonObject{ {"name", "maxStickers"}, {"value", 1e12} },
+                                        QJsonObject{ {"name", "maxStickers"}, {"value", -1e12} },
+                                        QJsonObject{ {"name", "maxStickers"}, {"value", 4294967303.0} },
                                         QJsonObject{ {"name", "maxPinsPerChannel"}, {"value", 5} },
                                         QJsonObject{ {"name", "noSuchSetting"}, {"value", 5} },
                                         QJsonObject{} }) {

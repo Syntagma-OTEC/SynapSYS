@@ -254,7 +254,7 @@ QString CalendarView::whenText(const synapsys::model::events::EventInfo& e, qint
 
     // A day-long one by its days where it was made.
     if (e.allDay) {
-        const QTimeZone zone = zoneOf(e);
+        const QTimeZone zone = synapsys::model::events::zoneOf(e);
         const QDate first = QDateTime::fromMSecsSinceEpoch(occurrence, zone).date();
         const QDate last = end > occurrence ? QDateTime::fromMSecsSinceEpoch(end - 1, zone).date() : first;
         const QString allDay = QCoreApplication::translate("CalendarView", "label.calendarAllDay");
@@ -271,18 +271,6 @@ QString CalendarView::whenText(const synapsys::model::events::EventInfo& e, qint
         return locale.toString(from.date(), dayFormat) + QStringLiteral(" · ") + fromTime + QStringLiteral("–") + toTime;
     return locale.toString(from.date(), dayFormat) + QLatin1Char(' ') + fromTime + QStringLiteral(" – ")
          + locale.toString(to.date(), dayFormat) + QLatin1Char(' ') + toTime;
-}
-
-QTimeZone CalendarView::zoneOf(const synapsys::model::events::EventInfo& e) {
-    // Only a name in a zone's shape reaches the time zone database.
-    if (!synapsys::model::events::isZone(e.zone)) return QTimeZone::systemTimeZone();
-    const QTimeZone zone(e.zone.toUtf8());
-    return zone.isValid() ? zone : QTimeZone::systemTimeZone();
-}
-
-QString CalendarView::deviceZone() {
-    const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
-    return synapsys::model::events::isZone(zone) ? zone : QStringLiteral("UTC");
 }
 
 QString CalendarView::occurrenceKey(const QString& eventId, qint64 start) {
@@ -311,7 +299,7 @@ CalendarView::Occurrence CalendarView::occurrence(const synapsys::model::events:
     o.colour = QColor(synapsys::model::lists::colourOf(e.colour));
 
     // A day-long one on its days where it was made; anything else on the days it covers here.
-    const QTimeZone zone = e.allDay ? zoneOf(e) : QTimeZone::systemTimeZone();
+    const QTimeZone zone = e.allDay ? synapsys::model::events::zoneOf(e) : QTimeZone::systemTimeZone();
     o.firstDay = QDateTime::fromMSecsSinceEpoch(o.start, zone).date();
     o.lastDay = o.end > o.start ? QDateTime::fromMSecsSinceEpoch(o.end - 1, zone).date() : o.firstDay;
     return o;

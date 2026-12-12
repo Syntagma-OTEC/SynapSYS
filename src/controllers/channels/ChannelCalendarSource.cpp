@@ -839,7 +839,7 @@ void ChannelCalendarSource::openNewEvent(const QString& channelId, const EventDi
     dialog_ = dialog;
     connect(dialog, &QDialog::accepted, this, [this, dialog, channelId] {
         QJsonObject request{ {"channelId", channelId} };
-        if (!fillRequest(request, dialog->values(), CalendarView::deviceZone(),
+        if (!fillRequest(request, dialog->values(), events::deviceZone(),
                          [this, channelId](const QString& plain) { return context_.messages->wrap(channelId, plain); })) {
             context_.prompts->warn(text("messageBox.calendarFailed.title"), context_.messages->getErrorMessage(QStringLiteral("ACTION_FAILED")));
             return;
@@ -857,7 +857,7 @@ void ChannelCalendarSource::editOpen() {
     // As it is, its times in this device's time; a day-long one on its days.
     const events::EventInfo info = it->info;
     const events::EventText words = events::EventText::fromJson(QJsonDocument::fromJson(unwrap(open_.content).toUtf8()).object());
-    const QTimeZone zone = CalendarView::zoneOf(info);
+    const QTimeZone zone = events::zoneOf(info);
 
     EventDialog::Values was;
     was.title = it->title;
@@ -1030,7 +1030,7 @@ void ChannelCalendarSource::exportOpen() {
     file.startMs = it->info.startMs;
     file.endMs = it->info.endMs;
     file.allDay = it->info.allDay;
-    file.zone = CalendarView::zoneOf(it->info).id();
+    file.zone = events::zoneOf(it->info).id();
     file.repeat = it->info.repeat;
     file.untilMs = it->info.untilMs;
 
@@ -1073,7 +1073,7 @@ namespace {
 
     /** @return The instant an imported event starts, as it is written when made. */
     qint64 startOf(const utils::ics::Imported& e) {
-        if (e.allDay) return QDateTime(e.start.date(), QTime(0, 0), QTimeZone(CalendarView::deviceZone().toUtf8())).toMSecsSinceEpoch();
+        if (e.allDay) return QDateTime(e.start.date(), QTime(0, 0), QTimeZone(events::deviceZone().toUtf8())).toMSecsSinceEpoch();
         return e.start.toMSecsSinceEpoch();
     }
 }
@@ -1216,10 +1216,10 @@ void ChannelCalendarSource::showImport() {
         // When, as an event's panel says it, and how it repeats.
         events::EventInfo shown;
         shown.startMs = startOf(e);
-        shown.endMs = e.allDay ? QDateTime(e.end.date(), QTime(0, 0), QTimeZone(CalendarView::deviceZone().toUtf8())).toMSecsSinceEpoch()
+        shown.endMs = e.allDay ? QDateTime(e.end.date(), QTime(0, 0), QTimeZone(events::deviceZone().toUtf8())).toMSecsSinceEpoch()
                                : e.end.toMSecsSinceEpoch();
         shown.allDay = e.allDay;
-        shown.zone = CalendarView::deviceZone();
+        shown.zone = events::deviceZone();
         row.when = CalendarView::whenText(shown, shown.startMs);
         switch (e.repeat) {
             case events::Repeat::Daily:    row.when += QStringLiteral(" · ") + text("label.calendarRepeatsDaily"); break;
@@ -1294,7 +1294,7 @@ void ChannelCalendarSource::importStep() {
 
     // Sealed for the calendar the file was read for, whichever is open now.
     const utils::ics::Imported& e = import_.events.at(index);
-    const QString zone = events::isZone(e.zone) ? e.zone : CalendarView::deviceZone();
+    const QString zone = events::isZone(e.zone) ? e.zone : events::deviceZone();
     QJsonObject request{ {"channelId", import_.channel} };
     if (!fillRequest(request, valuesOf(e), zone, [this](const QString& plain) { return context_.messages->wrap(import_.channel, plain); })) {
         import_.failures.append(valuesOf(e).title + QStringLiteral(": ") + text("label.icsNotMade"));

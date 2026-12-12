@@ -37,9 +37,12 @@ private:
         return why;
     }
 
-    bool restart() {
+    bool restart() { return restartWithout({}); }
+
+    /** @brief A restart with @p file removed while the server is stopped (a clean stop writes the anchor again). */
+    bool restartWithout(const QString& file) {
         QString why;
-        const bool ok = server_.restart(&why);
+        const bool ok = file.isEmpty() ? server_.restart(&why) : server_.restartWithout(file, &why);
         if (!ok) qWarning().noquote() << why;
         return ok;
     }
@@ -396,8 +399,7 @@ private slots:
         again.close();
 
         // The operator takes what is there as what should be.
-        QVERIFY(QFile::remove(server_.workingDirectory() + QStringLiteral("/integrity.anchor")));
-        QVERIFY(restart());
+        QVERIFY(restartWithout(QStringLiteral("integrity.anchor")));
         QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("anchor made from the databases")), 30000);
         ProtocolClient fixed;
         QVERIFY(loginOwner(fixed, &f));
@@ -445,8 +447,7 @@ private slots:
         QVERIFY2(!f.payload.value("success").toBool(), "a channel was made in a collection found changed outside the server");
         again.close();
 
-        QVERIFY(QFile::remove(server_.workingDirectory() + QStringLiteral("/integrity.anchor")));
-        QVERIFY(restart());
+        QVERIFY(restartWithout(QStringLiteral("integrity.anchor")));
         QTRY_VERIFY_WITH_TIMEOUT(server_.serverOutput().contains(QLatin1String("anchor made from the databases")), 30000);
     }
 };

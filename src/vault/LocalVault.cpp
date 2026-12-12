@@ -63,6 +63,14 @@ namespace {
         return vault;
     }
 
+    /** @return The vault at @p path to change; none there (@p missing), a newer one or one read without wraps throws first. */
+    QJsonObject vaultAt(const QString& path, const char* missing) {
+        if (path.isEmpty() || !QFile::exists(path)) throw std::runtime_error(missing);
+        QJsonObject vault = known(SealedFiles::readJson(path));
+        if (!vault.value("wraps").isArray()) throw std::runtime_error("The vault could not be read");
+        return vault;
+    }
+
     /** @brief How many password wraps a vault holds. */
     int passwordWrapCount(const QJsonObject& vault) {
         int n = 0;
@@ -83,7 +91,7 @@ LocalVault::Unlocked LocalVault::unlock(const QString& accountId, const QString&
     const QString path = vaultPathFor(accountId);
 
     if (QFile::exists(path)) {
-        QJsonObject vault = known(SealedFiles::readJson(path));
+        QJsonObject vault = vaultAt(path, "No vault");
         bool outdated = false;
         int opened = -1;
         result.masterKey = openWrapOfType(vault, kWrapPassword, storageSecret, &opened, &outdated);
@@ -205,12 +213,13 @@ LocalVault::Rotation LocalVault::beginRotation(const QString& accountId, const Q
 
     const QMutexLocker locked(&vaultFileLock());
     const QString path = vaultPathFor(accountId);
-    if (path.isEmpty() || !QFile::exists(path)) {
+    QJsonObject vault;
+    try {
+        vault = vaultAt(path, "No vault to rotate");
+    } catch (...) {
         synapsys::crypto::wipeOwned(out.newKey);
-        throw std::runtime_error("No vault to rotate");
+        throw;
     }
-
-    QJsonObject vault = SealedFiles::readJson(path);
 
     // The session's key must be the vault's: one a rotation already replaced
     // would leave what was written since under a key nothing keeps.
@@ -441,10 +450,7 @@ QString LocalVault::addPasswordWrap(const QString& accountId, const QByteArray& 
 
     const QMutexLocker locked(&vaultFileLock());
     const QString path = vaultPathFor(accountId);
-    if (path.isEmpty() || !QFile::exists(path))
-        throw std::runtime_error("No vault to add a password wrap to");
-
-    QJsonObject vault = SealedFiles::readJson(path);
+    QJsonObject vault = vaultAt(path, "No vault to add a password wrap to");
     if (!isCurrentKey(vault, KeyRing::keyId(masterKey)))
         throw std::runtime_error("Not the vault's current key");
 
@@ -545,10 +551,7 @@ void LocalVault::setDeviceWrap(const QString& accountId, const QByteArray& maste
 
     const QMutexLocker locked(&vaultFileLock());
     const QString path = vaultPathFor(accountId);
-    if (path.isEmpty() || !QFile::exists(path))
-        throw std::runtime_error("No vault to add a device wrap to");
-
-    QJsonObject vault = SealedFiles::readJson(path);
+    QJsonObject vault = vaultAt(path, "No vault to add a device wrap to");
 
     // One remembered login at a time, so one device wrap.
     QJsonArray kept;

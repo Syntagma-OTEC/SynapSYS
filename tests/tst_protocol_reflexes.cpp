@@ -394,6 +394,11 @@ private slots:
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_DURATION"));
         QVERIFY(pause(owner, { {"action", "pause"}, {"minutes", QStringLiteral("5")} }, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_DURATION"));
+        // Huge, negative and fractional numbers too: 2^32 + 15 is not 15 minutes.
+        for (const double wrong : { 1e10, -1.0, 1.5, 4294967311.0 }) {
+            QVERIFY(pause(owner, { {"action", "pause"}, {"minutes", wrong} }, &f));
+            QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_DURATION"));
+        }
         QVERIFY(pause(owner, { {"action", "stop"} }, &f));
         QCOMPARE(f.payload.value("error").toString(), QStringLiteral("INVALID_FORMAT"));
         QVERIFY(pause(owner, { {"action", "resume"} }, &f));

@@ -110,8 +110,21 @@ private slots:
 
         QCOMPARE(html.count(QLatin1String("<svg")), 2);
         QVERIFY(html.contains(QLatin1String("class=\"math\" style=\"vertical-align:")));
-        QVERIFY(!html.contains(QLatin1String("SYNMATH")));
+        QVERIFY(!html.contains(QRegularExpression(QStringLiteral("M[0-9a-f]{16}x[0-9]+x"))));
         QVERIFY(html.contains(QLatin1String("\\frac{1}")));    // left as written, as code
+    }
+
+    void aMessageSetsAtMostTheAppsFormulas() {
+        QString text;
+        for (int i = 0; i < 200; ++i) text += QStringLiteral("$`x_{%1}`$ ").arg(i);
+        QCOMPARE(page({ message("1", "bob", text) }).count(QLatin1String("<svg")), 64);
+    }
+
+    void aMarkerTypedInTheTextIsNotAFormula() {
+        // The old fixed marker, typed: it stays text, and the one formula is drawn once.
+        const QString html = page({ message("1", "bob", QStringLiteral("SYNMATH0Z then $`y`$")) });
+        QCOMPARE(html.count(QLatin1String("<svg")), 1);
+        QVERIFY(html.contains(QLatin1String("SYNMATH0Z")));
     }
 
     void dividersAndRepliesShowWhereTheyHappened() {

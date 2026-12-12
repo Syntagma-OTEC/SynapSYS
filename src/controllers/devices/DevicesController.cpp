@@ -7,6 +7,7 @@
 #include <sodium.h>
 
 #include <algorithm>
+#include <utility>
 
 #include "src/controllers/chat/MessageController.h"
 #include "src/network/wire/DmWire.h"
@@ -144,7 +145,7 @@ void DevicesController::resetPending() {
     lastActive_.clear();
     removing_.clear();
     publishing_.reset();
-    retriedStale_ = false;
+    retriedStale_ = catchingUp_ = false;
     fetching_ = false;
     synapsys::crypto::wipeOwned(credential_);
     next_.wipe();
@@ -277,6 +278,21 @@ void DevicesController::onDeviceFrame(Magic magic, const QJsonObject& obj) {
     if (magic == Magic::DeviceListPublishResponse) {
         if (state_ != State::Removing || !publishing_) return;
 
+        // The list caught up with the keys: the removal itself starts on top of it.
+        if (catchingUp_) {
+            catchingUp_ = false;
+            if (obj.value("status").toString() != QLatin1String("success")) return failRemoval(obj.value("error").toString(QStringLiteral("SERVER_ERROR")));
+            DeviceList::remember(account, own, session_->dmMasterKey(), *publishing_);
+            list_ = *publishing_;
+            publishing_.reset();
+            const QString device = std::exchange(removing_, QString());
+            QString credential = std::exchange(credential_, QString());
+            state_ = State::Idle;
+            remove(device, credential);
+            synapsys::crypto::wipeOwned(credential);
+            return;
+        }
+
         if (obj.value("status").toString() == QLatin1String("success")) {
             finishRemoval(obj.value("codesCleared").toBool());
             return;
@@ -351,6 +367,21 @@ bool DevicesController::remove(const QString& deviceId, const QString& credentia
     // The pair that replaces the account's, made now: the new codes wrap its code key.
     AccountKeys::Keys held = AccountKeys::load(session_->dmAccountId(), session_->dmMasterKey());
     const auto wipeHeld = qScopeGuard([&held] { held.wipe(); });
+    // Keys a failed removal kept are ahead of the list, which refuses their successor: the list catches up first, unchanged.
+    if (held.isValid() && held.version > list_->version) {
+        DeviceList same = *list_;
+        same.version = list_->version + 1;
+        if (!same.sign(session_->dmIdentity().signPrivateKey, socketManager_->currentServerIdentityKey(), QString::number(session_->user().userId())))
+            return refuse(QStringLiteral("BAD_SIGNATURE"));
+        removing_ = deviceId;
+        credential_ = credential;
+        catchingUp_ = true;
+        publishing_ = same;
+        setState(State::Removing);
+        socketManager_->sendDeviceListPublish(same.toJson());
+        return true;
+    }
+
     next_.wipe();
     next_ = AccountKeys::successor(held, list_->version + 1);
     nextInstalled_ = false;
@@ -575,7 +606,7 @@ void DevicesController::failRemoval(const QString& error) {
 
     removing_.clear();
     publishing_.reset();
-    retriedStale_ = false;
+    retriedStale_ = catchingUp_ = false;
     rewrapping_ = false;
     roomMade_ = false;
     synapsys::crypto::wipeOwned(credential_);

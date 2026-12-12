@@ -99,6 +99,12 @@ namespace synapsys::model::events {
         return !zone.isEmpty() && zone.size() <= kMaxZoneChars && QTimeZone::isTimeZoneIdAvailable(zone.toUtf8());
     }
 
+    /** @return This device's zone by name; UTC when it names none this side knows. */
+    inline QString deviceZone() {
+        const QString zone = QString::fromUtf8(QTimeZone::systemTimeZoneId());
+        return isZone(zone) ? zone : QStringLiteral("UTC");
+    }
+
     /** @brief An event as the server keeps it: its sealed title, its times, how it repeats, who made it. */
     struct EventInfo {
         quint64 id = 0;
@@ -177,6 +183,11 @@ namespace synapsys::model::events {
         }
     };
 
+    /** @return The zone @p e is counted in: its own when this side knows it, UTC otherwise. */
+    inline QTimeZone zoneOf(const EventInfo& e) {
+        return isZone(e.zone) ? QTimeZone(e.zone.toUtf8()) : QTimeZone(QTimeZone::UTC);
+    }
+
     /** @brief When an event happens within a stretch of time. @return The start of each occurrence that overlaps the stretch, in order. */
     inline QVector<qint64> occurrences(const EventInfo& e, qint64 fromMs, qint64 toMs, int limit = kMaxOccurrences) {
         QVector<qint64> out;
@@ -190,7 +201,7 @@ namespace synapsys::model::events {
             return out;
         }
 
-        const QTimeZone zone = isZone(e.zone) ? QTimeZone(e.zone.toUtf8()) : QTimeZone::UTC;
+        const QTimeZone zone = zoneOf(e);
         const QDateTime first = QDateTime::fromMSecsSinceEpoch(e.startMs, zone);
         const QDate firstDate = first.date();
         const QTime at = first.time();

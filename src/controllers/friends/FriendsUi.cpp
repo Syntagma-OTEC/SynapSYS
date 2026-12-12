@@ -306,22 +306,19 @@ void FriendsUi::showFriendMenu(const QString& fp, const QString& userId, const Q
 void FriendsUi::confirm(const QString& fp, const QString& userId, bool block) {
     if (!friends_) return;
 
-    // Someone asking to be a friend has no friendship to end: Block is for them what it is for a friend.
-    QString addr;
-    if (const auto f = friends_->friendOf(fp, userId)) addr = friends::address(*f);
-    else
-        for (const auto& p : friends_->pending())
-            if (p.fp == fp && p.userId == userId) addr = friends::address(p.username, p.alias);
-    if (addr.isEmpty()) return;
+    // Block asks once, in the block question itself (it says what their side sees), for friends and requests alike.
+    if (block) {
+        friends_->block(fp, userId);
+        return;
+    }
+    const auto f = friends_->friendOf(fp, userId);
+    if (!f) return;
 
     // One call each: names stay names.
-    auto* dialog = new ConfirmDialog(QStringLiteral("friendConfirmDialog"), uiText(block ? "label.blockTitle" : "label.removeTitle").arg(addr),
-                                     uiText(block ? "label.blockText" : "label.removeText"),
-                                     literalMnemonic(uiText(block ? "button.block" : "button.removeFriend")), {}, true);
-    connect(dialog, &QDialog::accepted, this, [this, fp, userId, block] {
-        if (!friends_) return;
-        if (block) friends_->block(fp, userId);
-        else friends_->remove(fp, userId);
+    auto* dialog = new ConfirmDialog(QStringLiteral("friendConfirmDialog"), uiText("label.removeTitle").arg(friends::address(*f)),
+                                     uiText("label.removeText"), literalMnemonic(uiText("button.removeFriend")), {}, true);
+    connect(dialog, &QDialog::accepted, this, [this, fp, userId] {
+        if (friends_) friends_->remove(fp, userId);
     });
     Overlay::openSelfTitled(dialog, ui_->chatPage());
 }

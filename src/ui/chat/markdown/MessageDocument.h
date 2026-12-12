@@ -39,6 +39,9 @@ class QPainter;
 
 namespace MessageDocument {
 
+    /** @brief Most formulas one message sets, the first ones counting: each is a parse and a layout. */
+    constexpr int kMaxFormulas = 64;
+
     /** @brief Resolves a user id to the name a mention shows. */
     using NameForId = std::function<QString(quint64)>;
 
