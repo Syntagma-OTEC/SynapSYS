@@ -9,7 +9,8 @@ accepted, so an older compiler, another architecture or another linker
 builds with what it can do instead of failing on what it cannot.
 
   every config   -Wformat -Werror=format-security, PIE, and on ELF
-                 targets an 8 MiB default thread stack (see below)
+                 targets an 8 MiB default thread stack and shared
+                 libraries' data reached through the GOT (see below)
   optimized      stack protector, stack clash protection, control-flow
                  protection (CET on x86, BTI/PAC on AArch64),
                  _FORTIFY_SOURCE=3, libstdc++ / libc++ assertions,
@@ -72,6 +73,30 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 check_pie_supported(OUTPUT_VARIABLE _synapsys_pie_output LANGUAGES CXX)
 if(NOT CMAKE_CXX_LINK_PIE_SUPPORTED)
     message(STATUS "This linker cannot make PIE executables; building without")
+endif()
+
+# Data in the shared libraries (Qt's staticMetaObjects above all) reached
+# through the GOT, never copied into the executable. A Qt built with
+# no_direct_extern_access (Arch's, and any built so) marks its libraries
+# GNU_PROPERTY_1_NEEDED_INDIRECT_EXTERN_ACCESS, and glibc then refuses an
+# executable with copy relocations against them: a release built against
+# Debian's Qt, which is not built so, would not start there. Qt passes these
+# flags to whatever builds against such a Qt, never against one without, so
+# they are set here for every config. Works against either kind of Qt.
+if(NOT WIN32 AND NOT APPLE)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        set(_synapsys_extern_access_flag -mno-direct-extern-access)
+    else()
+        set(_synapsys_extern_access_flag -fno-direct-access-external-data)
+    endif()
+    string(MAKE_C_IDENTIFIER "SYNAPSYS_CXX_HAS${_synapsys_extern_access_flag}" _synapsys_var)
+    check_cxx_compiler_flag("${_synapsys_extern_access_flag}" ${_synapsys_var})
+    if(${_synapsys_var})
+        add_compile_options("${_synapsys_extern_access_flag}")
+    else()
+        message(STATUS "${_synapsys_extern_access_flag} not taken: the executable may not start against "
+                       "a Qt built with no_direct_extern_access")
+    endif()
 endif()
 
 _synapsys_optimized_compile_flags(
