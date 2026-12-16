@@ -50,7 +50,8 @@ bool SealedAccountStore::isReadOnly() const {
 }
 
 void SealedAccountStore::save() const {
-    if (isReadOnly()) return;
+    // Not open yet: what a store holds before its account opens is saved by its open().
+    if (!isOpen() || isReadOnly()) return;
 
     try {
         SealedFiles::writeSealed(policy_.pathFor(accountId_), masterKey_, writePlain());
