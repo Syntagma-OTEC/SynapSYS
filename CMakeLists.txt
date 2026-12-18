@@ -146,8 +146,11 @@ if(UNIX)
     endif()
 endif()
 
-# A stream's own sound is read from PipeWire (src/voice/engine/livekit/SoundCapture.cpp): one program's,
-# or every program's but this app's. Without it, Go live offers no sound.
+# A stream's own sound is read from PipeWire (src/voice/engine/livekit/SoundCapture.cpp), on Windows from a
+# process loopback (SoundCaptureWasapi.cpp): one program's, or every program's but this app's.
+if(SYNAPSYS_VOICE AND WIN32)
+    target_link_libraries(synapsys_voice_engine PRIVATE mmdevapi ole32)
+endif()
 if(SYNAPSYS_VOICE AND UNIX AND PkgConfig_FOUND)
     pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
     if(PIPEWIRE_FOUND)

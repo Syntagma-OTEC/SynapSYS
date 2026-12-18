@@ -278,10 +278,9 @@ nothing has to be installed first.
 Only Debug builds are not possible: the LiveKit SDK comes in Release only,
 and MSVC cannot mix the two across a library boundary.
 
-**Not on Windows yet:** a stream's own sound (Include sound in Go live reads
-it from PipeWire, which is Linux only), and the graphics card's encoder
-(LiveKit has none for Windows): cameras and screens are encoded by the
-processor, as VP8.
+**Not on Windows yet:** the graphics card's encoder (LiveKit has none for
+Windows): cameras and screens are encoded by the processor, as VP8. A
+stream's own sound (Include sound in Go live) needs Windows 10 2004 or later.
 
 ## 3. Windows, native build via MSYS2
 

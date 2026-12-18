@@ -322,7 +322,7 @@ void SoundCapture::stop() {
 
 }
 
-#else
+#elif !defined(_WIN32)
 
 namespace synapsys::voice::lk {
 
@@ -342,6 +342,12 @@ void SoundCapture::stop() {}
 #endif
 
 namespace synapsys::voice::lk {
+
+#if !defined(_WIN32)
+qint64 SoundCapture::windowProcess(const QString&) {
+    return 0;
+}
+#endif
 
 QString SoundCapture::binaryOf(qint64 pid) {
     // As PipeWire's pulse server lists it: the name of the program's file.

@@ -47,8 +47,8 @@ std::unique_ptr<VoiceEngine> VoiceEngine::create(QObject* parent) {
 namespace synapsys::voice::lk {
 
 /**
- * @brief Takes the stream sound from PipeWire's thread and hands it to LiveKit from a thread of its own,
- *        in 10 ms frames: PipeWire's graph never waits on the call.
+ * @brief Takes the stream sound from its capture thread and hands it to LiveKit from a thread of its own,
+ *        in 10 ms frames: the system's sound never waits on the call.
  */
 class SoundFeed {
 public:
@@ -1203,9 +1203,9 @@ void LiveKitEngine::startSound(const VideoSource& source) {
 
     // A window brings its program's sound; a whole screen everything but this app's.
     SoundCapture::Target target;
-    if (source.kind == VideoSource::Kind::Window && source.soundPid > 0) {
-        target.pid = source.soundPid;
-        target.binary = SoundCapture::binaryOf(source.soundPid);
+    if (source.kind == VideoSource::Kind::Window) {
+        target.pid = source.soundPid > 0 ? source.soundPid : SoundCapture::windowProcess(source.window.description());
+        target.binary = SoundCapture::binaryOf(target.pid);
     }
     sound_.target = target;
 
