@@ -347,7 +347,7 @@ private:
         inFormat_ = pickFormat(device);
         inResampler_.setRates(inFormat_.sampleRate(), kRate);
         source_ = new QAudioSource(device, inFormat_, this);
-        source_->setBufferSize(inFormat_.bytesForDuration(20'000));
+        source_->setBufferSize(inFormat_.bytesForDuration(100'000));  // Room for PipeWire's longest period twice over.
         sourceIo_ = source_->start();
         if (!sourceIo_) {
             qWarning() << "Voice: the microphone did not start.";
@@ -402,7 +402,7 @@ private:
         if (!apm_) return;
         int delayMs = 10;
         if (sink_) delayMs += int(outFormat_.durationForBytes(sink_->bufferSize()) / 1000);
-        if (source_) delayMs += int(inFormat_.durationForBytes(source_->bufferSize()) / 1000);
+        if (source_) delayMs += 20;  // About one mic period: its buffer is room, not delay.
         apm_->setStreamDelayMs(delayMs);
     }
 
